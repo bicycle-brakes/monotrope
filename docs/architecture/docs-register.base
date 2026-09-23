@@ -1,0 +1,57 @@
+# Register of the documentation, read from each document's frontmatter.
+# A view, not an authority: the documents and their review decide.
+# Obsidian core plugin "Bases"; any edit made here is a file edit.
+filters:
+  and:
+    - file.ext == "md"
+    - file.inFolder("docs")
+properties:
+  category:
+    displayName: Category
+  status:
+    displayName: Document status
+  provenance:
+    displayName: Provenance
+  created:
+    displayName: Created
+  last_reviewed:
+    displayName: Last reviewed
+views:
+  - type: table
+    name: Architecture, decisions, governance
+    filters:
+      or:
+        - file.inFolder("docs/architecture")
+        - file.inFolder("docs/adr")
+        - file.inFolder("docs/governance")
+        - file.path == "docs/WORKFLOW.md"
+    groupBy:
+      property: note.category
+      direction: ASC
+    order:
+      - file.name
+      - note.status
+      - note.provenance
+      - note.last_reviewed
+  - type: table
+    name: Research corpus
+    filters:
+      and:
+        - file.inFolder("docs/research")
+    order:
+      - file.name
+      - note.status
+      - note.created
+      - note.last_reviewed
+  - type: table
+    name: Session handovers
+    filters:
+      and:
+        - file.inFolder("docs/journal/handover")
+    order:
+      - file.name
+      - note.created
+      - note.status
+    sort:
+      - property: note.created
+        direction: DESC

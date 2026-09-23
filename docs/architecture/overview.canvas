@@ -1,0 +1,555 @@
+{
+	"nodes": [
+		{
+			"id": "title",
+			"type": "text",
+			"x": 0,
+			"y": -300,
+			"width": 1980,
+			"height": 220,
+			"text": "# Coding harness — architecture\nA map, not an authority: every group names the file that decides. Page view: [overview](overview.md) · documents: [register](docs-register.base)\n\nDrawn from `main` at `f5c5968`, 2026-09-23."
+		},
+		{
+			"id": "g-topology",
+			"type": "group",
+			"x": 0,
+			"y": 0,
+			"width": 940,
+			"height": 560,
+			"label": "Three repositories and a boundary"
+		},
+		{
+			"id": "repo-portfolio",
+			"type": "text",
+			"x": 40,
+			"y": 60,
+			"width": 400,
+			"height": 140,
+			"text": "**portfolio-agentic-engineering**\n\nFramework governance: rule set, gates, ADRs, lessons. Origin of the mechanism."
+		},
+		{
+			"id": "repo-harness",
+			"type": "text",
+			"x": 500,
+			"y": 60,
+			"width": 400,
+			"height": 140,
+			"text": "**coding-harness**\n\nProcess source of truth: doctrine, prompts, templates, kit, model routing, research.",
+			"color": "5"
+		},
+		{
+			"id": "repo-lakeswitch",
+			"type": "text",
+			"x": 500,
+			"y": 340,
+			"width": 400,
+			"height": 140,
+			"text": "**lakeswitch-ai**\n\nProduct instance: runs a clean-room instance of the workflow with its own gates."
+		},
+		{
+			"id": "repo-customer",
+			"type": "text",
+			"x": 40,
+			"y": 340,
+			"width": 400,
+			"height": 140,
+			"text": "**Customer instance**\n\nRead-only boundary: requirements travel, expressions never do (AGENTS.md, house rule 6)."
+		},
+		{
+			"id": "g-layers",
+			"type": "group",
+			"x": 1040,
+			"y": 0,
+			"width": 940,
+			"height": 1180,
+			"label": "Five layers in this repository"
+		},
+		{
+			"id": "layer-a",
+			"type": "text",
+			"x": 1080,
+			"y": 60,
+			"width": 860,
+			"height": 190,
+			"text": "**A · Adapter** — thin, rebuilt per harness\n\n`.claude/` · `.codex/` · `tools/claude-code/`\n\nConvenience, not authority: session start, hooks, status line."
+		},
+		{
+			"id": "layer-b",
+			"type": "text",
+			"x": 1080,
+			"y": 280,
+			"width": 860,
+			"height": 190,
+			"text": "**B · Doctrine** — what holds\n\n`AGENTS.md` · `docs/WORKFLOW.md` · `prompts/` · `docs/governance/` · `docs/adr/`\n\nOne instruction file; one prompt per phase.",
+			"color": "6"
+		},
+		{
+			"id": "layer-c",
+			"type": "text",
+			"x": 1080,
+			"y": 500,
+			"width": 860,
+			"height": 190,
+			"text": "**C · Change and continuity**\n\n`plans/changes/<name>/` · `docs/journal/handover/`\n\nEvery change a folder, every session a dated handover."
+		},
+		{
+			"id": "layer-d",
+			"type": "text",
+			"x": 1080,
+			"y": 720,
+			"width": 860,
+			"height": 190,
+			"text": "**D · Verification** — one gate list\n\n`decisions/gates.yaml` → `scripts/ci_gates.py` → `make verify` and the generated CI\n\nList the gates with `make gates`.",
+			"color": "4"
+		},
+		{
+			"id": "layer-e",
+			"type": "text",
+			"x": 1080,
+			"y": 940,
+			"width": 860,
+			"height": 190,
+			"text": "**E · State and policy**\n\nBeads via `tools/bd` (`refs/dolt/data`) · `model-endpoints.yaml` · `provenance.yaml`\n\nUnlisted means blocked."
+		},
+		{
+			"id": "g-workflow",
+			"type": "group",
+			"x": 0,
+			"y": 660,
+			"width": 940,
+			"height": 620,
+			"label": "Seven phases, gates between"
+		},
+		{
+			"id": "p1",
+			"type": "text",
+			"x": 40,
+			"y": 720,
+			"width": 260,
+			"height": 100,
+			"text": "**1 Explore**\nresearch.md"
+		},
+		{
+			"id": "p1a",
+			"type": "text",
+			"x": 340,
+			"y": 720,
+			"width": 260,
+			"height": 100,
+			"text": "**1a Interview**\noptional · decisions.md",
+			"color": "3"
+		},
+		{
+			"id": "p2",
+			"type": "text",
+			"x": 640,
+			"y": 720,
+			"width": 260,
+			"height": 100,
+			"text": "**2 Spec**\nspec.md"
+		},
+		{
+			"id": "p2a",
+			"type": "text",
+			"x": 640,
+			"y": 870,
+			"width": 260,
+			"height": 100,
+			"text": "**2a Spec-Review**\noptional · findings",
+			"color": "3"
+		},
+		{
+			"id": "p3",
+			"type": "text",
+			"x": 340,
+			"y": 870,
+			"width": 260,
+			"height": 100,
+			"text": "**3 Plan**\nplan.md"
+		},
+		{
+			"id": "p4",
+			"type": "text",
+			"x": 40,
+			"y": 870,
+			"width": 260,
+			"height": 100,
+			"text": "**4 Implement**\ncode + tests"
+		},
+		{
+			"id": "p5",
+			"type": "text",
+			"x": 40,
+			"y": 1020,
+			"width": 260,
+			"height": 100,
+			"text": "**5 Verify**\nevidence"
+		},
+		{
+			"id": "p6",
+			"type": "text",
+			"x": 340,
+			"y": 1020,
+			"width": 260,
+			"height": 100,
+			"text": "**6 Review**\nfindings.md"
+		},
+		{
+			"id": "p7",
+			"type": "text",
+			"x": 640,
+			"y": 1020,
+			"width": 260,
+			"height": 100,
+			"text": "**7 Commit**\npull request"
+		},
+		{
+			"id": "handover",
+			"type": "text",
+			"x": 40,
+			"y": 1180,
+			"width": 860,
+			"height": 80,
+			"text": "**Session end** → dated handover in `docs/journal/handover/` · questions: `[DECISION]` human · `[GAP]` explore · `[DETAIL]` agent",
+			"color": "5"
+		},
+		{
+			"id": "g-verify",
+			"type": "group",
+			"x": 0,
+			"y": 1380,
+			"width": 940,
+			"height": 460,
+			"label": "One gate list",
+			"color": "4"
+		},
+		{
+			"id": "v-gates",
+			"type": "text",
+			"x": 40,
+			"y": 1440,
+			"width": 400,
+			"height": 110,
+			"text": "**`decisions/gates.yaml`**\n\nThe only list of machine gates."
+		},
+		{
+			"id": "v-ci-gates",
+			"type": "text",
+			"x": 500,
+			"y": 1440,
+			"width": 400,
+			"height": 110,
+			"text": "**`scripts/ci_gates.py`**\n\nReads the list, checks its schema, generates the CI."
+		},
+		{
+			"id": "v-local",
+			"type": "text",
+			"x": 40,
+			"y": 1660,
+			"width": 400,
+			"height": 110,
+			"text": "**`make verify`**\n\n`scripts/verify_all.sh` — holds no command of its own."
+		},
+		{
+			"id": "v-ci",
+			"type": "text",
+			"x": 500,
+			"y": 1660,
+			"width": 400,
+			"height": 110,
+			"text": "**`.github/workflows/ci.yml`**\n\nGenerated; a hand edit turns `ci-drift` red."
+		},
+		{
+			"id": "g-target",
+			"type": "group",
+			"x": 1040,
+			"y": 1280,
+			"width": 940,
+			"height": 560,
+			"label": "Target: Omnigent-first — proposed, not activated",
+			"color": "2"
+		},
+		{
+			"id": "t-human",
+			"type": "text",
+			"x": 1080,
+			"y": 1460,
+			"width": 260,
+			"height": 110,
+			"text": "**Human**\n\nIntent, exceptions"
+		},
+		{
+			"id": "t-coord",
+			"type": "text",
+			"x": 1380,
+			"y": 1460,
+			"width": 260,
+			"height": 110,
+			"text": "**Omnigent coordinator**\n\nSole tracker writer",
+			"color": "2"
+		},
+		{
+			"id": "t-workers",
+			"type": "text",
+			"x": 1680,
+			"y": 1460,
+			"width": 260,
+			"height": 110,
+			"text": "**Two workers**\n\nOwn worktree and branch each"
+		},
+		{
+			"id": "t-cand",
+			"type": "text",
+			"x": 1680,
+			"y": 1660,
+			"width": 260,
+			"height": 110,
+			"text": "**Candidate branch**\n\nAssembled one commit series at a time"
+		},
+		{
+			"id": "t-verify",
+			"type": "text",
+			"x": 1380,
+			"y": 1660,
+			"width": 260,
+			"height": 110,
+			"text": "**Verifier → review**\n\nSame gate list, fresh reviewer"
+		},
+		{
+			"id": "t-merge",
+			"type": "text",
+			"x": 1080,
+			"y": 1660,
+			"width": 260,
+			"height": 110,
+			"text": "**Human merges to main**",
+			"color": "5"
+		},
+		{
+			"id": "t-beads",
+			"type": "text",
+			"x": 1380,
+			"y": 1320,
+			"width": 260,
+			"height": 100,
+			"text": "**Beads**\n\nAccepted outcomes only"
+		},
+		{
+			"id": "g-read",
+			"type": "group",
+			"x": 2080,
+			"y": 0,
+			"width": 560,
+			"height": 1840,
+			"label": "Read first — the files that decide"
+		},
+		{
+			"id": "f-agents",
+			"type": "file",
+			"x": 2120,
+			"y": 60,
+			"width": 480,
+			"height": 420,
+			"file": "AGENTS.md"
+		},
+		{
+			"id": "f-workflow",
+			"type": "file",
+			"x": 2120,
+			"y": 510,
+			"width": 480,
+			"height": 420,
+			"file": "docs/WORKFLOW.md"
+		},
+		{
+			"id": "f-target",
+			"type": "file",
+			"x": 2120,
+			"y": 960,
+			"width": 480,
+			"height": 420,
+			"file": "docs/architecture/2026-09-17-omnigent-first-target.md",
+			"color": "2"
+		},
+		{
+			"id": "f-regelwerk",
+			"type": "file",
+			"x": 2120,
+			"y": 1410,
+			"width": 480,
+			"height": 400,
+			"file": "docs/governance/regelwerk.md"
+		}
+	],
+	"edges": [
+		{
+			"id": "e-migrate",
+			"fromNode": "repo-portfolio",
+			"fromSide": "right",
+			"toNode": "repo-harness",
+			"toSide": "left",
+			"toEnd": "arrow",
+			"label": "mechanism migrates"
+		},
+		{
+			"id": "e-kit",
+			"fromNode": "repo-harness",
+			"fromSide": "right",
+			"toNode": "repo-lakeswitch",
+			"toSide": "right",
+			"toEnd": "arrow",
+			"label": "kit travels"
+		},
+		{
+			"id": "e-req",
+			"fromNode": "repo-customer",
+			"fromSide": "right",
+			"toNode": "repo-harness",
+			"toSide": "bottom",
+			"toEnd": "arrow",
+			"label": "requirements only"
+		},
+		{
+			"id": "e-p1-p1a",
+			"fromNode": "p1",
+			"fromSide": "right",
+			"toNode": "p1a",
+			"toSide": "left",
+			"toEnd": "arrow"
+		},
+		{
+			"id": "e-p1a-p2",
+			"fromNode": "p1a",
+			"fromSide": "right",
+			"toNode": "p2",
+			"toSide": "left",
+			"toEnd": "arrow"
+		},
+		{
+			"id": "e-p2-p2a",
+			"fromNode": "p2",
+			"fromSide": "bottom",
+			"toNode": "p2a",
+			"toSide": "top",
+			"toEnd": "arrow"
+		},
+		{
+			"id": "e-p2a-p3",
+			"fromNode": "p2a",
+			"fromSide": "left",
+			"toNode": "p3",
+			"toSide": "right",
+			"toEnd": "arrow"
+		},
+		{
+			"id": "e-p3-p4",
+			"fromNode": "p3",
+			"fromSide": "left",
+			"toNode": "p4",
+			"toSide": "right",
+			"toEnd": "arrow"
+		},
+		{
+			"id": "e-p4-p5",
+			"fromNode": "p4",
+			"fromSide": "bottom",
+			"toNode": "p5",
+			"toSide": "top",
+			"toEnd": "arrow"
+		},
+		{
+			"id": "e-p5-p6",
+			"fromNode": "p5",
+			"fromSide": "right",
+			"toNode": "p6",
+			"toSide": "left",
+			"toEnd": "arrow"
+		},
+		{
+			"id": "e-p6-p7",
+			"fromNode": "p6",
+			"fromSide": "right",
+			"toNode": "p7",
+			"toSide": "left",
+			"toEnd": "arrow"
+		},
+		{
+			"id": "e-v1",
+			"fromNode": "v-gates",
+			"fromSide": "right",
+			"toNode": "v-ci-gates",
+			"toSide": "left",
+			"toEnd": "arrow",
+			"label": "read by"
+		},
+		{
+			"id": "e-v2",
+			"fromNode": "v-ci-gates",
+			"fromSide": "bottom",
+			"toNode": "v-local",
+			"toSide": "top",
+			"toEnd": "arrow",
+			"label": "runs"
+		},
+		{
+			"id": "e-v3",
+			"fromNode": "v-ci-gates",
+			"fromSide": "bottom",
+			"toNode": "v-ci",
+			"toSide": "top",
+			"toEnd": "arrow",
+			"label": "generates"
+		},
+		{
+			"id": "e-t1",
+			"fromNode": "t-human",
+			"fromSide": "right",
+			"toNode": "t-coord",
+			"toSide": "left",
+			"toEnd": "arrow"
+		},
+		{
+			"id": "e-t2",
+			"fromNode": "t-coord",
+			"fromSide": "right",
+			"toNode": "t-workers",
+			"toSide": "left",
+			"toEnd": "arrow",
+			"label": "dispatch"
+		},
+		{
+			"id": "e-t3",
+			"fromNode": "t-workers",
+			"fromSide": "bottom",
+			"toNode": "t-cand",
+			"toSide": "top",
+			"toEnd": "arrow"
+		},
+		{
+			"id": "e-t4",
+			"fromNode": "t-cand",
+			"fromSide": "left",
+			"toNode": "t-verify",
+			"toSide": "right",
+			"toEnd": "arrow"
+		},
+		{
+			"id": "e-t5",
+			"fromNode": "t-verify",
+			"fromSide": "left",
+			"toNode": "t-merge",
+			"toSide": "right",
+			"toEnd": "arrow",
+			"label": "green + clean"
+		},
+		{
+			"id": "e-t6",
+			"fromNode": "t-coord",
+			"fromSide": "top",
+			"toNode": "t-beads",
+			"toSide": "bottom",
+			"toEnd": "arrow",
+			"label": "writes"
+		}
+	]
+}
