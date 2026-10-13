@@ -13,7 +13,7 @@
 #   title       human-readable name (shows up in --list and the report).
 #   command     what the runner calls — exactly as a developer would type it.
 #   action      marketplace action instead of a command (mutually exclusive).
-#   job         verify (per push/PR) or drift (per schedule/dispatch).
+#   job         verify (per push to main / PR) or drift (per schedule/dispatch).
 #   enforcement closed vocabulary: advisory / report / block (bo0).
 #   floor       true = non-negotiable set; changing it is a governance act.
 #               Unreachable counts as failing: a gate that cannot measure
@@ -39,8 +39,9 @@
 schema_version: 2
 
 # The interpreters this repository is checked under, oldest first (bead
-# coding-harness-ei0). The verify job runs once per entry, as one leg each; the
-# drift job runs once, on the last. Package versions are not listed here: they
+# coding-harness-ei0). A push to main runs the verify job once per entry, as one
+# leg each; a pull request runs it on the last entry only (bead
+# coding-harness-cac); the drift job runs once, on the last. Package versions are not listed here: they
 # live in `pyproject.toml` and, with their hashes, in `requirements-ci.txt`.
 tools:
   python: ["3.11", "3.12"]

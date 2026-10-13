@@ -80,16 +80,22 @@ git add -A && make verify
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_ci.py::test_push_starts_the_workflow_only_on_main — a bare `push:`, or a filter on `pull_request`
+- 1: tests/test_ci.py::test_push_starts_the_workflow_only_on_main — a bare `push:`, or a filter on `pull_request`
 - 2: tests/test_ci.py::test_every_declared_interpreter_gets_a_leg — two legs on `pull_request`, or not the last declared one
-- 2: not yet written tests/test_ci.py::test_a_pull_request_runs_only_the_last_interpreter — the generator emits a literal list
+- 2: tests/test_ci.py::test_a_pull_request_runs_only_the_last_interpreter — the generator emits a literal list
 - 3: tests/test_ci.py::test_every_declared_interpreter_gets_a_leg — one leg on `push`, or a list that ignores a changed `tools.python`
-- 4: not yet written tests/test_ci.py::test_only_pull_request_runs_cancel_superseded_runs — `cancel-in-progress` true or false for every event
+- 4: tests/test_ci.py::test_only_pull_request_runs_cancel_superseded_runs — `cancel-in-progress` true or false for every event
 - 4: tests/test_ci.py::test_concurrency_group_carries_the_event — the group loses the event
 - 5: tests/test_ci.py::test_drift_job_runs_on_schedule_and_dispatch_only — the drift job on push or pull request
-- 5: not yet written tests/test_ci.py::test_the_schedule_runs_only_the_drift_job — the matrix or summary job's `if` admits `schedule`
+- 5: tests/test_ci.py::test_the_schedule_runs_only_the_drift_job — the matrix or summary job's `if` admits `schedule`
 - 6: tests/test_ci.py::test_the_summary_check_passes_only_when_every_leg_passed — `verify` passes on a failed or cancelled leg
 - 7: tests/test_gate_machinery.py::test_ci_drift_gate_goes_red_when_the_workflow_is_hand_edited — `check_ci` green on a hand edit
 - 8: not a test — the phase-6 review reads the two `decisions/gates.yaml` comments and the `docs/WORKFLOW.md` sentence against criterion 8
 
+## Runner route — 2026-10-13
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: Claude Code 2.1.296 refused glm-5.3(-flash) as an unrecognized model before any call (bead coding-harness-6th).
+
 ## Time used
+
+2026-10-13 span not measured: this runner session has no command tool, so `date` could not be read; the runner or the maintainer records the span.

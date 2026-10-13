@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-10-12
+updated: 2026-10-13
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -398,6 +398,11 @@ make index      # regenerate plans/INDEX.md
 `ci.yml` is generated from, and a hand edit of `ci.yml` fails the `ci-drift`
 gate. A second list is the reason local runs and CI drift apart — not its
 symptom.
+
+The hosted run is started only where its result is used: a push to `main` runs
+every interpreter of `tools.python`, a pull request runs the last one and
+cancels its superseded runs, the schedule runs only the drift gates, and a
+branch without a pull request gets no hosted run (bead coding-harness-cac).
 
 The stop hook is the comfort layer, not the enforcement. It runs only when
 Python was touched since `HEAD`: a hook that costs a minute when nothing has

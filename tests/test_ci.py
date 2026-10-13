@@ -683,16 +683,26 @@ def _declared() -> list[str]:
     return list(yaml.safe_load(GATE_FILE_PATH.read_text(encoding="utf-8"))["tools"]["python"])
 
 
-def _matrix(job: dict) -> list[str]:
-    """The interpreters of a job's matrix — and nothing else may be in it.
+_LEGS_EXPRESSION = re.compile(
+    r"^\$\{\{ github\.event_name == 'pull_request' && fromJSON\('(?P<pull_request>[^']*)'\)"
+    r" \|\| fromJSON\('(?P<push>[^']*)'\) \}\}$"
+)
+
+
+def _legs(job: dict, event: str) -> list[str]:
+    """The interpreters one event's run of a job's matrix resolves to — and nothing else may be in it.
 
     A key besides `python` (`include`, `exclude`, a second axis) adds or removes
     legs that `tools.python` does not declare, and reading only `python` would
-    never show it.
+    never show it. The value of `python` must be exactly the per-event
+    expression the generator writes; any other form fails here, because this
+    reader would otherwise guess what GitHub evaluates.
     """
     matrix = job["strategy"]["matrix"]
     assert set(matrix) == {"python"}, f"the matrix holds keys besides python: {sorted(matrix)}"
-    return list(matrix["python"])
+    found = _LEGS_EXPRESSION.match(str(matrix["python"]))
+    assert found, f"the matrix is not the per-event expression: {matrix['python']!r}"
+    return list(json.loads(found.group("pull_request" if event == "pull_request" else "push")))
 
 
 def _install_runs(job: dict) -> list[str]:
@@ -724,7 +734,10 @@ def test_every_declared_interpreter_gets_a_leg(monkeypatch: pytest.MonkeyPatch) 
     assert ci_gates.interpreters() == declared, "the generator reads another list than tools.python"
     assert len(declared) >= 2, f"tools.python declares {declared} — a matrix of one is not the second interpreter"
     job = _ci_doc()["jobs"][ci_gates.MATRIX_JOB]
-    assert _matrix(job) == declared, f"matrix {_matrix(job)} differs from tools.python {declared}"
+    assert _legs(job, "push") == declared, f"push legs {_legs(job, 'push')} differ from tools.python {declared}"
+    assert _legs(job, "pull_request") == [declared[-1]], (
+        f"pull-request legs {_legs(job, 'pull_request')} are not the last declared interpreter {declared[-1]}"
+    )
     assert job["strategy"].get("fail-fast") is False, "a red leg must not cancel the other"
 
     in_ci = [g["id"] for g in gates() if g["job"] == "verify" and ci_gates.misst_in(g, "ci")]
@@ -734,7 +747,44 @@ def test_every_declared_interpreter_gets_a_leg(monkeypatch: pytest.MonkeyPatch) 
 
     monkeypatch.setattr(ci_gates, "interpreters", lambda: ["3.11", "3.12", "3.13"])
     generated = _ci_doc(ci_gates.generate_ci())
-    assert _matrix(generated["jobs"][ci_gates.MATRIX_JOB]) == ["3.11", "3.12", "3.13"]
+    changed = generated["jobs"][ci_gates.MATRIX_JOB]
+    assert _legs(changed, "push") == ["3.11", "3.12", "3.13"]
+    assert _legs(changed, "pull_request") == ["3.13"]
+
+
+def test_a_pull_request_runs_only_the_last_interpreter(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The pull-request leg follows `tools.python`; a literal list in the generator would not."""
+    for declared in (["3.11", "3.12"], ["3.10", "3.11", "3.12", "3.13"], ["3.12"]):
+        monkeypatch.setattr(ci_gates, "interpreters", lambda declared=declared: declared)
+        job = _ci_doc(ci_gates.generate_ci())["jobs"][ci_gates.MATRIX_JOB]
+        assert _legs(job, "pull_request") == [declared[-1]], declared
+        assert _legs(job, "push") == declared, declared
+
+
+def test_push_starts_the_workflow_only_on_main() -> None:
+    """A branch push without a pull request starts nothing; the pull request stays unfiltered."""
+    for source, text in (("ci.yml", CI_FILE.read_text(encoding="utf-8")), ("generate_ci()", ci_gates.generate_ci())):
+        trigger = _trigger_of(yaml.safe_load(text))
+        assert trigger["push"] == {"branches": ["main"]}, f"{source}: push is {trigger['push']!r}"
+        assert ci_gates.MAIN_BRANCH == "main"
+        pull_request = trigger["pull_request"]
+        assert not pull_request, f"{source}: pull_request carries {pull_request!r}"
+
+
+def test_only_pull_request_runs_cancel_superseded_runs() -> None:
+    """`cancel-in-progress` is true on a pull request and false on a push, and the group keeps event and ref."""
+    group = _ci_doc()["concurrency"]
+    assert group["group"] == "verify-${{ github.event_name }}-${{ github.ref }}", group["group"]
+    assert group["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}", group["cancel-in-progress"]
+
+
+def test_the_schedule_runs_only_the_drift_job() -> None:
+    """Neither the matrix job nor the summary job admits `schedule` or `workflow_dispatch`."""
+    jobs = _ci_doc()["jobs"]
+    for name in (ci_gates.MATRIX_JOB, ci_gates.SUMMARY_JOB):
+        condition = jobs[name]["if"]
+        assert "schedule" not in condition and "workflow_dispatch" not in condition, f"{name}: {condition}"
+    assert "schedule" in jobs["drift"]["if"]
 
 
 def test_the_toolchain_comes_only_from_the_lock() -> None:
@@ -760,7 +810,7 @@ def test_every_job_sets_a_declared_interpreter_before_installing() -> None:
         version = job["steps"][setup]["with"]["python-version"]
         if name == ci_gates.MATRIX_JOB:
             assert version == "${{ matrix.python }}", f"{name}: python-version is {version!r}"
-            assert set(_matrix(job)) <= set(declared)
+            assert set(_legs(job, "push")) | set(_legs(job, "pull_request")) <= set(declared)
         else:
             assert version in declared, f"{name}: python-version {version!r} is not declared ({declared})"
     assert checked >= 2, f"only {checked} job(s) install — this test ran over too few jobs"

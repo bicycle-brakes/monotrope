@@ -44,8 +44,13 @@ JOBS: tuple[str, ...] = ("verify", "drift")
 # in the matrix job, one leg per declared interpreter; a summary job named
 # SUMMARY_JOB sums the legs up. Its id is the check's context, so it keeps the
 # name the ruleset on `main` requires — `verify` — and has no `name:` of its own.
+# A push to `main` runs every declared interpreter, a pull request the last one.
 MATRIX_JOB = "gates"
 SUMMARY_JOB = "verify"
+
+# The one branch whose pushes start the workflow; every other branch is checked
+# through its pull request (bead coding-harness-cac).
+MAIN_BRANCH = "main"
 
 # The one line that installs the toolchain in every CI job: the hash-checked
 # lock and nothing else. The package versions live in `pyproject.toml` and, with
@@ -491,6 +496,7 @@ def generate_ci() -> str:
         "",
         "on:",
         "  push:",
+        f"    branches: [{MAIN_BRANCH}]",
         "  pull_request:",
         "  schedule:",
         '    - cron: "23 4 * * *"',
@@ -498,17 +504,20 @@ def generate_ci() -> str:
         "",
         "concurrency:",
         "  group: verify-${{ github.event_name }}-${{ github.ref }}",
-        "  cancel-in-progress: false",
+        "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}",
         "",
         "jobs:",
         f"  {MATRIX_JOB}:",
         "    if: github.event_name == 'push' || github.event_name == 'pull_request'",
-        # One leg per declared interpreter, and no fail-fast: a red leg must not
-        # cancel the other, for the reason bead coding-harness-bl2 gave for steps.
+        # A push (to `main`) runs one leg per declared interpreter; a pull request
+        # runs the last one only (bead coding-harness-cac). No fail-fast: a red
+        # leg must not cancel the other, for the reason bead coding-harness-bl2
+        # gave for steps.
         "    strategy:",
         "      fail-fast: false",
         "      matrix:",
-        f"        python: [{matrix}]",
+        f"        python: ${{{{ github.event_name == 'pull_request' && fromJSON('[\"{versionen[-1]}\"]') "
+        f"|| fromJSON('[{matrix}]') }}}}",
         "    runs-on: ubuntu-latest",
         "    steps:",
         *_checkout(pruefe),
