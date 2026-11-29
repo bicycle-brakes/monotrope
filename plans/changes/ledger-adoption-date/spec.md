@@ -46,7 +46,7 @@ On 2026-11-28, research found that `scripts/check_criterion_ledger.py` hard-code
    *Refuted by:* the row names the old date 2026-10-11 as the boundary, omits the source file, omits the current value, or omits the decision requirement (S-2).
 
 9. When the gate's own prose describes the exemption, the module docstring and the `exempt_by_date` docstring of `scripts/check_criterion_ledger.py` name the recorded adoption date from `decisions/adoption.yaml` as the boundary, not a fixed date (S-7).
-   *Refuted by:* either docstring names 2026-10-11 or another fixed date as the boundary.
+   *Refuted by:* either docstring names 2026-10-11 or another fixed date as the boundary, does not name the `criterion-ledger` entry of `decisions/adoption.yaml` as the source of the boundary, or still cites `decisions.md` Q-2 as the source of the date (S-8).
 
 ## Non-goals
 
