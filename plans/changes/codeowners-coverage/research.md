@@ -11,6 +11,7 @@ bead: coding-harness-5ane.25
 owner: Data Architect
 provenance: human-written
 tags: [research]
+class: bounded
 ---
 
 # codeowners coverage — Research
