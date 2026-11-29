@@ -72,3 +72,215 @@ Spec review commit: be63430917c5c6283ce84b51f1156a8fd4ac5227
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
 | S-8 | MINOR | SPEC | base | `spec.md`, criterion 9 | Criterion 9 makes two demands. The positive half: both docstrings name the recorded adoption date from `decisions/adoption.yaml` as the boundary. The negative half: they name no fixed date. The refutation only tests the negative half ("either docstring names 2026-10-11 or another fixed date"), so the positive half can never fail. Take the `exempt_by_date` docstring exactly as it stands today (`scripts/check_criterion_ledger.py:259-261`): "with a real calendar date before the cut-off exempts (decisions.md Q-2)". It names no fixed date, so it passes the refutation without any edit. Yet it does not name `decisions/adoption.yaml`, and it still cites the old 2026-10-11 decision (Q-2 of `criterion-test-ledger`) as the source. This is the sentence S-7 raised. The same holds for the module docstring: delete "from 2026-10-11 on," at line 12, keep "before the cut-off" at line 34, and it passes too, though it never names the record. No input exists that fails this criterion for a docstring that names no source, so phase 6 can neither require nor reject that wording. Round 2 found the same gap in criterion 8 (S-2). | Opus | in spec — criterion 9 refutation requires the named source in both docstrings (final draft after round 4) | — |
+
+Stage-2 call, 2026-11-29: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1328 files, 6230 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +1 -1
+> - `plans/changes/ledger-adoption-date/plan.md` +4 -3
+> - `scripts/check_criterion_ledger.py` +42 -24
+> - `tests/test_archive_closed_changes.py` +7 -0
+> - `tests/test_check_criterion_ledger.py` +140 -14
+> - `tests/test_stage2.py` +5 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ......F...                                                               [100%]
+> =================================== FAILURES ===================================
+> ________________ test_recorded_adoption_date_controls_exemption ________________
+> [gw4] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/ledger-adoption-date/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4247/popen-gw4/test_recorded_adoption_date_co0')
+>
+>     def test_recorded_adoption_date_controls_exemption(tmp_path: Path) -> None:
+>         """The recorded day is the one boundary: changing the record moves it, and
+>         the recorded day itself stays subject. Fault: a hard-coded boundary leaves
+>         the record without effect, or exempts a plan dated on the recorded day."""
+>         # a different configured day exempts the day before it, not the day itself
+>         root = _tree(tmp_path / "moved")
+>         _put(root, RECORD, _adoption("2026-10-20"))
+>         _put(root, "plans/changes/archive/before/plan.md", "---\ntitle: plan\ndate: 2026-10-19\n---\n\n# Plan\n")
+>         done = _run(root)
+>         assert done.returncode == 0, done.stdout
+>         assert "1 archived plan dated before 2026-10-20 exempt" in done.stdout, done.stdout
+>         root = _tree(tmp_path / "same-day")
+>         _put(root, RECORD, _adoption("2026-10-20"))
+>         _put(root, "plans/changes/archive/on-the-day/plan.md", "---\ntitle: plan\ndate: 2026-10-20\n---\n\n# Plan\n")
+>         done = _run(root)
+>         assert done.returncode == 1, done.stdout
+>         assert 'has no "## Criterion ledger" section' in done.stdout, done.stdout
+>         # this repository's recorded 2026-10-29 widens the exemption to 2026-10-28
+>         root = _tree(tmp_path / "widened")
+>         _put(root, RECORD, _adoption("2026-10-29"))
+>         _put(root, "plans/changes/archive/widened/plan.md", "---\ntitle: plan\ndate: 2026-10-28\n---\n\n# Plan\n")
+>         _put(root, "plans/changes/archive/still-held/plan.md", "---\ntitle: plan\ndate: 2026-10-29\n---\n\n# Plan\n")
+>         done = _run(root)
+>         assert done.returncode == 1, done.stdout
+> >       assert "1 archived plan dated before 2026-10-29 exempt" in done.stdout, done.stdout
+> E       AssertionError: plans/changes/archive/still-held/plan.md: plans/changes/archive/still-held/plan.md has no "## Criterion ledger" section — add it, with one entry per criterion and proof
+> E         
+> E       assert '1 archived plan dated before 2026-10-29 exempt' in 'plans/changes/archive/still-held/plan.md: plans/changes/archive/still-held/plan.md has no "## Criterion ledger" section — add it, with one entry per criterion and proof\n'
+> E        +  where 'plans/changes/archive/still-held/plan.md: plans/changes/archive/still-held/plan.md has no "## Criterion ledger" section — add it, with one entry per criterion and proof\n' = CompletedProcess(args=['/Users/mikypiky/coding-harness/.claude/worktrees/ledger-adoption-date/.venv/bin/python3', '/Us...ledger" section — add it, with one entry per criterion and proof\n', stderr='criterion-ledger: 1 findings in 1 plan\n').stdout
+>
+> tests/test_check_criterion_ledger.py:201: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_check_criterion_ledger.py::test_recorded_adoption_date_controls_exemption
+> 1 failed, 9 passed in 0.58s
+>
+> Standard error, last lines:
+> Exception ignored in atexit callback: <function cleanup_numbered_dir at 0x1063a1580>
+> Traceback (most recent call last):
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/ledger-adoption-date/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 372, in cleanup_numbered_dir
+>     try_cleanup(path, consider_lock_dead_if_created_before)
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/ledger-adoption-date/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 341, in try_cleanup
+>     maybe_delete_a_numbered_dir(path)
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/ledger-adoption-date/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 293, in maybe_delete_a_numbered_dir
+>     rm_rf(garbage)
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/ledger-adoption-date/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 168, in rm_rf
+>     shutil.rmtree(str(path), onexc=onerror)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 759, in rmtree
+>     _rmtree_safe_fd(stack, onexc)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 674, in _rmtree_safe_fd
+>     topfd = os.open(name, os.O_RDONLY | os.O_NONBLOCK, dir_fd=dirfd)
+>             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/ledger-adoption-date/tests/stand_in_log_guard.py", line 134, in os_open
+>     check(path, "os.open")
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/ledger-adoption-date/tests/stand_in_log_guard.py", line 119, in check
+>     raise RawStandInLogAccess(message)
+> stand_in_log_guard.RawStandInLogAccess: raw os.open of the declared stand-in counter calls.jsonl.counts.json at /Users/mikypiky/coding-harness/.claude/worktrees/ledger-adoption-date/.venv/lib/python3.12/site-packages/_pytest/pathlib.py:168: use atomic_test_log.append_counted
+> ```
+
+Stage-2 call, 2026-11-29: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1328 files, 6237 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/ledger-adoption-date/plan.md` +4 -3
+> - `scripts/check_criterion_ledger.py` +5 -0
+> - `tests/test_check_criterion_ledger.py` +2 -1
+>
+> Diagnostics:
+> ````text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [question-context] $ python3 scripts/check_question_context.py
+>   - plans/changes/ledger-adoption-date/decisions.md: Q-1 — the record states no decision statement beginning `In the context of`; the recording day cannot be read
+> question-context NOT MEASURED: 1 unreadable evidence — exit 3, nothing measured.
+> ── [question-context] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 70360 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:85:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 180]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 442]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:71:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:136:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:136:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:136:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:137:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:138:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:139:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> ````
+
+Stage-2 call, 2026-11-29: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1328 files, 6238 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/ledger-adoption-date/plan.md` +4 -3
+> - `scripts/check_criterion_ledger.py` +0 -5
+> - `tests/test_check_criterion_ledger.py` +1 -3
+>
+> Diagnostics:
+> ````text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [question-context] $ python3 scripts/check_question_context.py
+>   - plans/changes/ledger-adoption-date/decisions.md: Q-1 — the record states no decision statement beginning `In the context of`; the recording day cannot be read
+> question-context NOT MEASURED: 1 unreadable evidence — exit 3, nothing measured.
+> ── [question-context] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 70407 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:85:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 180]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 442]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:71:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:136:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:136:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:136:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:137:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:138:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:139:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> ````

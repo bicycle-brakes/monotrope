@@ -37,3 +37,6 @@ context: |
   Intention: the runner admits a spec review after round three only with this authorization.
   Today: AGENTS.md phase 2a ends spec review after round three.
   Repository change: none.
+  Architecture change: none.
+
+In the context of a spec whose third review left rows that change it, facing an unreviewed contract, we decided on one fourth spec review, to achieve a checked spec before phase 4, accepting one more review run — 2026-11-29
