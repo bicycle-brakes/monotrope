@@ -41,7 +41,7 @@ Writing agent definitions declare their permitted write locations and a guard ca
 
 1. While an agent definition carries a write-capable tool, it has a write declaration of the form in Terms.
    *Refuted by:* such a definition has no `writes:` key, an empty list, a malformed entry or an unrestricted entry, and the guard passes.
-2. When a write declaration has an entry under a decision path — a prefix whose allowed provenance classes in `decisions/provenance.yaml` are exactly `[human-decided]` — the guard fails and names the entry (S-4 reading A).
+2. When a write declaration has an entry under a decision path — a prefix whose allowed provenance classes in `provenance.yaml` are exactly `[human-decided]` — the guard fails and names the entry (S-4 reading A).
    *Refuted by:* an entry `decisions/` or `decisions/**` passing the guard.
 3. When an agent definition has only read-only tools, the guard does not require a write declaration.
    *Refuted by:* a valid read-only definition without `writes:` failing the guard.
