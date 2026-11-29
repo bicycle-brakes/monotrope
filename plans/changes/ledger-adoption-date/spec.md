@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
 supersedes: null
 superseded_by: null
 bead: coding-harness-64fa
@@ -30,9 +30,9 @@ On 2026-11-28, research found that `scripts/check_criterion_ledger.py` hard-code
 
 1. When the gate measures a repository, it uses that repository's recorded `criterion-ledger` adoption date as its exclusive archive exemption boundary.
    *Refuted by:* changing the recorded date leaves the boundary unchanged, or a ledgerless archived plan dated on the recorded day is exempt.
-2. When an archived plan has no ledger and has exactly one valid, unquoted header date before the recorded adoption date, the gate exempts it.
-   *Refuted by:* such a plan is reported missing its ledger.
-3. When an archived plan has no ledger and its header date is missing, invalid, quoted, commented or repeated, the gate does not exempt it.
+2. When an archived plan has no ledger and its front matter holds exactly one line that is, in full, `date: YYYY-MM-DD` (no quotes, nothing after the date, a trailing comment included) with a real calendar date before the recorded adoption date, the gate exempts it. Other header lines, a quoted `date: "…"` line among them, are not date lines and neither exempt nor count against the one date line; this is the gate's existing line rule, unchanged except for the boundary (S-6).
+   *Refuted by:* such a plan is reported missing its ledger, or a plan with one such line beside a quoted `date:` line is not exempt.
+3. When an archived plan has no ledger and its front matter holds no line of the exact form of criterion 2 (its only date is quoted, commented, or under another key), an impossible calendar date, or two or more lines of that form, the gate does not exempt it.
    *Refuted by:* one of those plans is exempted.
 4. When a live plan has no ledger, the gate reports it regardless of its date.
    *Refuted by:* a live plan before the adoption day is exempt.
@@ -44,6 +44,9 @@ On 2026-11-28, research found that `scripts/check_criterion_ledger.py` hard-code
    *Refuted by:* the summary names the old constant or another date.
 8. When the workflow describes the exemption, the "Criterion tests" row of `docs/WORKFLOW.md` names the source (the `criterion-ledger` entry of `decisions/adoption.yaml`), this repository's current value 2026-10-29, and that changing it takes a decision pull request (S-1 reading A).
    *Refuted by:* the row names the old date 2026-10-11 as the boundary, omits the source file, omits the current value, or omits the decision requirement (S-2).
+
+9. When the gate's own prose describes the exemption, the module docstring and the `exempt_by_date` docstring of `scripts/check_criterion_ledger.py` name the recorded adoption date from `decisions/adoption.yaml` as the boundary, not a fixed date (S-7).
+   *Refuted by:* either docstring names 2026-10-11 or another fixed date as the boundary.
 
 ## Non-goals
 

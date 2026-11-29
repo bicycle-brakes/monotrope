@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-28
 created: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
 supersedes: null
 superseded_by: null
 bead: coding-harness-64fa
@@ -49,3 +49,15 @@ Spec review commit: bd9bc4b2da2145b58399fd884c25ba00893f3677
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
 > The review found one gap. In criterion 6, round 1's S-3 asked two questions and the repair answered only the first, which check runs first. The second, what happens to ledger findings when the adoption record can't be read, is still open.
+
+Stage-2 call, 2026-11-28: spec-review · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1328 files, 6221 commits, 12 rules.
+## Phase 2a — fallback deepseek-v4.1-flash, 2026-11-28
+
+Spec fingerprint: sha256:2e907f809f21f9e212f9e7c49279341b7f2894a0eb60bf7c2a66daa864f3ee23
+
+Spec review commit: 57a18ceb564e573e775a114379f0a87fc7d848d5
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| S-6 | [AMBIGUITY] MINOR | SPEC | base | `spec.md`, criteria 2 and 3 | Criteria 2 and 3 give opposite verdicts on the same plan. Criterion 2 exempts an archived ledgerless plan holding "exactly one valid, unquoted header date before the recorded adoption date"; criterion 3 refuses the exemption when "its header date is … quoted, commented". A line `date: 2026-10-20 # old` is a YAML date and unquoted (the gate's reader accepts exactly that form in `decisions/adoption.yaml`), so criterion 2 is satisfied while criterion 3 names it commented; likewise `date: 2026-10-20` beside `date: "2026-10-21"` is exempt under criterion 2's "exactly one valid, unquoted header date" and refused under criterion 3's "quoted". The existing gate and `tests/test_check_criterion_ledger.py` (the exemption cases) treat the first as a finding and the second as exempt, so one of the two criteria has to give, and the spec never says which. Read criterion 2 as a YAML-value statement and a plan dated 2026-10-20 with a trailing comment must be exempted — a verdict the current test forbids. | deepseek-v4.1-flash | in spec — criteria 2 and 3 state the exact line rule (quoted line not a date line; comment refuses) (bounded standing grant) | — |
+| S-7 | MINOR | SPEC | base | `spec.md`, acceptance criteria 7–8 | No criterion covers the gate's own prose, so whether it moves is left to the implementer. Criterion 7 forbids the run summary naming the old date and criterion 8 forbids the workflow row naming it, but `scripts/check_criterion_ledger.py` keeps a module docstring sentence "from 2026-10-11 on, after it is archived too" and an `exempt_by_date` docstring "before the cut-off exempts" that state the constant as the rule; `research.md` lists both as needing an update, the spec does not. The script travels as mechanism, so an instance would read this repository's 2026-10-11 out of its own copy while its gate uses its own record. A phase-6 reviewer can neither require nor reject a stale sentence, and no acceptance criterion turns red on it. | deepseek-v4.1-flash | in spec — criterion 9 covers both gate docstrings (fourth round, maintainer 2026-11-29) | — |
