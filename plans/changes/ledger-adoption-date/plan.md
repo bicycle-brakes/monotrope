@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-29
 supersedes: null
 superseded_by: null
 bead: coding-harness-64fa
@@ -46,16 +46,19 @@ Check the detached verification job's exit with `python3 scripts/jobs.py list` b
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_check_criterion_ledger.py::test_recorded_adoption_date_controls_exemption — changing the record does not move the boundary or the adoption day is exempt.
+- 1: tests/test_check_criterion_ledger.py::test_recorded_adoption_date_controls_exemption — changing the record does not move the boundary or the adoption day is exempt.
 - 2: tests/test_check_criterion_ledger.py::test_an_archived_plan_without_a_ledger_is_exempt_only_by_an_earlier_plain_date — a valid earlier date is held.
 - 3: tests/test_check_criterion_ledger.py::test_an_archived_plan_without_a_ledger_is_exempt_only_by_an_earlier_plain_date — a malformed header date is exempt.
 - 4: tests/test_check_criterion_ledger.py::test_every_live_plan_is_held_whatever_its_date_and_class — a live plan before adoption is exempt.
 - 5: tests/test_check_criterion_ledger.py::test_an_archived_ledger_is_held_whatever_its_date — an old ledger naming a missing test passes.
-- 6: not yet written tests/test_check_criterion_ledger.py::test_unusable_adoption_record_is_not_measured — an unusable record passes or lacks the remedy or exit 3.
-- 7: not yet written tests/test_check_criterion_ledger.py::test_summary_names_recorded_adoption_date — the summary reports a different date.
+- 6: tests/test_check_criterion_ledger.py::test_unusable_adoption_record_is_not_measured — an unusable record passes or lacks the remedy or exit 3.
+- 7: tests/test_check_criterion_ledger.py::test_summary_names_recorded_adoption_date — the summary reports a different date.
 - 8: tests/test_check_criterion_ledger.py::test_the_workflow_names_the_gate_and_its_exemption — the row fails to name the adoption record.
 - 8: tests/test_check_criterion_ledger.py::test_the_workflow_row_makes_moving_the_cutoff_a_governance_act — the row omits the decision requirement.
+- 9: tests/test_check_criterion_ledger.py::test_the_gate_docstrings_name_the_recorded_adoption_date — a docstring names the old constant or another fixed date as the boundary, drops the recorded source, or cites decisions.md Q-2.
 
 ## Time used
 
 2026-11-28 14:14:52–14:16:56 UTC, 124 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-11-29 22:29:33–22:36:25 UTC, 412 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-11-29 22:36:38–22:58:48 UTC, 1330 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it · measured by the runner
