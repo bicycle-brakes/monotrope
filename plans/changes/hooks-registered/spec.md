@@ -28,22 +28,28 @@ At commit `ff58329c`, the rule requiring hooks and registrations to agree has no
 
 ## Terms
 
-**Hook target:** a repository script directly invoked by a hook registration; a helper only called by another script is not itself a registration target. Git hooks are registered by their conventional names in the configured hook directory.
+**Hook location:** a fixed list the test names (S-2): every tracked regular file directly in `.agents/hooks/`, `tools/claude-code/hooks/` and `.beads/hooks/`, plus the two single files `scripts/agent_policy_hooks.py` and `tools/claude-code/statusline.sh`. No other path of `scripts/` is a hook location.
+
+**Registration file:** `.claude/settings.json`, `tools/claude-code/settings.json` (its `hooks` and its `statusLine` key), `.agents/hooks.json` and `.codex/hooks.json`; for Git, the tracked directory `.beads/hooks/`, where a file whose name is a Git hook name is its own registration (S-4 reading B). The value of `git config core.hooksPath` is host state and is not read.
+
+**Registration inventory:** a list in the test, pinned to the repository as of this change, of every registration as the triple (registration file, event or Git hook name, target path). Today it holds the two entries of `.claude/settings.json`, the six of `tools/claude-code/settings.json` (statusLine included), the two of `.agents/hooks.json`, the four Codex events, and the five Git hook names (S-6, S-7).
+
+**Declared helper:** a hook-location file listed in the test as a helper; today only `tools/claude-code/hooks/session-scan.sh`. A helper needs no registration, but at least one registered target must name its file name (S-1, S-3).
 
 ## Acceptance criteria
 
-1. When repository verification checks hook registrations, every directly invoked hook script in the repository's hook source locations has a corresponding registration.
-   *Refuted by:* an added unregistered hook script passing the check.
-2. When repository verification checks registrations, every registered repository hook target resolves to a readable runnable script through its declared interpreter or executable entry point.
-   *Refuted by:* a missing, unreadable or non-runnable target passing the check.
-3. When the check reads the existing Claude Code, Antigravity, Codex and Git hook registrations, it accounts for their distinct forms, including installed source mappings, the Codex wrapper and conventional Git hook names.
-   *Refuted by:* a removed registration or broken target in any one of these forms passing the check.
-4. When a script is solely a helper called by another script, its lack of direct registration does not fail the check.
-   *Refuted by:* the existing session scan helper being reported as an unregistered hook.
-5. When hook registrations or sources are added in a repository template or skeleton, the same bidirectional check covers them.
-   *Refuted by:* a planted unregistered script or missing target in such a fixture passing the check.
-6. When the enforcer exists and passes its planted-fault checks, the rule for hook registration is recorded at blocking level with the named test as enforcer, and its ramp valve is closed.
-   *Refuted by:* the rule still naming the ramp or the closed valve remaining in the active list.
+1. When the check measures the repository, every hook-location file is either the target of at least one registration or a declared helper.
+   *Refuted by:* a planted file in one of the hook locations, neither registered nor declared a helper, passing the check; or a declared helper whose file name no registered target contains passing the check.
+2. When the check reads a registration command, it matches it against these forms and resolves the target relative to the repository root: `bash "$CLAUDE_PROJECT_DIR/<path>"` and `python3 "$CLAUDE_PROJECT_DIR/<path>"` (interpreter form: the target must be readable); `~/.claude/<path>` (installed form: `<path>` must be in the `files` list of `tools/claude-code/install.sh` and `tools/claude-code/<path>` must exist and be tracked with mode 100755); `./hooks/<name>` in `.agents/hooks.json` (relative to `.agents/`, mode 100755); `cd .. && ${HARNESS_PYTHON:-…} <path>` (interpreter form, readable); `"$(git rev-parse --show-toplevel)"/tools/bd codex-hook <Event>` (the Codex wrapper: `tools/bd` tracked with mode 100755 and the event equal to the registration's event); and a Git hook name in `.beads/hooks/` (mode 100755). A registration that matches none of these forms fails the check and is named; it is never skipped (S-5 reading B, S-8).
+   *Refuted by:* a missing, unreadable or non-executable target in any one form passing the check; an installed-form target left out of the installer's `files` list passing; or a registration in an unknown form passing.
+3. When the check compares the registrations it read with the registration inventory, any registration added, removed or changed in its target fails the check and names the triple; the inventory moves only with the registration in the same change.
+   *Refuted by:* removing one Claude Code, Antigravity, Codex or Git registration (for example the Codex `PreCompact` entry, the Claude Code `PreToolUse` entry of `scripts/agent_policy_hooks.py`, or the file `.beads/hooks/pre-push`) passing the check.
+4. When `tools/claude-code/hooks/session-scan.sh` is measured, it is not reported as unregistered, because it is a declared helper whose name `beads-start.sh` and `parallel-sessions.sh` contain.
+   *Refuted by:* the session scan helper being reported as an unregistered hook.
+5. When the check runs, it takes the repository root as a parameter; the planted-fault tests run it on temporary fixture trees. On the real repository it also walks `templates/`: a file there named `hooks.json`, a `settings.json` with a `hooks` key, or any file under a directory named `hooks` fails the check as an unchecked hook location. At commit `ff58329c` there is none (S-9).
+   *Refuted by:* a planted unregistered script or missing target in a fixture passing the check, or a planted `templates/x/hooks.json` passing it.
+6. When the enforcer exists and its planted-fault tests pass, `tests/test_hooks_registered.py::test_every_hook_script_here_is_registered` runs the whole check (criteria 1, 2, 3 and 5) on the real repository; row RB-H4 of `docs/governance/regelwerk.md` stands at level 3 and names that test as its enforcer instead of `Ramp:hooks-registered-tests`, and the valve `hooks-registered-tests` leaves the active list of `scripts/ramp_valves.py` with a dated closing comment like the closed valves there (S-10).
+   *Refuted by:* the named test checking only one direction; the row naming the ramp, standing below level 3, or naming a test that does not exist; or the valve still in the active list.
 
 ## Non-goals
 
@@ -63,6 +69,8 @@ User settings and customer instances are outside the repository boundary. The ru
 
 ## Open decisions
 
-[DETAIL] Runnable means a readable target and an available declared interpreter, or an executable target for a direct invocation; the check does not execute side-effecting hooks. This gives a repeatable static check without changing host state.
+[DETAIL] Runnable means a readable target for an interpreter form, or a target tracked with mode 100755 for a direct invocation; the check never executes a hook and does not test that an interpreter is installed.
 
-[DETAIL] The session scan is a helper, not a hook entry point: both its callers invoke it as a helper and it has no event registration. Conventional Git hook names constitute registration only within the repository's Git hook directory.
+[DETAIL] The registration inventory is pinned on purpose: removing a registration is a deliberate change that moves the inventory in the same pull request, which is what lets criterion 3 go red (S-7).
+
+None open.
