@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-23
 created: 2026-11-23
 last_reviewed: 2026-11-23
-updated: 2026-11-23
+updated: 2026-11-30
 supersedes: null
 superseded_by: null
 bead: coding-harness-yv9i.2
@@ -58,3 +58,33 @@ Decided by the orchestrator by its recommendation, marked provisional; the plan 
 - [DETAIL] **S-13 (provisional agent decision):** a missing `python3` or PyYAML means the measurement cannot run: criterion 7 governs (commit goes through, reason on standard error).
 - [DETAIL] **S-14 (provisional agent decision):** a commit aborted after stamping for another reason keeps the stamped index; the stamp is idempotent and correct; criterion 8 covers stamping failures only.
 - [DETAIL] **S-15 (provisional agent decision):** the change does not rely on `bd hooks install` preserving foreign content: the repository's hook installer re-adds the call line, a test runs it after a regenerated bd hook, and the gate reports a hook without the line.
+
+## Q-2 · Provisional decisions S-1..S-15 confirmed, round-3 ambiguities settled by them
+
+asked: 2026-11-30
+answer: "Confirmed — the maintainer confirmed the provisional agent decisions S-1..S-15 above on 2026-11-30 in the Claude Code session (\"ja, bestätigt, vierte Runde frei\"). They become spec criteria, not an appendix. The round-3 rows read through them: S-10 and S-16 by S-10 (an unreadable updated: refuses the commit; the hook stamps the gate's STAMPABLE set without UNREADABLE, derived from the imported set, so S-10 refines S-1); S-11 and S-17 by S-11 (the post-stamp check measures the staged blobs of the staged held paths only); S-13 and S-21 by S-13 (a missing python3 or PyYAML lets the commit through, reason on standard error, exit 0); S-15 and S-23 by S-15 (the repository's hook installer re-adds the call line; a test runs it after a simulated regenerated bd hook; the gate reports a hook without the line); S-18 by S-4 (the host's date.today(), the gate's own clock; a host whose zone differs from the committer offset is named as a limit); S-19 by S-3 (the hook acts on staged held documents only, so a stamp-only path the runner restored before its checkpoint commit is not staged and stays untouched); S-20 by S-2 (no frontmatter or two updated: lines refuses the commit and names the file and the gate's fix); S-22 by S-6 and S-12 (working-copy writes happen only after every stamp succeeded, so a refused commit changes no working file); S-24 by S-2 and S-13 (every notice of the hook goes to standard error and names the path)."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 3 of commit-hook-stamp re-raised the ambiguities the provisional decisions of rounds 1 and 2 had settled.
+  Intention: one confirmed reading per question, written into the spec criteria.
+  Today: the spec keeps both readings; implement refuses while a review row is an open ambiguity.
+  Repository change: plans/changes/commit-hook-stamp/spec.md criteria in the final draft.
+  Architecture change: none.
+
+In the context of a spec whose third review re-raised settled questions, facing provisional decisions not yet confirmed by the maintainer, we decided that the maintainer's confirmation of S-1..S-15 settles the round-3 rows as mapped above, to achieve one reading per criterion, accepting that S-10 narrows the stampable set of S-1 by UNREADABLE — 2026-11-30
+
+## Q-3 · Fourth spec-review round
+
+asked: 2026-11-30
+answer: "authorized — the maintainer answered on 2026-11-30 in the Claude Code session (\"ja, bestätigt, vierte Runde frei\"): one fourth spec-review round of the final draft that writes Q-2 into the criteria."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the spec changed after round three is reviewed again.
+  Intention: the runner admits a spec review after round three only with this authorization.
+  Today: AGENTS.md phase 2a ends spec review after round three.
+  Repository change: none.
+  Architecture change: none.
+
+In the context of a spec whose third review left ambiguities that change it, facing an unreviewed contract, we decided on one fourth spec review, to achieve a checked spec before phase 4, accepting one more review run — 2026-11-30
