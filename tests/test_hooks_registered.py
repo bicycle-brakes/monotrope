@@ -611,6 +611,19 @@ NO_COMMAND_SETTINGS = {
         ],
     },
 }
+DUPLICATED_CODEX = {
+    "hooks": {
+        "PreCompact": [
+            {
+                "hooks": [
+                    {"type": "command", "command": CMD_CODEX.format(event="PreCompact")},
+                    {"type": "command", "command": CMD_CODEX.format(event="PreCompact")},
+                ],
+            },
+        ],
+    },
+}
+
 ADDED_CODEX = {
     "hooks": {
         "PreCompact": [
@@ -892,6 +905,11 @@ def test_registration_forms_are_checked(tmp_path: Path) -> None:
     root = _make_repo(tmp_path / "added", GOOD_FILES, texts)
     faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
     _assert_named(faults, "registration added: (.codex/hooks.json, PostCompact, tools/bd)")
+    # a second copy of an existing triple is named too: the inventory is a multiset (P6-5)
+    texts = {**GOOD_TEXTS, ".codex/hooks.json": json.dumps(DUPLICATED_CODEX)}
+    root = _make_repo(tmp_path / "duplicated", GOOD_FILES, texts)
+    faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
+    _assert_named(faults, "registration added: (.codex/hooks.json, PreCompact, tools/bd)")
     # a registration removed from the pinned inventory is named
     texts = {**GOOD_TEXTS, "tools/claude-code/settings.json": json.dumps(REMOVED_SETTINGS)}
     root = _make_repo(tmp_path / "removed", GOOD_FILES, texts)
@@ -1002,8 +1020,10 @@ def _regelwerk_raise_faults(text: str) -> list[str]:
     """Every way the rule raise can fall back to the ramp (criterion 6)."""
     faults: list[str] = []
     version = _frontmatter_version(text)
-    if version != "8.0.0":
-        faults.append(f"rule set version is {version!r}, not 8.0.0")
+    # The raise came with 8.0.0; a later release keeps it, so any version from 8.0.0 on passes.
+    parts = tuple(int(n) for n in version.split(".")) if version and re.fullmatch(r"\d+\.\d+\.\d+", version) else None
+    if parts is None or parts < (8, 0, 0):
+        faults.append(f"rule set version is {version!r}, not 8.0.0 or later")
     row = re.search(r"^\| \*\*RB-H4\*\* \|(.*?)\|\s*4\s*\|(.*?)\|\s*P L I\s*\|\s*$", text, re.M)
     if row is None:
         faults.append("RB-H4 does not stand at level 4")
@@ -1055,6 +1075,9 @@ def test_a_reverted_raise_is_caught() -> None:
     # the version not raised
     faults = _regelwerk_raise_faults(RAISED_DOC.replace("version: 8.0.0", "version: 7.0.0"))
     _assert_named(faults, "rule set version is '7.0.0'")
+    # a later release keeps the raise and must not fail the check (P6-4)
+    assert not _regelwerk_raise_faults(RAISED_DOC.replace("version: 8.0.0", "version: 9.0.0")), "a later release failed"
+    assert not _regelwerk_raise_faults(RAISED_DOC.replace("version: 8.0.0", "version: 8.1.0")), "a later release failed"
     # each of the four history lines missing
     for label in HISTORY_LABELS:
         faults = _regelwerk_raise_faults(RAISED_DOC.replace(label, "**Other:**"))
