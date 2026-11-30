@@ -1605,7 +1605,7 @@ Codex attempt with the first one's diagnostics, then `glm-5.3` with both — a
 failed call is put back and moves along the same chain, a failed post-run
 check leaves its tree and its quoted block, and three failures exit 1. The
 GLM key is read only when the GLM attempt is due, and a draft takes no
-`--stage2-off`: where Stage 2 is off, Opus 5.5 drafts as §3 says, by hand.
+`--stage2-off <REASON>`: where Stage 2 is off, Opus 5.5 drafts as §3 says, by hand.
 
 A drafted change runs in this order:
 
@@ -1644,7 +1644,7 @@ A `bounded`, `feature` or `architectural` change reaches its plan card, and
 `implement`, only with a current spec review; a `spike` stands outside this
 rule (bead coding-harness-ttic). The rule is enforced where it costs: the
 `implement` verb refuses before any model starts, on every route,
-`--stage2-off` included, and a change implemented earlier faces it again on
+`--stage2-off <REASON>` included, and a change implemented earlier faces it again on
 its next `implement`.
 
 - **What counts.** Only a block the runner wrote: an Opus 5.5 block, or a

@@ -89,7 +89,7 @@ The leak check covered this launch only - later edits, later prompts and a
 model switched in the UI are not scanned, and the terminal permissions
 confine nothing at the operating-system level; another model starts again
 through this runner. `--model` and `--handover` belong to the session verb
-alone, and `--stage2-off` to explore, implement and repair.
+alone, and `--stage2-off <REASON>` to explore, implement and repair.
 
 **What every call carries** (before it starts, in this order):
 

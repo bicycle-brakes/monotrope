@@ -7890,6 +7890,8 @@ def stage2_off_instruction_problems(texts: dict[str, str]) -> list[str]:
     for name, text in texts.items():
         if "--stage2-off [REASON]" in text:
             found.append(f"{name} presents the reason as optional")
+        if re.search(r"`[^`\n]*\b(?:explore|implement|repair)\s+<change>\s+--stage2-off`", text):
+            found.append(f"{name} presents a bare fallback invocation")
     for name in ("docs/WORKFLOW.md", "prompts/01-explore.md", "prompts/04-implement.md", "README.md"):
         if "--stage2-off <REASON>" not in texts[name]:
             found.append(f"{name} shows no mandatory reason value")
@@ -7917,6 +7919,10 @@ def test_stage2_off_current_instructions_require_reason(capsys: pytest.CaptureFi
         "scripts/stage2.py --help": usage,
         "scripts/stage2.py next-step message": (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8"),
     }
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        texts["docs/WORKFLOW.md"] = texts["docs/WORKFLOW.md"].replace(
+            "implement <change> --stage2-off <reason>", "implement <change> --stage2-off", 1
+        )
     assert stage2_off_instruction_problems(texts) == []
     planted = {
         **texts,
@@ -7928,6 +7934,13 @@ def test_stage2_off_current_instructions_require_reason(capsys: pytest.CaptureFi
         "docs/WORKFLOW.md": texts["docs/WORKFLOW.md"].replace("--stage2-off <REASON>", "without a reason"),
     }
     assert stage2_off_instruction_problems(planted), "a missing reason value is not detected"
+
+
+def test_stage2_off_remaining_instruction_mentions_require_reason() -> None:
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    assert "`--stage2-off <REASON>`: where Stage 2 is off" in workflow
+    assert "`--stage2-off <REASON>` included, and a change implemented" in workflow
+    assert "and `--stage2-off <REASON>` to explore, implement and repair" in (stage2.__doc__ or "")
 
 
 def test_filling_the_marks_keeps_the_updated_stamp_current(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -25309,6 +25322,17 @@ def test_the_doctrine_and_prompts_say_the_flash_verbs_are_live() -> None:
         assert needle in texts[name]
         planted = {**texts, name: texts[name].replace(needle, replacement)}
         assert flash_runner_doctrine_problems(planted), (name, needle)
+
+
+@pytest.mark.parametrize("name", ["docs/WORKFLOW.md", "prompts/01-explore.md", "prompts/04-implement.md", "AGENTS.md"])
+def test_flash_doctrine_fallback_literals_guard(name: str) -> None:
+    paths = ["docs/WORKFLOW.md", "AGENTS.md", "prompts/01-explore.md", "prompts/03-plan.md", "prompts/04-implement.md"]
+    texts = {path: (REPO_ROOT / path).read_text(encoding="utf-8") for path in paths}
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        texts[name] = (
+            texts[name].replace("--stage2-off <REASON>", "fallback").replace("--stage2-off [REASON]", "fallback")
+        )
+    assert flash_runner_doctrine_problems(texts) == []
 
 
 def class_table_problems(workflow: str) -> list[str]:

@@ -1174,3 +1174,10 @@ def test_detached_non_runner_hides_arguments(tmp_path: Path, capsys) -> None:
     assert "scripts/stage2.py" not in out and "not-a-verb" not in out
     assert next(line for line in out.splitlines() if other in line).startswith("    pid 6001 · mytool ·")
     assert next(line for line in out.splitlines() if lookalike in line).startswith("    pid 6002 · python3 ·")
+
+
+def test_stage2_off_historical_job_option_is_not_consumed(monkeypatch: pytest.MonkeyPatch) -> None:
+    command = ["python3", "scripts/stage2.py", "implement", "--stage2-off", "--root", "/x", "demo"]
+    monkeypatch.setattr(run_report.jobs, "report_jobs", lambda: [job_record(command)])
+    (line,) = run_report.detached_job_lines(frozenset({"demo"}), set())
+    assert "change demo" in line, line

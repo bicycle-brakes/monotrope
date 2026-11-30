@@ -301,3 +301,7 @@ Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model glm-5.3-f
 ## Orchestrator hand finish — 2026-11-30
 
 No implement attempt was accepted: attempts 1 and 2 failed their post-run checks on three tests, attempt 3 did no work. The work of the last failing attempt was left in the worktree; the orchestrator completed it by hand in `3e8c9497` (the step plan.md reserves for the orchestrator: `prompts/01-explore.md`, `prompts/04-implement.md` and `README.md` show `--stage2-off <REASON>`; the criterion ledger drops `not yet written` for the tests that now exist) and committed it after a green `make verify`. This entry answers review-loop row L1-7.
+
+Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1334 files, 6311 commits, 12 rules.
+
+Runner restoration, 2026-11-30: repair · attempt 1 · route codex — lifecycle fields: plans/changes/stage2-off-reason/plan.md, plans/changes/stage2-off-reason/spec.md — unchanged

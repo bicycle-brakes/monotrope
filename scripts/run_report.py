@@ -376,17 +376,23 @@ def _stage2_row(
                 # A job record keeps the caller's argument array, so the reason is the next
                 # argument, even when it names a known change; the `--stage2-off=REASON` form
                 # carries its value inside the token and needs nothing consumed (spec, criterion 6).
-                next(arguments, None)
-                continue
-            # A whitespace-split ps line loses argument boundaries: its reason stays optional,
-            # and a known change or another option must remain available to the
-            # positional/option reader below (spec, criterion 7).
-            following = next(arguments, None)
-            if following is None:
-                break
-            if following not in changes and not following.startswith("-"):
-                continue  # the explicit reason
-            token = following
+                following = next(arguments, None)
+                if following is None:
+                    break
+                if not following.startswith("--"):
+                    continue
+                token = following
+            else:
+                # A whitespace-split ps line loses argument boundaries: its reason stays optional,
+                # and a known change or another option must remain available to the
+                # positional/option reader below (spec, criterion 7).
+                following = next(arguments, None)
+                if following is None:
+                    break
+                if following not in changes and not following.startswith("-"):
+                    continue  # the explicit reason
+                token = following
+            # Process an option following a historical bare flag below.
         if token in value_options:
             next(arguments, None)
             continue
