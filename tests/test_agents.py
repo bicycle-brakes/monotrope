@@ -24,6 +24,7 @@ move together with this file.
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import sys
 from dataclasses import dataclass
@@ -135,12 +136,13 @@ def _entry_fault(entry: object, protected: list[str]) -> str | None:
         return "malformed: traversal"
     if re.search(r"\s", entry):
         return "malformed: whitespace"
-    if entry in (".", "./"):
+    normalized = posixpath.normpath(entry)
+    if normalized == ".":
         return "unrestricted"
-    first_segment = entry.split("/", 1)[0]
+    first_segment = normalized.split("/", 1)[0]
     if any(ch in WILDCARDS for ch in first_segment):
         return "unrestricted"
-    fixed = _fixed_part(entry)
+    fixed = _fixed_part(normalized)
     if any(fixed.startswith(location) or location.startswith(fixed) for location in protected):
         return "protected"
     return None
@@ -331,6 +333,21 @@ def test_invalid_write_allowlists_are_rejected() -> None:
         definition = _parse_definition(_fixture_text(source, front_body), source)
         findings = _declaration_violations([definition])
         assert not findings, f"{source}: a valid definition was refused: {_describe(findings[0])}"
+
+
+def test_normalized_protected_write_paths_are_rejected(monkeypatch) -> None:
+    """Equivalent paths cannot bypass the protected-location check."""
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(posixpath, "normpath", lambda path: path)
+    for entry in ("./decisions/", "./plans/changes/x/", "src/./../decisions/", "./src/./file"):
+        definition = _Definition(source="fixture", front={"tools": "Write", "writes": [entry]})
+        violations = _check_one(definition, _protected_locations())
+        expected = (
+            "malformed: traversal" if ".." in entry.split("/") else (None if entry == "./src/./file" else "protected")
+        )
+        assert [(v.reason, v.entry) for v in violations] == ([(expected, entry)] if expected else []), (
+            f"{entry}: expected {expected}, got {violations}"
+        )
 
 
 def test_read_only_agent_needs_no_write_allowlist() -> None:

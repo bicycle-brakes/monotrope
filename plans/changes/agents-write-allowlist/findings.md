@@ -359,7 +359,7 @@ Stage-2 call, 2026-11-30: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| R-1 | MAJOR | MAINT | base | tests/test_agents.py::_entry_fault | A declaration such as `writes: [./decisions/]` or `writes: [./plans/changes/x/]` passes the guard, although it refers to a protected location. The prefix check compares the unnormalized text, so `./` bypasses the protection. | Codex | taken — guard test — the checker lives in tests/test_agents.py (_entry_fault): normalize a writes entry (strip ./, collapse the path) before the protected-prefix check, and a fixture with ./decisions/ and ./plans/changes/x/ must fail | — |
+| R-1 | MAJOR | MAINT | base | tests/test_agents.py::_entry_fault | A declaration such as `writes: [./decisions/]` or `writes: [./plans/changes/x/]` passes the guard, although it refers to a protected location. The prefix check compares the unnormalized text, so `./` bypasses the protection. | Codex | fixed — guard test — tests/test_agents.py::test_normalized_protected_write_paths_are_rejected | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -398,3 +398,23 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-11-30: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1329 files, 6282 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1329 files, 6284 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_agents.py` +20 -3
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/agents-write-allowlist/plan.md, plans/changes/agents-write-allowlist/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_agents.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - R-1: tests/test_agents.py::test_normalized_protected_write_paths_are_rejected: planted guard proof: tests/test_agents.py::test_normalized_protected_write_paths_are_rejected names STAGE2_PLANT_FAULT nowhere in `test_normalized_protected_write_paths_are_rejected`; a guard proof plants nothing there
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/agents-write-allowlist/stage2/attempts/agents-write-allowlist/attempt-1-20261130T172026227062Z-7b6446b7.md
+> ```
+
+Stage-2 call, 2026-11-30: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1329 files, 6284 commits, 12 rules.
+
+Runner restoration, 2026-11-30: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/agents-write-allowlist/plan.md, plans/changes/agents-write-allowlist/spec.md — unchanged
