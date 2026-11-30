@@ -218,3 +218,147 @@ Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoi
 > ```
 
 Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1336 files, 6304 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model hy4-flash-free · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model hy3 · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model hy4-preview · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model kimi-k2.7-code · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model deepseek-v4-pro · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model glm-5.3 · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model grok-4.7 · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model qwen3.8-max · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model kimi-k3 · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1336 files, 6307 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1336 files, 6308 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1336 files, 6309 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1336 files, 6315 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/bd-trust-check/research.md` +0 -9
+> - `tests/test_tracker_trust.py` +93 -2
+> - `tools/claude-code/hooks/beads-start.sh` +7 -1
+> - `tools/claude-code/hooks/handover.sh` +7 -7
+> - `tools/claude-code/install.sh` +3 -3
+> - `tools/claude-code/statusline.sh` +4 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/bd-trust-check/plan.md, plans/changes/bd-trust-check/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `tools/claude-code/hooks/beads-start.sh` is an input kind the targeted selector does not cover
+> - L1-6: no fixed line
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/bd-trust-check/stage2/attempts/bd-trust-check/attempt-1-20261130T211154562878Z-fc5096fb.md
+> ```
+
+Stage-2 call, 2026-11-30: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1336 files, 6322 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_tracker_trust.py` +11 -2
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/bd-trust-check/plan.md, plans/changes/bd-trust-check/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `tools/claude-code/hooks/beads-start.sh` is an input kind the targeted selector does not cover
+> - L1-6: no fixed line
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/bd-trust-check/stage2/attempts/bd-trust-check/attempt-2-20261130T211154562878Z-fc5096fb.md
+> ```
+
+Stage-2 call, 2026-11-30: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1336 files, 6326 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_tracker_trust.py` +27 -8
+> - `tools/claude-code/hooks/handover.sh` +10 -3
+> - `tools/claude-code/statusline.sh` +10 -4
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/bd-trust-check/plan.md, plans/changes/bd-trust-check/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .................F........                                               [100%]
+> =================================== FAILURES ===================================
+> ________________ test_unavailable_report_names_the_list_in_use _________________
+> [gw2] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/bd-trust-check/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4390/popen-gw2/test_unavailable_report_names_0')
+>
+>     def test_unavailable_report_names_the_list_in_use(tmp_path: Path) -> None:
+>         """Criteria 7 and 8: the start hook's single stderr line names the trust
+>         list in use, and the handover hook carries the unavailable text in its
+>         systemMessage as well as in its additionalContext."""
+>         ns = _sandbox(tmp_path, name="named-list", with_helper=False)
+>         erg = _start(ns)
+>         assert erg.returncode == 0, erg.stderr
+>         zeilen = erg.stderr.strip().splitlines()
+>         assert len(zeilen) == 1, f"not exactly one report line: {erg.stderr}"
+>         assert str(ns.xdg / LIST_NAME) in zeilen[0], f"the report does not name the list in use: {erg.stderr}"
+>     
+>         root = _display_root(tmp_path, name="display-named-list", with_helper=False)
+>         repo = _mini_repo(tmp_path, name="repo-named-list")
+>         home = tmp_path / "home-named-list"
+> >       home.mkdir()
+>
+> tests/test_tracker_trust.py:1013: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> self = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4390/popen-gw2/test_unavailable_report_names_0/home-named-list')
+> mode = 511, parents = False, exist_ok = False
+>
+>     def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+>         """
+>         Create a new directory at this given path.
+>         """
+>         try:
+> >           os.mkdir(self, mode)
+> E           FileExistsError: [Errno 17] File exists: '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4390/popen-gw2/test_unavailable_report_names_0/home-named-list'
+>
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py:1311: FileExistsError
+> =========================== short test summary info ============================
+> FAILED tests/test_tracker_trust.py::test_unavailable_report_names_the_list_in_use
+> 1 failed, 25 passed in 9.14s
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/bd-trust-check/stage2/attempts/bd-trust-check/attempt-3-20261130T211154562878Z-fc5096fb.md
+> ```
