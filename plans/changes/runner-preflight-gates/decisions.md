@@ -95,3 +95,15 @@ In the context of a spec whose third review left ambiguities that change it, fac
 - [DETAIL] **T-2:** a verb's writable scope is the runner's own rule for that verb (draft: `draft_keep`; implement: its `allowed` set; repair: the repair scope of the taken rows); R-1's list (decisions.md, research.md, paths outside the change folder) names the implement and repair case. A stale research.md therefore does not stop a draft, and stops implement and repair.
 - [DETAIL] **T-4:** a red blocking gate inside the verb's scope does not refuse; the runner starts the model call and prints the red gates and their failing files on standard error and in the attempt's prompt, so the attempt can fix them.
 - [DETAIL] **T-5:** an empty runnable gate selection refuses, as the existing hand-off check does ("no locally runnable document gates were selected"); AC 4's refutation names it.
+
+## Orchestrator [DETAIL] decisions on spec review round 4 (2026-11-30, night run)
+
+The maintainer asked on 2026-11-30 (~23:05 CET, chat) for no further questions until the night run ends (2026-12-01 14:00); the orchestrator settles round 4 by its recommendations, each within the maintainer's answers Q-2 and Q-3. The pull request lists them for the maintainer.
+
+- [DETAIL] **U-1:** for implement and repair the change's own decisions.md and research.md are outside the writable scope, as Q-2 (reading B, R-1) states; the Terms entry for repair reads "the frozen scope of its taken, runner-eligible rows, without the change's decisions.md and research.md". A stale research.md stops a model-backed repair before its call.
+- [DETAIL] **U-2:** implement's writable scope for the entry check is not its `allowed` set: it is every path except the change's decisions.md and research.md and held documents outside the change folder (R-1's list), plus the derived files `prepare_derived` refreshes. A stale plan.md does not stop implement.
+- [DETAIL] **U-3:** the entry check runs every selected gate to the end and does not stop at the first blocking red, so it sees every fault before it classifies; it does not use `run_gates`' early return.
+- [DETAIL] **U-4:** the failing files of a red gate are read from the gate's own output; a red gate whose failing files cannot be read from it counts as fixable (the call starts and the red gate is reported on standard error), so the entry check never refuses on a guess. AC 2's refutations use gates that name their files.
+- [DETAIL] **U-5:** AC 9 requires only that the new entry check does not run for a hand-only repair; the existing hand-off check (`hand_step_gate_problems`) stays as it is, and AC 9's refutation is reworded to "the entry check runs for a hand-only repair".
+- [DETAIL] **U-6:** AC 1's retry refutation is reworded to the entry check alone: it prints one `preflight:` line per invocation, and a second such line within one invocation refutes AC 1; the post-attempt checks are unchanged.
+- [DETAIL] **U-7:** the draft-only ADR-answer tolerance stays draft-only; for implement and repair a missing `decisions/answers/<change>/adr.yaml` is a red gate on a file no verb may write, so the invocation refuses before any call.
