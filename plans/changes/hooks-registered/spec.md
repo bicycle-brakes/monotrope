@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-29
 last_reviewed: 2026-11-29
-updated: 2026-11-29
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.24
@@ -50,7 +50,7 @@ At commit `ff58329c`, the rule requiring hooks and registrations to agree has no
    *Refuted by:* the session scan helper being reported as an unregistered hook.
 5. When the check runs, it takes the repository root, the registration inventory and the helper list as parameters, and every failure names its file, triple or command; the real-repository test passes the pinned inventory and helper list, and each planted-fault test builds a fixture tree with its own inventory and helper list and asserts the named failure of its planted fault (S-16). On the real repository it also walks `templates/`: a file there named `hooks.json`, a `settings.json` with a `hooks` key, or any file under a directory named `hooks` fails the check as an unchecked hook location. At commit `ff58329c` there is none (S-9).
    *Refuted by:* a planted unregistered script or missing target in a fixture passing the check, or a planted `templates/x/hooks.json` passing it.
-6. When the enforcer exists and its planted-fault tests pass, `tests/test_hooks_registered.py::test_every_hook_script_here_is_registered` runs the whole check (criteria 1, 2, 3 and 5) on the real repository; row RB-H4 of `docs/governance/regelwerk.md` stands at level 4 (blocking, as the earlier raises of RB-A1 and RB-M6) and names that test as its enforcer instead of `Ramp:hooks-registered-tests`, and the valve `hooks-registered-tests` leaves the active list of `scripts/ramp_valves.py` with a dated closing comment like the closed valves there (S-10, S-11 reading B). The rule set's `version:` rises from 7.0.0 to 8.0.0, and its change history gains an entry for 8.0.0 in the §4 form with the four lines **Geändert** (RB-H4 from level 2 to 4), **Tests** (`tests/test_hooks_registered.py` added), **Agents/Hooks/Templates** (no hook changed) and **lakeswitch-ai** (LakeSwitch adds the same check for its own hook locations) (S-15).
+6. When the enforcer exists and its planted-fault tests pass, `tests/test_hooks_registered.py::test_every_hook_script_here_is_registered` runs the whole check (criteria 1, 2, 3 and 5) on the real repository; row RB-H4 of `docs/governance/regelwerk.md` stands at level 4 (blocking, as the earlier raises of RB-A1 and RB-M6) and names that test as its enforcer instead of `Ramp:hooks-registered-tests`, and the valve `hooks-registered-tests` leaves the active list of `scripts/ramp_valves.py` with a dated closing comment like the closed valves there (S-10, S-11 reading B). The rule set's `version:` rises to 9.0.0 (8.0.0 went to RB-A4, PR #485, merged first), and its change history gains an entry for 9.0.0 in the §4 form with the four lines **Geändert** (RB-H4 from level 2 to 4), **Tests** (`tests/test_hooks_registered.py` added), **Agents/Hooks/Templates** (no hook changed) and **lakeswitch-ai** (LakeSwitch adds the same check for its own hook locations) (S-15).
    *Refuted by:* the named test checking only one direction; the row naming the ramp, standing at a level other than 4, or naming a test that does not exist; the valve still in the active list; or the version unchanged or the 8.0.0 history entry missing one of the four lines.
 
 ## Non-goals

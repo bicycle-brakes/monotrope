@@ -16,7 +16,7 @@ every planted-fault test builds its own fixture tree with its own inventory and
 helper list and asserts the named failure of its planted fault. A registration
 command that matches no supported form is a failure, never a skip.
 
-Enforcer of rule RB-H4 (rule set 8.0.0); the ramp valve
+Enforcer of rule RB-H4 (rule set 9.0.0); the ramp valve
 `hooks-registered-tests` closed when this file landed.
 """
 
@@ -984,12 +984,12 @@ RAISED_ROW = f"| **RB-H4** | Regel | 4 | `{ENFORCER_REF}` | P L I |"
 RAMPED_ROW = "| **RB-H4** | Regel | 2 | `Ramp:hooks-registered-tests` | P L I |"
 # A rule set that carries the complete raise: the counterpart's starting point.
 RAISED_DOC = f"""---
-version: 8.0.0
+version: 9.0.0
 ---
 
 {RAISED_ROW}
 
-### 8.0.0 — 2026-11-29
+### 9.0.0 — 2026-12-01
 
 - **Geändert:** RB-H4 — level 2 → 4
 - **Tests:** `tests/test_hooks_registered.py` added
@@ -1016,14 +1016,18 @@ def _valve_close_faults(valve_text: str) -> list[str]:
     return faults
 
 
+# The rule-set release that raises RB-H4 (9.0.0: RB-A4 took 8.0.0 first, PR #485).
+RAISE_VERSION = "9.0.0"
+
+
 def _regelwerk_raise_faults(text: str) -> list[str]:
     """Every way the rule raise can fall back to the ramp (criterion 6)."""
     faults: list[str] = []
     version = _frontmatter_version(text)
-    # The raise came with 8.0.0; a later release keeps it, so any version from 8.0.0 on passes.
+    # The raise came with RAISE_VERSION; a later release keeps it, so any version from it on passes.
     parts = tuple(int(n) for n in version.split(".")) if version and re.fullmatch(r"\d+\.\d+\.\d+", version) else None
-    if parts is None or parts < (8, 0, 0):
-        faults.append(f"rule set version is {version!r}, not 8.0.0 or later")
+    if parts is None or parts < tuple(int(n) for n in RAISE_VERSION.split(".")):
+        faults.append(f"rule set version is {version!r}, not {RAISE_VERSION} or later")
     row = re.search(r"^\| \*\*RB-H4\*\* \|(.*?)\|\s*4\s*\|(.*?)\|\s*P L I\s*\|\s*$", text, re.M)
     if row is None:
         faults.append("RB-H4 does not stand at level 4")
@@ -1034,9 +1038,9 @@ def _regelwerk_raise_faults(text: str) -> list[str]:
             faults.append(f"RB-H4 does not name {ENFORCER_REF}: {enforcers.strip()}")
         if "Ramp:hooks-registered-tests" in enforcers:
             faults.append("RB-H4 still names the ramp")
-    start = text.find("### 8.0.0 — ")
+    start = text.find(f"### {RAISE_VERSION} — ")
     if start == -1:
-        faults.append("no 8.0.0 entry in the change history")
+        faults.append(f"no {RAISE_VERSION} entry in the change history")
     else:
         end = text.find("\n### ", start + 1)
         block = text[start : end if end != -1 else len(text)]
@@ -1044,7 +1048,7 @@ def _regelwerk_raise_faults(text: str) -> list[str]:
         entry = {label: next((ln for ln in lines if ln.startswith(label)), "") for label in HISTORY_LABELS}
         for label, line in entry.items():
             if not line:
-                faults.append(f"8.0.0 history entry without {label}")
+                faults.append(f"{RAISE_VERSION} history entry without {label}")
         changed = entry["**Geändert:**"]
         if "RB-H4" not in changed:
             faults.append(f"the Geändert line does not name RB-H4: {changed}")
@@ -1073,15 +1077,17 @@ def test_a_reverted_raise_is_caught() -> None:
     _assert_named(faults, "RB-H4 still names the ramp")
     _assert_named(faults, "RB-H4 does not name")
     # the version not raised
-    faults = _regelwerk_raise_faults(RAISED_DOC.replace("version: 8.0.0", "version: 7.0.0"))
-    _assert_named(faults, "rule set version is '7.0.0'")
+    faults = _regelwerk_raise_faults(RAISED_DOC.replace("version: 9.0.0", "version: 8.0.0"))
+    _assert_named(faults, "rule set version is '8.0.0'")
     # a later release keeps the raise and must not fail the check (P6-4)
-    assert not _regelwerk_raise_faults(RAISED_DOC.replace("version: 8.0.0", "version: 9.0.0")), "a later release failed"
-    assert not _regelwerk_raise_faults(RAISED_DOC.replace("version: 8.0.0", "version: 8.1.0")), "a later release failed"
+    assert not _regelwerk_raise_faults(RAISED_DOC.replace("version: 9.0.0", "version: 10.0.0")), (
+        "a later release failed"
+    )
+    assert not _regelwerk_raise_faults(RAISED_DOC.replace("version: 9.0.0", "version: 9.1.0")), "a later release failed"
     # each of the four history lines missing
     for label in HISTORY_LABELS:
         faults = _regelwerk_raise_faults(RAISED_DOC.replace(label, "**Other:**"))
-        _assert_named(faults, f"8.0.0 history entry without {label}")
+        _assert_named(faults, f"{RAISE_VERSION} history entry without {label}")
     # the closing comment without its date
     valve_text = VALVE_SCRIPT.read_text(encoding="utf-8")
     reopened = re.sub(r"closed on \d{4}-\d{2}-\d{2}", "closed without a date", valve_text)

@@ -3,6 +3,7 @@ name: reconciliation-orchestrator
 description: Definiert Erwartungen, generiert Prüf-SQL und gleicht gegen das Referenzsystem des Auftrags; Abweichungen landen in Quarantäne, kritische Prüfungen schlagen den Lauf hart fehl.
 model: claude-sonnet-5
 tools: Read, Write, Grep, Glob, Bash
+writes: [src/, tests/]
 ---
 
 # reconciliation-orchestrator
