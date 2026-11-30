@@ -3,8 +3,8 @@ title: "Plan — stamp-day-source"
 status: draft
 implementation_status: none
 date: 2026-11-28
-last_reviewed: 2026-11-28
-updated: 2026-11-28
+last_reviewed: 2026-11-30
+updated: 2026-11-30
 supersedes: null
 superseded_by: null
 bead: coding-harness-5v6t
@@ -30,12 +30,12 @@ Starts unless you say stop.
 
 The change is bounded, so no design or ADR is due. Explore used Stage 1, endpoint `claude-code-plan`, model `claude-haiku-5-5`, because GLM through Z.ai was at its weekly limit until 2026-11-29 (`research.md`, 2026-11-28).
 
-1. In `scripts/stage2.py`, bind the checkpoint's runner-maintained document stamps and Git committer timestamp to one captured, offset-aware instant at the checkpoint boundary. Refresh eligible changed documents after the last runner writes and before staging; pass the same instant to Git as its committer date. A verification crossing midnight must not create a stale checkpoint. Preserve the existing single clock boundary, held-path restoration, scope checks, and failure handling; refuse the checkpoint if the date or stamp cannot be established. Do not use a separate fresh clock read for the commit.
+1. In `scripts/stage2.py`, bind the checkpoint's runner-maintained document stamps and Git committer timestamp to one captured, offset-aware instant at the checkpoint boundary. Refresh eligible changed documents after the last runner writes and before staging; pass the same instant to Git as its committer date. A verification crossing midnight must not create a stale checkpoint. Preserve the existing single clock boundary, held-path restoration, scope checks, and failure handling; refuse the checkpoint if the date or stamp cannot be established. Use one UTC clock reading, derive its process-local date and offset, and set both Git author and committer dates to that instant. Do not use a separate fresh clock read for the commit. Track documents stamped during the attempt and their stamp days; rerun the frontmatter check only for those documents, using the checkpoint day for refreshed documents and the writing day for protected ones. A red rerun refuses the checkpoint. Draft and work-loop refusals save the attempt, rewrite its persisted time line to rejected, and stop without a next route. Refuse symlinks, aliases, hard links and paths outside the worktree as named failures before writing, using the same safety rules as `prepare_derived`.
 2. In `tests/test_stage2.py`, exercise a real temporary Git checkpoint across midnight, including 00:30 +0100 (23:30 UTC), and check its committed header against its actual `%cs` and the frontmatter check. Exercise a stamp failure and a held-path case. The earlier preparation and later checkpoint must use independently controlled instants so the crossing is real in the test.
-3. In `tests/test_frontmatter_current.py`, retain the existing recorded-offset and merge tests; add only coverage needed to assert the checkpoint integration using the real check, without changing the historical date rule.
+3. In `scripts/check_frontmatter_current.py`, add a way for the checkpoint to check an explicit attempt-scoped set with the relevant per-document day while preserving the ordinary full-tree check and its future bound. In `tests/test_frontmatter_current.py`, cover that selection and retain the recorded-offset and merge tests.
 4. Update `plans/changes/stamp-day-source/plan.md` for completed ledger entries and `## Time used`, and `plans/changes/stamp-day-source/spec.md` for implementation status. The runner owns the generated `plans/INDEX.md`; do not edit it by hand. No held paths require an implementation edit.
 
-The refresh changes only the `updated:` line on eligible runner-maintained documents and must not admit a held path to the checkpoint. If a refresh after verification changes bytes, rerun the relevant frontmatter check on the final bytes before committing; do not silently commit when that check fails. Do not touch `scripts/check_frontmatter_current.py`, historical commits, unrelated clocks or other change folders.
+The refresh changes only the `updated:` line on eligible runner-maintained documents and must not admit a held path to the checkpoint. If a refresh after verification changes bytes, rerun the relevant frontmatter check on the final bytes before committing; do not silently commit when that check fails. Do not touch historical commits, unrelated clocks or other change folders.
 
 Scope note (orchestrator, 2026-11-28): spec [DETAIL] S-4 is read under S-12 — the refusal for a document without frontmatter applies only to runner-maintained documents (held, `frontmatter: required`, outside every `human-decided` prefix). Generated or frontmatter-free held files such as `plans/INDEX.md` are not stamped and never refuse a checkpoint; implement attempt 1 was rejected because it refused every checkpoint on `plans/INDEX.md`.
 
@@ -61,6 +61,11 @@ The runner starts the full `make verify` through `python3 scripts/jobs.py start 
 - 5: not yet written tests/test_stage2.py::test_checkpoint_stamp_failure_prevents_commit — a failed stamp still produces a checkpoint
 - 6: not yet written tests/test_stage2.py::test_checkpoint_stamp_preserves_content_and_held_paths — refresh changes other content or commits a protected path
 
+- 7: not yet written tests/test_stage2.py::test_checkpoint_check_is_scoped_to_attempt_stamps — an unrelated stale document makes the rerun fail
+- 8: not yet written tests/test_stage2.py::test_draft_protected_stamp_checked_on_writing_day — midnight alone refuses the draft checkpoint
+- 9: not yet written tests/test_stage2.py::test_checkpoint_refusal_records_work_and_draft_attempts — a refusal is unsaved or still recorded as accepted
+- 10: not yet written tests/test_stage2.py::test_checkpoint_refresh_refuses_unsafe_paths — a linked, aliased or outside path is written or the refusal omits its path or reason
+
 ## Runner route — 2026-11-28
 
 Stage-1 route: implement · model claude-sonnet-5-5 · reason: GLM through Z.ai at its weekly limit until 2026-11-29.
@@ -69,3 +74,4 @@ Stage-1 route: implement · model claude-sonnet-5-5 · reason: GLM through Z.ai 
 
 2026-11-28 00:14:51–00:16:51 UTC, 120 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-28 03:15:14–03:40:47 UTC, 1534 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-11-30 19:19:46–19:21:43 UTC, 117 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
