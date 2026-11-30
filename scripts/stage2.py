@@ -7488,6 +7488,7 @@ def restore_baseline(
     keep: set[Path],
     ignored_before: dict[Path, tuple[int, int]] | None = None,
     planned: tuple[list[str], list[Path]] | None = None,
+    verb: str | None = None,
 ) -> str:
     """After a failed model call, put every path but `keep` back at the baseline; say what was undone.
 
@@ -7533,9 +7534,10 @@ def restore_baseline(
     undone = f"undone: {', '.join(touched)}" if touched else ""
     ignored = f"ignored paths removed: {', '.join(removed)}" if removed else ""
     inner = "; ".join(part for part in (undone, ignored) if part)
-    return (
-        f"the runner restored the worktree to {baseline[:12]} ({inner}); rerun the verb or add --stage2-off <reason>."
-    )
+    advice = "rerun the verb"
+    if verb in {"explore", "implement", "repair"}:
+        advice += " or add --stage2-off <REASON>"
+    return f"the runner restored the worktree to {baseline[:12]} ({inner}); {advice}."
 
 
 def restore_after_inventory_failure(
@@ -12415,7 +12417,7 @@ def run_attempts(
                     restored = (
                         "HEAD moved or could not be read; history was not rewritten"
                         if moved
-                        else restore_baseline(root, baseline, allowed, ignored_before, planned=planned)
+                        else restore_baseline(root, baseline, allowed, ignored_before, planned=planned, verb=verb)
                     )
                     if protect_lifecycle:
                         persist_lifecycle_report([*lifecycle_report, *broken])
@@ -12504,7 +12506,7 @@ def run_attempts(
                     saved = f"saving the attempt failed ({save_error})"
                 if protect_lifecycle:
                     lifecycle_report, broken = restore_attempt_lifecycle()
-                restored = restore_baseline(root, baseline, allowed, ignored_before, planned=planned)
+                restored = restore_baseline(root, baseline, allowed, ignored_before, planned=planned, verb=verb)
                 if protect_lifecycle:
                     persist_lifecycle_report([*lifecycle_report, *broken])
                 leaked = f"; {credential_message(exposed)}" if exposed else ""
@@ -12732,7 +12734,7 @@ def run_attempts(
                         f"`{path}`" for path in journal
                     )
                     try:
-                        restored = restore_baseline(root, baseline, allowed, ignored_before)
+                        restored = restore_baseline(root, baseline, allowed, ignored_before, verb=verb)
                     except RestorationRefused as safety_error:
                         preserve_attempt_failure(safety_error, Refused(reason))
                         raise

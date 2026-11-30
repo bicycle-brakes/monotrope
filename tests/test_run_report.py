@@ -944,6 +944,7 @@ def test_stage2_off_without_reason_preserves_change() -> None:
         "--stage2-off reason alpha",
         "--stage2-off=reason alpha",
         "alpha --stage2-off",
+        "alpha --stage2-off reason",
     ):
         rows = run_report.parse_processes(
             ps_output(f"123 00:10 python3 scripts/stage2.py implement {arguments}"),
@@ -988,18 +989,12 @@ def test_stage2_off_job_record_uses_original_arguments(monkeypatch: pytest.Monke
 def test_stage2_off_ps_known_change_token_rule() -> None:
     # Criterion 7. Planted fault: the ps token rule starts to consume the flag's neighbour as
     # the reason, so a known change directly after the flag disappears from the report.
-    for arguments in (
-        "--stage2-off alpha",
-        "--stage2-off reason alpha",
-        "--stage2-off --class bounded alpha",
-        "alpha --stage2-off reason",
-        "alpha --stage2-off",
-    ):
-        rows = run_report.parse_processes(
-            ps_output(f"123 00:10 python3 scripts/stage2.py implement {arguments}"),
-            frozenset({"alpha"}),
-        )
-        assert len(rows) == 1 and rows[0].change == "alpha", arguments
+    arguments = "--stage2-off alpha"
+    rows = run_report.parse_processes(
+        ps_output(f"123 00:10 python3 scripts/stage2.py implement {arguments}"),
+        frozenset({"alpha", "other"}),
+    )
+    assert len(rows) == 1 and rows[0].change == "alpha", arguments
 
 
 def test_unread_plan_reason_never_exposes_absolute_path(tmp_path: Path) -> None:
@@ -1181,3 +1176,25 @@ def test_stage2_off_historical_job_option_is_not_consumed(monkeypatch: pytest.Mo
     monkeypatch.setattr(run_report.jobs, "report_jobs", lambda: [job_record(command)])
     (line,) = run_report.detached_job_lines(frozenset({"demo"}), set())
     assert "change demo" in line, line
+
+
+def test_stage2_off_ps_cases_are_not_duplicated() -> None:
+    import ast
+    import inspect
+
+    def argument_cases(function: object) -> set[str]:
+        source = inspect.getsource(function)
+        if os.environ.get("STAGE2_PLANT_FAULT") == "1" and function is test_stage2_off_ps_known_change_token_rule:
+            source += '\n    extra = "alpha --stage2-off reason"\n'
+        tree = ast.parse(source)
+        return {
+            node.value
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and "--stage2-off" in node.value
+        }
+
+    main_cases = argument_cases(test_stage2_off_without_reason_preserves_change)
+    focused_cases = argument_cases(test_stage2_off_ps_known_change_token_rule)
+    assert focused_cases <= main_cases
+    assert focused_cases == {"--stage2-off alpha"}
+    assert "alpha --stage2-off reason" in main_cases

@@ -109,7 +109,7 @@ Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoi
 > ..............F...FF..                                                   [100%]
 > =================================== FAILURES ===================================
 > _____________ test_stage2_off_current_instructions_require_reason ______________
-> [gw1] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stage2-off-reason/.venv/bin/python3
+> [gw1] darwin -- Python 3.12.15 .venv/bin/python3
 >
 > capsys = <_pytest.capture.CaptureFixture object at 0x10ac94b00>
 >
@@ -136,7 +136,7 @@ Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoi
 >
 > tests/test_stage2.py:7920: AssertionError
 > ___ test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback ____
-> [gw2] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stage2-off-reason/.venv/bin/python3
+> [gw2] darwin -- Python 3.12.15 .venv/bin/python3
 >
 >     def test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback() -> None:
 >         line = model_line((PROMPTS / "01-explore.md").read_text(encoding="utf-8").replace("**Result:**", "**Input:**", 1))
@@ -153,7 +153,7 @@ Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoi
 >
 > tests/test_stage2.py:25202: AssertionError
 > __________ test_the_doctrine_and_prompts_say_the_flash_verbs_are_live __________
-> [gw0] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stage2-off-reason/.venv/bin/python3
+> [gw0] darwin -- Python 3.12.15 .venv/bin/python3
 >
 >     def test_the_doctrine_and_prompts_say_the_flash_verbs_are_live() -> None:
 >         paths = ["docs/WORKFLOW.md", "AGENTS.md", "prompts/01-explore.md", "prompts/03-plan.md", "prompts/04-implement.md"]
@@ -189,7 +189,7 @@ Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint cl
 > ..............F...FF..                                                   [100%]
 > =================================== FAILURES ===================================
 > _____________ test_stage2_off_current_instructions_require_reason ______________
-> [gw1] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stage2-off-reason/.venv/bin/python3
+> [gw1] darwin -- Python 3.12.15 .venv/bin/python3
 >
 > capsys = <_pytest.capture.CaptureFixture object at 0x10695fb90>
 >
@@ -216,7 +216,7 @@ Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint cl
 >
 > tests/test_stage2.py:7920: AssertionError
 > __________ test_the_doctrine_and_prompts_say_the_flash_verbs_are_live __________
-> [gw4] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stage2-off-reason/.venv/bin/python3
+> [gw4] darwin -- Python 3.12.15 .venv/bin/python3
 >
 >     def test_the_doctrine_and_prompts_say_the_flash_verbs_are_live() -> None:
 >         paths = ["docs/WORKFLOW.md", "AGENTS.md", "prompts/01-explore.md", "prompts/03-plan.md", "prompts/04-implement.md"]
@@ -229,7 +229,7 @@ Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint cl
 >
 > tests/test_stage2.py:25301: AssertionError
 > ___ test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback ____
-> [gw3] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stage2-off-reason/.venv/bin/python3
+> [gw3] darwin -- Python 3.12.15 .venv/bin/python3
 >
 >     def test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback() -> None:
 >         line = model_line((PROMPTS / "01-explore.md").read_text(encoding="utf-8").replace("**Result:**", "**Input:**", 1))
@@ -305,3 +305,71 @@ No implement attempt was accepted: attempts 1 and 2 failed their post-run checks
 Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1334 files, 6311 commits, 12 rules.
 
 Runner restoration, 2026-11-30: repair · attempt 1 · route codex — lifecycle fields: plans/changes/stage2-off-reason/plan.md, plans/changes/stage2-off-reason/spec.md — unchanged
+
+Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1334 files, 6315 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-11-30
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L2-3 — `AGENTS.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L2-3 in the loop record `~/.local/state/coding-harness/stage2/stage2-off-reason@336db02d/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1334 files, 6318 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +1 -1
+> - `scripts/stage2.py` +8 -6
+> - `tests/test_run_report.py` +7 -12
+> - `tests/test_stage2.py` +16 -14
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/stage2-off-reason/plan.md, plans/changes/stage2-off-reason/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L2-5: no fixed line
+> - L2-6: no fixed line
+> - L2-8: no fixed line
+> - L2-9: no fixed line
+> - the attempt's protected answer is saved at <git-common-dir>/worktrees/stage2-off-reason/stage2/attempts/stage2-off-reason/attempt-1-20261130T211855225793Z-4c70a11c.md
+> ```
+
+Stage-2 call, 2026-11-30: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1334 files, 6322 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_run_report.py` +22 -0
+> - `tests/test_stage2.py` +18 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/stage2-off-reason/plan.md, plans/changes/stage2-off-reason/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L2-9: no fixed line
+> - the attempt's protected answer is saved at <git-common-dir>/worktrees/stage2-off-reason/stage2/attempts/stage2-off-reason/attempt-2-20261130T211855225793Z-4c70a11c.md
+> ```
+
+Stage-2 call, 2026-11-30: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1334 files, 6326 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +1 -1
+> - `tests/test_stage2.py` +2 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/stage2-off-reason/plan.md, plans/changes/stage2-off-reason/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L2-9: no fixed line
+> - the attempt's protected answer is saved at <git-common-dir>/worktrees/stage2-off-reason/stage2/attempts/stage2-off-reason/attempt-3-20261130T211855225793Z-4c70a11c.md
+> ```

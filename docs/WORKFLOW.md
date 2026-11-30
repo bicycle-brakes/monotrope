@@ -1116,7 +1116,7 @@ attempt's line and never logs an interval the runner is measuring. An explicit `
 the call; it never selects the fallback.
 If the model process itself fails, the runner restores the worktree to the
 baseline commit (every path except the change's `findings.md`), says what it
-undid and exits 1; the next step is `implement <change> --stage2-off <reason>`.
+undid and exits 1; the next step is `implement <change> --stage2-off <REASON>`.
 An `implement` or `repair` attempt must also have done work: its model call
 changed at least one Git-visible thing beyond the runner's own records — the
 change's `findings.md` and the body of the plan's `## Time used` section, both
@@ -2361,7 +2361,7 @@ day session would ask:
 
 1. **Codex at capacity:** wait four minutes and retry once. If the retry
    fails too, Sonnet 5.5 takes that one step — a repair through
-   `stage2.py repair <change> --stage2-off "<reason>"`, a phase-6 review or
+   `stage2.py repair <change> --stage2-off "<REASON>"`, a phase-6 review or
    re-check through a read-only Sonnet 5.5 sub-agent whose rows the
    orchestrator records unchanged, in the runner's form: the block ends
    with `Reviewed commit: <full sha of the reviewed head>` and, when no row

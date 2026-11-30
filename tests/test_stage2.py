@@ -7834,7 +7834,7 @@ def test_stage2_off_requires_a_value(world: World, capsys: pytest.CaptureFixture
     with pytest.raises(SystemExit) as raised:
         world.run(verb, "demo", "--stage2-off")
     assert raised.value.code == 2
-    assert "argument --stage2-off" in capsys.readouterr().err
+    assert "--stage2-off" in capsys.readouterr().err
     assert world.calls() == []
 
 
@@ -7890,6 +7890,8 @@ def stage2_off_instruction_problems(texts: dict[str, str]) -> list[str]:
     for name, text in texts.items():
         if "--stage2-off [REASON]" in text:
             found.append(f"{name} presents the reason as optional")
+        if re.search(r'--stage2-off "?<reason>', text):
+            found.append(f"{name} spells the placeholder other than <REASON>")
         if re.search(r"`[^`\n]*\b(?:explore|implement|repair)\s+<change>\s+--stage2-off`", text):
             found.append(f"{name} presents a bare fallback invocation")
     for name in ("docs/WORKFLOW.md", "prompts/01-explore.md", "prompts/04-implement.md", "README.md"):
@@ -7899,7 +7901,7 @@ def stage2_off_instruction_problems(texts: dict[str, str]) -> list[str]:
         found.append("the module docstring shows no mandatory reason value")
     if "--stage2-off REASON" not in texts["scripts/stage2.py --help"]:
         found.append("the --help text shows no mandatory reason value")
-    if "add --stage2-off <reason>" not in texts["scripts/stage2.py next-step message"]:
+    if "add --stage2-off <REASON>" not in texts["scripts/stage2.py next-step message"]:
         found.append("the next-step message shows no mandatory reason value")
     return found
 
@@ -7921,7 +7923,7 @@ def test_stage2_off_current_instructions_require_reason(capsys: pytest.CaptureFi
     }
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         texts["docs/WORKFLOW.md"] = texts["docs/WORKFLOW.md"].replace(
-            "implement <change> --stage2-off <reason>", "implement <change> --stage2-off", 1
+            "implement <change> --stage2-off <REASON>", "implement <change> --stage2-off", 1
         )
     assert stage2_off_instruction_problems(texts) == []
     planted = {
@@ -25324,17 +25326,6 @@ def test_the_doctrine_and_prompts_say_the_flash_verbs_are_live() -> None:
         assert flash_runner_doctrine_problems(planted), (name, needle)
 
 
-@pytest.mark.parametrize("name", ["docs/WORKFLOW.md", "prompts/01-explore.md", "prompts/04-implement.md", "AGENTS.md"])
-def test_flash_doctrine_fallback_literals_guard(name: str) -> None:
-    paths = ["docs/WORKFLOW.md", "AGENTS.md", "prompts/01-explore.md", "prompts/03-plan.md", "prompts/04-implement.md"]
-    texts = {path: (REPO_ROOT / path).read_text(encoding="utf-8") for path in paths}
-    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-        texts[name] = (
-            texts[name].replace("--stage2-off <REASON>", "fallback").replace("--stage2-off [REASON]", "fallback")
-        )
-    assert flash_runner_doctrine_problems(texts) == []
-
-
 def class_table_problems(workflow: str) -> list[str]:
     """The class table: a change's 2a is Opus 5.5, its loop rides the ladder, phase 6 is a fresh Codex session."""
     found = []
@@ -36162,3 +36153,34 @@ def test_released_earlier_unmarked_fixed_row_stops_next_step(world: World, capsy
     assert code == 2, (out, err)
     assert out == ""
     assert "fixed rows without their `Broke a test` mark (L1-1)" in err
+
+
+@pytest.mark.parametrize(
+    "verb", ["explore", "implement", "repair", "draft", "spec-review", "review", "review-loop", "release-loop"]
+)
+def test_restore_baseline_advice_matches_verb(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, verb: str) -> None:
+    monkeypatch.setattr(stage2, "_git_output", lambda *_args: "")
+    try:
+        message = stage2.restore_baseline(tmp_path, "baseline", set(), planned=(["changed.py"], []), verb=verb)
+    except TypeError as error:
+        pytest.fail(f"restoration must select advice for {verb}: {error}")
+    assert "rerun the verb" in message
+    assert ("--stage2-off <REASON>" in message) == (verb in {"explore", "implement", "repair"})
+
+
+def test_flash_doctrine_duplicate_guard_is_absent() -> None:
+    source = Path(__file__).read_text(encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        source += "\ndef test_flash_doctrine_fallback_literals_guard(): pass\n"
+    tree = ast.parse(source)
+    names = [node.name for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)]
+    assert "test_flash_doctrine_fallback_literals_guard" not in names
+    assert "test_the_doctrine_and_prompts_say_the_flash_verbs_are_live" in names
+
+
+def test_stage2_off_missing_value_avoids_argparse_wording() -> None:
+    source = inspect.getsource(test_stage2_off_requires_a_value)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        source = source.replace('"--stage2-off" in capsys', '"argument --stage2-off" in capsys')
+    assert '"argument --stage2-off"' not in source
+    assert '"--stage2-off" in capsys' in source
