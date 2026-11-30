@@ -145,51 +145,67 @@ if [ -n "$top" ]; then
   elif [ -n "$main_top" ] && [ -d "$main_top/.beads" ]; then beads_root=$main_top
   fi
 fi
-if [ -n "$beads_root" ] && command -v bd >/dev/null 2>&1; then
-  key=$(printf '%s' "$beads_root" | shasum | cut -c1-12)
-  cache="$cache_dir/beads-$key.json"
-  lock="$cache_dir/beads-$key.lock"
-  ttl=30
-  mtime=$(mtime_of "$cache")
-  age=$(( now - mtime ))
-  if [ "$age" -ge "$ttl" ] && mkdir "$lock" 2>/dev/null; then
-    # A repository that pins its tracker version ships a wrapper; use it.
-    bdc=bd; [ -x "$beads_root/tools/bd" ] && bdc="$beads_root/tools/bd"
-    nohup bash -c '
-      "$4" -C "$1" list --status in_progress --brief --skip-labels --json -q 2>/dev/null > "$2.tmp" \
-        && mv "$2.tmp" "$2"
-      rm -f "$2.tmp"; rmdir "$3"
-    ' _ "$beads_root" "$cache" "$lock" "$bdc" >/dev/null 2>&1 &
-  fi
-  # A lock older than two minutes belongs to a refresh that died; release it.
-  lmt=$(stat -f %m "$lock" 2>/dev/null || stat -c %Y "$lock" 2>/dev/null || echo "$now")
-  [ $(( now - lmt )) -gt 120 ] && rmdir "$lock" 2>/dev/null
-
-  if [ -s "$cache" ]; then
-    prefix="$(basename "$beads_root")-"
-    summary=$(jq -r --arg p "$prefix" '
-      (.issues // . // []) as $all
-      | ($all | length) as $n
-      | if $n == 0 then "none"
-        else ($all | sort_by(.updated_at // "") | reverse) as $s
-          # Never a bare id: every bead shown carries its title. The two most
-          # recently touched are named; the rest are only counted.
-          | [ $s[:2][] | "\($o)\(.id | ltrimstr($p))\($r) „\(.title | if length > 45 then .[:44] + "…" else . end)“" ]
-          | join("  ·  ")
-            + (if $n > 2 then "  \($d)(+\($n - 2) weitere)\($r)" else "" end)
-          | "\($o)\($n) Beads in Arbeit:\($r) " + .
-        end' --arg o "$c_beads" --arg d "$dim" --arg r "$reset" "$cache" 2>/dev/null)
-    if [ -n "$summary" ]; then
-      stale=""
-      [ "$age" -ge $(( ttl * 4 )) ] && stale=" ${dim}(Stand vor $(( age / 60 )) min)${reset}"
-      if [ "$summary" = "none" ]; then
-        printf '%s\n' "${dim}◆ keine Beads in Arbeit${reset}${stale}"
-      else
-        printf '%s\n' "${c_beads}◆${reset} ${summary}${stale}"
-      fi
+if [ -n "$beads_root" ]; then
+  # Trust decides before the cache is read or a bd runs (bead
+  # coding-harness-5ane.2): an untrusted wrapper repository shows only its
+  # skip notice and runs no bd at all — neither its own wrapper nor one from
+  # the PATH; a wrapper-less repository keeps the bd on PATH as before. The
+  # helper comes from beside this script (installed: ~/.claude/hooks/), never
+  # from the repository being displayed.
+  # Without the helper's answer only a wrapper repository fails closed.
+  tt_state=wrapperless; tt_bd=""
+  [ -x "$beads_root/tools/bd" ] && tt_state=unavailable
+  tt_helper="$(dirname "$0")/hooks/tracker-trust.sh"
+  tt_out=$(bash "$tt_helper" "$beads_root" 2>/dev/null) && eval "$tt_out"
+  if [ "$tt_state" = untrusted ]; then
+    printf '%s\n' "${dim}◆ bd: nicht vertraut${reset}"
+  elif [ "$tt_state" = unavailable ]; then
+    printf '%s\n' "${dim}◆ bd: Vertrauensprüfung nicht verfügbar${reset}"
+  elif [ "$tt_state" = trusted ] || command -v bd >/dev/null 2>&1; then
+    if [ "$tt_state" = trusted ]; then bdc=$tt_bd; else bdc=bd; fi
+    key=$(printf '%s' "$beads_root" | shasum | cut -c1-12)
+    cache="$cache_dir/beads-$key.json"
+    lock="$cache_dir/beads-$key.lock"
+    ttl=30
+    mtime=$(mtime_of "$cache")
+    age=$(( now - mtime ))
+    if [ "$age" -ge "$ttl" ] && mkdir "$lock" 2>/dev/null; then
+      nohup bash -c '
+        "$4" -C "$1" list --status in_progress --brief --skip-labels --json -q 2>/dev/null > "$2.tmp" \
+          && mv "$2.tmp" "$2"
+        rm -f "$2.tmp"; rmdir "$3"
+      ' _ "$beads_root" "$cache" "$lock" "$bdc" >/dev/null 2>&1 &
     fi
-  else
-    printf '%s\n' "${dim}◆ Beads werden geladen …${reset}"
+    # A lock older than two minutes belongs to a refresh that died; release it.
+    lmt=$(stat -f %m "$lock" 2>/dev/null || stat -c %Y "$lock" 2>/dev/null || echo "$now")
+    [ $(( now - lmt )) -gt 120 ] && rmdir "$lock" 2>/dev/null
+
+    if [ -s "$cache" ]; then
+      prefix="$(basename "$beads_root")-"
+      summary=$(jq -r --arg p "$prefix" '
+        (.issues // . // []) as $all
+        | ($all | length) as $n
+        | if $n == 0 then "none"
+          else ($all | sort_by(.updated_at // "") | reverse) as $s
+            # Never a bare id: every bead shown carries its title. The two most
+            # recently touched are named; the rest are only counted.
+            | [ $s[:2][] | "\($o)\(.id | ltrimstr($p))\($r) „\(.title | if length > 45 then .[:44] + "…" else . end)“" ]
+            | join("  ·  ")
+              + (if $n > 2 then "  \($d)(+\($n - 2) weitere)\($r)" else "" end)
+            | "\($o)\($n) Beads in Arbeit:\($r) " + .
+          end' --arg o "$c_beads" --arg d "$dim" --arg r "$reset" "$cache" 2>/dev/null)
+      if [ -n "$summary" ]; then
+        stale=""
+        [ "$age" -ge $(( ttl * 4 )) ] && stale=" ${dim}(Stand vor $(( age / 60 )) min)${reset}"
+        if [ "$summary" = "none" ]; then
+          printf '%s\n' "${dim}◆ keine Beads in Arbeit${reset}${stale}"
+        else
+          printf '%s\n' "${c_beads}◆${reset} ${summary}${stale}"
+        fi
+      fi
+    else
+      printf '%s\n' "${dim}◆ Beads werden geladen …${reset}"
+    fi
   fi
 fi
 

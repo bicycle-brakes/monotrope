@@ -61,24 +61,31 @@ Inspect the detached verification job's exit before phase 6.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_tracker_trust.py::test_untrusted_paths_never_run_local_wrapper — any of the three paths writes the marker, including reconciliation.
-- 2: not yet written tests/test_tracker_trust.py::test_trusted_paths_use_local_wrapper — any expected invocation is missing.
-- 1: not yet written tests/test_tracker_trust.py::test_untrusted_wrapper_repository_runs_no_path_bd — a recording bd on PATH is called for an untrusted wrapper repository.
-- 3: not yet written tests/test_tracker_trust.py::test_wrapperless_repository_keeps_todays_behavior — a repository without tools/bd shows bd: nicht vertraut or loses its beads line.
-- 8: not yet written tests/test_tracker_trust.py::test_trust_skip_reports_once_per_path — a skip is shown as a timeout, hides silently, repeats, or the start hook exits non-zero.
-- 9: not yet written tests/test_tracker_trust.py::test_trust_decided_before_cache_read — a pre-written cache of an untrusted wrapper repository is shown or injected.
-- 4: not yet written tests/test_tracker_trust.py::test_missing_trust_inputs_fail_closed — an absent, unreadable or blank list or missing origin authorizes execution.
-- 5: not yet written tests/test_tracker_trust.py::test_origin_matching_is_literal_and_exact — a partial or regex match grants trust.
-- 6: not yet written tests/test_handover_entry.py::test_blank_trust_patterns_do_not_authorize — blank lines expose untrusted content or a matching pattern is rejected.
-- 7: not yet written tests/test_tracker_trust.py::test_installed_helper_and_missing_helper — installation omits the helper or an unavailable helper or list grants trust or produces the wrong report.
-- 7: not yet written tests/test_tracker_trust.py::test_installer_reports_missing_list_without_seeding — the note is missing, changes exit status alone, or the list is created.
-- 4: not yet written tests/test_tracker_trust.py::test_relative_xdg_config_home_is_ignored — a repository-controlled relative configuration authorizes its wrapper.
+- 1: tests/test_tracker_trust.py::test_untrusted_paths_never_run_local_wrapper — any of the three paths writes the marker, including reconciliation.
+- 2: tests/test_tracker_trust.py::test_trusted_paths_use_local_wrapper — any expected invocation is missing.
+- 1: tests/test_tracker_trust.py::test_untrusted_wrapper_repository_runs_no_path_bd — a recording bd on PATH is called for an untrusted wrapper repository.
+- 3: tests/test_tracker_trust.py::test_wrapperless_repository_keeps_todays_behavior — a repository without tools/bd shows bd: nicht vertraut or loses its beads line.
+- 8: tests/test_tracker_trust.py::test_trust_skip_reports_once_per_path — a skip is shown as a timeout, hides silently, repeats, or the start hook exits non-zero.
+- 9: tests/test_tracker_trust.py::test_trust_decided_before_cache_read — a pre-written cache of an untrusted wrapper repository is shown or injected.
+- 4: tests/test_tracker_trust.py::test_missing_trust_inputs_fail_closed — an absent, unreadable or blank list or missing origin authorizes execution.
+- 5: tests/test_tracker_trust.py::test_origin_matching_is_literal_and_exact — a partial or regex match grants trust.
+- 6: tests/test_handover_entry.py::test_blank_trust_patterns_do_not_authorize — blank lines expose untrusted content or a matching pattern is rejected.
+- 7: tests/test_tracker_trust.py::test_installed_helper_and_missing_helper — installation omits the helper or an unavailable helper or list grants trust or produces the wrong report.
+- 7: tests/test_tracker_trust.py::test_installer_reports_missing_list_without_seeding — the note is missing, changes exit status alone, or the list is created.
+- 4: tests/test_tracker_trust.py::test_relative_xdg_config_home_is_ignored — a repository-controlled relative configuration authorizes its wrapper.
 
 ## Explore fallback
 
 On 2026-11-27 explore used the Stage-1 route, `claude-haiku-5-5`, because GLM through Z.ai had reached its weekly limit until 2026-11-29 (`research.md`).
 
+## Runner route — 2026-11-30
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
+
 ## Time used
 
 2026-11-27 21:12:54–21:15:06 UTC, 131 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-30 18:14:24–18:16:03 UTC, 99 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-11-30 18:17:30–18:39:35 UTC, 1325 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-11-30 18:39:48–18:49:28 UTC, 580 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
+2026-11-30 18:49:45–19:13:58 UTC, 1452 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `tools/claude-code/README.md` is an input kind the targeted selector does not cover · measured by the runner

@@ -76,6 +76,43 @@ cwd=$(jq_pick '.cwd')
 source=$(jq_pick '.source')
 [ -z "$source" ] && source=startup
 
+# ── trust decides before anything can run a bd (bead coding-harness-5ane.2) ──
+# For an untrusted wrapper repository this hook holds back reconciliation and
+# prime — the reconciliation would reach the repository's own tools/bd
+# indirectly — and reports once: one stderr line naming the trust list, plus
+# its own SessionStart JSON, then exit 0. A wrapper-less repository keeps
+# today's behaviour; a trusted one runs the normal flow. The helper is loaded
+# from beside this script, never from elsewhere.
+# Without the helper's answer only a wrapper repository fails closed; one
+# without an executable tools/bd runs no repository code and stays as it was.
+tt_state=wrapperless
+[ -x "$repo_root/tools/bd" ] && tt_state=unavailable
+tt_list=""
+tt_out=$(bash "$hook_dir/tracker-trust.sh" "$repo_root" 2>/dev/null) && eval "$tt_out"
+case $tt_state in
+  untrusted | unavailable)
+    # Name the list in the report; without the helper's answer, the default base.
+    tt_fallback="$tt_list"
+    [ -n "$tt_fallback" ] || tt_fallback="$HOME/.config/coding-harness/trusted-repositories"
+    if [ "$tt_state" = untrusted ]; then
+      tt_kontext="Beads nicht gelesen: Repository nicht vertraut"
+      tt_zeile="⚠ Beads-Start-Hook: Repository nicht vertraut — kein bd wird ausgeführt (Vertrauensliste: $tt_fallback)"
+    else
+      tt_kontext="Beads nicht gelesen: Vertrauensprüfung nicht verfügbar"
+      tt_zeile="⚠ Beads-Start-Hook: Vertrauensprüfung nicht verfügbar — kein bd wird ausgeführt (Vertrauensliste: $tt_fallback)"
+    fi
+    printf '%s\n' "$tt_zeile" >&2
+    if command -v jq >/dev/null 2>&1; then
+      jq -n --arg c "$tt_kontext" \
+        '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $c}}'
+    else
+      # The context text is a fixed literal, so a hand-built JSON stays valid.
+      printf '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$tt_kontext"
+    fi
+    exit 0
+    ;;
+esac
+
 # ── may this session write? Conservative: only a clear yes writes. ──────────
 grund=""
 [ -n "$CLAUDE_RECAP_CHILD" ] && grund="Kindprozess des Recaps"

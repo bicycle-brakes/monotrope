@@ -87,3 +87,134 @@ Spec review commit: 9a7e69f6f8e283a822750d48b2c20717c3c85e12
 | S-25 | [AMBIGUITY] | SPEC | base | spec.md, Terms ("Trusted repository": `${XDG_CONFIG_HOME:-$HOME/.config}/coding-harness/trusted-repositories`) | The spec does not say what a relative `XDG_CONFIG_HOME` means. Reading A: shell expansion as written. A value such as `.config` then resolves against the process's working directory. For the status line and the handover hook that is normally the repository being shown, and the start hook first changes into its repository. A repository could then ship `.config/coding-harness/trusted-repositories` containing its own origin and authorize its own wrapper. Reading B: the XDG Base Directory rule applies, a relative value is ignored, and the list is read from `$HOME/.config`. Test: set `XDG_CONFIG_HOME=.config` and use an untrusted wrapper repository that contains that file with its own origin. Run the status line and both hooks from inside it. Under A the wrapper writes its marker; under B it does not. | Opus | in spec — maintainer 2026-11-30 (decisions.md Q-5): reading B, a relative XDG_CONFIG_HOME is ignored | — |
 
 Stage-2 call, 2026-11-30: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1334 files, 6297 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1334 files, 6300 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/bd-trust-check/plan.md` +12 -12
+> - `tests/test_beads_start.py` +11 -1
+> - `tests/test_handover_entry.py` +24 -0
+> - `tests/test_tracker_trust.py` +836 -0
+> - `tools/claude-code/README.md` +45 -3
+> - `tools/claude-code/hooks/beads-start.sh` +37 -0
+> - `tools/claude-code/hooks/handover.sh` +35 -4
+> - `tools/claude-code/hooks/tracker-trust.sh` +87 -0
+> - `tools/claude-code/install.sh` +22 -0
+> - `tools/claude-code/statusline.sh` +56 -42
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_tracker_trust.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_tracker_trust.py:202:12: RET504 Unnecessary assignment to `env` before `return` statement
+>     |
+> 200 |         "XDG_CONFIG_HOME": str(xdg) if xdg is not None else str(home / ".config-leer"),
+> 201 |     }
+> 202 |     return env
+>     |            ^^^ RET504
+>     |
+>     = help: Remove unnecessary assignment
+>
+> Found 1 error.
+> No fixes available (1 hidden fix can be enabled with the `--unsafe-fixes` option).
+> ```
+
+Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1336 files, 6304 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/bd-trust-check/plan.md` +12 -12
+> - `tests/test_tracker_trust.py` +38 -24
+> - `tools/claude-code/hooks/handover.sh` +8 -4
+> - `tools/claude-code/hooks/tracker-trust.sh` +20 -19
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_tracker_trust.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>         """Criterion 8: an untrusted skip is reported exactly once per path — not
+>         as a timeout, never silently, never repeated, and the start hook exits 0."""
+>         ns = _sandbox(tmp_path, name="r1")
+>         _vertraue(ns.xdg, "https://github.com/andere/anders.git")
+>     
+>         erg = _start(ns)
+>         assert erg.returncode == 0, erg.stderr
+>         assert erg.stderr.strip().count("\n") == 0 and "Repository nicht vertraut" in erg.stderr
+>         assert erg.stderr.count("nicht vertraut") == 1, f"repeated: {erg.stderr}"
+>         data = json.loads(erg.stdout)
+>         kontext = data["hookSpecificOutput"]["additionalContext"]
+>         assert kontext.count("Repository nicht vertraut") == 1
+>         assert "keine Antwort" not in kontext + erg.stderr, "the skip must not read as a timeout"
+>     
+>         root = _display_root(tmp_path, name="display-r1")
+>         repo = _mini_repo(tmp_path, name="repo-r1")
+>         home = tmp_path / "home-r1"
+> >       home.mkdir()
+>
+> tests/test_tracker_trust.py:651: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> self = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4329/popen-gw2/test_trust_skip_reports_once_p0/home-r1')
+> mode = 511, parents = False, exist_ok = False
+>
+>     def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+>         """
+>         Create a new directory at this given path.
+>         """
+>         try:
+> >           os.mkdir(self, mode)
+> E           FileExistsError: [Errno 17] File exists: '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4329/popen-gw2/test_trust_skip_reports_once_p0/home-r1'
+>
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py:1311: FileExistsError
+> ______________ test_untrusted_wrapper_repository_runs_no_path_bd _______________
+> [gw1] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/bd-trust-check/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4329/popen-gw1/test_untrusted_wrapper_reposit0')
+>
+>     def test_untrusted_wrapper_repository_runs_no_path_bd(tmp_path: Path) -> None:
+>         """Criterion 1: an untrusted wrapper repository reaches neither its own
+>         wrapper nor a recording bd on the PATH — through any of the three paths."""
+>         ns = _sandbox(tmp_path, name="u2")
+>         _vertraue(ns.xdg, "https://github.com/andere/anders.git")
+>         bin_dir, fake_log = _fake_bd_bin(tmp_path, name="bin-u2")
+>         extra = {"PATH": str(bin_dir) + os.pathsep + os.environ["PATH"], "FAKE_BD_LOG": str(fake_log)}
+>     
+>         erg = _start(ns, extra=extra)
+>         assert erg.returncode == 0, erg.stderr
+>         assert HK_UNTRUSTED in json.loads(erg.stdout)["hookSpecificOutput"]["additionalContext"]
+>         assert _ruhe(ns.log) == [] and _ruhe(fake_log) == [], "a bd ran for an untrusted repository"
+>     
+>         root = _display_root(tmp_path, name="display-u2")
+>         repo = _mini_repo(tmp_path, name="repo-u2")
+>         home = tmp_path / "home-u2"
+> >       home.mkdir()
+>
+> tests/test_tracker_trust.py:580: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> self = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4329/popen-gw1/test_untrusted_wrapper_reposit0/home-u2')
+> mode = 511, parents = False, exist_ok = False
+>
+>     def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+>         """
+>         Create a new directory at this given path.
+>         """
+>         try:
+> >           os.mkdir(self, mode)
+> E           FileExistsError: [Errno 17] File exists: '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4329/popen-gw1/test_untrusted_wrapper_reposit0/home-u2'
+>
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py:1311: FileExistsError
+> =========================== short test summary info ============================
+> FAILED tests/test_tracker_trust.py::test_missing_trust_inputs_fail_closed[no-origin]
+> FAILED tests/test_tracker_trust.py::test_trusted_paths_use_local_wrapper - Fi...
+> FAILED tests/test_tracker_trust.py::test_wrapperless_repository_keeps_todays_behavior
+> FAILED tests/test_tracker_trust.py::test_untrusted_paths_never_run_local_wrapper
+> FAILED tests/test_tracker_trust.py::test_trust_skip_reports_once_per_path - F...
+> FAILED tests/test_tracker_trust.py::test_untrusted_wrapper_repository_runs_no_path_bd
+> 6 failed, 10 passed in 6.09s
+> ```
+
+Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1336 files, 6304 commits, 12 rules.
