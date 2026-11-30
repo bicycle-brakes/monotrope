@@ -251,3 +251,53 @@ Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint cl
 > FAILED tests/test_stage2.py::test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback
 > 3 failed, 19 passed in 5.87s
 > ```
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model hy4-flash-free · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model hy3 · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model hy4-preview · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model kimi-k2.7-code · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model deepseek-v4-pro · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model glm-5.3 · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model grok-4.7 · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model qwen3.8-max · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model kimi-k3 · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1334 files, 6306 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1334 files, 6307 commits, 12 rules.
+
+## Orchestrator hand finish — 2026-11-30
+
+No implement attempt was accepted: attempts 1 and 2 failed their post-run checks on three tests, attempt 3 did no work. The work of the last failing attempt was left in the worktree; the orchestrator completed it by hand in `3e8c9497` (the step plan.md reserves for the orchestrator: `prompts/01-explore.md`, `prompts/04-implement.md` and `README.md` show `--stage2-off <REASON>`; the criterion ledger drops `not yet written` for the tests that now exist) and committed it after a green `make verify`. This entry answers review-loop row L1-7.

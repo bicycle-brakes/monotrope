@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-30
 supersedes: null
 superseded_by: null
 bead: coding-harness-73gi.6
@@ -21,20 +21,14 @@ tags: [research]
 
 Class: bounded. The flag takes an optional value, so a change name can be swallowed as the reason; a guard at scripts/stage2.py:11401 catches that after the fact. Make the value mandatory (no nargs='?'), delete the guard and its test, and keep the recorded reason where it is.
 
-Phase 1 per [`prompts/01-explore.md`](../../../prompts/01-explore.md); this
-file is empty until it has run.
-
-> **Bring the provenance up to date.** The frontmatter says
-> `provenance: human-written` — that holds for this skeleton. Whoever fills it
-> with a language model sets `ai-drafted-reviewed` and adds `produced_by:` and
-> `review:` (`provenance.yaml`, class `ai-drafted-reviewed`,
-> `review_required: true`).
+Phase 1 per [`prompts/01-explore.md`](../../../prompts/01-explore.md), run on
+2026-11-28 (below).
 
 Stage-2 call, 2026-11-28: explore · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-haiku-5-5 · reason GLM through Z.ai at its weekly limit until 2026-11-29 · leak check clean over 1325 files, 6213 commits, 12 rules.
 
 ## Runner exploration — 2026-11-28
 
-Research for `stage2-off-reason`, ready to append to `plans/changes/stage2-off-reason/research.md`. I read files only and changed nothing.
+Research for `stage2-off-reason`. The explorer read files only and changed nothing.
 
 ## What exists today
 
@@ -77,4 +71,4 @@ Research for `stage2-off-reason`, ready to append to `plans/changes/stage2-off-r
 - `tests/test_stage2.py`: delete `test_a_change_name_after_the_stage2_off_flag_is_named_as_eaten`; re-check `test_stage2_off_is_only_for_work_verbs`; update the string assertions around lines 24878–25046 if the prompt or doc wording changes.
 - `tests/test_run_report.py`: `test_stage2_off_without_reason_preserves_change`, if the parser changes.
 - `prompts/01-explore.md`, `prompts/04-implement.md`, `docs/WORKFLOW.md` (lines listed above), and possibly the two ADRs: the bracketed form and the bare-flag examples.
-- Not expected to change: `scripts/stage2_session.py` and `tests/test_stage2_session.py`, which refuse a bare flag on the session verb independently.
+- Not expected to change: `scripts/stage2_session.py`, which refuses a bare flag on the session verb independently. `tests/test_stage2_session.py` does change: decisions.md Q-3 (row S-10) has `test_the_session_switches_belong_to_no_other_verb` pass a reason (correction of 2026-11-30, review-loop L1-3).
