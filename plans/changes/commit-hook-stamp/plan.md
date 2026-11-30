@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-23
 last_reviewed: 2026-11-23
-updated: 2026-11-23
+updated: 2026-11-30
 supersedes: null
 superseded_by: null
 bead: coding-harness-yv9i.2
@@ -28,20 +28,19 @@ Starts unless you say stop.
 
 ## Files and sequence
 
-The plan remains provisional until the maintainer settles the open phase-2a ambiguities; do not start implementation on this card yet.
+1. Create `scripts/hooks/stamp_staged.py`: select staged added or modified held blobs, use the currency gate's classification and stamp writer (derive stampable findings from its set excluding unreadable dates), prepare and validate every result before publishing any index or matching working-file changes, preserve modes and all other bytes, and emit path-naming notices on standard error. Measurement refusal, including missing runtime or PyYAML, passes unchanged; unsafe input or stamping failure refuses without partial changes. A later unrelated abort keeps successful stamps.
+2. Create `tests/test_commit_hook_stamp.py`: use temporary Git repositories and real commits to exercise the criteria, including a controlled Beads stand-in, simulated regenerated hook, installer, kit and installation check. Replace ledger markers when tests exist.
+3. Update `tools/bd` as the repository hook installation entry point to invoke new `scripts/hooks/install.sh` after successful bootstrap or hook installation; the installer re-adds the stamping invocation idempotently after regeneration and supplies a check mode reporting a missing invocation. Update `Makefile` to run that check in verification without treating an uninstalled hook as installed. Exercise fresh and regenerated installation without assuming Beads preserves foreign lines.
+4. After the accepted implementation attempt, the orchestrator edits held path `.beads/hooks/pre-commit` to invoke the script outside the managed section and `scripts/kit/manifest.yaml` to carry the script and installer with their dependencies. The orchestrator owns all edits to these held paths.
+5. Update `docs/WORKFLOW.md` for installed-hook stamping, partial staging, timezone and bypass limits, and the installation/check commands. No files are deleted; a bounded change has no design or ADR.
 
-1. Create `scripts/hooks/stamp_staged.py` to select staged held documents, reuse the gate's classification and stamp writer, validate all results before changing the index, and preserve modes and staged bytes outside the date. Update a working file only when it matched its staged version; otherwise leave it unchanged and report that fact. A later abort does not roll back a successful stamp. Report measurement refusal and leave the index untouched; report runtime and stamping failures. Keep existing stamp callers intact.
-2. Create `tests/test_commit_hook_stamp.py` with temporary Git repositories and real commits to exercise staging, failures, the installed and regenerated hook, and tracker integration through a controlled stand-in. Replace the ledger's `not yet written` markers when tests exist.
-3. After the accepted implementation attempt, the orchestrator edits held path `.beads/hooks/pre-commit` to call the script outside the managed section, preserving tracker behavior, and `scripts/kit/manifest.yaml` to carry the script. Exercise actual installation and regeneration; if another held installer path is needed, the orchestrator owns that edit too.
-4. Change `docs/WORKFLOW.md` to explain automatic stamping for installed hooks, its working-file boundary and the continued manual command for hook-bypassed commits. The runner owns derived index and findings updates. No files are deleted; no design or ADR is due for a bounded change.
-
-Do not change the Beads managed section, tracker data, CI gate, other stamp writers, or custom hook configurations.
+Do not change the Beads managed section, tracker data, CI currency policy, other stamp writers or custom hook configurations.
 
 ## Verification
 
 ```sh
 python3 -m pytest tests/test_commit_hook_stamp.py tests/test_frontmatter_current.py -q
-make verify
+python3 scripts/jobs.py start -- make verify
 ```
 
 ## Criterion ledger
@@ -52,16 +51,19 @@ make verify
 - 4: not yet written tests/test_commit_hook_stamp.py::test_unsafe_header_blocks_commit_with_diagnostic — unsafe input commits or lacks a path and reason.
 - 5: not yet written tests/test_commit_hook_stamp.py::test_beads_hook_still_runs_and_propagates_failure — tracker execution is skipped or failure ignored.
 - 6: not yet written tests/test_commit_hook_stamp.py::test_deleted_and_nonheld_paths_are_untouched — deletion or non-held content changes.
-- 7: not yet written tests/test_commit_hook_stamp.py::test_measurement_refusal_warns_and_preserves_index — measurement refusal blocks, silently passes, or changes the index.
-- 8: not yet written tests/test_commit_hook_stamp.py::test_later_failure_preserves_entire_index — an earlier index entry changes after a later failure.
-- 9: not yet written tests/test_commit_hook_stamp.py::test_installed_and_regenerated_hook_stamps — installation or regeneration loses the invocation.
+- 7: not yet written tests/test_commit_hook_stamp.py::test_measurement_refusal_warns_and_preserves_index — shallow history, empty held set, missing Python or PyYAML blocks, silently passes, or changes content.
+- 8: not yet written tests/test_commit_hook_stamp.py::test_later_failure_preserves_entire_index — an earlier index entry or working file changes after a later failure.
+- 9: not yet written tests/test_commit_hook_stamp.py::test_installed_and_regenerated_hook_stamps — fresh installation or the installer after simulated regeneration loses the invocation.
 - 10: not yet written tests/test_commit_hook_stamp.py::test_future_threshold_matches_currency_gate — the threshold differs from tomorrow UTC.
 - 11: not yet written tests/test_commit_hook_stamp.py::test_kit_contains_staged_stamp_script — the assembled kit lacks the script.
-- 12: not yet written tests/test_commit_hook_stamp.py::test_post_stamp_validation_blocks_invalid_result — a failed validation permits a commit.
+- 12: not yet written tests/test_commit_hook_stamp.py::test_post_stamp_validation_blocks_invalid_result — a failed validation permits a commit, or an unstaged or untouched path is measured.
 - 13: not yet written tests/test_commit_hook_stamp.py::test_later_commit_abort_keeps_stamp — an abort after successful stamping rolls the index back.
+- 14: not yet written tests/test_commit_hook_stamp.py::test_installation_check_reports_missing_invocation — a hook without the invocation passes silently.
+- 15: not yet written tests/test_commit_hook_stamp.py::test_current_checkpoint_stamp_is_unchanged — a current staged document changes.
 
 ## Time used
 
 2026-11-23 17:16:42–17:19:01 UTC, 139 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-23 17:30:30–17:33:13 UTC, 163 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-23 17:38:02–17:40:19 UTC, 137 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-11-30 21:30:05–21:32:25 UTC, 141 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
