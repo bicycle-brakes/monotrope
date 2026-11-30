@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-11-23
+updated: 2026-11-29
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -86,7 +86,7 @@ handover to the next phase — not the chat history.**
 | 2b | Design *(by class)* | `plans/changes/<name>/design.md` | validator green; for an `architectural` change, an ADR draft in it | [`02b-design.md`](../prompts/02b-design.md) |
 | 3 | Plan | `plans/changes/<name>/plan.md` | validator green | [`03-plan.md`](../prompts/03-plan.md) |
 | 4 | Implement | code + tests | `make verify` green | [`04-implement.md`](../prompts/04-implement.md) |
-| 4b | Review loop *(stage 2)* | the loop rows — outside the repository until the phase-6 verdict, then in `findings.md` (`release-loop`) | rounds until a clean round — the free swarm, the Flash swarm, then the paid ladder (ADR 0021); a targeted check after each runner repair and each orchestrator hand repair, the full `make verify` before phase 6 | [`04b-review-loop.md`](../prompts/04b-review-loop.md) |
+| 4b | Review loop *(stage 2)* | the loop rows — outside the repository until the phase-6 verdict, then in `findings.md` (`release-loop`) | rounds until a clean round or a consumed ladder — the free swarm, the Flash swarm, then the paid ladder (ADR 0021); a consumed ladder names `repair` for an open taken row and `review` once every one is repaired; a targeted check after each runner repair and each orchestrator hand repair, the full `make verify` before phase 6 | [`04b-review-loop.md`](../prompts/04b-review-loop.md) |
 | 5 | Verify | test output as evidence | the stop hook blocks on a red tree | [`05-verify.md`](../prompts/05-verify.md) |
 | 6 | Review | `plans/changes/<name>/findings.md` | the branch has merged `main` before the review, and the verdict holds only for the commit it saw (§3, "Pull requests stay mergeable"); no open `[AMBIGUITY]`, no open BLOCKER — `[DIVERGENT]` counts as a BLOCKER | [`06-review.md`](../prompts/06-review.md) |
 | 7 | Commit | pull request | CI green | [`07-commit.md`](../prompts/07-commit.md) |
@@ -535,7 +535,7 @@ What this does not do:
 | Decisions | `scripts/check_adr_answers.py`, `scripts/harness.py`, `.github/PULL_REQUEST_TEMPLATE/decision.md` | the gate `adr-answers`; `decide adr` records the maintainer's ADR answers; the decision pull request's block |
 | Interview | `scripts/check_interview_minimums.py` | the gate `interview-minimums`: counts counted interview records per class at the spec gate and in verify, sees ADR paths in every diff state, compares per context — first parent on the main line (a `main` checkout or the hosted main-line run), else the merge base; a detached HEAD at `origin/main` is not measured and exits 3 — attributes an ADR edit to the change that claims it under `adr_files` (ADR 0014) — subject after the adoption day of `decisions/adoption.yaml`, here 2026-10-08 |
 | Question context | `scripts/check_question_context.py` | the gate `question-context`: every `status: answered` record recorded on or after the adoption day keeps the context that was shown with it in its own `context` field — presence only, in live and archived `decisions.md`, with or without a spec; the cut-off is each answer's own recording day, read from the one em-dash date (`— YYYY-MM-DD`) that ends its decision statement (a closing parenthetical remark may follow); the adoption day itself is subject, older answers stay exempt, unreadable evidence exits 3 (ADR 0018) |
-| Criterion tests | `scripts/check_criterion_ledger.py` | the gate `criterion-ledger`: every test a plan's `## Criterion ledger` names is defined, every criterion of the spec has an entry, a not-yet-written entry stands only while the change is live; ledgers stay held after archiving, and archived plans dated before 2026-10-11 without one are exempt (ADR 0013); moving that cut-off date is a governance act — a decision pull request, never a drive-by edit of the gate |
+| Criterion tests | `scripts/check_criterion_ledger.py` | the gate `criterion-ledger`: every test a plan's `## Criterion ledger` names is defined, every criterion of the spec has an entry, a not-yet-written entry stands only while the change is live; ledgers stay held after archiving, and archived plans without one are exempt only when dated before the adoption day this repository records for the gate — the `criterion-ledger` entry of `decisions/adoption.yaml`, here 2026-10-29 (ADR 0013, ADR 0014); moving that cut-off date is a governance act — a decision pull request, never a drive-by edit of the gate |
 
 ### Verification runs through git and CI, not through the harness
 
@@ -802,9 +802,20 @@ The same rule holds in `lakeswitch-ai`, with the differences its
    writes the worktree's path into the tracked `.gitignore`, which is one more
    change in the diff. Sibling directories beside the repository are retired
    (D-5); worktrees that still sit there are finished and removed, not moved.
-3. **Always from a freshly fetched `origin/main`.** A worktree on a stale base
+3. **Set up on creation.** The versioned hook `.beads/hooks/post-checkout`
+   runs `make venv`, `bash tools/pi/install.sh` and two checks (the venv imports
+   `yaml`, `tools/pi/pi --version` equals the pin) in the foreground when
+   `git worktree add` creates a worktree, bounded by
+   `HARNESS_LANE_SETUP_TIMEOUT` (default 600 s). It runs only for a trusted
+   state: the checked-out commit is on `origin/main`; otherwise it
+   skips and names the deliberate command `bash .beads/hooks/post-checkout
+   --lane-setup`, which also reruns a failed setup. `HARNESS_NO_LANE_SETUP=1`
+   skips it. Output: `lane setup: start`, one `LANE SETUP FAILED:` line per
+   failure, then `lane setup: ok` or `lane setup: failed (N checks)` and the
+   log path (`lane-setup.log` in the worktree's Git directory).
+4. **Always from a freshly fetched `origin/main`.** A worktree on a stale base
    produces a pull request that is behind before it opens.
-4. **The tracker needs nothing.** `tools/bd` in a worktree finds the main
+5. **The tracker needs nothing.** `tools/bd` in a worktree finds the main
    checkout's tracker through the shared git directory — no variable, no
    redirect file, no copy. Concurrent writers lose nothing and a contested
    claim has exactly one winner (measured 2026-09-23 with bd 1.3.0). Who may
@@ -812,7 +823,7 @@ The same rule holds in `lakeswitch-ai`, with the differences its
    other session claims its one bead with `tools/bd update <id> --claim
    --actor <session>` and leaves its handover comment on that bead, nothing
    more. After tracker writes: `tools/bd dolt push` first, `git push` second.
-5. **Omnigent starts inside the worktree.** Omnigent runs Claude Code as its
+6. **Omnigent starts inside the worktree.** Omnigent runs Claude Code as its
    authors intend (`omnigent claude --use-native-config`, ADR 0006); the session
    is started from the worktree's directory, so its hooks, its
    `.claude/settings.json` and `tools/bd` all resolve there. Omnigent's own
@@ -833,7 +844,7 @@ The same rule holds in `lakeswitch-ai`, with the differences its
    and there only the rule in `.claude/settings.json` holds. Not yet measured: whether `omnigent claude`
    started inside a worktree keeps that directory as the session's working
    directory in every case.
-6. **After the merge, the worktree goes.** `git worktree remove
+7. **After the merge, the worktree goes.** `git worktree remove
    .claude/worktrees/<name>` and the branch with it. A worktree nobody works in
    is a place where a later session finds an old state and takes it for the
    current one.
@@ -851,7 +862,7 @@ is not a tool question but a division of work.
    environment, not an artefact in this repository — there is nothing to
    install and nothing to configure.
 3. **`permissions.deny` in `.claude/settings.json`.** It holds two things:
-   Omnigent's writing tools (item 5 above) and
+   Omnigent's writing tools (item 6 above) and
    `Edit(//**/.omnigent/config.yaml)`, so no session rewrites the policy that
    holds them. The template's brakes on the irreversible — production deploy,
    `bundle destroy`, force push, `rm -rf`, writes under `docs/decisions/` — are
@@ -870,6 +881,27 @@ devcontainer is an operating resource of this repository; the concept document
 on Dagger describes a technique, it does not use one.
 `tests/test_repo_settings.py` holds the fence: a tracked `Dockerfile`,
 `devcontainer.json`, `dagger.json` or `docker-compose*` fails the suite.
+
+### One agent policy for every harness
+
+`scripts/agent_policy.py` is the one place that decides whether an agent may
+run a command: it reads the merge asks of `scripts/merge_guard.py`, the
+Omnigent rules of `scripts/omnigent_policy.py` and its own rules (`codex`,
+the enqueue script's `--maintainer` mode), and splits a shell line as the
+shell reads it, checking every part, every `bash/sh/zsh -c` string behind
+known wrappers (`env`, `sudo`, `timeout`, `nohup`, `nice`, `xargs`, …) and
+every `$( )` or backtick substitution. `python3 scripts/agent_policy.py write`
+renders `.claude/settings.json` and `.agents/hooks.json` and re-renders
+`tools/omnigent/policy.yaml` through the Omnigent renderer; the gate
+`agent-policy-drift` fails when either drifts. An ask becomes a deny when
+`HARNESS_UNATTENDED` is set to a nonempty value other than `0` (set by the
+unattended launchers).
+
+| Host | State | How |
+| --- | --- | --- |
+| Claude Code | pending the recorded host check (named gap: when the hook fails, Claude Code's own matcher does not look inside `sh -c`) | generated ask/deny rules plus the PreToolUse adapter; the night overlay turns asks into denies. Host check: not yet recorded. |
+| Antigravity | supported (host check recorded on `agy` 1.5.17, macOS, 2026-11-25) | `.agents/hooks.json` PreToolUse adapter (`run_command` and MCP `merge_pull_request` tools). Measured on `agy` 1.5.17: the hook starts in `.agents/` (`cd ..` reaches the repository root), inherits `HARNESS_UNATTENDED=1`, lets `run_command` proceed on empty stdout with exit 0, and blocks `run_command` on exit 2 (`deny`), exit 1 (crash) and hook timeout (`signal: killed`). |
+| Codex | not supported | no pre-tool hook found in `.codex/hooks.json`; measured in bead coding-harness-1tn1. |
 
 ### Pull requests stay mergeable
 
@@ -922,13 +954,21 @@ for another repository is `templates/agents-mergeable-prs.md`.
   pushes. GitHub's server-side Update branch and merge buttons cannot run
   the helper; the unchanged `plans-registry` gate stays their backstop.
 - **Merging a series, one at a time.** With the merge queue active on
-  `main` (rule RB-G7, bead coding-harness-eh42), a pull request the
-  maintainer asked to merge, restated and green, is admitted with the same
-  `gh pr merge <n> --merge --match-head-commit <sha>` and no branch update
-  first; the queue tests it on the current `main` and merges it. Admission
-  is not a merge: it is reported as queued until the pull request shows
-  `MERGED`. The maintainer's request, the restatement, the exact head and
-  the ban on `--admin` hold as before. Without the queue ("branches must be
+  `main` (rule RB-G7, bead coding-harness-eh42), every pull request enters
+  through `scripts/enqueue_pr.py <n>` (bead coding-harness-va1l): the
+  orchestrator runs it itself once phase 6 is clean, and a decision PR or
+  another request the default refuses only with `--maintainer` on the
+  maintainer's request after the restatement (`prompts/07-commit.md`, "The
+  merge"). It admits through the enqueue call pinned to the checked head,
+  with no branch update first; the queue tests it on the current `main` and
+  merges it. Admission is not a merge: it is reported as queued until the
+  pull request shows `MERGED`. `--admin` stays banned. The maintainer mode
+  stays attended because in Claude Code an ask rule wins over an allow rule
+  for the same command (`Bash(*enqueue_pr.py*--maintainer*)` against the
+  allow rule for the script), and the night overlay turns that ask into a
+  deny; `tests/test_merge_guard.py` pins both. The pull request that adds or
+  changes the script itself, and a repository without a merge queue, are
+  merged by the maintainer (`prompts/07-commit.md`, "The merge", step 3). Without the queue ("branches must be
   up to date"), every merge puts the other open pull requests behind; each
   next one is brought up to date, its new checks are awaited until every
   check has completed (a pending check has no conclusion yet; an empty or
@@ -1116,7 +1156,13 @@ implement or repair attempt's cheap checks and stops at the first red one
 (bead coding-harness-5tyh): read-only `.venv/bin/ruff check --force-exclude --no-cache` and
 `.venv/bin/ruff format --check --force-exclude --no-cache` over the same changed Python files, then
 `.venv/bin/python3 -m pytest -q -n auto` (parallel, as the `pytest` gate runs)
-over exactly the selected tests — in each surviving changed `tests/**/test_*.py`
+over exactly the selected tests. Its `-n auto` is bounded by the targeted check's
+worker policy, in the targeted and the full-mode preparation alike (bead
+coding-harness-bxxt.13): a nonempty `PYTEST_XDIST_AUTO_NUM_WORKERS` in its input
+environment stands, otherwise the bound the full check uses is computed from the
+machine's readings; the setting reaches this pytest launch only, never the
+caller's environment. The cheap checks still run outside the verify admission.
+The selected tests are, in each surviving changed `tests/**/test_*.py`
 file the top-level test functions that are new or differ from HEAD (a new file
 whole), the accepted plan's standing criterion-ledger test references as
 function ids, and, on a retry, the test ids pytest reported as failed in the
@@ -1236,7 +1282,16 @@ in a store outside the repository (`stage2_research_store.py`). A later run of
 the same change resumes: a slot is reused only when its resume binding (the
 digests of the frozen inputs), stage, topic, seat, endpoint, model and exact
 prompt hash match and its result was ok and validates; nothing else is reused,
-and the run gets its own run id, deadlines and receipt.
+and the run gets its own run id, deadlines and receipt. The stored run record
+also carries the origin baseline: the baseline HEAD and the frozen
+`research.md` bytes of the run that started the resume chain. A matching resume
+can run on a HEAD moved by an earlier run's committed publication. It replays
+that baseline for the finder map, the mapped history and the repository-topic
+prompts, so those prompts stay byte-identical. It also passes the baseline
+forward to the next run. Reused results validate against the baseline, and
+seats the resumed run launches validate against its own freeze or the baseline.
+The published manifest keeps its own `head` and `digest` and names the
+baseline as `origin_head`.
 
 **The handoff is checked (gate `research-handoff`).** The runner derives an
 obligation inventory from the reports (accepted `[DECISION]` questions, class
@@ -1296,9 +1351,10 @@ into a shell. Thirteen verbs exist:
   free swarm the `free_stage` rule selects live, round 2 the three cheapest
   reachable admitted models for an availability-enabled run (a legacy
   declaration uses `flash_swarm`), then one eligible ladder rung each, until a
-  round is clean (ADR 0021). Exit 0 means a round was written, exit 2 a
-  refusal and exit 3 a loop that finished with a clean round (R-11 of the
-  review-swarm review).
+  round is clean or the ladder is consumed (ADR 0021). Exit 0 means a round
+  was written, or that a consumed ladder named its next step without writing
+  a round (see below); exit 2 a refusal and exit 3 a loop that finished with
+  a clean round (R-11 of the review-swarm review).
 - `release-loop` — the loop rows into `findings.md`, after the phase-6 verdict.
   With `--stage-failed <model> --reason <text>` it retires the stage that model
   belongs to instead: the stage is consumed, the reason and a `## Stage failed`
@@ -1758,7 +1814,7 @@ documented 2026-10-25 source re-read and expire 2026-10-31.
 
 After implementation and before phase 6, `review-loop` runs one round per
 call, and the loop runs **until a round is clean — every row of a round
-decided and none accepted (ADR 0021).** Round 1 is the **free swarm**: a
+decided and none accepted (ADR 0021) — or the ladder is consumed.** Round 1 is the **free swarm**: a
 forced live catalog refresh (`pi update --models` before `pi --list-models`,
 no stale cache listed) discovers the models the `opencode-go` provider offers,
 and the `free_stage` rule in `model-endpoints.yaml` — provider, id suffix,
@@ -1768,7 +1824,8 @@ implementation diff: bounded hunks of source and test code against the merge
 base with `origin/main`, uncommitted and untracked code included. The catalog
 is a live intermediary (`pi.dev`): the check proves which catalog was read,
 not what OpenCode Go bills. The prompt carries the implementation diff up to
-the bound of `REVIEW_DIFF_MAX_LINES` (2000 lines); a cut is recorded in the
+the shared bound of `REVIEW_DIFF_MAX_LINES` (4000 lines); a cut, whether by
+that bound or by the free stage's own file or total limits, is recorded in the
 round, and a round over a cut diff never counts as clean (R-12, R-15). When
 every free member fails with a rate-limit (429) or unavailability error, the
 run drops the free stage and the Flash swarm takes the round in the same
@@ -1777,7 +1834,9 @@ coding-harness-pj98); the Flash round then has its own deadline, so that call
 can take two round limits. Any other failure still writes nothing. Round 2
 is the **Flash swarm**: the three cheapest reachable admitted models in
 parallel — the entry's eligible `flash_swarm` members only for a legacy
-declaration — with the paid rounds' read-only tools and the same bounded diff.
+declaration — with the paid rounds' read-only tools. The Flash swarm and the ladder rounds receive
+the full change diff, subject to the same shared 4000-line bound, not the free
+stage's implementation-only diff.
 One deadline of `REVIEWER_MINUTES` covers the round's members and every
 replacement (R-8).
 
@@ -1798,7 +1857,33 @@ A member whose answer is malformed — no six-cell row and not exactly `No findi
 format reminder: the second call is checked, audited and under the round's one deadline like every other, the record
 keeps both answers, and a second malformed answer fails the member as today (bead coding-harness-70rw).
 When every stage of a run is consumed and the last round was not clean, the
-loop stops and reports to the maintainer — no model is substituted. The rows
+ladder is consumed and the loop starts nothing: no model is substituted, and
+no maintainer decision is needed for that alone. A rung or Flash member the
+current declaration no longer admits (expired, missing or malformed terms, a
+dated skip, an exclusion, a removal, unread retention or training terms)
+counts as consumed; a Flash stage counts as consumed only when no member is
+admitted and no unconsumed admitted rung could replace one. With at least one
+completed round since the last restart, `review-loop` exits 0 after the
+existing stops (undecided rows, unmarked `fixed` rows, origin and record
+integrity, the clean stop, the repair brake) and prints exactly one line on
+standard output:
+`next: repair <change>` while any round of the run since the last restart holds
+a taken row that no repair has marked `fixed` — an unmarked taken row
+included — and `next: review <change>` once every taken row is repaired. A
+cut last round with no accepted finding names `review` as well. Diagnostics,
+such as each passed-over model with its reason, go to standard error. The same
+instruction is written as schema-validated JSON (`scripts/next_step_schema.json`:
+schema version 1, change, verb `review`, `repair`, `hand` or `review-loop`, row
+ids, producing verb and UTC time) to `next.json` beside `loop.md`, never into
+Markdown; a failed validation or write exits 1 without the line. Every
+`review-loop` call removes the previous `next.json` first; a successful
+`repair` writes one for `review-loop` (or `review` when the repaired batch held
+a phase-6 row); `triage`, `release-loop` (also
+`--stage-failed` and `--restart`) and the phase-6 release remove it. A run
+without a completed round whose stages are consumed still refuses with exit 2.
+After the last repair, phase 6 follows as ever: a fresh full `make verify` and
+the independent reviewer's read of the whole diff, also when the loop's diff was
+cut, come before the release. The rows
 go into a **loop record** outside the worktree and outside the git directory
 (`${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/<change>@<digest>/loop.md`),
 not into the repository: the phase-6 reviewer writes its verdict before it
@@ -1905,6 +1990,28 @@ resumed reviewer; an Opus reviewer writes its own). Only then does
 round had, and the reviewer marks each row in its `Phase 6` column, `agree` or
 `disagree — <reason>`. Nothing is netted: the reviewer's view of the loop's
 rows is the information.
+
+The phase-6 verdict is requested in English (`Answer in English.` in
+`prompts/06-review.md`; bead coding-harness-tscc). The runner checks a valid
+verdict with one fixed, dependency-free heuristic over the combined Finding
+cells: German function words and words with ä, ö, ü or ß, outside paired
+backticks and double quotation marks and outside tokens with a slash, a dot
+between word characters, an underscore or a `:line` suffix. It is an
+approximation, not a language classifier, and it can miss short or mixed German
+prose. When a valid first verdict is detected as German, the runner saves that
+answer as protected local evidence below the worktree's git directory (it is not
+quoted in `findings.md` and goes with the worktree), then asks once, on the
+verdict's thread, for the same findings again in English in the same table form.
+The retry passes its own leak check and is audited as `review (language retry)`.
+A valid replacement is recorded unchanged, without comparing its findings to the
+first answer's, and the verdict block names the evidence file; a replacement
+still detected as German is kept with a notice. When the replacement is
+malformed or its call fails, or the evidence cannot be saved, the first verdict
+stands with a notice naming the failure and the loop marks resume the thread of
+the recorded verdict. A leak-check BLOCK on the retry is the exception: the
+review stops with no fallback verdict and no release. This retry is not the
+review loop's malformed-output retry above, and a malformed first verdict still
+gets the rejected-evidence record and no retry.
 
 A release needs a `Phase 6 verdict:` line written after the last released
 block and after the last `Loop restarted:` line, so a restarted or continued
@@ -2041,7 +2148,10 @@ reword its reason so it names no fix instead of marking it fixed.
 **Red first:** the runner proves each repair of code by running the named
 test alone against the baseline's code, in a
 temporary git worktree whose `tests/` is the attempt's, and accepts a test
-only when pytest exits 1 or 2 there. The repair prompt names the accepted
+only when pytest exits exactly 1 there, with a qualifying failure recorded. A refusal
+names the actual exit code and the first recorded outcome (pass, empty selection,
+collection error, skip, xfail or XPASS); when no case ran, it shows the protected tail of
+the combined output, at most 40 lines and 4,000 characters. The repair prompt names the accepted
 plan's standing ledger tests as pytest targets before handback, and commands Codex to run
 ruff and those standing tests itself; missing written entries remain owed, while missing unwritten
 entries are named but not owed; a file-only fallback delegates the same cheap checks to
@@ -2079,6 +2189,35 @@ restores the whole frontmatter block from trusted snapshot bytes, preserving the
 attempt's body. Other header edits survive only when effective lifecycle values
 stay unchanged. A linked leaf recovers trusted whole-document bytes without reading
 its target; unreadable YAML is restored from the snapshot and rejects the attempt.
+
+**The repair scope is frozen, and new files outside it refuse the checkpoint.** The scope is the
+change's own folder, `tests/`, and the paths the taken rows' Where cells name, read by the shared
+Where-path classifier (`where_named_paths`, the reader the held-row routing also uses, so there is
+no second grammar): path-like tokens and Markdown link text and target, a trailing `:line`,
+`:line-line`, `#L<line>` or `#L<line>-L<line>` selector dropped, a bare name resolved against the
+change folder first. A path naming a tracked file grants that file; a path not tracked yet grants
+that exact path; a directory grants its tree only when the cell writes it with a trailing `/`; a
+bare word that merely names a tracked directory and prose grant nothing, and nothing is refused.
+The runner freezes
+the scope from the rows as they stand before the first model call; the plan is never a source, and
+an attempt's own plan, findings or row writes cannot enlarge it. Both repair prompts state the rule
+in words and forbid handover and journal writes — `docs/journal/` is held for the orchestrator, on
+the runner's held list beside the other held paths. Right after the call, before verification
+writes anything of its own, the runner compares every file git sees with the inventory taken right
+before that attempt's call, judging ignored files by the ignore rules the attempt started under: an
+edited `.gitignore` or `.git/info/exclude` cannot hide a new file, and removing an ignore line does
+not turn a file that already existed into the attempt's. The guard digests those two kinds of
+source and a file named by `git config core.excludesFile`; git's implicit global excludes file,
+used when that key is unset, is read as it stands (the change's named Boundary). A failed
+attempt's new files outside the scope are removed whatever failed - a check, a rejected answer or
+the last route - so the next route, or the next `repair` run, never starts with them. At the checkpoint: a new file outside the
+scope — an untracked non-ignored file, an indexed addition, an explicitly indexed ignored file or a
+rename destination — refuses the attempt on the held-path refusal path. The refusal names every
+offending path and the saved attempt under `refs/stage2/attempts/`, the baseline and the pre-call
+findings go back, and the run stops without another route. Edits to existing tracked files are
+judged as before, untracked files git ignores (test and tool caches) are not new files, and the
+runner's own derived leftovers (the rendered `plans/INDEX.md`, a stamp, its bytecode) are not the
+attempt's to answer for.
 
 When every post-run check passes — the selected verification is green,
 every fixed line checked — the runner writes each row's Status `fixed` in
@@ -2193,7 +2332,10 @@ each learned on the night of 2026-10-29/30:
   coding-harness-gxwg): after its format step and cheap checks, `repair` runs
   the whole touched and linked test files, `ruff` on the touched Python files
   and the local gates the touched kinds of file feed, outside the lock, and
-  checkpoints on green. Where that coverage cannot be determined safely - a
+  checkpoints on green. A selected kit probe (`scripts/kit/probe.py`) runs its
+  own pytest serially, without an xdist `-n` option, so it stays bounded
+  outside the lock too, and its red blocks like any blocking gate (bead
+  coding-harness-bxxt.13). Where that coverage cannot be determined safely - a
   prompt, a shared test or execution configuration, an unclassified input, code
   with no linked test, an unreadable link inventory - it runs the admitted full
   `make verify` instead and says why in `findings.md` and the checkpoint
@@ -2221,12 +2363,43 @@ day session would ask:
    fails too, Sonnet 5.5 takes that one step — a repair through
    `stage2.py repair <change> --stage2-off "<reason>"`, a phase-6 review or
    re-check through a read-only Sonnet 5.5 sub-agent whose rows the
-   orchestrator records unchanged. The step carries a note with the reason,
+   orchestrator records unchanged, in the runner's form: the block ends
+   with `Reviewed commit: <full sha of the reviewed head>` and, when no row
+   is found, the line `Sonnet reported no finding.`, so
+   `scripts/enqueue_pr.py` reads it like a runner verdict. The step carries a note with the reason,
    and the run continues. The runner automates this once bead
    coding-harness-m98e lands.
 2. **A further case of the same mechanism at a phase-6 re-check:** record
-   the finding, park that pull request and continue with the next queue
-   item; the maintainer decides it in the morning.
+   the finding and take the structural remedy that closes the mechanism at
+   one choke point, recorded in the bead notes and named in the handover
+   (standing grant, maintainer 2026-11-25). Only a `Boundary`, a remedy that
+   changes the spec or its criteria, or a security question parks that pull
+   request for the maintainer; the run continues with the next queue item.
+3. **Class routing and bounded grants (maintainer, 2026-11-25):** An
+   unattended run pulls ready beads by priority across two parallel lanes.
+   `bounded` and `spike` changes run through to a pull request and queue
+   admission; for `bounded` changes the orchestrator answers phase-2a
+   spec-review rows except `BLOCKER`s itself as `[DETAIL]` in `decisions.md`
+   and starts implementation without a separate plan-card sign-off (security,
+   `Boundary` and spec/criterion changes still park). `feature` and
+   `architectural` changes run phase 1 (`prepare-explore`'s seat
+   recommendation is taken directly; DeepSeek stays in the swarm until its
+   data terms expire on `2026-11-30`), record drafted ADR-0018 interview
+   questions in the bead's notes (`tools/bd update <id> --append-notes` then
+   `tools/bd dolt push`), and park so the lane takes the next ready bead.
+4. **Appetite buffer (maintainer, 2026-11-25):** An unattended lane parks a
+   change for appetite only once a +50 % buffer (150 % of the declared
+   appetite) is spent; it never extends an appetite silently.
+5. **Multi-day Antigravity runs (maintainer, 2026-11-25):** A 72-hour
+   unattended run on Antigravity (`agy` with `gemini-4-neon-high`, started
+   with `HARNESS_UNATTENDED=1` and a run settings file where every `ask` is
+   `deny`) pairs the 30-minute session wake with an independent 2-hour
+   watchdog sidecar (`~/.gemini/config/sidecars/`), opens handover pull
+   requests daily at `09:00` local time and at the end of the run (with a
+   call and cost report), and notifies through Antigravity Remote Control
+   only on stop events (leak-check `BLOCK`, security `BLOCKER`, broken
+   `main`, or all admitted routes down). Other sessions may work in their
+   own worktrees without writing the tracker.
 
 **The night profile (since the night-stall-guard change, 2026-11-09; bead
 coding-harness-ibde).** An unattended session starts Claude Code through the
@@ -2291,6 +2464,18 @@ exists, the session reports the missing keep-awake, as it does a missing
 delivery facility, instead of declaring the run ready. No scheduler adapter is
 introduced for this. The wake is time-based: it returns even when every
 lane looks busy, and lane idleness alone triggers nothing.
+
+**Detached runner jobs (ADR 0026).** Every runner verb and every bare
+`make verify` of a night run starts through `python3 scripts/jobs.py start
+-- <command>`, which runs it in its own window of the dedicated tmux server
+`coding-harness`, so the job outlives the orchestrating session. At each
+wake the session reads a job's completion with `python3 scripts/jobs.py
+list`: `running`, `finished` with its exit status or `signal N`, `lost`, or
+`failed to start`; the job's log lies beside its record in the jobs state
+directory, and `scripts/run_report.py` shows the same records. The launcher
+sends no completion notice of its own, so the 30-minute wake stays until
+`lanes.py advance` lands. Commands outside the runner keep the harness
+background mode.
 
 At each wake the session works one fixed order: rearm once for 30 minutes
 and retain the new handle before any lane work; read the lane file; check
