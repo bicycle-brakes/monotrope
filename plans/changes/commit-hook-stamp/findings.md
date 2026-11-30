@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-23
 created: 2026-11-23
 last_reviewed: 2026-11-23
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-yv9i.2
@@ -101,3 +101,153 @@ Spec review commit: c4f99079f6a642126bde02d58f25f2bb3112c7f3
 | S-33 | MINOR | SPEC | base | `spec.md`, Terms ("Held document"), criteria 6 and 12 | The spec does not say which `provenance.yaml` decides whether a path is held when the map itself is staged with changed `paths:` or `excluded:`, or differs between the working file, the index and HEAD. The gate reads the working file (`load_map`, `scripts/check_frontmatter_current.py:119-121`), while criterion 12 binds the hook to staged content. With the working-file map, a commit that adds a held prefix lands with the newly held documents unstamped, or stamps documents the committed map no longer holds. With the staged map, the hook disagrees with a gate run over the same working tree. | Opus | in spec | — |
 
 Stage-2 call, 2026-11-30: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1344 files, 6324 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1344 files, 6326 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +37 -1
+> - `plans/changes/commit-hook-stamp/plan.md` +15 -15
+> - `scripts/ci_gates.py` +10 -0
+> - `scripts/hooks/install_stamp_hook.py` +131 -0
+> - `scripts/hooks/stamp_staged.py` +422 -0
+> - `tests/test_commit_hook_stamp.py` +923 -0
+> - `tools/bd` +31 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/hooks/stamp_staged.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> scripts/hooks/install_stamp_hook.py:112:9: PTH101 `os.chmod()` should be replaced by `Path.chmod()`
+>     |
+> 110 |         path.parent.mkdir(parents=True, exist_ok=True)
+> 111 |         path.write_text(text, encoding="utf-8")
+> 112 |         os.chmod(path, 0o755)
+>     |         ^^^^^^^^ PTH101
+> 113 |     except OSError as exc:
+> 114 |         print(f"{LABEL}: {path} cannot be written ({exc})", file=sys.stderr)
+>     |
+>
+> tests/test_commit_hook_stamp.py:438:5: F841 Local variable `doc` is assigned to but never used
+>     |
+> 436 |     log = tmp_path / "bd.log"
+> 437 |     log.write_text("", encoding="utf-8")
+> 438 |     doc = _write(repo, "docs/tracked.md", _doc("2020-01-01", body="tracker\n"))
+>     |     ^^^ F841
+> 439 |     _git(repo, "add", "-A")
+> 440 |     env = _env_with(bd_dir, BD_LOG=str(log), BD_DOC="docs/tracked.md", BD_TODAY=_today_iso())
+>     |
+>     = help: Remove assignment to unused variable `doc`
+>
+> tests/test_commit_hook_stamp.py:770:22: ARG005 Unused lambda argument: `today`
+>     |
+> 768 |         module.gate,
+> 769 |         "stamped",
+> 770 |         lambda text, today: text.replace("updated: 2020-01-01", "updated: not-a-date"),
+>     |                      ^^^^^ ARG005
+> 771 |     )
+> 772 |     err = io.StringIO()
+>     |
+>
+> Found 3 errors.
+> No fixes available (1 hidden fix can be enabled with the `--unsafe-fixes` option).
+> ```
+
+Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1347 files, 6335 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/commit-hook-stamp/plan.md` +15 -15
+> - `scripts/hooks/install_stamp_hook.py` +19 -11
+> - `scripts/hooks/stamp_staged.py` +6 -1
+> - `tests/test_commit_hook_stamp.py` +22 -8
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> <frozen importlib._bootstrap>:488: in _call_with_frames_removed
+>     ???
+> scripts/hooks/stamp_staged.py:102: in <module>
+>     @dataclass
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py:1275: in dataclass
+>     return wrap(cls)
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py:1265: in wrap
+>     return _process_class(cls, init, repr, eq, order, unsafe_hash,
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py:983: in _process_class
+>     and _is_type(type, cls, dataclasses, dataclasses.KW_ONLY,
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> annotation = 'str', cls = <class '_stamp_hook_4475473920._Stamp'>
+> a_module = <module 'dataclasses' from '/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py'>
+> a_type = <dataclasses._KW_ONLY_TYPE object at 0x1096f5cd0>
+> is_type_predicate = <function _is_kw_only at 0x109729f80>
+>
+>     def _is_type(annotation, cls, a_module, a_type, is_type_predicate):
+>         # Given a type annotation string, does it refer to a_type in
+>         # a_module?  For example, when checking that annotation denotes a
+>         # ClassVar, then a_module is typing, and a_type is
+>         # typing.ClassVar.
+>     
+>         # It's possible to look up a_module given a_type, but it involves
+>         # looking in sys.modules (again!), and seems like a waste since
+>         # the caller already knows a_module.
+>     
+>         # - annotation is a string type annotation
+>         # - cls is the class that this annotation was found in
+>         # - a_module is the module we want to match
+>         # - a_type is the type in that module we want to match
+>         # - is_type_predicate is a function called with (obj, a_module)
+>         #   that determines if obj is of the desired type.
+>     
+>         # Since this test does not do a local namespace lookup (and
+>         # instead only a module (global) lookup), there are some things it
+>         # gets wrong.
+>     
+>         # With string annotations, cv0 will be detected as a ClassVar:
+>         #   CV = ClassVar
+>         #   @dataclass
+>         #   class C0:
+>         #     cv0: CV
+>     
+>         # But in this example cv1 will not be detected as a ClassVar:
+>         #   @dataclass
+>         #   class C1:
+>         #     CV = ClassVar
+>         #     cv1: CV
+>     
+>         # In C1, the code in this function (_is_type) will look up "CV" in
+>         # the module and not find it, so it will not consider cv1 as a
+>         # ClassVar.  This is a fairly obscure corner case, and the best
+>         # way to fix it would be to eval() the string "CV" with the
+>         # correct global and local namespaces.  However that would involve
+>         # a eval() penalty for every single field of every dataclass
+>         # that's defined.  It was judged not worth it.
+>     
+>         match = _MODULE_IDENTIFIER_RE.match(annotation)
+>         if match:
+>             ns = None
+>             module_name = match.group(1)
+>             if not module_name:
+>                 # No module name, assume the class's module did
+>                 # "from dataclasses import InitVar".
+> >               ns = sys.modules.get(cls.__module__).__dict__
+> E               AttributeError: 'NoneType' object has no attribute '__dict__'. Did you mean: '__dir__'?
+>
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/dataclasses.py:749: AttributeError
+> =========================== short test summary info ============================
+> FAILED tests/test_commit_hook_stamp.py::test_post_stamp_validation_blocks_invalid_result
+> FAILED tests/test_commit_hook_stamp.py::test_worktree_stamp_respects_partial_staging
+> FAILED tests/test_commit_hook_stamp.py::test_installed_and_regenerated_hook_stamps
+> FAILED tests/test_commit_hook_stamp.py::test_future_threshold_matches_currency_gate
+> FAILED tests/test_commit_hook_stamp.py::test_later_commit_abort_keeps_stamp
+> FAILED tests/test_commit_hook_stamp.py::test_commit_stamps_staged_held_documents
+> FAILED tests/test_commit_hook_stamp.py::test_unsafe_header_blocks_commit_with_diagnostic
+> FAILED tests/test_commit_hook_stamp.py::test_partial_staging_preserves_index_content
+> FAILED tests/test_commit_hook_stamp.py::test_later_failure_preserves_entire_index
+> 9 failed, 6 passed in 3.34s
+> ```
+
+Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1347 files, 6337 commits, 12 rules.
