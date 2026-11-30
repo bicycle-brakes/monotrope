@@ -457,6 +457,34 @@ def findings(root: Path, today: date, utc_today: date) -> list[tuple[str, str, s
     return befunde
 
 
+def scoped_findings(root: Path, dates: dict[str, date], utc_today: date) -> list[tuple[str, str, str]]:
+    """(path, kind, detail) for exactly the named documents, each judged against its caller's own day.
+
+    The checkpoint's attempt-scoped rerun (bead coding-harness-5v6t, criteria 7 and 8): only the
+    documents the runner stamped in this attempt are judged, a refreshed one against the checkpoint
+    day and a protected one against the day its stamp was written - never the whole held tree, so an
+    unrelated stale document cannot refuse the rerun. The verdicts and the future bound are the full
+    check's: a header with no line, two lines or an unreadable value is named as there, and a stamp
+    after tomorrow (UTC) is future. A named path that is no file on disk is skipped: nothing that
+    will not be committed is judged.
+    """
+    grenze = utc_today + timedelta(days=1)
+    befunde: list[tuple[str, str, str]] = []
+    for f, ref in dates.items():
+        pfad = root / f
+        if not pfad.is_file():
+            continue
+        gelesen = read_updated(pfad.read_bytes().decode("utf-8", errors="replace"))
+        if isinstance(gelesen, str):
+            befunde.append((f, gelesen, ""))
+            continue
+        if gelesen < ref:
+            befunde.append((f, STALE, f"updated {gelesen} is older than its last change {ref} (attempt stamp)"))
+        elif gelesen > grenze:
+            befunde.append((f, FUTURE, f"updated {gelesen} is later than tomorrow (UTC) {grenze}"))
+    return befunde
+
+
 # ---------------------------------------------------------------------------
 # the stamp
 # ---------------------------------------------------------------------------

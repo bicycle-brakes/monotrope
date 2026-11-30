@@ -53,25 +53,32 @@ The runner starts the full `make verify` through `python3 scripts/jobs.py start 
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_checkpoint_stamp_matches_recorded_commit_day — the committed stamp precedes the checkpoint's recorded day
-- 2: not yet written tests/test_stage2.py::test_checkpoint_stamp_survives_midnight — a pre-midnight stamp remains stale after the post-midnight checkpoint
-- 3: not yet written tests/test_stage2.py::test_checkpoint_stamp_uses_commit_offset_at_half_past_midnight — 00:30 +0100 is stamped with the previous UTC day
+- 1: tests/test_stage2.py::test_checkpoint_stamp_matches_recorded_commit_day — the committed stamp precedes the checkpoint's recorded day
+- 2: tests/test_stage2.py::test_checkpoint_stamp_survives_midnight — a pre-midnight stamp remains stale after the post-midnight checkpoint
+- 3: tests/test_stage2.py::test_checkpoint_stamp_uses_commit_offset_at_half_past_midnight — 00:30 +0100 is stamped with the previous UTC day
 - 4: tests/test_frontmatter_current.py::test_the_committers_own_offset_decides_the_day — the checker uses UTC instead of the recorded offset
 - 4: tests/test_frontmatter_current.py::test_a_merge_commit_never_counts — a merge replaces the last non-merge reference
-- 5: not yet written tests/test_stage2.py::test_checkpoint_stamp_failure_prevents_commit — a failed stamp still produces a checkpoint
-- 6: not yet written tests/test_stage2.py::test_checkpoint_stamp_preserves_content_and_held_paths — refresh changes other content or commits a protected path
+- 5: tests/test_stage2.py::test_checkpoint_stamp_failure_prevents_commit — a failed stamp still produces a checkpoint
+- 6: tests/test_stage2.py::test_checkpoint_stamp_preserves_content_and_held_paths — refresh changes other content or commits a protected path
 
-- 7: not yet written tests/test_stage2.py::test_checkpoint_check_is_scoped_to_attempt_stamps — an unrelated stale document makes the rerun fail
-- 8: not yet written tests/test_stage2.py::test_draft_protected_stamp_checked_on_writing_day — midnight alone refuses the draft checkpoint
-- 9: not yet written tests/test_stage2.py::test_checkpoint_refusal_records_work_and_draft_attempts — a refusal is unsaved or still recorded as accepted
-- 10: not yet written tests/test_stage2.py::test_checkpoint_refresh_refuses_unsafe_paths — a linked, aliased or outside path is written or the refusal omits its path or reason
+- 7: tests/test_stage2.py::test_checkpoint_check_is_scoped_to_attempt_stamps — an unrelated stale document makes the rerun fail
+- 8: tests/test_stage2.py::test_draft_protected_stamp_checked_on_writing_day — midnight alone refuses the draft checkpoint
+- 9: tests/test_stage2.py::test_checkpoint_refusal_records_work_and_draft_attempts — a refusal is unsaved or still recorded as accepted
+- 10: tests/test_stage2.py::test_checkpoint_refresh_refuses_unsafe_paths — a linked, aliased or outside path is written or the refusal omits its path or reason
 
 ## Runner route — 2026-11-28
 
 Stage-1 route: implement · model claude-sonnet-5-5 · reason: GLM through Z.ai at its weekly limit until 2026-11-29.
+
+## Runner route — 2026-11-30
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
 
 ## Time used
 
 2026-11-28 00:14:51–00:16:51 UTC, 120 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-28 03:15:14–03:40:47 UTC, 1534 s — implement · attempt 1 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-11-30 19:19:46–19:21:43 UTC, 117 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-11-30 19:22:06–19:51:50 UTC, 1784 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-11-30 19:52:05–20:02:21 UTC, 616 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
+2026-11-30 20:02:34–20:28:13 UTC, 1539 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

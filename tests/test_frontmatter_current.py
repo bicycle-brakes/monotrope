@@ -859,3 +859,46 @@ def test_batch_preserves_check_and_stamp_output(
     assert neu == alt
     assert _tree_bytes(batch) == _tree_bytes(per_file), "the stamp wrote different bytes"
     assert b"updated: 2026-09-20" in _tree_bytes(batch)["docs/stale.md"]
+
+
+# ---------------------------------------------------------------------------
+# the attempt-scoped rerun (stamp-day-source, spec criteria 7 and 8)
+# ---------------------------------------------------------------------------
+
+
+def test_scoped_findings_judge_only_the_named_documents_on_their_own_day(tmp_path: Path) -> None:
+    """The checkpoint's rerun judges each named document against its own day, and nothing else.
+
+    A stale stranger that the full check reports is absent here (criterion 7), and a protected
+    stamp of the writing day stays green across a midnight crossing (criterion 8), while the
+    verdicts and the future bound of the full check still apply to the named documents.
+    """
+    repo = _repo(tmp_path)
+    _write(repo, "docs/refreshed.md", _doc("2026-09-10"))  # committed on the 10th, refreshed below
+    _write(repo, "docs/protected.md", _doc("2026-09-19"))  # a protected stamp of its writing day
+    _write(repo, "docs/stale.md", _doc("2026-09-10"))
+    _write(repo, "docs/far-future.md", _doc("2099-01-01"))
+    _write(repo, "docs/double.md", _doc("2026-09-10").replace("updated:", "updated: 2026-09-09\nupdated:", 1))
+    _write(repo, "docs/stranger.md", _doc("2026-09-01"))
+    _write(repo, "docs/gone.md", _doc("2026-09-10"))
+    _commit(repo, "2026-09-10T12:00:00+00:00")
+    assert cfc.stamp(repo / "docs/refreshed.md", date(2026, 9, 20)) is True
+    (repo / "docs/gone.md").unlink()
+
+    dates = {
+        "docs/refreshed.md": date(2026, 9, 20),  # the checkpoint day it was refreshed to (S-7)
+        "docs/protected.md": date(2026, 9, 19),  # its writing day, before the crossing (criterion 8)
+        "docs/stale.md": date(2026, 9, 19),  # its writing day, which its stamp predates
+        "docs/far-future.md": date(2026, 9, 10),  # its commit day: current, but beyond tomorrow
+        "docs/double.md": date(2026, 9, 10),
+        "docs/gone.md": date(2026, 9, 10),  # deleted since: nothing on disk to judge
+    }
+    found = {f: (kind, detail) for f, kind, detail in cfc.scoped_findings(repo, dates, date(2026, 9, 21))}
+    assert found == {
+        "docs/stale.md": ("stale", "updated 2026-09-10 is older than its last change 2026-09-19 (attempt stamp)"),
+        "docs/far-future.md": ("future", "updated 2099-01-01 is later than tomorrow (UTC) 2026-09-22"),
+        "docs/double.md": (cfc.DUPLICATE, ""),
+    }
+    stranger = _found(repo, today=date(2026, 9, 21), utc_today=date(2026, 9, 21))
+    assert stranger["docs/stranger.md"][0] == cfc.STALE, "the fixture lost its unrelated stale document"
+    assert "docs/stranger.md" not in found, "an unrelated stale document must not refuse the rerun"

@@ -196,3 +196,89 @@ Spec review commit: 2ef66705dc83bcad2864e1d38e7ac2f6dfd9a2d1
 | S-17 | MINOR | SPEC | base | spec.md AC 5, Open decisions S-4; scripts/check_frontmatter_current.py:493-507; scripts/stage2.py:8223-8229 | S-4 lists AC 5's failures as exactly three: invalid UTF-8, no frontmatter, two `updated:` lines. It does not cover a changed runner-maintained document that is a symlink, an aliased path or a hard link, or that resolves outside the worktree. `prepare_derived` refuses each of these before it stamps. `check_frontmatter_current.stamp` does not: it writes through `path.write_bytes` and follows the link. The spec leaves it to the implementer whether the checkpoint's refresh refuses such a document, which would be a checkpoint failure S-4 does not name, or writes through it, possibly outside the worktree. | Opus | in spec — maintainer 2026-11-30 (decisions.md Q-4): refuse like prepare_derived, as a named checkpoint failure | — |
 
 Stage-2 call, 2026-11-30: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1339 files, 6309 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1339 files, 6310 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/stamp-day-source/plan.md` +10 -10
+> - `plans/changes/stamp-day-source/spec.md` +1 -1
+> - `scripts/check_frontmatter_current.py` +28 -0
+> - `scripts/stage2.py` +309 -34
+> - `tests/test_frontmatter_current.py` +43 -0
+> - `tests/test_stage2.py` +364 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_stage2.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2.py:35843:19: ARG001 Unused function argument: `monkeypatch`
+>       |
+> 35842 | def test_checkpoint_refusal_records_work_and_draft_attempts(
+> 35843 |     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+>       |                   ^^^^^^^^^^^ ARG001
+> 35844 | ) -> None:
+> 35845 |     """Criterion 9. Planted fault: a refusal is unsaved or still recorded as accepted.
+>       |
+>
+> Found 1 error.
+> ```
+
+Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1339 files, 6313 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/stamp-day-source/plan.md` +10 -10
+> - `plans/changes/stamp-day-source/spec.md` +1 -1
+> - `tests/test_stage2.py` +1 -3
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ..........F.                                                             [100%]
+> =================================== FAILURES ===================================
+> ______________ test_checkpoint_stamp_matches_recorded_commit_day _______________
+> [gw3] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stamp-day-source/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4338/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10b2dfb00>
+>
+>     def test_checkpoint_stamp_matches_recorded_commit_day(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+>         """Criterion 1. Planted fault: the committed stamp precedes the checkpoint's recorded day.
+>     
+>         The reading is deliberately in the past: a stamp or a commit date taken
+>         from a fresh clock read would show the machine's day and fail here.
+>         """
+>         monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+>         reading = stamp_reading(dt.datetime(2026, 11, 20, 10, 0, tzinfo=dt.UTC))
+>         monkeypatch.setattr(stage2, "clock_now", lambda: reading)
+>         baseline = git(world.root, "rev-parse", "HEAD")
+>         world.plan.write_text(
+>             world.plan.read_text(encoding="utf-8").replace("updated: 2026-09-30", "updated: 2026-11-18")
+>             + "\nThe body line the attempt wrote.\n",
+>             encoding="utf-8",
+>         )
+>         stage2.checkpoint(world.root, "demo", baseline)
+>         day = git(world.root, "log", "-1", "--format=%cs")
+>         assert day == "2026-11-20", "the commit did not record the controlled reading's day"
+> >       assert git(world.root, "log", "-1", "--format=%cI") == "2026-11-20T10:00:00+00:00"
+> E       AssertionError: assert '2026-11-20T10:00:00Z' == '2026-11-20T10:00:00+00:00'
+> E         
+> E         - 2026-11-20T10:00:00+00:00
+> E         ?                    ^^^^^^
+> E         + 2026-11-20T10:00:00Z
+> E         ?                    ^
+>
+> tests/test_stage2.py:35625: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_checkpoint_stamp_matches_recorded_commit_day
+> 1 failed, 11 passed in 6.48s
+> ```
+
+Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1339 files, 6313 commits, 12 rules.
