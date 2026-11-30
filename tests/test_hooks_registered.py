@@ -191,6 +191,8 @@ def _tracked_mode(root: Path, rel: str) -> str | None:
 
 def _runnable_failure(reg: Registration, target: str, root: Path) -> str | None:
     """A direct invocation needs a target tracked with mode 100755."""
+    if not (root / target).exists():
+        return f"{reg.file} ({reg.event}): target {target} is missing"
     mode = _tracked_mode(root, target)
     if mode is None:
         kind = "missing" if not (root / target).exists() else "not tracked"
@@ -314,7 +316,9 @@ def _git_hook_registrations(root: Path) -> tuple[list[tuple[str, str, str]], lis
         if name not in GIT_HOOK_NAMES or mode not in REGULAR_MODES or "/" in rel[len(".beads/hooks/") :]:
             continue
         triples.append((".beads/hooks/", name, rel))
-        if mode != EXEC_MODE:
+        if not (root / rel).exists():
+            faults.append(f"(.beads/hooks/, {name}): target {rel} is missing")
+        elif mode != EXEC_MODE:
             faults.append(f"(.beads/hooks/, {name}): target {rel} is tracked with mode {mode}, not {EXEC_MODE}")
     return triples, faults
 
@@ -369,6 +373,9 @@ def _check_helpers(root: Path, helpers: list[str], targets: set[str]) -> list[st
     """A helper needs no registration, but a registered target must name it."""
     faults: list[str] = []
     for helper in helpers:
+        if not (root / helper).exists():
+            faults.append(f"helper {helper} is missing")
+            continue
         mode = _tracked_mode(root, helper)
         if mode is None:
             kind = "missing" if not (root / helper).exists() else "not tracked"
@@ -754,9 +761,13 @@ def test_broken_target_fails(tmp_path: Path) -> None:
     _assert_named(faults, "target .beads/hooks/pre-push is tracked with mode 100644")
 
 
+def _fault_enabled() -> bool:
+    return os.environ.get("STAGE2_PLANT_FAULT") == "1"
+
+
 def test_antigravity_fault_guard(tmp_path: Path, monkeypatch) -> None:
     """The Antigravity branch must check its own missing and unreadable target."""
-    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+    if _fault_enabled():
         original = _resolve_target
 
         def broken(reg, root, installer_files):
@@ -778,7 +789,7 @@ def test_root_permission_guard(tmp_path: Path, monkeypatch) -> None:
         return original(path, name)
 
     monkeypatch.setitem(globals(), "_fixture", guarded)
-    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+    if _fault_enabled():
         monkeypatch.setattr(os, "geteuid", lambda: 1)
     test_broken_target_fails(tmp_path)
 
@@ -790,7 +801,7 @@ def test_interpreter_untracked_guard(tmp_path: Path, monkeypatch) -> None:
     subprocess.run(
         ["git", "rm", "--cached", "-f", "--", target], cwd=root, env=_git_environment(), check=True, capture_output=True
     )
-    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+    if _fault_enabled():
         original = _tracked_mode
         monkeypatch.setitem(globals(), "_tracked_mode", lambda r, p: "100755" if p == target else original(r, p))
     _assert_named(check_repository(root, GOOD_INVENTORY, GOOD_HELPERS), f"target {target} is not tracked")
@@ -802,7 +813,7 @@ def test_template_invalid_json_guard(tmp_path: Path, monkeypatch) -> None:
     path = root / "templates/x/settings.json"
     path.parent.mkdir(parents=True)
     path.write_text('{"hooks":', encoding="utf-8")
-    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+    if _fault_enabled():
         monkeypatch.setitem(globals(), "_templates_faults", lambda _root: [])
     _assert_named(
         check_repository(root, GOOD_INVENTORY, GOOD_HELPERS),
@@ -1035,7 +1046,7 @@ def test_git_fixture_isolation_guard(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
     monkeypatch.setenv("GIT_DIR", str(tmp_path / "wrong-git-dir"))
     monkeypatch.setenv("GIT_WORK_TREE", str(tmp_path / "wrong-work-tree"))
-    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+    if _fault_enabled():
         monkeypatch.setitem(globals(), "_git_environment", lambda: dict(os.environ))
     try:
         root = _fixture(tmp_path, "isolated")
@@ -1048,7 +1059,7 @@ def test_nested_hook_locations_guard(tmp_path: Path, monkeypatch) -> None:
     """Nested tracked files fail closed; direct Beads files remain hook locations."""
     paths = ("tools/claude-code/hooks/vendor/x.sh", ".beads/hooks/managed/pre-commit")
     root = _make_repo(tmp_path, {**GOOD_FILES, **dict.fromkeys(paths, 0o755), ".beads/hooks/marker": 0o644}, GOOD_TEXTS)
-    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+    if _fault_enabled():
         original = _hook_locations
 
         def broken(repo):
@@ -1062,13 +1073,33 @@ def test_nested_hook_locations_guard(tmp_path: Path, monkeypatch) -> None:
     _assert_named(faults, "unregistered hook script: .beads/hooks/marker")
 
 
-def test_fault_switch_value_guard(tmp_path: Path, monkeypatch) -> None:
-    """Only the value 1 activates the existing planting branches."""
-    plant = os.environ.get("STAGE2_PLANT_FAULT") == "1"
-    monkeypatch.setenv("STAGE2_PLANT_FAULT", "0")
+def test_fault_switch_value_guard(monkeypatch) -> None:
+    """Only the exact value 1 enables fault planting."""
+    plant = _fault_enabled()
     if plant:
-        monkeypatch.setenv("STAGE2_PLANT_FAULT", "1")
-    test_antigravity_fault_guard(tmp_path / "antigravity", monkeypatch)
-    test_root_permission_guard(tmp_path / "root", monkeypatch)
-    test_interpreter_untracked_guard(tmp_path / "untracked", monkeypatch)
-    test_template_invalid_json_guard(tmp_path / "template", monkeypatch)
+        monkeypatch.setitem(globals(), "_fault_enabled", lambda: bool(os.environ.get("STAGE2_PLANT_FAULT")))
+    for value in ("0", "true", ""):
+        monkeypatch.setenv("STAGE2_PLANT_FAULT", value)
+        assert not _fault_enabled(), f"{value!r} must not enable fault planting"
+    monkeypatch.setenv("STAGE2_PLANT_FAULT", "1")
+    assert _fault_enabled()
+
+
+def test_indexed_missing_targets_guard(tmp_path: Path, monkeypatch) -> None:
+    """A tracked executable deleted from disk must be reported for every role."""
+    root = _fixture(tmp_path, "deleted")
+    targets = ("tools/claude-code/statusline.sh", ".beads/hooks/pre-push", GOOD_HELPERS[0])
+    for target in targets:
+        (root / target).unlink()
+        assert _tracked_mode(root, target) == EXEC_MODE
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original = Path.exists
+
+        def broken(path):
+            return True if path in {root / target for target in targets} else original(path)
+
+        monkeypatch.setattr(Path, "exists", broken)
+    faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
+    for target in targets[:2]:
+        _assert_named(faults, f"target {target} is missing")
+    _assert_named(faults, f"helper {targets[2]} is missing")

@@ -349,8 +349,8 @@ Stage-2 call, 2026-11-30: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MAJOR | SPEC | base | tests/test_hooks_registered.py::_runnable_failure, _git_hook_registrations, _check_helpers | A direct target, Git hook, or declared helper can be deleted from the working tree while remaining in the Git index. The check sees its indexed executable mode and passes even though the file is missing. For example, deleting `tools/claude-code/statusline.sh` without staging the deletion leaves its registration passing. [Criteria 2 and 3; declared helper] | Codex | taken — guard test — the check and its tests live in one file, so red-first cannot see the baseline; prove the on-disk check with a planted fault: a target deleted from the working tree but still indexed must fail as missing | — |
-| P6-2 | BLOCKER | MAINT | base | tests/test_hooks_registered.py::test_fault_switch_value_guard | The fault-switch guard changes `STAGE2_PLANT_FAULT` from `0` back to `1` when the switch is set. It plants no fault in the switch-value handling it claims to test; it merely activates other guards’ faults. Therefore its conditional failure does not establish that the switch-value guard catches a real defect. | Codex | taken — guard test — the switch-value guard plants a defect in the switch-value handling itself and fails only under the planting switch | — |
+| P6-1 | MAJOR | SPEC | base | tests/test_hooks_registered.py::_runnable_failure, _git_hook_registrations, _check_helpers | A direct target, Git hook, or declared helper can be deleted from the working tree while remaining in the Git index. The check sees its indexed executable mode and passes even though the file is missing. For example, deleting `tools/claude-code/statusline.sh` without staging the deletion leaves its registration passing. [Criteria 2 and 3; declared helper] | Codex | fixed — guard test — tests/test_hooks_registered.py::test_indexed_missing_targets_guard | — |
+| P6-2 | BLOCKER | MAINT | base | tests/test_hooks_registered.py::test_fault_switch_value_guard | The fault-switch guard changes `STAGE2_PLANT_FAULT` from `0` back to `1` when the switch is set. It plants no fault in the switch-value handling it claims to test; it merely activates other guards’ faults. Therefore its conditional failure does not establish that the switch-value guard catches a real defect. | Codex | fixed — guard test — tests/test_hooks_registered.py::test_fault_switch_value_guard | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -479,3 +479,23 @@ Stage-2 call, 2026-11-30: repair · attempt 3 · route stage-1 · endpoint claud
 > - Runner targeted checks: gate `leerprobe` (block) did not run to the end: sh was stopped by the runner's tool limit after 5 minutes
 > - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/hooks-registered/stage2/attempts/hooks-registered/attempt-3-20261130T210835999488Z-8d7b93bf.md
 > ```
+
+Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1329 files, 6319 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_hooks_registered.py` +47 -16
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/hooks-registered/plan.md, plans/changes/hooks-registered/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_hooks_registered.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - P6-1: tests/test_hooks_registered.py::test_indexed_missing_targets_guard: planted guard proof: tests/test_hooks_registered.py::test_indexed_missing_targets_guard names STAGE2_PLANT_FAULT nowhere in `test_indexed_missing_targets_guard`; a guard proof plants nothing there
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/hooks-registered/stage2/attempts/hooks-registered/attempt-1-20261130T212857015134Z-09ed8927.md
+> ```
+
+Stage-2 call, 2026-11-30: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1329 files, 6322 commits, 12 rules.
+
+Runner restoration, 2026-11-30: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/hooks-registered/plan.md, plans/changes/hooks-registered/spec.md — unchanged
