@@ -274,13 +274,9 @@ REGEL_VENTILE: dict[str, tuple[str, str, str]] = {
         "tests/test_hook_behaviour.py::test_no_guard_is_registered_with_a_silencer",
         "2026-12-31",
     ),
-    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer is
-    # not written yet; it is built as its own bounded bead in the 72-hour run of 2026-11-25.
-    "hooks-registered-tests": (
-        "RB-H4: every hook script is registered and every registration runs",
-        "tests/test_hooks_registered.py::test_every_hook_script_here_is_registered",
-        "2026-12-31",
-    ),
+    # "hooks-registered-tests" (RB-H4) closed on 2026-11-29: the enforcer
+    # tests/test_hooks_registered.py::test_every_hook_script_here_is_registered runs the whole
+    # hooks-and-registrations check on the real repository; rule set 8.0.0 records the raise to level 4.
     "fehler-katalog-transfer": (
         "RB-G2: the gate level follows from the significance in the error catalogue",
         "tests/test_fehler_katalog.py::test_every_gate_reference_matches_the_significance_level",

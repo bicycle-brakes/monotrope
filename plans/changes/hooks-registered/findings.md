@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-29
 created: 2026-11-29
 last_reviewed: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.24
@@ -68,3 +68,207 @@ Spec review commit: 517572caead3b1ea8d81855689a8bcfa006a8d50
 | S-16 | MAJOR | SPEC | base | Terms, "Registration inventory" and "Declared helper"; acceptance criteria 1, 2 and 5 | The registration inventory and the helper list are lists in the test, pinned to the real repository. Criterion 5 runs the planted-fault tests on temporary fixture trees and names the repository root as the check's only parameter. The spec does not say which inventory and which helper list the check compares a fixture with. If the pinned real ones apply, any fixture that does not reproduce all 19 registrations fails criterion 3, whatever was planted in it. Criterion 1 does not require the failure to name the unregistered file, and criterion 2 requires a name only for an unknown form. So a planted-fault test for criteria 1, 2 or 5 can assert only that the check fails. A check that has no hook-location test and no target test still fails such a fixture, and those refutations go red by construction. Avoiding this takes either fixtures that copy every real registration file and hook location, or a check that takes its inventory (and helper list) as a parameter beside the root. The spec names neither, so the implementer has to invent one. | Opus | in spec — criterion 5: inventory and helper list are parameters, failures are named (final draft after round 3) | — |
 | S-17 | MINOR | SPEC | base | Acceptance criterion 2, the command forms | Each form is written without arguments, except the Codex form with its `<Event>`. Seven real commands carry trailing text, though: `claude-code`, `antigravity`, two `start`, two `prompt` and `stop`. The spec does not say what may follow the target and still match a form. If only the exact form matches, the real repository fails at those seven commands. If any trailing text matches, `bash "$CLAUDE_PROJECT_DIR/a.sh" && ~/.claude/hooks/gone.sh` matches the first form. Its second target is never resolved and it passes, although criterion 2 says no registration is skipped. If only plain argument words may follow, the same command is an unknown form and fails. The implementer has to invent the argument grammar, and that choice decides whether a chained second program is ever checked. | Opus | in spec — criterion 2: only plain argument words may follow the target (final draft after round 3) | — |
 | S-18 | MINOR | SPEC | base | Terms, "Declared helper"; acceptance criteria 1 and 4 | A declared helper is defined as a hook-location file listed in the test. The spec does not say what happens when a listed helper is no longer there. Criterion 1 measures only the files that exist, and the helper condition asks only that some registered target names the file. If `tools/claude-code/hooks/session-scan.sh` is deleted, `beads-start.sh`, `parallel-sessions.sh` and `statusline.sh` still contain its name, so the check passes. Yet two registered hooks and the registered status line now call a missing file, and `parallel-sessions.sh` and `statusline.sh` run it directly. The implementer has to decide whether a listed helper that is missing, untracked or not mode 100755 fails the check or is ignored, and no refutation covers this case. | Opus | in spec — Terms: a missing or non-executable listed helper fails (final draft after round 3) | — |
+
+Stage-2 call, 2026-11-29: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1328 files, 6237 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/ramp_valves.py` +5 -7
+> - `tests/test_hooks_registered.py` +846 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_hooks_registered.py:267:17: SIM102 Use a single `if` statement instead of nested `if` statements
+>     |
+> 265 |               parent = path[-1] if path else None
+> 266 |               for item in node:
+> 267 | /                 if isinstance(item, dict) and (parent == "hooks" or parent in HOOK_EVENTS):
+> 268 | |                     if "command" not in item and not isinstance(item.get("hooks"), list):
+>     | |_________________________________________________________________________________________^ SIM102
+> 269 |                           faults.append(f"{file}: hook entry without a command: {json.dumps(item, sort_keys=True)}")
+> 270 |                   walk(item, file, path)
+>     |
+>     = help: Combine `if` statements using `and`
+>
+> Found 1 error.
+> ```
+
+Stage-2 call, 2026-11-29: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1329 files, 6245 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/hooks-registered/plan.md` +7 -7
+> - `tests/test_hooks_registered.py` +60 -26
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>     root.mkdir()
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> self = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4252/popen-gw4/test_helper_needs_no_registrat0/good/repo')
+> mode = 511, parents = False, exist_ok = False
+>
+>     def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+>         """
+>         Create a new directory at this given path.
+>         """
+>         try:
+> >           os.mkdir(self, mode)
+> E           FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4252/popen-gw4/test_helper_needs_no_registrat0/good/repo'
+>
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py:1311: FileNotFoundError
+> ___________________________ test_broken_target_fails ___________________________
+> [gw2] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4252/popen-gw2/test_broken_target_fails0')
+>
+>     def test_broken_target_fails(tmp_path: Path) -> None:
+>         """Missing, unreadable and non-runnable targets fail in every form."""
+> >       _fixture(tmp_path, "good")
+>
+> tests/test_hooks_registered.py:662: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> tests/test_hooks_registered.py:645: in _fixture
+>     root = _make_repo(tmp_path / name, GOOD_FILES, GOOD_TEXTS)
+> tests/test_hooks_registered.py:627: in _make_repo
+>     root.mkdir()
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> self = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4252/popen-gw2/test_broken_target_fails0/good/repo')
+> mode = 511, parents = False, exist_ok = False
+>
+>     def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+>         """
+>         Create a new directory at this given path.
+>         """
+>         try:
+> >           os.mkdir(self, mode)
+> E           FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4252/popen-gw2/test_broken_target_fails0/good/repo'
+>
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py:1311: FileNotFoundError
+> ____________________ test_template_and_skeleton_faults_fail ____________________
+> [gw5] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4252/popen-gw5/test_template_and_skeleton_fau0')
+>
+>     def test_template_and_skeleton_faults_fail(tmp_path: Path) -> None:
+>         """Templates ship no hooks: a planted one fails as an unchecked location."""
+> >       _fixture(tmp_path, "good")
+>
+> tests/test_hooks_registered.py:762: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> tests/test_hooks_registered.py:645: in _fixture
+>     root = _make_repo(tmp_path / name, GOOD_FILES, GOOD_TEXTS)
+> tests/test_hooks_registered.py:627: in _make_repo
+>     root.mkdir()
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> self = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4252/popen-gw5/test_template_and_skeleton_fau0/good/repo')
+> mode = 511, parents = False, exist_ok = False
+>
+>     def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+>         """
+>         Create a new directory at this given path.
+>         """
+>         try:
+> >           os.mkdir(self, mode)
+> E           FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4252/popen-gw5/test_template_and_skeleton_fau0/good/repo'
+>
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py:1311: FileNotFoundError
+> =========================== short test summary info ============================
+> FAILED tests/test_hooks_registered.py::test_unregistered_hook_fails - FileNot...
+> FAILED tests/test_hooks_registered.py::test_registration_forms_are_checked - ...
+> FAILED tests/test_hooks_registered.py::test_helper_needs_no_registration - Fi...
+> FAILED tests/test_hooks_registered.py::test_broken_target_fails - FileNotFoun...
+> FAILED tests/test_hooks_registered.py::test_template_and_skeleton_faults_fail
+> 5 failed, 1 passed, 2 skipped in 0.36s
+>
+> Standard error, last lines:
+> Exception ignored in atexit callback: <function cleanup_numbered_dir at 0x105b69f80>
+> Traceback (most recent call last):
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 372, in cleanup_numbered_dir
+>     try_cleanup(path, consider_lock_dead_if_created_before)
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 341, in try_cleanup
+>     maybe_delete_a_numbered_dir(path)
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 293, in maybe_delete_a_numbered_dir
+>     rm_rf(garbage)
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 168, in rm_rf
+>     shutil.rmtree(str(path), onexc=onerror)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 759, in rmtree
+>     _rmtree_safe_fd(stack, onexc)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 674, in _rmtree_safe_fd
+>     topfd = os.open(name, os.O_RDONLY | os.O_NONBLOCK, dir_fd=dirfd)
+>             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/tests/stand_in_log_guard.py", line 134, in os_open
+>     check(path, "os.open")
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/tests/stand_in_log_guard.py", line 119, in check
+>     raise RawStandInLogAccess(message)
+> stand_in_log_guard.RawStandInLogAccess: raw os.open of the declared stand-in counter calls.jsonl.counts.json at /Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/lib/python3.12/site-packages/_pytest/pathlib.py:168: use atomic_test_log.append_counted
+> ```
+
+Stage-2 call, 2026-11-29: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1329 files, 6250 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/hooks-registered/plan.md` +7 -7
+> - `scripts/ramp_valves.py` +0 -2
+> - `tests/test_hooks_registered.py` +58 -50
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_hooks_registered.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .F......                                                                 [100%]
+> =================================== FAILURES ===================================
+> _____________________ test_rule_is_raised_and_valve_closed _____________________
+> [gw0] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/bin/python3
+>
+>     def test_rule_is_raised_and_valve_closed() -> None:
+>         """RB-H4 is held by a machine: level 4, this test named, the valve closed."""
+>         valve_faults = _valve_close_faults(VALVE_SCRIPT.read_text(encoding="utf-8"))
+>         assert not valve_faults, "the valve close is incomplete:\n  " + "\n  ".join(valve_faults)
+>         faults = _regelwerk_raise_faults(REGELWERK.read_text(encoding="utf-8"))
+> >       assert not faults, "the rule raise is incomplete:\n  " + "\n  ".join(faults)
+> E       AssertionError: the rule raise is incomplete:
+> E           rule set version is '7.0.0', not 8.0.0
+> E           RB-H4 does not stand at level 4
+> E           no 8.0.0 entry in the change history
+> E       assert not ["rule set version is '7.0.0', not 8.0.0", 'RB-H4 does not stand at level 4', 'no 8.0.0 entry in the change history']
+>
+> tests/test_hooks_registered.py:865: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_hooks_registered.py::test_rule_is_raised_and_valve_closed
+> 1 failed, 7 passed in 0.76s
+>
+> Standard error, last lines:
+> Exception ignored in atexit callback: <function cleanup_numbered_dir at 0x10a375f80>
+> Traceback (most recent call last):
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 372, in cleanup_numbered_dir
+>     try_cleanup(path, consider_lock_dead_if_created_before)
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 341, in try_cleanup
+>     maybe_delete_a_numbered_dir(path)
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 293, in maybe_delete_a_numbered_dir
+>     rm_rf(garbage)
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 168, in rm_rf
+>     shutil.rmtree(str(path), onexc=onerror)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 759, in rmtree
+>     _rmtree_safe_fd(stack, onexc)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 674, in _rmtree_safe_fd
+>     topfd = os.open(name, os.O_RDONLY | os.O_NONBLOCK, dir_fd=dirfd)
+>             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/tests/stand_in_log_guard.py", line 134, in os_open
+>     check(path, "os.open")
+>   File "/Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/tests/stand_in_log_guard.py", line 119, in check
+>     raise RawStandInLogAccess(message)
+> stand_in_log_guard.RawStandInLogAccess: raw os.open of the declared stand-in counter calls.jsonl.counts.json at /Users/mikypiky/coding-harness/.claude/worktrees/hooks-registered/.venv/lib/python3.12/site-packages/_pytest/pathlib.py:168: use atomic_test_log.append_counted
+> ```

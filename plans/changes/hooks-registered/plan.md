@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-29
 last_reviewed: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.24
@@ -39,14 +39,21 @@ Explore fallback: Stage 1, Claude Haiku 5.5 (`claude-haiku-5-5`), because GLM Fl
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_hooks_registered.py::test_every_hook_script_here_is_registered — an unregistered hook passes.
-- 1: not yet written tests/test_hooks_registered.py::test_unregistered_hook_fails — a planted unregistered hook passes.
-- 2: not yet written tests/test_hooks_registered.py::test_broken_target_fails — a missing, unreadable or non-runnable target passes.
-- 3: not yet written tests/test_hooks_registered.py::test_registration_forms_are_checked — a fault in any supported registration form passes.
-- 4: not yet written tests/test_hooks_registered.py::test_helper_needs_no_registration — the session scan helper is reported.
-- 5: not yet written tests/test_hooks_registered.py::test_template_and_skeleton_faults_fail — a planted unregistered hook or missing target passes.
-- 6: not yet written tests/test_hooks_registered.py::test_rule_is_raised_and_valve_closed — the rule or active valve still names the ramp.
+- 1: tests/test_hooks_registered.py::test_every_hook_script_here_is_registered — an unregistered hook passes.
+- 1: tests/test_hooks_registered.py::test_unregistered_hook_fails — a planted unregistered hook passes.
+- 2: tests/test_hooks_registered.py::test_broken_target_fails — a missing, unreadable or non-runnable target passes.
+- 3: tests/test_hooks_registered.py::test_registration_forms_are_checked — a fault in any supported registration form passes.
+- 4: tests/test_hooks_registered.py::test_helper_needs_no_registration — the session scan helper is reported.
+- 5: tests/test_hooks_registered.py::test_template_and_skeleton_faults_fail — a planted unregistered hook or missing target passes.
+- 6: tests/test_hooks_registered.py::test_rule_is_raised_and_valve_closed — the rule or active valve still names the ramp.
+
+## Runner route — 2026-11-29
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
 
 ## Time used
 
 2026-11-29 21:59:34–22:01:41 UTC, 127 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-11-29 22:21:53–22:43:52 UTC, 1319 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-11-29 22:44:10–22:52:56 UTC, 526 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
+2026-11-29 22:53:11–22:55:04 UTC, 113 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

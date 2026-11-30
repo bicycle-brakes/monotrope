@@ -3,10 +3,10 @@ title: "Regelwerk — die normativen Regeln für Agents, Hooks, Gates, Human Gat
 category: governance
 subcategory: regelwerk
 status: current
-version: 7.0.0
+version: 8.0.0
 created: 2026-08-14
 last_reviewed: 2026-09-19
-updated: 2026-11-18
+updated: 2026-11-30
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-08-14"}
@@ -123,7 +123,7 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | **RB-H1** | Auf einer Guard-Registrierung oder in ihrem Script steht weder `\|\| true` noch `2>/dev/null`; Report-Hooks werden nicht stummgeschaltet | 2 | `Ramp:hook-behaviour-tests` | P L I |
 | **RB-H2** | Ein Guard fällt geschlossen aus: fehlender Interpreter oder unlesbare Eingabe → Exit 2 mit Begründung auf stderr | 2 | `Ramp:hook-behaviour-tests` | P L I |
 | **RB-H3** | Der Matcher ist ein Tool-Name; Argumente filtert ein Parser, nie `grep` in der Shell | 2 | `Ramp:hook-behaviour-tests` | P L I |
-| **RB-H4** | Jedes Hook-Script ist registriert und jede Registrierung zeigt auf ein lauffähiges Script — bidirektional, auch in Vorlage und Skelett | 2 | `Ramp:hooks-registered-tests` | P L I |
+| **RB-H4** | Jedes Hook-Script ist registriert und jede Registrierung zeigt auf ein lauffähiges Script — bidirektional, auch in Vorlage und Skelett | 4 | `tests/test_hooks_registered.py::test_every_hook_script_here_is_registered` | P L I |
 
 ### G — Gates (Maschine)
 
@@ -193,6 +193,21 @@ Vier Teile, einzeln referenzierbar:
 ## 7 Änderungsverlauf
 
 Append-only. Jeder Eintrag trägt die vier Pflichtzeilen aus §4.
+
+### 8.0.0 — 2026-11-29
+
+**RB-H4** moves from level 2 to 4. A new test reads every hook registration of
+the four hosts (Claude Code project and user settings, Antigravity, Codex) and
+the tracked Git hooks, compares them with a pinned inventory, and checks that
+every hook script is registered or a declared helper and every target runs.
+
+MAJOR, because the promise of enforcement changes: `make verify` holds the rule
+from now on, not a second look.
+
+- **Geändert:** RB-H4 — level 2 → 4; enforcer `Ramp:hooks-registered-tests` replaced by `tests/test_hooks_registered.py::test_every_hook_script_here_is_registered`; the valve `hooks-registered-tests` is closed, not silently removed. No id changed, none removed
+- **Tests:** `tests/test_hooks_registered.py` added, with planted-fault tests on fixture trees for each registration form
+- **Agents/Hooks/Templates:** no hook changed; no template or skeleton holds hooks, and the test fails if `templates/` gains one
+- **lakeswitch-ai:** LakeSwitch adds the same check for its own hook locations; the test stays `bestand` and does not travel with the kit
 
 ### 7.0.0 — 2026-11-18
 
