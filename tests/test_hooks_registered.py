@@ -1142,7 +1142,7 @@ def test_working_tree_divergence_guard(tmp_path: Path, monkeypatch) -> None:
         (root / target).mkdir()
         assert _tracked_mode(root, target) == EXEC_MODE
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-        monkeypatch.setitem(globals(), "_disk_fault", lambda r, rel, *, executable: None)
+        monkeypatch.setitem(globals(), "_disk_fault", lambda *_args, **_kwargs: None)
     faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
     for target in targets[:2]:
         _assert_named(faults, f"target {target} is not a regular file")
