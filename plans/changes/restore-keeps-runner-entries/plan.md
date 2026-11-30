@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-30
 supersedes: null
 superseded_by: null
 bead: coding-harness-7awf
@@ -28,8 +28,8 @@ Starts unless you say stop.
 
 ## Build sequence
 
-1. Change `scripts/stage2.py`: trace all `run_attempts` restoration branches for implement and repair, including refusal and repeated recovery, and preserve the actual runner-origin writes made after the snapshot across restoration without copying attempt-origin bytes. Keep recovery preflight and refusals ahead of writes, and avoid duplicating records on repeated restores; do not rely on a later scan to recreate a record.
-2. Change `tests/test_stage2_fail_fast.py`: exercise both verbs with a genuine record written once between call and restore, an attempt edit including a forged scan line, and repeated restoration; verify the genuine record survives exactly once, forged content disappears, and runner-only writes do not count as edits. Exercise refusal without a subsequent findings write. Keep existing scan and attribution regressions.
+1. Change `scripts/stage2.py`: trace all `run_attempts` restoration branches for implement and repair, including the parent-gone batch, checkpoint rollback, hand-off exception, refusal and repeated recovery, and preserve the actual runner-origin writes made after the snapshot across restoration without copying attempt-origin bytes. Keep recovery preflight and refusals ahead of preservation writes, suppress duplicate records only within an implement or repair attempt, and preserve distinct rollback reports without repeating identical ones; do not rely on a later scan to recreate a record.
+2. Change `tests/test_stage2_fail_fast.py`: exercise both verbs with a genuine record written once between call and restore, an attempt edit including a forged scan line, and repeated restoration; verify the genuine record survives exactly once, forged content disappears, and runner-only writes do not count as edits. Exercise the parent-gone batch, hand-off listing removal, rollback status removal and identical lifecycle reports, accepted attempts, earlier attempts, and refusal without a subsequent findings write; draft keeps its existing scan recording. Keep existing scan and attribution regressions.
 3. Update the ledger in `plans/changes/restore-keeps-runner-entries/plan.md` when new tests exist. The runner records evidence in `plans/changes/restore-keeps-runner-entries/findings.md`; no file is deleted and no held path needs an implementation edit.
 
 Explore used Stage 1 via `claude-code-plan`, model `claude-haiku-5-5`, because GLM through Z.ai had reached its weekly limit until 2026-11-29 (`research.md`, 2026-11-28).
@@ -43,6 +43,11 @@ Explore used Stage 1 via `claude-code-plan`, model `claude-haiku-5-5`, because G
 - 5: not yet written tests/test_stage2_fail_fast.py::test_implement_and_repair_preserve_only_runner_records — either verb loses the genuine record or keeps an attempt edit.
 - 1: not yet written tests/test_stage2_fail_fast.py::test_runner_records_survive_restore_of_an_untouched_findings_file — a scan record written before a put_findings_back exit is gone although the attempt never edited findings.md.
 - 6: not yet written tests/test_stage2_fail_fast.py::test_runner_record_is_not_duplicated_within_one_attempt — one attempt's record appears twice, or an earlier attempt's identical text suppresses it.
+
+- 1: not yet written tests/test_stage2_fail_fast.py::test_parent_gone_batch_preserves_runner_records — the batch restore loses a scan record.
+- 1: not yet written tests/test_stage2_fail_fast.py::test_restore_exceptions_remove_rolled_back_status_and_handoff_listing — either excluded change survives.
+- 6: not yet written tests/test_stage2_fail_fast.py::test_rollback_deduplicates_identical_lifecycle_reports — identical restoration lines appear twice.
+- 6: not yet written tests/test_stage2_fail_fast.py::test_draft_keeps_existing_scan_recording — draft scan records are deduplicated.
 
 ## Verification
 
@@ -60,3 +65,4 @@ Leave scan policy, record format, attempt acceptance and held paths unchanged.
 ## Time used
 
 2026-11-28 04:08:04–04:09:50 UTC, 105 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-11-30 21:12:26–21:14:20 UTC, 114 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
