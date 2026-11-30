@@ -3,10 +3,10 @@ title: "Regelwerk — die normativen Regeln für Agents, Hooks, Gates, Human Gat
 category: governance
 subcategory: regelwerk
 status: current
-version: 7.0.0
+version: 8.0.0
 created: 2026-08-14
 last_reviewed: 2026-09-19
-updated: 2026-11-18
+updated: 2026-11-30
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-08-14"}
@@ -112,7 +112,7 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | **RB-A1** | Ein Agent berichtet nur, was er in dieser Sitzung beobachtet hat; Nicht-Beobachtetes ist `UNKNOWN`, nie `NO`; jede Behauptung trägt `evidence:`; Proxys heißen Proxys; negative Antworten sind nicht symmetrisch; vor einem „liest nichts"-Urteil folgt er den Imports; er nimmt seine eigene Arbeit nie ab (§6) | 4 | `tests/test_regelwerk.py::test_rb_a1_clause_is_present_verbatim` | P L I |
 | **RB-A2** | Read-only-Agents führen kein `Bash`, `Write` oder `Edit`; wer eine Shell hat, deklariert ihren Umfang; `permissions.deny` enthält mindestens Prod-Deploy, `bundle destroy`, Force-Push und `rm -rf` | 2 | `Ramp:agents-tool-scopes` | P L I |
 | **RB-A3** | Eine selbst erklärte Verifikation ist keine: ein Verdikt gilt erst, wenn ein zweiter unabhängiger Leser oder ein Script es aus den Findings nachgerechnet hat | 2 | `Ramp:skill-outputs-transfer` | P L I |
-| **RB-A4** | Ein schreibender Agent deklariert, wohin er schreiben darf — nie in den Entscheidungs-Baum, nie in seinen eigenen Abnahmebericht —, führt einen Abschnitt „was ein Mensch prüft" und liefert ein Ergebnis, in dem `UNKNOWN` vorkommen darf | 2 | `Ramp:agent-writes-allowlist` | P L I |
+| **RB-A4** | Ein schreibender Agent deklariert, wohin er schreiben darf — nie in den Entscheidungs-Baum, nie in seinen eigenen Abnahmebericht —, führt einen Abschnitt „was ein Mensch prüft" und liefert ein Ergebnis, in dem `UNKNOWN` vorkommen darf | 4 | `tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write` · `Ramp:agent-report-contract` | P L I |
 | **RB-A5** | Wo ein Agent entscheidet, steht ein geschlossenes Vokabular, kein Freitext. Ein Freitextfeld lässt ihn das Ergebnis umdefinieren, statt es zu melden | 2 | `Ramp:closed-vocabulary` | P L I |
 | **RB-A6** | Jedes Modell, das hier genannt wird, löst gegen einen deklarierten Endpunkt auf — mit Betreiber, Datenresidenz und Abrechnungsart. Kundencode geht nur an einen Endpunkt mit erklärter Residenz; Kundendaten an keinen. Nicht gelistet ist BLOCK, nicht „vermutlich in Ordnung" | 4 | `tests/test_model_endpoints.py`::test_every_agent_model_resolves_to_a_declared_endpoint · ::test_customer_code_never_reaches_an_endpoint_without_stated_residency · ::test_no_endpoint_is_cleared_for_customer_rows | P L I |
 
@@ -193,6 +193,24 @@ Vier Teile, einzeln referenzierbar:
 ## 7 Änderungsverlauf
 
 Append-only. Jeder Eintrag trägt die vier Pflichtzeilen aus §4.
+
+### 8.0.0 — 2026-11-30
+
+**RB-A4** moves from level 2 to 4 for its first obligation. Every agent
+definition that carries a write-capable tool declares in its front matter
+(`writes:`) where it may write, and a guard test holds the form: no
+unrestricted entry, no entry into a decision path or `plans/changes/`.
+
+MAJOR, because the promise of enforcement changes for the write declaration.
+The rest of the row (the section „was ein Mensch prüft", a result that may be
+`UNKNOWN`, never landing in its own acceptance report) is not enforced yet and
+stays under the new valve `agent-report-contract`, following the RB-M1
+precedent of a level-4 row with a remaining valve.
+
+- **Geändert:** RB-A4 — level 2 → 4; enforcer `Ramp:agent-writes-allowlist` replaced by `tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write` plus the new valve `Ramp:agent-report-contract` (due 2026-12-31); the valve `agent-writes-allowlist` is closed, not silently removed. No id changed, none removed
+- **Tests:** `tests/test_agents.py` added; in `tests/test_regelwerk.py`, `test_a_level_four_rule_without_an_enforcer_is_caught` takes RB-M7 with `Ramp:codeowners-here` as its mutation victim instead of RB-A4
+- **Agents/Hooks/Templates:** the four write-capable definitions gain `writes:` — `code-generation-orchestrator`, `entity-builder` and `reconciliation-orchestrator` `[src/, tests/]`, `entity-deployer` `none`
+- **lakeswitch-ai:** LakeSwitch adds the same guard over its own agent definitions; the test stays `bestand` and does not travel with the kit
 
 ### 7.0.0 — 2026-11-18
 

@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-29
 last_reviewed: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.20
@@ -36,14 +36,21 @@ Starts unless you say stop.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write — a writing agent has no bounded declaration.
-- 2: not yet written tests/test_agents.py::test_invalid_write_allowlists_are_rejected — a missing, empty, malformed or unrestricted declaration passes.
-- 3: not yet written tests/test_agents.py::test_read_only_agent_needs_no_write_allowlist — a read-only definition without a declaration fails.
-- 4: not yet written tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write — a valid repository definition fails.
+- 1: tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write — a writing agent has no bounded declaration.
+- 2: tests/test_agents.py::test_invalid_write_allowlists_are_rejected — a missing, empty, malformed or unrestricted declaration passes.
+- 3: tests/test_agents.py::test_read_only_agent_needs_no_write_allowlist — a read-only definition without a declaration fails.
+- 4: tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write — a valid repository definition fails.
 - 5: not a test — `STAGE2_PLANT_FAULT=1 python3 -m pytest tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write` must fail on the planted missing declaration; exit zero refutes it.
-- 6: not yet written tests/test_agents.py::test_rule_names_guard_at_level_four — a wrong level or enforcer passes.
-- 7: not yet written tests/test_agents.py::test_allowlist_valve_closed_and_history_recorded — the valve remains or the version history lacks the required entries.
+- 6: tests/test_agents.py::test_rule_names_guard_at_level_four — a wrong level or enforcer passes.
+- 7: tests/test_agents.py::test_allowlist_valve_closed_and_history_recorded — the valve remains or the version history lacks the required entries.
+
+## Runner route — 2026-11-30
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
 
 ## Time used
 
 2026-11-29 22:39:33–22:41:37 UTC, 124 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-11-30 00:49:19–01:00:50 UTC, 691 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-11-30 01:01:08–01:07:17 UTC, 369 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
+2026-11-30 01:07:31–01:08:18 UTC, 48 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

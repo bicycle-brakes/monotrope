@@ -71,3 +71,242 @@ Spec review commit: cff6315ede261e1fe8723550c29ecd31236524e3
 | S-19 | MAJOR | SPEC | fix-r2 | spec.md, Terms ("Write declaration"); AC1 and AC5 | Terms allow exactly two value forms, the string `none` and a nonempty YAML list, but no criterion or fixture covers a `writes:` value that is neither: a bare string (`writes: src/`, plausibly written by whoever edits a definition) or a key with no value (YAML null). AC1's refutation enumerates only "no key, an empty list, a malformed entry, an unrestricted entry", and AC5's `empty` is defined as "an empty list" only. So a guard whose checker treats the key as present-and-fine passes both criteria while a definition declares nothing usable, and a guard that rejects the value must invent both the verdict and the reason string, which no fixture pins. Reading A (accept it as one entry) and reading B (reject it as `malformed` or `empty`) both satisfy every criterion as written. | deepseek-v4.1-flash | in spec — Terms and criterion 5: bare string malformed, null empty (final draft after round 3) | — |
 | S-20 | [AMBIGUITY] | SPEC | fix-r2 | spec.md, Non-goals, first bullet; AC2 with Terms ("Protected location"); AC6 | The repair of S-1 left the spec saying both that RB-A4's "never into its own acceptance report" is unenforced and that the guard enforces it. Terms make `plans/changes/` a protected location precisely because the agent acceptance reports (`findings.md`) live there, and AC2 requires the guard to fail on `plans/changes/x/`; that is the declaration-level reading of the clause. Non-goals then list "the own acceptance report" among the obligations that stay unenforced and forbid "claiming the declaration guard enforces them", and AC6 justifies the new valve with the same obligation ("never lands in its own acceptance report"). Reading A: the declaration is already held by the guard and only the runtime landing is open, so the Non-goals bullet and the valve's condition sentence are wrong and the row must separate the two halves. Reading B: the guard's `plans/changes/` protection is not enforcement of that clause, which leaves the Terms gloss of `plans/changes/` unexplained. The two readings produce different row text in a human-decided file and different valve triples. | deepseek-v4.1-flash | in spec — reading A: the guard holds the declaration half, the valve the run-time half (final draft after round 3, bounded standing grant) | — |
 | S-21 | MINOR | SPEC | fix-r2 | spec.md, AC7 (Tests line); Definition of Done, first bullet | AC7 fixes the §4 **Tests** line as "`tests/test_agents.py` added", yet the raise cannot leave `make verify` green without editing `tests/test_regelwerk.py`: `test_a_level_four_rule_without_an_enforcer_is_caught` copies the rule set and asserts that the string `\| 2 \| \`Ramp:agent-writes-allowlist\`` is present (`_kopie`, "mutation does not take"), and once RB-A4 is raised that literal is gone. The spec names no such edit, so the implementer must invent whether the mutation gets a new victim, and AC7 as worded then requires a change-history line that omits a test file the same pull request changed. AC7's refutation ("the history entry missing one of the four lines") cannot catch a Tests line whose parenthetical is incomplete. | deepseek-v4.1-flash | in spec — criterion 7 names the test_regelwerk mutation move (final draft after round 3) | — |
+
+Stage-2 call, 2026-11-30: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1328 files, 6253 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_agents.py` +396 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_agents.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> FFF..                                                                    [100%]
+> =================================== FAILURES ===================================
+> _______________ test_allowlist_valve_closed_and_history_recorded _______________
+> [gw4] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/agents-write-allowlist/.venv/bin/python3
+>
+>     def test_allowlist_valve_closed_and_history_recorded() -> None:
+>         """The valve left the active list with a dated closing comment; the rule set records the raise (criterion 7)."""
+> >       assert "agent-writes-allowlist" not in REGEL_VENTILE, "the valve agent-writes-allowlist is still active"
+> E       AssertionError: the valve agent-writes-allowlist is still active
+> E       assert 'agent-writes-allowlist' not in {'adversarial-record': ('RB-M3: an accepted contract presupposes an adversarial source verification', 'tests/test_vali...ore the delivery unit', 'tests/test_human_gates.py::test_a_unit_cannot_close_while_a_gate_is_open', '2026-12-31'), ...}
+>
+> tests/test_agents.py:375: AssertionError
+> _____________________ test_rule_names_guard_at_level_four ______________________
+> [gw3] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/agents-write-allowlist/.venv/bin/python3
+>
+>     def test_rule_names_guard_at_level_four() -> None:
+>         """RB-A4 stands at level 4, names this guard, and parks its remainder in the new valve (criterion 6)."""
+>         text = REGELWERK.read_text(encoding="utf-8")
+>         columns = _regel_columns(text, "RB-A4")
+> >       assert columns[1] == "4", f"RB-A4 stands at level {columns[1]!r}, expected 4"
+> E       AssertionError: RB-A4 stands at level '2', expected 4
+> E       assert '2' == '4'
+> E         
+> E         - 4
+> E         + 2
+>
+> tests/test_agents.py:361: AssertionError
+> ___________ test_agents_declare_writes_allowlist_when_they_can_write ___________
+> [gw0] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/agents-write-allowlist/.venv/bin/python3
+>
+>     def test_agents_declare_writes_allowlist_when_they_can_write() -> None:
+>         """Every write-capable repository definition declares its allowed writes (criteria 1 and 4).
+>     
+>         The planted missing declaration is checked first on purpose: under
+>         `STAGE2_PLANT_FAULT=1` the guard reports nothing, and this is the
+>         assertion the planted-fault run must fail on.
+>         """
+>         planted = _Definition(source="planted-fault-agent", front={"tools": "Write"})
+>         uncaught = _declaration_violations([planted])
+>         assert uncaught, (
+>             "the planted missing declaration went uncaught: a write-capable definition without `writes:` passed the guard"
+>         )
+>         for label, front in _CRITERION_ONE_CASES:
+>             findings = _declaration_violations([_Definition(source=label, front=front)])
+>             assert findings, f"{label}: the guard passed on a write-capable definition"
+>         definitions = _repository_definitions()
+>         findings = _declaration_violations(definitions)
+> >       assert not findings, "a repository agent definition violates the write-allowlist rule:\n  " + "\n  ".join(
+>             _describe(violation) for violation in findings
+>         )
+> E       AssertionError: a repository agent definition violates the write-allowlist rule:
+> E           code-generation-orchestrator.md: missing
+> E           entity-builder.md: missing
+> E           entity-deployer.md: missing
+> E           reconciliation-orchestrator.md: missing
+> E       assert not [_Violation(source='code-generation-orchestrator.md', reason='missing', entry=None), _Violation(source='entity-builder....md', reason='missing', entry=None), _Violation(source='reconciliation-orchestrator.md', reason='missing', entry=None)]
+>
+> tests/test_agents.py:313: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_agents.py::test_allowlist_valve_closed_and_history_recorded
+> FAILED tests/test_agents.py::test_rule_names_guard_at_level_four - AssertionE...
+> FAILED tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write
+> 3 failed, 2 passed in 0.58s
+> ```
+
+Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1329 files, 6255 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/agents-write-allowlist/plan.md` +6 -6
+> - `tests/test_regelwerk.py` +10 -6
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .FFF..                                                                   [100%]
+> =================================== FAILURES ===================================
+> _____________________ test_rule_names_guard_at_level_four ______________________
+> [gw3] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/agents-write-allowlist/.venv/bin/python3
+>
+>     def test_rule_names_guard_at_level_four() -> None:
+>         """RB-A4 stands at level 4, names this guard, and parks its remainder in the new valve (criterion 6)."""
+>         text = REGELWERK.read_text(encoding="utf-8")
+>         columns = _regel_columns(text, "RB-A4")
+> >       assert columns[1] == "4", f"RB-A4 stands at level {columns[1]!r}, expected 4"
+> E       AssertionError: RB-A4 stands at level '2', expected 4
+> E       assert '2' == '4'
+> E         
+> E         - 4
+> E         + 2
+>
+> tests/test_agents.py:361: AssertionError
+> _______________ test_allowlist_valve_closed_and_history_recorded _______________
+> [gw4] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/agents-write-allowlist/.venv/bin/python3
+>
+>     def test_allowlist_valve_closed_and_history_recorded() -> None:
+>         """The valve left the active list with a dated closing comment; the rule set records the raise (criterion 7)."""
+> >       assert "agent-writes-allowlist" not in REGEL_VENTILE, "the valve agent-writes-allowlist is still active"
+> E       AssertionError: the valve agent-writes-allowlist is still active
+> E       assert 'agent-writes-allowlist' not in {'adversarial-record': ('RB-M3: an accepted contract presupposes an adversarial source verification', 'tests/test_vali...ore the delivery unit', 'tests/test_human_gates.py::test_a_unit_cannot_close_while_a_gate_is_open', '2026-12-31'), ...}
+>
+> tests/test_agents.py:375: AssertionError
+> ___________ test_agents_declare_writes_allowlist_when_they_can_write ___________
+> [gw0] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/agents-write-allowlist/.venv/bin/python3
+>
+>     def test_agents_declare_writes_allowlist_when_they_can_write() -> None:
+>         """Every write-capable repository definition declares its allowed writes (criteria 1 and 4).
+>     
+>         The planted missing declaration is checked first on purpose: under
+>         `STAGE2_PLANT_FAULT=1` the guard reports nothing, and this is the
+>         assertion the planted-fault run must fail on.
+>         """
+>         planted = _Definition(source="planted-fault-agent", front={"tools": "Write"})
+>         uncaught = _declaration_violations([planted])
+>         assert uncaught, (
+>             "the planted missing declaration went uncaught: a write-capable definition without `writes:` passed the guard"
+>         )
+>         for label, front in _CRITERION_ONE_CASES:
+>             findings = _declaration_violations([_Definition(source=label, front=front)])
+>             assert findings, f"{label}: the guard passed on a write-capable definition"
+>         definitions = _repository_definitions()
+>         findings = _declaration_violations(definitions)
+> >       assert not findings, "a repository agent definition violates the write-allowlist rule:\n  " + "\n  ".join(
+>             _describe(violation) for violation in findings
+>         )
+> E       AssertionError: a repository agent definition violates the write-allowlist rule:
+> E           code-generation-orchestrator.md: missing
+> E           entity-builder.md: missing
+> E           entity-deployer.md: missing
+> E           reconciliation-orchestrator.md: missing
+> E       assert not [_Violation(source='code-generation-orchestrator.md', reason='missing', entry=None), _Violation(source='entity-builder....md', reason='missing', entry=None), _Violation(source='reconciliation-orchestrator.md', reason='missing', entry=None)]
+>
+> tests/test_agents.py:313: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_agents.py::test_rule_names_guard_at_level_four - AssertionE...
+> FAILED tests/test_agents.py::test_allowlist_valve_closed_and_history_recorded
+> FAILED tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write
+> 3 failed, 3 passed in 0.43s
+> ```
+
+Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1329 files, 6256 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/agents-write-allowlist/plan.md` +6 -6
+> - `tests/test_regelwerk.py` +1 -4
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .FF.F.                                                                   [100%]
+> =================================== FAILURES ===================================
+> _____________________ test_rule_names_guard_at_level_four ______________________
+> [gw3] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/agents-write-allowlist/.venv/bin/python3
+>
+>     def test_rule_names_guard_at_level_four() -> None:
+>         """RB-A4 stands at level 4, names this guard, and parks its remainder in the new valve (criterion 6)."""
+>         text = REGELWERK.read_text(encoding="utf-8")
+>         columns = _regel_columns(text, "RB-A4")
+> >       assert columns[1] == "4", f"RB-A4 stands at level {columns[1]!r}, expected 4"
+> E       AssertionError: RB-A4 stands at level '2', expected 4
+> E       assert '2' == '4'
+> E         
+> E         - 4
+> E         + 2
+>
+> tests/test_agents.py:361: AssertionError
+> _______________ test_allowlist_valve_closed_and_history_recorded _______________
+> [gw4] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/agents-write-allowlist/.venv/bin/python3
+>
+>     def test_allowlist_valve_closed_and_history_recorded() -> None:
+>         """The valve left the active list with a dated closing comment; the rule set records the raise (criterion 7)."""
+> >       assert "agent-writes-allowlist" not in REGEL_VENTILE, "the valve agent-writes-allowlist is still active"
+> E       AssertionError: the valve agent-writes-allowlist is still active
+> E       assert 'agent-writes-allowlist' not in {'adversarial-record': ('RB-M3: an accepted contract presupposes an adversarial source verification', 'tests/test_vali...ore the delivery unit', 'tests/test_human_gates.py::test_a_unit_cannot_close_while_a_gate_is_open', '2026-12-31'), ...}
+>
+> tests/test_agents.py:375: AssertionError
+> ___________ test_agents_declare_writes_allowlist_when_they_can_write ___________
+> [gw0] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/agents-write-allowlist/.venv/bin/python3
+>
+>     def test_agents_declare_writes_allowlist_when_they_can_write() -> None:
+>         """Every write-capable repository definition declares its allowed writes (criteria 1 and 4).
+>     
+>         The planted missing declaration is checked first on purpose: under
+>         `STAGE2_PLANT_FAULT=1` the guard reports nothing, and this is the
+>         assertion the planted-fault run must fail on.
+>         """
+>         planted = _Definition(source="planted-fault-agent", front={"tools": "Write"})
+>         uncaught = _declaration_violations([planted])
+>         assert uncaught, (
+>             "the planted missing declaration went uncaught: a write-capable definition without `writes:` passed the guard"
+>         )
+>         for label, front in _CRITERION_ONE_CASES:
+>             findings = _declaration_violations([_Definition(source=label, front=front)])
+>             assert findings, f"{label}: the guard passed on a write-capable definition"
+>         definitions = _repository_definitions()
+>         findings = _declaration_violations(definitions)
+> >       assert not findings, "a repository agent definition violates the write-allowlist rule:\n  " + "\n  ".join(
+>             _describe(violation) for violation in findings
+>         )
+> E       AssertionError: a repository agent definition violates the write-allowlist rule:
+> E           code-generation-orchestrator.md: missing
+> E           entity-builder.md: missing
+> E           entity-deployer.md: missing
+> E           reconciliation-orchestrator.md: missing
+> E       assert not [_Violation(source='code-generation-orchestrator.md', reason='missing', entry=None), _Violation(source='entity-builder....md', reason='missing', entry=None), _Violation(source='reconciliation-orchestrator.md', reason='missing', entry=None)]
+>
+> tests/test_agents.py:313: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_agents.py::test_rule_names_guard_at_level_four - AssertionE...
+> FAILED tests/test_agents.py::test_allowlist_valve_closed_and_history_recorded
+> FAILED tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write
+> 3 failed, 3 passed in 0.43s
+> ```
