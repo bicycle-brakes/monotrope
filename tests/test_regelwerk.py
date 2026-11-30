@@ -317,13 +317,14 @@ def test_an_enforcer_that_does_not_exist_is_caught(tmp_path: Path) -> None:
 
 
 def test_a_level_four_rule_without_an_enforcer_is_caught(tmp_path: Path) -> None:
-    """Write the level up without writing the test — the most common way such a list lies."""
-    kopie = _kopie(tmp_path, ("| `Ramp:agent-writes-allowlist` | P L I |", "| `Ramp:agent-writes-allowlist` | P L I |"))
-    text = kopie.read_text(encoding="utf-8")
-    kopie.write_text(
-        text.replace("| 2 | `Ramp:agent-writes-allowlist`", "| 4 | `Ramp:agent-writes-allowlist`", 1), encoding="utf-8"
-    )
-    regel = next(r for r in _regeln(kopie) if r.id == "RB-A4")
+    """Write the level up without writing the test — the most common way such a list lies.
+
+    The victim is RB-M7 with its still-open valve `Ramp:codeowners-here`: RB-A4,
+    the victim before rule set 8.0.0, stands at level 4 itself now and can no
+    longer play the level-2 row that gets written up.
+    """
+    kopie = _kopie(tmp_path, ("| 2 | `Ramp:codeowners-here`", "| 4 | `Ramp:codeowners-here`"))
+    regel = next(r for r in _regeln(kopie) if r.id == "RB-M7")
     assert regel.stufe == 4
     assert not [e for e in regel.erzwinger if not e.startswith("Ramp:")], (
         "Level 4 without a real enforcer — exactly this must be caught by the test above"
