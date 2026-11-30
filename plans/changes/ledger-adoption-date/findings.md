@@ -441,3 +441,24 @@ Stage-2 call, 2026-11-30: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1328 files, 6284 commits, 12 rules.
 
 Runner restoration, 2026-11-30: repair · attempt 1 · route codex — lifecycle fields: plans/changes/ledger-adoption-date/plan.md, plans/changes/ledger-adoption-date/spec.md — unchanged
+
+Stage-2 call, 2026-11-30: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1328 files, 6288 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-11-30
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_check_criterion_ledger.py::test_quoted_date_beside_plain_date_does_not_count — fault: the date matcher counts a quoted date beside a plain date, wrongly denying the exemption — catches without switch: yes.
+> 
+> Guard evidence: tests/test_check_criterion_ledger.py::test_unusable_record_suppresses_live_plan_findings — fault: the gate prints a live-plan finding when the adoption record is missing — catches without switch: yes.
+> 
+> Guard evidence: tests/test_check_criterion_ledger.py::test_missing_changes_directory_precedes_missing_record — fault: the gate checks the missing adoption record before the missing plans directory and reports the wrong remedy — catches without switch: yes.
+
+Reviewed commit: 1180abb0263768dbd4d33c72024c2ca886b36bf9
+
+Phase 6 verdict: codex 01a22d94-2cfb-75b2-ac3e-d472db6669ef, 2026-11-30
+Reviewer session: codex 01a22d94-2cfb-75b2-ac3e-d472db6669ef — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
