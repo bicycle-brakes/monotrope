@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-28
 created: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-73gi.6
@@ -373,3 +373,5 @@ Stage-2 call, 2026-11-30: repair · attempt 3 · route stage-1 · endpoint claud
 > - L2-9: no fixed line
 > - the attempt's protected answer is saved at <git-common-dir>/worktrees/stage2-off-reason/stage2/attempts/stage2-off-reason/attempt-3-20261130T211855225793Z-4c70a11c.md
 > ```
+
+Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1334 files, 6338 commits, 12 rules.
