@@ -7541,11 +7541,15 @@ def restore_baseline(
 
 
 def restore_after_inventory_failure(
-    root: Path, baseline: str, keep: set[Path], ignored_before: dict[Path, tuple[int, int]] | None
+    root: Path,
+    baseline: str,
+    keep: set[Path],
+    ignored_before: dict[Path, tuple[int, int]] | None,
+    verb: str | None = None,
 ) -> str:
     """Restore or explicitly refuse when an unmeasurable inventory makes a retry unsafe."""
     try:
-        result = restore_baseline(root, baseline, keep, ignored_before)
+        result = restore_baseline(root, baseline, keep, ignored_before, verb=verb)
         touched, created = plan_baseline_restore(root, keep, ignored_before, baseline)
         if touched or created:
             raise RestorationRefused(f"restoration is incomplete after inventory failure: {result}")
@@ -9863,6 +9867,7 @@ def checkpoint(
     scope_new: set[Path] | None = None,
     scope_rules: dict[str, bytes] | None = None,
     scope_ignored: dict[Path, tuple[int, int]] | None = None,
+    verb: str | None = None,
 ) -> None:
     """Commit a passing work phase and prove the one clean descendant commit."""
     if key is not None:
@@ -9892,7 +9897,7 @@ def checkpoint(
         # first, so nothing the runner could not classify stays in the tree (O192-5). Preserve the
         # classification failure if the rollback itself must refuse.
         try:
-            restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before)
+            restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before, verb=verb)
         except RestorationRefused as safety_error:
             preserve_attempt_failure(safety_error, error)
             raise
@@ -9905,7 +9910,7 @@ def checkpoint(
             f"`{path}`" for path in blocked
         )
         try:
-            restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before)
+            restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before, verb=verb)
         except RestorationRefused as safety_error:
             preserve_attempt_failure(safety_error, Refused(reason))
             raise
@@ -9930,7 +9935,9 @@ def checkpoint(
             # An unreadable inventory fails this attempt like an unreadable held-path map: the edits
             # go first, so nothing the runner could not classify stays in the tree (L2-9).
             try:
-                restored = restore_after_inventory_failure(root, baseline, set(keep or ()) - stamps, ignored_before)
+                restored = restore_after_inventory_failure(
+                    root, baseline, set(keep or ()) - stamps, ignored_before, verb=verb
+                )
             except RestorationRefused as safety_error:
                 preserve_attempt_failure(safety_error, error)
                 raise
@@ -9945,7 +9952,7 @@ def checkpoint(
             )
             saved = save_attempt(root, baseline, change, attempt_label or "attempt", stray=stray, reason=reason)
             try:
-                restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before)
+                restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before, verb=verb)
             except RestorationRefused as safety_error:
                 preserve_attempt_failure(safety_error, Refused(reason))
                 raise
@@ -12716,7 +12723,7 @@ def run_attempts(
                 # Without the post-call inventory no retry can safely inherit the tree: a stray
                 # would become part of the next attempt's baseline. Restore and stop this run.
                 try:
-                    restored = restore_after_inventory_failure(root, baseline, allowed, ignored_before)
+                    restored = restore_after_inventory_failure(root, baseline, allowed, ignored_before, verb=verb)
                 except RestorationRefused as safety_error:
                     preserve_attempt_failure(safety_error, Refused(scope_problem))
                     raise
@@ -12909,6 +12916,7 @@ def run_attempts(
                         scope_rules=scope_rules,
                         scope_ignored=scope_ignored,
                         attempt_label=f"{verb}-attempt-{attempt}",
+                        verb=verb,
                     )
                 except CheckpointRolledBack as error:
                     # `before_commit` may have written statuses (a repair's `fixed — <test>`) that the

@@ -7853,6 +7853,23 @@ def test_stage2_off_required_reason_preserves_routes(
     assert "route stage-1" in text and f"reason {reason}" in text, (reason, text)
 
 
+def test_stage2_off_required_reason_preserves_the_implement_route(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Criterion 2 for implement (loop row L3-1; repair is pinned by
+    # test_stage2_off_repairs_with_one_sonnet_attempt_and_records_the_reason). Planted fault: the
+    # supplied reason is replaced or implement leaves its Stage-1 route (Sonnet 5.5).
+    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on Stage 1: {name}"))
+    successful_implementation(world)
+    reason = "GLM weekly limit until 2026-12-01"
+    assert world.run("implement", "demo", "--stage2-off", reason) == 0
+    calls = world.calls("claude")
+    assert calls, "implement made no Stage-1 call"
+    argv = calls[0]["argv"]
+    assert argv[argv.index("--model") + 1] == "claude-sonnet-5-5"
+    assert f"reason: {reason}" in world.plan.read_text(encoding="utf-8")
+
+
 def test_stage2_off_reason_remains_in_call_record(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     # Criterion 3. Planted fault: the phase artefact's call record omits the supplied reason,
     # replaces it with the retired default, or moves it out of the runner route section.
