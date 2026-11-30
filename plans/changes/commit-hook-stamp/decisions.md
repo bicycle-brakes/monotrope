@@ -88,3 +88,73 @@ context: |
   Architecture change: none.
 
 In the context of a spec whose third review left ambiguities that change it, facing an unreviewed contract, we decided on one fourth spec review, to achieve a checked spec before phase 4, accepting one more review run — 2026-11-30
+
+## Q-4 · Ambiguity S-25 (a moved or copied held document)
+
+asked: 2026-11-30
+answer: "Like the gate: the hook reads the staged diff without rename detection (--no-renames), so a moved or copied held document is an addition and gets today's date; a type change counts as a modification. The maintainer chose the orchestrator's recommendation on 2026-11-30 in the Claude Code session."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 row S-25 of commit-hook-stamp.
+  Intention: a committed document is never stale to the gate the moment it lands.
+  Today: git diff --cached detects renames by default; the gate reads history with --no-renames and dates a moved path by the move commit.
+  Repository change: plans/changes/commit-hook-stamp/spec.md criteria 1 and 6 in the final draft; scripts/hooks/stamp_staged.py.
+  Architecture change: none.
+
+In the context of a hook that stamps staged held documents, facing moves that Git reports as renames while the gate sees additions, we decided that the hook sees what the gate sees, to achieve a moved document that is current on arrival, accepting a new date on every moved held document — 2026-11-30
+
+## Q-5 · Ambiguity S-29 (which file is the pre-commit hook)
+
+asked: 2026-11-30
+answer: "The tracked .beads/hooks/pre-commit, which Git runs through core.hooksPath. The call line is committed; when bd hooks install rewrites the file, the repository's hook installer restores the line; a check in make verify reports the tracked file without it. The maintainer chose the orchestrator's recommendation on 2026-11-30 in the Claude Code session."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 row S-29 of commit-hook-stamp.
+  Intention: the call line lives where every checkout and CI can see it.
+  Today: .beads/hooks/pre-commit is tracked and runs through core.hooksPath (LANE SETUP in .beads/hooks/post-checkout).
+  Repository change: .beads/hooks/pre-commit; the hook installer; a check in make verify.
+  Architecture change: none.
+
+In the context of two files that can be called the pre-commit hook, facing a local-only hook that CI cannot inspect, we decided on the tracked file, to achieve a call line that is reviewed and checked, accepting a working-tree diff after a bd regeneration until the installer runs — 2026-11-30
+
+## Q-6 · Ambiguity S-31 (stamping before or after the Beads section)
+
+asked: 2026-11-30
+answer: "Stamping first: the hook stamps before bd hooks run pre-commit; a stamp refusal exits before the tracker step, so a refused commit causes no tracker side effect. Criterion 5 reads: the tracker step runs for every commit the stamping step admits. The maintainer chose the orchestrator's recommendation on 2026-11-30 in the Claude Code session."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 row S-31 of commit-hook-stamp.
+  Intention: the cheap local check fails fast and the tracker sees only commits that will happen.
+  Today: .beads/hooks/pre-commit runs only the Beads section.
+  Repository change: .beads/hooks/pre-commit; spec.md criterion 5 in the final draft.
+  Architecture change: none.
+
+In the context of a hook with two steps, facing a tracker step that could run for a commit the stamp then refuses, we decided to stamp first, to achieve no tracker side effect on a refused commit, accepting that a stamp refusal also skips the tracker step — 2026-11-30
+
+## Q-7 · Finding S-27 (commit -a, -i and --only use another index)
+
+asked: 2026-11-30
+answer: "Stamp, and keep both indexes in step: the hook stamps the index Git is committing (GIT_INDEX_FILE) and then brings the working copy (under the S-12 rule) and the real index (.git/index) to the same stamped blob, so git status stays clean after commit -a, -i and --only. The maintainer chose the orchestrator's recommendation on 2026-11-30 in the Claude Code session."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 row S-27 of commit-hook-stamp.
+  Intention: commit -a and path commits work as usual and leave no staged change that undoes the stamp.
+  Today: Git runs pre-commit with GIT_INDEX_FILE on a lock file or temporary index in these modes.
+  Repository change: scripts/hooks/stamp_staged.py; spec.md criteria 2, 3, 8 and 13 in the final draft.
+  Architecture change: none.
+
+In the context of commit modes that use a temporary index, facing a stamp that would be undone in the real index, we decided that the hook stamps the committed index and aligns the real index and the working copy, to achieve a clean status after every commit mode, accepting more hook code and a test per mode — 2026-11-30
+
+## Orchestrator [DETAIL] decisions on spec review round 4 (2026-11-30, night run)
+
+Decided by the orchestrator by its recommendation; the pull request lists them for the maintainer.
+
+- [DETAIL] **S-26:** during a merge commit (MERGE_HEAD present) the hook stamps only held documents whose staged blob differs from both HEAD and MERGE_HEAD, so a merge carries no stamp-only edits to documents the other side changed; an amend is not detected by a pre-commit hook and is named as a limit (the gate reports it).
+- [DETAIL] **S-28:** inability to measure lets the commit through with the reason on standard error (S-5, S-13): unreadable or malformed provenance.yaml, no HEAD yet, a checkout without scripts/hooks/stamp_staged.py. A failure after measuring refuses the commit and leaves index and working copy as staged (S-6): failed git hash-object or update-index, an existing index lock.
+- [DETAIL] **S-30:** the installer is one tracked entry, scripts/hooks/install_stamp_hook.py, idempotent; the LANE SETUP block of .beads/hooks/post-checkout and tools/bd bootstrap's documented fresh-clone path call it; the criterion-14 check is a test in make verify (blocking) that names the tracked hook without the call line.
+- [DETAIL] **S-32:** a kit copy carries scripts/hooks/stamp_staged.py and the installer through scripts/kit/manifest.yaml; .beads/ and tools/ stay bestand, so wiring the hook in a kit instance is that instance's own setup, named in the manifest entry.
+- [DETAIL] **S-33:** the hook decides held paths from the staged provenance.yaml (git show :decisions/provenance.yaml), in line with S-11's staged-blob rule; the gate's working-file reading is unchanged.
