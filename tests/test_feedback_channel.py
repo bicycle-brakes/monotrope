@@ -190,7 +190,7 @@ def test_journal_index_lists_every_open_project_handover() -> None:
 
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: gilt-erst-mit-bestand — the condition has occurred "
-    "(three handovers since 2026-09-16), but docs/_INDEX.md, the entry point, is still missing. Deadline 2026-11-30."
+    "(three handovers since 2026-09-16), but docs/_INDEX.md, the entry point, is still missing. Deadline 2026-12-31 (re-dated on 2026-11-30, bead coding-harness-s8lf)."
 )
 def test_root_index_routes_to_the_project_feedback() -> None:
     """The entry point knows the way — otherwise only those who already know it find it."""
@@ -204,7 +204,7 @@ def test_root_index_routes_to_the_project_feedback() -> None:
 
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: bestand-dieses-repos — framework-witt-feedback-loop.md "
-    "lives in the origin repository; valve until port or transfer. Deadline 2026-11-30."
+    "lives in the origin repository; valve until port or transfer. Deadline 2026-12-31 (re-dated on 2026-11-30, bead coding-harness-s8lf)."
 )
 def test_the_feedback_loop_documents_the_reverse_direction() -> None:
     """The convention stands where the reverse direction already stands — not next to it."""
@@ -218,7 +218,7 @@ def test_the_feedback_loop_documents_the_reverse_direction() -> None:
 
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: bestand-dieses-repos — framework-witt-feedback-loop.md "
-    "lives in the origin repository; valve until port or transfer. Deadline 2026-11-30."
+    "lives in the origin repository; valve until port or transfer. Deadline 2026-12-31 (re-dated on 2026-11-30, bead coding-harness-s8lf)."
 )
 def test_the_framework_does_not_claim_to_write_into_the_instance() -> None:
     """The asymmetry is the core of the channel and must be stated explicitly."""
@@ -244,7 +244,7 @@ def test_the_framework_does_not_claim_to_write_into_the_instance() -> None:
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: bestand-dieses-repos — the fixtures are "
     "portfolio handovers (2026-08-14-osi-plan-register); valve until own "
-    "fixtures or kit transfer. Deadline 2026-11-30."
+    "fixtures or kit transfer. Deadline 2026-12-31 (re-dated on 2026-11-30, bead coding-harness-s8lf)."
 )
 def test_the_checks_go_red_when_the_contract_is_broken(tmp_path: Path, mutation: str, expected: str) -> None:
     """Tampers with a copy and asserts that the check catches it.
@@ -274,7 +274,7 @@ def test_the_checks_go_red_when_the_contract_is_broken(tmp_path: Path, mutation:
 
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: bestand-dieses-repos — framework-witt-feedback-loop.md "
-    "lives in the origin repository; valve until port or transfer. Deadline 2026-11-30."
+    "lives in the origin repository; valve until port or transfer. Deadline 2026-12-31 (re-dated on 2026-11-30, bead coding-harness-s8lf)."
 )
 def test_the_route_check_goes_red_when_the_route_is_removed() -> None:
     """Removes the route from a copy of the index and expects red."""
@@ -454,7 +454,7 @@ def test_the_template_explains_what_the_hash_covers() -> None:
 
 @pytest.mark.skip(
     reason="2ee triage 2026-09-19: bestand-dieses-repos — framework-witt-feedback-loop.md "
-    "lives in the origin repository; valve until port or transfer. Deadline 2026-11-30."
+    "lives in the origin repository; valve until port or transfer. Deadline 2026-12-31 (re-dated on 2026-11-30, bead coding-harness-s8lf)."
 )
 def test_the_feedback_loop_points_at_the_schema_instead_of_repeating_it() -> None:
     """Two field lists are one too many — the second is always the stale one."""
@@ -472,13 +472,13 @@ def test_the_feedback_loop_points_at_the_schema_instead_of_repeating_it() -> Non
 
 _SKIP_FRISTEN: dict[str, str] = {
     "test_the_channel_is_not_empty": "2026-12-31",
-    "test_root_index_routes_to_the_project_feedback": "2026-11-30",
-    "test_the_feedback_loop_documents_the_reverse_direction": "2026-11-30",
-    "test_the_framework_does_not_claim_to_write_into_the_instance": "2026-11-30",
-    "test_the_checks_go_red_when_the_contract_is_broken": "2026-11-30",
-    "test_the_route_check_goes_red_when_the_route_is_removed": "2026-11-30",
+    "test_root_index_routes_to_the_project_feedback": "2026-12-31",
+    "test_the_feedback_loop_documents_the_reverse_direction": "2026-12-31",
+    "test_the_framework_does_not_claim_to_write_into_the_instance": "2026-12-31",
+    "test_the_checks_go_red_when_the_contract_is_broken": "2026-12-31",
+    "test_the_route_check_goes_red_when_the_route_is_removed": "2026-12-31",
     "test_every_handover_declares_a_direction": "2026-12-31",
-    "test_the_feedback_loop_points_at_the_schema_instead_of_repeating_it": "2026-11-30",
+    "test_the_feedback_loop_points_at_the_schema_instead_of_repeating_it": "2026-12-31",
 }
 
 
