@@ -418,3 +418,22 @@ Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-11-30: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1329 files, 6284 commits, 12 rules.
 
 Runner restoration, 2026-11-30: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/agents-write-allowlist/plan.md, plans/changes/agents-write-allowlist/spec.md — unchanged
+
+Stage-2 call, 2026-11-30: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1329 files, 6288 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-11-30
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write — fault: the checker returns no violations, allowing a write-capable agent without a declaration to pass — catches without switch: yes, the test checks a missing-declaration fixture.
+> 
+> Guard evidence: tests/test_agents.py::test_normalized_protected_write_paths_are_rejected — fault: path normalization is disabled, allowing `./decisions/` and `./plans/changes/x/` to bypass protected-path checks — catches without switch: yes, the same assertions catch independently disabled normalization.
+
+Reviewed commit: 04c5c15efb13ad47453aecf15425e789587a6685
+
+Phase 6 verdict: codex 01a22d94-2f81-7121-aea4-6db7ca286128, 2026-11-30
+Reviewer session: codex 01a22d94-2f81-7121-aea4-6db7ca286128 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
