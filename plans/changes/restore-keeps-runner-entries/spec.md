@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-30
 supersedes: null
 superseded_by: null
 bead: coding-harness-7awf
@@ -28,8 +28,8 @@ At commit `5e5313ce`, the research traces a credential scan writing a skipped-sc
 
 ## Acceptance criteria
 
-1. When the runner restores findings.md (any `put_findings_back` exit or the `CheckpointRolledBack` restore), every line the runner wrote to findings.md before that restore survives it, whether or not the attempt edited the file. Excepted are only the `fixed —` status cells and the `updated:` stamp that `mark_repaired_findings` wrote for the rolled-back commit, which the `CheckpointRolledBack` restore exists to remove (S-7, reading B).
-   *Refuted by:* checked on the file directly after the restore and before any later scan, a genuine scan or audit record, restoration notice or restoration line the runner wrote in that interval is absent — including when the attempt did not touch findings.md (S-10); or a rolled-back `fixed —` cell survives.
+1. When the runner restores findings.md — every restore of that file, which today means each `put_findings_back` exit, the direct `restore_findings(kept)` after an attempt's edit (`scripts/stage2.py:12570`) and the `CheckpointRolledBack` restore (S-11 reading B) — every line the runner wrote to findings.md before that restore survives it, whether or not the attempt edited the file. Excepted are only the `fixed —` status cells that `mark_repaired_findings` wrote for the rolled-back commit, which the `CheckpointRolledBack` restore exists to remove (S-7, reading B). The front-matter `updated:` line is no runner record of its own: after the restore it carries the date of the last runner write, as every append stamps it (S-13).
+   *Refuted by:* checked on the file directly after the restore and before any later scan, a genuine scan or audit record, restoration notice or restoration line the runner wrote in that interval is absent — including when the attempt did not touch findings.md (S-10) and after the restore at `:12570` on an attempt that is then accepted, where the committed file must hold the scan record written at `:12524` (S-11); or a rolled-back `fixed —` cell survives.
 2. When an attempt edits findings, restoration removes the attempt's edits.
    *Refuted by:* an attempt-authored line, including one imitating a runner record, survives.
 3. When the runner alone writes a findings record after an attempt, that record is not attributed to the attempt as an edit.
@@ -38,8 +38,8 @@ At commit `5e5313ce`, the research traces a credential scan writing a skipped-sc
    *Refuted by:* the refusal results in an additional findings write.
 5. When implement or repair restores findings, the same preservation and attribution rules apply (repair writes restoration notices and lines under `protect_lifecycle=True`, so it is covered; S-8 reading A, superseding S-4).
    *Refuted by:* either verb loses a genuine record or retains an attempt-authored edit in the same circumstances.
-6. A runner record identical to one already written in the same attempt's interval (since that attempt's own snapshot) is not appended a second time; records from earlier attempts or runs do not suppress a new one (S-9, reading B).
-   *Refuted by:* the same record appears twice for one attempt, or an attempt's own scan record is missing because an earlier attempt wrote the same text.
+6. A runner record identical to one already written in the same attempt's interval (since that attempt's own snapshot) is not appended a second time, on every path, an accepted attempt without a restore included: the scans at `:12524`, `:12807` and the checkpoint scan at `:9865` leave one copy of the same skip record under one audit line (S-12 reading A, the criterion as written). Records from earlier attempts or runs do not suppress a new one (S-9, reading B). A rolled-back attempt keeps exactly one restoration line per report: the line written at `:12883` survives the `CheckpointRolledBack` restore, and the line at `:12934` carries only the rollback's own part (`rollback_report` and `broken`), not the lifecycle report again (S-14).
+   *Refuted by:* the same record appears twice for one attempt, on any path; an attempt's own scan record is missing because an earlier attempt wrote the same text; or a rolled-back attempt shows the lifecycle report in two restoration lines.
 
 ## Non-goals
 
