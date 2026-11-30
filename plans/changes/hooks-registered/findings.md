@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-29
 created: 2026-11-29
 last_reviewed: 2026-11-29
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.24
@@ -528,3 +528,29 @@ Reviewer session: codex 01a22e8f-4e67-72f3-a902-131d00f80223 — a fresh session
 ## Orchestrator structural remedy — 2026-11-30
 
 P6-3 is the second phase-6 finding of the mechanism P6-1 named: the check trusted the index while the working tree had diverged (deleted, replaced by a directory, execute bit removed on disk). Under the standing grant (AGENTS.md, maintainer 2026-11-25) the orchestrator took the structural remedy at one choke point instead of a case repair: `_disk_fault` in tests/test_hooks_registered.py is now the only place that judges the working tree, and every target, Git-hook and helper check asks it (9d971a90). Guard: `test_working_tree_divergence_guard` (red under STAGE2_PLANT_FAULT=1, green without).
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1329 files, 6338 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-4 | MAJOR | MAINT | base | tests/test_hooks_registered.py::_regelwerk_raise_faults | A later rule-set release that updates `version:` from `8.0.0` to `8.1.0` fails `test_rule_is_raised_and_valve_closed`, even if the RB-H4 raise and its 8.0.0 history entry remain intact. The check requires the current version to stay exactly `8.0.0`, blocking subsequent releases. | Codex | fixed — orchestrator hand edit d4a58066: the version check accepts 8.0.0 or later; 8.1.0 and 9.0.0 pass in test_rule_is_raised_and_valve_closed | no |
+| P6-5 | MINOR | SPEC | base | tests/test_hooks_registered.py::test_registration_forms_are_checked | The added-registration fixture adds a new event and therefore a new triple. No test adds a second copy of an existing registration triple, so replacing the multiset comparison with a set comparison would pass the tests while allowing duplicate registrations. [Criterion 3] | Codex | fixed — orchestrator hand edit d4a58066: a fixture duplicates an existing Codex triple and asserts it is named as added | no |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_hooks_registered.py::test_antigravity_fault_guard — fault: the Antigravity resolver accepts a missing or unreadable target — catches without switch: yes, when the faulty resolver is supplied independently.
+> Guard evidence: tests/test_hooks_registered.py::test_root_permission_guard — fault: root is reported as non-root, causing the unreadable fixture to run — catches without switch: yes, the fixture wrapper rejects that call.
+> Guard evidence: tests/test_hooks_registered.py::test_interpreter_untracked_guard — fault: an untracked interpreter target is reported as tracked — catches without switch: yes, the expected untracked-target failure is absent.
+> Guard evidence: tests/test_hooks_registered.py::test_template_invalid_json_guard — fault: template scanning suppresses malformed-settings failures — catches without switch: yes, the expected failure is absent.
+> Guard evidence: tests/test_hooks_registered.py::test_git_fixture_isolation_guard — fault: Git commands inherit hostile repository and configuration environment variables — catches without switch: yes, fixture creation or the mode assertion fails.
+> Guard evidence: tests/test_hooks_registered.py::test_nested_hook_locations_guard — fault: nested hook-location failures are removed from the results — catches without switch: yes, the expected named failures are absent.
+> Guard evidence: tests/test_hooks_registered.py::test_fault_switch_value_guard — fault: any nonempty switch value enables fault planting — catches without switch: yes, the assertions reject `0` and `true`.
+> Guard evidence: tests/test_hooks_registered.py::test_indexed_missing_targets_guard — fault: deleted targets and the helper are falsely reported as existing — catches without switch: yes, the expected missing-file failures are absent.
+> Guard evidence: tests/test_hooks_registered.py::test_working_tree_divergence_guard — fault: working-tree checks accept targets and a helper regardless of their actual type or permissions — catches without switch: yes, the expected directory or permission failures are absent.
+
+Reviewed commit: 71cd00e5740a0ed7b16d9cf3ccb01300a35d197d
+
+Phase 6 verdict: codex 01a22eb9-d944-7301-b2e9-4ea21de45ba7, 2026-12-01
+Reviewer session: codex 01a22eb9-d944-7301-b2e9-4ea21de45ba7 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
