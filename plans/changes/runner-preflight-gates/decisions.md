@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-23
 created: 2026-11-23
 last_reviewed: 2026-11-23
-updated: 2026-11-23
+updated: 2026-11-30
 supersedes: null
 superseded_by: null
 bead: coding-harness-yv9i.3
@@ -44,3 +44,54 @@ Decided by the orchestrator by its recommendation, marked provisional; the plan 
 - [DETAIL] **S-2 (provisional agent decision):** drop 'non-admitted' from the criterion; the selection is every gate with subsets [docs] that ci_gates.declared_cheap admits, and the criterion is refuted by a gate in that set that does not run.
 
 - [DETAIL] **R-1 (provisional agent decision, night run 2026-11-23-a):** Reading B, as S-1 decided: the preflight refuses only for a red blocking document gate whose failing file the verb may not write (decisions.md, research.md and paths outside the change folder under the runner's keep/held rules); a fault the verb or the runner's own `prepare_derived` fixes (this change's findings.md, plans/INDEX.md) does not refuse. AC 2 and its refutation are rewritten to that reading; the spec's [DECISION] block is removed.
+
+## Q-2 · Provisional decisions S-1, S-2 and R-1 confirmed
+
+asked: 2026-11-30
+answer: "Confirmed — the maintainer confirmed S-1, S-2 and R-1 (reading B) above on 2026-11-30 in the Claude Code session (\"ja, bestätigt, vierte Runde frei\"): the preflight refuses only for a red blocking document gate whose failing file the verb may not write; S-2's gate selection stands. The spec's [DECISION] block on the blocking scope is removed and AC 2 is no longer provisional (round-3 row T-1)."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the blocking scope of the runner's preflight document gates (S-1, R-1, T-1) and the gate selection (S-2).
+  Intention: the preflight stops only a start no attempt can repair, and saves the model calls.
+  Today: the spec keeps the [DECISION] block open and calls AC 2 provisional; implement refuses on the open rows.
+  Repository change: plans/changes/runner-preflight-gates/spec.md AC 2 and the Open decisions section in the final draft.
+  Architecture change: none.
+
+In the context of a preflight that may refuse a start, facing provisional decisions the drafter would not treat as answers, we decided that the maintainer confirms reading B and the selection, to achieve a settled AC 2, accepting that a red gate inside the verb's scope does not stop the start — 2026-11-30
+
+## Q-3 · Ambiguity R-2 and T-3 (when the preflight runs)
+
+asked: 2026-11-30
+answer: "Once per verb invocation, at entry, before the runner writes anything; the fallback routes within the invocation (implement's Flash repair and Sonnet fallback, repair's Codex retry) do not check again, since the runner restores the baseline between attempts; a hand-only repair that makes no model call skips the preflight. The maintainer chose the orchestrator's recommendation on 2026-11-30 in the Claude Code session."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review rows R-2 and T-3 of runner-preflight-gates.
+  Intention: one cheap check before the first model call of an invocation.
+  Today: the spec leaves the check boundary unresolved.
+  Repository change: plans/changes/runner-preflight-gates/spec.md AC 1, AC 2 and AC 5 in the final draft; scripts/stage2.py verb entry.
+  Architecture change: none.
+
+In the context of verbs that try several routes, facing a choice between one check at entry and one per attempt, we decided on one check per invocation at entry, to achieve the saving at the lowest cost, accepting that a fallback route starts without a new check — 2026-11-30
+
+## Q-4 · Fourth spec-review round
+
+asked: 2026-11-30
+answer: "authorized — the maintainer answered on 2026-11-30 in the Claude Code session (\"ja, bestätigt, vierte Runde frei\"): one fourth spec-review round of the final draft that writes Q-2 and Q-3 into the criteria."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the spec changed after round three is reviewed again.
+  Intention: the runner admits a spec review after round three only with this authorization.
+  Today: AGENTS.md phase 2a ends spec review after round three.
+  Repository change: none.
+  Architecture change: none.
+
+In the context of a spec whose third review left ambiguities that change it, facing an unreviewed contract, we decided on one fourth spec review, to achieve a checked spec before phase 4, accepting one more review run — 2026-11-30
+
+## Orchestrator [DETAIL] decisions on spec review round 3 (2026-11-30, night run)
+
+- [DETAIL] **T-2:** a verb's writable scope is the runner's own rule for that verb (draft: `draft_keep`; implement: its `allowed` set; repair: the repair scope of the taken rows); R-1's list (decisions.md, research.md, paths outside the change folder) names the implement and repair case. A stale research.md therefore does not stop a draft, and stops implement and repair.
+- [DETAIL] **T-4:** a red blocking gate inside the verb's scope does not refuse; the runner starts the model call and prints the red gates and their failing files on standard error and in the attempt's prompt, so the attempt can fix them.
+- [DETAIL] **T-5:** an empty runnable gate selection refuses, as the existing hand-off check does ("no locally runnable document gates were selected"); AC 4's refutation names it.
