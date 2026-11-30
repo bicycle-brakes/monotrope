@@ -31,6 +31,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -158,10 +159,18 @@ REAL_HELPERS = ["tools/claude-code/hooks/session-scan.sh"]
 # ---------------------------------------------------------------------------
 
 
+def _git_environment() -> dict[str, str]:
+    """Ignore host Git configuration and repository selection variables."""
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull)
+    return env
+
+
 def _tracked_entries(root: Path, path: str) -> dict[str, str]:
     """Repository-relative path -> index mode, for tracked files under `path`."""
     out = subprocess.run(
-        ["git", "-C", str(root), "ls-files", "-s", "-z", "--", path],
+        ["git", "-c", "core.fileMode=true", "-C", str(root), "ls-files", "-s", "-z", "--", path],
+        env=_git_environment(),
         capture_output=True,
         text=True,
         check=True,
@@ -316,7 +325,10 @@ def _hook_locations(root: Path) -> tuple[set[str], list[str]]:
     faults: list[str] = []
     for directory in HOOK_DIRS:
         for rel, mode in _tracked_entries(root, directory).items():
-            if mode not in REGULAR_MODES or "/" in rel[len(directory) :]:
+            if mode not in REGULAR_MODES:
+                continue
+            if "/" in rel[len(directory) :]:
+                faults.append(f"unchecked nested hook location: {rel}")
                 continue
             locations.add(rel)
     for rel in SINGLE_HOOK_FILES:
@@ -649,8 +661,20 @@ def _make_repo(tmp_path: Path, files: dict[str, int], texts: dict[str, str]) -> 
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(f"#!/bin/sh\n# {rel}\n", encoding="utf-8")
         path.chmod(mode)
-    subprocess.run(["git", "init", "-q"], cwd=root, check=True, capture_output=True)
-    subprocess.run(["git", "add", "-A", "-f"], cwd=root, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "core.fileMode=true", "init", "-q"],
+        cwd=root,
+        env=_git_environment(),
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "-c", "core.fileMode=true", "add", "-A", "-f"],
+        cwd=root,
+        env=_git_environment(),
+        check=True,
+        capture_output=True,
+    )
     return root
 
 
@@ -722,7 +746,7 @@ def test_broken_target_fails(tmp_path: Path) -> None:
 
 def test_antigravity_fault_guard(tmp_path: Path, monkeypatch) -> None:
     """The Antigravity branch must check its own missing and unreadable target."""
-    if os.environ.get("STAGE2_PLANT_FAULT"):
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         original = _resolve_target
 
         def broken(reg, root, installer_files):
@@ -744,7 +768,7 @@ def test_root_permission_guard(tmp_path: Path, monkeypatch) -> None:
         return original(path, name)
 
     monkeypatch.setitem(globals(), "_fixture", guarded)
-    if os.environ.get("STAGE2_PLANT_FAULT"):
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         monkeypatch.setattr(os, "geteuid", lambda: 1)
     test_broken_target_fails(tmp_path)
 
@@ -753,8 +777,10 @@ def test_interpreter_untracked_guard(tmp_path: Path, monkeypatch) -> None:
     """An interpreter target left on disk but removed from the index fails."""
     root = _fixture(tmp_path, "untracked")
     target = "tools/claude-code/hooks/beads-start.sh"
-    subprocess.run(["git", "rm", "--cached", "-f", "--", target], cwd=root, check=True, capture_output=True)
-    if os.environ.get("STAGE2_PLANT_FAULT"):
+    subprocess.run(
+        ["git", "rm", "--cached", "-f", "--", target], cwd=root, env=_git_environment(), check=True, capture_output=True
+    )
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         original = _tracked_mode
         monkeypatch.setitem(globals(), "_tracked_mode", lambda r, p: "100755" if p == target else original(r, p))
     _assert_named(check_repository(root, GOOD_INVENTORY, GOOD_HELPERS), f"target {target} is not tracked")
@@ -766,7 +792,7 @@ def test_template_invalid_json_guard(tmp_path: Path, monkeypatch) -> None:
     path = root / "templates/x/settings.json"
     path.parent.mkdir(parents=True)
     path.write_text('{"hooks":', encoding="utf-8")
-    if os.environ.get("STAGE2_PLANT_FAULT"):
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         monkeypatch.setitem(globals(), "_templates_faults", lambda _root: [])
     _assert_named(
         check_repository(root, GOOD_INVENTORY, GOOD_HELPERS),
@@ -984,3 +1010,49 @@ def test_a_reverted_raise_is_caught() -> None:
     valve_text = VALVE_SCRIPT.read_text(encoding="utf-8")
     reopened = re.sub(r"closed on \d{4}-\d{2}-\d{2}", "closed without a date", valve_text)
     _assert_named(_valve_close_faults(reopened), "no dated closing comment")
+
+
+def test_git_fixture_isolation_guard(tmp_path: Path, monkeypatch) -> None:
+    """Fixture modes and listings survive hostile inherited Git settings."""
+    config = tmp_path / "host.gitconfig"
+    config.write_text("[core]\n\tfileMode = false\n", encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(config))
+    monkeypatch.setenv("GIT_DIR", str(tmp_path / "wrong-git-dir"))
+    monkeypatch.setenv("GIT_WORK_TREE", str(tmp_path / "wrong-work-tree"))
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setitem(globals(), "_git_environment", lambda: dict(os.environ))
+    try:
+        root = _fixture(tmp_path, "isolated")
+        assert _tracked_mode(root, "tools/bd") == "100755"
+    except subprocess.CalledProcessError as error:
+        pytest.fail(f"fixture Git commands must ignore host repository settings: {error}")
+
+
+def test_nested_hook_locations_guard(tmp_path: Path, monkeypatch) -> None:
+    """Nested tracked files fail closed; direct Beads files remain hook locations."""
+    paths = ("tools/claude-code/hooks/vendor/x.sh", ".beads/hooks/managed/pre-commit")
+    root = _make_repo(tmp_path, {**GOOD_FILES, **dict.fromkeys(paths, 0o755), ".beads/hooks/marker": 0o644}, GOOD_TEXTS)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original = _hook_locations
+
+        def broken(repo):
+            locations, faults = original(repo)
+            return locations, [fault for fault in faults if not fault.startswith("unchecked nested hook location:")]
+
+        monkeypatch.setitem(globals(), "_hook_locations", broken)
+    faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
+    for path in paths:
+        _assert_named(faults, f"unchecked nested hook location: {path}")
+    _assert_named(faults, "unregistered hook script: .beads/hooks/marker")
+
+
+def test_fault_switch_value_guard(tmp_path: Path, monkeypatch) -> None:
+    """Only the value 1 activates the existing planting branches."""
+    plant = os.environ.get("STAGE2_PLANT_FAULT") == "1"
+    monkeypatch.setenv("STAGE2_PLANT_FAULT", "0")
+    if plant:
+        monkeypatch.setenv("STAGE2_PLANT_FAULT", "1")
+    test_antigravity_fault_guard(tmp_path / "antigravity", monkeypatch)
+    test_root_permission_guard(tmp_path / "root", monkeypatch)
+    test_interpreter_untracked_guard(tmp_path / "untracked", monkeypatch)
+    test_template_invalid_json_guard(tmp_path / "template", monkeypatch)
