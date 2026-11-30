@@ -189,27 +189,46 @@ def _tracked_mode(root: Path, rel: str) -> str | None:
     return _tracked_entries(root, rel).get(rel)
 
 
+def _disk_fault(root: Path, rel: str, *, executable: bool) -> str | None:
+    """The one place where the working tree is judged, whatever the index says.
+
+    A target, Git hook or helper can differ from its index entry: deleted, replaced by a
+    directory, or stripped of its execute bit without a staged change. Every check below
+    asks this function first, so one mechanism has one choke point (phase-6 P6-1, P6-3).
+    """
+    path = root / rel
+    if not path.exists():
+        return "missing"
+    if not path.is_file():
+        return "not a regular file"
+    if not os.access(path, os.R_OK):
+        return "not readable"
+    if executable and not os.access(path, os.X_OK):
+        return "not executable in the working tree"
+    return None
+
+
 def _runnable_failure(reg: Registration, target: str, root: Path) -> str | None:
     """A direct invocation needs a target tracked with mode 100755."""
-    if not (root / target).exists():
-        return f"{reg.file} ({reg.event}): target {target} is missing"
+    fault = _disk_fault(root, target, executable=False)
+    if fault is not None:
+        return f"{reg.file} ({reg.event}): target {target} is {fault}"
     mode = _tracked_mode(root, target)
     if mode is None:
-        kind = "missing" if not (root / target).exists() else "not tracked"
-        return f"{reg.file} ({reg.event}): target {target} is {kind}"
+        return f"{reg.file} ({reg.event}): target {target} is not tracked"
     if mode != EXEC_MODE:
         return f"{reg.file} ({reg.event}): target {target} is tracked with mode {mode}, not {EXEC_MODE}"
+    fault = _disk_fault(root, target, executable=True)
+    if fault is not None:
+        return f"{reg.file} ({reg.event}): target {target} is {fault}"
     return None
 
 
 def _readable_failure(reg: Registration, target: str, root: Path) -> str | None:
     """An interpreter form only needs a readable target — never an execute bit."""
-    if not (root / target).exists():
-        return f"{reg.file} ({reg.event}): target {target} is missing"
-    if not (root / target).is_file():
-        return f"{reg.file} ({reg.event}): target {target} is not a regular file"
-    if not os.access(root / target, os.R_OK):
-        return f"{reg.file} ({reg.event}): target {target} is not readable"
+    fault = _disk_fault(root, target, executable=False)
+    if fault is not None:
+        return f"{reg.file} ({reg.event}): target {target} is {fault}"
     if _tracked_mode(root, target) not in REGULAR_MODES:
         return f"{reg.file} ({reg.event}): target {target} is not tracked as a regular file"
     return None
@@ -316,10 +335,13 @@ def _git_hook_registrations(root: Path) -> tuple[list[tuple[str, str, str]], lis
         if name not in GIT_HOOK_NAMES or mode not in REGULAR_MODES or "/" in rel[len(".beads/hooks/") :]:
             continue
         triples.append((".beads/hooks/", name, rel))
-        if not (root / rel).exists():
-            faults.append(f"(.beads/hooks/, {name}): target {rel} is missing")
-        elif mode != EXEC_MODE:
-            faults.append(f"(.beads/hooks/, {name}): target {rel} is tracked with mode {mode}, not {EXEC_MODE}")
+        fault = _disk_fault(root, rel, executable=False)
+        if fault is None and mode != EXEC_MODE:
+            fault = f"tracked with mode {mode}, not {EXEC_MODE}"
+        if fault is None:
+            fault = _disk_fault(root, rel, executable=True)
+        if fault is not None:
+            faults.append(f"(.beads/hooks/, {name}): target {rel} is {fault}")
     return triples, faults
 
 
@@ -373,16 +395,20 @@ def _check_helpers(root: Path, helpers: list[str], targets: set[str]) -> list[st
     """A helper needs no registration, but a registered target must name it."""
     faults: list[str] = []
     for helper in helpers:
-        if not (root / helper).exists():
-            faults.append(f"helper {helper} is missing")
+        fault = _disk_fault(root, helper, executable=False)
+        if fault is not None:
+            faults.append(f"helper {helper} is {fault}")
             continue
         mode = _tracked_mode(root, helper)
         if mode is None:
-            kind = "missing" if not (root / helper).exists() else "not tracked"
-            faults.append(f"helper {helper} is {kind}")
+            faults.append(f"helper {helper} is not tracked")
             continue
         if mode != EXEC_MODE:
             faults.append(f"helper {helper} is tracked with mode {mode}, not {EXEC_MODE}")
+        else:
+            fault = _disk_fault(root, helper, executable=True)
+            if fault is not None:
+                faults.append(f"helper {helper} is {fault}")
         name = PurePosixPath(helper).name
         if not _target_names(root, targets, name):
             faults.append(f"helper {helper} is named by no registered target")
@@ -1103,3 +1129,32 @@ def test_indexed_missing_targets_guard(tmp_path: Path, monkeypatch) -> None:
     for target in targets[:2]:
         _assert_named(faults, f"target {target} is missing")
     _assert_named(faults, f"helper {targets[2]} is missing")
+
+
+def test_working_tree_divergence_guard(tmp_path: Path, monkeypatch) -> None:
+    """A tracked executable replaced by a directory, or stripped of its execute bit
+    on disk only, must be reported for every role (phase-6 P6-3: one choke point,
+    `_disk_fault`, judges the working tree for targets, Git hooks and helpers)."""
+    root = _fixture(tmp_path, "diverged")
+    targets = ("tools/claude-code/statusline.sh", ".beads/hooks/pre-push", GOOD_HELPERS[0])
+    for target in targets:
+        (root / target).unlink()
+        (root / target).mkdir()
+        assert _tracked_mode(root, target) == EXEC_MODE
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setitem(globals(), "_disk_fault", lambda r, rel, *, executable: None)
+    faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
+    for target in targets[:2]:
+        _assert_named(faults, f"target {target} is not a regular file")
+    _assert_named(faults, f"helper {targets[2]} is not a regular file")
+
+    if os.geteuid() == 0:
+        return
+    root = _fixture(tmp_path, "stripped")
+    for target in targets:
+        (root / target).chmod(0o644)
+        assert _tracked_mode(root, target) == EXEC_MODE
+    faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
+    for target in targets[:2]:
+        _assert_named(faults, f"target {target} is not executable in the working tree")
+    _assert_named(faults, f"helper {targets[2]} is not executable in the working tree")
