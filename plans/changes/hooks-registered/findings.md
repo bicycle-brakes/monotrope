@@ -499,3 +499,32 @@ Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-11-30: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1329 files, 6322 commits, 12 rules.
 
 Runner restoration, 2026-11-30: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/hooks-registered/plan.md, plans/changes/hooks-registered/spec.md — unchanged
+
+Stage-2 call, 2026-11-30: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1329 files, 6331 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-11-30
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-3 | MAJOR | MAINT | base | tests/test_hooks_registered.py::_runnable_failure, _git_hook_registrations | If a tracked executable is replaced in the working tree by a directory at the same path, its indexed mode remains `100755` and `Path.exists()` is true. The check therefore accepts it, although the registered command cannot execute a directory. This affects direct targets such as `tools/claude-code/statusline.sh` and Git hooks such as `.beads/hooks/pre-push`. [Criterion 2] | Codex | fixed — orchestrator hand edit 9d971a90: second finding of P6-1's mechanism (working tree diverges from the index); one choke point `_disk_fault` judges the working tree for targets, Git hooks and helpers; guard test test_working_tree_divergence_guard | no |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_hooks_registered.py::test_antigravity_fault_guard — fault: the Antigravity resolver accepts its target without checking that it exists or is readable — catches without switch: yes, when that faulty resolver is present, the missing-target assertion fails.
+> Guard evidence: tests/test_hooks_registered.py::test_root_permission_guard — fault: root is reported as a non-root user, so the unreadable fixture runs when it should be skipped — catches without switch: yes, the fixture wrapper rejects that call.
+> Guard evidence: tests/test_hooks_registered.py::test_interpreter_untracked_guard — fault: an untracked interpreter target is reported as tracked and executable — catches without switch: yes, the expected untracked-target failure is absent.
+> Guard evidence: tests/test_hooks_registered.py::test_template_invalid_json_guard — fault: template scanning returns no failures for malformed settings — catches without switch: yes, the expected malformed-settings failure is absent.
+> Guard evidence: tests/test_hooks_registered.py::test_git_fixture_isolation_guard — fault: Git subprocesses inherit hostile repository and configuration environment variables — catches without switch: yes, fixture creation or its tracked-mode assertion fails.
+> Guard evidence: tests/test_hooks_registered.py::test_nested_hook_locations_guard — fault: nested hook-location failures are removed from the check’s output — catches without switch: yes, the expected failures for both nested paths are absent.
+> Guard evidence: tests/test_hooks_registered.py::test_fault_switch_value_guard — fault: any nonempty switch value enables fault planting instead of only `1` — catches without switch: yes, the assertion for `0` or `true` fails.
+> Guard evidence: tests/test_hooks_registered.py::test_indexed_missing_targets_guard — fault: deleted targets and helper are falsely reported as existing — catches without switch: yes, the expected missing-file failures are absent.
+
+Reviewed commit: e1233191b461006bd6935458c78d570f6e1310e5
+
+Phase 6 verdict: codex 01a22e8f-4e67-72f3-a902-131d00f80223, 2026-11-30
+Reviewer session: codex 01a22e8f-4e67-72f3-a902-131d00f80223 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+
+## Orchestrator structural remedy — 2026-11-30
+
+P6-3 is the second phase-6 finding of the mechanism P6-1 named: the check trusted the index while the working tree had diverged (deleted, replaced by a directory, execute bit removed on disk). Under the standing grant (AGENTS.md, maintainer 2026-11-25) the orchestrator took the structural remedy at one choke point instead of a case repair: `_disk_fault` in tests/test_hooks_registered.py is now the only place that judges the working tree, and every target, Git-hook and helper check asks it (9d971a90). Guard: `test_working_tree_divergence_guard` (red under STAGE2_PLANT_FAULT=1, green without).
