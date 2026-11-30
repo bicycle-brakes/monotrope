@@ -199,6 +199,8 @@ def _readable_failure(reg: Registration, target: str, root: Path) -> str | None:
         return f"{reg.file} ({reg.event}): target {target} is not a regular file"
     if not os.access(root / target, os.R_OK):
         return f"{reg.file} ({reg.event}): target {target} is not readable"
+    if _tracked_mode(root, target) not in REGULAR_MODES:
+        return f"{reg.file} ({reg.event}): target {target} is not tracked as a regular file"
     return None
 
 
@@ -375,7 +377,8 @@ def _templates_faults(root: Path) -> list[str]:
             continue
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+            faults.append(f"template settings {rel} is not readable JSON: {error}")
             continue
         if isinstance(data, dict) and "hooks" in data:
             faults.append(f"unchecked hook location in templates/: {rel} carries a hooks key")
@@ -676,12 +679,19 @@ def test_broken_target_fails(tmp_path: Path) -> None:
     root = _make_repo(tmp_path / "missing", files, GOOD_TEXTS)
     faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
     _assert_named(faults, "target .agents/hooks/session-start.sh is missing")
-    # unreadable target (interpreter form: readable is enough, the execute bit is not asked)
-    root = _fixture(tmp_path, "unreadable")
-    (root / "scripts/agent_policy_hooks.py").chmod(0o000)
-    assert not os.access(root / "scripts/agent_policy_hooks.py", os.R_OK), "fixture precondition: file is readable"
+    # Root can read mode 000 files, so only skip these permission fixtures there.
+    if os.geteuid() != 0:
+        root = _fixture(tmp_path, "unreadable")
+        (root / "scripts/agent_policy_hooks.py").chmod(0o000)
+        assert not os.access(root / "scripts/agent_policy_hooks.py", os.R_OK)
+        faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
+        _assert_named(faults, "target scripts/agent_policy_hooks.py is not readable")
+        _assert_named(faults, ".agents/hooks.json (PreToolUse): target scripts/agent_policy_hooks.py is not readable")
+    # The Antigravity registration must report its own missing target.
+    files = {k: v for k, v in GOOD_FILES.items() if k != "scripts/agent_policy_hooks.py"}
+    root = _make_repo(tmp_path / "missing_antigravity", files, GOOD_TEXTS)
     faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
-    _assert_named(faults, "target scripts/agent_policy_hooks.py is not readable")
+    _assert_named(faults, ".agents/hooks.json (PreToolUse): target scripts/agent_policy_hooks.py is missing")
     # a directory at an interpreter-form target is no runnable script (loop row L1-1)
     files = {k: v for k, v in GOOD_FILES.items() if k != "scripts/agent_policy_hooks.py"}
     root = _make_repo(tmp_path / "directory", files, GOOD_TEXTS)
@@ -703,6 +713,73 @@ def test_broken_target_fails(tmp_path: Path) -> None:
     root = _make_repo(tmp_path / "githook", files, GOOD_TEXTS)
     faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
     _assert_named(faults, "target .beads/hooks/pre-push is tracked with mode 100644")
+
+
+def test_antigravity_fault_guard(tmp_path: Path, monkeypatch) -> None:
+    """The Antigravity branch must check its own missing and unreadable target."""
+    if os.environ.get("STAGE2_PLANT_FAULT"):
+        original = _resolve_target
+
+        def broken(reg, root, installer_files):
+            if reg.command == ANTIGRAVITY_COMMAND:
+                return "scripts/agent_policy_hooks.py", None
+            return original(reg, root, installer_files)
+
+        monkeypatch.setitem(globals(), "_resolve_target", broken)
+    test_broken_target_fails(tmp_path)
+
+
+def test_root_permission_guard(tmp_path: Path, monkeypatch) -> None:
+    """Root skips only the unreadable fixture while the other cases still run."""
+    monkeypatch.setattr(os, "geteuid", lambda: 0)
+    original = _fixture
+
+    def guarded(path, name):
+        assert name != "unreadable", "root must skip the unreadable fixture"
+        return original(path, name)
+
+    monkeypatch.setitem(globals(), "_fixture", guarded)
+    if os.environ.get("STAGE2_PLANT_FAULT"):
+        monkeypatch.setattr(os, "geteuid", lambda: 1)
+    test_broken_target_fails(tmp_path)
+
+
+def test_interpreter_untracked_guard(tmp_path: Path, monkeypatch) -> None:
+    """An interpreter target left on disk but removed from the index fails."""
+    root = _fixture(tmp_path, "untracked")
+    target = "tools/claude-code/hooks/beads-start.sh"
+    subprocess.run(["git", "rm", "--cached", "-f", "--", target], cwd=root, check=True, capture_output=True)
+    if os.environ.get("STAGE2_PLANT_FAULT"):
+        original = _tracked_mode
+        monkeypatch.setitem(globals(), "_tracked_mode", lambda r, p: "100755" if p == target else original(r, p))
+    _assert_named(check_repository(root, GOOD_INVENTORY, GOOD_HELPERS), f"target {target} is not tracked")
+
+
+def test_template_invalid_json_guard(tmp_path: Path, monkeypatch) -> None:
+    """Unreadable and malformed template settings fail closed with their path."""
+    root = _fixture(tmp_path, "templates_invalid")
+    path = root / "templates/x/settings.json"
+    path.parent.mkdir(parents=True)
+    path.write_text('{"hooks":', encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT"):
+        monkeypatch.setitem(globals(), "_templates_faults", lambda _root: [])
+    _assert_named(
+        check_repository(root, GOOD_INVENTORY, GOOD_HELPERS),
+        "template settings templates/x/settings.json is not readable JSON",
+    )
+    path.write_text("{}", encoding="utf-8")
+    original = Path.read_text
+
+    def unreadable(self, *args, **kwargs):
+        if self == path:
+            raise PermissionError("planted unreadable file")
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", unreadable)
+    _assert_named(
+        check_repository(root, GOOD_INVENTORY, GOOD_HELPERS),
+        "template settings templates/x/settings.json is not readable JSON",
+    )
 
 
 def test_registration_forms_are_checked(tmp_path: Path) -> None:

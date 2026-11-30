@@ -314,3 +314,23 @@ Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model qwen3.8-
 Stage-2 call, 2026-11-30: prepare-loop · endpoint opencode-go · model kimi-k3 · leak check clean over 1329 files, 6255 commits, 12 rules.
 
 Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model hy4-flash-free · leak check clean over 1329 files, 6255 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1329 files, 6279 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1329 files, 6279 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1329 files, 6279 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-11-30
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L2-2 — `docs/governance/regelwerk.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L2-2 in the loop record `/Users/mikypiky/.local/state/coding-harness/stage2/hooks-registered@4d293ec0/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1329 files, 6292 commits, 12 rules.
+
+Runner restoration, 2026-11-30: repair · attempt 1 · route codex — lifecycle fields: plans/changes/hooks-registered/plan.md, plans/changes/hooks-registered/spec.md — unchanged
