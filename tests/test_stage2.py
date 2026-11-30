@@ -7827,21 +7827,107 @@ def test_checkpoint_git_failure_keeps_every_diagnostic_line(
             assert line in message, f"checkpoint discarded Git's diagnostic: {line}"
 
 
-@pytest.mark.parametrize("verb", ["explore", "implement"])
-def test_a_change_name_after_the_stage2_off_flag_is_named_as_eaten(
-    world: World, verb: str, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("verb", ["explore", "implement", "repair"])
+def test_stage2_off_requires_a_value(world: World, capsys: pytest.CaptureFixture[str], verb: str) -> None:
+    # Criterion 1. Planted fault: the bare flag starts a call, succeeds, or main catches and
+    # converts the parser exit. The value is mandatory, and argparse refuses on its own.
+    with pytest.raises(SystemExit) as raised:
+        world.run(verb, "demo", "--stage2-off")
+    assert raised.value.code == 2
+    assert "argument --stage2-off" in capsys.readouterr().err
+    assert world.calls() == []
+
+
+@pytest.mark.parametrize("reason", ["demo", "GLM weekly limit until 2026-12-01"])
+def test_stage2_off_required_reason_preserves_routes(
+    world: World, monkeypatch: pytest.MonkeyPatch, reason: str
 ) -> None:
+    # Criterion 2. Planted fault: a supported invocation rejects the supplied reason, replaces
+    # it, or chooses another route: explore runs alone on Haiku and carries the reason along.
+    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on Stage 1: {name}"))
+    world.script(claude=[{"stdout": f"Route fact from `src/app.py` with {reason}."}])
+    assert world.run("explore", "demo", "--stage2-off", reason) == 0
+    argv = world.calls("claude")[0]["argv"]
+    assert argv[argv.index("--model") + 1] == "claude-haiku-5-5", reason
+    text = world.research.read_text(encoding="utf-8")
+    assert "route stage-1" in text and f"reason {reason}" in text, (reason, text)
+
+
+def test_stage2_off_reason_remains_in_call_record(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Criterion 3. Planted fault: the phase artefact's call record omits the supplied reason,
+    # replaces it with the retired default, or moves it out of the runner route section.
+    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on Stage 1: {name}"))
+    successful_implementation(world)
+    reason = "GLM weekly limit until 2026-12-01"
+    assert world.run("implement", "demo", "--stage2-off", reason) == 0
+    record = world.plan.read_text(encoding="utf-8")
+    assert f"reason: {reason}" in record, record
+    assert "stage 2 disabled by caller" not in record, "the retired default replaced the caller's reason"
+    assert record.index("## Runner route") < record.index("## Time used")
+
+
+@pytest.mark.parametrize("verb", ["explore", "implement"])
+def test_stage2_off_reason_without_change_refuses(world: World, verb: str, capsys: pytest.CaptureFixture[str]) -> None:
+    # Criterion 4. Planted fault: a change name after the flag starts a call without the
+    # positional change, or the removed consumed-change guard still answers instead.
     assert world.run(verb, None, "--stage2-off", "demo") == 2
     error = capsys.readouterr().err
-    assert "`demo` was taken as the --stage2-off reason" in error and "--stage2-off=REASON" in error
+    assert "Name the change" in error, error
+    assert "was taken as the --stage2-off reason" not in error, "the removed guard answered"
     assert world.calls() == []
 
 
 @pytest.mark.parametrize("verb", ["draft", *REVIEW_VERBS, "release-loop"])
 def test_stage2_off_is_only_for_work_verbs(world: World, verb: str) -> None:
     # Criterion 26. Planted fault: `draft` joins the verbs that accept `--stage2-off`.
-    assert world.run(verb, "demo", "--stage2-off") == 2
+    assert world.run(verb, "demo", "--stage2-off", "r") == 2
     assert world.calls() == []
+
+
+def stage2_off_instruction_problems(texts: dict[str, str]) -> list[str]:
+    """Criterion 8: every current instruction that shows the fallback requires the reason value."""
+    found = []
+    for name, text in texts.items():
+        if "--stage2-off [REASON]" in text:
+            found.append(f"{name} presents the reason as optional")
+    for name in ("docs/WORKFLOW.md", "prompts/01-explore.md", "prompts/04-implement.md", "README.md"):
+        if "--stage2-off <REASON>" not in texts[name]:
+            found.append(f"{name} shows no mandatory reason value")
+    if "--stage2-off <REASON>" not in texts["scripts/stage2.py module docstring"]:
+        found.append("the module docstring shows no mandatory reason value")
+    if "--stage2-off REASON" not in texts["scripts/stage2.py --help"]:
+        found.append("the --help text shows no mandatory reason value")
+    if "add --stage2-off <reason>" not in texts["scripts/stage2.py next-step message"]:
+        found.append("the next-step message shows no mandatory reason value")
+    return found
+
+
+def test_stage2_off_current_instructions_require_reason(capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 8. Planted fault: a current instruction presents the reason as optional or the
+    flag as bare, so an invocation a caller copies from it is refused with exit 2."""
+    with pytest.raises(SystemExit):
+        stage2.main(["--help"])
+    usage = capsys.readouterr().out
+    texts = {
+        "docs/WORKFLOW.md": WORKFLOW.read_text(encoding="utf-8"),
+        "prompts/01-explore.md": (PROMPTS / "01-explore.md").read_text(encoding="utf-8"),
+        "prompts/04-implement.md": (PROMPTS / "04-implement.md").read_text(encoding="utf-8"),
+        "README.md": (REPO_ROOT / "README.md").read_text(encoding="utf-8"),
+        "scripts/stage2.py module docstring": stage2.__doc__ or "",
+        "scripts/stage2.py --help": usage,
+        "scripts/stage2.py next-step message": (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8"),
+    }
+    assert stage2_off_instruction_problems(texts) == []
+    planted = {
+        **texts,
+        "docs/WORKFLOW.md": texts["docs/WORKFLOW.md"].replace("--stage2-off <REASON>", "--stage2-off [REASON]", 1),
+    }
+    assert stage2_off_instruction_problems(planted), "an optional reason is not detected"
+    planted = {
+        **texts,
+        "docs/WORKFLOW.md": texts["docs/WORKFLOW.md"].replace("--stage2-off <REASON>", "without a reason"),
+    }
+    assert stage2_off_instruction_problems(planted), "a missing reason value is not detected"
 
 
 def test_filling_the_marks_keeps_the_updated_stamp_current(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -25085,7 +25171,7 @@ def implement_line_problems(line: str) -> list[str]:
         found.append("the implement prompt does not name the live runner verb")
     if "Sonnet 5.5 at effort `medium`" not in line or "claude-sonnet-5-5" not in line:
         found.append("the implement prompt does not pin the Stage-1 route to Sonnet 5.5 at effort `medium`")
-    if "--stage2-off [REASON]" not in line:
+    if "--stage2-off <REASON>" not in line:
         found.append("the implement prompt does not name the explicit fallback option")
     if "leak-check BLOCK stops" not in line or "never falls back" not in line:
         found.append("the implement prompt does not stop a leak without fallback")
@@ -25108,7 +25194,7 @@ def test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback() ->
     assert line.startswith("GLM 5.3 Flash —")
     for required in (
         "stage2.py explore <change>",
-        "--stage2-off [REASON]",
+        "--stage2-off <REASON>",
         "Haiku 5.5 explores",
         "leak-check BLOCK stops",
         "never falls back",
@@ -25117,7 +25203,7 @@ def test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback() ->
     for planted in ("Haiku 5.5 — much input", "GLM 5.3 Flash — much input; Haiku 5.5 explores"):
         bad = model_line(f"**Model:** {planted}\n**Input:** x\n")
         assert not all(
-            phrase in bad for phrase in ("stage2.py explore <change>", "--stage2-off [REASON]", "Haiku 5.5 explores")
+            phrase in bad for phrase in ("stage2.py explore <change>", "--stage2-off <REASON>", "Haiku 5.5 explores")
         ), planted
 
 
@@ -25181,12 +25267,19 @@ def flash_runner_doctrine_problems(texts: dict[str, str]) -> list[str]:
         ("explore prompt", explore),
         ("implement prompt", implement),
     ):
-        if "--stage2-off [REASON]" not in one:
-            found.append(f"{name} does not name the explicit Stage-1 route")
         if "leak" not in one.lower() or not any(
             phrase in one.lower() for phrase in ("without fallback", "never falls back", "never selects the fallback")
         ):
             found.append(f"{name} does not stop on a leak without fallback")
+    for name, one in (
+        ("workflow", workflow),
+        ("explore prompt", explore),
+        ("implement prompt", implement),
+    ):
+        if "--stage2-off <REASON>" not in one:
+            found.append(f"{name} does not name the explicit Stage-1 route")
+    if not any(form in agents for form in ("--stage2-off [REASON]", "--stage2-off <REASON>")):
+        found.append("agents does not name the explicit Stage-1 route")
     if (
         not re.search(r"runner runs its post-run check|runner runs (?:exactly )?`make verify`", workflow)
         or "checkpoint commit" not in workflow
@@ -25207,7 +25300,7 @@ def test_the_doctrine_and_prompts_say_the_flash_verbs_are_live() -> None:
     texts = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in paths}
     assert flash_runner_doctrine_problems(texts) == []
     for name, needle, replacement in (
-        ("docs/WORKFLOW.md", "--stage2-off [REASON]", "automatic fallback"),
+        ("docs/WORKFLOW.md", "--stage2-off <REASON>", "automatic fallback"),
         ("AGENTS.md", "without fallback", "with fallback"),
         ("prompts/01-explore.md", "stage2.py explore <change>", "stage2.py research <change>"),
         ("prompts/04-implement.md", "file tools but no command tool", "all tools"),
@@ -25253,7 +25346,7 @@ def test_no_fable_in_the_routing_rows_or_the_prompts() -> None:
 def test_the_flash_rows_say_they_are_live_through_the_runner() -> None:
     one = flat(section(WORKFLOW.read_text(encoding="utf-8"), "## 4 · "))
     assert "The two Flash rows are live through the runner." in one
-    for phrase in ("`explore` starts phase 1", "`implement` starts phase 4", "--stage2-off [REASON]"):
+    for phrase in ("`explore` starts phase 1", "`implement` starts phase 4", "--stage2-off <REASON>"):
         assert phrase in one
     assert "The two Flash rows are decided and not built." not in one and "Until that is built" not in one
 

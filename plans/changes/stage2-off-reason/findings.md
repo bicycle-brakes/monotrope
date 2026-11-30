@@ -73,3 +73,181 @@ Spec review commit: 5e01924bfb794472d31975b775e27caaddf46d5d
 | S-11 | [AMBIGUITY] | SPEC | base | spec.md criterion 6; scripts/run_report.py:372-380, :487-490 | Criterion 6 freezes the token rule: a token after `--stage2-off` that is a known change name is not taken as the reason. It also requires three things: the report never names the reason as the change, it finds the positional change when the reason is one whitespace-free argument, and it identifies a job record's change "exactly, whatever the reason". These requirements collide when the reason is itself a known change name. Once the guard is gone, the runner accepts that as a valid invocation. Input: `python3 scripts/stage2.py implement --stage2-off alpha beta` with known changes {alpha, beta}. argparse gives reason `alpha` and change `beta`. The unchanged rule (scripts/run_report.py:378-380) reads `alpha` as the change. It does so for the `ps` line and for the job record `[…, "implement", "--stage2-off", "alpha", "beta"]` alike, since both go through the same `_stage2_row` (:490). Reading A: "never" and "exactly" win. The builder adds an exception to the frozen rule, for example "a known change after the flag is the reason when another known change follows it", or "job records always consume the value". Both sources then report `beta`, and the five rows of `test_stage2_off_without_reason_preserves_change` still pass. Reading B: the frozen rule wins. A reason that is a known change name falls outside the "never" and "whitespace-free" clauses, both sources report `alpha`, and the refutation "the report names the reason as the change" is met by this input by construction. The two readings report different changes for the same `ps` line and job record and need different parser code. | Opus | in spec — criteria 6 and 7: job records consume the value; ps lines retain the token rule, with the limit in plan.md (decisions.md Q-2) | — |
 
 Stage-2 call, 2026-11-30: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1334 files, 6294 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1334 files, 6295 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/run_report.py` +13 -4
+> - `scripts/stage2.py` +5 -14
+> - `tests/test_run_report.py` +50 -0
+> - `tests/test_stage2.py` +45 -5
+> - `tests/test_stage2_session.py` +1 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_stage2.py::test_stage2_off_current_instructions_require_reason` (not yet written)
+> ```
+
+Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1334 files, 6302 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +7 -7
+> - `tests/test_stage2.py` +60 -7
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ..............F...FF..                                                   [100%]
+> =================================== FAILURES ===================================
+> _____________ test_stage2_off_current_instructions_require_reason ______________
+> [gw1] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stage2-off-reason/.venv/bin/python3
+>
+> capsys = <_pytest.capture.CaptureFixture object at 0x10ac94b00>
+>
+>     def test_stage2_off_current_instructions_require_reason(capsys: pytest.CaptureFixture[str]) -> None:
+>         """Criterion 8. Planted fault: a current instruction presents the reason as optional or the
+>         flag as bare, so an invocation a caller copies from it is refused with exit 2."""
+>         with pytest.raises(SystemExit):
+>             stage2.main(["--help"])
+>         usage = capsys.readouterr().out
+>         texts = {
+>             "docs/WORKFLOW.md": WORKFLOW.read_text(encoding="utf-8"),
+>             "prompts/01-explore.md": (PROMPTS / "01-explore.md").read_text(encoding="utf-8"),
+>             "prompts/04-implement.md": (PROMPTS / "04-implement.md").read_text(encoding="utf-8"),
+>             "README.md": (REPO_ROOT / "README.md").read_text(encoding="utf-8"),
+>             "scripts/stage2.py module docstring": stage2.__doc__ or "",
+>             "scripts/stage2.py --help": usage,
+>             "scripts/stage2.py next-step message": (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8"),
+>         }
+> >       assert stage2_off_instruction_problems(texts) == []
+> E       AssertionError: assert ['prompts/01-...reason value'] == []
+> E         
+> E         Left contains 6 more items, first extra item: 'prompts/01-explore.md presents the reason as optional'
+> E         Use -v to get more diff
+>
+> tests/test_stage2.py:7920: AssertionError
+> ___ test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback ____
+> [gw2] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stage2-off-reason/.venv/bin/python3
+>
+>     def test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback() -> None:
+>         line = model_line((PROMPTS / "01-explore.md").read_text(encoding="utf-8").replace("**Result:**", "**Input:**", 1))
+>         assert line.startswith("GLM 5.3 Flash —")
+>         for required in (
+>             "stage2.py explore <change>",
+>             "--stage2-off <REASON>",
+>             "Haiku 5.5 explores",
+>             "leak-check BLOCK stops",
+>             "never falls back",
+>         ):
+> >           assert required in line
+> E           AssertionError: assert '--stage2-off <REASON>' in 'GLM 5.3 Flash — much input, little output, no deep reasoning needed; through `python3 scripts/stage2.py explore <chan... --stage2-off [REASON]`; Haiku 5.5 explores and the reason is recorded. A leak-check BLOCK stops; it never falls back.'
+>
+> tests/test_stage2.py:25202: AssertionError
+> __________ test_the_doctrine_and_prompts_say_the_flash_verbs_are_live __________
+> [gw0] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stage2-off-reason/.venv/bin/python3
+>
+>     def test_the_doctrine_and_prompts_say_the_flash_verbs_are_live() -> None:
+>         paths = ["docs/WORKFLOW.md", "AGENTS.md", "prompts/01-explore.md", "prompts/03-plan.md", "prompts/04-implement.md"]
+>         texts = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in paths}
+> >       assert flash_runner_doctrine_problems(texts) == []
+> E       AssertionError: assert ['explore pro...tage-1 route'] == []
+> E         
+> E         Left contains 2 more items, first extra item: 'explore prompt does not name the explicit Stage-1 route'
+> E         Use -v to get more diff
+>
+> tests/test_stage2.py:25301: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_stage2_off_current_instructions_require_reason
+> FAILED tests/test_stage2.py::test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback
+> FAILED tests/test_stage2.py::test_the_doctrine_and_prompts_say_the_flash_verbs_are_live
+> 3 failed, 19 passed in 5.93s
+> ```
+
+Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1334 files, 6304 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ..............F...FF..                                                   [100%]
+> =================================== FAILURES ===================================
+> _____________ test_stage2_off_current_instructions_require_reason ______________
+> [gw1] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stage2-off-reason/.venv/bin/python3
+>
+> capsys = <_pytest.capture.CaptureFixture object at 0x10695fb90>
+>
+>     def test_stage2_off_current_instructions_require_reason(capsys: pytest.CaptureFixture[str]) -> None:
+>         """Criterion 8. Planted fault: a current instruction presents the reason as optional or the
+>         flag as bare, so an invocation a caller copies from it is refused with exit 2."""
+>         with pytest.raises(SystemExit):
+>             stage2.main(["--help"])
+>         usage = capsys.readouterr().out
+>         texts = {
+>             "docs/WORKFLOW.md": WORKFLOW.read_text(encoding="utf-8"),
+>             "prompts/01-explore.md": (PROMPTS / "01-explore.md").read_text(encoding="utf-8"),
+>             "prompts/04-implement.md": (PROMPTS / "04-implement.md").read_text(encoding="utf-8"),
+>             "README.md": (REPO_ROOT / "README.md").read_text(encoding="utf-8"),
+>             "scripts/stage2.py module docstring": stage2.__doc__ or "",
+>             "scripts/stage2.py --help": usage,
+>             "scripts/stage2.py next-step message": (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8"),
+>         }
+> >       assert stage2_off_instruction_problems(texts) == []
+> E       AssertionError: assert ['prompts/01-...reason value'] == []
+> E         
+> E         Left contains 6 more items, first extra item: 'prompts/01-explore.md presents the reason as optional'
+> E         Use -v to get more diff
+>
+> tests/test_stage2.py:7920: AssertionError
+> __________ test_the_doctrine_and_prompts_say_the_flash_verbs_are_live __________
+> [gw4] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stage2-off-reason/.venv/bin/python3
+>
+>     def test_the_doctrine_and_prompts_say_the_flash_verbs_are_live() -> None:
+>         paths = ["docs/WORKFLOW.md", "AGENTS.md", "prompts/01-explore.md", "prompts/03-plan.md", "prompts/04-implement.md"]
+>         texts = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in paths}
+> >       assert flash_runner_doctrine_problems(texts) == []
+> E       AssertionError: assert ['explore pro...tage-1 route'] == []
+> E         
+> E         Left contains 2 more items, first extra item: 'explore prompt does not name the explicit Stage-1 route'
+> E         Use -v to get more diff
+>
+> tests/test_stage2.py:25301: AssertionError
+> ___ test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback ____
+> [gw3] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/stage2-off-reason/.venv/bin/python3
+>
+>     def test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback() -> None:
+>         line = model_line((PROMPTS / "01-explore.md").read_text(encoding="utf-8").replace("**Result:**", "**Input:**", 1))
+>         assert line.startswith("GLM 5.3 Flash —")
+>         for required in (
+>             "stage2.py explore <change>",
+>             "--stage2-off <REASON>",
+>             "Haiku 5.5 explores",
+>             "leak-check BLOCK stops",
+>             "never falls back",
+>         ):
+> >           assert required in line
+> E           AssertionError: assert '--stage2-off <REASON>' in 'GLM 5.3 Flash — much input, little output, no deep reasoning needed; through `python3 scripts/stage2.py explore <chan... --stage2-off [REASON]`; Haiku 5.5 explores and the reason is recorded. A leak-check BLOCK stops; it never falls back.'
+>
+> tests/test_stage2.py:25202: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_stage2_off_current_instructions_require_reason
+> FAILED tests/test_stage2.py::test_the_doctrine_and_prompts_say_the_flash_verbs_are_live
+> FAILED tests/test_stage2.py::test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback
+> 3 failed, 19 passed in 5.87s
+> ```

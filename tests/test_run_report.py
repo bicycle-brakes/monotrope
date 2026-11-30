@@ -952,6 +952,56 @@ def test_stage2_off_without_reason_preserves_change() -> None:
         assert len(rows) == 1 and rows[0].change == "alpha", arguments
 
 
+def job_record(command: list[str], *, pid: int | None = 4321) -> dict:
+    """One detached-job row as `jobs.report_jobs` returns it: `command` is the original argument array."""
+    return {
+        "id": "job-stage2off",
+        "state": "running",
+        "command": list(command),
+        "runner_verb": True,
+        "command_pid": pid,
+        "started_at": "2026-11-30T10:00:00Z",
+    }
+
+
+def test_stage2_off_job_record_uses_original_arguments(monkeypatch: pytest.MonkeyPatch) -> None:
+    # Criterion 6. Planted fault: the record reader reuses the ps token rule, so the reason -
+    # here a known change name - is reported as the change instead of the positional one.
+    monkeypatch.setattr(
+        run_report.jobs,
+        "report_jobs",
+        lambda: [job_record(["python3", "scripts/stage2.py", "implement", "--stage2-off", "alpha", "demo"])],
+    )
+    lines = run_report.detached_job_lines(frozenset({"alpha", "demo"}), set())
+    assert len(lines) == 1, lines
+    assert "change demo" in lines[0] and "change alpha" not in lines[0], lines
+    for command in (
+        ["python3", "scripts/stage2.py", "implement", "demo", "--stage2-off", "alpha"],
+        ["python3", "scripts/stage2.py", "implement", "demo", "--stage2-off=alpha"],
+        ["python3", "scripts/stage2.py", "implement", "--stage2-off", "GLM weekly limit", "demo"],
+    ):
+        monkeypatch.setattr(run_report.jobs, "report_jobs", lambda command=command: [job_record(command)])
+        (line,) = run_report.detached_job_lines(frozenset({"alpha", "demo"}), set())
+        assert "change demo" in line and "change alpha" not in line, (command, line)
+
+
+def test_stage2_off_ps_known_change_token_rule() -> None:
+    # Criterion 7. Planted fault: the ps token rule starts to consume the flag's neighbour as
+    # the reason, so a known change directly after the flag disappears from the report.
+    for arguments in (
+        "--stage2-off alpha",
+        "--stage2-off reason alpha",
+        "--stage2-off --class bounded alpha",
+        "alpha --stage2-off reason",
+        "alpha --stage2-off",
+    ):
+        rows = run_report.parse_processes(
+            ps_output(f"123 00:10 python3 scripts/stage2.py implement {arguments}"),
+            frozenset({"alpha"}),
+        )
+        assert len(rows) == 1 and rows[0].change == "alpha", arguments
+
+
 def test_unread_plan_reason_never_exposes_absolute_path(tmp_path: Path) -> None:
     folder = make_change(tmp_path / "PRIVATE-PATH", "alpha", findings="")
     for content in (None, b"\xff", b"# No time section\n"):

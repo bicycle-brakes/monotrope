@@ -43,7 +43,7 @@ A fresh loop run forces a live catalog refresh (`pi update --models`) before it
 lists the models (`pi --list-models`) in the same fresh scratch directories; a
 failed or timed-out refresh refuses instead of listing a stale cache.
 
-`explore`, `implement` and `repair` accept `--stage2-off [REASON]`: the declared
+`explore`, `implement` and `repair` accept `--stage2-off <REASON>`: the declared
 Stage-1 route uses Haiku 5.5 or Sonnet 5.5. A leak refusal never falls back.
 Implement lets the model edit but not run commands; before its post-run check the
 runner applies ruff's safe fixes and its formatter to the changed Python files
@@ -7533,7 +7533,9 @@ def restore_baseline(
     undone = f"undone: {', '.join(touched)}" if touched else ""
     ignored = f"ignored paths removed: {', '.join(removed)}" if removed else ""
     inner = "; ".join(part for part in (undone, ignored) if part)
-    return f"the runner restored the worktree to {baseline[:12]} ({inner}); rerun the verb or add --stage2-off."
+    return (
+        f"the runner restored the worktree to {baseline[:12]} ({inner}); rerun the verb or add --stage2-off <reason>."
+    )
 
 
 def restore_after_inventory_failure(
@@ -14605,11 +14607,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--stage2-off",
-        nargs="?",
-        const="stage 2 disabled by caller",
         default=None,
         metavar="REASON",
-        help="use the Stage-1 route for explore, implement or repair and record the optional reason",
+        help="use the Stage-1 route for explore, implement or repair and record the reason",
     )
     parser.add_argument(
         "--model",
@@ -14740,15 +14740,6 @@ def _run(args: argparse.Namespace) -> int:
             raise Refused(
                 f"`{args.verb}` is no verb of this runner; choose from {', '.join(known)}, "
                 "or run --spec-review-inventory without one."
-            )
-        if (
-            args.stage2_off is not None
-            and not args.change
-            and (Path(args.root) / "plans" / "changes" / args.stage2_off).is_dir()
-        ):
-            raise Refused(
-                f"the change name `{args.stage2_off}` was taken as the --stage2-off reason; "
-                "put the change before the flag or write --stage2-off=REASON."
             )
         if args.stage2_off is not None and args.verb not in {"explore", "implement", "repair"}:
             raise Refused("--stage2-off applies only to explore, implement and repair.")

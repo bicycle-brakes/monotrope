@@ -47,22 +47,29 @@ Inspect the detached verification job's exit before phase 6.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_stage2_off_requires_a_value — a bare flag starts a call, succeeds, or the parser exit is caught.
-- 2: not yet written tests/test_stage2.py::test_stage2_off_required_reason_preserves_routes — a supported verb loses its reason or selects a different route.
-- 3: not yet written tests/test_stage2.py::test_stage2_off_reason_remains_in_call_record — the existing phase artefact loses or moves the reason.
-- 4: not yet written tests/test_stage2.py::test_stage2_off_reason_without_change_refuses — a call starts without a positional change or the old guard remains.
+- 1: tests/test_stage2.py::test_stage2_off_requires_a_value — a bare flag starts a call, succeeds, or the parser exit is caught.
+- 2: tests/test_stage2.py::test_stage2_off_required_reason_preserves_routes — a supported verb loses its reason or selects a different route.
+- 3: tests/test_stage2.py::test_stage2_off_reason_remains_in_call_record — the existing phase artefact loses or moves the reason.
+- 4: tests/test_stage2.py::test_stage2_off_reason_without_change_refuses — a call starts without a positional change or the old guard remains.
 - 5: tests/test_stage2.py::test_stage2_off_is_only_for_work_verbs — an unsupported verb with a reason starts a call or exits other than 2.
 - 5: tests/test_stage2_session.py::test_the_session_switches_belong_to_no_other_verb — the session verb accepts the flag with a reason.
-- 6: not yet written tests/test_run_report.py::test_stage2_off_job_record_uses_original_arguments — a known change used as reason is reported instead of the positional change.
+- 6: tests/test_run_report.py::test_stage2_off_job_record_uses_original_arguments — a known change used as reason is reported instead of the positional change.
 - 7: tests/test_run_report.py::test_stage2_off_without_reason_preserves_change — one of the existing five `ps` cases changes result.
-- 7: not yet written tests/test_run_report.py::test_stage2_off_ps_known_change_token_rule — a known change following the flag is consumed as the reason.
-- 8: not yet written tests/test_stage2.py::test_stage2_off_current_instructions_require_reason — a current invocation presents the reason as optional.
+- 7: tests/test_run_report.py::test_stage2_off_ps_known_change_token_rule — a known change following the flag is consumed as the reason.
+- 8: tests/test_stage2.py::test_stage2_off_current_instructions_require_reason — a current invocation presents the reason as optional.
 
 ## Explore fallback
 
 On 2026-11-28 explore used the Stage-1 route, `claude-haiku-5-5`, because GLM through Z.ai had reached its weekly limit until 2026-11-29 (`research.md`).
 
+## Runner route — 2026-11-30
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
+
 ## Time used
 
 2026-11-28 14:14:51–14:16:59 UTC, 128 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-30 18:11:28–18:13:30 UTC, 121 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-11-30 18:13:58–18:27:48 UTC, 830 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-11-30 18:28:02–18:43:59 UTC, 956 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
+2026-11-30 18:44:12–18:44:57 UTC, 45 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

@@ -1141,7 +1141,7 @@ def test_a_runtime_root_that_is_not_a_real_directory_refuses(world: World, shape
 
 
 def test_the_session_switches_belong_to_no_other_verb(world: World) -> None:
-    assert world.run("--stage2-off", model=None) == 2
+    assert world.run("--stage2-off", "r", model=None) == 2
     assert world.run(model=None) == 2, "session needs its model"
     for verb in ("spec-review", "review", "release-loop"):
         assert stage2.main([verb, "demo", "--model", "gpt-6.1-terra", "--root", str(world.tree)]) == 2
