@@ -340,18 +340,28 @@ def _hook_locations(root: Path) -> tuple[set[str], list[str]]:
 
 
 def _target_names(root: Path, targets: set[str], name: str) -> bool:
-    """Does any registered target name `name` — in its path or its content?"""
-    if any(name in target for target in targets):
+    """Does any registered target call `name` — as its path or on a code line?
+
+    A mention in a comment does not count (review-loop L4-1): only a line whose
+    first non-blank character is not `#` and that holds `name` as a whole path
+    token (not a fragment of a longer file name) names the helper.
+    """
+    token = re.compile(rf"(?<![\w.-]){re.escape(name)}(?![\w.-])")
+    if any(token.search(target) for target in targets):
         return True
     for target in sorted(targets):
         path = root / target
         if not path.is_file():
             continue
         try:
-            if name in path.read_text(encoding="utf-8"):
-                return True
+            text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             continue
+        for line in text.splitlines():
+            if line.lstrip().startswith("#"):
+                continue
+            if token.search(line):
+                return True
     return False
 
 
@@ -597,7 +607,7 @@ REMOVED_SETTINGS = {
         ],
     },
 }
-BEADS_START_TEXT = '#!/bin/sh\n# runs the helper: "$hook_dir/session-scan.sh"\n'
+BEADS_START_TEXT = '#!/bin/sh\n"$hook_dir/session-scan.sh" "$sid" "$cwd"\n'
 SILENT_BEADS_START = "#!/bin/sh\n# nothing here\n"
 INSTALLER_TEXT = "# installer\nfiles=(\n  statusline.sh\n  hooks/handover.sh\n  hooks/session-scan.sh\n)\n"
 NARROW_INSTALLER_TEXT = "# installer\nfiles=(\n  statusline.sh\n)\n"
@@ -868,6 +878,12 @@ def test_helper_needs_no_registration(tmp_path: Path) -> None:
     # Declared but named by no registered target.
     texts = {**GOOD_TEXTS, "tools/claude-code/hooks/beads-start.sh": SILENT_BEADS_START}
     root = _make_repo(tmp_path / "unnamed", GOOD_FILES, texts)
+    faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
+    _assert_named(faults, "helper tools/claude-code/hooks/session-scan.sh is named by no registered target")
+    # Named only in a comment or as a fragment of another name (review-loop L4-1).
+    commented = '#!/bin/sh\n# consider folding into session-scan.sh later\necho "$hook_dir/old-session-scan.sh"\n'
+    texts = {**GOOD_TEXTS, "tools/claude-code/hooks/beads-start.sh": commented}
+    root = _make_repo(tmp_path / "commented", GOOD_FILES, texts)
     faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
     _assert_named(faults, "helper tools/claude-code/hooks/session-scan.sh is named by no registered target")
     # Declared but missing from the tree.
