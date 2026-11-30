@@ -79,3 +79,219 @@ Spec review commit: 292d59d7fe8d465a908934a20bb139750d84e5be
 | S-17 | [AMBIGUITY] | SPEC | base | spec.md, criterion 6, first and third sentences; `scripts/stage2.py:12058`–`:12060`, `:12077`–`:12082`, `:12578`, `:12883`, `:12926`, `:12934` | Criterion 6 drops a runner record identical to one already written in the attempt's interval. It also requires "exactly one restoration line per report" on a rolled-back attempt: `:12883` with `lifecycle_report`, and `:12934` with `rollback_report` and `broken` only. Take a rolled-back repair whose model left the lifecycle fields alone, which is the common case. Both `restore_attempt_lifecycle` calls (`:12578`, `:12926`) return the same single `LIFECYCLE_UNCHANGED` entry over the same documents (`:12058`–`:12060`), with `broken` empty. `restoration_line` (`:12077`) builds both lines from the same verb, attempt, route and `today()`, so the two lines are byte-identical. Reading A, the deduplication wins: `:12934` is suppressed, and the attempt shows one restoration line for two reports, against the third sentence. Reading B, the one-line-per-report rule wins: both identical lines stand, and the refutation "the same record appears twice for one attempt" goes red. | Opus | in spec — maintainer 2026-11-30 (decisions.md Q-4): deduplication wins; :12934 carries only the rollback part | — |
 
 Stage-2 call, 2026-11-30: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1328 files, 6316 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1328 files, 6318 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/restore-keeps-runner-entries/plan.md` +9 -9
+> - `scripts/stage2.py` +140 -27
+> - `tests/test_stage2_fail_fast.py` +367 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_stage2_fail_fast.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2_fail_fast.py:1466:18: ARG001 Unused function argument: `root`
+>      |
+> 1464 |     at_refusal: dict[str, bytes] = {}
+> 1465 |
+> 1466 |     def refusing(root, destinations, *, aliases):
+>      |                  ^^^^ ARG001
+> 1467 |         at_refusal["bytes"] = world.findings.read_bytes()
+> 1468 |         raise stage2.RestorationRefused(
+>      |
+>
+> tests/test_stage2_fail_fast.py:1466:24: ARG001 Unused function argument: `destinations`
+>      |
+> 1464 |     at_refusal: dict[str, bytes] = {}
+> 1465 |
+> 1466 |     def refusing(root, destinations, *, aliases):
+>      |                        ^^^^^^^^^^^^ ARG001
+> 1467 |         at_refusal["bytes"] = world.findings.read_bytes()
+> 1468 |         raise stage2.RestorationRefused(
+>      |
+>
+> tests/test_stage2_fail_fast.py:1466:41: ARG001 Unused function argument: `aliases`
+>      |
+> 1464 |     at_refusal: dict[str, bytes] = {}
+> 1465 |
+> 1466 |     def refusing(root, destinations, *, aliases):
+>      |                                         ^^^^^^^ ARG001
+> 1467 |         at_refusal["bytes"] = world.findings.read_bytes()
+> 1468 |         raise stage2.RestorationRefused(
+>      |
+>
+> Found 3 errors.
+> ```
+
+Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1328 files, 6322 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/restore-keeps-runner-entries/plan.md` +9 -9
+> - `tests/test_stage2_fail_fast.py` +1 -1
+>
+> Diagnostics:
+> ````text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 149 lines of this gate left out …]
+>         repair_world(world)
+>         baseline_bytes = plant_lifecycle(world)
+>         baseline = git(world.root, "rev-parse", "HEAD")
+>         damage = {
+>             relative: lifecycle_damaged(world, relative, status="superseded", implementation="done")
+>             for relative in LIFECYCLE_STATES
+>         }
+>         script_repair(
+>             world,
+>             [
+>                 repair_step(
+>                     plant={
+>                         **damage,
+>                         "src/app.py": "value = 2\n",
+>                         "tests/test_fix.py": FIX_TEST,
+>                         "model-endpoints.yaml": "tampered: true\n",
+>                     }
+>                 )
+>             ],
+>             make=[{"stdout": "green\n"}],
+>         )
+>         assert world.run("repair") == 1
+>         error = capsys.readouterr().err
+>         assert "the attempt changed paths a stage-2 run does not commit" in error
+>         assert "model-endpoints.yaml" in error
+>         assert world.calls("make"), "the passing attempt must reach the checkpoint guard"
+>         assert git(world.root, "rev-parse", "HEAD") == baseline
+>         assert (world.root / "src/app.py").read_text(encoding="utf-8") == "value = 1\n"
+>         for relative, content in baseline_bytes.items():
+>             standing = (world.root / relative).read_text(encoding="utf-8")
+>             assert stage2.frontmatter_fields(standing) == stage2.frontmatter_fields(content.decode("utf-8")), relative
+> >           assert f"{relative} — status, implementation_status" in restored_line(world)
+> E           AssertionError: assert 'plans/changes/demo/spec.md — status, implementation_status' in 'Runner restoration, 2026-11-30: repair · attempt 1 · route codex — lifecycle fields: plans/changes/demo/design.md, plans/changes/demo/plan.md, plans/changes/demo/spec.md — unchanged'
+> E            +  where 'Runner restoration, 2026-11-30: repair · attempt 1 · route codex — lifecycle fields: plans/changes/demo/design.md, plans/changes/demo/plan.md, plans/changes/demo/spec.md — unchanged' = restored_line(World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-laqwagka/pytest-of-mikypiky/...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |'))
+>
+> tests/test_stage2.py:18937: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   /Users/mikypiky/coding-harness/.claude/worktrees/restore-keeps-runner-entries/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=52190) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   /Users/mikypiky/coding-harness/.claude/worktrees/restore-keeps-runner-entries/tests/test_stage2.py:28582: DeprecationWarning: This process (pid=52193) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_feedback_channel.py::test_every_skip_here_carries_a_future_expiry_date
+> FAILED tests/test_stage2.py::test_repair_lifecycle_checkpoint_rollback_reports_restoration
+> 2 failed, 7547 passed, 17 skipped, 6 warnings in 1128.66s (0:18:48)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 70372 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:85:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 180]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 442]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:71:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:136:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:136:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:136:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:137:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:138:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:139:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> ````
+
+Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1328 files, 6335 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/restore-keeps-runner-entries/plan.md` +10 -10
+> - `tests/test_stage2.py` +7 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> F...............                                                         [100%]
+> =================================== FAILURES ===================================
+> ______________ test_every_skip_here_carries_a_future_expiry_date _______________
+> [gw0] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/restore-keeps-runner-entries/.venv/bin/python3
+>
+>     def test_every_skip_here_carries_a_future_expiry_date() -> None:
+>         """An expired reason reads like a living decision (RB-P5)."""
+>         quelle = Path(__file__).read_text(encoding="utf-8")
+>         bloecke = {
+>             name: block
+>             for block, name in re.findall(r"@pytest\.mark\.skip\(\s*reason=(.*?)\)\s*\ndef (\w+)", quelle, re.DOTALL)
+>         }
+>         assert set(bloecke) == set(_SKIP_FRISTEN), (
+>             "Skip markers and deadline list differ — marker without entry: "
+>             f"{sorted(set(bloecke) - set(_SKIP_FRISTEN))}; entry without marker: "
+>             f"{sorted(set(_SKIP_FRISTEN) - set(bloecke))}"
+>         )
+>         ohne_datum = {name for name, block in bloecke.items() if _SKIP_FRISTEN[name] not in block}
+>         assert not ohne_datum, (
+>             f"The deadline of {sorted(ohne_datum)} stands only in the list, not in the reason — "
+>             "whoever reads the skip must see the date."
+>         )
+>         abgelaufen = {name: frist for name, frist in _SKIP_FRISTEN.items() if date.fromisoformat(frist) <= date.today()}
+> >       assert not abgelaufen, (
+>             "These skips are past their deadline — resolve them (let the test run) "
+>             f"or move the deadline in a reviewed change: {abgelaufen}"
+>         )
+> E       AssertionError: These skips are past their deadline — resolve them (let the test run) or move the deadline in a reviewed change: {'test_root_index_routes_to_the_project_feedback': '2026-11-30', 'test_the_feedback_loop_documents_the_reverse_direction': '2026-11-30', 'test_the_framework_does_not_claim_to_write_into_the_instance': '2026-11-30', 'test_the_checks_go_red_when_the_contract_is_broken': '2026-11-30', 'test_the_route_check_goes_red_when_the_route_is_removed': '2026-11-30', 'test_t [… 77 characters left out …]
+> E       assert not {'test_root_index_routes_to_the_project_feedback': '2026-11-30', 'test_the_checks_go_red_when_the_contract_is_broken':...rse_direction': '2026-11-30', 'test_the_feedback_loop_points_at_the_schema_instead_of_repeating_it': '2026-11-30', ...}
+>
+> tests/test_feedback_channel.py:503: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_feedback_channel.py::test_every_skip_here_carries_a_future_expiry_date
+> 1 failed, 15 passed in 13.43s
+> ```

@@ -20,17 +20,29 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import stage2  # noqa: E402
 from test_stage2 import (  # noqa: E402
+    FIX_TEST,
     KEY,
+    LIFECYCLE_STATES,
+    PLAN_CARD,
     UTC_START,
+    VERDICT,
     FakeClock,
     ScriptedPrograms,
     World,
     _beside_docs_gate,
+    codex_ok,  # noqa: E402
+    draft_world,  # noqa: E402
     formatted_attempt,  # noqa: E402
     git,  # noqa: E402
+    lifecycle_damaged,  # noqa: E402
+    phase6_block,  # noqa: E402
+    phase6_cells,  # noqa: E402
+    plant_lifecycle,  # noqa: E402
     prompt_entry,  # noqa: E402
+    record_cells,  # noqa: E402
     red_verify,  # noqa: E402
     repair_step,  # noqa: E402
+    repair_world,  # noqa: E402
     runner_entries,  # noqa: E402
     script_repair,  # noqa: E402
     seed_tests,  # noqa: E402
@@ -38,6 +50,7 @@ from test_stage2 import (  # noqa: E402
     targeted_mode,  # noqa: E402
     venv_pytest,  # noqa: E402
     venv_ruff,  # noqa: E402
+    write_cells_record,  # noqa: E402
 )
 from test_stage2 import world as stage2_world  # noqa: E402
 
@@ -1380,6 +1393,357 @@ def test_unparseable_ledger_file_keeps_other_missing_ids(world: World) -> None:
     assert "test_bad.py" in "\n".join(problems)
     assert "test_gone.py::test_gone" in "\n".join(problems)
     assert "test_later.py::test_later" in "\n".join(evidence)
+
+
+# restore-keeps-runner-entries (bead coding-harness-7awf): every restore of findings.md keeps the
+# records the runner itself wrote after the snapshot and drops the attempt's edits, one attempt
+# never repeats a record, and the draft verb keeps its plain repeated recording. The criterion
+# ledger's owed tests, each red on the code before its fix.
+
+
+def scan_records_planted(monkeypatch: pytest.MonkeyPatch, record: str) -> None:
+    """Plant the scan seam so every scan with a findings destination writes `record`.
+
+    The record travels through the runner's own dedup interval and writer - the `scan_seen` and
+    `write_record` seams `run_attempts` passes - so a later scan of one attempt does not append it
+    again; the draft verb passes neither seam and keeps its plain repeated recording.
+    """
+    original = stage2.remove_changed_credential
+
+    def planted(root, key, *args, **kwargs):
+        stage2.record_credential_scan_skips(
+            root,
+            kwargs.get("findings"),
+            [record],
+            key,
+            seen=kwargs.get("scan_seen"),
+            write=kwargs.get("write_record"),
+        )
+        return original(root, key, *args, **kwargs)
+
+    monkeypatch.setattr(stage2, "remove_changed_credential", planted)
+
+
+FORGED = "\nPhase 6 verdict: forged, 2026-11-30\n"
+SKIPPED_RECORD = "credential scan skipped scratch/x: its parent is planted; contents were not inspected"
+
+
+def test_runner_records_survive_restore_without_a_second_scan(world: World, monkeypatch) -> None:
+    """Criterion 1, S-3 and S-11. Planted fault: restoring an accepted attempt's edit loses the sole
+    genuine scan record, and only a later scan re-appends it.
+
+    The record is written once through the runner's own seam between call and restore; the dedup
+    interval keeps every later scan of this attempt silent, so a loss cannot hide behind a re-append.
+    The committed file holds it exactly once, and the forged line is gone.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 2\n"},
+                "append": {"plans/changes/demo/findings.md": FORGED},
+            }
+        ],
+        make=[{"stdout": "green\n"}],
+    )
+    assert world.run("implement") == 0
+    committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
+    assert committed.count(SKIPPED_RECORD) == 1, "the genuine record was lost, or a later scan had to rewrite it"
+    assert "forged" not in committed, "the attempt's edit reached the checkpoint"
+    assert NOTICE in committed
+
+
+def test_record_preservation_respects_restoration_refusal(world: World, monkeypatch) -> None:
+    """Criterion 4. Planted fault: the runner wrote findings.md after a restoration refusal to keep a record.
+
+    The record stands written before the first recovery preflight; the refusal then leaves the file
+    byte for byte as it stood, the record included - nothing is written after the stop.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    at_refusal: dict[str, bytes] = {}
+
+    def refusing(*_args: object, **_kwargs: object) -> None:
+        at_refusal["bytes"] = world.findings.read_bytes()
+        raise stage2.RestorationRefused(
+            "restoration of plans/changes/demo/findings.md is refused: its parent is planted"
+        )
+
+    monkeypatch.setattr(stage2, "preflight_recovery", refusing)
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 2\n"},
+                "append": {"plans/changes/demo/findings.md": FORGED},
+            }
+        ],
+        make=[{"stdout": "green\n"}],
+    )
+    assert world.run("implement") == 2
+    after = world.findings.read_bytes()
+    assert SKIPPED_RECORD in after.decode("utf-8"), "the record written before the refusal was lost"
+    assert after == at_refusal["bytes"], "the runner wrote findings.md after the refusal"
+
+
+@pytest.mark.parametrize("verb", ["implement", "repair"])
+def test_implement_and_repair_preserve_only_runner_records(world: World, monkeypatch, verb: str) -> None:
+    """Criterion 5. Planted fault: either verb loses a genuine record or keeps an attempt-authored edit.
+
+    Implement writes a genuine scan record between call and restore of an accepted attempt; repair
+    (keyless, so no scan) shows the same rules on its rollback restore, with the notice and the
+    restoration line it wrote before the checkpoint kept and the forged edit gone.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    if verb == "implement":
+        world.script(
+            claude=[
+                {
+                    "stdout": "implemented",
+                    "plant": {"src/app.py": "value = 2\n"},
+                    "append": {"plans/changes/demo/findings.md": FORGED},
+                }
+            ],
+            make=[{"stdout": "green\n"}],
+        )
+        assert world.run("implement") == 0
+        committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
+        assert committed.count(SKIPPED_RECORD) == 1, "implement lost the genuine record or duplicated it"
+        assert "forged" not in committed, "implement kept an attempt-authored edit"
+        assert NOTICE in committed
+    else:
+        seed_tests(world)
+        world.write_record([("L1-1", "taken — test_a", "no")])
+        script_repair(
+            world,
+            [
+                repair_step(
+                    plant={
+                        "src/app.py": "value = 2\n",
+                        "tests/test_fix.py": FIX_TEST,
+                        "model-endpoints.yaml": "tampered: true\n",
+                    },
+                    append={
+                        "plans/changes/demo/plan.md": "2026-10-12 10:00–10:05, 5 min\n",
+                        "plans/changes/demo/research.md": "repair note\n",
+                        "plans/changes/demo/findings.md": FORGED,
+                    },
+                )
+            ],
+            make=[{"stdout": "green\n"}],
+        )
+        assert world.run("repair") == 1
+        text = world.text()
+        assert "forged" not in text, "repair kept an attempt-authored edit"
+        assert NOTICE in text, "repair lost the runner's restoration notice"
+        assert text.count("Runner restoration,") == 1, "repair lost the restoration line or repeated it"
+
+
+def test_runner_records_survive_restore_of_an_untouched_findings_file(world: World, monkeypatch) -> None:
+    """Criterion 1, S-10. Planted fault: a scan record written before a put_findings_back exit is gone
+    although the attempt never edited findings.md.
+
+    A planted credential stops the attempt right after the first scan; the put_findings_back restore
+    puts the untouched snapshot back and the record goes back on top of it once, with no edit notice.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "credential = '@KEY@'\n"},
+            },
+            {"stdout": "must not run"},
+        ],
+        make=[{"stdout": "must not run"}],
+    )
+    assert world.run("implement") == 2
+    assert world.calls("make") == [], "the credential stop did not come before the checks"
+    text = world.text()
+    assert text.count(SKIPPED_RECORD) == 1, "the record was lost with the untouched snapshot, or written twice"
+    assert NOTICE not in text, "an untouched findings file was called an attempt edit"
+
+
+def test_parent_gone_batch_preserves_runner_records(world: World, monkeypatch) -> None:
+    """Criterion 1, decisions.md Q-2. Planted fault: the parent-gone batch restore loses a scan record.
+
+    The attempt loop measures the change folder as gone after the scan wrote its record, so the batch
+    restore rewrites every snapshotted input and findings.md; the record goes back on top of the
+    restored bytes once, the forged edit goes, and the accepted attempt still commits.
+    """
+    folder = world.plan.parent
+    original_is_dir = Path.is_dir
+    lied: list[Path] = []
+
+    def folder_reports_gone(path: Path) -> bool:
+        if path == folder and sys._getframe(1).f_code.co_name == "run_attempts":
+            lied.append(path)
+            return False
+        return original_is_dir(path)
+
+    monkeypatch.setattr(Path, "is_dir", folder_reports_gone)
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 2\n"},
+                "append": {"plans/changes/demo/findings.md": FORGED},
+            }
+        ],
+        make=[{"stdout": "green\n"}],
+    )
+    assert world.run("implement") == 0
+    assert lied, "the attempt loop never measured the change folder as gone"
+    committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
+    assert committed.count(SKIPPED_RECORD) == 1, "the batch restore lost the record or wrote it twice"
+    assert "forged" not in committed
+    assert NOTICE in committed
+
+
+@pytest.mark.parametrize("case", ["status-cell", "handoff-listing"])
+def test_restore_exceptions_remove_rolled_back_status_and_handoff_listing(world: World, monkeypatch, case: str) -> None:
+    """Criterion 1's exceptions. Planted fault: a rolled-back `fixed —` status cell or the hand-step
+    listing survives the restore that exists to remove it.
+
+    The status cell a repair wrote before its refused checkpoint is not among the runner's records,
+    so the rollback restore drops it while the row itself stands; the hand-off restore on a red gate
+    still removes the listing a held-only run wrote.
+    """
+    if case == "status-cell":
+        seed_tests(world)
+        world.write_record([("L1-1", "taken — test_a", "no")])
+        world.write_findings(
+            VERDICT,
+            phase6_block([phase6_cells("F-1", "taken — crit 6", "phase finding")]),
+        )
+        script_repair(
+            world,
+            [
+                repair_step(
+                    stdout=("L1-1: fixed — tests/test_fix.py::test_fix\nF-1: fixed — tests/test_fix.py::test_fix"),
+                    plant={
+                        "src/app.py": "value = 2\n",
+                        "tests/test_fix.py": FIX_TEST,
+                        "model-endpoints.yaml": "tampered: true\n",
+                    },
+                )
+            ],
+            make=[{"stdout": "green\n"}],
+        )
+        baseline = git(world.root, "rev-parse", "HEAD")
+        assert world.run("repair") == 1
+        assert git(world.root, "rev-parse", "HEAD") == baseline, "a refused checkpoint left a commit"
+        text = world.text()
+        assert "fixed — tests/test_fix.py::test_fix" not in text, "the rolled-back status cell survived"
+        assert "taken — crit 6" in text, "the phase-6 row itself was lost"
+    else:
+        world.script(codex=[codex_ok("TR1", "must not run")])
+        seed_tests(world)
+        write_cells_record(world, [record_cells("L1-1", "taken — test_a", where="AGENTS.md")])
+        baseline = git(world.root, "rev-parse", "HEAD")
+
+        def failing(*_args: object, **_kwargs: object) -> None:
+            raise stage2.Refused("the checkpoint failed")
+
+        monkeypatch.setattr(stage2, "checkpoint", failing)
+        assert world.run("repair") != 0
+        assert git(world.root, "rev-parse", "HEAD") == baseline
+        left = world.text() if world.findings.exists() else ""
+        assert stage2.HAND_STEP_HEADING not in left, "the hand-off listing survived its restore"
+
+
+@pytest.mark.parametrize("case", ["identical", "distinct"])
+def test_rollback_deduplicates_identical_lifecycle_reports(world: World, case: str) -> None:
+    """Criterion 6, decisions.md Q-4. Planted fault: a rolled-back attempt shows the lifecycle report
+    in two restoration lines, including when both reports are identical.
+
+    Identical reports stand once: the rollback's own line repeats the earlier one byte for byte and
+    the one writer drops it. Distinct reports stand twice, and the second carries only the rollback's
+    own part, not the pre-check restoration again.
+    """
+    repair_world(world)
+    held_work = {"src/app.py": "value = 2\n", "tests/test_fix.py": FIX_TEST, "model-endpoints.yaml": "tampered: true\n"}
+    if case == "distinct":
+        plant_lifecycle(world)
+        damage = {
+            relative: lifecycle_damaged(world, relative, status="superseded", implementation="done")
+            for relative in LIFECYCLE_STATES
+        }
+        script_repair(
+            world,
+            [repair_step(plant={**damage, **held_work})],
+            make=[{"stdout": "green\n"}],
+        )
+    else:
+        script_repair(
+            world,
+            [repair_step(plant=held_work)],
+            make=[{"stdout": "green\n"}],
+        )
+    baseline = git(world.root, "rev-parse", "HEAD")
+    assert world.run("repair") == 1
+    assert git(world.root, "rev-parse", "HEAD") == baseline, "a refused checkpoint left a commit"
+    lines = [line for line in world.text().splitlines() if line.startswith(stage2.RESTORATION_PREFIX)]
+    if case == "identical":
+        assert len(lines) == 1, "identical restoration lines stood twice"
+        assert lines[0].endswith("— unchanged"), "the surviving line is not the attempt's own report"
+    else:
+        assert len(lines) == 2, "the distinct rollback report was dropped, or the earlier line repeated"
+        assert "status, implementation_status" in lines[0], "the pre-check restoration line is missing"
+        assert "unchanged" in lines[-1] and "status, implementation_status" not in lines[-1], (
+            "the second line carried more than the rollback's own part"
+        )
+
+
+def test_runner_record_is_not_duplicated_within_one_attempt(world: World, monkeypatch) -> None:
+    """Criterion 6, S-9 and S-12. Planted fault: one attempt's record appears twice, or an earlier
+    attempt's identical record suppresses the next one.
+
+    Two attempts run over the same skip: each writes its own copy exactly once - within an attempt
+    the dedup interval silences the later scans, across attempts nothing is shared - so the committed
+    file holds the record twice, no more and no less.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    red = red_verify(("pytest", ["FAILED tests/test_x.py::test_x - assert"]))
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 2\n"},
+            },
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 3\n"},
+            },
+        ],
+        make=[red, {"stdout": "green\n"}],
+    )
+    assert world.run("implement") == 0
+    committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
+    assert committed.count(SKIPPED_RECORD) == 2, "an attempt wrote its record twice, or the second was suppressed"
+
+
+def test_draft_keeps_existing_scan_recording(world: World, monkeypatch) -> None:
+    """Criterion 6, decisions.md Q-3. Planted fault: the draft verb deduplicated its scan records.
+
+    The deduplication interval starts at an attempt's own findings snapshot, which only implement and
+    repair have: the two failed Codex calls push the draft to its key-bearing GLM attempt, which
+    still writes the record at every scan - the two in the draft loop and the checkpoint's - so the
+    committed file holds it three times.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    spec = "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n"
+    plant = {"plans/changes/demo/spec.md": spec, "plans/changes/demo/plan.md": PLAN_CARD}
+    draft_world(world)
+    world.script(
+        codex=[{"exit": 1, "stderr": "boom"}, {"exit": 1, "stderr": "boom"}],
+        claude=[{"stdout": "glm", "plant": plant}],
+        docs=[{"stdout": "green\n"}],
+    )
+    assert world.run("draft") == 0
+    committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
+    assert committed.count(SKIPPED_RECORD) == 3, "the draft's repeated scan recording changed"
 
 
 def test_whole_file_filter_drops_nonstanding_explicit_target(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

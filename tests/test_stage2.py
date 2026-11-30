@@ -18931,10 +18931,16 @@ def test_repair_lifecycle_checkpoint_rollback_reports_restoration(
     assert world.calls("make"), "the passing attempt must reach the checkpoint guard"
     assert git(world.root, "rev-parse", "HEAD") == baseline
     assert (world.root / "src/app.py").read_text(encoding="utf-8") == "value = 1\n"
+    # The pre-check restoration line survives the rollback's findings restore; the last line carries
+    # only the rollback's own part (restore-keeps-runner-entries, criterion 6).
+    lines = [line for line in world.text().splitlines() if line.startswith(stage2.RESTORATION_PREFIX)]
+    assert len(lines) == 2, "the pre-check report or the rollback's own report is missing or repeated"
     for relative, content in baseline_bytes.items():
         standing = (world.root / relative).read_text(encoding="utf-8")
         assert stage2.frontmatter_fields(standing) == stage2.frontmatter_fields(content.decode("utf-8")), relative
-        assert f"{relative} — status, implementation_status" in restored_line(world)
+        assert f"{relative} — status, implementation_status" in lines[0]
+        assert f"{relative} — status, implementation_status" not in lines[-1]
+    assert stage2.LIFECYCLE_UNCHANGED in restored_line(world)
     assert "fixed — tests/test_fix.py::test_fix" not in world.text()
 
 
