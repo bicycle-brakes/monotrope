@@ -195,6 +195,8 @@ def _readable_failure(reg: Registration, target: str, root: Path) -> str | None:
     """An interpreter form only needs a readable target — never an execute bit."""
     if not (root / target).exists():
         return f"{reg.file} ({reg.event}): target {target} is missing"
+    if not (root / target).is_file():
+        return f"{reg.file} ({reg.event}): target {target} is not a regular file"
     if not os.access(root / target, os.R_OK):
         return f"{reg.file} ({reg.event}): target {target} is not readable"
     return None
@@ -680,6 +682,12 @@ def test_broken_target_fails(tmp_path: Path) -> None:
     assert not os.access(root / "scripts/agent_policy_hooks.py", os.R_OK), "fixture precondition: file is readable"
     faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
     _assert_named(faults, "target scripts/agent_policy_hooks.py is not readable")
+    # a directory at an interpreter-form target is no runnable script (loop row L1-1)
+    files = {k: v for k, v in GOOD_FILES.items() if k != "scripts/agent_policy_hooks.py"}
+    root = _make_repo(tmp_path / "directory", files, GOOD_TEXTS)
+    (root / "scripts/agent_policy_hooks.py").mkdir(parents=True)
+    faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
+    _assert_named(faults, "target scripts/agent_policy_hooks.py is not a regular file")
     # non-runnable target (installed form: a direct invocation needs mode 100755)
     files = {**GOOD_FILES, "tools/claude-code/statusline.sh": 0o644}
     root = _make_repo(tmp_path / "nonexec", files, GOOD_TEXTS)
