@@ -360,28 +360,33 @@ def _check_helpers(root: Path, helpers: list[str], targets: set[str]) -> list[st
     return faults
 
 
+# The rule's "Vorlage und Skelett": every tree a new repository is built from.
+TEMPLATE_TREES = ("templates", "skeleton")
+
+
 def _templates_faults(root: Path) -> list[str]:
-    """Template trees ship no hooks of their own — a planted one is unchecked."""
+    """Template and skeleton trees ship no hooks of their own — a planted one is unchecked."""
     faults: list[str] = []
-    templates = root / "templates"
-    if not templates.is_dir():
-        return faults
-    for path in sorted(templates.rglob("*")):
-        if not path.is_file():
+    for tree in TEMPLATE_TREES:
+        base = root / tree
+        if not base.is_dir():
             continue
-        rel = path.relative_to(root).as_posix()
-        if "hooks" in PurePosixPath(rel).parts[:-1] or path.name == "hooks.json":
-            faults.append(f"unchecked hook location in templates/: {rel}")
-            continue
-        if path.name != "settings.json":
-            continue
-        try:
-            data = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
-            faults.append(f"template settings {rel} is not readable JSON: {error}")
-            continue
-        if isinstance(data, dict) and "hooks" in data:
-            faults.append(f"unchecked hook location in templates/: {rel} carries a hooks key")
+        for path in sorted(base.rglob("*")):
+            if not path.is_file():
+                continue
+            rel = path.relative_to(root).as_posix()
+            if "hooks" in PurePosixPath(rel).parts[:-1] or path.name == "hooks.json":
+                faults.append(f"unchecked hook location in {tree}/: {rel}")
+                continue
+            if path.name != "settings.json":
+                continue
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, json.JSONDecodeError) as error:
+                faults.append(f"template settings {rel} is not readable JSON: {error}")
+                continue
+            if isinstance(data, dict) and "hooks" in data:
+                faults.append(f"unchecked hook location in {tree}/: {rel} carries a hooks key")
     return faults
 
 
@@ -854,7 +859,7 @@ def test_helper_needs_no_registration(tmp_path: Path) -> None:
 def test_template_and_skeleton_faults_fail(tmp_path: Path) -> None:
     """Templates ship no hooks: a planted one fails as an unchecked location."""
     _fixture(tmp_path, "good")
-    # A repository without templates at all passes — the skeleton case, absent in this tree.
+    # A repository without templates or skeleton passes.
     root = _make_repo(tmp_path / "notemplates", GOOD_FILES, GOOD_TEXTS)
     faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
     assert not any("templates/" in f for f in faults), faults
@@ -863,6 +868,14 @@ def test_template_and_skeleton_faults_fail(tmp_path: Path) -> None:
     _assert_named(faults, "unchecked hook location in templates/: templates/x/hooks.json")
     _assert_named(faults, "unchecked hook location in templates/: templates/y/settings.json")
     _assert_named(faults, "unchecked hook location in templates/: templates/z/hooks/w.sh")
+    # The skeleton half of the rule (review-loop L2-2): a skeleton/ tree is walked too.
+    skeleton_files = {path.replace("templates/", "skeleton/", 1): mode for path, mode in TEMPLATE_FILES.items()}
+    skeleton_texts = {path.replace("templates/", "skeleton/", 1): text for path, text in TEMPLATE_TEXTS.items()}
+    root = _make_repo(tmp_path / "skeleton", skeleton_files, skeleton_texts)
+    faults = check_repository(root, GOOD_INVENTORY, GOOD_HELPERS)
+    _assert_named(faults, "unchecked hook location in skeleton/: skeleton/x/hooks.json")
+    _assert_named(faults, "unchecked hook location in skeleton/: skeleton/y/settings.json")
+    _assert_named(faults, "unchecked hook location in skeleton/: skeleton/z/hooks/w.sh")
 
 
 # ---------------------------------------------------------------------------
