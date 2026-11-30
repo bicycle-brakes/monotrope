@@ -27,18 +27,18 @@ On 2026-11-23 a stale document date in an orchestrator's edit caused a draft to 
 
 ## Terms
 
-**Writable scope:** draft may retain paths under its change folder except `decisions.md`, and its permitted new ADR; implement uses its runner `allowed` set; repair uses the frozen scope of its taken, runner-eligible rows. Derived files the runner refreshes itself, including `plans/INDEX.md`, are fixable by the runner. Held paths remain held.
+**Writable scope:** draft may retain paths under its change folder except `decisions.md`, and its permitted new ADR; implement may fix paths except this change's `decisions.md` and `research.md` and held documents outside its change folder; repair uses the frozen scope of its taken, runner-eligible rows without this change's `decisions.md` and `research.md`. Derived files the runner refreshes itself, including `plans/INDEX.md`, are fixable by the runner. Held paths remain held.
 
 ## Acceptance criteria
 
-1. When a draft, implement or model-backed repair invocation starts, the locally runnable verify document gates selected by the existing selector and admitted by `ci_gates.declared_cheap` run once on the entry tree before runner writes or model calls.
-   *Refuted by:* A selected gate is skipped, a hosted-only gate runs, or a retry runs the gates again.
+1. When a draft, implement or model-backed repair invocation starts, the locally runnable verify document gates selected by the existing selector and admitted by `ci_gates.declared_cheap` run to completion once on the entry tree before runner writes or model calls, with one `preflight:` line identifying the entry check.
+   *Refuted by:* A selected gate is skipped, a hosted-only gate runs, or a retry prints a second `preflight:` line in the same invocation.
    *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-3`.
 2. When a blocking gate identifies a fault outside the writable scope and outside the runner's derived-file fixes, the invocation refuses before any model or fallback call.
-   *Refuted by:* A stale `decisions.md` permits a model call, or stale `research.md` permits an implement or repair call.
+   *Refuted by:* A gate naming stale `decisions.md` permits a model call, stale `research.md` permits an implement or repair call, or a missing ADR answer permits an implement or repair call for a feature.
    *Basis:* `decisions.md#Q-2`.
 3. When a blocking gate identifies only fixable faults, the invocation proceeds to ordinary model-call admission and reports the red gate and failing files on standard error and in the attempt prompt.
-   *Refuted by:* A stale `research.md` blocks draft, or an in-scope fault is omitted from either report.
+   *Refuted by:* A stale `research.md` blocks draft, a stale `plan.md` blocks implement, a criterion-ledger fault naming the draft's `plan.md` blocks draft, or an in-scope fault is omitted from either report.
    *Basis:* `decisions.md#Q-2`.
 4. When a blocking gate reports a fix command for a refusing fault, the refusal shows that command to the operator.
    *Refuted by:* A stale document date causes refusal without `python3 scripts/check_frontmatter_current.py --stamp`.
@@ -56,7 +56,7 @@ On 2026-11-23 a stale document date in an orchestrator's edit caused a draft to 
    *Refuted by:* A report-only gate prevents a model call solely because it reports a finding.
    *Basis:* `decisions.md#Q-1`.
 9. When a repair has only hand-assigned rows and makes no model call, it skips the starting-tree check.
-   *Refuted by:* A red document gate blocks a hand-only repair.
+   *Refuted by:* The entry check runs for a hand-only repair.
    *Basis:* `decisions.md#Q-3`.
 
 ## Non-goals
@@ -77,4 +77,4 @@ The gate registry and endpoint declarations remain unchanged: the existing regis
 
 ## Open decisions
 
-[DETAIL] Use the existing locally runnable document selector intersected with cheap gates, including report-only gates, to preserve the established selection. Incidental ignored caches are allowed because existing checks create them. The existing draft ADR-answer tolerance remains because only the maintainer supplies that answer. If a blocking failure cannot be attributed reliably to fixable files, refuse and show its output: an unmeasured fault cannot safely be classified as fixable. The entry check runs before runner writes, after read-only classification of a hand-only repair; retries do not repeat it (Q-3). An empty selection refuses, matching the existing hand-off check.
+[DETAIL] Use the existing locally runnable document selector intersected with cheap gates, including report-only gates, to preserve the established selection. Incidental ignored caches are allowed because existing checks create them. The existing draft ADR-answer tolerance remains because only the maintainer supplies that answer. Read failing paths from each gate's own output; when its failing paths cannot be read, treat that gate as fixable and report it, rather than refuse on a guess. Run all selected gates before classifying any failures, so an earlier fixable fault cannot hide a later blocking fault. The ADR-answer tolerance applies only to draft; implement and model-backed repair refuse a named missing ADR answer outside their scope. The entry check runs before runner writes, after read-only classification of a hand-only repair; retries do not repeat it (Q-3). An empty selection refuses, matching the existing hand-off check.
