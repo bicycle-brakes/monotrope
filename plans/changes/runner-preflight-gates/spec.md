@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-23
 last_reviewed: 2026-11-23
-updated: 2026-11-23
+updated: 2026-11-30
 supersedes: null
 superseded_by: null
 bead: coding-harness-yv9i.3
@@ -25,29 +25,39 @@ Before a draft, implementation or repair model starts, document gates check the 
 
 On 2026-11-23 a stale document date in an orchestrator's edit caused a draft to spend three attempts on a starting-tree fault outside the draft's writable scope (`decisions.md`, Q-1). At commit `90ce2ed4`, research identifies document checks after attempts, alongside existing per-call admission and leak checks; those checks do not prevent that waste (`research.md`, Runner exploration).
 
+## Terms
+
+**Writable scope:** draft may retain paths under its change folder except `decisions.md`, and its permitted new ADR; implement uses its runner `allowed` set; repair uses the frozen scope of its taken, runner-eligible rows. Derived files the runner refreshes itself, including `plans/INDEX.md`, are fixable by the runner. Held paths remain held.
+
 ## Acceptance criteria
 
-1. When draft, implement or repair is about to make its first model call, the locally runnable verify gates selected by the existing document-gate selector and admitted by `ci_gates.declared_cheap` run on the starting tree.
-   *Refuted by:* A selected gate is skipped before a model call, or a hosted-only or locally unrunnable gate is selected.
-   *Basis:* `decisions.md#Q-1`.
-2. When a blocking document gate identifies a starting-tree fault outside the verb’s writable scope, the run stops before any model call or fallback call (provisional pending the decision below).
-   *Refuted by:* A fake model records a call after a blocking gate identifies a stale `decisions.md` that the draft cannot change, or a fixable fault alone stops the draft.
-   *Basis:* `decisions.md#Q-1`.
-3. When a blocking gate reports a fix command, the refusal shows that command to the operator.
+1. When a draft, implement or model-backed repair invocation starts, the locally runnable verify document gates selected by the existing selector and admitted by `ci_gates.declared_cheap` run once on the entry tree before runner writes or model calls.
+   *Refuted by:* A selected gate is skipped, a hosted-only gate runs, or a retry runs the gates again.
+   *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-3`.
+2. When a blocking gate identifies a fault outside the writable scope and outside the runner's derived-file fixes, the invocation refuses before any model or fallback call.
+   *Refuted by:* A stale `decisions.md` permits a model call, or stale `research.md` permits an implement or repair call.
+   *Basis:* `decisions.md#Q-2`.
+3. When a blocking gate identifies only fixable faults, the invocation proceeds to ordinary model-call admission and reports the red gate and failing files on standard error and in the attempt prompt.
+   *Refuted by:* A stale `research.md` blocks draft, or an in-scope fault is omitted from either report.
+   *Basis:* `decisions.md#Q-2`.
+4. When a blocking gate reports a fix command for a refusing fault, the refusal shows that command to the operator.
    *Refuted by:* A stale document date causes refusal without `python3 scripts/check_frontmatter_current.py --stamp`.
    *Basis:* `decisions.md#Q-1`.
-4. When gate selection or a blocking gate cannot complete, the run refuses before any model call and identifies the failure.
-   *Refuted by:* An unavailable interpreter, launch failure, timeout or invalid gate selection is treated as green or calls a model.
+5. When gate selection is empty or invalid, or a blocking gate cannot complete, the invocation refuses before any model call and identifies the failure.
+   *Refuted by:* An empty selection, unavailable interpreter, launch failure or timeout permits a model call.
    *Basis:* `decisions.md#Q-1`.
-5. When all blocking starting-tree document gates pass, the existing route proceeds to its ordinary model-call admission.
+6. When all blocking starting-tree document gates pass, the existing route proceeds to its ordinary model-call admission.
    *Refuted by:* A green starting tree stops a valid draft, implement or repair before its normal call.
    *Basis:* `decisions.md#Q-1`.
-6. While the starting-tree check runs, it does not create, modify or delete tracked files or draft artifacts, or automatically apply a fix.
-   *Refuted by:* The check changes or deletes a tracked file, creates a draft artifact, or stamps a document before the model call.
+7. While the starting-tree check runs, it does not create, modify or delete tracked files or draft artifacts, or automatically apply a fix.
+   *Refuted by:* The check changes a tracked file, creates a draft artifact, or stamps a document before the model call.
    *Basis:* `decisions.md#Q-1`.
-7. When a nonblocking document gate reports a finding, the starting-tree check preserves its existing report-only enforcement.
+8. When a nonblocking document gate reports a finding, the starting-tree check preserves its report-only enforcement.
    *Refuted by:* A report-only gate prevents a model call solely because it reports a finding.
    *Basis:* `decisions.md#Q-1`.
+9. When a repair has only hand-assigned rows and makes no model call, it skips the starting-tree check.
+   *Refuted by:* A red document gate blocks a hand-only repair.
+   *Basis:* `decisions.md#Q-3`.
 
 ## Non-goals
 
@@ -67,23 +77,4 @@ The gate registry and endpoint declarations remain unchanged: the existing regis
 
 ## Open decisions
 
-[DETAIL] Use the existing locally runnable document-gate selection intersected with cheap gates, including report-only gates; this keeps the selection aligned with the established document check. Incidental ignored files such as caches are outside the no-write condition because existing checks may create them. A draft's own missing ADR answer retains the existing document-check tolerance, because the maintainer alone can supply it. The scope of blocking failures is unresolved below; criterion 2 expresses the provisional preference in `decisions.md`, not a maintainer answer. The check boundary across retries and a hand-only repair also remains unresolved (review R-2).
-
-[DECISION] **Welche Dokumentfehler stoppen den Start?**
-
-Topic: Dokumentfehler vor einem Modellaufruf.
-Intention: Vermeidbare Modellaufrufe bei fehlerhaften Ausgangsdokumenten verhindern.
-Today: Dokumentprüfungen laufen nach dem Versuch; ein Fehler kann mehrere Aufrufe verbrauchen.
-Repository change: Der Runner prüft Dokumente vor dem ersten Aufruf und meldet blockierende Fehler.
-Architecture change: Die bestehenden Prüfungen bleiben erhalten; offen ist, welche ihrer Fehler den Start verhindern.
-
-Goal in one sentence: Festlegen, welche Fehler ein Modell vor seinem ersten Aufruf aufhalten.
-Options:
-- A — Alle blockierenden Dokumentfehler stoppen: Auch Fehler in Dateien, die der Versuch ändern darf, müssen vorher von Hand behoben werden. Nachteil: Ein erneuter Entwurf kann an seinen eigenen Dateien scheitern.
-- B — Nur Fehler außerhalb des Schreibbereichs des Versuchs stoppen: Fehler in Dateien, die der Versuch ändern darf, bleiben dem Versuch überlassen. Nachteil: Solche Fehler können weiterhin Modellaufrufe verbrauchen.
-Recommendation: B — weil der Versuch Fehler in seinem eigenen Schreibbereich selbst beheben kann.
-If you say "ok": Der Start stoppt nur bei blockierenden Fehlern in Dateien, die der jeweilige Versuch nicht ändern darf.
-What is lost: A würde auch bei Fehlern in veränderbaren Dateien Modellaufrufe vermeiden.
-Downside you accept: Bei A ist vorherige Handarbeit an veränderbaren Dateien möglich; bei B können deren Fehler Modellaufrufe verbrauchen.
-
-Welche Option und den jeweils genannten Nachteil akzeptierst du?
+[DETAIL] Use the existing locally runnable document selector intersected with cheap gates, including report-only gates, to preserve the established selection. Incidental ignored caches are allowed because existing checks create them. The existing draft ADR-answer tolerance remains because only the maintainer supplies that answer. If a blocking failure cannot be attributed reliably to fixable files, refuse and show its output: an unmeasured fault cannot safely be classified as fixable. The entry check runs before runner writes, after read-only classification of a hand-only repair; retries do not repeat it (Q-3). An empty selection refuses, matching the existing hand-off check.
