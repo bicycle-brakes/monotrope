@@ -349,8 +349,8 @@ Stage-2 call, 2026-11-30: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MAJOR | SPEC | base | tests/test_hooks_registered.py::_runnable_failure, _git_hook_registrations, _check_helpers | A direct target, Git hook, or declared helper can be deleted from the working tree while remaining in the Git index. The check sees its indexed executable mode and passes even though the file is missing. For example, deleting `tools/claude-code/statusline.sh` without staging the deletion leaves its registration passing. [Criteria 2 and 3; declared helper] | Codex | taken — the check must also test the target on disk, so a file deleted from the working tree but still indexed fails as missing | — |
-| P6-2 | BLOCKER | MAINT | base | tests/test_hooks_registered.py::test_fault_switch_value_guard | The fault-switch guard changes `STAGE2_PLANT_FAULT` from `0` back to `1` when the switch is set. It plants no fault in the switch-value handling it claims to test; it merely activates other guards’ faults. Therefore its conditional failure does not establish that the switch-value guard catches a real defect. | Codex | taken — the switch-value guard must plant a defect in the switch-value handling itself | — |
+| P6-1 | MAJOR | SPEC | base | tests/test_hooks_registered.py::_runnable_failure, _git_hook_registrations, _check_helpers | A direct target, Git hook, or declared helper can be deleted from the working tree while remaining in the Git index. The check sees its indexed executable mode and passes even though the file is missing. For example, deleting `tools/claude-code/statusline.sh` without staging the deletion leaves its registration passing. [Criteria 2 and 3; declared helper] | Codex | taken — guard test — the check and its tests live in one file, so red-first cannot see the baseline; prove the on-disk check with a planted fault: a target deleted from the working tree but still indexed must fail as missing | — |
+| P6-2 | BLOCKER | MAINT | base | tests/test_hooks_registered.py::test_fault_switch_value_guard | The fault-switch guard changes `STAGE2_PLANT_FAULT` from `0` back to `1` when the switch is set. It plants no fault in the switch-value handling it claims to test; it merely activates other guards’ faults. Therefore its conditional failure does not establish that the switch-value guard catches a real defect. | Codex | taken — guard test — the switch-value guard plants a defect in the switch-value handling itself and fails only under the planting switch | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -427,3 +427,55 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-11-30: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1329 files, 6313 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1329 files, 6315 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_hooks_registered.py` +50 -10
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/hooks-registered/plan.md, plans/changes/hooks-registered/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_hooks_registered.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - P6-1: tests/test_hooks_registered.py::test_indexed_but_deleted_targets_fail: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - P6-2: tests/test_hooks_registered.py::test_fault_switch_guard_detects_bad_value_handling: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/hooks-registered/stage2/attempts/hooks-registered/attempt-1-20261130T210835999488Z-8d7b93bf.md
+> ```
+
+Stage-2 call, 2026-11-30: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1329 files, 6315 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_hooks_registered.py` +0 -25
+> - `tests/test_hooks_registered_repair.py` +29 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/hooks-registered/plan.md, plans/changes/hooks-registered/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_hooks_registered.py`, `tests/test_hooks_registered_repair.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - P6-1: tests/test_hooks_registered_repair.py::test_indexed_but_deleted_targets_fail: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - P6-2: tests/test_hooks_registered_repair.py::test_fault_switch_guard_detects_bad_value_handling: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/hooks-registered/stage2/attempts/hooks-registered/attempt-2-20261130T210835999488Z-8d7b93bf.md
+> ```
+
+Stage-2 call, 2026-11-30: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1330 files, 6318 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_hooks_registered.py` +5 -7
+> - `tests/test_hooks_registered_repair.py` +16 -19
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/hooks-registered/plan.md, plans/changes/hooks-registered/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_hooks_registered.py`, `tests/test_hooks_registered_repair.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: gate `leerprobe` (block) did not run to the end: sh was stopped by the runner's tool limit after 5 minutes
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/hooks-registered/stage2/attempts/hooks-registered/attempt-3-20261130T210835999488Z-8d7b93bf.md
+> ```
