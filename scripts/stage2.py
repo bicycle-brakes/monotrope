@@ -25,7 +25,7 @@ between the rule and the call.
     python3 scripts/stage2.py implement    <change>   # GLM Flash, phase 4
     python3 scripts/stage2.py repair       <change>   # Codex, the taken findings; Sonnet 5.5 after two failed checks
     python3 scripts/stage2.py prepare-loop <change>   # availability report before a fresh phase-4b run
-    python3 scripts/stage2.py review-loop  <change>   # one round of phase 4b, until a round is clean
+    python3 scripts/stage2.py review-loop  <change>   # one round, until clean or a consumed ladder names the next step
     python3 scripts/stage2.py triage       <change> 'L1-1=taken — not a test' 'The finding only strengthens a test.'   # record a decided loop row locally: no model, no proof mark
     # Triage refuses ordinary taken for test-only locations; use taken — not a test — <reason>.
     # The Broke a test proof mark stays the runner's; triage supplies no repair evidence.
@@ -200,8 +200,10 @@ import check_frontmatter_current  # noqa: E402
 import check_interview_minimums  # noqa: E402
 import check_question_context  # noqa: E402
 import ci_gates  # noqa: E402
+import jobs  # noqa: E402
 import leakcheck  # noqa: E402
 import merge_guard  # noqa: E402
+import next_step  # noqa: E402
 import plans_registry  # noqa: E402
 import stage2_free  # noqa: E402
 import stage2_go  # noqa: E402
@@ -217,8 +219,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # The reviews have no fixed tuple: their model is the round's rung of the
 # `opencode-go` entry's ordered `modelle` list (the ladder, see `ladder`).
 GLM_FLASH = ("glm-coding-plan", "glm-5.3-flash", "max")
-# GLM 5.3, not Flash: the draft's fallback routes here (the repair did until ADR 0017), shared with stage2_runs.py.
-GLM = ("glm-coding-plan", "glm-5.3", "max")
+# GLM 5.4 (5.3 until 2026-11-23; Z.ai launched 5.4, maintainer), not Flash — no glm-5.4-flash exists: the draft's fallback routes here (the repair did until ADR 0017), shared with stage2_runs.py.
+GLM = ("glm-coding-plan", "glm-5.4", "max")
 # The endpoints whose models a subscription carries until a declared end date: each listed model
 # needs a dated, sourced `modelle_terms` record with `valid_until`, and no call runs after that UTC
 # day (bead coding-harness-dcu3). `opencode-go` keeps its fuller paid-terms rule (`terms_problem`).
@@ -308,6 +310,29 @@ ANSWER_FORMAT = (
 FORMAT_REMINDER = (
     "Your previous answer was not in the required format, so it could not be read as findings; answer once more."
 )
+# The one asked-again call of phase 6 after a verdict detected as German (bead coding-harness-tscc): one
+# sentence, resumed on the verdict's own thread, which already holds the guard-evidence instructions.
+LANGUAGE_REMINDER = (
+    "Your previous verdict was not in English, so write the same findings again in English, in the same table form."
+)
+# The fixed German-detection heuristic of phase 6 (bead coding-harness-tscc): German function words, plus
+# any word with ä, ö, ü or ß, among the words of the combined Finding cells outside quotations, backticks and
+# code-like tokens. A verdict is German at GERMAN_MIN_WORDS such words and at least one in GERMAN_RATIO_DENOMINATOR
+# of all words. An approximation, not a language classifier: it can miss short or mixed German prose.
+GERMAN_WORDS = frozenset(
+    """
+    der die das den dem des ein eine einen einem einer eines und oder nicht ist sind wird werden wurde wurden
+    bei mit nach von vom zum zur auf aus für über durch ohne gegen unter zwischen vor im beim ins
+    kann können muss müssen soll sollte haben dass wenn dann auch aber als wie nur noch sich sie wir
+    kein keine keinen dieser diese dieses diesem diesen weil damit jedoch sowie obwohl dadurch trotzdem
+    stattdessen sondern bereits gibt gilt je
+    """.split()
+)
+GERMAN_MIN_WORDS = 3
+GERMAN_RATIO_DENOMINATOR = 8
+_QUOTED_SPAN = re.compile(r"`[^`]*`|\"[^\"]*\"|“[^”]*”|„[^“]*“|«[^»]*»")
+_CODE_LIKE_TOKEN = re.compile(r"/|\w\.\w|_|:\d+\W*$")
+_LETTER_WORD = re.compile(r"[^\W\d_]+")
 # Phase 6 alone records guard evidence beside its verdict (spec, criterion 9; ADR 0023): the
 # six-cell findings format stands unchanged, and every guard test the change adds or changes
 # gets one line of its own, separated from the verdict before the verdict is checked.
@@ -358,10 +383,21 @@ def spec_review_answer_format(answer_format: str) -> str:
 SPEC_REVIEW_ANSWER_FORMAT = spec_review_answer_format(ANSWER_FORMAT)
 # One evidence line's whole form. A line that merely begins `Guard evidence:` is not
 # evidence; phase 6 explicitly refuses malformed evidence even beside findings.
+# The test is a node ID, optionally parametrized (`[<id>]`, never empty), written bare, wholly
+# in paired backticks, or with only its file path in backticks; a suffix after a backticked node
+# ID is refused. Only the verdict word is case-insensitive. After it a separator from
+# `[,;:.!—–-]` (spaces allowed before a dash) is followed by mandatory whitespace and text;
+# `yes` may also stand bare or end in `.` or `!`, and `no` needs a reason with a word character
+# (spec phase6-guard-evidence, criteria 1, 2 and 4).
+_GUARD_PATH = r"tests/[^\s:`]+\.py"
+_GUARD_NAME = r"test_\w+(?:\[[^\]]+\])?"
+_GUARD_SEPARATOR = r"(?:[,;:.!]|\s*[—–-])?\s+"
 GUARD_EVIDENCE_LINE = re.compile(
-    r"^Guard evidence: (?P<test>tests/[^\s:]+\.py::test_\w+)"
-    r" — fault: (?P<fault>\S.+?)"
-    r" — catches without switch: (?P<catches>yes(?:[,;:]?\s+\S.*)?|no[,;:]?\s+\S.*)$"
+    rf"^Guard evidence: (?P<test>`{_GUARD_PATH}::{_GUARD_NAME}`|`{_GUARD_PATH}`::{_GUARD_NAME}"
+    rf"|{_GUARD_PATH}::{_GUARD_NAME})"
+    r" — fault: (?P<fault>\S.*?)"
+    rf" — catches without switch: (?P<catches>(?i:yes)(?:[.!]|{_GUARD_SEPARATOR}\S.*)?"
+    rf"|(?i:no){_GUARD_SEPARATOR}(?=.*\w)\S.*)$"
 )
 MARK_FORMAT = "For each loop row answer one line and nothing else: `<ID>: agree` or `<ID>: disagree — <reason>`."
 RAISING_FAULT_SENTENCE = (
@@ -508,7 +544,7 @@ FREE_DIFF_MAX_TOTAL = 2000
 # (`CallFailed`) instead of ending in a summary it answers on. The pinned Pi 1.5.0 evidence is
 # `tests/test_pi_contract.py::test_real_context_overflow_fails_without_compaction`; the historical
 # `docs/research/2026-11-03-pi-context-overflow.md` measured Pi 1.2.0.
-REVIEW_DIFF_MAX_LINES = 2000
+REVIEW_DIFF_MAX_LINES = 4000
 
 SEVERITIES = {"BLOCKER", "MAJOR", "MINOR"}
 
@@ -519,6 +555,8 @@ VERDICT_LINE = re.compile(
     r"^Phase 6 verdict:[ \t]+(?!(?i:pending)\b)\S[^\n]*?,[ \t]*\d{4}-\d{2}-\d{2}[ \t]*\.?[ \t]*$", re.M
 )
 VERDICT_START = re.compile(r"^phase 6 verdict\b[^\n]*$", re.M | re.I)
+# The runner's own line in each new phase-6 block: the full id of the commit that block reviewed.
+REVIEWED_COMMIT_KEY = "Reviewed commit: "
 SESSION_LINE = re.compile(r"^Reviewer session: codex (\S+)", re.M)
 ROUNDS_LINE = re.compile(r"^Rounds run: (\d+)\s*$", re.M)
 CUT_ROUNDS_LINE = re.compile(r"^Cut rounds: (\d+(?:, \d+)*)\s*$", re.M)
@@ -1119,6 +1157,8 @@ def launch(
                         pass_fds=pass_fds,
                     )
                     _LIVE_GROUPS.add(process.pid)
+                    # Under a detached job the group joins the job's record, so `jobs.py stop` reaches it.
+                    jobs.register_group(process.pid)
             # Cancellation may have arrived while Popen was starting in a worker.
             if _LAUNCH_STOPPED.is_set():
                 raise NotStarted("the runner was interrupted during launch")
@@ -3080,8 +3120,8 @@ def bounded_review_diff(diff: str) -> tuple[str, str | None]:
 
     The caller writes the second half into the round record: a clean answer over a cut diff is not a
     clean answer about the change, and the record must say which of the two it was. The free round is
-    bounded too (R-12 of the review-swarm review): it carries the same diff, and an uncapped prompt
-    would read as a limit that is none.
+    bounded too (R-12 of the review-swarm review): it carries its own selected diff (the implementation
+    diff, not the full change diff), and an uncapped prompt would read as a limit that is none.
     """
     # Split on "\n" only, as git counts: `splitlines()` also splits on CR and form feed, which inflates the
     # count and rewrites the kept part's line ends (O191-4).
@@ -4828,6 +4868,117 @@ def rejected_review_block(answer: str, thread: str) -> str:
     )
 
 
+def german_score(text: str) -> tuple[int, int]:
+    """(German-looking words, all words) of `text`, after the exclusions of the phase-6 language check.
+
+    Paired backticks and double quotation marks (`"…"`, `“…”`, `„…“`, `«…»`) are removed first; then every
+    whitespace-delimited token with a slash, a dot between word characters, an underscore or a `:line`
+    suffix. Single quotes and apostrophes are no delimiters. A word counts when it is a listed German
+    function word (an all-capitals token never is) or contains ä, ö, ü or ß.
+    """
+    german = total = 0
+    for chunk in _QUOTED_SPAN.sub(" ", text).split():
+        if _CODE_LIKE_TOKEN.search(chunk):
+            continue
+        for word in _LETTER_WORD.findall(chunk):
+            total += 1
+            lowered = word.lower()
+            listed = lowered in GERMAN_WORDS and not (len(word) > 1 and word.isupper())
+            if listed or any(letter in lowered for letter in "äöüß"):
+                german += 1
+    return german, total
+
+
+def german_verdict(rows: list[list[str]]) -> bool:
+    """Whether the combined Finding cells (the sixth) of a valid verdict's rows are detected as German.
+
+    One score per answer. A verdict without finding rows, `No finding.` included, is never German.
+    """
+    german, total = german_score(" ".join(row[5] for row in rows))
+    return german >= GERMAN_MIN_WORDS and german * GERMAN_RATIO_DENOMINATOR >= total
+
+
+def phase6_rows(answer: str) -> list[list[str]] | None:
+    """The six-cell rows of a valid phase-6 answer (`[]` for exactly `No finding.`), or None when it is malformed.
+
+    Guard-evidence lines travel beside the verdict and never instead of it (spec, criterion 9); a line
+    that merely begins `Guard evidence:` is malformed evidence and refuses the answer.
+    """
+    _evidence, verdict_text = split_guard_evidence(answer)
+    if any(line.strip().startswith("Guard evidence:") for line in verdict_text.splitlines()):
+        return None
+    rows, _ = parse_rows(verdict_text)
+    if rows or verdict_text.strip() == "No finding.":
+        return rows
+    return None
+
+
+def one_line(error: object) -> str:
+    """A failure's text as one short line, safe to stand in a verdict block."""
+    return " ".join(str(error).split())[:300]
+
+
+def language_replacement(
+    ctx: Context, answer: str, rows: list[list[str]], thread: str, notices: list[str]
+) -> tuple[str, list[list[str]], str, str | None]:
+    """The one replacement of a verdict detected as German: (answer, rows, thread, the first thread it replaced).
+
+    The first answer is saved as protected local evidence before any replacement call; a save failure asks
+    for none and keeps the first verdict with a notice. The replacement resumes the verdict thread through
+    its own leak check and audit line (`review (language retry)`); a leak-check block (`Refused`) is not
+    caught here, so the review stops with no fallback verdict and no release. A valid replacement is recorded
+    unchanged, its findings never compared with the first answer's; a malformed or failed one leaves the
+    first verdict and thread standing, with a notice. The last item is the first thread only when the
+    returned verdict thread differs from it.
+    """
+    try:
+        # The token pairs the verdict thread with the UTC stamp of the one clock boundary (`clock_now`;
+        # a direct clock read here fails the runtime clock guard), so the exclusively created evidence
+        # file never collides with an earlier save for this change.
+        saved = save_answer_evidence(
+            ctx.root,
+            ctx.change,
+            f"phase6-language-{thread}-{clock_now().utc.strftime('%Y-%m-%dT%H-%M-%SZ')}",
+            1,
+            answer,
+            None,
+        )
+    except (CallFailed, Refused) as error:
+        notices.append(
+            "Language notice: the first verdict was detected as non-English, but its answer could not be saved as "
+            f"protected evidence ({one_line(error)}), so no replacement was asked for and the first verdict stands."
+        )
+        return answer, rows, thread, None
+    begin_call(ctx, "review (language retry)", CODEX, LANGUAGE_REMINDER)
+    try:
+        reply, reply_thread = run_codex(ctx, LANGUAGE_REMINDER, resume=thread, verb="review")
+    except CallFailed as error:
+        notices.append(
+            "Language notice: the first verdict was detected as non-English; the replacement call failed "
+            f"({one_line(error)}), so the first verdict stands. The first answer is kept as protected local "
+            f"evidence at {saved}."
+        )
+        return answer, rows, thread, None
+    replacement = phase6_rows(reply)
+    if replacement is None:
+        notice = (
+            "Language notice: the first verdict was detected as non-English; the replacement was malformed "
+            "(neither six-cell findings nor exactly `No finding.`), so the first verdict stands. The first "
+            f"answer is kept as protected local evidence at {saved}."
+        )
+        if reply_thread != thread:
+            notice += f" The malformed replacement came on thread {reply_thread}; thread {thread} is used."
+        notices.append(notice)
+        return answer, rows, thread, None
+    notices.append(
+        "Language notice: the first verdict was detected as German and is replaced by this one; the first "
+        f"answer is kept as protected local evidence at {saved} (not quoted here)."
+    )
+    if german_verdict(replacement):
+        notices.append("Language notice: this replacement was kept although it was detected as non-English.")
+    return reply, replacement, reply_thread, thread if reply_thread != thread else None
+
+
 def review_audit_only(before: bytes, after: bytes) -> bool:
     """Admit runner call lines under any heading, comparing all remaining input bytes.
 
@@ -4837,7 +4988,7 @@ def review_audit_only(before: bytes, after: bytes) -> bool:
     """
 
     call = re.compile(
-        rb"\n\nStage-2 call, \d{4}-\d{2}-\d{2}: [a-z][a-z0-9-]*(?: \(loop marks\))?"
+        rb"\n\nStage-2 call, \d{4}-\d{2}-\d{2}: [a-z][a-z0-9-]*(?: \((?:loop marks|language retry)\))?"
         rb"(?: \xc2\xb7 attempt [1-9]\d* \xc2\xb7 route [a-z0-9-]+)?"
         rb" \xc2\xb7 endpoint [a-z0-9-]+ \xc2\xb7 model [A-Za-z0-9_./:+-]+(?: \xc2\xb7 reason [^\r\n]+)?"
         rb" \xc2\xb7 leak check clean over \d+ files, \d+ commits, \d+ rules\.(?=\n|$)"
@@ -4854,8 +5005,36 @@ def review_audit_only(before: bytes, after: bytes) -> bool:
     return stamped == clean_after
 
 
-def require_fresh_full_verification(root: Path, change: str) -> None:
+def review_tree_standing(
+    root: Path, change: str, env: dict[str, str] | None = None
+) -> tuple[str, list[str], tuple[bytes, bytes] | None]:
+    head = _git_output(root, "rev-parse", "HEAD", env=env).strip()
+    dirty = sorted(path.as_posix() for path in changed_paths(root, env=env))
+    audit = None
+    name = f"plans/changes/{change}/findings.md"
+    path = root / name
+    entries = _git_output(root, "ls-files", "--stage", "--", name, env=env)
+    if (
+        name in dirty
+        and entries.startswith("100644 ")
+        and path.is_file()
+        and not path.is_symlink()
+        and not path.stat().st_mode & 0o111
+    ):
+        committed = _git_bytes(root, "show", f"{head}:{name}", env=env)
+        indexed = _git_bytes(root, "show", f":{name}", env=env)
+        content = path.read_bytes()
+        if all(review_audit_only(committed, body) for body in (indexed, content)):
+            dirty.remove(name)
+            audit = (indexed, content)
+    return head, dirty, audit
+
+
+def require_fresh_full_verification(root: Path, change: str) -> str:
     """Phase 6's boundary: a fresh green full `make verify` of the current head, before any reviewer call.
+
+    Returns the full commit id of the head that was checked: the commit the reviewer reads, which the
+    verdict block records as its `Reviewed commit:` line (plans/changes/enqueue-pr, criterion 13).
 
     A repair's targeted check never stands for it (bead coding-harness-gxwg). The tree must be the
     committed head, except runner call audit lines and their current-date header stamp in
@@ -4877,24 +5056,8 @@ def require_fresh_full_verification(root: Path, change: str) -> None:
         root,
     )
 
-    def standing() -> tuple[str, list[str], tuple[bytes, bytes] | None]:
-        head = _git_output(root, "rev-parse", "HEAD", env=env).strip()
-        dirty = sorted(path.as_posix() for path in changed_paths(root, env=env))
-        audit = None
-        name = f"plans/changes/{change}/findings.md"
-        path = root / name
-        if name in dirty and path.is_file() and not path.is_symlink() and not path.stat().st_mode & 0o111:
-            committed = _git_bytes(root, "show", f"{head}:{name}", env=env)
-            indexed = _git_bytes(root, "show", f":{name}", env=env)
-            content = path.read_bytes()
-            entries = _git_output(root, "ls-files", "--stage", "--", name, env=env)
-            if entries.startswith("100644 ") and all(review_audit_only(committed, body) for body in (indexed, content)):
-                dirty.remove(name)
-                audit = (indexed, content)
-        return head, dirty, audit
-
     try:
-        head, dirty, audit = standing()
+        head, dirty, audit = review_tree_standing(root, change, env)
     except (Refused, OSError) as error:
         raise Refused(f"the current head could not be read for the full check before phase 6 ({error})") from error
     if dirty:
@@ -4905,7 +5068,7 @@ def require_fresh_full_verification(root: Path, change: str) -> None:
         )
     problems = full_verify(root, env, None, change)
     try:
-        after = standing()
+        after = review_tree_standing(root, change, env)
     except (Refused, OSError) as error:
         raise Refused(f"the head could not be read after the full check before phase 6 ({error})") from error
     if after != (head, dirty, audit):
@@ -4918,6 +5081,7 @@ def require_fresh_full_verification(root: Path, change: str) -> None:
             "the full `make verify` before phase 6 did not pass; no reviewer was called:\n" + "\n".join(problems)
         )
     print(f"review: full `make verify` green on {head[:12]} before the reviewer starts")
+    return head
 
 
 def review(root: Path, change: str) -> None:
@@ -4926,7 +5090,8 @@ def review(root: Path, change: str) -> None:
     The full `make verify` of the current head must pass before the reviewer is called
     (`require_fresh_full_verification`). A re-check after an earlier `## Phase 6` block in
     `findings.md` starts a fresh read-only Codex session. The first phase-6 review resumes a recorded
-    Codex phase-2a session, otherwise starts fresh; loop marks resume the verdict thread.
+    Codex phase-2a session, otherwise starts fresh; loop marks resume the verdict thread. A valid
+    verdict detected as German gets one replacement on its thread (`language_replacement`).
     """
     ctx = preflight(root, change, CODEX)
     record = read_record(change, root)
@@ -4951,36 +5116,56 @@ def review(root: Path, change: str) -> None:
         "\n\n".join(["Write only your verdict now.", PHASE6_GUARD_INSTRUCTION]),
         answer_format=PHASE6_ANSWER_FORMAT,
     )
-    require_fresh_full_verification(root, change)
+    reviewed = require_fresh_full_verification(root, change)
     begin_call(ctx, "review", CODEX, prompt)
     answer, thread = run_codex(ctx, prompt, resume=recorded, verb="review")
-    _evidence, verdict_text = split_guard_evidence(answer)
-    malformed_evidence = any(line.strip().startswith("Guard evidence:") for line in verdict_text.splitlines())
-    rows, _ = parse_rows(verdict_text)
     # The verdict accepts only what a loop round's answer may say (the swarm's rule, at the verdict
     # boundary): six-cell findings, or exactly `No finding.`. Guard-evidence lines travel beside
     # them and never instead of them (spec, criterion 9); `answer_block` below keeps the full
     # original answer, so the evidence stands verbatim before the verdict line. An empty, refused
     # or malformed answer records no verdict, releases nothing, and stands as rejected evidence
     # for the next attempt.
-    if malformed_evidence or (not rows and verdict_text.strip() != "No finding."):
+    rows = phase6_rows(answer)
+    if rows is None:
         append(ctx.findings, rejected_review_block(answer, thread))
         raise CallFailed("malformed finding output: expected six-cell findings or exactly 'No finding.'")
+    # A valid verdict detected as German gets one replacement on its own thread before anything is
+    # recorded or released (bead coding-harness-tscc).
+    first_thread = thread
+    notices: list[str] = []
+    replaced_thread: str | None = None
+    if german_verdict(rows):
+        answer, rows, thread, replaced_thread = language_replacement(ctx, answer, rows, thread, notices)
+    try:
+        current_head, dirty, _ = review_tree_standing(root, change)
+        untracked = set(_git_output(root, "ls-files", "--others", "--exclude-standard", "-z").split("\0"))
+        dirty = [name for name in dirty if name not in untracked]
+    except (Refused, OSError) as error:
+        raise CallFailed(f"the checkout could not be read after the reviewer call ({error})") from error
+    if current_head != reviewed or dirty:
+        raise CallFailed("the head or working tree changed during phase 6 review; no verdict was recorded")
     block = "\n\n".join(
         [
             f"## Phase 6 — Codex, {today()}",
             answer_block(rows, answer, "Codex"),
+            *notices,
+            # The commit this verdict reviewed, the head the fresh full check measured; the
+            # admission command (`scripts/enqueue_pr.py`) reads it back (enqueue-pr, criterion 13).
+            f"{REVIEWED_COMMIT_KEY}{reviewed}",
             f"Phase 6 verdict: codex {thread}, {today()}",
         ]
     )
+    reasons = []
     if recorded is None:
-        reason = "an earlier ## Phase 6 block makes this a re-check" if recheck else "no phase-2a session was recorded"
-        block += f"\nReviewer session: codex {thread} — a fresh session reviewed: {reason}"
-    elif thread != recorded:
-        block += (
-            f"\nReviewer session: codex {thread} — a fresh session reviewed: "
-            f"the resume of {recorded} started a new thread"
+        reasons.append(
+            "an earlier ## Phase 6 block makes this a re-check" if recheck else "no phase-2a session was recorded"
         )
+    elif first_thread != recorded:
+        reasons.append(f"the resume of {recorded} started a new thread")
+    if replaced_thread is not None:
+        reasons.append(f"the language retry of {replaced_thread} started a new thread")
+    if reasons:
+        block += f"\nReviewer session: codex {thread} — a fresh session reviewed: {'; '.join(reasons)}"
     append(ctx.findings, block)
     print(f"review: verdict appended to {ctx.findings.relative_to(root)}; session codex {thread}")
 
@@ -5230,6 +5415,21 @@ def undecided(rows: list[list[str]]) -> list[str]:
         if not decided:
             waiting.append(row[0])
     return waiting
+
+
+def taken_awaiting_refusal(rows: list[list[str]], consequence: str) -> str | None:
+    """Raise the refusal for every waiting row except a taken one without its `Broke a test` mark.
+
+    That row is decided and only awaits its repair. Its own refusal is returned, not raised, so the
+    caller holds the loop with it unless a consumed ladder names `repair` instead (next-step rule).
+    Returns None when no such row waits.
+    """
+    unmarked = {row[0] for row in rows if row[7].lower().startswith("taken") and not marks_a_test(row[8])}
+    full = undecided_refusal(rows, consequence)
+    if undecided_refusal([row for row in rows if row[0] not in unmarked], consequence):
+        # Another waiting row holds the loop anyway: the refusal names every waiting row, as before.
+        raise Refused(full or "")
+    return full if unmarked else None
 
 
 def undecided_refusal(rows: list[list[str]], consequence: str) -> str | None:
@@ -5489,6 +5689,72 @@ def next_stage(state: dict) -> dict | None:
         if stage["key"] not in consumed:
             return stage
     return None
+
+
+def model_admission_problem(root: Path, entry: dict, model: str) -> str | None:
+    """Why the current declaration does not admit this paid model now, or None (next-step rule).
+
+    One check for rungs and Flash members: a model the declaration no longer lists, expired, missing or
+    malformed terms, a dated skip, an exclusion, or unread retention or training terms.
+    """
+    declared = [str(item) for item in entry.get("modelle") or []]
+    if model not in declared:
+        return f"the model {model} is not in the current declaration"
+    return paid_problem(root, entry, model)
+
+
+def stage_is_eligible(root: Path, entry: dict | None, state: dict, stage: dict) -> bool:
+    """Whether an unconsumed stage can still run under the current declaration.
+
+    A free stage is eligible. A rung is eligible when its model is admitted. A Flash stage stays eligible
+    while one member is admitted or an unconsumed, admitted rung outside the stage could replace a failed one.
+    An unreadable declaration leaves every stage eligible: the round itself refuses then.
+    """
+    if stage["kind"] == "free" or entry is None:
+        return True
+
+    def admitted(model: str) -> bool:
+        return model_admission_problem(root, entry, model) is None
+
+    if stage["kind"] == "paid":
+        return admitted(stage["members"][0])
+    if any(admitted(model) for model in stage["members"]):
+        return True
+    consumed = set(state["consumed"])
+    return any(f"rung:{model}" not in consumed and admitted(model) for model in state["paid"]["rungs"])
+
+
+def passed_over_models(root: Path, entry: dict | None, state: dict) -> list[tuple[str, str]]:
+    """Each unconsumed paid model the current declaration does not admit, with its reason, in stage order."""
+    if entry is None:
+        return []
+    consumed = set(state["consumed"])
+    named: dict[str, str] = {}
+    for stage in stages_of(state):
+        if stage["key"] in consumed or stage["kind"] == "free":
+            continue
+        for model in stage["members"]:
+            problem = model_admission_problem(root, entry, model)
+            if problem is not None:
+                named.setdefault(model, problem)
+    return list(named.items())
+
+
+def publish_next_step(root: Path, change: str, verb: str, producer: str, row_ids: list[str] | None = None) -> None:
+    """Write the run's `next.json` after validation; a failure raises `CallFailed` and names no step."""
+    try:
+        record = next_step.build(change, verb, producer, clock_now().utc, row_ids)
+        next_step.publish(record_dir(change, root), record)
+    except (next_step.InvalidNextStep, OSError) as error:
+        raise CallFailed(f"the next-step instruction could not be published ({error}); no step is named.") from error
+
+
+def drop_next_step(root: Path, change: str) -> None:
+    """Delete the run's `next.json`; a failed deletion raises `CallFailed` rather than leave stale state."""
+    try:
+        next_step.invalidate(record_dir(change, root))
+    except OSError as error:
+        raise CallFailed(f"the previous next-step instruction could not be removed ({error}).") from error
 
 
 def replace_record(path: Path, text: str) -> None:
@@ -5771,7 +6037,10 @@ def superseded_by(root: Path, change: str, after_round: int | None = None) -> st
 
 def release(root: Path, change: str) -> list[list[str]]:
     with holding_supersession(change, root):
-        return _release_locked(root, change)
+        rows = _release_locked(root, change)
+        # A successful release ends the instruction even when the record was gone already.
+        drop_next_step(root, change)
+    return rows
 
 
 def _release_locked(root: Path, change: str) -> list[list[str]]:
@@ -5929,6 +6198,7 @@ def retire_stage(root: Path, change: str, model: str, reason: str) -> None:
     # The round and the consumption in one write, as for a finished round (R-6).
     state["consumed"] = [*state["consumed"], stage["key"]]
     write_round(change, block, state, root)
+    drop_next_step(root, change)
     print(f"release-loop: stage {stage['key']} retired ({model}); the reason is in the loop record.")
 
 
@@ -5973,6 +6243,7 @@ def restart_loop(root: Path, change: str, reason: str) -> None:
     if reason.startswith(SUPERSEDED_CLAUSE + " ") or reason == SUPERSEDED_CLAUSE:
         reason = "reason: " + reason
     append(findings_path, f"Loop restarted: {today()} after round {last} — {reason}")
+    drop_next_step(root, change)
     print(f"release-loop: the loop of {change} restarts after round {last}; the next review-loop is a fresh run.")
 
 
@@ -6303,6 +6574,7 @@ def _supersede_loop_locked(root: Path, change: str, keys: list[str], reason: str
                     f"the accounting line could not be written ({error}); the archive stands; repeat the "
                     "command with the same keys to complete it."
                 ) from error
+        drop_next_step(root, change)
         print(
             f"release-loop: the loop of {change} restarts after round {highest}; the next review-loop is a fresh run."
         )
@@ -6761,6 +7033,140 @@ def changed_paths(
     return paths
 
 
+def file_inventory(root: Path, env: dict[str, str] | None = None) -> set[Path]:
+    """Every path git currently sees: indexed entries and untracked non-ignored files.
+
+    The repair scope guard compares this with the pre-attempt inventory, so a new file is one the
+    inventory lacked at the attempt's start: an untracked non-ignored file, an indexed addition (an
+    explicitly indexed ignored file included) or a rename destination. An untracked ignored file
+    reaches neither listing, so it is never new for this guard (bead coding-harness-t83, S-2).
+    """
+    paths: set[Path] = set()
+    for raw in [
+        *_git_bytes(root, "ls-files", "-z", "--cached", env=env).split(b"\0"),
+        *_git_bytes(root, "ls-files", "-z", "--others", "--exclude-standard", env=env).split(b"\0"),
+    ]:
+        if not raw:
+            continue
+        try:
+            name = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            name = raw.decode("utf-8", errors="surrogateescape")
+        path = Path(name)
+        if path.is_absolute() or ".." in path.parts or name not in (path.as_posix(), path.as_posix() + "/"):
+            raise Refused("a staged or untracked path cannot be mapped safely")
+        paths.add(path)
+    return paths
+
+
+def ignore_rules_state(root: Path, inventory: set[Path]) -> dict[str, bytes]:
+    """Freeze the contents of ignore rules, including self-ignored rule files."""
+    ignored = ignored_snapshot(root)
+    exclude = _git_output(root, "rev-parse", "--git-path", "info/exclude").strip()
+    sources = {".git/info/exclude": root / exclude}
+    configured = _git_output(root, "config", "--path", "--get", "core.excludesFile", allow={1: ""}).strip()
+    if configured:
+        sources[".git/stage2-configured-excludes"] = root / configured
+    sources.update({rel.as_posix(): root / rel for rel in inventory | set(ignored) if rel.name == ".gitignore"})
+    state = {}
+    for name, path in sources.items():
+        try:
+            state[name] = path.read_bytes()
+        except FileNotFoundError:
+            continue
+        except OSError as error:
+            raise Refused(f"cannot snapshot ignore rules {name}: {error}") from error
+    return state
+
+
+def attempt_new_files(
+    root: Path,
+    before: set[Path],
+    rules_before: dict[str, bytes],
+    ignored_before: dict[Path, tuple[int, int]] | None,
+) -> set[Path]:
+    """Fail closed on every inventory error, so callers take the restoration path."""
+    try:
+        return _attempt_new_files(root, before, rules_before, ignored_before)
+    except Exception as error:
+        raise Refused(f"inventory failed: {error}") from error
+
+
+def _attempt_new_files(
+    root: Path,
+    before: set[Path],
+    rules_before: dict[str, bytes],
+    ignored_before: dict[Path, tuple[int, int]] | None,
+) -> set[Path]:
+    """Judge newly appearing paths by the rules frozen at the start of the call."""
+    after = file_inventory(root)
+    new = after - before
+    if ignored_before is None:
+        return new
+    ignored_after = ignored_snapshot(root)
+    if ignore_rules_state(root, after) == rules_before:
+        return new
+    candidates = (new | (set(ignored_after) - before)) - set(ignored_before)
+    if not candidates:
+        indexed = _git_bytes(root, "ls-files", "-z", "--cached")
+        return new & {Path(os.fsdecode(name)) for name in indexed.split(b"\0") if name}
+    # A separate temporary worktree reconstructs the original per-directory rules, so Git
+    # applies its own matching semantics without changing the attempt's files or index.
+    with tempfile.TemporaryDirectory(prefix="stage2-ignore-") as scratch:
+        temp = Path(scratch)
+        _git_output(temp, "init", "-q")
+        for name, content in rules_before.items():
+            path = temp / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        excludes = temp / ".git/stage2-configured-excludes"
+        excludes.touch(exist_ok=True)
+        names = b"".join(os.fsencode(path.as_posix()) + b"\0" for path in sorted(candidates))
+        result = run_git(
+            temp,
+            "-c",
+            f"core.excludesFile={excludes}",
+            "check-ignore",
+            "--no-index",
+            "-z",
+            "--stdin",
+            stdin=names,
+            allow={1: ""},
+        )
+        originally_ignored = {Path(os.fsdecode(name)) for name in result.stdout.split(b"\0") if name}
+    # Indexed additions always count, even if the original rules ignored them.
+    indexed = set()
+    for raw in _git_bytes(root, "ls-files", "-z", "--cached").split(b"\0"):
+        if raw:
+            indexed.add(Path(os.fsdecode(raw)))
+    return (candidates - originally_ignored) | ((after - before) & indexed)
+
+
+def remove_stray_files(root: Path, stray: Iterable[Path]) -> list[str]:
+    """Delete an attempt's new files outside the repair scope, index entries included; name what went."""
+    paths = sorted(stray)
+    # Verification can replace a parent after the inventory was captured. Check the
+    # whole batch before changing the index or deleting any path.
+    for relative in paths:
+        problem = restoration_parent_problem(root, root / relative)
+        if problem is not None:
+            raise Refused(f"cleanup of {relative.as_posix()} is refused: its parent {problem}")
+    removed: list[str] = []
+    for relative in paths:
+        _git_output(
+            root, "--literal-pathspecs", "rm", "--cached", "-q", "--ignore-unmatch", "-f", "--", relative.as_posix()
+        )
+        path = root / relative
+        if path.is_symlink() or path.is_file():
+            path.unlink()
+        elif path.is_dir():
+            shutil.rmtree(path)
+        else:
+            continue
+        removed.append(relative.as_posix())
+    return removed
+
+
 def _git_bytes(root: Path, *args: str, env: dict[str, str] | None = None, stdin: bytes | None = None) -> bytes:
     """Run Git without decoding path output or translating pathspec stdin."""
     try:
@@ -6841,7 +7247,9 @@ def derived_leftover(root: Path, relative: Path) -> bool:
     if relative.as_posix() == "plans/INDEX.md":
         return True
     if "__pycache__" in relative.parts and relative.suffix == ".pyc":
-        return True
+        return not bool(
+            _git_bytes(root, "--literal-pathspecs", "ls-files", "-z", "--cached", "--", relative.as_posix())
+        )
     # The two versions are compared with the frontmatter `updated:` line masked, never through a parsed diff:
     # a diff line whose text starts `--` or `++` looks like a file header (runner review R-3). Both are
     # read as bytes and decoded without newline translation, so a CRLF to LF conversion is a change (P243-1).
@@ -6920,12 +7328,15 @@ SAVE_IDENTITY = {
 }
 
 
-def save_attempt(root: Path, baseline: str, change: str, label: str) -> str:
+def save_attempt(
+    root: Path, baseline: str, change: str, label: str, *, stray: Iterable[str] = (), reason: str = ""
+) -> str:
     """Save the worktree as it stands after a failed call on a local ref; say where, or why not.
 
     A failed call is not a worthless one: a run that hits a spent budget after hours of edits still
     holds them (bead coding-harness-znc). The snapshot goes through a temporary index, so the real
-    index and the files stay untouched; tracked and untracked files go in, gitignored ones do not.
+    index and the files stay untouched; tracked and untracked files go in, together with named stray files.
+    A scope refusal records its reason in the saved commit message.
     The temporary index is seeded with the baseline, as in `worktree_tree`, so a file tracked although
     ignored stays in the snapshot. The commit's parent is the baseline, so `git diff <baseline> <ref>`
     shows everything the run left in the tree: this attempt, any earlier attempt of the run whose tree
@@ -6941,9 +7352,29 @@ def save_attempt(root: Path, baseline: str, change: str, label: str) -> str:
         try:
             _git_output(root, "read-tree", baseline, env=env)
             _git_output(root, "add", "-A", "--", ".", env=env)
+            names = list(stray)
+            if names:
+                _git_bytes(
+                    root,
+                    "--literal-pathspecs",
+                    "add",
+                    "-f",
+                    "--pathspec-from-file=-",
+                    "--pathspec-file-nul",
+                    env=env,
+                    stdin=b"".join(os.fsencode(name) + b"\0" for name in names),
+                )
             tree = _git_output(root, "write-tree", env=env).strip()
             commit = _git_output(
-                root, "commit-tree", tree, "-p", baseline, "-m", f"stage2: saved {label} of {change}", env=env
+                root,
+                "commit-tree",
+                tree,
+                "-p",
+                baseline,
+                "-m",
+                f"stage2: saved {label} of {change}",
+                *(["-m", reason] if reason else []),
+                env=env,
             ).strip()
             _git_output(root, "update-ref", ref, commit)
         except (Refused, OSError) as error:
@@ -7103,6 +7534,22 @@ def restore_baseline(
     ignored = f"ignored paths removed: {', '.join(removed)}" if removed else ""
     inner = "; ".join(part for part in (undone, ignored) if part)
     return f"the runner restored the worktree to {baseline[:12]} ({inner}); rerun the verb or add --stage2-off."
+
+
+def restore_after_inventory_failure(
+    root: Path, baseline: str, keep: set[Path], ignored_before: dict[Path, tuple[int, int]] | None
+) -> str:
+    """Restore or explicitly refuse when an unmeasurable inventory makes a retry unsafe."""
+    try:
+        result = restore_baseline(root, baseline, keep, ignored_before)
+        touched, created = plan_baseline_restore(root, keep, ignored_before, baseline)
+        if touched or created:
+            raise RestorationRefused(f"restoration is incomplete after inventory failure: {result}")
+        return result
+    except RestorationRefused:
+        raise
+    except Exception as error:
+        raise RestorationRefused(f"restoration after inventory failure is refused: {error}") from error
 
 
 def time_log(path: Path) -> str:
@@ -8452,10 +8899,12 @@ def cheap_checks(
             problems.append(protect_diagnostics(f"no pytest interpreter at `{PYTEST[0]}`; `make venv` builds it.", key))
         else:
             try:
+                # The targeted worker policy bounds `-n auto` outside the admission (bead
+                # coding-harness-bxxt.13); a copy, so the caller's dictionary never carries it.
                 done = launch(
                     [*PYTEST, *tests],
                     root,
-                    env,
+                    targeted_pytest_env(root, env),
                     key,
                     timeout=TOOL_SECONDS,
                     limit=f"the runner's tool limit after {TOOL_SECONDS // 60} minutes",
@@ -9353,6 +9802,9 @@ RUNNER_HELD = (
     ".beads/",
     "AGENTS.md",
     "README.md",
+    # Handovers and the journal are the orchestrator's record, never an attempt's (bead
+    # coding-harness-t83: a Codex repair wrote its own handover on 2026-10-15).
+    "docs/journal/",
 )
 
 
@@ -9401,6 +9853,12 @@ def checkpoint(
     ignored_before: dict[Path, tuple[int, int]] | None = None,
     message: str | None = None,
     keep: set[Path] | None = None,
+    repair_scope: frozenset[str] | None = None,
+    scope_baseline: set[Path] | None = None,
+    attempt_label: str | None = None,
+    scope_new: set[Path] | None = None,
+    scope_rules: dict[str, bytes] | None = None,
+    scope_ignored: dict[Path, tuple[int, int]] | None = None,
 ) -> None:
     """Commit a passing work phase and prove the one clean descendant commit."""
     if key is not None:
@@ -9412,12 +9870,15 @@ def checkpoint(
     stamps: set[Path] = set()
     try:
         # A protected document's derived stamp may enter the run, but must not enter its commit.
+        # Journal edits belong to the orchestrator, including stamp-only edits.
         # Reclassify both index and disk here: a substantive attempt edit still reaches the guard below.
         held = _held_prefixes(root)
         stamps = {
             path
             for path in changed_paths(root)
-            if any(path.as_posix().casefold().startswith(prefix) for prefix in held) and derived_leftover(root, path)
+            if not path.as_posix().casefold().startswith("docs/journal/")
+            and any(path.as_posix().casefold().startswith(prefix) for prefix in held)
+            and derived_leftover(root, path)
         }
         # Classify without resetting stamps: a later rollback must check its entire batch
         # before even these derived bytes are restored.
@@ -9445,6 +9906,46 @@ def checkpoint(
             preserve_attempt_failure(safety_error, Refused(reason))
             raise
         raise CheckpointRolledBack(f"{reason}; {restored}")
+    if repair_scope is not None and scope_baseline is not None:
+        # A repair's new files are confined to its frozen scope: the change folder, `tests/` and the
+        # taken rows' Where grants (bead coding-harness-t83). Held paths took precedence above; an
+        # edit to an existing tracked file is not a new file; and what the runner itself derives
+        # (the rendered index, a stamp, its bytecode) is not the attempt's to answer for.
+        try:
+            if scope_new is None:
+                # No measurement from the call itself: judge against the pre-attempt inventory the
+                # same way (L3-3), with the rules and ignored files the caller froze, if any.
+                candidates = attempt_new_files(root, scope_baseline, scope_rules or {}, scope_ignored)
+            else:
+                # Measured right after the call, before verification: what `make verify` or the
+                # targeted check itself writes is never the attempt's stray (L2-11). A candidate the
+                # checks removed again is gone.
+                candidates = {path for path in scope_new if os.path.lexists(root / path)}
+            stray = sorted(relative.as_posix() for relative in candidates if not within_scope(relative, repair_scope))
+        except Refused as error:
+            # An unreadable inventory fails this attempt like an unreadable held-path map: the edits
+            # go first, so nothing the runner could not classify stays in the tree (L2-9).
+            try:
+                restored = restore_after_inventory_failure(root, baseline, set(keep or ()) - stamps, ignored_before)
+            except RestorationRefused as safety_error:
+                preserve_attempt_failure(safety_error, error)
+                raise
+            raise CheckpointRolledBack(
+                f"the repair scope guard could not read the file inventory ({error}); {restored}"
+            ) from error
+        if stray:
+            names = ", ".join(f"`{path}`" for path in stray)
+            reason = (
+                "the repair left new files outside its scope (the change folder, `tests/` and the taken "
+                f"rows' Where cells grant the rest): {names}. No commit was made."
+            )
+            saved = save_attempt(root, baseline, change, attempt_label or "attempt", stray=stray, reason=reason)
+            try:
+                restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before)
+            except RestorationRefused as safety_error:
+                preserve_attempt_failure(safety_error, Refused(reason))
+                raise
+            raise CheckpointRolledBack(f"{reason} {saved}; {restored}")
     if stamps:
         preflight_recovery(
             root, [root / path for path in sorted(stamps)], aliases=alias_baseline(root, baseline, ignored_before)
@@ -9518,7 +10019,9 @@ def _red_own_selector(nodeid: str, selector: str) -> bool:
     return nodeid == selector or nodeid.startswith(selector + "[")
 
 
-def _red_record_fault(record: bytes | None, token: str, selector: str, *, passing: bool = False) -> str | None:
+def _red_record_fault(
+    record: bytes | None, token: str, selector: str, *, passing: bool = False, check_exit: bool = True
+) -> str | None:
     """Why the outcome record cannot prove this invocation red first, or None when it can.
 
     The record must be this selector's and this invocation's (a fresh token binds it to one run),
@@ -9550,7 +10053,9 @@ def _red_record_fault(record: bytes | None, token: str, selector: str, *, passin
     if not isinstance(session, dict) or session.get("finished") is not True:
         return "the outcome record shows no finished session; the run's outcome cannot be proven"
     expected_exit = 0 if passing else 1
-    if session.get("exitstatus") != expected_exit:
+    # `check_exit=False` reads the record for what the cases did, when pytest's own exit already
+    # refused the run: the refusal then names the first true outcome, not the session status.
+    if check_exit and session.get("exitstatus") != expected_exit:
         expected_run = "passing" if passing else "failing"
         return f"the session ended {session.get('exitstatus')!r}, not as a {expected_run} run"
     errors, selected, phases = (parsed.get("collection_errors"), parsed.get("selected"), parsed.get("phases"))
@@ -9631,8 +10136,46 @@ def _red_record_fault(record: bytes | None, token: str, selector: str, *, passin
         elif call["outcome"] != "passed":
             return f"the call of `{_one_line(nodeid)}` ended {call['outcome']!r}"
     if not passing and not red:
+        if not check_exit:
+            return "the named test passed; no selected call failed"
         return "no selected call failed by an assertion or pytest's own failed outcome; the run is green for the requested test"
     return None
+
+
+RED_DIAGNOSTIC_LINES = 40
+RED_DIAGNOSTIC_CHARS = 4000
+RED_DIAGNOSTIC_MARKER = "[... truncated]"
+
+
+def _red_record_selected(record: bytes | None) -> bool:
+    """Whether the outcome record exists and holds at least one selected case."""
+    if record is None:
+        return False
+    try:
+        parsed = json.loads(record.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return False
+    return isinstance(parsed, dict) and isinstance(parsed.get("selected"), list) and bool(parsed["selected"])
+
+
+def _red_pre_record_diagnostic(done: subprocess.CompletedProcess, key: str | None) -> str:
+    """The protected tail of pytest's combined output, within the line and character caps.
+
+    The whole text is protected before any cut, so no secret is split across the cut; a protection
+    failure raises `Refused` and nothing of the output is shown. The cap counts the marker.
+    """
+    combined = "\n".join(part for part in ((done.stdout or ""), (done.stderr or "")) if part.strip())
+    safe = protect_diagnostics(combined, key).strip("\n")
+    lines = safe.splitlines()
+    if len(lines) <= RED_DIAGNOSTIC_LINES and len(safe) <= RED_DIAGNOSTIC_CHARS:
+        return safe
+    kept = lines[-(RED_DIAGNOSTIC_LINES - 1) :]
+    while len(kept) > 1 and len("\n".join([RED_DIAGNOSTIC_MARKER, *kept])) > RED_DIAGNOSTIC_CHARS:
+        kept = kept[1:]
+    if kept:
+        available = RED_DIAGNOSTIC_CHARS - len(RED_DIAGNOSTIC_MARKER) - 1
+        kept[-1] = kept[-1][-available:]
+    return "\n".join([RED_DIAGNOSTIC_MARKER, *kept])
 
 
 def _remove_private(path: Path) -> str | None:
@@ -9973,6 +10516,33 @@ def guard_test_proof(root: Path, test: str, key: str | None, tools: dict[str, st
     return _attempt_tree_proof(root, test, key, tools, planted=False, leg="clean guard proof")
 
 
+def _red_first_refusal(
+    test: str, selector: str, token: str, recorded: bytes | None, done, key: str | None
+) -> str | None:
+    """Compose the pytest verdict from its exit, recorded outcome and protected diagnostic."""
+    if done.returncode == 1 and recorded is not None:
+        fault = _red_record_fault(recorded, token, selector)
+        return f"{test}: {scrub(fault, key)}" if fault is not None else None
+    detail = _red_record_fault(recorded, token, selector, check_exit=False)
+    if detail is None and recorded is not None:
+        detail = "the named test had a qualifying assertion or pytest failure"
+    outcome = (
+        f"{test}: pytest ended {done.returncode} on the baseline's code; "
+        "red first needs exit 1 with an assertion failure or pytest's own failed outcome"
+    )
+    if detail is not None:
+        label = "the recorded outcome: " if recorded is not None else ""
+        outcome += f"; {label}{scrub(detail, key)}"
+    if not _red_record_selected(recorded):
+        try:
+            shown = _red_pre_record_diagnostic(done, key)
+        except Refused as error:
+            shown = f"[output withheld: {scrub(str(error), key)}]"
+        if shown:
+            outcome += "\npytest output (protected, capped):\n" + shown
+    return outcome
+
+
 def red_first(root: Path, baseline: str, test: str, key: str | None, tools: dict[str, str] | None = None) -> str | None:
     """Run one named test against the baseline's code in a private repository of its own; None when it was red.
 
@@ -10106,15 +10676,7 @@ def red_first(root: Path, baseline: str, test: str, key: str | None, tools: dict
             except (CallFailed, verify_lock.VerifyLockError) as error:
                 outcome = f"{test}: {scrub(str(error), key)}"
             else:
-                if done.returncode != 1:
-                    outcome = (
-                        f"{test}: pytest ended {done.returncode} on the baseline's code; "
-                        "red first needs exit 1 with an assertion failure or pytest's own failed outcome"
-                    )
-                else:
-                    fault = _red_record_fault(_red_report_bytes(report), token, selector)
-                    if fault is not None:
-                        outcome = f"{test}: {scrub(fault, key)}"
+                outcome = _red_first_refusal(test, selector, token, _red_report_bytes(report), done, key)
     except (CallFailed, Refused, OSError, verify_lock.VerifyLockError) as error:
         outcome = f"{test}: {scrub(str(error), key)}"
     finally:
@@ -10542,6 +11104,61 @@ def where_locations(cell: str, root: Path = REPO_ROOT) -> list[str]:
     return locations
 
 
+def repair_scope_locations(
+    cell: str, change: str, root: Path, tracking: WhereTracking | None = None
+) -> list[tuple[str, bool]]:
+    """One Where cell's repair-scope grants as (path, descendants) pairs; it reads `where_named_tokens` only.
+
+    No second grammar and no refusal (bead coding-harness-t83, L2-1/2/4/7/8/12/14): a path that names
+    a tracked file grants it; a path that is not tracked yet grants that exact path when it looks
+    like one (it has a `/` or an extension); a directory grants its tree only when the cell writes
+    it with a trailing slash; a bare word that merely names a tracked directory, and prose, grant
+    nothing. A bare file name resolves against the change folder first.
+    """
+    tracking = where_tracking(root) if tracking is None else tracking
+    folder = f"plans/changes/{change}/"
+    grants: list[tuple[str, bool]] = []
+    for token, path in where_named_tokens(cell, root, tracking):
+        if _WHERE_LOCATION.sub("", token.rstrip(_WHERE_TRAILING)).endswith("/"):
+            grants.append((path.rstrip("/") + "/", True))
+        elif path.endswith("/"):
+            continue  # a bare word naming a tracked directory is prose, not a grant
+        elif "/" not in path and f"{folder}{path}" in tracking.exact:
+            grants.append((f"{folder}{path}", False))
+        elif path in tracking.exact or "/" in path or re.search(r"\.[A-Za-z0-9_-]+$", path):
+            grants.append((path, False))
+    return grants
+
+
+def repair_scope(cells: list[str], change: str, root: Path) -> frozenset[str]:
+    """The frozen repair scope: the change folder, `tests/` and the taken rows' Where grants.
+
+    Built before the first model call from the rows as they stand, so an attempt-written plan or
+    finding text can never enlarge what its own checkpoint accepts and the plan is never a source
+    (bead coding-harness-t83, S-3). A file entry
+    is exact, a directory entry carries its trailing slash.
+    """
+    scope = {f"plans/changes/{change}/", "tests/"}
+    tracking = where_tracking(root)
+    for cell in cells:
+        for path, _descendants in repair_scope_locations(cell, change, root, tracking):
+            scope.add(path)
+    return frozenset(scope)
+
+
+def within_scope(relative: Path, scope: frozenset[str]) -> bool:
+    """Whether a new file's exact path stands inside the frozen repair scope."""
+    posix = relative.as_posix()
+    for entry in scope:
+        if entry.endswith("/"):
+            # A directory grant covers descendants only, not a file or symlink at the directory path.
+            if posix.startswith(entry):
+                return True
+        elif posix == entry:
+            return True
+    return False
+
+
 def where_is_test_only(cell: str, root: Path = REPO_ROOT) -> bool:
     """Whether a `Where` cell names at least one repository location and every location is below `tests/`.
 
@@ -10667,12 +11284,27 @@ def where_named_paths(cell: str, root: Path = REPO_ROOT, tracking: WhereTracking
     a tracked file is not required, and an unknown token stays literal instead of refusing. A cell
     naming only an external URL, an outside path or bare prose names nothing.
     """
-    tracking = where_tracking(root) if tracking is None else tracking
     named: list[str] = []
+    for _token, path in where_named_tokens(cell, root, tracking):
+        if path not in named:
+            named.append(path)
+    return named
+
+
+def where_named_tokens(
+    cell: str, root: Path = REPO_ROOT, tracking: WhereTracking | None = None
+) -> list[tuple[str, str]]:
+    """Every (raw token, normalized path) pair a `Where` cell names: the one grammar all its readers share.
+
+    The repair scope reads the raw token as well, because only a directory written with a trailing
+    slash grants its tree (spec, Terms); the classification itself stays `_where_token_path`.
+    """
+    tracking = where_tracking(root) if tracking is None else tracking
+    named: list[tuple[str, str]] = []
     for token in _WHERE_TOKEN_SPLIT.split(_WHERE_LINK.sub(lambda match: f" {match[1]} {match[2]} ", cell)):
         path = _where_token_path(token, root, tracking)
-        if path is not None and path not in named:
-            named.append(path)
+        if path is not None:
+            named.append((token, path))
     return named
 
 
@@ -10897,6 +11529,7 @@ def triage(root: Path, change: str, row_status: str | None, reason: str | None) 
                     "a repair that cannot exist. Write `taken — not a test — <reason>` instead."
                 )
             _write_triage_row(change, row, status, record, root)
+            drop_next_step(root, change)
     except OSError as error:
         raise CallFailed(f"the loop record could not be replaced ({error}); the prior record stands.") from error
     print(f"triage: {row} recorded as {status}")
@@ -11547,6 +12180,7 @@ def run_attempts(
     verify_mode: str = "full",  # implement and repair: "targeted" (bead coding-harness-0swp); draft keeps its own path
     new_file_guard: bool = False,  # implement: new production code without a reachable test refuses the attempt
     protect_lifecycle: bool = False,  # repair: the change's lifecycle fields go back before any check reads them
+    repair_scope: frozenset[str] | None = None,  # repair: new files outside this frozen scope refuse the checkpoint
 ) -> None:
     """The attempt loop the work verbs share: call, measure, check, commit - or leave the diagnostics.
 
@@ -11680,6 +12314,24 @@ def run_attempts(
             before = worktree_tree(root)
         except (Refused, OSError) as error:
             before, unmeasured = "", str(error)
+        # The scope guard's own baseline: every path git sees right before the call, so the
+        # checkpoint's new files are measured against this attempt's start, never a sibling's
+        # leftover (bead coding-harness-t83, S-1). Without a baseline no model may start: its
+        # new files could otherwise become the next route's baseline.
+        scope_before: set[Path] | None = None
+        scope_rules: dict[str, bytes] = {}
+        scope_problem: str | None = None
+        scope_new: set[Path] | None = None
+        scope_ignored: dict[Path, tuple[int, int]] | None = None
+        if repair_scope is not None:
+            try:
+                scope_before = file_inventory(root)
+                scope_rules = ignore_rules_state(root, scope_before)
+                scope_ignored = ignored_snapshot(root)
+            except (Refused, OSError) as error:
+                raise Refused(
+                    f"the repair scope guard could not read the file inventory before the call ({error})"
+                ) from error
         call_error: CallFailed | None = None
         answer = ""
         evidence: str | None = None
@@ -11775,7 +12427,7 @@ def run_attempts(
             if endpoint == CODEX:
                 try:
                     head_now = _git_output(root, "rev-parse", "HEAD").strip()
-                except Refused as error:
+                except (Refused, OSError) as error:
                     raise CallFailed(f"the {verb} call's HEAD could not be read ({error})") from error
                 if head_now != baseline:
                     # A moved HEAD stops the run without a rewrite: resetting a commit the model made
@@ -11893,6 +12545,13 @@ def run_attempts(
             else:
                 files = unmeasured
                 work_unmeasured = unmeasured
+            if scope_before is not None:
+                # The attempt's new files, measured before verification writes anything of its own
+                # (L2-11) and judged by the ignore rules the attempt started under (L2-3).
+                try:
+                    scope_new = attempt_new_files(root, scope_before, scope_rules, scope_ignored)
+                except Refused as error:
+                    scope_problem = f"the repair scope guard could not read the file inventory after the call ({error})"
             # findings.md is runner-owned: an attempt's edits to its own audit file go back before any
             # post-run check reads model-written state, so the edit alone never spends the attempt
             # (spec, criterion 8). The whole batch stands checked before the first write; a refusal
@@ -12016,6 +12675,8 @@ def run_attempts(
             # A structurally broken protected document rejects the attempt even when every check
             # would pass on the restored bytes (status-fields-restore).
             problems = [*work_problems, *lifecycle_problems, *problems]
+            if scope_problem is not None:
+                problems.append(scope_problem)
             # An unchanged hard-linked plan can escape changed-document preparation. Validate the
             # logging destination independently before deciding the result, even in that case.
             try:
@@ -12046,6 +12707,52 @@ def run_attempts(
                     restore_work_input(root, path, content)
             if not problems and answer_check is not None:
                 problems = answer_check(answer)
+            scope_inventory_failed = scope_before is not None and scope_problem is not None and scope_new is None
+            if scope_inventory_failed:
+                # Without the post-call inventory no retry can safely inherit the tree: a stray
+                # would become part of the next attempt's baseline. Restore and stop this run.
+                try:
+                    restored = restore_after_inventory_failure(root, baseline, allowed, ignored_before)
+                except RestorationRefused as safety_error:
+                    preserve_attempt_failure(safety_error, Refused(scope_problem))
+                    raise
+                problems.append(restored)
+            if problems:
+                # A failed verification never reaches checkpoint's held-path rollback.
+                # Refuse journal edits here too, before a retry can inherit them.
+                journal = [
+                    path.as_posix()
+                    for path in changed_paths(root)
+                    if path.as_posix().casefold().startswith("docs/journal/")
+                ]
+                if journal:
+                    reason = "the attempt changed paths a stage-2 run does not commit: " + ", ".join(
+                        f"`{path}`" for path in journal
+                    )
+                    try:
+                        restored = restore_baseline(root, baseline, allowed, ignored_before)
+                    except RestorationRefused as safety_error:
+                        preserve_attempt_failure(safety_error, Refused(reason))
+                        raise
+                    raise CheckpointRolledBack(f"{reason}; {restored}")
+            if problems and repair_scope is not None and scope_new is not None:
+                # A failed attempt's new files outside the scope never survive it, whatever failed -
+                # a check, a rejected answer or the last route: the next route's checkpoint would
+                # commit them through `git add -A` without naming them (L2-5, L3-1, L3-4), and the
+                # next run would stop at preflight on them.
+                try:
+                    outside = {path for path in scope_new if not within_scope(path, repair_scope)}
+                    removed = remove_stray_files(root, outside)
+                except (Refused, OSError) as error:
+                    raise RestorationRefused(
+                        f"the repair scope guard could not remove the attempt's new files ({error}); retry stopped"
+                    ) from error
+                else:
+                    if removed:
+                        problems.append(
+                            "the repair scope guard removed the attempt's new files outside its scope: "
+                            + ", ".join(f"`{name}`" for name in removed)
+                        )
             if problems:
                 previous_failures = failed_test_ids(problems)
                 # The restore notes stand first, then the format line: the next model learns that its
@@ -12132,6 +12839,8 @@ def run_attempts(
                     f"{ctx.findings.relative_to(root)}"
                 )
                 terminal_failure.__cause__ = cannot_start
+            elif scope_inventory_failed:
+                terminal_failure = CallFailed(f"{scope_problem}; {restored}")
             logged = True
             persist_time_entry(
                 root,
@@ -12151,7 +12860,13 @@ def run_attempts(
                 baseline_time,
                 inputs_before,
                 accepted=not problems,
-                retry=bool(problems) and attempt < len(routes) and cannot_start is None and not exposed,
+                retry=(
+                    bool(problems)
+                    and attempt < len(routes)
+                    and cannot_start is None
+                    and not exposed
+                    and not scope_inventory_failed
+                ),
                 original=terminal_failure,
             )
             if terminal_failure is not None:
@@ -12176,7 +12891,21 @@ def run_attempts(
                 if scope_record:
                     message += "\n\n" + SCOPE_COMMIT_HEADING + "\n" + "\n".join(scope_record)
                 try:
-                    checkpoint(root, ctx.change, baseline, key, ignored_before, message=message, keep=allowed)
+                    checkpoint(
+                        root,
+                        ctx.change,
+                        baseline,
+                        key,
+                        ignored_before,
+                        message=message,
+                        keep=allowed,
+                        repair_scope=repair_scope,
+                        scope_baseline=scope_before,
+                        scope_new=scope_new,
+                        scope_rules=scope_rules,
+                        scope_ignored=scope_ignored,
+                        attempt_label=f"{verb}-attempt-{attempt}",
+                    )
                 except CheckpointRolledBack as error:
                     # `before_commit` may have written statuses (a repair's `fixed — <test>`) that the
                     # refused commit's restore just undid the work for; findings.md is kept by that
@@ -12721,6 +13450,13 @@ def draft(root: Path, change: str) -> None:
         else:
             files = unmeasured
         keep, new_adrs = draft_keep(root, ctx, baseline)
+        blocked = [path for path in uncommittable(root, change, keep) if path.casefold().startswith("docs/journal/")]
+        if blocked:
+            reason = "the attempt changed paths a stage-2 run does not commit: " + ", ".join(
+                f"`{path}`" for path in blocked
+            )
+            restored = restore_baseline(root, baseline, allowed, ignored_before)
+            raise CheckpointRolledBack(f"{reason}; {restored}")
         put = put_back(root, baseline, keep)
         put = [path for path in put if Path(path) not in started_with]
         if put:
@@ -12803,6 +13539,23 @@ def draft(root: Path, change: str) -> None:
     )
 
 
+# Stated in words, not as a resolved path list (S-5): the guard is the enforcement, the prompt the
+# warning. Both repair endpoints share this block, so both variants carry the same rule.
+REPAIR_SCOPE_RULE = (
+    "## Repair scope\n\n"
+    "Your new files stay inside this change's own folder (`plans/changes/{change}/`), inside `tests/`, "
+    "and at the paths the taken rows' Where cells name - a named file grants that file, a directory "
+    "grants the files below it only when the cell writes it with a trailing `/`, and a trailing "
+    "`:line` selector is dropped. Create no new file outside this scope: at the checkpoint the runner "
+    "compares every new file against that scope and refuses the attempt, saves it under a local ref, "
+    "restores the baseline and stops the run. Editing an existing tracked file outside the scope is "
+    "not restricted by this rule; only new files are. Never write handover or journal files - "
+    "`docs/journal/` is the orchestrator's record - nor any other held path, and do not enlarge the "
+    "scope by editing the plan or your own findings rows. An untracked file git ignores (a test or "
+    "tool cache) is not a new file; an ignored file explicitly added to the index is."
+)
+
+
 def repair_prompt(
     ctx: Context,
     baseline: str,
@@ -12818,6 +13571,7 @@ def repair_prompt(
     plan = prompt_input(ctx.plan, inputs)
     extra = [
         REPAIR_FORMAT if endpoint == CODEX else REPAIR_FORMAT_FILE_TOOLS,
+        REPAIR_SCOPE_RULE.format(change=ctx.change),
         # A command-capable Codex runs the must-runs itself; the file-tools route delegates the same
         # checks to the runner. The repair owes its findings' proofs and the written ledger entries;
         # missing unwritten tests are named without being owed, and no missing id reaches its pytest
@@ -12905,7 +13659,13 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
     handed = set(hand_ids)
     eligible = [(place, row) for place, row in taken if row[0] not in handed]
     ids = [row[0] for _, row in eligible]  # the commit subject names only the repaired rows
+    # Before anything can change the record: the instruction written before this repair is stale from here.
+    drop_next_step(root, change)
     baseline = _git_output(root, "rev-parse", "HEAD").strip()
+    # The scope is frozen from the rows as they stand, before any model runs: the plan is never a
+    # source and an attempt's own plan, findings or row writes cannot enlarge it (spec, criteria 7
+    # and 8; bead coding-harness-t83). Held paths keep their precedence at the checkpoint.
+    scope = repair_scope([row[4] for _, row in taken], change, root)
     ignored_before = ignored_snapshot(root)
 
     # A row already listed with the same held paths in an earlier block of this findings.md is
@@ -13091,7 +13851,12 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
         retain_answer=True,
         verify_mode="targeted",
         protect_lifecycle=True,
+        repair_scope=scope,
     )
+    # The repair is committed and its rows are marked: a loop repair returns to `review-loop`,
+    # while a repair of phase-6 rows names `review`, the documented re-check (decisions S-22).
+    next_verb = "review" if any(place == "phase-6" for place, _ in eligible) else "review-loop"
+    publish_next_step(root, change, next_verb, "repair")
 
 
 def prepare_loop(root: Path, change: str) -> None:
@@ -13122,24 +13887,30 @@ def rate_limited(outcome: object) -> bool:
 
 @capture_terms_warnings()
 def review_loop(root: Path, change: str, availability_reported: str | None = None) -> None:
-    """One round of phase 4b, until a round is clean (ADR 0021).
+    """One round of phase 4b, until clean or a consumed ladder names the next step (ADR 0021).
 
     A fresh run discovers its free members through a forced live refresh and
     pins the stage snapshot; every later call takes the run's next unconsumed
     stage. The stops come before any stage: undecided or evidence-incomplete
     rows first, then a clean previous round, then the repair brake (two
     consecutive rounds whose accepted findings all begin `fix-r`), then spent
-    stages - each naming the round or the maintainer, and none reset by a
-    release or an edited configuration (ADR 0021, decision 9). One call
-    completes one round; a swarm's members run concurrently and merge into one
-    heading and one id series; an attempt whose every member failed completes
-    no round and consumes no stage.
+    stages - none reset by a release or an edited configuration (ADR 0021,
+    decision 9). A spent ladder with a completed round since the last restart
+    starts nothing: it prints `next: repair <change>` while a taken row of that
+    run awaits its repair and `next: review <change>` otherwise, publishes the
+    same instruction to `next.json`, and exits 0; a spent run without a
+    completed round refuses. One call completes one round; a swarm's members
+    run concurrently and merge into one heading and one id series; an attempt
+    whose every member failed completes no round and consumes no stage.
     """
+    # The previous instruction is stale from the moment this call starts, whatever it reports.
+    drop_next_step(root, change)
     record = read_record(change, root)
+    # A taken row without its `Broke a test` mark waits for a repair, not for a decision: it holds the
+    # loop as before, except on a consumed ladder, which names `repair` (next-step rule).
+    awaiting_repair: str | None = None
     if record is not None:
-        refusal = undecided_refusal(record_rows(record), "decide them first")
-        if refusal:
-            raise Refused(refusal)
+        awaiting_repair = taken_awaiting_refusal(record_rows(record), "decide them first")
     findings_text = ""
     findings_path = folder_of(root, change) / "findings.md"
     if findings_path.exists():
@@ -13161,12 +13932,11 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
     # After a maintainer's restart the stops read only the rounds that followed it (restart amendment).
     floor = restart_floor(findings_text)
     history = {number: rows for number, rows in history_rounds(record, findings_text).items() if number > floor}
+    for rows in history.values():
+        awaiting_repair = taken_awaiting_refusal(rows, "decide them first") or awaiting_repair
     # A round that found nothing has a heading but no row: it is counted by its heading.
     last = max(max(history, default=0), rounds_run(record, findings_text))
     if last > floor:
-        refusal = undecided_refusal(history.get(last, []), "decide them first")
-        if refusal:
-            raise Refused(refusal)
         if clean_round(history.get(last, []), last) and not round_was_cut(record, last, findings_text):
             raise CleanStop(f"round {last} was clean: every row was decided and none accepted; the loop stops.")
         if (
@@ -13213,6 +13983,36 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
                 state["free"]["skipped"] = "free stage skipped: no implementation source diff"
                 print(f"review-loop: {state['free']['skipped']}")
                 stage = next_stage(state)
+        try:
+            declared_entry: dict | None = endpoint_entry(root)
+        except Refused:
+            declared_entry = None
+        consumed_keys = set(state["consumed"])
+        spent = last > floor and not any(
+            stage_is_eligible(root, declared_entry, state, item)
+            for item in stages_of(state)
+            if item["key"] not in consumed_keys
+        )
+        if spent:
+            # A consumed ladder names the next step and starts nothing (next-step rule): `repair` while a
+            # taken row of this run awaits its repair, `review` once every one is repaired.
+            _name_next_step(root, change, state, declared_entry, history)
+            return
+        if awaiting_repair:
+            raise Refused(awaiting_repair)
+        passed_notes: list[str] = []
+        if declared_entry is not None and stage is not None:
+            for candidate in stages_of(state):
+                if candidate["key"] in consumed_keys:
+                    continue
+                if stage_is_eligible(root, declared_entry, state, candidate):
+                    stage = candidate
+                    break
+                for model in candidate["members"]:
+                    problem = model_admission_problem(root, declared_entry, model)
+                    if problem is not None:
+                        print(f"review-loop: passed over {model}: {problem}", file=sys.stderr)
+                        passed_notes.append(f"Notice: passed over {model}: {problem}.")
         if stage is None:
             message = (
                 "every stage of this run is consumed and the last round was not clean; the loop stops and "
@@ -13253,7 +14053,18 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
                 "green before the next round starts."
             )
         try:
-            _review_round(root, change, record, findings_text, state, stage, free_input, free_cut, receipt_taken)
+            _review_round(
+                root,
+                change,
+                record,
+                findings_text,
+                state,
+                stage,
+                free_input,
+                free_cut,
+                receipt_taken,
+                passed_notes=passed_notes,
+            )
             return
         except FreeStageUnavailable as dropped:
             # Every free member was rate-limited or unavailable at review size: the run drops the free
@@ -13269,6 +14080,34 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
                 ) from None
 
 
+def _name_next_step(
+    root: Path, change: str, state: dict, entry: dict | None, history: dict[int, list[list[str]]]
+) -> None:
+    """Report a consumed ladder's next step: diagnostics on standard error, the instruction on standard output.
+
+    `repair` when any round since the last restart holds a taken row no repair has marked `fixed`,
+    otherwise `review`. The instruction is published to `next.json` first; when that fails, nothing is
+    printed on standard output and the call fails with exit 1. No model starts and no history changes.
+    """
+    if entry is not None:
+        declared = [str(model) for model in entry.get("modelle") or []]
+        paid = state["paid"]
+        if declared and not (paid.get("ladder") or paid.get("flash") or paid.get("rungs")):
+            # The declaration names paid models while the snapshot holds no paid stage: the reasons come
+            # from the declaration as it stands now, never from the snapshot's time.
+            problems = "; ".join(
+                reason for model in dict.fromkeys(declared) if (reason := paid_problem(root, entry, model)) is not None
+            )
+            if problems:
+                print(f"review-loop: no paid model of the declaration is admissible: {problems}", file=sys.stderr)
+    for model, reason in passed_over_models(root, entry, state):
+        print(f"review-loop: passed over {model}: {reason}", file=sys.stderr)
+    unrepaired = any(row[7].lower().startswith("taken") for number in sorted(history) for row in history[number])
+    verb = "repair" if unrepaired else "review"
+    publish_next_step(root, change, verb, "review-loop")
+    print(f"next: {verb} {change}")
+
+
 @capture_address_notices()
 def _review_round(
     root: Path,
@@ -13280,6 +14119,8 @@ def _review_round(
     free_input: str | None,
     free_cut: str | None,
     receipt_taken: bool,
+    *,
+    passed_notes: list[str] | None = None,
 ) -> None:
     """One round of `review_loop` on its chosen stage: prompts, calls, the written round."""
     round_number = highest_assigned_round(record, findings_text, root=root, change=change) + 1
@@ -13306,16 +14147,42 @@ def _review_round(
     for member in members:
         endpoints[member] = (OPENCODE, member, "max")
         prompts[member] = prompt_for(member)
-    ctx = preflight(root, change, endpoints[members[0]], admission_problem=_free_admission(free, state))
+    pre_refused: dict[str, AdmissionRefused] = {}
+    if stage["kind"] == "paid-swarm":
+        try:
+            swarm_entry: dict | None = endpoint_entry(root)
+        except Refused:
+            swarm_entry = None
+        if swarm_entry is not None:
+            for member in members:
+                problem = model_admission_problem(root, swarm_entry, member)
+                if problem is not None:
+                    pre_refused[member] = AdmissionRefused(problem)
+                    print(f"review-loop: passed over {member}: {problem}", file=sys.stderr)
+    dispatched = [member for member in members if member not in pre_refused]
+    if dispatched:
+        preflight_ep = endpoints[dispatched[0]]
+    else:
+        spent_rungs = {k[len("rung:") :] for k in state["consumed"] if k.startswith("rung:")}
+        admissible_rung = next(
+            (
+                m
+                for m in state["paid"]["rungs"]
+                if m not in spent_rungs and model_admission_problem(root, swarm_entry or {}, m) is None
+            ),
+            members[0],
+        )
+        preflight_ep = (OPENCODE, admissible_rung, "max")
+    ctx = preflight(root, change, preflight_ep, admission_problem=_free_admission(free, state))
     ctx.models_store = state["free"].get("models_store")
     # Every member is checked in the parent before any starts; one BLOCK aborts
     # the round without a fallback (criterion 3).
     checked = {
         member: checked_prompt(ctx, endpoints[member], prompts[member], _free_admission(free, state))
-        for member in members
+        for member in dispatched
     }
     audited = 0
-    notes: list[str] = []
+    notes: list[str] = list(passed_notes or [])
     malformed_blocks: list[str] = []
     try:
         key = reviewer_key()
@@ -13358,20 +14225,24 @@ def _review_round(
         # call and without touching the run's history (spec criterion 5).
         if not free:
             entry = endpoint_entry(root)
-            for member in members:
+            for member in dispatched:
                 problem = terms_problem(entry, member)
                 if problem:
                     raise Refused(problem)
         # Audit only after the final admission check allows the initial dispatch.
         if not ctx.findings.exists():
-            ctx.findings.write_text(findings_header(ctx, producer_for(endpoints[members[0]])), encoding="utf-8")
-        for member in members:
+            ctx.findings.write_text(findings_header(ctx, producer_for(preflight_ep)), encoding="utf-8")
+        for member in dispatched:
             append(ctx.findings, call_line("review-loop", endpoints[member], checked[member]))
             audited += 1
         # One deadline for the round: a replacement must live inside it, or a round could take a member
         # limit per call (R-8 of the review-swarm review).
         deadline = monotonic_now() + REVIEWER_MINUTES * 60
-        answers = run_swarm(ctx, members, prompts, key, free=free, deadline=deadline)
+        answers: dict[str, str | BaseException] = dict(pre_refused)
+        if dispatched:
+            answers.update(
+                run_swarm(ctx, dispatched, {m: prompts[m] for m in dispatched}, key, free=free, deadline=deadline)
+            )
         replaced: list[str] = []
 
         def ask_malformed_again(member: str) -> None:
