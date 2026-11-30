@@ -175,6 +175,74 @@ def test_an_archived_plan_without_a_ledger_is_exempt_only_by_an_earlier_plain_da
             assert "1 archived plan dated before 2026-10-29 exempt" in done.stdout, date_line
 
 
+def test_quoted_date_beside_plain_date_does_not_count(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _tree(tmp_path)
+    _put(root, "plans/changes/archive/old/plan.md", _plan_text("", 'date: 2026-10-01\ndate: "2026-10-02"'))
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(gate, "_DATE", re.compile(r'date: "?([0-9]{4}-[0-9]{2}-[0-9]{2})"?'))
+    output: list[str] = []
+    assert gate.run(root, output.append) == 0, output
+    assert "1 archived plan dated before 2026-10-29 exempt" in output[0]
+
+
+def test_unusable_record_suppresses_live_plan_findings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _tree(tmp_path)
+    _put(root, "plans/changes/live/plan.md", _plan_text(""))
+    (root / "decisions/adoption.yaml").unlink()
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original = gate.measure
+
+        def measure_with_premature_findings(path: Path):
+            try:
+                return original(path)
+            except gate.CannotMeasure:
+                findings: list[tuple[str, int, str]] = []
+                gate._measure_plan(
+                    path,
+                    path / "plans/changes/live",
+                    False,
+                    gate.date.fromisoformat(RECORDED_DAY),
+                    findings,
+                    gate.Tally(),
+                    {},
+                )
+                for plan, _, finding in findings:
+                    print(f"{plan}: {finding}")
+                raise
+
+        monkeypatch.setattr(gate, "measure", measure_with_premature_findings)
+    assert gate.run(root) == 3
+    captured = capsys.readouterr()
+    assert len(captured.out.splitlines()) == 1, captured.out
+    assert "not measured" in captured.out and "decisions/adoption.yaml" in captured.out
+    assert "criterion-ledger: YYYY-MM-DD" in captured.out
+    assert "plans/changes/live/plan.md" not in captured.out
+    assert captured.err == ""
+
+
+def test_missing_changes_directory_precedes_missing_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original = gate.measure
+
+        def measure_record_first(path: Path):
+            try:
+                gate.adoption.adopted_on(path, gate.GATE)
+            except gate.adoption.NotRecorded as error:
+                raise gate.CannotMeasure(str(error)) from None
+            return original(path)
+
+        monkeypatch.setattr(gate, "measure", measure_record_first)
+    output: list[str] = []
+    assert gate.run(root, output.append) == 3
+    assert len(output) == 1
+    assert "has no plans/changes/ directory" in output[0], output
+    assert "decisions/adoption.yaml" not in output[0]
+
+
 # --- the adoption record is the boundary (criteria 1, 6, 7 of ledger-adoption-date)
 
 

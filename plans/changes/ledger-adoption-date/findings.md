@@ -401,9 +401,9 @@ Stage-2 call, 2026-11-30: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MINOR | SPEC | base | `tests/test_check_criterion_ledger.py::test_an_archived_plan_without_a_ledger_is_exempt_only_by_an_earlier_plain_date` | No test covers an archived ledgerless plan with both `date: 2026-10-01` and `date: "2026-10-02"` in its header. The plan must be exempt, but a regression that counts the quoted line would pass the existing cases. [Criterion 2] | Codex | taken — guard test — the fix is a stricter test in tests/test_check_criterion_ledger.py: an archived ledgerless plan with both a plain and a quoted date line stays exempt | — |
-| F-2 | MINOR | SPEC | base | `tests/test_check_criterion_ledger.py::test_unusable_adoption_record_is_not_measured` | The unreadable-record cases contain only an old archived plan that would be exempt. They do not test a tree with a live plan missing its ledger, so an implementation that measures plans and prints their findings alongside the exit-3 remedy could pass. [Criterion 6] | Codex | taken — guard test — the fix is a stricter test: an unusable adoption record with a live plan missing its ledger prints only the exit-3 remedy, no plan findings | — |
-| F-3 | MINOR | SPEC | base | `tests/test_check_criterion_ledger.py::test_unusable_adoption_record_is_not_measured` | The `no-plans` fixture calls `_tree`, which creates `plans/changes/`, and asserts only exit 3 and “not measured”. It therefore does not check that a missing `plans/changes/` takes precedence over a missing adoption record and retains its own diagnostic. [Criterion 6] | Codex | taken — guard test — the fix is a stricter test: a missing plans/changes/ takes precedence over a missing adoption record and keeps its own diagnostic | — |
+| F-1 | MINOR | SPEC | base | `tests/test_check_criterion_ledger.py::test_an_archived_plan_without_a_ledger_is_exempt_only_by_an_earlier_plain_date` | No test covers an archived ledgerless plan with both `date: 2026-10-01` and `date: "2026-10-02"` in its header. The plan must be exempt, but a regression that counts the quoted line would pass the existing cases. [Criterion 2] | Codex | fixed — guard test — tests/test_check_criterion_ledger.py::test_quoted_date_beside_plain_date_does_not_count | — |
+| F-2 | MINOR | SPEC | base | `tests/test_check_criterion_ledger.py::test_unusable_adoption_record_is_not_measured` | The unreadable-record cases contain only an old archived plan that would be exempt. They do not test a tree with a live plan missing its ledger, so an implementation that measures plans and prints their findings alongside the exit-3 remedy could pass. [Criterion 6] | Codex | fixed — guard test — tests/test_check_criterion_ledger.py::test_unusable_record_suppresses_live_plan_findings | — |
+| F-3 | MINOR | SPEC | base | `tests/test_check_criterion_ledger.py::test_unusable_adoption_record_is_not_measured` | The `no-plans` fixture calls `_tree`, which creates `plans/changes/`, and asserts only exit 3 and “not measured”. It therefore does not check that a missing `plans/changes/` takes precedence over a missing adoption record and retains its own diagnostic. [Criterion 6] | Codex | fixed — guard test — tests/test_check_criterion_ledger.py::test_missing_changes_directory_precedes_missing_record | — |
 
 Reviewed commit: 6400c47c3f1d3c7f1bfd6a10d3b55e04ef93dc6e
 
@@ -437,3 +437,7 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-11-30: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1328 files, 6282 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1328 files, 6284 commits, 12 rules.
+
+Runner restoration, 2026-11-30: repair · attempt 1 · route codex — lifecycle fields: plans/changes/ledger-adoption-date/plan.md, plans/changes/ledger-adoption-date/spec.md — unchanged
