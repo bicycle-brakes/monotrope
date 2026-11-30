@@ -1,15 +1,21 @@
 """The gate `criterion-ledger`: every test a plan names for a criterion still exists.
 
-Criteria 1-23 of plans/changes/criterion-test-ledger/spec.md. Every tree
-a test runs over is built in `tmp_path`; the only files of this repository
-read are the ones that travel with the kit (`decisions/gates.yaml`, the kit
-manifest through `probe`, two phase prompts, `docs/WORKFLOW.md`). Each test
-stands next to the fault that turns it red.
+Criteria 1-23 of plans/changes/criterion-test-ledger/spec.md, and criteria
+1-9 of plans/changes/ledger-adoption-date/spec.md: the archive-exemption
+boundary is the adoption day the measured tree records for the gate in
+`decisions/adoption.yaml` (ADR 0014). Every tree a test runs over is built
+in `tmp_path` and carries a valid record unless its test plants an unusable
+one; the only files of this repository read are the ones that travel with
+the kit (`decisions/gates.yaml`, the kit manifest through `probe`, two phase
+prompts, `docs/WORKFLOW.md`). Each test stands next to the fault that turns
+it red.
 """
 
 from __future__ import annotations
 
+import inspect
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -28,9 +34,20 @@ import probe  # noqa: E402
 # --- helpers: every test builds its own tree -------------------------------
 
 
-def _tree(tmp_path: Path) -> Path:
+# The adoption day the tests record for a tree: the gate's exemption boundary
+# (spec criteria 1 and 7 of ledger-adoption-date). A test that needs another
+# day passes it to `_tree` or plants its own record over the default.
+RECORDED_DAY = "2026-10-29"
+
+
+def _record(root: Path, day: str = RECORDED_DAY) -> None:
+    _put(root, "decisions/adoption.yaml", f"schema_version: 1\nadopted:\n  criterion-ledger: {day}\n")
+
+
+def _tree(tmp_path: Path, day: str = RECORDED_DAY) -> Path:
     root = tmp_path / "repo"
     (root / "plans" / "changes").mkdir(parents=True, exist_ok=True)
+    _record(root, day)
     return root
 
 
@@ -136,8 +153,9 @@ def test_an_archived_ledger_is_held_whatever_its_date(tmp_path: Path) -> None:
 
 def test_an_archived_plan_without_a_ledger_is_exempt_only_by_an_earlier_plain_date(tmp_path: Path) -> None:
     cases = [
-        ("date: 2026-10-10", 0),
-        ("date: 2026-10-11", 1),
+        ("date: 2026-10-01", 0),
+        ("date: 2026-10-28", 0),
+        ("date: 2026-10-29", 1),
         ('date: "2026-10-01"', 1),
         ("date: 2026-10-01 # old", 1),
         ("created: 2026-10-01", 1),
@@ -154,7 +172,159 @@ def test_an_archived_plan_without_a_ledger_is_exempt_only_by_an_earlier_plain_da
         done = _run(root)
         assert done.returncode == expected, (date_line, done.stdout, done.returncode)
         if expected == 0:
-            assert "1 archived plan dated before 2026-10-11 exempt" in done.stdout, date_line
+            assert "1 archived plan dated before 2026-10-29 exempt" in done.stdout, date_line
+
+
+def test_quoted_date_beside_plain_date_does_not_count(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = _tree(tmp_path)
+    _put(root, "plans/changes/archive/old/plan.md", _plan_text("", 'date: 2026-10-01\ndate: "2026-10-02"'))
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(gate, "_DATE", re.compile(r'date: "?([0-9]{4}-[0-9]{2}-[0-9]{2})"?'))
+    output: list[str] = []
+    assert gate.run(root, output.append) == 0, output
+    assert "1 archived plan dated before 2026-10-29 exempt" in output[0]
+
+
+def test_unusable_record_suppresses_live_plan_findings(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _tree(tmp_path)
+    _put(root, "plans/changes/live/plan.md", _plan_text(""))
+    (root / "decisions/adoption.yaml").unlink()
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original = gate.measure
+
+        def measure_with_premature_findings(path: Path):
+            try:
+                return original(path)
+            except gate.CannotMeasure:
+                findings: list[tuple[str, int, str]] = []
+                gate._measure_plan(
+                    path,
+                    path / "plans/changes/live",
+                    False,
+                    gate.date.fromisoformat(RECORDED_DAY),
+                    findings,
+                    gate.Tally(),
+                    {},
+                )
+                for plan, _, finding in findings:
+                    print(f"{plan}: {finding}")
+                raise
+
+        monkeypatch.setattr(gate, "measure", measure_with_premature_findings)
+    assert gate.run(root) == 3
+    captured = capsys.readouterr()
+    assert len(captured.out.splitlines()) == 1, captured.out
+    assert "not measured" in captured.out and "decisions/adoption.yaml" in captured.out
+    assert "criterion-ledger: YYYY-MM-DD" in captured.out
+    assert "plans/changes/live/plan.md" not in captured.out
+    assert captured.err == ""
+
+
+def test_missing_changes_directory_precedes_missing_record(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = tmp_path / "repo"
+    root.mkdir()
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original = gate.measure
+
+        def measure_record_first(path: Path):
+            try:
+                gate.adoption.adopted_on(path, gate.GATE)
+            except gate.adoption.NotRecorded as error:
+                raise gate.CannotMeasure(str(error)) from None
+            return original(path)
+
+        monkeypatch.setattr(gate, "measure", measure_record_first)
+    output: list[str] = []
+    assert gate.run(root, output.append) == 3
+    assert len(output) == 1
+    assert "has no plans/changes/ directory" in output[0], output
+    assert "decisions/adoption.yaml" not in output[0]
+
+
+# --- the adoption record is the boundary (criteria 1, 6, 7 of ledger-adoption-date)
+
+
+def test_recorded_adoption_date_controls_exemption(tmp_path: Path) -> None:
+    """Spec criterion 1 of ledger-adoption-date: the boundary is the day the
+    tree records for the gate, never a constant, and the recorded day itself
+    is held. Fault: the old constant 2026-10-11 stays the boundary — the
+    2026-10-28 plan turns into a finding and the boundary does not move when
+    the record changes."""
+    for record_day, plan_day, expected in (
+        ("2026-10-29", "2026-10-28", 0),
+        ("2026-10-29", "2026-10-29", 1),
+        ("2026-10-29", "2026-11-20", 1),
+        ("2026-11-15", "2026-10-29", 0),
+        ("2026-11-15", "2026-11-14", 0),
+        ("2026-11-15", "2026-11-15", 1),
+    ):
+        root = _tree(tmp_path / f"record-{record_day}", record_day)
+        _put(
+            root,
+            "plans/changes/archive/old/plan.md",
+            f"---\ntitle: plan\ndate: {plan_day}\n---\n\n# Plan\n",
+        )
+        done = _run(root)
+        assert done.returncode == expected, (record_day, plan_day, done.stdout, done.returncode)
+        if expected == 0:
+            assert f"1 archived plan dated before {record_day} exempt" in done.stdout, (record_day, plan_day)
+
+
+def test_unusable_adoption_record_is_not_measured(tmp_path: Path) -> None:
+    """Spec criterion 6 of ledger-adoption-date: a record the reader refuses
+    stops the run before any plan is measured — exit 3, only the not-measured
+    line with the record's remedy, no plan findings. Fault: an unusable record
+    is accepted, or the remedy or exit differs, or the findings are listed
+    anyway."""
+    plan = "---\ntitle: plan\ndate: 2026-10-01\n---\n\n# Plan\n"
+    cases = {
+        "missing": None,
+        "unreadable": b"\xff\xfe bad bytes",
+        "malformed": b"adopted: [\n",
+        "absent": b"schema_version: 1\nadopted:\n  interview-minimums: 2026-10-08\n",
+        "quoted": b'schema_version: 1\nadopted:\n  criterion-ledger: "2026-10-29"\n',
+        "impossible": b"schema_version: 1\nadopted:\n  criterion-ledger: 2026-02-30\n",
+    }
+    for case, raw in cases.items():
+        root = _tree(tmp_path / case)
+        _put(root, "plans/changes/archive/old/plan.md", plan)
+        record = root / "decisions" / "adoption.yaml"
+        if raw is None:
+            record.unlink()
+        else:
+            record.write_bytes(raw)
+        done = _run(root)
+        assert done.returncode == 3, (case, done.stdout, done.returncode)
+        assert "not measured" in done.stdout, (case, done.stdout)
+        assert "decisions/adoption.yaml" in done.stdout, (case, done.stdout)
+        assert "criterion-ledger: YYYY-MM-DD" in done.stdout, (case, done.stdout)
+        assert "plans/changes/" not in done.stdout, (case, "a plan finding is listed anyway")
+    # The root checks run first and keep their diagnostics; the record check
+    # runs after them and before any plan is measured.
+    done = _run(tmp_path / "no-such-root")
+    assert done.returncode == 3
+    assert "not measured" in done.stdout
+    assert "is not a readable directory" in done.stdout, done.stdout
+    assert "decisions/adoption.yaml" not in done.stdout, done.stdout
+    root = _tree(tmp_path / "no-plans")
+    (root / "decisions" / "adoption.yaml").unlink()
+    done = _run(root)
+    assert done.returncode == 3, (done.stdout, done.returncode)
+    assert "not measured" in done.stdout
+
+
+def test_summary_names_recorded_adoption_date(tmp_path: Path) -> None:
+    """Spec criterion 7 of ledger-adoption-date: the exemption summary names
+    the recorded adoption day. Fault: the summary names the old constant
+    2026-10-11 or another date than the tree's record."""
+    root = _tree(tmp_path, "2026-11-15")
+    _put(root, "plans/changes/archive/old/plan.md", "---\ntitle: plan\ndate: 2026-11-14\n---\n\n# Plan\n")
+    done = _run(root)
+    assert done.returncode == 0, done.stdout
+    assert "1 archived plan dated before 2026-11-15 exempt" in done.stdout, done.stdout
+    assert "2026-10-11" not in done.stdout, "the summary names the old constant"
 
 
 # --- criterion 5: the entry forms -------------------------------------------
@@ -402,7 +572,7 @@ def test_a_clean_run_names_its_counts(tmp_path: Path) -> None:
     assert done.returncode == 0, (done.stdout, done.stderr)
     assert "held 1 plan (1 live, 0 archived)" in done.stdout
     assert "read 3 entries (2 test, 0 not yet written, 1 not a test)" in done.stdout
-    assert "1 archived plan dated before 2026-10-11 exempt" in done.stdout
+    assert "1 archived plan dated before 2026-10-29 exempt" in done.stdout
 
 
 def test_an_empty_tree_says_it_examined_nothing(tmp_path: Path) -> None:
@@ -606,11 +776,16 @@ def test_the_workflow_names_the_gate_and_its_exemption() -> None:
     assert "check_criterion_ledger.py" in row
     assert "criterion-ledger" in row
     assert "archived" in row
-    assert "2026-10-11" in row
+    # The boundary is the recorded adoption day (spec criterion 8 of
+    # ledger-adoption-date): the row names the source and this repository's
+    # current value, never the old constant.
+    assert "decisions/adoption.yaml" in row
+    assert "2026-10-29" in row
+    assert "2026-10-11" not in row
 
 
 def test_the_workflow_row_makes_moving_the_cutoff_a_governance_act() -> None:
-    """Review-loop row L2-3: the CUTOFF comment in the gate points to
+    """Review-loop row L2-3: the cutoff comment in the gate points to
     docs/WORKFLOW.md for the rule that moving the date is a governance act, so
     the gate's row there must state it. Fault: deleting that sentence from the
     row turns this red."""
@@ -619,6 +794,23 @@ def test_the_workflow_row_makes_moving_the_cutoff_a_governance_act() -> None:
     assert len(rows) == 1, rows
     assert "moving that cut-off date is a governance act" in rows[0]
     assert "decision pull request" in rows[0]
+
+
+def test_the_gate_docstrings_name_the_recorded_adoption_date() -> None:
+    """Spec criterion 9 of ledger-adoption-date: the gate's own prose — the
+    module docstring and the `exempt_by_date` docstring of
+    scripts/check_criterion_ledger.py — names the recorded adoption date from
+    `decisions/adoption.yaml` as the archive-exemption boundary, not a fixed
+    date. Fault: a docstring names the old constant 2026-10-11 (or any fixed
+    date) as the boundary, drops the `criterion-ledger` entry of
+    `decisions/adoption.yaml` as the source of the boundary, or cites
+    `decisions.md` Q-2 as the source of the date."""
+    for prose in (inspect.getdoc(gate), inspect.getdoc(gate.exempt_by_date)):
+        assert prose is not None
+        assert "decisions/adoption.yaml" in prose, prose
+        assert "criterion-ledger" in prose, prose
+        assert not re.search(r"\d{4}-\d{2}-\d{2}", prose), f"a fixed date stands in the prose: {prose!r}"
+        assert "Q-2" not in prose, "decisions.md Q-2 is cited as the source of the date"
 
 
 def test_a_backtick_fence_with_a_backtick_in_its_info_string_hides_no_criterion(tmp_path: Path) -> None:

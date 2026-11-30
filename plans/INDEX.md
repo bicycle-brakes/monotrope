@@ -14,6 +14,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/agent-policy-list/plan.md`](changes/agent-policy-list/plan.md) | draft | none | 2026-11-25 | coding-harness-r7zc |
 | [`changes/agent-policy-list/research.md`](changes/agent-policy-list/research.md) | draft | none | 2026-11-25 | coding-harness-r7zc |
 | [`changes/agent-policy-list/spec.md`](changes/agent-policy-list/spec.md) | draft | none | 2026-11-25 | coding-harness-r7zc |
+| [`changes/agents-write-allowlist/decisions.md`](changes/agents-write-allowlist/decisions.md) | draft | none | 2026-11-29 | coding-harness-5ane.20 |
+| [`changes/agents-write-allowlist/findings.md`](changes/agents-write-allowlist/findings.md) | draft | none | 2026-11-29 | coding-harness-5ane.20 |
+| [`changes/agents-write-allowlist/plan.md`](changes/agents-write-allowlist/plan.md) | draft | none | 2026-11-29 | coding-harness-5ane.20 |
+| [`changes/agents-write-allowlist/research.md`](changes/agents-write-allowlist/research.md) | draft | none | 2026-11-29 | coding-harness-5ane.20 |
+| [`changes/agents-write-allowlist/spec.md`](changes/agents-write-allowlist/spec.md) | draft | none | 2026-11-29 | coding-harness-5ane.20 |
 | [`changes/archive/2026-09-20-2ee-triage/research.md`](changes/archive/2026-09-20-2ee-triage/research.md) | accepted | done | 2026-09-19 | coding-harness-2ee |
 | [`changes/archive/2026-09-21-reproducible-bead-export/decisions.md`](changes/archive/2026-09-21-reproducible-bead-export/decisions.md) | accepted | done | 2026-09-21 | coding-harness-1jg.1 |
 | [`changes/archive/2026-09-21-reproducible-bead-export/findings.md`](changes/archive/2026-09-21-reproducible-bead-export/findings.md) | accepted | done | 2026-09-21 | coding-harness-1jg.1 |
@@ -679,6 +684,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/availability-scrub-import/plan.md`](changes/availability-scrub-import/plan.md) | draft | none | 2026-11-25 | coding-harness-vg9.2 |
 | [`changes/availability-scrub-import/research.md`](changes/availability-scrub-import/research.md) | draft | none | 2026-11-25 | coding-harness-vg9.2 |
 | [`changes/availability-scrub-import/spec.md`](changes/availability-scrub-import/spec.md) | draft | none | 2026-11-25 | coding-harness-vg9.2 |
+| [`changes/bead-topic-in-research/decisions.md`](changes/bead-topic-in-research/decisions.md) | draft | none | 2026-11-28 | coding-harness-5vts |
+| [`changes/bead-topic-in-research/findings.md`](changes/bead-topic-in-research/findings.md) | draft | none | 2026-11-28 | coding-harness-5vts |
+| [`changes/bead-topic-in-research/plan.md`](changes/bead-topic-in-research/plan.md) | draft | none | 2026-11-28 | coding-harness-5vts |
+| [`changes/bead-topic-in-research/research.md`](changes/bead-topic-in-research/research.md) | draft | none | 2026-11-28 | coding-harness-5vts |
+| [`changes/bead-topic-in-research/spec.md`](changes/bead-topic-in-research/spec.md) | draft | none | 2026-11-28 | coding-harness-5vts |
 | [`changes/cheap-checks-admission/decisions.md`](changes/cheap-checks-admission/decisions.md) | draft | none | 2026-11-25 | coding-harness-bxxt.13 |
 | [`changes/cheap-checks-admission/findings.md`](changes/cheap-checks-admission/findings.md) | draft | none | 2026-11-25 | coding-harness-bxxt.13 |
 | [`changes/cheap-checks-admission/plan.md`](changes/cheap-checks-admission/plan.md) | draft | none | 2026-11-25 | coding-harness-bxxt.13 |
@@ -695,6 +705,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/enqueue-pr/plan.md`](changes/enqueue-pr/plan.md) | draft | none | 2026-11-25 | coding-harness-va1l |
 | [`changes/enqueue-pr/research.md`](changes/enqueue-pr/research.md) | draft | none | 2026-11-25 | coding-harness-va1l |
 | [`changes/enqueue-pr/spec.md`](changes/enqueue-pr/spec.md) | draft | none | 2026-11-27 | coding-harness-va1l |
+| [`changes/enqueue-pr-rulesets/decisions.md`](changes/enqueue-pr-rulesets/decisions.md) | draft | none | 2026-11-27 | coding-harness-3wtk |
+| [`changes/enqueue-pr-rulesets/findings.md`](changes/enqueue-pr-rulesets/findings.md) | draft | none | 2026-11-27 | coding-harness-3wtk |
+| [`changes/enqueue-pr-rulesets/plan.md`](changes/enqueue-pr-rulesets/plan.md) | draft | none | 2026-11-27 | coding-harness-3wtk |
+| [`changes/enqueue-pr-rulesets/research.md`](changes/enqueue-pr-rulesets/research.md) | draft | none | 2026-11-27 | coding-harness-3wtk |
+| [`changes/enqueue-pr-rulesets/spec.md`](changes/enqueue-pr-rulesets/spec.md) | draft | none | 2026-11-27 | coding-harness-3wtk |
 | [`changes/findings-per-model/decisions.md`](changes/findings-per-model/decisions.md) | draft | none | 2026-11-17 | coding-harness-qut1 |
 | [`changes/findings-per-model/findings.md`](changes/findings-per-model/findings.md) | draft | none | 2026-11-17 | coding-harness-qut1 |
 | [`changes/findings-per-model/plan.md`](changes/findings-per-model/plan.md) | draft | none | 2026-11-18 | coding-harness-qut1 |
@@ -722,6 +737,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/ladder-next-step/plan.md`](changes/ladder-next-step/plan.md) | draft | none | 2026-11-24 | coding-harness-hwll |
 | [`changes/ladder-next-step/research.md`](changes/ladder-next-step/research.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/spec.md`](changes/ladder-next-step/spec.md) | draft | none | 2026-11-24 | coding-harness-hwll |
+| [`changes/ledger-adoption-date/decisions.md`](changes/ledger-adoption-date/decisions.md) | draft | none | 2026-11-28 | coding-harness-64fa |
+| [`changes/ledger-adoption-date/findings.md`](changes/ledger-adoption-date/findings.md) | draft | none | 2026-11-28 | coding-harness-64fa |
+| [`changes/ledger-adoption-date/plan.md`](changes/ledger-adoption-date/plan.md) | draft | none | 2026-11-28 | coding-harness-64fa |
+| [`changes/ledger-adoption-date/research.md`](changes/ledger-adoption-date/research.md) | draft | none | 2026-11-28 | coding-harness-64fa |
+| [`changes/ledger-adoption-date/spec.md`](changes/ledger-adoption-date/spec.md) | draft | none | 2026-11-28 | coding-harness-64fa |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
