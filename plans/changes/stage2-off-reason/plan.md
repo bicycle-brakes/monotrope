@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-28
+updated: 2026-11-30
 supersedes: null
 superseded_by: null
 bead: coding-harness-73gi.6
@@ -28,18 +28,18 @@ Starts unless you say stop.
 
 ## Build sequence and files
 
-1. In `scripts/stage2.py`, remove the optional-value `nargs` and `const`, remove the consumed-change guard, and update the module and help text; keep the supported-verb check and existing route and record writers. A missing positional change must still refuse before a model call.
-2. In `scripts/run_report.py`, consume the mandatory flag value regardless of whether it matches a known change, including the `--stage2-off=REASON` form; retain positional change detection and other option handling.
-3. In `tests/test_stage2.py`, replace the obsolete guard test, give unsupported-verb cases a reason, and test both argument orders, missing values, a reason equal to a change, preserved routing and records. Update current-instruction assertions. In `tests/test_run_report.py`, replace the optional-value expectations with mandatory-value cases in both forms and orders, including a reason equal to a known change.
-4. In `docs/WORKFLOW.md`, update current fallback syntax and the bare next-step example. After the accepted attempt, the orchestrator updates held paths `prompts/01-explore.md`, `prompts/04-implement.md`, and `AGENTS.md` to require a reason; the implementation attempt must not edit those paths.
-5. The runner updates `plans/changes/stage2-off-reason/findings.md`, `plans/changes/stage2-off-reason/plan.md` (ledger and time), and `plans/INDEX.md` as needed. No files are deleted; no design or ADR is due for a bounded change.
+1. In `scripts/stage2.py`, remove `nargs` and `const` from the flag, delete the consumed-change guard, and update the module docstring, help and runtime next-step messages. Preserve the supported-verb check, existing routes, and call-record writers; let argparse raise `SystemExit(2)` as before.
+2. In `scripts/run_report.py`, distinguish job-record argument arrays from whitespace-split `ps` lines at `_stage2_row`: consume the flag value for job records, including a known change name and the `--stage2-off=REASON` form; retain the existing `ps` token rule. The latter can misidentify a reason equal to a known change as the change; multi-word reasons can also be misread because `ps` loses argument boundaries. Preserve all five cases in `test_stage2_off_without_reason_preserves_change`.
+3. In `tests/test_stage2.py`, delete the obsolete guard test; cover missing values, missing change, both argument orders, routes and call records; pass a reason in `test_stage2_off_is_only_for_work_verbs`. Update `flash_runner_doctrine_problems` to require `--stage2-off <REASON>` in the workflow and two prompts, while accepting either old or new spelling in `AGENTS.md`. Update the four additional literal checks named in the spec to require the new spelling in the same locations. In `tests/test_stage2_session.py`, pass a reason in `test_the_session_switches_belong_to_no_other_verb`. In `tests/test_run_report.py`, add job-record and `ps` tests, including a reason that is a known change and multi-word reasons.
+4. Update current syntax and the bare next-step example in `docs/WORKFLOW.md`. After the accepted attempt, the orchestrator updates the held paths `prompts/01-explore.md`, `prompts/04-implement.md`, and `README.md`; the attempt must not edit them. Propose the corresponding `AGENTS.md` wording in the pull request body; do not edit it.
+5. The orchestrator maintains `plans/changes/stage2-off-reason/findings.md` and `plans/changes/stage2-off-reason/plan.md` for review outcomes, ledger and time, and regenerates `plans/INDEX.md` if required. No design or ADR is due for a bounded change.
 
 Leave `docs/adr/0015-glm-5-3-repairs-taken-findings.md`, `docs/adr/0017-codex-repairs-taken-findings.md`, archived changes, handovers, `scripts/stage2_session.py` and fallback routing unchanged.
 
 ## Verification
 
 ```sh
-.venv/bin/python3 -m pytest -q tests/test_stage2.py tests/test_run_report.py
+.venv/bin/python3 -m pytest -q tests/test_stage2.py tests/test_stage2_session.py tests/test_run_report.py
 python3 scripts/jobs.py start -- make verify
 ```
 
@@ -47,13 +47,16 @@ Inspect the detached verification job's exit before phase 6.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_stage2_off_requires_a_value — a bare flag starts a model or exits successfully.
+- 1: not yet written tests/test_stage2.py::test_stage2_off_requires_a_value — a bare flag starts a call, succeeds, or the parser exit is caught.
 - 2: not yet written tests/test_stage2.py::test_stage2_off_required_reason_preserves_routes — a supported verb loses its reason or selects a different route.
 - 3: not yet written tests/test_stage2.py::test_stage2_off_reason_remains_in_call_record — the existing phase artefact loses or moves the reason.
-- 4: not yet written tests/test_stage2.py::test_stage2_off_reason_without_change_refuses — a call starts without a positional change.
+- 4: not yet written tests/test_stage2.py::test_stage2_off_reason_without_change_refuses — a call starts without a positional change or the old guard remains.
 - 5: tests/test_stage2.py::test_stage2_off_is_only_for_work_verbs — an unsupported verb with a reason starts a call or exits other than 2.
-- 6: not yet written tests/test_run_report.py::test_stage2_off_required_reason_preserves_change — a reason matching a known change is reported as the positional change.
-- 7: not yet written tests/test_stage2.py::test_stage2_off_current_instructions_require_reason — a current invocation presents the reason as optional.
+- 5: tests/test_stage2_session.py::test_the_session_switches_belong_to_no_other_verb — the session verb accepts the flag with a reason.
+- 6: not yet written tests/test_run_report.py::test_stage2_off_job_record_uses_original_arguments — a known change used as reason is reported instead of the positional change.
+- 7: tests/test_run_report.py::test_stage2_off_without_reason_preserves_change — one of the existing five `ps` cases changes result.
+- 7: not yet written tests/test_run_report.py::test_stage2_off_ps_known_change_token_rule — a known change following the flag is consumed as the reason.
+- 8: not yet written tests/test_stage2.py::test_stage2_off_current_instructions_require_reason — a current invocation presents the reason as optional.
 
 ## Explore fallback
 
@@ -62,3 +65,4 @@ On 2026-11-28 explore used the Stage-1 route, `claude-haiku-5-5`, because GLM th
 ## Time used
 
 2026-11-28 14:14:51–14:16:59 UTC, 128 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-11-30 18:11:28–18:13:30 UTC, 121 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
