@@ -274,7 +274,7 @@ REGEL_VENTILE: dict[str, tuple[str, str, str]] = {
         "tests/test_hook_behaviour.py::test_no_guard_is_registered_with_a_silencer",
         "2026-12-31",
     ),
-    # "hooks-registered-tests" (RB-H4) closed on 2026-11-29: the enforcer
+    # "hooks-registered-tests" (RB-H4) closed on 2026-11-30: the enforcer
     # tests/test_hooks_registered.py::test_every_hook_script_here_is_registered runs the whole
     # hooks-and-registrations check on the real repository; rule set 8.0.0 records the raise to level 4.
     "fehler-katalog-transfer": (

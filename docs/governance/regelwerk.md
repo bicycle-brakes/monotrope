@@ -194,7 +194,7 @@ Vier Teile, einzeln referenzierbar:
 
 Append-only. Jeder Eintrag trägt die vier Pflichtzeilen aus §4.
 
-### 8.0.0 — 2026-11-29
+### 8.0.0 — 2026-11-30
 
 **RB-H4** moves from level 2 to 4. A new test reads every hook registration of
 the four hosts (Claude Code project and user settings, Antigravity, Codex) and
@@ -206,7 +206,7 @@ from now on, not a second look.
 
 - **Geändert:** RB-H4 — level 2 → 4; enforcer `Ramp:hooks-registered-tests` replaced by `tests/test_hooks_registered.py::test_every_hook_script_here_is_registered`; the valve `hooks-registered-tests` is closed, not silently removed. No id changed, none removed
 - **Tests:** `tests/test_hooks_registered.py` added, with planted-fault tests on fixture trees for each registration form
-- **Agents/Hooks/Templates:** no hook changed; no template or skeleton holds hooks, and the test fails if `templates/` gains one
+- **Agents/Hooks/Templates:** no hook changed; no template or skeleton holds hooks, and the test fails if `templates/` or `skeleton/` gains one
 - **lakeswitch-ai:** LakeSwitch adds the same check for its own hook locations; the test stays `bestand` and does not travel with the kit
 
 ### 7.0.0 — 2026-11-18
