@@ -566,7 +566,7 @@ Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | diff | scripts/stage2.py:13628 | A stale `plans/changes/archive/2026-01-01-old/research.md` is treated as writable by implement because the exclusion matches only one directory below `plans/changes/`. Implement can therefore start a model call even though research files of every change are outside its entry scope. A model-backed repair has the same gap when its frozen scope grants the archived directory. [AC 2] | Codex | fixed — orchestrator hand edit 4b220674: the exclusion matches decisions.md and research.md at any depth under plans/changes/ (archived changes included); test_other_changes_statements_are_outside_scope covers the archive | no |
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:13628 | A stale `plans/changes/archive/2026-01-01-old/research.md` is treated as writable by implement because the exclusion matches only one directory below `plans/changes/`. Implement can therefore start a model call even though research files of every change are outside its entry scope. A model-backed repair has the same gap when its frozen scope grants the archived directory. [AC 2] | Codex | fixed — orchestrator hand edit 4b220674: the exclusion matches decisions.md and research.md at any depth under plans/changes/ (archived changes included); test_other_changes_statements_are_outside_scope covers the archive | no |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
