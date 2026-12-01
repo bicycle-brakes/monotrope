@@ -866,12 +866,28 @@ def test_batch_preserves_check_and_stamp_output(
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize(
+    ("stated", "expected"),
+    [
+        ("2026-09-19", date(2026, 9, 19)),
+        ("2026-09-20", date(2026, 9, 20)),
+        ("2026-09-18", date(2026, 9, 20)),
+        ("2026-09-21", date(2026, 9, 20)),
+        ("not a day", date(2026, 9, 20)),
+        (None, date(2026, 9, 20)),
+    ],
+)
+def test_a_stated_stamp_day_bridges_one_midnight_only(stated: str | None, expected: date) -> None:
+    """Planted fault: the runner's stamp day excuses a stamp older than the day before."""
+    assert cfc.stated_today(date(2026, 9, 20), stated) == expected
+
+
 def test_scoped_findings_judge_only_the_named_documents_on_their_own_day(tmp_path: Path) -> None:
     """The checkpoint's rerun judges each named document against its own day, and nothing else.
 
     A stale stranger that the full check reports is absent here (criterion 7), and a protected
-    stamp of the writing day stays green across a midnight crossing (criterion 8), while the
-    verdicts and the future bound of the full check still apply to the named documents.
+    stamp of the writing day stays green across a midnight crossing (criterion 8), while a named
+    document that carries any other day than its own, or no single stamp, is reported.
     """
     repo = _repo(tmp_path)
     _write(repo, "docs/refreshed.md", _doc("2026-09-10"))  # committed on the 10th, refreshed below
@@ -889,14 +905,14 @@ def test_scoped_findings_judge_only_the_named_documents_on_their_own_day(tmp_pat
         "docs/refreshed.md": date(2026, 9, 20),  # the checkpoint day it was refreshed to (S-7)
         "docs/protected.md": date(2026, 9, 19),  # its writing day, before the crossing (criterion 8)
         "docs/stale.md": date(2026, 9, 19),  # its writing day, which its stamp predates
-        "docs/far-future.md": date(2026, 9, 10),  # its commit day: current, but beyond tomorrow
+        "docs/far-future.md": date(2026, 9, 10),  # a later stamp than its day
         "docs/double.md": date(2026, 9, 10),
         "docs/gone.md": date(2026, 9, 10),  # deleted since: nothing on disk to judge
     }
-    found = {f: (kind, detail) for f, kind, detail in cfc.scoped_findings(repo, dates, date(2026, 9, 21))}
+    found = {f: (kind, detail) for f, kind, detail in cfc.scoped_findings(repo, dates)}
     assert found == {
-        "docs/stale.md": ("stale", "updated 2026-09-10 is older than its last change 2026-09-19 (attempt stamp)"),
-        "docs/far-future.md": ("future", "updated 2099-01-01 is later than tomorrow (UTC) 2026-09-22"),
+        "docs/stale.md": ("other-day", "updated 2026-09-10 is not the attempt's stamp day 2026-09-19"),
+        "docs/far-future.md": ("other-day", "updated 2099-01-01 is not the attempt's stamp day 2026-09-10"),
         "docs/double.md": (cfc.DUPLICATE, ""),
     }
     stranger = _found(repo, today=date(2026, 9, 21), utc_today=date(2026, 9, 21))

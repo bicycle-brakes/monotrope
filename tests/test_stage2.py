@@ -500,7 +500,10 @@ class World:
         )
 
     def write_findings(self, *lines: str) -> None:
-        self.findings.write_text("# Findings — demo\n\n" + "\n\n".join(lines) + "\n", encoding="utf-8")
+        # A header as the real record carries it, stamped with the runner's own day, so the
+        # runner's stamp changes no byte: the map holds this file like every document below `plans/`.
+        header = f"---\ntitle: Findings\nupdated: {stage2.today()}\nbead: demo-1\n---\n\n"
+        self.findings.write_text(header + "# Findings — demo\n\n" + "\n\n".join(lines) + "\n", encoding="utf-8")
 
 
 def decide_record(w: World, status: str = "taken — test_a", broke: str = "no", origin: str = "base") -> None:
@@ -727,15 +730,12 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     (root / "src" / "app.py").write_text("value = 1\n", encoding="utf-8")
     shutil.copytree(REPO_ROOT / "prompts", root / "prompts")
     pin_the_ladder(root / "model-endpoints.yaml")
-    # The fixtures write findings.md without a header (`World.write_findings`), the rendered index has
-    # none, and two scope tests plant headerless `third.md` and `notes.md`: this map does not hold them,
-    # because the checkpoint refuses a held document that cannot carry a stamp (stamp-day-source).
+    # Every document below `plans/` is held, as in the repository, so the fixtures carry headers.
+    # The one exception is the rendered index, which has none: the checkpoint refuses a held
+    # document that cannot carry a stamp (stamp-day-source).
     (root / "provenance.yaml").write_text(
         "paths:\n  - {prefix: 'plans/', frontmatter: required}\n"
-        "  - {prefix: 'plans/changes/demo/findings.md', frontmatter: optional}\n"
-        "  - {prefix: 'plans/INDEX.md', frontmatter: optional}\n"
-        "  - {prefix: 'plans/changes/demo/third.md', frontmatter: optional}\n"
-        "  - {prefix: 'plans/changes/demo/notes.md', frontmatter: optional}\nexcluded: []\n",
+        "  - {prefix: 'plans/INDEX.md', frontmatter: optional}\nexcluded: []\n",
         encoding="utf-8",
     )
     (root / "scripts").mkdir()
@@ -13337,7 +13337,6 @@ def decide_provenance_prefix(world: World, prefix: str) -> None:
     (world.root / "provenance.yaml").write_text(
         "paths:\n"
         "  - {prefix: 'plans/', frontmatter: required}\n"
-        "  - {prefix: 'plans/changes/demo/findings.md', frontmatter: optional}\n"
         "  - {prefix: 'plans/INDEX.md', frontmatter: optional}\n"
         f"  - {{prefix: '{prefix}', allowed: [human-decided]}}\n",
         encoding="utf-8",
@@ -16511,7 +16510,7 @@ def test_idle_retry_cannot_reuse_previous_work(world: World, verb: str) -> None:
             "plant": {
                 "src/app.py": "value = 2\n",
                 "tests/test_fix.py": FIX_TEST,
-                "plans/changes/demo/third.md": "x = 1\n",
+                "plans/changes/demo/third.md": f"---\ntitle: Third\nupdated: {stage2.today()}\n---\n\nx = 1\n",
             }
         }
     baseline = script_work(world, verb, steps, [{"stdout": "red\n", "exit": 1}, GREEN, GREEN])
@@ -22319,7 +22318,10 @@ def test_repair_allows_new_paths_within_scope(world: World, kind: str) -> None:
         granted = record.read_text(encoding="utf-8").replace("| src/app.py:1 |", "| src/ |")
         record.write_text(granted, encoding="utf-8")
     extra, content = {
-        "change-folder": ("plans/changes/demo/notes.md", "note\n"),
+        "change-folder": (
+            "plans/changes/demo/notes.md",
+            f"---\ntitle: Notes\nupdated: {stage2.today()}\n---\n\nnote\n",
+        ),
         "tests": ("tests/test_extra.py", "def test_extra():\n    assert True\n"),
         "named-directory": ("src/new_helper.py", "helper = 1\n"),
     }[kind]
@@ -26927,7 +26929,7 @@ def test_baseline_cleanup_refuses_reinstated_external_parent(
     cache.symlink_to("relay" if chain else "../outside", target_is_directory=True)
     if chain:
         (world.root / "relay").symlink_to("../outside", target_is_directory=True)
-    world.findings.write_text("# Findings\n\n" + opus_review_block(world) + "\n", encoding="utf-8")
+    world.write_findings(opus_review_block(world))
     (world.root / ".gitignore").write_text("cache/\n", encoding="utf-8")
     git(world.root, "add", "-f", "cache")
     git(world.root, "add", "-A")
@@ -35819,41 +35821,191 @@ def test_checkpoint_check_is_scoped_to_attempt_stamps(world: World, monkeypatch:
     )
 
 
+MIDNIGHT_ADR = "docs/adr/0008-midnight-record.md"
+
+
+def midnight_draft(world: World, monkeypatch: pytest.MonkeyPatch, *, earlier_adr: bool) -> dict[str, dt.date]:
+    """The draft verb with its stamps written before midnight and its checkpoint after it.
+
+    `docs/adr/` is human-decided and held. `earlier_adr` commits the ADR an earlier draft of the
+    change left, which this draft edits; without it the draft creates the ADR itself. The clock
+    shows 23:30 on the 20th from the draft's checks on and 00:45 on the 21st once their gates
+    have run. Returns what the checkpoint's rerun judged: each document and its day.
+    """
+    mapping = world.root / "provenance.yaml"
+    mapping.write_text(
+        mapping.read_text(encoding="utf-8").replace(
+            "excluded: []\n",
+            "  - {prefix: 'docs/adr/', frontmatter: required, allowed: [human-decided]}\nexcluded: []\n",
+        ),
+        encoding="utf-8",
+    )
+    draft_world(world)
+    text = "---\ntitle: ADR\nupdated: 2026-09-30\n---\n\n# ADR\n"
+    if earlier_adr:
+        (world.root / MIDNIGHT_ADR).write_text(text, encoding="utf-8")
+        git(world.root, "add", "-A")
+        git(world.root, "commit", "--quiet", "-m", "an earlier draft's ADR")
+        text += "\nEdited by this draft.\n"
+    world.script(
+        codex=[
+            codex_ok(
+                "T1",
+                "drafted",
+                plant={
+                    "plans/changes/demo/spec.md": "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n",
+                    "plans/changes/demo/plan.md": PLAN_CARD,
+                    MIDNIGHT_ADR: text,
+                },
+            )
+        ],
+        docs=[{"stdout": "green\n"}],
+    )
+    writing = stamp_reading(dt.datetime(2026, 11, 20, 22, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    crossing = stamp_reading(dt.datetime(2026, 11, 20, 23, 45, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    shown: list[stage2.ClockReading] = []
+    real_clock, real_checks, real_gates = stage2.clock_now, stage2.verify_draft, stage2.run_gates
+    real_prepare, real_scoped = stage2.prepare_derived, check_frontmatter_current.scoped_findings
+
+    def clock() -> stage2.ClockReading:
+        reading = real_clock()
+        if not shown:
+            return reading
+        pinned = shown[-1]
+        return dataclasses.replace(
+            reading, utc=pinned.utc, local_date=pinned.local_date, local_offset=pinned.local_offset
+        )
+
+    def checks(*args: Any, **kwargs: Any) -> Any:
+        shown.append(writing)
+        return real_checks(*args, **kwargs)
+
+    def gates(*args: Any, **kwargs: Any) -> Any:
+        result = real_gates(*args, **kwargs)
+        shown.append(crossing)
+        return result
+
+    def prepare(*args: Any, **kwargs: Any) -> Any:
+        result = real_prepare(*args, **kwargs)
+        if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+            # The planted fault: the protected document's writing day is never registered.
+            stage2._ATTEMPT_STAMPS.pop(Path(MIDNIGHT_ADR), None)
+        return result
+
+    judged: dict[str, dt.date] = {}
+
+    def capture(root: Path, dates: dict[str, dt.date], *args: Any) -> Any:
+        judged.update(dates)
+        return real_scoped(root, dates, *args)
+
+    monkeypatch.setattr(stage2, "clock_now", clock)
+    monkeypatch.setattr(stage2, "verify_draft", checks)
+    monkeypatch.setattr(stage2, "run_gates", gates)
+    monkeypatch.setattr(stage2, "prepare_derived", prepare)
+    monkeypatch.setattr(check_frontmatter_current, "scoped_findings", capture)
+    assert world.run("draft") == 0, "midnight alone refused the draft checkpoint"
+    assert git(world.root, "log", "-1", "--format=%cs") == "2026-11-21", "the draft did not cross midnight"
+    return judged
+
+
 def test_draft_protected_stamp_checked_on_writing_day(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """Criterion 8. Planted fault: midnight alone refuses the draft checkpoint because of that protected document.
 
-    The protected ADR was stamped before midnight on the day it was written;
-    the rerun judges it on that writing day, so the crossing alone does not
-    refuse the draft - judged on the checkpoint day it would be stale.
+    The protected ADR of an earlier draft is stamped before midnight by this draft's preparation;
+    the rerun judges it on that writing day, so the crossing alone does not refuse the draft.
     """
-    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
-    (world.root / "provenance.yaml").write_text(
-        "paths:\n"
-        "  - {prefix: 'plans/', frontmatter: required}\n"
-        "  - {prefix: 'docs/adr/', frontmatter: required, allowed: [human-decided]}\n"
-        "excluded: []\n",
-        encoding="utf-8",
+    judged = midnight_draft(world, monkeypatch, earlier_adr=True)
+    assert judged.get(MIDNIGHT_ADR) == dt.date(2026, 11, 20), "the rerun did not judge the writing day"
+    assert "updated: 2026-11-20" in git(world.root, "show", f"HEAD:{MIDNIGHT_ADR}"), (
+        "the refresh touched a human-decided document that existed before the attempt (S-9)"
     )
-    git(world.root, "add", "-A")
-    git(world.root, "commit", "--quiet", "-m", "human-decided adr prefix")
+
+
+def test_draft_new_protected_document_takes_the_commit_day(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L2-1. Planted fault: the ADR a draft creates before midnight is committed after it with the old
+    stamp, so the frontmatter check reports it stale on every later run."""
+    midnight_draft(world, monkeypatch, earlier_adr=False)
+    assert "updated: 2026-11-21" in git(world.root, "show", f"HEAD:{MIDNIGHT_ADR}"), (
+        "the created document does not carry its commit's day"
+    )
+    assert MIDNIGHT_ADR not in full_findings(world.root), "the committed ADR fails the ordinary frontmatter check"
+
+
+def test_pre_existing_protected_document_keeps_its_stamp_guard(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L2-7, criterion 2's carve-out as behaviour. Planted fault: a protected document that existed
+    before the attempt is treated as the attempt's own and restamped."""
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(stage2, "_held_at", lambda *_args: False)
+    midnight_draft(world, monkeypatch, earlier_adr=True)
+    assert "updated: 2026-11-20" in git(world.root, "show", f"HEAD:{MIDNIGHT_ADR}")
+
+
+def test_world_map_holds_the_fixture_documents(world: World) -> None:
+    """L2-4. Planted fault: the test world's map declares documents the old tests covered optional."""
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        mapping = world.root / "provenance.yaml"
+        mapping.write_text(
+            mapping.read_text(encoding="utf-8").replace(
+                "excluded: []\n",
+                "  - {prefix: 'plans/changes/demo/findings.md', frontmatter: optional}\nexcluded: []\n",
+            ),
+            encoding="utf-8",
+        )
+    paths, excluded = check_frontmatter_current.load_map(world.root)
+    for name in ("findings.md", "third.md", "notes.md"):
+        assert check_frontmatter_current.is_held(f"plans/changes/demo/{name}", paths, excluded), name
+    assert not check_frontmatter_current.is_held("plans/INDEX.md", paths, excluded)
+
+
+def test_verification_after_midnight_judges_the_preparation_day(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L2-2. Planted fault: the check that follows the preparation reads its own clock, so a document
+    stamped just before midnight is reported stale just after it and the attempt is lost."""
+    yesterday = dt.date.today() - dt.timedelta(days=1)
+    reading = stamp_reading(dt.datetime.combine(yesterday, dt.time(12), tzinfo=dt.UTC))
+    monkeypatch.setattr(stage2, "clock_now", lambda: reading)
+    world.plan.write_text(world.plan.read_text(encoding="utf-8") + "\nThe body line the attempt wrote.\n")
+    env = stage2.foreign_env({})
+    assert stage2.prepare_derived(world.root, env) == []
+    assert updated_of(world.plan) == yesterday
+    check = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "check_frontmatter_current.py"), "--root", str(world.root)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert check.returncode in (0, 1), check.stderr
+    assert "plans/changes/demo/plan.md" not in check.stdout, check.stdout
+
+
+def test_rerun_refuses_a_stamp_that_did_not_land_as_registered(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L2-3. Planted fault: the stamp writer puts another day into the document than the checkpoint's."""
+    monkeypatch.setattr(stage2, "clock_now", lambda: stamp_reading(dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC)))
     baseline = git(world.root, "rev-parse", "HEAD")
-    writing = stamp_reading(dt.datetime(2026, 11, 20, 22, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
-    crossing = stamp_reading(dt.datetime(2026, 11, 20, 23, 45, tzinfo=dt.UTC), dt.timedelta(hours=1))
-    adr = world.root / "docs" / "adr" / "0008-midnight-record.md"
-    adr.parent.mkdir(parents=True, exist_ok=True)
-    adr.write_text("---\ntitle: ADR\nupdated: 2026-11-20\n---\n\n# ADR\n", encoding="utf-8")
-    monkeypatch.setattr(stage2, "clock_now", lambda: writing)
-    stage2._ATTEMPT_STAMPS[Path("docs/adr/0008-midnight-record.md")] = writing.local_date
-    monkeypatch.setattr(stage2, "clock_now", lambda: crossing)
-    judged_on_the_checkpoint_day = check_frontmatter_current.scoped_findings(
-        world.root, {"docs/adr/0008-midnight-record.md": crossing.local_date}, crossing.utc.date()
+    world.plan.write_text(world.plan.read_text(encoding="utf-8") + "\nThe body line the attempt wrote.\n")
+    original = check_frontmatter_current.stamp
+    monkeypatch.setattr(
+        check_frontmatter_current, "stamp", lambda path, day: original(path, day + dt.timedelta(days=1))
     )
-    assert judged_on_the_checkpoint_day, "the fixture lost its midnight crossing"
-    stage2.checkpoint(world.root, "demo", baseline, keep={Path("docs/adr/0008-midnight-record.md")})
-    assert git(world.root, "log", "-1", "--format=%cs") == "2026-11-21"
-    assert "updated: 2026-11-20" in git(world.root, "show", "HEAD:docs/adr/0008-midnight-record.md"), (
-        "the refresh touched a human-decided document (S-9)"
-    )
+    try:
+        stage2.checkpoint(world.root, "demo", baseline)
+    except stage2.CheckpointStampRefused as error:
+        assert "plans/changes/demo/plan.md" in str(error) and "2026-11-21" in str(error), str(error)
+    else:
+        pytest.fail("a stamp of another day than the checkpoint's was committed")
+    assert git(world.root, "rev-parse", "HEAD") == baseline
+
+
+def test_checkpoint_keeps_its_typed_signature(world: World) -> None:
+    """L2-6. Planted fault: an untyped wrapper hides the parameters, or a refusal keeps the registry."""
+    parameters = inspect.signature(stage2.checkpoint).parameters
+    assert list(parameters)[:3] == ["root", "change", "baseline"], list(parameters)
+    assert "attempt_label" in parameters
+    stage2._ATTEMPT_STAMPS[Path("plans/changes/demo/plan.md")] = dt.date(2026, 11, 20)
+    (world.root / "AGENTS.md").write_text("a held edit\n", encoding="utf-8")
+    with pytest.raises(stage2.CheckpointRolledBack):
+        stage2.checkpoint(world.root, "demo", git(world.root, "rev-parse", "HEAD"))
+    assert not stage2._ATTEMPT_STAMPS
 
 
 def test_checkpoint_refusal_records_work_and_draft_attempts(world: World, capsys: pytest.CaptureFixture[str]) -> None:
@@ -35886,8 +36038,10 @@ def test_checkpoint_refusal_records_work_and_draft_attempts(world: World, capsys
     assert entries[0] == earlier, "the refusal rewrote an earlier attempt's line"
     assert "implement · attempt 1" in entries[1] and " · rejected · " in entries[1], entries[1]
     refs = git(world.root, "for-each-ref", "--format=%(refname)", "refs/stage2/attempts/demo").splitlines()
-    (work_ref,) = [ref for ref in refs if "/implement-attempt-" in ref]
-    assert "plans/changes/demo/plan.md" in git(world.root, "show", "-s", "--format=%B", work_ref)
+    work_refs = [ref for ref in refs if "/implement-attempt-" in ref]
+    assert work_refs, "the refused work attempt was not saved"
+    for ref in work_refs:
+        assert "plans/changes/demo/plan.md" in git(world.root, "show", "-s", "--format=%B", ref)
 
     draft_world(world)
     world.script(
@@ -35911,8 +36065,10 @@ def test_checkpoint_refusal_records_work_and_draft_attempts(world: World, capsys
     (entry,) = entries
     assert "draft · attempt 1" in entry and " · rejected · " in entry, entry
     refs = git(world.root, "for-each-ref", "--format=%(refname)", "refs/stage2/attempts/demo").splitlines()
-    (draft_ref,) = [ref for ref in refs if "/draft-attempt-" in ref]
-    assert "plans/changes/demo/plan.md" in git(world.root, "show", "-s", "--format=%B", draft_ref)
+    draft_refs = [ref for ref in refs if "/draft-attempt-" in ref]
+    assert draft_refs, "the refused draft attempt was not saved"
+    for ref in draft_refs:
+        assert "plans/changes/demo/plan.md" in git(world.root, "show", "-s", "--format=%B", ref)
 
 
 def test_checkpoint_refresh_refuses_unsafe_paths(world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -36433,13 +36589,6 @@ def test_released_earlier_unmarked_fixed_row_stops_next_step(world: World, capsy
     assert "fixed rows without their `Broke a test` mark (L1-1)" in err
 
 
-def test_attempt_future_bound_uses_utc_day(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    reading = stamp_reading(dt.datetime(2026, 11, 20, 23, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
-    world.plan.write_text(world.plan.read_text().replace("updated: 2026-09-30", "updated: 2026-11-22"))
-    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {Path("plans/changes/demo/plan.md"): reading.local_date})
-    assert any(check_frontmatter_current.FUTURE in error for error in stage2._rerun_attempt_stamps(world.root, reading))
-
-
 def test_checkpoint_consumes_attempt_registry(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
     monkeypatch.setattr(stage2, "clock_now", lambda: stamp_reading(dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC)))
@@ -36460,7 +36609,7 @@ def test_scoped_findings_names_unreadable_document(world: World, monkeypatch: py
     monkeypatch.setattr(Path, "read_bytes", fail_read)
     try:
         result = check_frontmatter_current.scoped_findings(
-            world.root, {"plans/changes/demo/plan.md": dt.date(2026, 11, 20)}, dt.date(2026, 11, 20)
+            world.root, {"plans/changes/demo/plan.md": dt.date(2026, 11, 20)}
         )
     except PermissionError:
         pytest.fail("an unreadable document must produce a named finding")
@@ -36556,12 +36705,13 @@ def test_protected_preparation_registration_guard(world: World, monkeypatch: pyt
         ),
         encoding="utf-8",
     )
-    git(world.root, "add", "-A")
-    git(world.root, "commit", "--quiet", "-m", "protect ADR")
-    baseline = git(world.root, "rev-parse", "HEAD")
     adr = world.root / "docs/adr/0008-test.md"
     adr.parent.mkdir(parents=True, exist_ok=True)
     adr.write_text("---\ntitle: ADR\nupdated: 2026-09-30\n---\n\nDecision.\n")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "protect ADR")
+    baseline = git(world.root, "rev-parse", "HEAD")
+    adr.write_text(adr.read_text() + "Edited.\n")
     writing = stamp_reading(dt.datetime(2026, 11, 20, 22, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
     crossing = stamp_reading(dt.datetime(2026, 11, 20, 23, 45, tzinfo=dt.UTC), dt.timedelta(hours=1))
     monkeypatch.setattr(stage2, "clock_now", lambda: writing)
@@ -36574,9 +36724,9 @@ def test_protected_preparation_registration_guard(world: World, monkeypatch: pyt
     seen = {}
     original_scoped = check_frontmatter_current.scoped_findings
 
-    def capture(root: Path, dates: dict[str, dt.date], utc_today: dt.date):
+    def capture(root: Path, dates: dict[str, dt.date]):
         seen.update(dates)
-        return original_scoped(root, dates, utc_today)
+        return original_scoped(root, dates)
 
     monkeypatch.setattr(check_frontmatter_current, "scoped_findings", capture)
     monkeypatch.setattr(stage2, "clock_now", lambda: crossing)
@@ -36584,23 +36734,29 @@ def test_protected_preparation_registration_guard(world: World, monkeypatch: pyt
     assert seen.get("docs/adr/0008-test.md") == writing.local_date
 
 
-def test_scope_fixtures_keep_markdown_guard() -> None:
-    source = Path(__file__).read_text(encoding="utf-8")
-    start = source.index("def test_idle_retry_cannot_reuse_previous_work(")
-    end = source.index("def _write_plan_prose(", start)
-    retry = source[start:end]
-    start = source.index("def test_repair_allows_new_paths_within_scope(")
-    end = source.index("def test_repair_scope_guard_allows_existing_tracked_edits(", start)
-    scope = source[start:end]
-    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-        retry = retry.replace("third.md", "third.txt")
-        scope = scope.replace("notes.md", "notes.txt")
-    assert "plans/changes/demo/third.md" in retry
-    assert "plans/changes/demo/notes.md" in scope
+def test_checkpoint_refresh_map_failure_rolls_back(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    baseline = git(world.root, "rev-parse", "HEAD")
+    app = world.root / "src/app.py"
+    before = app.read_text()
+    app.write_text("value = 2\n")
+    original = stage2._human_decided_prefixes
+    calls = 0
 
+    def prefixes(root: Path) -> list[str]:
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            raise stage2.Refused("refresh map unreadable")
+        return original(root)
 
-def test_spec_midnight_criterion_excludes_protected_documents() -> None:
-    spec = (Path(__file__).resolve().parents[1] / "plans/changes/stamp-day-source/spec.md").read_text()
-    criterion = spec.split("\n2. ", 1)[1].split("\n3. ", 1)[0]
-    assert "runner-maintained document" in criterion
-    assert "Human-decided documents retain" in criterion
+    monkeypatch.setattr(stage2, "_human_decided_prefixes", prefixes)
+    try:
+        stage2.checkpoint(world.root, "demo", baseline)
+    except stage2.CheckpointRolledBack as error:
+        assert "refresh map unreadable" in str(error)
+    except stage2.Refused:
+        pytest.fail("refresh map refusal escaped without rollback")
+    else:
+        pytest.fail("refresh map refusal did not stop the checkpoint")
+    assert app.read_text() == before
+    assert git(world.root, "rev-parse", "HEAD") == baseline

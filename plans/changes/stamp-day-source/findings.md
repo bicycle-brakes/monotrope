@@ -917,3 +917,62 @@ Stage-2 call, 2026-12-01: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-01: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1339 files, 6355 commits, 12 rules.
 
 Runner restoration, 2026-12-01: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/stamp-day-source/plan.md, plans/changes/stamp-day-source/spec.md — unchanged
+
+Stage-2 call, 2026-12-01: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1339 files, 6360 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +3 -2
+> - `tests/test_stage2.py` +28 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/stamp-day-source/plan.md, plans/changes/stamp-day-source/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L2-1: no fixed line
+> - L2-2: no fixed line
+> - L2-3: no fixed line
+> - L2-4: no fixed line
+> - L2-6: no fixed line
+> - L2-7: no fixed line
+> - L2-8: no fixed line
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/stamp-day-source/stage2/attempts/stamp-day-source/attempt-1-20261201T044153805821Z-38ae3784.md
+> ```
+
+Stage-2 call, 2026-12-01: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1339 files, 6361 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/stamp-day-source/plan.md, plans/changes/stamp-day-source/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/stamp-day-source/stage2/attempts/stamp-day-source/attempt-2-20261201T044153805821Z-38ae3784.md
+> ```
+
+Stage-2 call, 2026-12-01: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1339 files, 6364 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/stamp-day-source/plan.md` +4 -2
+> - `scripts/check_frontmatter_current.py` +39 -17
+> - `scripts/stage2.py` +84 -37
+> - `tests/test_frontmatter_current.py` +22 -6
+> - `tests/test_stage2.py` +203 -78
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/stamp-day-source/plan.md, plans/changes/stamp-day-source/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `scripts/stage2.py`, `tests/test_stage2.py`.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L2-7: tests/test_stage2.py::test_pre_existing_protected_document_keeps_its_stamp_guard: planted guard proof: pytest ended 0 on the planted run; a guard proof needs exit 1 with an assertion failure or pytest's own failed outcome; the session ended 0, not as a failing run
+> - L2-8: tests/test_stage2.py::test_draft_protected_stamp_checked_on_writing_day: planted guard proof: tests/test_stage2.py::test_draft_protected_stamp_checked_on_writing_day names STAGE2_PLANT_FAULT nowhere in `test_draft_protected_stamp_checked_on_writing_day`; a guard proof plants nothing there
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/stamp-day-source/stage2/attempts/stamp-day-source/attempt-3-20261201T044153805821Z-38ae3784.md
+> ```

@@ -10,7 +10,9 @@ date is not earlier than the date of the file's last change.
     recorded in the commit) of the newest non-merge commit that changed it —
     what `git log -1 --no-merges -- <file>` answers with literal pathspecs and
     `log.follow` off, read for every clean file from one batched `git log`;
-  * the reference date of an untracked or modified file is today;
+  * the reference date of an untracked or modified file is today - or, in a check the
+    stage-2 runner starts just after midnight, the day before that its stamps carry
+    (`HARNESS_STAMP_DAY`);
   * a shallow clone cannot answer the question and is refused, not guessed at.
 
 `--stamp` sets `updated:` to today in every file reported for a missing,
@@ -28,6 +30,7 @@ from __future__ import annotations
 import argparse
 import heapq
 import itertools
+import os
 import re
 import shlex
 import subprocess
@@ -51,6 +54,11 @@ DUPLICATE = "duplicate"
 UNREADABLE = "unreadable"
 STALE = "stale"
 FUTURE = "future"
+# Only the attempt-scoped rerun says this one (`scoped_findings`).
+OTHER_DAY = "other-day"
+
+# The stamping runner's own day, handed to the checks it starts (`stated_today`).
+STAMP_DAY_ENV = "HARNESS_STAMP_DAY"
 
 # A stamp repairs these. The other two need a person: there is no header to
 # write into, or two lines and no way to tell which one is meant.
@@ -457,20 +465,18 @@ def findings(root: Path, today: date, utc_today: date) -> list[tuple[str, str, s
     return befunde
 
 
-def scoped_findings(root: Path, dates: dict[str, date], utc_today: date) -> list[tuple[str, str, str]]:
-    """(path, kind, detail) for exactly the named documents, each judged against its caller's own day.
+def scoped_findings(root: Path, dates: dict[str, date]) -> list[tuple[str, str, str]]:
+    """(path, kind, detail) for each named document that does not carry exactly its caller's day.
 
-    The checkpoint's attempt-scoped rerun (bead coding-harness-5v6t, criteria 7 and 8): only the
-    documents the runner stamped in this attempt are judged, a refreshed one against the checkpoint
-    day and a protected one against the day its stamp was written - never the whole held tree, so an
-    unrelated stale document cannot refuse the rerun. The verdicts and the future bound are the full
-    check's: a header with no line, two lines or an unreadable value is named as there, and a stamp
-    after tomorrow (UTC) is future. A named path that is no file on disk is skipped: nothing that
-    will not be committed is judged.
+    The checkpoint's attempt-scoped rerun (bead coding-harness-5v6t, criteria 7 and 8): it reads
+    back what the runner stamped in this attempt, a refreshed document against the checkpoint day
+    and a protected one against the day its stamp was written. It judges no other document and no
+    date rule of the full check: an `updated:` line that is missing, doubled, unreadable or any
+    other day than the named one is reported. A named path that is no file on disk is skipped:
+    nothing that will not be committed is judged.
     """
-    grenze = utc_today + timedelta(days=1)
     befunde: list[tuple[str, str, str]] = []
-    for f, ref in dates.items():
+    for f, day in dates.items():
         pfad = root / f
         if not pfad.is_file():
             continue
@@ -482,11 +488,24 @@ def scoped_findings(root: Path, dates: dict[str, date], utc_today: date) -> list
         if isinstance(gelesen, str):
             befunde.append((f, gelesen, ""))
             continue
-        if gelesen < ref:
-            befunde.append((f, STALE, f"updated {gelesen} is older than its last change {ref} (attempt stamp)"))
-        elif gelesen > grenze:
-            befunde.append((f, FUTURE, f"updated {gelesen} is later than tomorrow (UTC) {grenze}"))
+        if gelesen != day:
+            befunde.append((f, OTHER_DAY, f"updated {gelesen} is not the attempt's stamp day {day}"))
     return befunde
+
+
+def stated_today(today: date, stated: str | None) -> date:
+    """The day an uncommitted file must reach: the stage-2 runner's stamp day, else `today`.
+
+    The runner stamps its documents and then verifies them; `STAMP_DAY_ENV` carries the day of
+    that one clock reading, so a midnight between the two does not report a current stamp stale
+    (bead coding-harness-5v6t). Only today and the day before are accepted: the variable bridges
+    one midnight and can excuse no older stamp. Anything else is ignored.
+    """
+    try:
+        day = date.fromisoformat(stated or "")
+    except ValueError:
+        return today
+    return day if today - timedelta(days=1) <= day <= today else today
 
 
 # ---------------------------------------------------------------------------
@@ -587,7 +606,10 @@ def main() -> int:
     ap.add_argument("--stamp", action="store_true", help="set `updated:` to today where a stamp can repair it")
     ap.add_argument("--root", type=Path, default=REPO_ROOT, help="repository to measure (default: this one)")
     args = ap.parse_args()
-    return run(args.root.resolve(), args.stamp, date.today(), datetime.now(UTC).date())
+    today = date.today()
+    if not args.stamp:
+        today = stated_today(today, os.environ.get(STAMP_DAY_ENV))
+    return run(args.root.resolve(), args.stamp, today, datetime.now(UTC).date())
 
 
 if __name__ == "__main__":
