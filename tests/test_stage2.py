@@ -28692,6 +28692,34 @@ def test_headingless_record_uses_released_cut_history() -> None:
     assert not stage2.round_was_cut(record, 1, released), "an unreleased round read as cut"
 
 
+def test_headingless_released_cut_history_reaches_review_loop_stop(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A released cut round must pass the clean-stop guard even with a heading-less record."""
+    record = headingless_record("codex reported no finding.", state=loop_state())
+    world.record().parent.mkdir(parents=True, exist_ok=True)
+    world.record().write_text(record, encoding="utf-8")
+    world.write_findings(f"{stage2.RELEASE_HEADING} 2026-12-01\nRounds run: 2\nCut rounds: 2\n")
+
+    class PassedStop(Exception):
+        pass
+
+    def after_stop(_root: Path) -> None:
+        raise PassedStop
+
+    monkeypatch.setattr(stage2, "endpoint_entry", after_stop)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(stage2, "round_was_cut", lambda *_args: False)
+    try:
+        stage2.review_loop(world.root, "demo")
+    except PassedStop:
+        pass
+    except stage2.CleanStop:
+        pytest.fail("released cut round incorrectly stopped the review loop as clean")
+    else:
+        pytest.fail("review loop did not reach the step after the clean-stop guard")
+
+
 def test_headingless_record_release_has_no_rounds() -> None:
     """Criterion 5. Planted fault: the release rendering pairs zero headings with one end position.
 

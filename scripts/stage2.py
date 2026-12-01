@@ -5572,7 +5572,7 @@ CUT_LINE = "The diff was cut:"
 def cut_rounds(record: str | None) -> list[int]:
     """The numbers of the record's rounds whose diff was cut, in record order.
 
-    A round is bounded by the one round-heading grammar every record reader shares: an incomplete
+    A round is bounded by the existing ROUND_HEADING grammar: an incomplete
     heading stays content of the valid round it stands in, or of the preamble, and a record without
     a valid heading keeps its cut marker as bare content, reported for no round.
     """
