@@ -3,8 +3,8 @@ title: "Spec — research-seat-substitute"
 status: draft
 implementation_status: none
 date: 2026-11-28
-last_reviewed: 2026-11-28
-updated: 2026-11-28
+last_reviewed: 2026-12-02
+updated: 2026-12-02
 supersedes: null
 superseded_by: null
 bead: coding-harness-0ysc
@@ -20,70 +20,82 @@ adr_files: [docs/adr/0020-phase-1-research-swarm.md]
 
 # Spec — research-seat-substitute
 
-A failed research seat gets one eligible substitute so a single model failure need not end the run (bead `coding-harness-0ysc`). Research: `research.md`. Decisions: `decisions.md`.
+A required research seat can recover from a model failure through one recorded substitute (bead `coding-harness-0ysc`). Research: `research.md`. Decisions: `decisions.md`.
 
 ## Problem
 
-- As recorded in `research.md` on 2026-11-28, a failed finder stops the run, and a failed required topic seat stops it before the judge; neither receives a substitute. The research reports 2 of 10 runs complete as of 2026-11-25, without independently reading those runs.
-- The same research records that two finder runs ended on invalid reports and a third completed after a manual model change, as reported on 2026-11-27.
-- The existing research-swarm decision forbids run-time swaps; it must be reconciled with the maintainer's later direction recorded in `decisions.md` before implementation can be merged.
+- Research dated 2026-11-28 reports that failed finders and required topic seats stop the run without a substitute; its recorded baseline is 2 of 10 v2 runs completed as of 2026-11-25, not independently verified against run records.
+- Research records two invalid finder reports stopping runs and a subsequent run completing after a manual model change (orchestrator report, 2026-11-27).
+- The existing research-swarm decision forbids run-time swaps; the answered decisions amend that behavior.
+
+## Terms
+
+**Seat:** one required member of a repository or paid-online trio across its finder and topic slots, not a single slot. A swap applies to that seat's remaining slots.
 
 ## Acceptance criteria
 
-1. When a required finder or topic seat times out, fails, or produces an invalid report, the run gives that logical seat at most one substitute attempt.
-   *Refuted by:* A qualifying failure launches two substitutes for the same logical seat.
-2. When an eligible substitute is available and the run permits another call, the failed seat receives one substitute attempt.
-   *Refuted by:* A qualifying failure ends without an attempt despite an eligible substitute and available call time.
-3. When a substitute is selected, it is the next reachable admitted model for the failed seat's own trio and data class.
-   *Refuted by:* The run selects an ineligible model, a model from the other trio, or a later eligible candidate.
-4. When a substitute returns a valid report, the run uses it as the failed logical seat's result.
-   *Refuted by:* A valid substitute report is discarded and that required seat remains failed.
-5. If the substitute also fails, the required logical seat remains unsuccessful and the run is incomplete.
-   *Refuted by:* A required seat with two failed attempts is treated as successful or the run completes.
-6. When a substitute is attempted, the run history records its model and the reason for replacing the original seat.
-   *Refuted by:* The published history omits the substitute model or the original failure reason.
-7. When a run resumes, a completed substitute result is reused only after the existing identity and validation checks succeed.
-   *Refuted by:* Resume accepts a mismatched or invalid substitute report, or launches another substitute after an eligible result is reused.
-8. When no eligible substitute or call time remains, the run records the reason and leaves the required seat unsuccessful.
-   *Refuted by:* The run silently selects an ineligible model or reports the required seat successful.
-9. While a substitute is used, the existing admission, data-class and leak checks apply to its calls.
-   *Refuted by:* A substitute receives a prompt after one of those checks rejects it.
+1. When a required seat first qualifies for substitution, at most one substitute is assigned to that seat across the run and its resumes.
+   *Refuted by:* A second substitute is assigned to that seat after a failure or resume.
+2. When a required finder times out, fails, or returns an invalid report, an eligible substitute is attempted if time remains.
+   *Refuted by:* A failed finder stops without an attempt despite an eligible candidate and time.
+3. When a required topic call times out or fails, an eligible substitute is attempted if time remains.
+   *Refuted by:* A timed-out required topic ends without an attempt despite an eligible candidate and time.
+4. When a required topic report is invalid, the existing same-model correction precedes substitution, which occurs only if that correction fails and a candidate and time remain.
+   *Refuted by:* A corrected report triggers a swap, or a failed correction with an eligible candidate and time does not.
+5. When a substitute returns an invalid topic report, it receives no correction call.
+   *Refuted by:* A correction is dispatched to the substitute.
+6. While a free online seat fails, it remains best-effort and receives no substitute.
+   *Refuted by:* A free seat failure starts a substitute or alone makes the run incomplete.
+7. When preparation selects seats, it probes one spare per trio for reachability.
+   *Refuted by:* An available spare is left unprobed after selection.
+8. When a substitute is selected, it is the next prepared, reachable, admitted candidate in the failed seat's trio pool after the failed model, or from the pool head when that model is outside the pool.
+   *Refuted by:* Selection skips an earlier eligible candidate, crosses trios, or selects an unprobed or unreachable candidate.
+9. When a substitute is selected, it is neither held by another seat in that trio nor already assigned to a swap nor previously failed in the run.
+   *Refuted by:* A held, assigned, or previously failed model is selected.
+10. When a pinned or maintainer-chosen required seat qualifies for substitution, the same selection and recorded swap rules apply.
+    *Refuted by:* Such a seat is excluded solely because it was pinned or chosen, or its swap is not recorded.
+11. When a seat is swapped, the substitute takes that seat's remaining slots in the run.
+    *Refuted by:* A remaining slot is assigned to the original model after the swap.
+12. When a substitute is dispatched, it receives a fresh finder or topic role allowance capped by the run deadline less the judge reserve.
+    *Refuted by:* A timeout leaves the substitute with the original's exhausted allowance, or its allowance exceeds the cap.
+13. When a finder substitute is scheduled, it runs in the correction batch before the finder barrier.
+    *Refuted by:* The finder barrier advances before the substitute finishes.
+14. When topic substitutes are scheduled, they run in the correction batch ahead of free slots within the per-provider concurrency cap.
+    *Refuted by:* A queued free slot takes priority over a substitute, or the provider cap is exceeded.
+15. While a research run is executed, its invocation ceiling is `72 + 6N + S`, where N is the number of free online members and S the number of required seats, at most six.
+    *Refuted by:* The published ceiling differs or calls exceed it.
+16. When a substitute returns a valid report, the run uses it for the original seat's corresponding slot.
+    *Refuted by:* A valid substitute report is discarded or credited to a different logical slot.
+17. When a substitute fails or no eligible candidate or permitted call time remains, the reason is recorded and the affected required slot remains unsuccessful.
+    *Refuted by:* The reason is missing, an ineligible call starts, or the failed slot is reported successful.
+18. When a required slot remains unsuccessful, the run remains incomplete.
+    *Refuted by:* The run completes despite that failed required slot.
+19. When a swap occurs, the run history records the original seat, the replacement model and the failure reason.
+    *Refuted by:* Any of those fields is missing from the record.
+20. When a run resumes, a stored substitute result is reused only if it matches the recorded seat swap and passes the existing identity, prompt and validation checks.
+    *Refuted by:* A mismatched or invalid result is reused, or a matching valid result is discarded.
+21. When a substitute produces claims or judge scores, they use its own endpoint and model identity and link back to the original seat.
+    *Refuted by:* The original model receives credit for the substitute's claims or the original seat link is absent.
+22. Before each substitute call, admission and valid data terms are checked for the framework data class and the prompt passes the leak check.
+    *Refuted by:* A call is sent without either check, or after either check rejects it.
 
 ## Non-goals
 
-- Changing finder limits, model terms, provider admission policy, or the judge's standard of evidence.
-- Promising a measured improvement in completion rate from this change alone.
-- Choosing the unresolved treatment of best-effort free seats or topic corrections without the maintainer's answer below.
+- Changing finder limits, model terms, provider admission policy or the judge's standard of evidence.
+- Substituting free online seats or promising a measured increase in completion rate.
 
 ## Protected areas
 
-Model credentials, private customer material and existing admission and leak-check boundaries remain protected; no prompt may bypass them.
+Model credentials, private customer material and existing admission and leak-check boundaries remain protected.
 
 ## Definition of Done
 
 - `make verify` green at the implementation head.
-- `docs/adr/0020-phase-1-research-swarm.md` and `docs/WORKFLOW.md` reconciled with the approved behavior in the same pull request; the interview gate's requirements for the ADR edit are met.
+- `docs/adr/0020-phase-1-research-swarm.md` and `docs/WORKFLOW.md` reconciled with the answered decisions in the same pull request; the five answered interview records meet the ADR-edit minimum.
 - Protected areas untouched and non-goals unbuilt, as shown by the pull request's file list.
 - The pull request closes bead `coding-harness-0ysc`; its last commit carries `Closes-Bead: coding-harness-0ysc`.
-- Special runs: none required; future completion rates are observations, not a release gate.
+- Special runs: none required; later completion rates are observations, not a release gate.
 
 ## Open decisions
 
-[DETAIL] A substitute is associated with the original logical seat in the record, so downstream counting still sees one seat. This is reversible and prevents double-counting.
-
-[DECISION] The recorded direction does not specify whether an invalid topic report gets the existing same-model correction before its substitute, nor whether the direction changes the best-effort free online seats. The existing decision also forbids swaps and describes those seats as never substituted. These choices affect call cost and the scope of the established research contract and cannot be settled by a silent default.
-
-Topic: Ersatz bei ungültigen Berichten und freiwilligen Forschungsplätzen.
-Intention: Die neue Ersatzregel muss zu den bestehenden Regeln für Korrekturen und freiwillige Plätze passen.
-Today: Ein ungültiger Themenbericht kann einmal vom gleichen Modell korrigiert werden; freiwillige Online-Plätze werden nicht ersetzt.
-Repository change: Die Änderung legt fest, wann ein Ersatz gestartet wird und ob freiwillige Plätze ihn erhalten.
-Architecture change: Die bestehende Forschungsentscheidung wird entsprechend angepasst; Zulassung und Datenschutz bleiben bestehen.
-
-Goal in one sentence: Fehlgeschlagene Forschungsplätze sollen mit einem klar begrenzten Aufwand behandelt werden.
-Options: A — Bestehende Korrektur zuerst, Ersatz nur für verpflichtende Plätze: bewahrt die heutige Korrektur, kann aber einen zusätzlichen Aufruf kosten und freiwillige Ausfälle bleiben bestehen. B — Ersatz sofort für alle Plätze: kann mehr Ausfälle abfangen, ersetzt aber die bisherige Korrektur und erhöht mögliche Aufrufe für freiwillige Plätze.
-Recommendation: A — weil sie die bisherige Behandlung freiwilliger Plätze und die Korrektur erhält.
-If you say "ok": Verpflichtende Themenplätze erhalten nach einer erfolglosen bestehenden Korrektur höchstens einen Ersatz; freiwillige Online-Plätze bleiben unverändert.
-What is lost: Option B könnte auch Ausfälle freiwilliger Plätze auffangen und früher ein anderes Modell einsetzen.
-Downside you accept: A — ein zusätzlicher Korrekturaufruf kann Zeit kosten und freiwillige Plätze bleiben ohne Ersatz; B — die bisherige Korrektur entfällt und freiwillige Plätze können weitere Aufrufe verursachen.
-
-Welche Option und den dazu genannten Nachteil akzeptierst du?
+[DETAIL] Record the substitute against the original logical seat while attributing claims to the substitute: the link preserves slot accounting and the identity preserves model attribution (decisions Q-5).
