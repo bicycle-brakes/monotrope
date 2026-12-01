@@ -70,8 +70,8 @@ A required research seat can recover from a model failure through one recorded s
     *Refuted by:* The reason is missing, an ineligible call starts, or the failed slot is reported successful.
 18. When a required slot remains unsuccessful, the run remains incomplete.
     *Refuted by:* The run completes despite that failed required slot.
-19. When a swap occurs, the run history records the original seat, the replacement model and the failure reason.
-    *Refuted by:* Any of those fields is missing from the record.
+19. When a swap is assigned, the research state store durably records the original seat, replacement model and failure reason before the first substitute call is dispatched.
+    *Refuted by:* A substitute call starts before the record is durable, or the record lacks any of those fields.
 20. When a run resumes, a stored substitute result is reused only if it matches the recorded seat swap and passes the existing identity, prompt and validation checks.
     *Refuted by:* A mismatched or invalid result is reused, or a matching valid result is discarded.
 21. When a substitute produces claims or judge scores, they use its own endpoint and model identity and link back to the original seat.
