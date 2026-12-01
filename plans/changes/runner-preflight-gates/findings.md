@@ -559,3 +559,22 @@ Reviewed commit: 50d9d44b0fda84f2ac923c713a6bb721027cdd3c
 
 Phase 6 verdict: codex 01a230a8-edb7-7b92-85a3-ab1363ed520d, 2026-12-01
 Reviewer session: codex 01a230a8-edb7-7b92-85a3-ab1363ed520d — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1346 files, 6396 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | diff | scripts/stage2.py:13628 | A stale `plans/changes/archive/2026-01-01-old/research.md` is treated as writable by implement because the exclusion matches only one directory below `plans/changes/`. Implement can therefore start a model call even though research files of every change are outside its entry scope. A model-backed repair has the same gap when its frozen scope grants the archived directory. [AC 2] | Codex | fixed — orchestrator hand edit 4b220674: the exclusion matches decisions.md and research.md at any depth under plans/changes/ (archived changes included); test_other_changes_statements_are_outside_scope covers the archive | no |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2_preflight_gates.py::test_interview_case_exercises_its_own_output — fault: the interview fixture supplies ADR-gate output instead of interview-gate output — catches without switch: yes.
+> Guard evidence: tests/test_stage2_preflight_gates.py::test_world_calls_show_the_entry_checks_launches — fault: `World.calls` hides recorded preflight gate launches — catches without switch: yes.
+> Guard evidence: tests/test_stage2_preflight_gates.py::test_each_reader_reads_its_real_gate — fault: gate finding lines are prefixed so their paths no longer match the readers — catches without switch: yes.
+
+Reviewed commit: 67258f75e7122e2be3139852bf3c421e56403df6
+
+Phase 6 verdict: codex 01a230e5-b32b-7ca1-80c6-5322f867654e, 2026-12-01
+Reviewer session: codex 01a230e5-b32b-7ca1-80c6-5322f867654e — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
