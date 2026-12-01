@@ -109,3 +109,13 @@ Rejections count duplicates of another member's row, so a low share is not low q
 
 1. Merge #486; run the two Origin commands; `make venv` in the main checkout.
 2. The session (or the next one) carries `bd-trust-check` to its PR, `stage2-off-reason` and `commit-hook-stamp` past their Origin gate, and the three running loops to phase 6.
+
+## Addendum — 2026-12-01 ~08:45 CET
+
+- The maintainer ran the two Origin commands, chose option (a) for `bd-trust-check` and asked the session to merge #486 and #488 (queued).
+- **PR #489** `stage2-off-reason`: phase 6 clean, `make verify` green. Carries the proposed AGENTS.md wording (bead `coding-harness-ccjn`).
+- **PR #490** `bd-trust-check`: Boundary Q-6 written, hand fix reverted, final re-check clean. **After the merge, add this repository's origin to the trust list once** (`tools/claude-code/README.md`).
+- `stamp-day-source`: loop round 3 — L3-1 fixed by hand (`the L2-7 guard plants only its own fault`), L3-2, L3-3 rejected; phase 6 waits for one Origin cell (L3-1 → `fix-r2`).
+- `commit-hook-stamp`: repair round 1 done; loop round 2 — L2-1, L2-5 fixed by hand (S-30 amended: lane setup installs no hooks), six rows in repair.
+- `runner-preflight-gates`: loop clean after round 3 (three MINOR rows rejected); phase 6 running.
+- `review-mechanism` (har2.1): `new_change.py` still fails — `/usr/bin/python3` is 3.9.6 and `venv_guard` cannot re-exec below 3.10 (bead `coding-harness-6elz`); run it with `.venv/bin/python`.
