@@ -660,3 +660,21 @@ Stage-2 call, 2026-12-01: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-12-01: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1347 files, 6390 commits, 12 rules.
 
 Runner restoration, 2026-12-01: repair · attempt 1 · route codex — lifecycle fields: plans/changes/commit-hook-stamp/plan.md, plans/changes/commit-hook-stamp/spec.md — unchanged
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1347 files, 6398 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| R-1 | MAJOR | SPEC | base | `scripts/hooks/stamp_staged.py` symlink handling | A staged held Markdown symlink whose target is outside the held prefixes is skipped, even when the target has no frontmatter or a stale date. The currency gate follows the symlink and checks its content, so the commit admits a staged held path that fails the applicable currency rules. [Criteria 1, 4, 12] | Codex | fixed — orchestrator hand edit b2ce9bf3: a held link is judged by its target's content whoever holds the target, as the gate does; a non-current non-held target refuses with the hand fix (test_held_symlink_to_a_nonheld_target_is_judged_like_the_gate) | no |
+| R-2 | MAJOR | SPEC | base | `scripts/hooks/install_stamp_hook.py::has_invocation` | A hook containing the stamping command inside `if false; then ... fi` passes the installation check although the command never runs. Consequently, `make verify` can pass while commits receive no stamps. [Criterion 14] | Codex | fixed — orchestrator hand edit b2ce9bf3: second finding of P6-1's mechanism; has_invocation compares the canonical block byte for byte, and test_tracked_hook_calls_the_stamp commits through the real tracked hook | no |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_commit_hook_stamp.py::test_staged_map_uses_currency_loader — fault: reads the working `provenance.yaml` instead of the staged map — catches without switch: yes.
+
+Reviewed commit: 34504900349f39d1b4f201d3b4d827ad87330f36
+
+Phase 6 verdict: codex 01a230e8-b423-7213-a99c-67ddf9b82756, 2026-12-01
+Reviewer session: codex 01a230e8-b423-7213-a99c-67ddf9b82756 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
