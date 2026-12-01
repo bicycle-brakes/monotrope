@@ -191,11 +191,13 @@ def _enforcer_exists(ref: str) -> bool:
 
 # name -> (what is missing, which enforcer would close it, deadline)
 REGEL_VENTILE: dict[str, tuple[str, str, str]] = {
-    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer is
-    # not written yet; it is built as its own bounded bead in the 72-hour run of 2026-11-25.
-    "agent-writes-allowlist": (
-        "RB-A4: a writing agent declares where it may write",
-        "tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write",
+    # "agent-writes-allowlist" (RB-A4) closed on 2026-11-30: the guard
+    # tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write holds the write
+    # declaration (bead coding-harness-5ane.20); the rest of RB-A4 stays under the valve below.
+    "agent-report-contract": (
+        "RB-A4: a writing agent's result carries the section 'was ein Mensch prüft', may be UNKNOWN, "
+        "and never lands in its own acceptance report",
+        "tests/test_agents.py::test_agent_results_carry_the_human_check_section",
         "2026-12-31",
     ),
     # "merge-freshness" (RB-G7) closed on 2026-10-08: tests/test_ci.py asserts the
@@ -274,13 +276,9 @@ REGEL_VENTILE: dict[str, tuple[str, str, str]] = {
         "tests/test_hook_behaviour.py::test_no_guard_is_registered_with_a_silencer",
         "2026-12-31",
     ),
-    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer is
-    # not written yet; it is built as its own bounded bead in the 72-hour run of 2026-11-25.
-    "hooks-registered-tests": (
-        "RB-H4: every hook script is registered and every registration runs",
-        "tests/test_hooks_registered.py::test_every_hook_script_here_is_registered",
-        "2026-12-31",
-    ),
+    # "hooks-registered-tests" (RB-H4) closed on 2026-11-30: the enforcer
+    # tests/test_hooks_registered.py::test_every_hook_script_here_is_registered runs the whole
+    # hooks-and-registrations check on the real repository; rule set 8.0.0 records the raise to level 4.
     "fehler-katalog-transfer": (
         "RB-G2: the gate level follows from the significance in the error catalogue",
         "tests/test_fehler_katalog.py::test_every_gate_reference_matches_the_significance_level",
