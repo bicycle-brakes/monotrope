@@ -590,8 +590,8 @@ Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MAJOR | SPEC | base | `scripts/hooks/install_stamp_hook.py::has_invocation` | If the hook replaces the stamping command with an `echo` line containing `stamp_staged.py \|\| exit 1`, the check treats it as an invocation. `make verify` can pass even though commits never run stamping. [Criterion 14] | Codex | taken — has_invocation accepts only a line that runs python3 on scripts/hooks/stamp_staged.py as a command (not inside echo, printf or a string), and a test plants the echo form | — |
-| P6-2 | MINOR | SPEC | base | `scripts/hooks/stamp_staged.py::_staged_map`, `main` | If the staged map has a required prefix but the repository contains no held documents, stamping exits successfully without reporting that the held set is empty. The commit remains unchanged, but the required diagnostic is missing. [Criterion 7] | Codex | taken — an empty held set under a required prefix is reported on standard error as a measurement refusal (criterion 7), and the test asserts the line | — |
+| P6-1 | MAJOR | SPEC | base | `scripts/hooks/install_stamp_hook.py::has_invocation` | If the hook replaces the stamping command with an `echo` line containing `stamp_staged.py \|\| exit 1`, the check treats it as an invocation. `make verify` can pass even though commits never run stamping. [Criterion 14] | Codex | fixed — tests/test_commit_hook_stamp.py::test_echo_does_not_count_as_stamp_invocation | — |
+| P6-2 | MINOR | SPEC | base | `scripts/hooks/stamp_staged.py::_staged_map`, `main` | If the staged map has a required prefix but the repository contains no held documents, stamping exits successfully without reporting that the held set is empty. The commit remains unchanged, but the required diagnostic is missing. [Criterion 7] | Codex | fixed — tests/test_commit_hook_stamp.py::test_empty_held_documents_reports_measurement_refusal | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -656,3 +656,7 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-01: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1347 files, 6389 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1347 files, 6390 commits, 12 rules.
+
+Runner restoration, 2026-12-01: repair · attempt 1 · route codex — lifecycle fields: plans/changes/commit-hook-stamp/plan.md, plans/changes/commit-hook-stamp/spec.md — unchanged

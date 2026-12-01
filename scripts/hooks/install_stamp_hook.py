@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -47,11 +48,13 @@ BLOCK_LINES = [
 
 
 def has_invocation(text: str) -> bool:
-    """True when a line that is no comment names the stamping script and propagates its exit."""
-    return any(
-        "stamp_staged.py" in line and "|| exit 1" in line and not line.lstrip().startswith("#")
-        for line in text.split("\n")
+    """Recognize a standalone stamping command that propagates failure."""
+    command = re.compile(
+        r"^\s*python3\s+(?:\"[^\"\n]*scripts/hooks/stamp_staged\.py\"|"
+        r"'[^'\n]*scripts/hooks/stamp_staged\.py'|"
+        r"[^\s\"']*scripts/hooks/stamp_staged\.py)\s+\|\|\s+exit\s+1\s*(?:#.*)?$"
     )
+    return any(command.fullmatch(line) for line in text.splitlines())
 
 
 def with_stamp_block(text: str) -> str:

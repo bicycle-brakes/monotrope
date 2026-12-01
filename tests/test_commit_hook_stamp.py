@@ -958,3 +958,27 @@ def test_installer_cleans_unique_temporary_on_failure(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="replacement failed"):
         installer._write_atomic(target, "content", True)
     assert list(tmp_path.iterdir()) == []
+
+
+def test_echo_does_not_count_as_stamp_invocation(tmp_path):
+    hook = tmp_path / ".beads/hooks/pre-commit"
+    hook.parent.mkdir(parents=True)
+    hook.write_text('#!/bin/sh\necho "python3 scripts/hooks/stamp_staged.py || exit 1"\n')
+    result = subprocess.run(
+        [sys.executable, str(INSTALLER), "--check", "--root", str(tmp_path)],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1
+    assert str(hook) in result.stderr
+
+
+def test_empty_held_documents_reports_measurement_refusal(tmp_path):
+    repo = _repo(tmp_path)
+    _git(repo, "rm", "docs/base.md")
+    before = _index(repo)
+    result = _run_stamp(repo)
+    assert result.returncode == 0
+    assert "not measured" in result.stderr
+    assert "held" in result.stderr
+    assert _index(repo) == before

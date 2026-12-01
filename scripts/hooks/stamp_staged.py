@@ -377,6 +377,8 @@ def main() -> int:
             raise NotMeasured("the index this commit would write does not exist")
         paths, excluded = _staged_map(root, _index_env(commit_index))
         entries = _stage_entries(root, _index_env(commit_index))
+        if not any(currency.is_held(path, paths, excluded) for path in entries):
+            raise NotMeasured("the staged held document set is empty")
         selected = _selected(root, _index_env(commit_index), entries)
     except StampingFailed as exc:
         _warn(f"{exc} — commit refused; nothing was written")
