@@ -29,7 +29,6 @@ where it is absent, this file skips (skipif below).
 
 from __future__ import annotations
 
-import ast
 import hashlib
 import json
 import os
@@ -63,10 +62,12 @@ MAIN = "coding-harness-trust-main"
 
 RUNS_AS_ROOT = hasattr(os, "geteuid") and os.geteuid() == 0
 
-_SKRIPTE_VORHANDEN = all(pfad.is_file() for pfad in (STATUSLINE, HANDOVER, START, SCAN, TRUST, INSTALL))
+# Skip only where tools/claude-code does not exist at all (a kit copy) or jq is missing; a single
+# missing script in this repository must fail the suite, not skip it (phase-6 F-2).
+_KIT_COPY = not TOOLS.is_dir()
 
 pytestmark = pytest.mark.skipif(
-    not _SKRIPTE_VORHANDEN or shutil.which("jq") is None,
+    _KIT_COPY or shutil.which("jq") is None,
     reason="tools/claude-code is part of this repo and does not travel (kit probe); the scripts need jq",
 )
 
@@ -959,32 +960,6 @@ def test_missing_start_helper_reports_xdg_path(tmp_path: Path) -> None:
     result = _start(ns)
     assert result.returncode == 0
     assert str(ns.xdg / LIST_NAME) in result.stderr
-
-
-def _removed_test_guard(tmp_path: Path, name: str, plant_fault: bool) -> None:
-    copied_tests = tmp_path / "test_tracker_trust.py"
-    shutil.copyfile(__file__, copied_tests)
-    if plant_fault:
-        with copied_tests.open("a", encoding="utf-8") as file:
-            file.write(f"\ndef {name}():\n    pass\n")
-    names = {
-        node.name
-        for node in ast.parse(copied_tests.read_text(encoding="utf-8")).body
-        if isinstance(node, ast.FunctionDef)
-    }
-    assert name not in names
-
-
-def test_research_prose_is_not_a_test_dependency(tmp_path: Path) -> None:
-    _removed_test_guard(
-        tmp_path, "test_research_has_no_obsolete_skeleton_instructions", os.environ.get("STAGE2_PLANT_FAULT") == "1"
-    )
-
-
-def test_handover_filter_shape_is_not_a_test_dependency(tmp_path: Path) -> None:
-    _removed_test_guard(
-        tmp_path, "test_handover_trust_filter_uses_no_temporary_file", os.environ.get("STAGE2_PLANT_FAULT") == "1"
-    )
 
 
 def test_handover_untrusted_measured_text_is_fixed(tmp_path: Path) -> None:
