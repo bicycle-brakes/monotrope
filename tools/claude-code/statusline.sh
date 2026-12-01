@@ -155,8 +155,12 @@ if [ -n "$beads_root" ]; then
   # Without the helper's answer only a wrapper repository fails closed.
   tt_state=wrapperless; tt_bd=""
   [ -x "$beads_root/tools/bd" ] && tt_state=unavailable
-  tt_helper="$(dirname "$0")/hooks/tracker-trust.sh"
-  tt_out=$(bash "$tt_helper" "$beads_root" 2>/dev/null) && eval "$tt_out"
+  script_path=$0
+  case $script_path in */*) ;; *) script_path=$(command -v -- "$script_path") ;; esac
+  script_dir=
+  [ -n "$script_path" ] && script_dir=$(CDPATH= cd -- "$(dirname -- "$script_path")" && pwd)
+  tt_helper="$script_dir/hooks/tracker-trust.sh"
+  [ -n "$script_dir" ] && tt_out=$(bash "$tt_helper" "$beads_root" 2>/dev/null) && eval "$tt_out"
   if [ "$tt_state" = untrusted ]; then
     printf '%s\n' "${dim}◆ bd: nicht vertraut${reset}"
   elif [ "$tt_state" = unavailable ]; then

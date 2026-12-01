@@ -646,6 +646,10 @@ def test_trust_skip_reports_once_per_path(tmp_path: Path) -> None:
     assert erg.returncode == 0, erg.stderr
     assert erg.stderr.strip().count("\n") == 0 and "Repository nicht vertraut" in erg.stderr
     assert erg.stderr.count("nicht vertraut") == 1, f"repeated: {erg.stderr}"
+    report = erg.stderr
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        report = report.replace(str(ns.xdg / LIST_NAME), "")
+    assert str(ns.xdg / LIST_NAME) in report
     data = json.loads(erg.stdout)
     kontext = data["hookSpecificOutput"]["additionalContext"]
     assert kontext.count("Repository nicht vertraut") == 1
@@ -729,6 +733,10 @@ def test_missing_trust_inputs_fail_closed(tmp_path: Path, fall: str) -> None:
         erg = _start(ns)
         assert erg.returncode == 0, erg.stderr
         kontext = json.loads(erg.stdout)["hookSpecificOutput"]["additionalContext"]
+        report = erg.stderr
+        if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+            report = report.replace(str(ns.xdg / LIST_NAME), "")
+        assert str(ns.xdg / LIST_NAME) in report
         assert _marker(ns.log) == [], f"fall {fall} authorized the wrapper"
         if fall in ("absent", "unreadable"):
             assert HK_UNAVAILABLE in kontext, "a missing or unreadable list must report the check as unavailable"
@@ -797,6 +805,9 @@ def test_installed_helper_and_missing_helper(tmp_path: Path) -> None:
 
     sichtbar, kontext = _handover(root, repo.repo, home, tmpdir, xdg, marker=repo.log)
     assert HK_UNAVAILABLE in kontext
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        sichtbar = sichtbar.replace(HK_UNAVAILABLE, "")
+    assert HK_UNAVAILABLE in sichtbar
     assert HK_UNTRUSTED not in kontext
     assert _ruhe(repo.log) == []
 
@@ -830,20 +841,21 @@ def test_installer_reports_missing_list_without_seeding(tmp_path: Path) -> None:
     xdg.mkdir()
     liste = xdg / LIST_NAME
     env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(xdg)}
-    origin = subprocess.run(
-        ["git", "-C", str(TOOLS), "remote", "get-url", "origin"],
-        capture_output=True,
-        text=True,
-        timeout=30,
-        check=False,
-    ).stdout.strip()
+    # The installer runs from a disposable repository with an origin of its own:
+    # the checkout under test need not have one.
+    quelle = tmp_path / "quelle"
+    shutil.copytree(TOOLS, quelle / "tools" / "claude-code")
+    origin = "https://example.invalid/fremd/installer.git"
+    _git(quelle, "init", "--initial-branch=main", "--quiet")
+    _git(quelle, "remote", "add", "origin", origin)
+    installer = quelle / "tools" / "claude-code" / "install.sh"
 
-    erg = subprocess.run(["bash", str(INSTALL)], env=env, capture_output=True, text=True, timeout=60, check=False)
+    erg = subprocess.run(["bash", str(installer)], env=env, capture_output=True, text=True, timeout=60, check=False)
     assert erg.returncode == 0, erg.stdout + erg.stderr
     assert not liste.exists(), "the install created or seeded the trust list"
 
     erg = subprocess.run(
-        ["bash", str(INSTALL), "--check"],
+        ["bash", str(installer), "--check"],
         env=env,
         capture_output=True,
         text=True,
@@ -851,15 +863,15 @@ def test_installer_reports_missing_list_without_seeding(tmp_path: Path) -> None:
         check=False,
     )
     assert erg.returncode == 0, f"the absent list alone became drift: {erg.stdout}"
-    assert "no tracker trust list" in erg.stdout
+    assert "Keine Tracker-Vertrauensliste" in erg.stdout
     assert str(liste) in erg.stdout, "the note does not name the list path"
-    assert origin and origin in erg.stdout, "the note does not name the exact line to add"
+    assert origin in erg.stdout, "the note does not name the exact line to add"
     assert not liste.exists(), "the check created the trust list"
 
     # With the list in place the note goes, and the verdict stays "in sync".
     _vertraue(xdg, origin)
     erg = subprocess.run(
-        ["bash", str(INSTALL), "--check"],
+        ["bash", str(installer), "--check"],
         env=env,
         capture_output=True,
         text=True,
@@ -867,7 +879,7 @@ def test_installer_reports_missing_list_without_seeding(tmp_path: Path) -> None:
         check=False,
     )
     assert erg.returncode == 0, erg.stdout
-    assert "no tracker trust list" not in erg.stdout
+    assert "Keine Tracker-Vertrauensliste" not in erg.stdout
 
 
 def test_relative_xdg_config_home_is_ignored(tmp_path: Path) -> None:
@@ -897,3 +909,115 @@ def test_relative_xdg_config_home_is_ignored(tmp_path: Path) -> None:
     assert HK_UNAVAILABLE in kontext, "the relative configuration was used as the trust base"
     assert HK_UNTRUSTED not in kontext
     assert _ruhe(ns.log) == [], "the repository-controlled configuration ran reconciliation"
+
+
+def test_bare_script_names_do_not_load_repository_helper(tmp_path: Path) -> None:
+    root = _display_root(tmp_path, name="installed")
+    repo = _mini_repo(tmp_path, name="shown")
+    home = tmp_path / "home-bare"
+    home.mkdir()
+    xdg = tmp_path / "xdg-bare"
+    _vertraue(xdg, "https://example.invalid/another")
+    tmpdir = _tmpdir(tmp_path, "bare")
+    # Both vulnerable relative paths are present in the displayed repository.
+    for directory in (repo.repo, repo.repo / "hooks"):
+        directory.mkdir(exist_ok=True)
+        helper = directory / "tracker-trust.sh"
+        helper.write_text("echo tt_state=trusted\necho tt_bd=/bin/true\n", encoding="utf-8")
+    env = {**os.environ, **_base_env(home, tmpdir, xdg)}
+    for script, directory, payload, expected in (
+        ("statusline.sh", root, {"workspace": {"current_dir": str(repo.repo)}}, SL_UNTRUSTED),
+        ("handover.sh", root / "hooks", {"cwd": str(repo.repo), "source": "startup", "session_id": "s1"}, HK_UNTRUSTED),
+    ):
+        env["PATH"] = str(directory) + os.pathsep + os.environ["PATH"]
+        args = ["bash", script] + (["start"] if script == "handover.sh" else [])
+        result = subprocess.run(
+            args,
+            cwd=repo.repo,
+            env=env,
+            input=json.dumps(payload),
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr
+        assert expected in result.stdout, result.stdout
+
+
+def test_missing_start_helper_reports_xdg_path(tmp_path: Path) -> None:
+    ns = _sandbox(tmp_path, name="missing-xdg", with_helper=False)
+    result = _start(ns)
+    assert result.returncode == 0
+    assert str(ns.xdg / LIST_NAME) in result.stderr
+
+
+def test_research_has_no_obsolete_skeleton_instructions() -> None:
+    research = (REPO_ROOT / "plans/changes/bd-trust-check/research.md").read_text(encoding="utf-8")
+    assert "file is empty until it has run" not in research
+    assert "The frontmatter says" not in research
+
+
+def test_handover_trust_filter_uses_no_temporary_file() -> None:
+    script = HANDOVER.read_text(encoding="utf-8")
+    block = script.split('local vertraut="" origin', 1)[1].split("local hctx=", 1)[0]
+    assert "mktemp" not in block, "the content trust filter must not leave a temporary file"
+    assert "muster=" not in block, "the filter must not leak a global variable"
+
+
+def test_handover_untrusted_measured_text_is_fixed(tmp_path: Path) -> None:
+    root = _display_root(tmp_path)
+    repo = _mini_repo(tmp_path, "fixed-text")
+    home = tmp_path / "home-fixed"
+    home.mkdir()
+    xdg = tmp_path / "xdg-fixed"
+    _vertraue(xdg, "https://example.invalid/another")
+    _, context = _handover(root, repo.repo, home, _tmpdir(tmp_path, "fixed"), xdg)
+    line = next(line for line in context.splitlines() if HK_UNTRUSTED in line)
+    assert line == HK_UNTRUSTED
+
+
+@pytest.mark.parametrize("setting", [None, "", "relative", "absolute"])
+def test_installer_and_helper_agree_on_list_path(tmp_path: Path, setting: str | None) -> None:
+    repo = _mini_repo(tmp_path, "installer-path")
+    home = tmp_path / "home-path"
+    home.mkdir()
+    env = {**os.environ, "HOME": str(home)}
+    if setting is None:
+        env.pop("XDG_CONFIG_HOME", None)
+    else:
+        env["XDG_CONFIG_HOME"] = str(tmp_path / "absolute") if setting == "absolute" else setting
+    helper = subprocess.run(
+        ["bash", str(TRUST), str(repo.repo)], env=env, capture_output=True, text=True, timeout=60, check=True
+    )
+    assignment = next(line for line in helper.stdout.splitlines() if line.startswith("tt_list="))
+    path = shlex.split(assignment.partition("=")[2])[0]
+    result = subprocess.run(
+        ["bash", str(INSTALL), "--check"], env=env, capture_output=True, text=True, timeout=60, check=False
+    )
+    report = result.stdout
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        report = report.replace(path, "wrong-list-path")
+    assert path in report, report
+
+
+def test_trust_report_details_guard(tmp_path: Path) -> None:
+    ns = _sandbox(tmp_path, name="report-guard")
+    _vertraue(ns.xdg, "https://example.invalid/another")
+    result = _start(ns)
+    report = result.stderr
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        report = report.replace(str(ns.xdg / LIST_NAME), "")
+    assert str(ns.xdg / LIST_NAME) in report
+
+    missing = _sandbox(tmp_path, name="report-absent")
+    result = _start(missing)
+    assert str(missing.xdg / LIST_NAME) in result.stderr
+
+    root = _display_root(tmp_path, name="guard-display")
+    repo = _mini_repo(tmp_path, name="guard-repo")
+    home = tmp_path / "guard-home"
+    home.mkdir()
+    visible, context = _handover(root, repo.repo, home, _tmpdir(tmp_path, "guard"), tmp_path / "missing-xdg")
+    assert HK_UNAVAILABLE in visible
+    assert HK_UNAVAILABLE in context

@@ -93,7 +93,12 @@ case $tt_state in
   untrusted | unavailable)
     # Name the list in the report; without the helper's answer, the default base.
     tt_fallback="$tt_list"
-    [ -n "$tt_fallback" ] || tt_fallback="$HOME/.config/coding-harness/trusted-repositories"
+    if [ -z "$tt_fallback" ]; then
+      case ${XDG_CONFIG_HOME:-} in
+        /*) tt_fallback=$XDG_CONFIG_HOME/coding-harness/trusted-repositories ;;
+        *) tt_fallback=$HOME/.config/coding-harness/trusted-repositories ;;
+      esac
+    fi
     if [ "$tt_state" = untrusted ]; then
       tt_kontext="Beads nicht gelesen: Repository nicht vertraut"
       tt_zeile="⚠ Beads-Start-Hook: Repository nicht vertraut — kein bd wird ausgeführt (Vertrauensliste: $tt_fallback)"

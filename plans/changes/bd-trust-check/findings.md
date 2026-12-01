@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-27
 created: 2026-11-27
 last_reviewed: 2026-11-27
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.2
@@ -362,3 +362,45 @@ Stage-2 call, 2026-11-30: repair · attempt 3 · route stage-1 · endpoint claud
 > 1 failed, 25 passed in 9.14s
 > - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/bd-trust-check/stage2/attempts/bd-trust-check/attempt-3-20261130T211154562878Z-fc5096fb.md
 > ```
+
+Stage-2 call, 2026-11-30: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1336 files, 6329 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/bd-trust-check/research.md` +0 -9
+> - `tests/test_tracker_trust.py` +115 -2
+> - `tools/claude-code/hooks/beads-start.sh` +6 -1
+> - `tools/claude-code/hooks/handover.sh` +8 -7
+> - `tools/claude-code/install.sh` +3 -3
+> - `tools/claude-code/statusline.sh` +6 -2
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/bd-trust-check/plan.md, plans/changes/bd-trust-check/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `tools/claude-code/hooks/beads-start.sh` is an input kind the targeted selector does not cover
+> - L1-6: tests/test_tracker_trust.py::test_trust_report_details_guard: planted guard proof: tests/test_tracker_trust.py::test_trust_report_details_guard names STAGE2_PLANT_FAULT nowhere in `test_trust_report_details_guard`; a guard proof plants nothing there
+> - L1-12: tests/test_tracker_trust.py::test_installer_reports_missing_list_without_seeding: fixed-code proof: pytest ended 1 on the fixed code; the session ended 1, not as a passing run
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/bd-trust-check/stage2/attempts/bd-trust-check/attempt-1-20261130T221713979105Z-4611ab0e.md
+> ```
+
+Stage-2 call, 2026-12-01: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1336 files, 6338 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_tracker_trust.py` +19 -9
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/bd-trust-check/plan.md, plans/changes/bd-trust-check/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `tools/claude-code/hooks/beads-start.sh` is an input kind the targeted selector does not cover
+> - L1-12: tests/test_tracker_trust.py::test_installer_reports_missing_list_without_seeding: fixed-code proof: pytest ended 1 on the fixed code; the session ended 1, not as a passing run
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/bd-trust-check/stage2/attempts/bd-trust-check/attempt-2-20261130T221713979105Z-4611ab0e.md
+> ```
+
+Stage-2 call, 2026-12-01: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1336 files, 6347 commits, 12 rules.
+
+Runner restoration, 2026-12-01: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/bd-trust-check/plan.md, plans/changes/bd-trust-check/spec.md — unchanged

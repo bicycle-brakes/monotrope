@@ -151,7 +151,11 @@ beads_json() {
   # Without the helper's answer only a wrapper repository fails closed.
   local tt_state=wrapperless tt_bd="" tt_list="" tt_out
   [ -x "$root/tools/bd" ] && tt_state=unavailable
-  tt_out=$(bash "$(dirname "$0")/tracker-trust.sh" "$root" 2>/dev/null) && eval "$tt_out"
+  local script_path=$0 script_dir
+  case $script_path in */*) ;; *) script_path=$(command -v -- "$script_path") ;; esac
+  script_dir=
+  [ -n "$script_path" ] && script_dir=$(CDPATH= cd -- "$(dirname -- "$script_path")" && pwd)
+  [ -n "$script_dir" ] && tt_out=$(bash "$script_dir/tracker-trust.sh" "$root" 2>/dev/null) && eval "$tt_out"
   case $tt_state in
     untrusted) beads_state=untrusted; return ;;
     unavailable) beads_state=unavailable; return ;;
@@ -219,12 +223,9 @@ render() {
     # every origin and hand the content of every repository to every session
     # (bead coding-harness-5ane.2). Blank lines never match; the nonblank
     # lines keep their extended-regex meaning unchanged.
-    muster=$(mktemp)
-    grep -v '^[[:space:]]*$' "$trust" > "$muster" 2>/dev/null
-    if [ -n "$origin" ] && [ -s "$muster" ]; then
-      printf '%s' "$origin" | grep -qE -f "$muster" 2>/dev/null && vertraut=1
+    if [ -n "$origin" ]; then
+      printf '%s' "$origin" | grep -qE -f <(grep -v '^[[:space:]]*$' "$trust") 2>/dev/null && vertraut=1
     fi
-    rm -f "$muster"
   fi
 
   local hctx="" rel next title addenda
@@ -325,7 +326,7 @@ $(printf '%s' "$bj" | jq -r '(.issues // . // [])[] | "- \(.title) (\(.id))"' 2>
         # The skip is reported once: it stands in its own measured line below,
         # not also in the remote summary (bead coding-harness-5ane.2).
         skip="Beads nicht gelesen: Repository nicht vertraut"
-        measured="Beads nicht gelesen: Repository nicht vertraut – kein bd wurde ausgeführt (bead coding-harness-5ane.2)." ;;
+        measured="Beads nicht gelesen: Repository nicht vertraut" ;;
       unavailable)
         skip="Beads nicht gelesen: Vertrauensprüfung nicht verfügbar"
         measured="Beads nicht gelesen: Vertrauensprüfung nicht verfügbar – kein bd wurde ausgeführt." ;;

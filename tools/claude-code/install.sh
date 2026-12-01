@@ -73,12 +73,12 @@ if [ "${1:-}" = "--check" ]; then
   # wrapper repositories simply stay untrusted until the person adds one.
   if [ ! -e "$trust_list" ]; then
     origin=$(git -C "$src" remote get-url origin 2>/dev/null) || origin=""
-    echo "note       no tracker trust list at $trust_list"
+    echo "Hinweis    Keine Tracker-Vertrauensliste unter $trust_list"
     if [ -n "$origin" ]; then
-      echo "           add one origin URL per line; for this repository add the line:"
+      echo "           Eine Origin-URL pro Zeile hinzufügen; für dieses Repository diese Zeile:"
       echo "           $origin"
     else
-      echo "           add one origin URL per line"
+      echo "           Eine Origin-URL pro Zeile hinzufügen"
     fi
   fi
   [ "$drift" -eq 0 ] && echo "in sync with $src"
