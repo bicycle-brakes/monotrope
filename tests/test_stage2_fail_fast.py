@@ -1471,6 +1471,60 @@ def test_runner_records_survive_restore_without_a_second_scan(world: World, monk
     assert NOTICE in committed
 
 
+def test_genuine_scan_record_is_present_immediately_after_restore(
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A real skipped scan survives the restore before verification or another scan."""
+    scratch = world.root / "scratch"
+    scratch.mkdir()
+    (scratch / "x").write_text("tracked\n")
+    commit_tree(world, "tracked scan target")
+    real_model = stage2.run_work_model
+
+    def model_then_alias(*args, **kwargs):
+        answer = real_model(*args, **kwargs)
+        shutil.rmtree(scratch)
+        scratch.symlink_to(tmp_path / "outside", target_is_directory=True)
+        return answer
+
+    monkeypatch.setattr(stage2, "run_work_model", model_then_alias)
+    observed: list[str] = []
+    real_append = stage2.append
+    real_verify = stage2.verify_attempt
+    scan_writes = 0
+
+    def append_with_fault(path: Path, text: str) -> None:
+        nonlocal scan_writes
+        if "credential scan skipped scratch/x:" in text:
+            scan_writes += 1
+            if os.environ.get("STAGE2_PLANT_FAULT") == "1" and scan_writes == 2:
+                return
+        real_append(path, text)
+
+    def observe_before_verify(*args, **kwargs):
+        observed.append(world.findings.read_text())
+        return real_verify(*args, **kwargs)
+
+    monkeypatch.setattr(stage2, "append", append_with_fault)
+    monkeypatch.setattr(stage2, "verify_attempt", observe_before_verify)
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 2\n"},
+                "append": {"plans/changes/demo/findings.md": FORGED},
+            }
+        ],
+        make=[{"stdout": "green\n"}],
+    )
+    world.run("implement")
+    assert observed, "the attempt did not reach verification after restoration"
+    assert observed[0].count("credential scan skipped scratch/x:") == 1, (
+        "the genuine skipped-scan record was lost during restoration"
+    )
+    assert "forged" not in observed[0], "the attempt's edit survived restoration"
+
+
 def test_record_preservation_respects_restoration_refusal(world: World, monkeypatch) -> None:
     """Criterion 4. Planted fault: the runner wrote findings.md after a restoration refusal to keep a record.
 

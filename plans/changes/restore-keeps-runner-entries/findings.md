@@ -527,7 +527,7 @@ Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | tests/test_stage2_fail_fast.py::test_runner_records_survive_restore_without_a_second_scan | The accepted-attempt test checks the committed file after later scans and injects a diagnostic through a mocked scan seam. It does not check a genuine skipped-scan record immediately after restoration and before any later scan, so the required observation is untested. [Criterion 1] | Codex | taken — guard test — add a test that reads findings.md right after the restoration and before any later scan, with a genuine skipped-scan record (no mocked scan seam), and asserts the record is there | — |
+| F-1 | MAJOR | SPEC | base | tests/test_stage2_fail_fast.py::test_runner_records_survive_restore_without_a_second_scan | The accepted-attempt test checks the committed file after later scans and injects a diagnostic through a mocked scan seam. It does not check a genuine skipped-scan record immediately after restoration and before any later scan, so the required observation is untested. [Criterion 1] | Codex | fixed — guard test — tests/test_stage2_fail_fast.py::test_genuine_scan_record_is_present_immediately_after_restore | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -585,3 +585,7 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-01: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1351 files, 6363 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1351 files, 6364 commits, 12 rules.
+
+Runner restoration, 2026-12-01: repair · attempt 1 · route codex — lifecycle fields: plans/changes/restore-keeps-runner-entries/plan.md, plans/changes/restore-keeps-runner-entries/spec.md — unchanged
