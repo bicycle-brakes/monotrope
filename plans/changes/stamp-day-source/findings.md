@@ -1055,3 +1055,26 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-01: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1339 files, 6412 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1339 files, 6420 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | MAINT | implementation | scripts/check_frontmatter_current.py:611 | Setting `HARNESS_STAMP_DAY` to yesterday makes the ordinary frontmatter check accept any modified document stamped yesterday, even when the runner did not stamp that document. The check can therefore exit successfully on a stale uncommitted document; the override is not limited to the runner’s attempt. | Codex | open | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2.py::test_checkpoint_stamp_survives_midnight — fault: the stamp writer writes the previous day — catches without switch: yes.
+> Guard evidence: tests/test_stage2.py::test_checkpoint_stamp_uses_commit_offset_at_half_past_midnight — fault: the stamp writer writes the previous day — catches without switch: yes.
+> Guard evidence: tests/test_stage2.py::test_draft_protected_stamp_checked_on_writing_day — fault: the preparation wrapper removes the protected document’s writing-day registration — catches without switch: yes.
+> Guard evidence: tests/test_stage2.py::test_draft_new_protected_document_takes_the_commit_day — fault: the preparation wrapper removes the new protected document’s registration, leaving its pre-midnight stamp unrefreshed — catches without switch: yes.
+> Guard evidence: tests/test_stage2.py::test_pre_existing_protected_document_keeps_its_stamp_guard — fault: the baseline lookup falsely says the protected document did not exist — catches without switch: yes.
+> Guard evidence: tests/test_stage2.py::test_world_map_holds_the_fixture_documents — fault: the fixture’s provenance map makes `findings.md` optional — catches without switch: yes.
+> Guard evidence: tests/test_stage2.py::test_protected_preparation_registration_guard — fault: preparation fails to register the protected document’s writing day — catches without switch: yes.
+
+Reviewed commit: 740825fc3d36306296b5ef664d87bb5232b196e6
+
+Phase 6 verdict: codex 01a23236-af6d-7413-b8a6-d4ad85313686, 2026-12-01
+Reviewer session: codex 01a23236-af6d-7413-b8a6-d4ad85313686 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
