@@ -578,3 +578,22 @@ Reviewed commit: 67258f75e7122e2be3139852bf3c421e56403df6
 
 Phase 6 verdict: codex 01a230e5-b32b-7ca1-80c6-5322f867654e, 2026-12-01
 Reviewer session: codex 01a230e5-b32b-7ca1-80c6-5322f867654e — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1346 files, 6412 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | change | scripts/stage2.py `run_gates`, `entry_preflight` | If the locked Python interpreter exists but is not executable, the shell exits with permission denied. The entry check treats that exit as a fixable gate finding with no readable path and permits a model call, although the blocking gates never ran. It must refuse when a blocking gate cannot complete. [AC 5] | Codex | fixed — orchestrator hand edit dd302029: run_gates refuses an interpreter that is missing or not executable before any gate, and a blocking gate whose shell answers 126 or 127 did not run to the end (one rule at the gate executor); test_unavailable_or_empty_checks_refuse covers both, red first | no |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2_preflight_gates.py::test_interview_case_exercises_its_own_output — fault: the interview test case supplies ADR-gate output instead of interview-gate output — catches without switch: yes, if the case or output selector actually supplies the wrong output.
+> Guard evidence: tests/test_stage2_preflight_gates.py::test_world_calls_show_the_entry_checks_launches — fault: `World.calls` hides entry-check launches — catches without switch: yes, if `World.calls` actually hides those launches.
+> Guard evidence: tests/test_stage2_preflight_gates.py::test_each_reader_reads_its_real_gate — fault: gate finding lines are reworded so the path readers cannot recognize their files — catches without switch: yes, if a gate actually produces those changed lines.
+
+Reviewed commit: f1c2c9d3a38ad57385ec3e3e4424b5c68e8eb7b9
+
+Phase 6 verdict: codex 01a2321b-8c3d-7de0-80e4-2d902e67bd95, 2026-12-01
+Reviewer session: codex 01a2321b-8c3d-7de0-80e4-2d902e67bd95 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
