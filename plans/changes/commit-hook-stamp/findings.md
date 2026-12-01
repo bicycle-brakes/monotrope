@@ -251,3 +251,255 @@ Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoi
 > ```
 
 Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1347 files, 6337 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1344 files, 6345 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +49 -1
+> - `plans/changes/commit-hook-stamp/plan.md` +16 -16
+> - `scripts/hooks/install_stamp_hook.py` +125 -0
+> - `scripts/hooks/stamp_staged.py` +452 -0
+> - `tests/test_commit_hook_stamp.py` +715 -0
+> - `tools/bd` +23 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/hooks/install_stamp_hook.py`, `tests/test_commit_hook_stamp.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_commit_hook_stamp.py:70:10: ARG001 Unused function argument: `repo`
+>    |
+> 70 | def _env(repo: Path, **extra: str) -> dict[str, str]:
+>    |          ^^^^ ARG001
+> 71 |     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+> 72 |     env["GIT_CONFIG_GLOBAL"] = "/dev/null"
+>    |
+>
+> tests/test_commit_hook_stamp.py:213:5: PTH107 `os.remove()` should be replaced by `Path.unlink()`
+>     |
+> 211 |     shutil.copy(repo / "docs/movable.md", repo / "docs/copied.md")  # a copy is an addition
+> 212 |     _git(repo, "mv", "docs/movable.md", "docs/moved.md")  # a move is an addition (--no-renames)
+> 213 |     os.remove(repo / "docs/tc.md")  # symlink to regular file: a type change is a modification
+>     |     ^^^^^^^^^ PTH107
+> 214 |     _write(repo, "docs/tc.md", tc)
+> 215 |     _git(repo, "add", "-A")
+>     |
+>
+> Found 2 errors.
+> ```
+
+Stage-2 call, 2026-12-01: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1347 files, 6346 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/commit-hook-stamp/plan.md` +15 -15
+> - `tests/test_commit_hook_stamp.py` +4 -4
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> E           AssertionError: docs/nofm.md
+> E           assert 'docs/nofm.md' in 'Traceback (most recent call last):\n  File "/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypi...\' (/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/datetime.py)\n'
+> E            +  where 'Traceback (most recent call last):\n  File "/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypi...\' (/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/datetime.py)\n' = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytes...' (/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/datetime.py [… 12 characters left out …]
+>
+> tests/test_commit_hook_stamp.py:334: AssertionError
+> _________________ test_deleted_and_nonheld_paths_are_untouched _________________
+> [gw2] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/commit-hook-stamp/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4439/popen-gw2/test_deleted_and_nonheld_paths0')
+>
+>     def test_deleted_and_nonheld_paths_are_untouched(tmp_path):
+>         repo = _repo(tmp_path)
+>         _write(repo, "docs/none/x.md", _doc())
+>         _write(repo, "docs/archive/a.md", _doc())
+>         _write(repo, "notes.txt", "text\n")
+>         _git(repo, "add", "-A")
+>         _git(repo, "commit", "-m", "more setup")
+>         _install_hook(repo)
+>         _git(repo, "rm", "docs/base.md")
+>         _write(repo, "docs/none/x.md", _doc(body="changed\n"))
+>         _write(repo, "docs/archive/a.md", _doc(body="arc\n"))
+>         _write(repo, "notes.txt", "changed\n")
+>         _git(repo, "add", "-A")
+> >       erg = _git(repo, "commit", "-m", "deletion and neighbors")
+>
+> tests/test_commit_hook_stamp.py:396: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> repo = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4439/popen-gw2/test_deleted_and_nonheld_paths0/repo')
+> env_extra = None, check = True
+> args = ('commit', '-m', 'deletion and neighbors')
+> erg = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytes...' (/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/datetime.py)\n')
+>
+>     def _git(
+>         repo: Path,
+>         *args: str,
+>         env_extra: dict[str, str] | None = None,
+>         check: bool = True,
+>     ) -> subprocess.CompletedProcess[str]:
+>         erg = subprocess.run(
+>             [
+>                 "git",
+>                 "-C",
+>                 str(repo),
+>                 "-c",
+>                 "user.name=t",
+>                 "-c",
+>                 "user.email=t@example.invalid",
+>                 "-c",
+>                 "commit.gpgsign=false",
+>                 *args,
+>             ],
+>             capture_output=True,
+>             text=True,
+>             check=False,
+>             env=_env(**(env_extra or {})),
+>             timeout=120,
+>         )
+>         if check and erg.returncode != 0:
+> >           raise AssertionError(f"git {' '.join(args)} failed ({erg.returncode}): {erg.stderr.strip()}")
+> E           AssertionError: git commit -m deletion and neighbors failed (1): Traceback (most recent call last):
+> E             File "/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4439/popen-gw2/test_deleted_and_nonheld_paths0/repo/scripts/hooks/stamp_staged.py", line 48, in <module>
+> E               from datetime import UTC, date, datetime, timedelta
+> E           ImportError: cannot import name 'UTC' from 'datetime' (/Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.9/lib/python3.9/datetime.py)
+>
+> tests/test_commit_hook_stamp.py:109: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_commit_hook_stamp.py::test_measurement_refusal_warns_and_preserves_index
+> FAILED tests/test_commit_hook_stamp.py::test_post_stamp_validation_blocks_invalid_result
+> FAILED tests/test_commit_hook_stamp.py::test_commit_stamps_staged_held_documents
+> FAILED tests/test_commit_hook_stamp.py::test_later_failure_preserves_entire_index
+> FAILED tests/test_commit_hook_stamp.py::test_partial_staging_preserves_index_content
+> FAILED tests/test_commit_hook_stamp.py::test_future_threshold_matches_currency_gate
+> FAILED tests/test_commit_hook_stamp.py::test_worktree_stamp_respects_partial_staging
+> FAILED tests/test_commit_hook_stamp.py::test_beads_hook_still_runs_and_propagates_failure
+> FAILED tests/test_commit_hook_stamp.py::test_later_commit_abort_keeps_stamp
+> FAILED tests/test_commit_hook_stamp.py::test_current_checkpoint_stamp_is_unchanged
+> FAILED tests/test_commit_hook_stamp.py::test_unsafe_header_blocks_commit_with_diagnostic
+> FAILED tests/test_commit_hook_stamp.py::test_deleted_and_nonheld_paths_are_untouched
+> 12 failed, 3 passed in 1.14s
+> ```
+
+Stage-2 call, 2026-12-01: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1347 files, 6346 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +3 -3
+> - `scripts/hooks/install_stamp_hook.py` +6 -3
+> - `scripts/hooks/stamp_staged.py` +157 -159
+> - `tests/test_commit_hook_stamp.py` +153 -33
+>
+> Diagnostics:
+> ````text
+> - Runner format before post-run verification: ruff changed `scripts/hooks/stamp_staged.py`.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `tools/bd` is an input kind the targeted selector does not cover
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 102 lines of this gate left out …]
+> ........................................................................ [ 94%]
+> ........................................................................ [ 95%]
+> ........................................................................ [ 96%]
+> ........................................................................ [ 97%]
+> ........................................................................ [ 98%]
+> ........................................................................ [ 99%]
+> .................................................                        [100%]
+> =================================== FAILURES ===================================
+> ___________________ test_all_third_party_imports_are_guarded ___________________
+> [gw3] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/commit-hook-stamp/.venv/bin/python3
+>
+>     def test_all_third_party_imports_are_guarded() -> None:
+>         files = sorted(SCRIPTS.rglob("*.py"))
+>         assert SCRIPTS / "kit" / "probe.py" in files, "the scan must reach nested directories"
+>         importing: list[str] = []
+>         unguarded: list[str] = []
+>         acting_first: list[str] = []
+>         for path in files:
+>             source = path.read_text(encoding="utf-8")
+>             tree = ast.parse(source)
+>             if any(_third_party(node) for node in ast.walk(tree) if isinstance(node, ast.stmt)):
+>                 importing.append(path.relative_to(REPO_ROOT).as_posix())
+>             name = path.relative_to(REPO_ROOT).as_posix()
+>             if name in NOT_GUARDED:
+>                 continue
+>             unguarded += [f"{name}:{line} {dependency}" for line, dependency in unguarded_imports(source)]
+>             if path != GUARD:
+>                 acting_first += [f"{name}:{line}" for line in effects_before_guard(source)]
+>         assert "scripts/harness.py" in importing and "scripts/omnigent_policy.py" in importing, importing
+>         assert not unguarded, "third-party import without an earlier `import venv_guard`: " + ", ".join(unguarded)
+> >       assert not acting_first, "statement with an effect before the guard (a restart would repeat it): " + ", ".join(
+>             acting_first
+>         )
+> E       AssertionError: statement with an effect before the guard (a restart would repeat it): scripts/hooks/stamp_staged.py:52, scripts/hooks/stamp_staged.py:53
+> E       assert not ['scripts/hooks/stamp_staged.py:52', 'scripts/hooks/stamp_staged.py:53']
+>
+> tests/test_venv_guard.py:249: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   /Users/mikypiky/coding-harness/.claude/worktrees/commit-hook-stamp/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=60608) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   /Users/mikypiky/coding-harness/.claude/worktrees/commit-hook-stamp/tests/test_stage2.py:28797: DeprecationWarning: This process (pid=60588) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_venv_guard.py::test_all_third_party_imports_are_guarded - A...
+> 1 failed, 7591 passed, 17 skipped, 6 warnings in 1085.31s (0:18:05)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 71315 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:85:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 180]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 442]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:71:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:136:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:136:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:136:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:137:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:138:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:139:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> ````
