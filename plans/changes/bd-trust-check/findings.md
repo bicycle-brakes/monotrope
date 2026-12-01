@@ -537,3 +537,28 @@ Reviewed commit: 3ca1b4584758bd8006e69b51621e8208398d5d4d
 
 Phase 6 verdict: codex 01a23028-019b-76d0-b9bb-b77dc52f15a9, 2026-12-01
 Reviewer session: codex 01a23028-019b-76d0-b9bb-b77dc52f15a9 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1336 files, 6380 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_tracker_trust.py::test_trust_skip_reports_once_per_path — fault: removes the trust-list path from the start-hook warning — catches without switch: yes.
+> 
+> Guard evidence: tests/test_tracker_trust.py::test_missing_trust_inputs_fail_closed — fault: removes the trust-list path from the start-hook warning for the applicable list cases — catches without switch: yes.
+> 
+> Guard evidence: tests/test_tracker_trust.py::test_installed_helper_and_missing_helper — fault: replaces the handover’s visible unavailable-check report — catches without switch: yes.
+> 
+> Guard evidence: tests/test_tracker_trust.py::test_installer_and_helper_agree_on_list_path — fault: removes the trust-list path from the installer’s missing-list note — catches without switch: yes.
+> 
+> Guard evidence: tests/test_tracker_trust.py::test_trust_report_details_guard — fault: removes the trust-list path from the start-hook warning — catches without switch: yes.
+
+Reviewed commit: ae2bcd842071f3ec2bd23830c78b094f13d4a490
+
+Phase 6 verdict: codex 01a2307e-9c0d-7bd1-a162-c3063043e006, 2026-12-01
+Reviewer session: codex 01a2307e-9c0d-7bd1-a162-c3063043e006 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
