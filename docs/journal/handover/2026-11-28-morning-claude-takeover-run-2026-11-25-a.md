@@ -2,7 +2,7 @@
 title: "Session handover — 2026-11-28 morning: Claude Code took over Run 2026-11-25-a from agy, two merges, nine lanes waiting on the maintainer"
 category: handover
 created: 2026-11-28
-updated: 2026-11-28
+updated: 2026-12-01
 direction: framework->framework
 provenance: ai-drafted-reviewed
 produced_by:

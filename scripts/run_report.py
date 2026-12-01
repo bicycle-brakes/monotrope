@@ -346,7 +346,9 @@ def _is_verify_script(token: str) -> bool:
     return token == "scripts/verify_all.sh" or token.endswith("/scripts/verify_all.sh")
 
 
-def _stage2_row(tokens: list[str], pid: str, elapsed: str, changes: frozenset[str]) -> ProcessRow | None:
+def _stage2_row(
+    tokens: list[str], pid: str, elapsed: str, changes: frozenset[str], *, original_arguments: bool = False
+) -> ProcessRow | None:
     script = next((i for i, token in enumerate(tokens) if _is_stage2_script(token)), None)
     if script is None or script + 1 >= len(tokens) or tokens[script + 1] not in KNOWN_VERBS:
         return None
@@ -370,14 +372,27 @@ def _stage2_row(tokens: list[str], pid: str, elapsed: str, changes: frozenset[st
     }
     for token in arguments:
         if token == "--stage2-off":
-            # Its reason is optional. A known change or another option must
-            # remain available to the positional/option reader below.
-            following = next(arguments, None)
-            if following is None:
-                break
-            if following not in changes and not following.startswith("-"):
-                continue  # the explicit reason
-            token = following
+            if original_arguments:
+                # A job record keeps the caller's argument array, so the reason is the next
+                # argument, even when it names a known change; the `--stage2-off=REASON` form
+                # carries its value inside the token and needs nothing consumed (spec, criterion 6).
+                following = next(arguments, None)
+                if following is None:
+                    break
+                if not following.startswith("--"):
+                    continue
+                token = following
+            else:
+                # A whitespace-split ps line loses argument boundaries: its reason stays optional,
+                # and a known change or another option must remain available to the
+                # positional/option reader below (spec, criterion 7).
+                following = next(arguments, None)
+                if following is None:
+                    break
+                if following not in changes and not following.startswith("-"):
+                    continue  # the explicit reason
+                token = following
+            # Process an option following a historical bare flag below.
         if token in value_options:
             next(arguments, None)
             continue
@@ -487,7 +502,7 @@ def detached_job_lines(changes: frozenset[str], seen_pids: set[str]) -> list[str
         tokens = row["command"]
         process = None
         if row["runner_verb"] and stage2 is not None:
-            process = _stage2_row(tokens, str(pid), "", changes)
+            process = _stage2_row(tokens, str(pid), "", changes, original_arguments=True)
         if process is not None:
             label, change = process.label, process.change
         else:

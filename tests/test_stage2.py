@@ -800,6 +800,11 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     # the document subset as an unprotected `seconds` gate that matches the stand-in's document
     # vector — a test that needs another shape rewrites this file and commits the rewrite.
     (root / "decisions").mkdir()
+    # ADR 0014: the criterion-ledger gate the runner reuses reads the tree's
+    # adoption day and is not measured without a usable record (exit 3).
+    (root / "decisions" / "adoption.yaml").write_text(
+        "schema_version: 1\nadopted:\n  criterion-ledger: 2026-10-29\n", encoding="utf-8"
+    )
     (root / "decisions" / "gates.yaml").write_text(
         yaml.safe_dump(
             {
@@ -7837,21 +7842,139 @@ def test_checkpoint_git_failure_keeps_every_diagnostic_line(
             assert line in message, f"checkpoint discarded Git's diagnostic: {line}"
 
 
-@pytest.mark.parametrize("verb", ["explore", "implement"])
-def test_a_change_name_after_the_stage2_off_flag_is_named_as_eaten(
-    world: World, verb: str, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("verb", ["explore", "implement", "repair"])
+def test_stage2_off_requires_a_value(world: World, capsys: pytest.CaptureFixture[str], verb: str) -> None:
+    # Criterion 1. Planted fault: the bare flag starts a call, succeeds, or main catches and
+    # converts the parser exit. The value is mandatory, and argparse refuses on its own.
+    with pytest.raises(SystemExit) as raised:
+        world.run(verb, "demo", "--stage2-off")
+    assert raised.value.code == 2
+    assert "--stage2-off" in capsys.readouterr().err
+    assert world.calls() == []
+
+
+@pytest.mark.parametrize("reason", ["demo", "GLM weekly limit until 2026-12-01"])
+def test_stage2_off_required_reason_preserves_routes(
+    world: World, monkeypatch: pytest.MonkeyPatch, reason: str
 ) -> None:
+    # Criterion 2. Planted fault: a supported invocation rejects the supplied reason, replaces
+    # it, or chooses another route: explore runs alone on Haiku and carries the reason along.
+    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on Stage 1: {name}"))
+    world.script(claude=[{"stdout": f"Route fact from `src/app.py` with {reason}."}])
+    assert world.run("explore", "demo", "--stage2-off", reason) == 0
+    argv = world.calls("claude")[0]["argv"]
+    assert argv[argv.index("--model") + 1] == "claude-haiku-5-5", reason
+    text = world.research.read_text(encoding="utf-8")
+    assert "route stage-1" in text and f"reason {reason}" in text, (reason, text)
+
+
+def test_stage2_off_required_reason_preserves_the_implement_route(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Criterion 2 for implement (loop row L3-1; repair is pinned by
+    # test_stage2_off_repairs_with_one_sonnet_attempt_and_records_the_reason). Planted fault: the
+    # supplied reason is replaced or implement leaves its Stage-1 route (Sonnet 5.5).
+    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on Stage 1: {name}"))
+    successful_implementation(world)
+    reason = "GLM weekly limit until 2026-12-01"
+    assert world.run("implement", "demo", "--stage2-off", reason) == 0
+    calls = world.calls("claude")
+    assert calls, "implement made no Stage-1 call"
+    argv = calls[0]["argv"]
+    assert argv[argv.index("--model") + 1] == "claude-sonnet-5-5"
+    assert f"reason: {reason}" in world.plan.read_text(encoding="utf-8")
+
+
+def test_stage2_off_reason_remains_in_call_record(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Criterion 3. Planted fault: the phase artefact's call record omits the supplied reason,
+    # replaces it with the retired default, or moves it out of the runner route section.
+    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on Stage 1: {name}"))
+    successful_implementation(world)
+    reason = "GLM weekly limit until 2026-12-01"
+    assert world.run("implement", "demo", "--stage2-off", reason) == 0
+    record = world.plan.read_text(encoding="utf-8")
+    assert f"reason: {reason}" in record, record
+    assert "stage 2 disabled by caller" not in record, "the retired default replaced the caller's reason"
+    assert record.index("## Runner route") < record.index("## Time used")
+
+
+@pytest.mark.parametrize("verb", ["explore", "implement"])
+def test_stage2_off_reason_without_change_refuses(world: World, verb: str, capsys: pytest.CaptureFixture[str]) -> None:
+    # Criterion 4. Planted fault: a change name after the flag starts a call without the
+    # positional change, or the removed consumed-change guard still answers instead.
     assert world.run(verb, None, "--stage2-off", "demo") == 2
     error = capsys.readouterr().err
-    assert "`demo` was taken as the --stage2-off reason" in error and "--stage2-off=REASON" in error
+    assert "Name the change" in error, error
+    assert "was taken as the --stage2-off reason" not in error, "the removed guard answered"
     assert world.calls() == []
 
 
 @pytest.mark.parametrize("verb", ["draft", *REVIEW_VERBS, "release-loop"])
 def test_stage2_off_is_only_for_work_verbs(world: World, verb: str) -> None:
     # Criterion 26. Planted fault: `draft` joins the verbs that accept `--stage2-off`.
-    assert world.run(verb, "demo", "--stage2-off") == 2
+    assert world.run(verb, "demo", "--stage2-off", "r") == 2
     assert world.calls() == []
+
+
+def stage2_off_instruction_problems(texts: dict[str, str]) -> list[str]:
+    """Criterion 8: every current instruction that shows the fallback requires the reason value."""
+    found = []
+    for name, text in texts.items():
+        if "--stage2-off [REASON]" in text:
+            found.append(f"{name} presents the reason as optional")
+        if re.search(r'--stage2-off "?<reason>', text):
+            found.append(f"{name} spells the placeholder other than <REASON>")
+        if re.search(r"`[^`\n]*\b(?:explore|implement|repair)\s+<change>\s+--stage2-off`", text):
+            found.append(f"{name} presents a bare fallback invocation")
+    for name in ("docs/WORKFLOW.md", "prompts/01-explore.md", "prompts/04-implement.md", "README.md"):
+        if "--stage2-off <REASON>" not in texts[name]:
+            found.append(f"{name} shows no mandatory reason value")
+    if "--stage2-off <REASON>" not in texts["scripts/stage2.py module docstring"]:
+        found.append("the module docstring shows no mandatory reason value")
+    if "--stage2-off REASON" not in texts["scripts/stage2.py --help"]:
+        found.append("the --help text shows no mandatory reason value")
+    if "add --stage2-off <REASON>" not in texts["scripts/stage2.py next-step message"]:
+        found.append("the next-step message shows no mandatory reason value")
+    return found
+
+
+def test_stage2_off_current_instructions_require_reason(capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 8. Planted fault: a current instruction presents the reason as optional or the
+    flag as bare, so an invocation a caller copies from it is refused with exit 2."""
+    with pytest.raises(SystemExit):
+        stage2.main(["--help"])
+    usage = capsys.readouterr().out
+    texts = {
+        "docs/WORKFLOW.md": WORKFLOW.read_text(encoding="utf-8"),
+        "prompts/01-explore.md": (PROMPTS / "01-explore.md").read_text(encoding="utf-8"),
+        "prompts/04-implement.md": (PROMPTS / "04-implement.md").read_text(encoding="utf-8"),
+        "README.md": (REPO_ROOT / "README.md").read_text(encoding="utf-8"),
+        "scripts/stage2.py module docstring": stage2.__doc__ or "",
+        "scripts/stage2.py --help": usage,
+        "scripts/stage2.py next-step message": (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8"),
+    }
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        texts["docs/WORKFLOW.md"] = texts["docs/WORKFLOW.md"].replace(
+            "implement <change> --stage2-off <REASON>", "implement <change> --stage2-off", 1
+        )
+    assert stage2_off_instruction_problems(texts) == []
+    planted = {
+        **texts,
+        "docs/WORKFLOW.md": texts["docs/WORKFLOW.md"].replace("--stage2-off <REASON>", "--stage2-off [REASON]", 1),
+    }
+    assert stage2_off_instruction_problems(planted), "an optional reason is not detected"
+    planted = {
+        **texts,
+        "docs/WORKFLOW.md": texts["docs/WORKFLOW.md"].replace("--stage2-off <REASON>", "without a reason"),
+    }
+    assert stage2_off_instruction_problems(planted), "a missing reason value is not detected"
+
+
+def test_stage2_off_remaining_instruction_mentions_require_reason() -> None:
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    assert "`--stage2-off <REASON>`: where Stage 2 is off" in workflow
+    assert "`--stage2-off <REASON>` included, and a change implemented" in workflow
+    assert "and `--stage2-off <REASON>` to explore, implement and repair" in (stage2.__doc__ or "")
 
 
 def test_filling_the_marks_keeps_the_updated_stamp_current(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -19150,10 +19273,16 @@ def test_repair_lifecycle_checkpoint_rollback_reports_restoration(
     assert world.calls("make"), "the passing attempt must reach the checkpoint guard"
     assert git(world.root, "rev-parse", "HEAD") == baseline
     assert (world.root / "src/app.py").read_text(encoding="utf-8") == "value = 1\n"
+    # The pre-check restoration line survives the rollback's findings restore; the rollback moved
+    # nothing itself, so no second line calls the fields unchanged (restore-keeps-runner-entries,
+    # criterion 6).
+    lines = [line for line in world.text().splitlines() if line.startswith(stage2.RESTORATION_PREFIX)]
+    assert len(lines) == 1, "the pre-check report is missing, repeated or contradicted"
     for relative, content in baseline_bytes.items():
         standing = (world.root / relative).read_text(encoding="utf-8")
         assert stage2.frontmatter_fields(standing) == stage2.frontmatter_fields(content.decode("utf-8")), relative
         assert f"{relative} — status, implementation_status" in restored_line(world)
+    assert stage2.LIFECYCLE_UNCHANGED not in restored_line(world)
     assert "fixed — tests/test_fix.py::test_fix" not in world.text()
 
 
@@ -25097,7 +25226,7 @@ def implement_line_problems(line: str) -> list[str]:
         found.append("the implement prompt does not name the live runner verb")
     if "Sonnet 5.5 at effort `medium`" not in line or "claude-sonnet-5-5" not in line:
         found.append("the implement prompt does not pin the Stage-1 route to Sonnet 5.5 at effort `medium`")
-    if "--stage2-off [REASON]" not in line:
+    if "--stage2-off <REASON>" not in line:
         found.append("the implement prompt does not name the explicit fallback option")
     if "leak-check BLOCK stops" not in line or "never falls back" not in line:
         found.append("the implement prompt does not stop a leak without fallback")
@@ -25120,7 +25249,7 @@ def test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback() ->
     assert line.startswith("GLM 5.3 Flash —")
     for required in (
         "stage2.py explore <change>",
-        "--stage2-off [REASON]",
+        "--stage2-off <REASON>",
         "Haiku 5.5 explores",
         "leak-check BLOCK stops",
         "never falls back",
@@ -25129,7 +25258,7 @@ def test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback() ->
     for planted in ("Haiku 5.5 — much input", "GLM 5.3 Flash — much input; Haiku 5.5 explores"):
         bad = model_line(f"**Model:** {planted}\n**Input:** x\n")
         assert not all(
-            phrase in bad for phrase in ("stage2.py explore <change>", "--stage2-off [REASON]", "Haiku 5.5 explores")
+            phrase in bad for phrase in ("stage2.py explore <change>", "--stage2-off <REASON>", "Haiku 5.5 explores")
         ), planted
 
 
@@ -25193,12 +25322,19 @@ def flash_runner_doctrine_problems(texts: dict[str, str]) -> list[str]:
         ("explore prompt", explore),
         ("implement prompt", implement),
     ):
-        if "--stage2-off [REASON]" not in one:
-            found.append(f"{name} does not name the explicit Stage-1 route")
         if "leak" not in one.lower() or not any(
             phrase in one.lower() for phrase in ("without fallback", "never falls back", "never selects the fallback")
         ):
             found.append(f"{name} does not stop on a leak without fallback")
+    for name, one in (
+        ("workflow", workflow),
+        ("explore prompt", explore),
+        ("implement prompt", implement),
+    ):
+        if "--stage2-off <REASON>" not in one:
+            found.append(f"{name} does not name the explicit Stage-1 route")
+    if not any(form in agents for form in ("--stage2-off [REASON]", "--stage2-off <REASON>")):
+        found.append("agents does not name the explicit Stage-1 route")
     if (
         not re.search(r"runner runs its post-run check|runner runs (?:exactly )?`make verify`", workflow)
         or "checkpoint commit" not in workflow
@@ -25219,7 +25355,7 @@ def test_the_doctrine_and_prompts_say_the_flash_verbs_are_live() -> None:
     texts = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in paths}
     assert flash_runner_doctrine_problems(texts) == []
     for name, needle, replacement in (
-        ("docs/WORKFLOW.md", "--stage2-off [REASON]", "automatic fallback"),
+        ("docs/WORKFLOW.md", "--stage2-off <REASON>", "automatic fallback"),
         ("AGENTS.md", "without fallback", "with fallback"),
         ("prompts/01-explore.md", "stage2.py explore <change>", "stage2.py research <change>"),
         ("prompts/04-implement.md", "file tools but no command tool", "all tools"),
@@ -25265,7 +25401,7 @@ def test_no_fable_in_the_routing_rows_or_the_prompts() -> None:
 def test_the_flash_rows_say_they_are_live_through_the_runner() -> None:
     one = flat(section(WORKFLOW.read_text(encoding="utf-8"), "## 4 · "))
     assert "The two Flash rows are live through the runner." in one
-    for phrase in ("`explore` starts phase 1", "`implement` starts phase 4", "--stage2-off [REASON]"):
+    for phrase in ("`explore` starts phase 1", "`implement` starts phase 4", "--stage2-off <REASON>"):
         assert phrase in one
     assert "The two Flash rows are decided and not built." not in one and "Until that is built" not in one
 
@@ -36802,3 +36938,34 @@ def test_checkpoint_refresh_map_failure_rolls_back(world: World, monkeypatch: py
         pytest.fail("refresh map refusal did not stop the checkpoint")
     assert app.read_text() == before
     assert git(world.root, "rev-parse", "HEAD") == baseline
+
+
+@pytest.mark.parametrize(
+    "verb", ["explore", "implement", "repair", "draft", "spec-review", "review", "review-loop", "release-loop"]
+)
+def test_restore_baseline_advice_matches_verb(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, verb: str) -> None:
+    monkeypatch.setattr(stage2, "_git_output", lambda *_args: "")
+    try:
+        message = stage2.restore_baseline(tmp_path, "baseline", set(), planned=(["changed.py"], []), verb=verb)
+    except TypeError as error:
+        pytest.fail(f"restoration must select advice for {verb}: {error}")
+    assert "rerun the verb" in message
+    assert ("--stage2-off <REASON>" in message) == (verb in {"explore", "implement", "repair"})
+
+
+def test_flash_doctrine_duplicate_guard_is_absent() -> None:
+    source = Path(__file__).read_text(encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        source += "\ndef test_flash_doctrine_fallback_literals_guard(): pass\n"
+    tree = ast.parse(source)
+    names = [node.name for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)]
+    assert "test_flash_doctrine_fallback_literals_guard" not in names
+    assert "test_the_doctrine_and_prompts_say_the_flash_verbs_are_live" in names
+
+
+def test_stage2_off_missing_value_avoids_argparse_wording() -> None:
+    source = inspect.getsource(test_stage2_off_requires_a_value)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        source = source.replace('"--stage2-off" in capsys', '"argument --stage2-off" in capsys')
+    assert '"argument --stage2-off"' not in source
+    assert '"--stage2-off" in capsys' in source
