@@ -581,7 +581,7 @@ def test_other_changes_statements_are_outside_scope(world: World) -> None:
             # phase-6 F-1: an unmeasured gate that names a writable path of the change is still no work
             "check_research_handoff.py",
             3,
-            "research-handoff: plans/changes/demo/spec.md cannot be read: [Errno 13] Permission denied\n",
+            "research-handoff: not measured - demo: spec.md cannot be read: [Errno 13] Permission denied\n",
         ),
     ],
 )
@@ -830,3 +830,13 @@ def test_each_reader_reads_its_real_gate(
     assert sorted(set(paths) - set(stage2._gate_failure_paths(root, gate_id, output))) == [], output
     if fix is not None:
         assert any(command.startswith(fix) for command in stage2._gate_fix_commands(output)), output
+
+
+def test_unmeasured_gate_naming_an_outside_file_refuses(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Phase-6 F-1 (second re-check): an unmeasured gate that names decisions.md still refuses implement."""
+    prepared(world, "implement")
+    commands = LocalCommands(monkeypatch)
+    output = "research-handoff: not measured - demo: decisions.md cannot be read: [Errno 13] Permission denied\n"
+    commands.outcomes["entry"] = lambda command: (3, output) if "check_research_handoff.py" in command[2] else (0, "")
+    assert world.run("implement") != 0
+    assert world.calls("claude") == [], "a model was called although no attempt could fix the named file"

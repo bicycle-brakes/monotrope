@@ -13712,8 +13712,20 @@ def entry_preflight(
                 f"gate `{gate['id']}` could not measure; this is no fault for the attempt to fix:\n"
                 + output.strip()[:2000]
             )
-            # One choke point for the mechanism (L2-3, phase-6 F-1): an unmeasured gate's output is never
-            # read for paths, so nothing it names reaches the attempt or a refusal.
+            # One rule for the mechanism (L2-3, phase-6 F-1 of both re-checks): an unmeasured gate never
+            # becomes work for the attempt, but a file it names outside the verb's writable scope still
+            # refuses the start - no attempt could fix it.
+            try:
+                named_outside = sorted(
+                    {path for path in _gate_failure_paths(root, str(gate["id"]), output) if not writable(path)}
+                )
+            except OSError as error:
+                raise Refused(f"{PREFLIGHT_LABEL} {verb} · a failing path cannot be examined ({error}).") from error
+            if named_outside:
+                refusals.append(
+                    f"gate `{gate['id']}` could not measure and names a file outside this verb's writable scope: "
+                    + ", ".join(f"`{path}`" for path in named_outside)
+                )
             continue
         commands = _gate_fix_commands(output)
         paths = _gate_failure_paths(root, str(gate["id"]), output)
