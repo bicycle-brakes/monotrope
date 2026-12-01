@@ -732,6 +732,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/hermes-runner/plan.md`](changes/hermes-runner/plan.md) | draft | partial | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/research.md`](changes/hermes-runner/research.md) | draft | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/spec.md`](changes/hermes-runner/spec.md) | draft | none | 2026-10-05 | coding-harness-i3y |
+| [`changes/hooks-registered/decisions.md`](changes/hooks-registered/decisions.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
+| [`changes/hooks-registered/findings.md`](changes/hooks-registered/findings.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
+| [`changes/hooks-registered/plan.md`](changes/hooks-registered/plan.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
+| [`changes/hooks-registered/research.md`](changes/hooks-registered/research.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
+| [`changes/hooks-registered/spec.md`](changes/hooks-registered/spec.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
 | [`changes/ladder-next-step/decisions.md`](changes/ladder-next-step/decisions.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/findings.md`](changes/ladder-next-step/findings.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/plan.md`](changes/ladder-next-step/plan.md) | draft | none | 2026-11-24 | coding-harness-hwll |
@@ -771,6 +776,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/research-swarm-resume/plan.md`](changes/research-swarm-resume/plan.md) | draft | none | 2026-11-26 | coding-harness-f6qj |
 | [`changes/research-swarm-resume/research.md`](changes/research-swarm-resume/research.md) | draft | none | 2026-11-26 | coding-harness-f6qj |
 | [`changes/research-swarm-resume/spec.md`](changes/research-swarm-resume/spec.md) | draft | none | 2026-11-26 | coding-harness-f6qj |
+| [`changes/restore-keeps-runner-entries/decisions.md`](changes/restore-keeps-runner-entries/decisions.md) | draft | none | 2026-11-28 | coding-harness-7awf |
+| [`changes/restore-keeps-runner-entries/findings.md`](changes/restore-keeps-runner-entries/findings.md) | draft | none | 2026-11-28 | coding-harness-7awf |
+| [`changes/restore-keeps-runner-entries/plan.md`](changes/restore-keeps-runner-entries/plan.md) | draft | none | 2026-11-28 | coding-harness-7awf |
+| [`changes/restore-keeps-runner-entries/research.md`](changes/restore-keeps-runner-entries/research.md) | draft | none | 2026-11-28 | coding-harness-7awf |
+| [`changes/restore-keeps-runner-entries/spec.md`](changes/restore-keeps-runner-entries/spec.md) | draft | none | 2026-11-28 | coding-harness-7awf |
 | [`changes/review-diff-4000/decisions.md`](changes/review-diff-4000/decisions.md) | draft | none | 2026-11-21 | coding-harness-mwzv.4 |
 | [`changes/review-diff-4000/findings.md`](changes/review-diff-4000/findings.md) | draft | none | 2026-11-21 | coding-harness-mwzv.4 |
 | [`changes/review-diff-4000/plan.md`](changes/review-diff-4000/plan.md) | draft | none | 2026-11-21 | coding-harness-mwzv.4 |
