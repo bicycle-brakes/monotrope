@@ -807,12 +807,23 @@ def test_installation_check_reports_missing_invocation(tmp_path):
     assert erg.returncode == 1
     assert str(hook) in erg.stderr
 
+    # a hand-written call line is not the canonical block (phase-6 R-2: no reading of shell text)
     hook.write_text("#!/usr/bin/env sh\npython3 scripts/hooks/stamp_staged.py || exit 1\n", encoding="utf-8")
-    erg = run()
-    assert erg.returncode == 0
+    assert run().returncode == 1
 
-    # a commented-out call is no call
+    # the installer's canonical block passes
+    hook.write_text(installer.with_stamp_block("#!/usr/bin/env sh\n"), encoding="utf-8")
+    assert run().returncode == 0
+
+    # a commented-out call, a call inside `if false` and a block after the Beads section are no call
     assert not installer.has_invocation("# python3 scripts/hooks/stamp_staged.py || exit 1\n")
+    block = "\n".join(installer.BLOCK_LINES)
+    assert not installer.has_invocation(
+        f"#!/usr/bin/env sh\nif false; then\n{block}\nfi\n".replace(block, "  " + block)
+    )
+    beads = "# --- BEGIN BEADS INTEGRATION v1 ---\nbd hooks run pre-commit\n# --- END BEADS INTEGRATION v1 ---\n"
+    assert not installer.has_invocation(f"#!/usr/bin/env sh\n{beads}{block}\n")
+    assert installer.has_invocation(f"#!/usr/bin/env sh\n{block}\n{beads}")
 
 
 def test_current_checkpoint_stamp_is_unchanged(tmp_path):
@@ -832,13 +843,25 @@ def test_current_checkpoint_stamp_is_unchanged(tmp_path):
     assert _git(repo, "status", "--porcelain").stdout == ""
 
 
-def test_tracked_hook_calls_the_stamp():
-    # criterion 14: the repository's own tracked hook carries the call line, checked in make verify
+def test_tracked_hook_calls_the_stamp(tmp_path):
+    # criterion 14, as behaviour (phase-6 R-2): the repository's own tracked hook, run by a real
+    # commit, stamps a staged stale held document; no reading of shell text can pass this
     hook = REPO_ROOT / ".beads" / "hooks" / "pre-commit"
     text = hook.read_text(encoding="utf-8")
-    assert installer.has_invocation(text), f"{hook} does not call scripts/hooks/stamp_staged.py"
-    assert text.index(installer.BEGIN) < text.index(installer.BEADS_BEGIN), "the stamp must run before the tracker step"
+    assert installer.has_invocation(text), f"{hook} lacks the installer's canonical block before the tracker step"
     assert os.access(hook, os.X_OK), f"{hook} is not executable"
+    repo = _repo(tmp_path)
+    copied = repo / ".beads" / "hooks" / "pre-commit"
+    copied.parent.mkdir(parents=True, exist_ok=True)
+    copied.write_text(text, encoding="utf-8")
+    copied.chmod(0o755)
+    _write(repo, "docs/tracked-hook.md", _doc())
+    _git(repo, "add", "-A")
+    erg = _git(repo, "commit", "-m", "through the tracked hook")
+    assert erg.returncode == 0, erg.stderr
+    assert f"updated: {TODAY.isoformat()}".encode() in _blob(repo, "HEAD", "docs/tracked-hook.md"), (
+        "the tracked hook committed a stale held document unstamped"
+    )
 
 
 def test_clock_override_requires_test_marker(monkeypatch, capsys):
@@ -902,12 +925,21 @@ def test_partly_malformed_map_warns_and_preserves_index(tmp_path, bad):
     assert (repo / "docs/new.md").read_text() == _doc()
 
 
-def test_nonheld_symlink_target_can_commit(tmp_path):
+def test_held_symlink_to_a_nonheld_target_is_judged_like_the_gate(tmp_path):
+    # phase-6 R-1: the currency gate follows a held link (is_file) and judges the target's content,
+    # whoever holds the target; a headerless target would turn the gate red, so the hook refuses
+    # with a fix that works (edit the header by hand) instead of "stage the target"
     repo = _repo(tmp_path)
     _install_hook(repo)
     _write(repo, "README.md", "No frontmatter\n")
     os.symlink("../README.md", repo / "docs/link.md")
     _git(repo, "add", "README.md", "docs/link.md")
+    result = _git(repo, "commit", "-m", "link", check=False)
+    assert result.returncode != 0
+    assert "docs/link.md" in result.stderr and "README.md" in result.stderr and "hand" in result.stderr
+    # with a current header on the target, the same link commits
+    _write(repo, "README.md", _doc(TODAY.isoformat()))
+    _git(repo, "add", "README.md")
     result = _git(repo, "commit", "-m", "link", check=False)
     assert result.returncode == 0, result.stderr
 

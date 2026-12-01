@@ -21,7 +21,6 @@ from __future__ import annotations
 
 import argparse
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -48,13 +47,20 @@ BLOCK_LINES = [
 
 
 def has_invocation(text: str) -> bool:
-    """Recognize a standalone stamping command that propagates failure."""
-    command = re.compile(
-        r"^\s*python3\s+(?:\"[^\"\n]*scripts/hooks/stamp_staged\.py\"|"
-        r"'[^'\n]*scripts/hooks/stamp_staged\.py'|"
-        r"[^\s\"']*scripts/hooks/stamp_staged\.py)\s+\|\|\s+exit\s+1\s*(?:#.*)?$"
-    )
-    return any(command.fullmatch(line) for line in text.splitlines())
+    """The hook carries the installer's canonical block, byte for byte, as top-level lines.
+
+    No reading of shell text: a stamping line inside `echo`, a string, `if false` or any other
+    construct is not the canonical block, so the check cannot be talked into passing (phase-6
+    P6-1 and R-2, one mechanism, one choke point). The block must also stand before the Beads
+    managed section when there is one, so stamping runs before the tracker step.
+    """
+    lines = text.split("\n")
+    width = len(BLOCK_LINES)
+    starts = [i for i in range(len(lines) - width + 1) if lines[i : i + width] == BLOCK_LINES]
+    if len(starts) != 1:
+        return False
+    beads = next((i for i, line in enumerate(lines) if line.startswith(BEADS_BEGIN)), None)
+    return beads is None or starts[0] < beads
 
 
 def with_stamp_block(text: str) -> str:

@@ -406,8 +406,9 @@ def main() -> int:
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(target), os.fsdecode(link.stdout)))
             if target not in entries or entries[target][0] == "120000":
                 continue  # like the gate's is_file(), a dangling link is not held
-            if not currency.is_held(target, paths, excluded):
-                continue
+            # The gate follows a held link and judges the content, whoever holds the target
+            # (phase-6 R-1); only a held, staged target is stamped by this hook itself.
+            target_held = currency.is_held(target, paths, excluded)
             blob = _git(root, _base_env(), "cat-file", "blob", entries[target][1])
             try:
                 result = currency.read_updated(blob.stdout.decode("utf-8")) if blob.returncode == 0 else None
@@ -417,7 +418,12 @@ def main() -> int:
                 continue
             if target in held and entries[target][0] != "120000":
                 continue  # the selected target is checked and stamped separately
-            refusals.append(f"{path}: link target needs a stamp — commit refused; fix: stage the target")
+            if target_held:
+                refusals.append(f"{path}: link target needs a stamp — commit refused; fix: stage the target")
+            else:
+                refusals.append(
+                    f"{path}: link target {target} carries no current `updated:` — commit refused; fix: {FIX_HAND}"
+                )
             continue
         erg = _git(root, _base_env(), "cat-file", "blob", oid)
         if erg.returncode != 0:
