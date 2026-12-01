@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-7awf
@@ -38,7 +38,7 @@ At commit `5e5313ce`, the research traces a credential scan writing a skipped-sc
    *Refuted by:* the refusal results in an additional findings write.
 5. When implement or repair restores findings, the same preservation and attribution rules apply, subject to criterion 1's exceptions (repair writes restoration notices and lines under `protect_lifecycle=True`, so it is covered; S-8 reading A, superseding S-4).
    *Refuted by:* either verb loses a genuine record or retains an attempt-authored edit in the same circumstances.
-6. When implement or repair writes a runner record identical to one already written since that attempt's own snapshot, it is not appended a second time, including on an accepted attempt without a restore: the scans at `:12524`, `:12807` and the checkpoint scan at `:9865` leave one copy of the same skip record under one audit line (S-12 reading A, the criterion as written). Records from earlier attempts or runs do not suppress a new one (S-9, reading B). A rolled-back attempt keeps one restoration line per distinct report: the line written at `:12883` survives the `CheckpointRolledBack` restore, and the line at `:12934` carries only the rollback's own part (`rollback_report` and `broken`), not the lifecycle report again (S-14).
+6. When implement or repair writes a runner record identical to one already written since that attempt's own snapshot, it is not appended a second time, including on an accepted attempt without a restore: the scans at `:12524`, `:12807` and the checkpoint scan at `:9865` leave one copy of the same skip record under one audit line (decisions.md Q-3: the criterion is limited to implement and repair). Records from earlier attempts or runs do not suppress a new one (S-9, reading B). A rolled-back attempt keeps one restoration line per distinct report: the line written at `:12883` survives the `CheckpointRolledBack` restore, and the line at `:12934` carries only the rollback's own part (`rollback_report` and `broken`), not the lifecycle report again (S-14).
    *Refuted by:* the same record appears twice for one implement or repair attempt; an attempt's own scan record is missing because an earlier attempt wrote the same text; or a rolled-back attempt shows the lifecycle report in two restoration lines, including when both reports are identical (decisions.md Q-4).
 
 ## Non-goals

@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-28
 created: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-7awf
@@ -295,3 +295,55 @@ Stage-2 call, 2026-11-30: implement · attempt 3 · route stage-1 · endpoint cl
 > FAILED tests/test_feedback_channel.py::test_every_skip_here_carries_a_future_expiry_date
 > 1 failed, 15 passed in 13.43s
 > ```
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model hy4-flash-free · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model hy3 · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model hy4-preview · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model kimi-k2.7-code · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model deepseek-v4-pro · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model glm-5.3 · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model grok-4.7 · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model qwen3.8-max · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model kimi-k3 · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1351 files, 6345 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1351 files, 6346 commits, 12 rules.
+
+## Orchestrator hand finish — 2026-12-01
+
+The implement run of 2026-11-30 ended red: attempt 2's full `make verify` failed `tests/test_stage2.py::test_repair_lifecycle_checkpoint_rollback_reports_restoration` (fixed by attempt 3) and `tests/test_feedback_channel.py::test_every_skip_here_carries_a_future_expiry_date`; attempt 3 stopped only on the second, whose six skip deadlines had expired on 2026-11-30 and which origin/main moved to 2026-12-31 (23344b9d). The orchestrator kept attempt 3 by hand, merged origin/main, and the full `make verify` is green on the merge (loop row L1-12). Spec criterion 6 now cites decisions.md Q-3 instead of "S-12 reading A" (loop row L1-11).
