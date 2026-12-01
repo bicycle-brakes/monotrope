@@ -6,10 +6,10 @@ Every ``plan.md`` of a change carries exactly one section headed
 This gate holds that section: a named test that is no longer defined, a
 criterion of the spec without an entry, an entry for a criterion the spec does
 not have, and a line in none of the three entry forms are findings (ADR 0013;
-``decisions.md`` Q-1 and Q-2 of the change ``criterion-test-ledger``, bead
+``decisions.md`` Q-1 of the change ``criterion-test-ledger``, bead
 coding-harness-909). Deleting or renaming a test then turns ``make verify``
 red until its ledger line changes with it — while the change is live and,
-from 2026-10-11 on, after it is archived too.
+from the repository's recorded adoption day on, after it is archived too.
 
 The three entry forms, one line each:
 
@@ -31,10 +31,13 @@ The gate never imports or runs a named test file (spec criterion 7).
 
 Archived plans are held like live ones as soon as they carry a ledger section.
 An archived plan without one is exempt only when its header holds exactly one
-line ``date: YYYY-MM-DD`` with a real calendar date before the cut-off;
-a quoted, commented, missing, impossible or doubled date measures instead of
-exempting. A change folder without a ``plan.md`` — live or archived — is not
-examined at all (spec criterion 1).
+line ``date: YYYY-MM-DD`` with a real calendar date before the repository's
+recorded adoption day for this gate — the ``criterion-ledger`` entry of
+``decisions/adoption.yaml``, read once per run through ``scripts/adoption.py``
+(ADR 0014); a quoted, commented, missing, impossible or doubled date measures
+instead of exempting, and a repository without a usable record is not
+measured (exit 3). A change folder without a ``plan.md`` — live or archived —
+is not examined at all (spec criterion 1).
 
 Usage:
     python3 scripts/check_criterion_ledger.py [--root DIR]
@@ -55,12 +58,18 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+import venv_guard  # noqa: F401 — before adoption's PyYAML import
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import adoption  # noqa: E402 — the one reader of the adoption record
+
 CHANGES_DIR = "plans/changes"
 ARCHIVE = "archive"
 HEADING = "## Criterion ledger"
-# The day of the maintainer's answers (decisions.md Q-2); changing it is a
-# governance act, stated in docs/WORKFLOW.md beside this gate.
-CUTOFF = date(2026, 10, 11)
+# The id of this gate in decisions/gates.yaml: the key of its adoption day in
+# decisions/adoption.yaml — the archive-exemption boundary, read once per run.
+# Changing that day is a governance act, stated in docs/WORKFLOW.md beside this gate.
+GATE = "criterion-ledger"
 
 _N = r"(?P<n>[1-9][0-9]*)"
 _REF = r"(?P<path>tests/(?:[^\s/:`]+/)*test_[^\s/:`]*\.py)::(?P<function>test_[A-Za-z0-9_]*)"
@@ -253,12 +262,14 @@ def criterion_numbers(spec_text: str) -> set[int]:
     return numbers
 
 
-def exempt_by_date(plan_text: str) -> bool:
+def exempt_by_date(plan_text: str, cutoff: date) -> bool:
     """Whether an archived plan without a ledger is exempt by its header date alone.
 
     Exactly one header line ``date: YYYY-MM-DD`` with a real calendar date
-    before the cut-off exempts (decisions.md Q-2); a quoted, commented,
-    missing, impossible or doubled date measures instead of exempting.
+    before ``cutoff`` — the adoption day this repository records for the gate
+    in the ``criterion-ledger`` entry of ``decisions/adoption.yaml`` (ADR 0014)
+    — exempts; a quoted, commented, missing, impossible or doubled date
+    measures instead of exempting.
     """
     lines = _lines(plan_text)
     if not lines or lines[0] != "---":
@@ -277,7 +288,7 @@ def exempt_by_date(plan_text: str) -> bool:
         day = date.fromisoformat(dated[0].group(1))
     except ValueError:
         return False
-    return day < CUTOFF
+    return day < cutoff
 
 
 def read(path: Path) -> Reading:
@@ -304,11 +315,13 @@ def _defined(text: str, function: str) -> bool:
     return re.search(rf"^def {function}\(", text, re.M | re.ASCII) is not None
 
 
-def measure(root: Path) -> tuple[list[tuple[str, int, str]], Tally]:
-    """Measure every held plan under root; return the findings and the counts.
+def measure(root: Path) -> tuple[list[tuple[str, int, str]], Tally, date]:
+    """Measure every held plan under root; return the findings, the counts and
+    the recorded adoption day.
 
     Raises CannotMeasure when root is not a readable directory holding
-    ``plans/changes/``.
+    ``plans/changes/``, or when the adoption record cannot be read (the root
+    checks run first, so they keep their own diagnostics).
     """
     if not root.is_dir():
         raise CannotMeasure(f"{root} is not a readable directory")
@@ -322,20 +335,25 @@ def measure(root: Path) -> tuple[list[tuple[str, int, str]], Tally]:
     except OSError as error:
         # exists but cannot be listed: not a readable directory (criterion 18)
         raise CannotMeasure(f"{changes} cannot be listed ({error.strerror or error})") from error
+    try:
+        cutoff = adoption.adopted_on(root, GATE)
+    except adoption.NotRecorded as cannot:
+        raise CannotMeasure(str(cannot)) from None
     findings: list[tuple[str, int, str]] = []
     tally = Tally()
     files: dict[Path, Reading] = {}
     for folder in live:
-        _measure_plan(root, folder, False, findings, tally, files)
+        _measure_plan(root, folder, False, cutoff, findings, tally, files)
     for folder in archived:
-        _measure_plan(root, folder, True, findings, tally, files)
-    return findings, tally
+        _measure_plan(root, folder, True, cutoff, findings, tally, files)
+    return findings, tally, cutoff
 
 
 def _measure_plan(
     root: Path,
     folder: Path,
     archived: bool,
+    cutoff: date,
     findings: list[tuple[str, int, str]],
     tally: Tally,
     files: dict[Path, Reading],
@@ -362,7 +380,7 @@ def _measure_plan(
     lines = _lines(text)
     sections = ledger_sections(lines)
     if not sections:
-        if archived and exempt_by_date(text):
+        if archived and exempt_by_date(text, cutoff):
             tally.exempt += 1
         else:
             missing = f'{plan_rel} has no "{HEADING}" section'
@@ -467,11 +485,11 @@ def _s(count: int, word: str) -> str:
 def run(root: Path, out: Callable[[str], None] = print) -> int:
     """Run the gate over root; print and return the exit code."""
     try:
-        findings, tally = measure(root)
+        findings, tally, cutoff = measure(root)
     except CannotMeasure as exc:
         out(f"criterion-ledger: not measured — {exc}")
         return 3
-    exempt = f"{_s(tally.exempt, 'archived plan')} dated before {CUTOFF.isoformat()} exempt"
+    exempt = f"{_s(tally.exempt, 'archived plan')} dated before {cutoff.isoformat()} exempt"
     if findings:
         for path, line, finding in sorted(findings):
             out(f"{path}:{line}: {finding}" if line else f"{path}: {finding}")

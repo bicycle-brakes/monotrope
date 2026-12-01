@@ -100,6 +100,12 @@ class Fixture:
         self.render_path = root / "tracker-render.jsonl"
         self.archive.mkdir(parents=True)
         self.render_path.write_text("", encoding="utf-8")
+        # ADR 0014: the real ledger gate the tests reuse reads the tree's
+        # adoption day and is not measured without a usable record (exit 3).
+        (root / "decisions").mkdir()
+        (root / "decisions" / "adoption.yaml").write_text(
+            "schema_version: 1\nadopted:\n  criterion-ledger: 2026-10-29\n", encoding="utf-8"
+        )
 
     def add(
         self,
