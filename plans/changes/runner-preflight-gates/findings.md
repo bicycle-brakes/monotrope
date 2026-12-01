@@ -597,3 +597,24 @@ Reviewed commit: f1c2c9d3a38ad57385ec3e3e4424b5c68e8eb7b9
 
 Phase 6 verdict: codex 01a2321b-8c3d-7de0-80e4-2d902e67bd95, 2026-12-01
 Reviewer session: codex 01a2321b-8c3d-7de0-80e4-2d902e67bd95 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1346 files, 6432 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_stage2_preflight_gates.py::test_interview_case_exercises_its_own_output — fault: the interview case supplies ADR-gate output instead of interview-gate output — catches without switch: yes.
+> 
+> Guard evidence: tests/test_stage2_preflight_gates.py::test_world_calls_show_the_entry_checks_launches — fault: `World.calls` hides entry-check launches — catches without switch: yes.
+> 
+> Guard evidence: tests/test_stage2_preflight_gates.py::test_each_reader_reads_its_real_gate — fault: gate finding lines are prefixed so their paths no longer match the readers — catches without switch: yes.
+
+Reviewed commit: 4517c9d3de1534bdd1a593d17564f1235ef761e6
+
+Phase 6 verdict: codex 01a232a3-e353-7c92-9ece-1dc7fdde07f6, 2026-12-01
+Reviewer session: codex 01a232a3-e353-7c92-9ece-1dc7fdde07f6 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
