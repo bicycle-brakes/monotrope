@@ -152,7 +152,7 @@ REAL_INVENTORY: list[tuple[str, str, str]] = [
     (".beads/hooks/", "pre-push", ".beads/hooks/pre-push"),
     (".beads/hooks/", "prepare-commit-msg", ".beads/hooks/prepare-commit-msg"),
 ]
-REAL_HELPERS = ["tools/claude-code/hooks/session-scan.sh"]
+REAL_HELPERS = ["tools/claude-code/hooks/session-scan.sh", "tools/claude-code/hooks/tracker-trust.sh"]
 
 # ---------------------------------------------------------------------------
 # The check

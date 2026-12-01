@@ -684,6 +684,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/availability-scrub-import/plan.md`](changes/availability-scrub-import/plan.md) | draft | none | 2026-11-25 | coding-harness-vg9.2 |
 | [`changes/availability-scrub-import/research.md`](changes/availability-scrub-import/research.md) | draft | none | 2026-11-25 | coding-harness-vg9.2 |
 | [`changes/availability-scrub-import/spec.md`](changes/availability-scrub-import/spec.md) | draft | none | 2026-11-25 | coding-harness-vg9.2 |
+| [`changes/bd-trust-check/decisions.md`](changes/bd-trust-check/decisions.md) | draft | none | 2026-11-27 | coding-harness-5ane.2 |
+| [`changes/bd-trust-check/findings.md`](changes/bd-trust-check/findings.md) | draft | none | 2026-11-27 | coding-harness-5ane.2 |
+| [`changes/bd-trust-check/plan.md`](changes/bd-trust-check/plan.md) | draft | none | 2026-11-27 | coding-harness-5ane.2 |
+| [`changes/bd-trust-check/research.md`](changes/bd-trust-check/research.md) | draft | none | 2026-11-27 | coding-harness-5ane.2 |
+| [`changes/bd-trust-check/spec.md`](changes/bd-trust-check/spec.md) | draft | none | 2026-11-27 | coding-harness-5ane.2 |
 | [`changes/bead-topic-in-research/decisions.md`](changes/bead-topic-in-research/decisions.md) | draft | none | 2026-11-28 | coding-harness-5vts |
 | [`changes/bead-topic-in-research/findings.md`](changes/bead-topic-in-research/findings.md) | draft | none | 2026-11-28 | coding-harness-5vts |
 | [`changes/bead-topic-in-research/plan.md`](changes/bead-topic-in-research/plan.md) | draft | none | 2026-11-28 | coding-harness-5vts |
