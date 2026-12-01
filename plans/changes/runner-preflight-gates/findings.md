@@ -585,7 +585,7 @@ Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | change | scripts/stage2.py:9376 | If the locked Python interpreter exists but is not executable, the shell exits with permission denied. The entry check treats that exit as a fixable gate finding with no readable path and permits a model call, although the blocking gates never ran. It must refuse when a blocking gate cannot complete. [AC 5] | Codex | fixed — orchestrator hand edit dd302029: run_gates refuses an interpreter that is missing or not executable before any gate, and a blocking gate whose shell answers 126 or 127 did not run to the end (one rule at the gate executor); test_unavailable_or_empty_checks_refuse covers both, red first | no |
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:9376 | If the locked Python interpreter exists but is not executable, the shell exits with permission denied. The entry check treats that exit as a fixable gate finding with no readable path and permits a model call, although the blocking gates never ran. It must refuse when a blocking gate cannot complete. [AC 5] | Codex | fixed — orchestrator hand edit dd302029: run_gates refuses an interpreter that is missing or not executable before any gate, and a blocking gate whose shell answers 126 or 127 did not run to the end (one rule at the gate executor); test_unavailable_or_empty_checks_refuse covers both, red first | no |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
