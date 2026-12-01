@@ -61,8 +61,8 @@ def with_stamp_block(text: str) -> str:
         if END in lines[start:]:
             end = start + lines[start:].index(END) + 1
             lines[start:end] = BLOCK_LINES
-        else:  # a truncated block: drop everything from BEGIN on and rebuild
-            lines[start:] = BLOCK_LINES
+        else:  # a truncated block: refuse rather than guess where it ended (the managed section may follow)
+            raise ValueError(f"{BEGIN!r} has no {END!r}; repair the hook by hand")
         return "\n".join(lines)
     for i, line in enumerate(lines):
         if line.startswith(BEADS_BEGIN):
@@ -76,7 +76,8 @@ def with_stamp_block(text: str) -> str:
 
 def _write_atomic(target: Path, text: str, executable: bool) -> None:
     tmp = target.with_name(target.name + ".stamp-new")
-    tmp.write_text(text, encoding="utf-8", newline="\n")
+    with tmp.open("w", encoding="utf-8", newline="\n") as handle:  # no write_text(newline=): Python < 3.10
+        handle.write(text)
     mode = 0o755 if executable else 0o644
     tmp.chmod(mode)
     tmp.replace(target)
@@ -112,7 +113,11 @@ def main() -> int:
         return 0
     if text is None:
         text = "#!/usr/bin/env sh\n"
-    repaired = with_stamp_block(text)
+    try:
+        repaired = with_stamp_block(text)
+    except ValueError as exc:
+        print(f"install_stamp_hook: {hook}: {exc}", file=sys.stderr)
+        return 1
     if repaired != text:
         try:
             hook.parent.mkdir(parents=True, exist_ok=True)

@@ -503,3 +503,53 @@ Stage-2 call, 2026-12-01: implement · attempt 3 · route stage-1 · endpoint cl
 > tools/claude-code/README.md:139:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
 > tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
 > ````
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model hy4-flash-free · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model hy3 · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model hy4-preview · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model kimi-k2.7-code · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model deepseek-v4-pro · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model glm-5.3 · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model grok-4.7 · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model qwen3.8-max · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model kimi-k3 · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1347 files, 6349 commits, 12 rules.
+
+## Orchestrator hand finish — 2026-12-01
+
+The implement run of 2026-12-01 ended with all three attempts rejected: attempts 1 and 2 (GLM Flash) failed ruff and the targeted checks, attempt 3 (Sonnet) failed the full `make verify` only on `tests/test_venv_guard.py` (path setup before the venv guard in `scripts/hooks/stamp_staged.py`). The orchestrator kept attempt 3 and fixed that line (8743860d; full `make verify` green afterwards). The runner's sandbox cannot write `.beads/hooks/`, `scripts/kit/manifest.yaml` or the repository's own hook, so the wiring the spec and `docs/WORKFLOW.md` describe is the orchestrator's hand step after review-loop round 1: the installer wrote the call block into the tracked `.beads/hooks/pre-commit` (before the Beads section), the kit manifest lists both scripts, `test_tracked_hook_calls_the_stamp` checks the real tracked hook in `make verify`, the kit test uses the real manifest rules, the installer refuses a truncated block instead of deleting to the end of the file and writes without the Python 3.10-only `newline=` argument, and the doctrine states only what the tree does (loop rows L1-1..L1-4, L1-10..L1-15).

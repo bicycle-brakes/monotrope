@@ -2391,9 +2391,9 @@ Since 2026-12-01 (bead coding-harness-yv9i.2) the tracked pre-commit hook
 - **Installation:** the call line is committed in the tracked hook, outside
   the Beads managed section. `scripts/hooks/install_stamp_hook.py` re-adds it
   idempotently; `tools/bd` runs it after `bootstrap` and `hooks install`
-  (regeneration included), the LANE SETUP block of
-  `.beads/hooks/post-checkout` calls it, and a blocking check in `make verify`
-  reports the tracked hook without the line.
+  (regeneration included), and
+  `tests/test_commit_hook_stamp.py::test_tracked_hook_calls_the_stamp` fails
+  `make verify` when the tracked hook lacks the line.
 - **Limits:** a commit made with hooks disabled (`--no-verify`, hookless
   commands) is outside the hook's reach; an amend with no staged diff after
   midnight can leave a document stale, which the gate reports; a host whose

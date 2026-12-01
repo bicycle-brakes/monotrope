@@ -687,14 +687,11 @@ def test_kit_contains_staged_stamp_script(tmp_path, monkeypatch):
     sys.path.insert(0, str(REPO_ROOT / "scripts" / "kit"))
     import probe  # noqa: E402
 
-    # Both stand-ins below bridge the time until the manifest lists the two scripts
-    # (plan step 4, the orchestrator's edit); with that edit they come out.
-    rules = probe.regeln() + [
-        {"prefix": "scripts/hooks/stamp_staged.py", "rolle": "mechanismus"},
-        {"prefix": "scripts/hooks/install_stamp_hook.py", "rolle": "mechanismus"},
-    ]
-    monkeypatch.setattr(probe, "regeln", lambda: rules)
-    # the assembly reads the tracked inventory; the new scripts are not committed yet
+    # the manifest itself must list both scripts (criterion 11): no stand-in rules
+    rules = probe.regeln()
+    for rel in ("scripts/hooks/stamp_staged.py", "scripts/hooks/install_stamp_hook.py"):
+        assert any(rule["prefix"] == rel for rule in rules), f"{rel} is not in scripts/kit/manifest.yaml"
+    # the assembly is limited to the four files under test, so it does not build the whole kit
     monkeypatch.setattr(
         probe,
         "getrackte_dateien",
@@ -833,3 +830,12 @@ def test_current_checkpoint_stamp_is_unchanged(tmp_path):
     assert _blob(repo, "HEAD", "docs/current.md") == second.encode()  # byte-identical: no stamp applied
     assert _work(repo, "docs/current.md") == second.encode()
     assert _git(repo, "status", "--porcelain").stdout == ""
+
+
+def test_tracked_hook_calls_the_stamp():
+    # criterion 14: the repository's own tracked hook carries the call line, checked in make verify
+    hook = REPO_ROOT / ".beads" / "hooks" / "pre-commit"
+    text = hook.read_text(encoding="utf-8")
+    assert installer.has_invocation(text), f"{hook} does not call scripts/hooks/stamp_staged.py"
+    assert text.index(installer.BEGIN) < text.index(installer.BEADS_BEGIN), "the stamp must run before the tracker step"
+    assert os.access(hook, os.X_OK), f"{hook} is not executable"
