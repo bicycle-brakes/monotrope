@@ -38,13 +38,13 @@ The Claude usage limit stopped the Sonnet fallback twice (around 00:00 and 04:00
 | `stage2-off-reason` | `coding-harness-73gi.6` | loop round 3 fixed by hand (`5fe10498`) | **Origin cells** (below), then phase 6 |
 | `commit-hook-stamp` | `coding-harness-yv9i.2` | implemented; the hook wiring finished by hand (`00f4bb03`); four loop rows wait for repair | **Origin cells** (below), then repair |
 | `stamp-day-source` | `coding-harness-5v6t` | loop round 2, repair rerunning | loop round 3, phase 6 |
-| `restore-keeps-runner-entries` | `coding-harness-7awf` | repair round 1 done; loop round 2 retried (a paid reviewer hit the 45-minute round limit) | triage, repair |
+| `restore-keeps-runner-entries` | `coding-harness-7awf` | **PR #488 open**: loop clean in round 2, phase 6 F-1 repaired, re-check clean, `make verify` green | maintainer merges |
 | `runner-preflight-gates` | `coding-harness-yv9i.3` | loop round 2, repair rerunning | loop round 3, phase 6 |
 | `repair-scope-guard` | `coding-harness-t83` | **closed**: done in PR #451 (merged 2026-11-25); the 2026-11-30 confirmation matched what main holds | — |
 
 ## Needed from the maintainer
 
-1. **Merge PR #486** (`hooks-registered`). It raises the rule set to 9.0.0 (RB-A4 took 8.0.0 in #485) and `DECKEL` to 46; `tests/test_agents.py`'s exact pin to 8.0.0 became "8.0.0 or later".
+1. **Merge PR #488** (`restore-keeps-runner-entries`, runner code, no decision files) and **PR #486** (`hooks-registered`). It raises the rule set to 9.0.0 (RB-A4 took 8.0.0 in #485) and `DECKEL` to 46; `tests/test_agents.py`'s exact pin to 8.0.0 became "8.0.0 or later".
 2. **Three Origin-cell corrections.** The auto-mode classifier refuses them for the orchestrator; the runner refuses phase 6 or repair until they are set. Each command rewrites only the named rows' `Origin` cell in the lane's loop record:
 
    ```sh
