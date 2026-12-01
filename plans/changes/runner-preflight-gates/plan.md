@@ -30,7 +30,7 @@ Class bounded: no design or ADR. Exploration used Stage 2, GLM 5.3 Flash; no Sta
 
 ## Files and steps
 
-1. `scripts/stage2.py` — add a shared read-only entry check using `document_gates()`, `ci_gates.declared_cheap`, `document_gate_env()` and a gate executor that collects every selected result without the early return in `run_gates`; invoke once before writes on draft, implement and model-backed repair, after read-only hand-only classification. Use `draft_keep`'s path rule, implement's entry scope (all paths except this change's decisions and research and held documents outside the change folder), repair's frozen eligible-row scope excluding this change's decisions and research, and runner-derived files to distinguish fixable faults. Read failing paths from each gate's full output; treat unreadable paths as fixable and report the gate, and refuse on empty selection or execution failure; retain fix commands and report fixable gate failures and paths on stderr and in the model prompt. Apply the ADR-answer tolerance only to draft; preserve report-only enforcement, retries, admission, leak checks and post-attempt checks. Do not prepare derived files or stamp during this check.
+1. `scripts/stage2.py` — add a shared read-only entry check using `document_gates()`, `ci_gates.declared_cheap`, `document_gate_env()` and a gate executor that collects every selected result without the early return in `run_gates`; invoke once before writes on draft, implement and model-backed repair, after read-only hand-only classification. Use `draft_keep`'s path rule, implement's entry scope (all paths except any change's decisions and research, the ADR answers and held documents outside the change folder), repair's one frozen eligible-row scope (the entry check excluding any change's decisions and research and the ADR answers), and runner-derived files (reported on stderr only) to distinguish fixable faults. Bound all gates by one shared deadline; a blocking gate it leaves unfinished refuses by name. Report a gate that could not measure on stderr, never as prompt work. Run the check after the cheaper refusals, a tree-and-history leak check included. Read failing paths from each gate's full output; treat unreadable paths as fixable and report the gate, and refuse on empty selection or execution failure; retain fix commands and report fixable gate failures and paths on stderr and in the model prompt. Apply the ADR-answer tolerance only to draft; preserve report-only enforcement, retries, admission, leak checks and post-attempt checks. Do not prepare derived files or stamp during this check.
 2. `tests/test_stage2_preflight_gates.py` (new) — exercise the entry check with fake model calls and real gate diagnostics, including all routes and a hand-only repair; do not make network calls.
 3. `plans/changes/runner-preflight-gates/findings.md` — the orchestrator records subsequent reviews and outcomes.
 
@@ -63,6 +63,10 @@ Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-ru
 
 Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
 
+## Runner route — 2026-12-01
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-11-23 17:16:42–17:19:19 UTC, 156 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -76,3 +80,6 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 2026-12-01 01:03:13–01:04:18 UTC, 65 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-01 01:04:37–01:40:09 UTC, 2131 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-01 01:40:30–02:28:25 UTC, 2875 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
+2026-12-01 04:42:29–05:28:52 UTC, 2782 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-01 05:29:14–06:14:16 UTC, 2702 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-01 06:14:34–06:53:37 UTC, 2343 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

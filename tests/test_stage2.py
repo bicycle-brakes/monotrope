@@ -2380,9 +2380,9 @@ def test_a_leak_before_the_first_work_call_starts_no_model(world: World, verb: s
         git(world.root, "commit", "--quiet", "-m", "planted leak")
     world.script(claude=[{"stdout": "must not run"}])
     assert world.run(verb) == 2
-    assert world.route_calls() == []
+    assert world.calls() == []
     assert world.run(verb, "demo", "--stage2-off", "r") == 2, "a leak never falls back"
-    assert world.route_calls() == []
+    assert world.calls() == []
 
 
 @pytest.mark.parametrize("verb", ["explore", "implement"])
@@ -2390,7 +2390,7 @@ def test_a_missing_glm_key_refuses_the_flash_route(world: World, verb: str) -> N
     Path(os.environ["CC_SECRETS"]).write_text("OTHER=1\n", encoding="utf-8")
     world.script(claude=[{"stdout": "must not run"}])
     assert world.run(verb) == 2
-    assert world.route_calls() == []
+    assert world.calls() == []
 
 
 def test_the_foreign_environment_is_the_runners(world: World) -> None:
@@ -4354,7 +4354,7 @@ def test_a_stage1_route_line_is_written_only_after_a_clean_leak_check(world: Wor
     git(world.root, "commit", "--quiet", "-m", "planted leak")
     before = world.plan.read_bytes()
     assert world.run("implement", "demo", "--stage2-off", "Z.ai unavailable") == 2
-    assert world.route_calls() == [] and world.plan.read_bytes() == before
+    assert world.calls() == [] and world.plan.read_bytes() == before
 
 
 def test_a_changed_file_with_the_glm_key_is_cleaned_and_refused(world: World) -> None:
@@ -5366,7 +5366,7 @@ def test_a_leak_before_a_draft_attempt_stops_the_chain(world: World) -> None:
     git(world.root, "commit", "--quiet", "-m", "planted leak")
     world.script(codex=[{"stdout": "must not run"}, {"stdout": "nor this"}], claude=[{"stdout": "nor GLM"}])
     assert world.run("draft") == 2
-    assert world.route_calls() == [], "a leak refusal starts no later attempt"
+    assert world.calls() == [], "a leak refusal starts no later attempt"
 
 
 def test_paths_outside_the_change_folder_are_put_back_and_named(world: World) -> None:

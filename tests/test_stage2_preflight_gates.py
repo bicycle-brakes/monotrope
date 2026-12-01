@@ -11,17 +11,41 @@ command, so the runner's path readers are exercised against what the gates reall
 
 from __future__ import annotations
 
+import json
 import os
+import subprocess
 import sys
+from datetime import date
 from pathlib import Path
 
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
+import bead_render  # noqa: E402
+import check_adr_answers  # noqa: E402
+import check_criterion_ledger  # noqa: E402
+import check_dangling_bead_ids  # noqa: E402
+import check_decision_continuity  # noqa: E402
+import check_frontmatter_current  # noqa: E402
+import check_question_context  # noqa: E402
+import check_research_handoff  # noqa: E402
 import ci_gates  # noqa: E402
+import plans_registry  # noqa: E402
 import stage2  # noqa: E402
+from test_check_interview_minimums import records as interview_records  # noqa: E402
+from test_check_interview_minimums import repo as interview_repo  # noqa: E402, F401
+from test_check_interview_minimums import run_gate as run_interview_gate  # noqa: E402
+from test_check_interview_minimums import write_change  # noqa: E402
+from test_check_question_context import record as context_record  # noqa: E402
+from test_frontmatter_current import _commit as frontmatter_commit  # noqa: E402
+from test_frontmatter_current import _doc as frontmatter_doc  # noqa: E402
+from test_frontmatter_current import _repo as frontmatter_repo  # noqa: E402
+from test_frontmatter_current import _write as frontmatter_write  # noqa: E402
+from test_research_handoff import RUN1, run_text  # noqa: E402
+from test_research_handoff import World as HandoffWorld  # noqa: E402
 from test_stage2 import (  # noqa: E402
+    LEAK,
     PLAN_CARD,
     LocalCommands,
     World,
@@ -481,10 +505,10 @@ def test_entry_check_has_one_deadline(
         return 0, ""
 
     commands.outcomes["entry"] = slow
-    assert world.run("implement") == 0
+    assert world.run("implement") == 2
     error = capsys.readouterr().err
     assert len(commands.of("entry")) < len(stage2.entry_gate_selection()), "no deadline bounded the check"
-    assert "gates not run" in error and "count as fixable" in error, error
+    assert "blocking gates not run" in error, error
 
 
 def test_draft_reports_stand_under_the_starting_tree_heading(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -533,3 +557,270 @@ def test_world_calls_show_the_entry_checks_launches(world: World, monkeypatch: p
     assert world.run("implement") == 0
     launched = [c for c in world.calls("sh") if stage2.STAGE2_ENTRY_PREFLIGHT in c.get("env", {})]
     assert len(launched) == len(stage2.entry_gate_selection()), "the entry check's launches are hidden"
+
+
+def test_other_changes_statements_are_outside_scope(world: World) -> None:
+    for name in ("decisions.md", "research.md"):
+        path = f"plans/changes/other/{name}"
+        assert not stage2.implement_entry_scope(world.root, "demo")(path)
+        assert not stage2.repair_entry_scope(world.root, "demo", ["plans/changes/other/"])(path)
+
+
+@pytest.mark.parametrize(
+    "needle, code, output",
+    [
+        ("check_frontmatter_current.py", 3, "NOT MEASURED: this is a shallow clone\n"),
+        ("plans_registry.py", 2, "BLOCK (1):\n  - Tracker state not measurable\n      The coupling measures nothing\n"),
+        (
+            "check_dangling_bead_ids.py",
+            1,
+            "1 haengende Vorgangs-Zitationen:\n"
+            "  - der Export x.jsonl nennt keine einzige ID — die Pruefung misst nichts\n",
+        ),
+    ],
+)
+def test_unmeasured_blocking_gate_is_not_prompt_work(
+    world: World,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    needle: str,
+    code: int,
+    output: str,
+) -> None:
+    """Row L2-3. Planted fault: a gate that measured nothing is handed to the attempt as a fault to fix."""
+    prepared(world, "implement")
+    commands = LocalCommands(monkeypatch)
+    commands.outcomes["entry"] = lambda command: (code, output) if needle in command[2] else (0, "")
+    assert world.run("implement") == 0
+    error = capsys.readouterr().err
+    assert "could not measure" in error and output.splitlines()[-1].strip() in error, error
+    assert "result: unmeasured gates reported" in error, error
+    assert ENTRY_HEADING not in prompt_of(world.calls("claude")[0])
+
+
+@pytest.mark.parametrize("verb", ["draft", "implement", "repair"])
+def test_a_leak_refusal_starts_no_gate(world: World, verb: str) -> None:
+    """Row L2-6. Planted fault: the starting-tree check runs its gates for a run the leak check refuses."""
+    prepared(world, verb)
+    (world.root / "src").mkdir(exist_ok=True)
+    (world.root / "src" / "leak.txt").write_text(LEAK, encoding="utf-8")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "planted leak")
+    assert world.run(verb) == 2
+    assert world.calls() == [], "a refused run started a gate or a model"
+
+
+def test_a_missing_key_starts_no_gate(world: World) -> None:
+    """Row L2-6. Planted fault: the starting-tree check runs before the secret read that refuses the run."""
+    successful_implementation(world)
+    Path(os.environ["CC_SECRETS"]).write_text("OTHER=1\n", encoding="utf-8")
+    assert world.run("implement") == 2
+    assert world.calls() == [], "a refused run started a gate or a model"
+
+
+def test_derived_fault_is_not_prompt_work(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    prepared(world, "implement")
+    entry_red(
+        LocalCommands(monkeypatch),
+        "plans_registry.py",
+        "BLOCK (1):\n  - plans/INDEX.md missing\n      Fix: make index\n",
+    )
+    assert world.run("implement") == 0
+    error = capsys.readouterr().err
+    assert "plans/INDEX.md" in error and "result: fixable faults reported" in error, error
+    assert ENTRY_HEADING not in prompt_of(world.calls("claude")[0])
+
+
+@pytest.mark.parametrize(
+    "output, command",
+    [
+        (f"fix: {FIX_STAMP}\n", FIX_STAMP),
+        (ADR_MISSING, "python3 scripts/harness.py decide adr --change demo --adr 0007-existing-record"),
+        ("      Fix: make index\n", "make index"),
+    ],
+)
+def test_fix_commands_include_registry_capitalisation(output: str, command: str) -> None:
+    assert stage2._gate_fix_commands(output) == [command]
+
+
+def test_repair_has_one_frozen_scope_over_the_eligible_rows(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Row L2-8. Planted fault: the entry check and the checkpoint freeze their scopes from different rows."""
+    prepared(world, "repair")
+    world.write_record([("L1-1", "taken — test_a", "no"), ("L1-2", "taken — test_a", "no")])
+    lines = world.record().read_text(encoding="utf-8").split("\n")
+    held = [
+        line.replace("| src/app.py:1 |", "| docs/journal/ src/other/ |") if line.startswith("| L1-2 ") else line
+        for line in lines
+    ]
+    world.record().write_text("\n".join(held), encoding="utf-8")
+    LocalCommands(monkeypatch)
+    seen: list[list[str]] = []
+    real = stage2.repair_scope
+
+    def spy(cells: list[str], change: str, root: Path) -> frozenset[str]:
+        seen.append(list(cells))
+        return real(cells, change, root)
+
+    monkeypatch.setattr(stage2, "repair_scope", spy)
+    assert world.run("repair") == 0
+    assert seen and all(cells == ["src/app.py:1"] for cells in seen), seen
+
+
+def test_an_unmeasured_adr_read_refuses_the_draft_scope(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Row L2-8. Planted fault: a timed-out read of the merge base reads as a fault outside the draft's scope."""
+    draft_world(world)
+    writable = stage2.draft_entry_scope(world.root, "demo", "HEAD")
+
+    def timed_out(*_args: object, **_kwargs: object) -> None:
+        raise subprocess.TimeoutExpired("git", 1)
+
+    monkeypatch.setattr(stage2, "run_git", timed_out)
+    try:
+        writable("docs/adr/0099-new-record.md")
+    except stage2.Refused as error:
+        assert "merge base" in str(error)
+    else:
+        pytest.fail("an unmeasured read of the merge base must refuse by name")
+
+
+def _frontmatter_fault(root: Path, _monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> str:
+    repo = frontmatter_repo(root)
+    frontmatter_write(repo, "docs/a.md", frontmatter_doc("2026-09-01"))
+    frontmatter_commit(repo, "2026-09-10T12:00:00+00:00")
+    capsys.readouterr()
+    assert check_frontmatter_current.run(repo, False, date(2026, 9, 20), date(2026, 9, 20)) == 1
+    return capsys.readouterr().out
+
+
+def _registry_fault(root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> str:
+    (root / "plans" / "changes" / "a").mkdir(parents=True)
+    (root / "plans" / "changes" / "a" / "plan.md").write_text("# no header\n", encoding="utf-8")
+    (root / ".beads").mkdir()
+    (root / ".beads" / "issues.jsonl").write_text('{"id": "demo-1", "status": "open"}\n', encoding="utf-8")
+    monkeypatch.setattr(plans_registry, "REPO", root)
+    monkeypatch.setattr(plans_registry, "PLANS", root / "plans")
+    monkeypatch.setattr(plans_registry, "INDEX", root / "plans" / "INDEX.md")
+    capsys.readouterr()
+    assert plans_registry.main(["--check"]) == 2
+    return capsys.readouterr().out
+
+
+def _dangling_fault(root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> str:
+    export = root / "export.jsonl"
+    export.write_text(json.dumps({"id": "coding-harness-" + "abc"}) + "\n", encoding="utf-8")
+    (root / "docs" / "a").mkdir(parents=True)
+    (root / "docs" / "a" / "b.md").write_text("see coding-harness-" + "zzzz9 here\n", encoding="utf-8")
+    monkeypatch.setattr(check_dangling_bead_ids, "REPO_ROOT", root)
+    monkeypatch.setattr(bead_render, "render_pfad", lambda *_args, **_kwargs: export)
+    capsys.readouterr()
+    assert check_dangling_bead_ids.main() == 1
+    return capsys.readouterr().out
+
+
+def _continuity_fault(root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> str:
+    target = root / "2026-09-17-omnigent-first-target.md"
+    target.write_text("# Target\n\n## Decision continuity\n\nnothing mapped\n", encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["check_decision_continuity.py", "--target", str(target)])
+    capsys.readouterr()
+    assert check_decision_continuity.main() == 1
+    return capsys.readouterr().out
+
+
+def _adr_fault(root: Path, _monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> str:
+    folder = root / "plans" / "changes" / "demo"
+    folder.mkdir(parents=True)
+    (folder / "spec.md").write_text(
+        '---\ntitle: "Spec"\nclass: feature\nchange: demo\n'
+        'adr_question: {proposed: "no", reason: "a proposal reason"}\n---\n\n# Spec\n',
+        encoding="utf-8",
+    )
+    capsys.readouterr()
+    assert check_adr_answers.run(root, out=print) == 1
+    return capsys.readouterr().out
+
+
+def _ledger_fault(root: Path, _monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> str:
+    files = {
+        "decisions/adoption.yaml": "schema_version: 1\nadopted:\n  criterion-ledger: 2026-10-29\n",
+        "plans/changes/demo/spec.md": "# Spec\n\n## Acceptance criteria\n\n1. Criterion 1 holds.\n",
+        "plans/changes/demo/plan.md": (
+            "---\ntitle: plan\ndate: 2026-10-30\n---\n\n# Plan\n\n## Criterion ledger\n\n"
+            "- 1: tests/test_missing.py::test_missing — a fault\n"
+        ),
+    }
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text, encoding="utf-8")
+    capsys.readouterr()
+    assert check_criterion_ledger.run(root, out=print) == 1
+    return capsys.readouterr().out
+
+
+def _question_context_fault(root: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> str:
+    (root / "decisions").mkdir()
+    (root / "decisions" / "adoption.yaml").write_text(
+        "schema_version: 1\nadopted:\n  question-context: 2026-10-14\n", encoding="utf-8"
+    )
+    (root / "plans" / "changes" / "demo").mkdir(parents=True)
+    (root / "plans" / "changes" / "demo" / "decisions.md").write_text(
+        context_record("Q-1", context=None), encoding="utf-8"
+    )
+    monkeypatch.setattr(sys, "argv", ["check_question_context.py", "--root", str(root)])
+    capsys.readouterr()
+    assert check_question_context.main() == 1
+    return capsys.readouterr().out
+
+
+def _handoff_fault(root: Path, _monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> str:
+    HandoffWorld(root).write([run_text(RUN1)], records=[])
+    capsys.readouterr()
+    assert check_research_handoff.main(["--root", str(root)]) == 1
+    return capsys.readouterr().out
+
+
+# (gate id, builder of the planted fault, the files the reader must name, the fix command it must find)
+REAL_GATE_CASES = [
+    ("frontmatter-current", _frontmatter_fault, ["docs/a.md"], FIX_STAMP),
+    ("plans-registry", _registry_fault, ["plans/INDEX.md", "plans/changes/a/plan.md"], "make index"),
+    ("dangling-beads", _dangling_fault, ["docs/a/b.md"], None),
+    ("decision-continuity", _continuity_fault, ["docs/architecture/2026-09-17-omnigent-first-target.md"], None),
+    ("adr-answers", _adr_fault, ["decisions/answers/demo/adr.yaml"], "python3 scripts/harness.py decide adr"),
+    ("criterion-ledger", _ledger_fault, ["plans/changes/demo/plan.md"], None),
+    ("question-context", _question_context_fault, ["plans/changes/demo/decisions.md"], None),
+    ("research-handoff", _handoff_fault, ["plans/changes/demo/decisions.md"], None),
+    ("interview-minimums", None, ["plans/changes/thin/decisions.md"], None),
+]
+
+
+@pytest.mark.parametrize(("gate_id", "build", "paths", "fix"), REAL_GATE_CASES, ids=[c[0] for c in REAL_GATE_CASES])
+def test_each_reader_reads_its_real_gate(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    request: pytest.FixtureRequest,
+    gate_id: str,
+    build,
+    paths: list[str],
+    fix: str | None,
+) -> None:
+    """Rows L2-4 and L2-7. Planted fault (STAGE2_PLANT_FAULT=1): the gate rewords its finding lines,
+    so the reader no longer finds the failing file in what the real gate printed."""
+    monkeypatch.delenv(check_adr_answers.TOLERATE_ENV, raising=False)
+    if build is None:
+        # The interview gate reads git diff states: its own fixture repository and the real script.
+        root = request.getfixturevalue("interview_repo")
+        write_change(root, "thin", "feature", decisions=interview_records(2))
+        done = run_interview_gate(root)
+        assert done.returncode == 1, done.stdout
+        output = done.stdout
+    else:
+        root = tmp_path / "fixture"
+        root.mkdir(exist_ok=True)
+        output = build(root, monkeypatch, capsys)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        output = "\n".join(f"finding {line}" for line in output.splitlines())
+    assert sorted(set(paths) - set(stage2._gate_failure_paths(root, gate_id, output))) == [], output
+    if fix is not None:
+        assert any(command.startswith(fix) for command in stage2._gate_fix_commands(output)), output

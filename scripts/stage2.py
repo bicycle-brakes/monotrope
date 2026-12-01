@@ -9359,14 +9359,14 @@ class RunEveryGate:
 
     `label` names the check in its diagnostics, `mark` is an environment variable set on each launch,
     and `deadline` (`monotonic_now()` seconds) bounds all the gates together. The run fills `red`
-    with every blocking gate that exited red, beside its full protected output, and `not_run` with
-    the gates the expired deadline left unfinished.
+    with every blocking gate that exited nonzero, beside its full protected output and exit code, and
+    `not_run` with the gates the expired deadline left unfinished.
     """
 
     label: str
     mark: str
     deadline: float
-    red: list[tuple[dict, str]] = field(default_factory=list)
+    red: list[tuple[dict, str, int]] = field(default_factory=list)
     not_run: list[dict] = field(default_factory=list)
 
 
@@ -9386,9 +9386,10 @@ def run_gates(
     advises is noted and never blocks, as in the local runner. A missing locked interpreter or tool
     is red.
 
-    With `every`, nothing is skipped for an earlier result: a blocking red is collected in
-    `every.red` with its full output, and the problems are the blocking gates that could not run to
-    the end. A gate its shared deadline leaves unfinished is collected in `every.not_run` instead.
+    With `every`, nothing is skipped for an earlier result: a blocking nonzero exit is collected in
+    `every.red` with its full output and exit code, and the problems are the blocking gates that could
+    not run to the end. A gate its shared deadline leaves unfinished is collected in `every.not_run`
+    instead.
     """
     label = every.label if every else TARGETED_LABEL
     python = root / PYTEST[0]
@@ -9426,7 +9427,7 @@ def run_gates(
             if every:
                 # The whole output: the failing files are read from it, and a bounded tail would lose some.
                 output = (done.stdout or "") + "\n" + (done.stderr or "")
-                every.red.append((gate, protect_diagnostics(output, key)))
+                every.red.append((gate, protect_diagnostics(output, key), done.returncode))
                 continue
             problems.append(f"{label}: {identity} exited {done.returncode}\n{_cheap_evidence(done, key)}")
             break
@@ -13080,12 +13081,6 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         raise Refused(admission.class_problem)
     if admission.review_problem is not None:
         raise Refused(admission.review_problem)
-    # The starting-tree check (bead coding-harness-yv9i.3): once per invocation, before any
-    # runner write or model call. A missing ADR answer is outside this verb's scope; only the
-    # maintainer supplies one.
-    entry_reports = entry_preflight(
-        root, change, "implement", implement_entry_scope(root, change), tolerate_missing_answer=False
-    )
     if stage2_off is None:
         key = read_secret("GLM_KEY")
         if key is None:
@@ -13098,6 +13093,13 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
     else:
         key = None
         routes = [(SONNET, None, "stage-1", stage2_off)]
+    # The starting-tree check (bead coding-harness-yv9i.3): once per invocation, after the cheaper
+    # refusals and before any runner write or model call. A missing ADR answer is outside this
+    # verb's scope; only the maintainer supplies one.
+    refuse_unclean_tree(ctx)
+    entry_reports = entry_preflight(
+        root, change, "implement", implement_entry_scope(root, change), tolerate_missing_answer=False
+    )
     standing: dict[str, str] = {}
 
     def snapshot() -> str:
@@ -13199,7 +13201,11 @@ def draft_keep(root: Path, ctx: Context, baseline: str) -> tuple[set[Path], list
         posix = path.as_posix()
         if not NEW_ADR.fullmatch(posix):
             continue
-        if not _adr_held_in_base(root, base, posix):
+        try:
+            held = _adr_held_in_base(root, base, posix)
+        except subprocess.TimeoutExpired:
+            held = True  # unmeasured: not a keep, so the file goes back to the baseline
+        if not held:
             # Deleting the draft's own unmerged ADR is allowed, so the path stays a keep; only a
             # file that exists now counts, or a rename would read as two new ADRs (F-11).
             keep.add(path)
@@ -13352,7 +13358,7 @@ def entry_gate_selection() -> list[dict]:
     return [gate for gate in document_gates() if ci_gates.declared_cheap(gate)]
 
 
-_FIX_COMMAND = re.compile(r"(?:^|; |\s)fix: ([^\n;]+)")
+_FIX_COMMAND = re.compile(r"(?:^|; |\s)fix: ([^\n;]+)", re.IGNORECASE)
 
 # One reader per blocking gate, each for that gate's own output format. A reader returns the file
 # each finding is about; a path a finding merely cites (an anchor, a neighbour, a remedy) and any
@@ -13531,32 +13537,51 @@ def _gate_failure_paths(root: Path, gate_id: str, output: str) -> list[str]:
     return list(dict.fromkeys(path for path in found if _repo_rel(path)))
 
 
+# The gates' own words for "I could not measure". Every gate exits 3 for it; these two say it with
+# an ordinary red exit instead.
+_UNMEASURED_LINES = {
+    "plans-registry": re.compile(
+        r"^  - (?:Tracker state not measurable|Tracker render .+ missing or empty)$", re.MULTILINE
+    ),
+    "dangling-beads": re.compile(r"^  - der Export .+ die Pruefung misst nichts$", re.MULTILINE),
+}
+
+
+def _gate_unmeasured(gate_id: str, returncode: int, output: str) -> bool:
+    """Whether a red gate reports that it could not measure, rather than a fault it found."""
+    pattern = _UNMEASURED_LINES.get(gate_id)
+    return returncode == 3 or bool(pattern and pattern.search(output))
+
+
 def _gate_fix_commands(output: str) -> list[str]:
-    """The fix commands a gate's output names, deduplicated in order, as the gate states them."""
+    """The fix commands a gate's output names, deduplicated in order, as the gate states them.
+
+    A command the gate quotes in backticks is taken from the quotes, without the prose after it.
+    """
     found: list[str] = []
     for match in _FIX_COMMAND.finditer(output):
         command = match.group(1).strip()
+        if command.startswith("`") and "`" in command[1:]:
+            command = command[1:].split("`", 1)[0]
         if command and command not in found:
             found.append(command)
     return found
 
 
 def _adr_held_in_base(root: Path, base: str, posix: str) -> bool:
-    """Whether the merge-base commit already holds the file; `draft_keep`'s rule, shared with the draft's entry scope.
+    """Whether the merge-base commit already holds the file: the one measurement of `draft_keep` and the entry scope.
 
     Exit 128 also means an unreadable tree. Only the exact missing-path diagnostic establishes
-    absence; added warnings or fatal lines must refuse (`run_git`'s `allow`). An unmeasured read
-    reads as present.
+    absence; added warnings or fatal lines must refuse (`run_git`'s `allow`). A read that timed
+    out measured nothing: `subprocess.TimeoutExpired` reaches the caller, which decides what an
+    unmeasured file means for it.
     """
-    try:
-        missing = (
-            rf"fatal: path '{re.escape(posix)}' "
-            rf"(?:does not exist in|exists on disk, but not in) '{re.escape(base)}'"
-        )
-        held = run_git(root, "cat-file", "-e", f"{base}:{posix}", allow={128: missing})
-        return held.returncode == 0
-    except subprocess.TimeoutExpired:
-        return True
+    missing = (
+        rf"fatal: path '{re.escape(posix)}' "
+        rf"(?:does not exist in|exists on disk, but not in) '{re.escape(base)}'"
+    )
+    held = run_git(root, "cat-file", "-e", f"{base}:{posix}", allow={128: missing})
+    return held.returncode == 0
 
 
 def draft_entry_scope(root: Path, change: str, baseline: str) -> Callable[[str], bool]:
@@ -13582,16 +13607,16 @@ def draft_entry_scope(root: Path, change: str, baseline: str) -> Callable[[str],
             return False
         try:
             return not _adr_held_in_base(root, base, posix)
-        except (Refused, OSError) as error:
+        except (Refused, OSError, subprocess.TimeoutExpired) as error:
             raise Refused(f"draft entry scope: cannot read the merge base's tree ({error})") from error
 
     return writable
 
 
 def implement_entry_scope(root: Path, change: str) -> Callable[[str], bool]:
-    """The paths implement may fix: every path except this change's statements and the held documents.
+    """The paths implement may fix: every path except change statements and held documents.
 
-    This change's `decisions.md` and `research.md` stay out (spec terms), and so do the ADR
+    Each change's `decisions.md` and `research.md` stay out, and so do the ADR
     answers without reading the provenance map: only the maintainer supplies an answer (Q-2), so
     the exclusion holds in a tree whose committed map declares no `human-decided` prefix at all.
     Outside the change folder, a `human-decided` or runner-held prefix stays held, as the
@@ -13601,7 +13626,7 @@ def implement_entry_scope(root: Path, change: str) -> Callable[[str], bool]:
     folder = f"plans/changes/{change}/"
 
     def writable(posix: str) -> bool:
-        if posix in (folder + "decisions.md", folder + "research.md"):
+        if re.fullmatch(r"plans/changes/[^/]+/(?:decisions|research)\.md", posix):
             return False
         if posix.startswith("decisions/answers/"):
             return False
@@ -13619,20 +13644,31 @@ def repair_entry_scope(root: Path, change: str, cells: list[str]) -> Callable[[s
     """The paths a model-backed repair may fix: its frozen eligible-row scope, minus the statements.
 
     The scope is `repair_scope`'s - the change folder, `tests/` and the taken rows' Where grants,
-    frozen from the rows before any call; this change's `decisions.md`, `research.md` and the ADR
+    frozen from the rows before any call; every change's `decisions.md`, `research.md` and the ADR
     answers stay outside it however wide the grants run.
     """
     scope = repair_scope(cells, change, root)
-    folder = f"plans/changes/{change}/"
 
     def writable(posix: str) -> bool:
-        if posix in (folder + "decisions.md", folder + "research.md"):
+        if re.fullmatch(r"plans/changes/[^/]+/(?:decisions|research)\.md", posix):
             return False
         if posix.startswith("decisions/answers/"):
             return False
         return within_scope(Path(posix), scope)
 
     return writable
+
+
+def refuse_unclean_tree(ctx: Context) -> None:
+    """The leak check over the tree and history alone, ahead of the starting-tree check.
+
+    A refusal that costs nothing comes before one that starts gates: a tree the leak check refuses
+    runs none. Every call still gets its own check of its exact prompt (`checked_prompt`).
+    """
+    result = leakcheck.check(ctx.change, leakcheck.default_denylist(), ctx.root, [("prompt", "")])
+    if result.verdict.exit_code() != 0:
+        print(result.verdict.render())
+        raise Refused("the leak check is not clean; the call does not start.")
 
 
 def entry_preflight(
@@ -13645,12 +13681,15 @@ def entry_preflight(
     route's retries do not repeat it. A blocking gate's fault is fixable when every failing path
     its own output names stands inside `writable` or is a runner-derived file the runner refreshes
     itself; a red gate whose failing paths cannot be read from its output counts as fixable and is
-    reported, never refused on a guess. Report-only findings keep their report-only enforcement.
+    reported, never refused on a guess. A blocking gate that reports it could not measure is
+    reported on standard error and is no fault for the attempt to fix; it refuses only where its
+    output names a file outside `writable`. Faults in runner-derived files are reported on
+    standard error alone. Report-only findings keep their report-only enforcement.
     An out-of-scope fault, an empty or invalid selection, and a blocking gate that cannot run to
     the end refuse the invocation before its admission, the refusal showing the fix commands of
-    the gates that cause it; fixable faults are reported on standard error and returned for the
-    attempt prompt. The gates share one deadline of `ENTRY_SECONDS`; those it leaves unfinished
-    are reported and count as fixable. Nothing is written, derived or stamped here.
+    the gates that cause it; the other fixable faults are reported on standard error and returned
+    for the attempt prompt. The gates share one deadline of `ENTRY_SECONDS`; a blocking gate it
+    leaves unfinished refuses by name. Nothing is written, derived or stamped here.
     """
     try:
         gates = entry_gate_selection()
@@ -13662,13 +13701,27 @@ def entry_preflight(
     run = RunEveryGate(PREFLIGHT_TAG, STAGE2_ENTRY_PREFLIGHT, monotonic_now() + ENTRY_SECONDS)
     broken, notes = run_gates(root, env, None, gates, every=run)
     reports: list[str] = []
+    derived_reports: list[str] = []
+    unmeasured_reports: list[str] = []
     refusals: list[str] = []
     fix_commands: list[str] = []
-    for gate, output in run.red:
+    for gate, output, returncode in run.red:
+        unmeasured = _gate_unmeasured(str(gate["id"]), returncode, output)
+        if unmeasured:
+            unmeasured_reports.append(
+                f"gate `{gate['id']}` could not measure; this is no fault for the attempt to fix:\n"
+                + output.strip()[:2000]
+            )
         commands = _gate_fix_commands(output)
         paths = _gate_failure_paths(root, str(gate["id"]), output)
+        derived = [path for path in paths if derived_leftover(root, Path(path))]
+        paths = [path for path in paths if path not in derived]
+        if derived:
+            derived_reports.append(
+                f"gate `{gate['id']}` reports runner-derived paths: " + ", ".join(f"`{path}`" for path in derived)
+            )
         try:
-            outside = sorted({path for path in paths if not derived_leftover(root, Path(path)) and not writable(path)})
+            outside = sorted({path for path in paths if not writable(path)})
         except OSError as error:
             raise Refused(f"{PREFLIGHT_LABEL} {verb} · a failing path cannot be examined ({error}).") from error
         if outside:
@@ -13681,22 +13734,28 @@ def entry_preflight(
             reports.append(
                 f"gate `{gate['id']}` exited red on fixable paths: " + ", ".join(f"`{path}`" for path in paths)
             )
-        else:
+        elif not derived and not unmeasured:
             reports.append(
                 f"gate `{gate['id']}` exited red; its failing paths cannot be read from its output, "
                 "so the fault counts as fixable"
             )
     if run.not_run:
-        reports.append(
-            f"the starting-tree check's deadline of {ENTRY_SECONDS // 60} minutes expired; gates not run: "
-            + ", ".join(f"`{gate['id']}`" for gate in run.not_run)
-            + ", so they count as fixable"
+        skipped = [gate for gate in run.not_run if gate["enforcement"] == "block"]
+        if skipped:
+            refusals.append(
+                "the starting-tree deadline expired; blocking gates not run: "
+                + ", ".join(f"`{gate['id']}`" for gate in skipped)
+            )
+        notes.extend(
+            f"`{gate['id']}` did not run before the deadline" for gate in run.not_run if gate["enforcement"] != "block"
         )
     result = "green"
     if refusals or broken:
         result = "refused"
-    elif reports:
+    elif reports or derived_reports:
         result = "fixable faults reported"
+    elif unmeasured_reports:
+        result = "unmeasured gates reported"
     line = (
         f"{PREFLIGHT_LABEL} {verb} · document gates over the starting tree, before any model call; "
         f"result: {result}; gates " + ", ".join(f"`{gate['id']}` ({gate['enforcement']})" for gate in gates)
@@ -13705,6 +13764,8 @@ def entry_preflight(
         line += "; reported without blocking: " + ", ".join(notes)
     if refusals or broken:
         message = line
+        for report in derived_reports + unmeasured_reports:
+            message += f"\n{report}"
         for refusal in refusals:
             message += f"\n{refusal}"
         if broken:
@@ -13713,7 +13774,7 @@ def entry_preflight(
             message += "\na fix exists: " + "; ".join(f"`{command}`" for command in fix_commands)
         raise Refused(message)
     print(line, file=sys.stderr)
-    for report in reports:
+    for report in derived_reports + unmeasured_reports + reports:
         print(report, file=sys.stderr)
     return [protect_diagnostics(report, None) for report in reports]
 
@@ -13826,6 +13887,7 @@ def draft(root: Path, change: str) -> None:
     # The starting-tree check (bead coding-harness-yv9i.3): once per invocation, before any
     # runner write or model call - the route loop's retries do not repeat it. The one tolerance
     # stays the draft's own: a missing ADR answer is the maintainer's to record.
+    refuse_unclean_tree(ctx)
     entry_reports = entry_preflight(
         root, change, "draft", draft_entry_scope(root, change, baseline), tolerate_missing_answer=True
     )
@@ -14120,6 +14182,7 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
     entry_reports: list[str] = []
     if eligible:
         time_log(ctx.plan)  # Require the initial time heading before any gate runs or a model call starts.
+        refuse_unclean_tree(ctx)
         entry_reports = entry_preflight(
             root,
             change,
@@ -14133,7 +14196,7 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
     # The scope is frozen from the rows as they stand, before any model runs: the plan is never a
     # source and an attempt's own plan, findings or row writes cannot enlarge it (spec, criteria 7
     # and 8; bead coding-harness-t83). Held paths keep their precedence at the checkpoint.
-    scope = repair_scope([row[4] for _, row in taken], change, root)
+    scope = repair_scope([row[4] for _, row in eligible], change, root)
     ignored_before = ignored_snapshot(root)
 
     # A row already listed with the same held paths in an earlier block of this findings.md is

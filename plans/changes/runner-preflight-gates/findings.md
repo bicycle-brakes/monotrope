@@ -419,3 +419,43 @@ Stage-2 call, 2026-12-01: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-01: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1346 files, 6355 commits, 12 rules.
 
 Runner restoration, 2026-12-01: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/runner-preflight-gates/plan.md, plans/changes/runner-preflight-gates/spec.md — unchanged
+
+Stage-2 call, 2026-12-01: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1346 files, 6360 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/runner-preflight-gates/plan.md` +2 -0
+> - `plans/changes/runner-preflight-gates/spec.md` +3 -1
+> - `scripts/stage2.py` +32 -16
+> - `tests/test_stage2_preflight_gates.py` +47 -2
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-preflight-gates/plan.md, plans/changes/runner-preflight-gates/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L2-4: no fixed line
+> - L2-6: no fixed line
+> - L2-8: no fixed line
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/runner-preflight-gates/stage2/attempts/runner-preflight-gates/attempt-1-20261201T044212985995Z-958e2000.md
+> ```
+
+Stage-2 call, 2026-12-01: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1346 files, 6363 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-preflight-gates/plan.md, plans/changes/runner-preflight-gates/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/runner-preflight-gates/stage2/attempts/runner-preflight-gates/attempt-2-20261201T044212985995Z-958e2000.md
+> ```
+
+Stage-2 call, 2026-12-01: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1346 files, 6367 commits, 12 rules.
+
+Runner restoration, 2026-12-01: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/runner-preflight-gates/plan.md, plans/changes/runner-preflight-gates/spec.md — unchanged

@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-23
 last_reviewed: 2026-11-23
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-yv9i.3
@@ -27,7 +27,7 @@ On 2026-11-23 a stale document date in an orchestrator's edit caused a draft to 
 
 ## Terms
 
-**Writable scope:** draft may retain paths under its change folder except `decisions.md`, and its permitted new ADR; implement may fix paths except this change's `decisions.md` and `research.md` and held documents outside its change folder; repair uses the frozen scope of its taken, runner-eligible rows without this change's `decisions.md` and `research.md`. Derived files the runner refreshes itself, including `plans/INDEX.md`, are fixable by the runner. Held paths remain held.
+**Writable scope:** draft may retain paths under its change folder except `decisions.md`, and its permitted new ADR; implement may fix paths except any change's `decisions.md` and `research.md`, the ADR answers, and held documents outside its change folder; repair uses one frozen scope of its taken, runner-eligible rows, for the entry check and the checkpoint alike, and the entry check leaves out any change's `decisions.md` and `research.md` and the ADR answers. Derived files the runner refreshes itself, including `plans/INDEX.md`, are fixable by the runner; their faults are reported on standard error only. Held paths remain held.
 
 ## Acceptance criteria
 
@@ -78,3 +78,5 @@ The gate registry and endpoint declarations remain unchanged: the existing regis
 ## Open decisions
 
 [DETAIL] Use the existing locally runnable document selector intersected with cheap gates, including report-only gates, to preserve the established selection. Incidental ignored caches are allowed because existing checks create them. The existing draft ADR-answer tolerance remains because only the maintainer supplies that answer. Read failing paths from each gate's own output; when its failing paths cannot be read, treat that gate as fixable and report it, rather than refuse on a guess. Run all selected gates before classifying any failures, so an earlier fixable fault cannot hide a later blocking fault. The ADR-answer tolerance applies only to draft; implement and model-backed repair refuse a named missing ADR answer outside their scope. The entry check runs before runner writes, after read-only classification of a hand-only repair; retries do not repeat it (Q-3). An empty selection refuses, matching the existing hand-off check.
+
+[DETAIL] All selected gates share one deadline of the runner's tool limit plus 60 seconds; a blocking gate it leaves unfinished refuses the invocation by name (AC 5), and an unfinished report-only gate is noted. A blocking gate that reports it could not measure is reported on standard error and never handed to the attempt as a fault to fix; the start follows the unreadable-paths rule above, so it refuses only where the output names a file outside the writable scope. The check runs after the cheaper refusals (pre-existing changes, the secret read and a leak check over the tree and history), so a run those refuse starts no gate; every call keeps its own leak check of its exact prompt.
