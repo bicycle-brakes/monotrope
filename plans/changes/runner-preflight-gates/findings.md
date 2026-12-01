@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-23
 created: 2026-11-23
 last_reviewed: 2026-11-23
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-yv9i.3
@@ -86,3 +86,188 @@ Spec review commit: 88b334276e1f07664e6150b9e417dd53441e4b0c
 | U-7 | [AMBIGUITY] MINOR | SPEC | base | spec.md `## Open decisions` [DETAIL] ("The existing draft ADR-answer tolerance remains"); scripts/stage2.py:13240-13256 | The tolerance lives in `document_gate_env`, the shared environment of the draft check and the repair hand-off check. Implement's and repair's own post-run checks run without it. Input: implement or a model-backed repair starts on a feature change whose `decisions/answers/<change>/adr.yaml` is missing. Reading A: the tolerance stays draft-only. `adr-answers` is then red on a file no verb may write, and the invocation refuses before any call. Reading B: the entry check uses the existing document-check environment for all three verbs. The gate passes and implement starts its attempts. The spec says only "draft" tolerance, without saying whether implement and repair get it, and no criterion names this input. | Opus | in spec — orchestrator [DETAIL] 2026-11-30 (decisions.md, round 4): ADR-answer tolerance stays draft-only | — |
 
 Stage-2 call, 2026-11-30: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1345 files, 6331 commits, 12 rules.
+
+Stage-2 call, 2026-11-30: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1345 files, 6332 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/runner-preflight-gates/plan.md` +9 -9
+> - `scripts/stage2.py` +403 -40
+> - `tests/test_stage2.py` +15 -3
+> - `tests/test_stage2_preflight_gates.py` +321 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/stage2.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> scripts/stage2.py:9383:20: F821 Undefined name `notes`
+>      |
+> 9381 |                 return [
+> 9382 |                     protect_diagnostics(f"{TARGETED_LABEL}: {identity} did not run to the end: {error}", key)
+> 9383 |                 ], notes
+>      |                    ^^^^^ F821
+> 9384 |             notes.append(f"`{gate['id']}` did not run to the end")
+> 9385 |             continue
+>      |
+>
+> scripts/stage2.py:9384:13: F821 Undefined name `notes`
+>      |
+> 9382 |                     protect_diagnostics(f"{TARGETED_LABEL}: {identity} did not run to the end: {error}", key)
+> 9383 |                 ], notes
+> 9384 |             notes.append(f"`{gate['id']}` did not run to the end")
+>      |             ^^^^^ F821
+> 9385 |             continue
+> 9386 |         if done.returncode and blocking:
+>      |
+>
+> scripts/stage2.py:9387:110: F821 Undefined name `notes`
+>      |
+> 9385 |             continue
+> 9386 |         if done.returncode and blocking:
+> 9387 |             return [f"{TARGETED_LABEL}: {identity} exited {done.returncode}\n{_cheap_evidence(done, key)}"], notes
+>      |                                                                                                              ^^^^^ F821
+> 9388 |         if done.returncode:
+> 9389 |             notes.append(f"`{gate['id']}` exited {done.returncode}")
+>      |
+>
+> scripts/stage2.py:9389:13: F821 Undefined name `notes`
+>      |
+> 9387 |             return [f"{TARGETED_LABEL}: {identity} exited {done.returncode}\n{_cheap_evidence(done, key)}"], notes
+> 9388 |         if done.returncode:
+> 9389 |             notes.append(f"`{gate['id']}` exited {done.returncode}")
+>      |             ^^^^^ F821
+> 9390 |     return [], notes
+>      |
+>
+> scripts/stage2.py:9390:16: F821 Undefined name `notes`
+>      |
+> 9388 |         if done.returncode:
+> 9389 |             notes.append(f"`{gate['id']}` exited {done.returncode}")
+> 9390 |     return [], notes
+>      |                ^^^^^ F821
+>      |
+>
+> Found 5 errors.
+> ```
+
+Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1346 files, 6338 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/runner-preflight-gates/plan.md` +9 -9
+> - `scripts/stage2.py` +1 -0
+>
+> Diagnostics:
+> ````text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 1042 lines of this gate left out …]
+>         )
+>         assert world.run("repair") == 2
+> >       assert world.calls() == []
+> E       AssertionError: assert [{'agent_list...ne, ...}, ...] == []
+> E         
+> E         Left contains 11 more items, first extra item: {'agent_listing': None, 'agent_settings': None, 'argv': ['-c', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn...est_a_leak_in_a_taken_row_sto0/repo/.venv/bin/python3 scripts/plans_registry.py --check'], 'config_listing': None, ...}
+> E         Use -v to get more diff
+>
+> tests/test_stage2.py:15377: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> BLOCK (1):
+>   - prompt text prompt:212 - rule 'planted' matches (length 15)
+>       The matched text is not shown. Open the place, remove or replace the value, run the check again.
+> ----------------------------- Captured stderr call -----------------------------
+> preflight: repair · document gates over the starting tree, before any model call; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report)
+> refused: the leak check is not clean; the call does not start.
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   /Users/mikypiky/coding-harness/.claude/worktrees/runner-preflight-gates/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=81046) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   /Users/mikypiky/coding-harness/.claude/worktrees/runner-preflight-gates/tests/test_stage2.py:28806: DeprecationWarning: This process (pid=81057) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_full_and_draft_checks_share_before_admission_scheduler
+> FAILED tests/test_stage2.py::test_before_admission_execution_budget_is_shared_and_wait_free
+> FAILED tests/test_stage2.py::test_an_unreadable_provenance_fails_the_checkpoint_and_restores_the_edits[paths: [unclosed\n]
+> FAILED tests/test_stage2.py::test_an_unreadable_provenance_fails_the_checkpoint_and_restores_the_edits[paths:\n  - just a string\n]
+> FAILED tests/test_stage2.py::test_an_unreadable_provenance_fails_the_checkpoint_and_restores_the_edits[paths:\n  - {prefix: 'x/', allowed: 5}\n]
+> FAILED tests/test_stage2.py::test_a_stage1_route_line_is_written_only_after_a_clean_leak_check
+> FAILED tests/test_stage2.py::test_a_leak_before_the_first_work_call_starts_no_model[implement]
+> FAILED tests/test_stage2.py::test_a_missing_glm_key_refuses_the_flash_route[implement]
+> FAILED tests/test_stage2.py::test_a_leak_before_a_draft_attempt_stops_the_chain
+> FAILED tests/test_stage2.py::test_failed_docs_checks_fail_the_draft_attempt
+> FAILED tests/test_stage2.py::test_repair_requires_a_clean_tree_a_spec_and_a_plan_with_its_time_heading
+> FAILED tests/test_stage2.py::test_time_safety_refusal_reports_original_failure_and_exit[False-run]
+> FAILED tests/test_stage2.py::test_time_safety_refusal_reports_original_failure_and_exit[True-run]
+> FAILED tests/test_stage2.py::test_time_safety_refusal_reports_original_failure_and_exit[True-model]
+> FAILED tests/test_stage2.py::test_a_missing_codex_executable_stops_the_repair
+> FAILED tests/test_stage2_fail_fast.py::test_cheap_green_still_requires_full_verification
+> FAILED tests/test_stage2_fail_fast.py::test_unstartable_or_timed_out_cheap_checks_never_pass[missing]
+> FAILED tests/test_stage2.py::test_an_absolute_path_inside_the_worktree_counts_and_one_outside_does_not
+> FAILED tests/test_stage2.py::test_a_bare_top_level_name_counts_only_if_it_is_a_root_entry
+> FAILED tests/test_stage2.py::test_an_exploration_answer_citing_only_a_root_directory_is_accepted[False-tests/]
+> FAILED tests/test_stage2.py::test_an_exploration_answer_citing_only_a_root_directory_is_accepted[True-tests/]
+> FAILED tests/test_stage2.py::test_a_leak_in_a_taken_row_stops_the_repair_without_fallback
+> 22 failed, 7580 passed, 17 skipped, 6 warnings in 976.73s (0:16:16)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 71233 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:85:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 180]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 442]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:71:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:136:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:136:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:136:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:137:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:138:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:139:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> ````
+
+Stage-2 call, 2026-12-01: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1346 files, 6338 commits, 12 rules.

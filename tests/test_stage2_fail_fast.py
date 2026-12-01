@@ -462,6 +462,9 @@ def test_unstartable_or_timed_out_cheap_checks_never_pass(world: World, case: st
         venv_pytest(world)
     if case == "missing":
         (world.root / ".venv" / "bin" / "python3").unlink()
+        # The starting-tree check refuses a missing interpreter before any call
+        # (test_stage2_preflight_gates.py); it is stood aside so the cheap check meets the fault.
+        monkeypatch.setattr(stage2, "entry_preflight", lambda *_args, **_kwargs: [])
     programs = overstaying_cheap_pytest(monkeypatch) if case == "timeout" else None
     baseline = git(world.root, "rev-parse", "HEAD")
     world.script(
