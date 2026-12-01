@@ -35,3 +35,18 @@ Spec review commit: a7d9ce8a0f1c4314d712192efca730c107da00fb
 | S-3 | MINOR | SPEC | base | spec.md Open decisions; decisions.md "Heading-less non-empty record" | The spec says the empty-list choice is "recorded in `decisions.md`", but decisions.md records the opposite: `cut_rounds` "returns an empty set (`set()`) when `heads` is empty". An implementer following that record would return a set for a heading-less record, against the declared `list[int]` return type. The record the spec cites as its authority contradicts the spec. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-01: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1382 files, 6449 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1382 files, 6451 commits, 12 rules.
+## Phase 2a — Opus 5.5, 2026-12-01
+
+Spec fingerprint: sha256:eefca9642de9710925014d33d78ea63609c58cc7b8365041a8645e4a29f37f14
+
+Spec review commit: a3399e9a6f33e5107f21117dead8d06088743e8c
+
+Opus reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+
+Stage-2 call, 2026-12-01: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1382 files, 6452 commits, 12 rules.

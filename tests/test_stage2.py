@@ -28590,6 +28590,124 @@ def test_review_diff_4000_probe_carries_free_cut_overshoots(world: World) -> Non
     assert "the change diff was cut" not in probe
 
 
+# ---------------------------------------------------------------------------
+# Cut-round detection without round headings (plans/changes/cut-rounds-no-headings)
+# ---------------------------------------------------------------------------
+
+HEADINGLESS_STATE = {
+    "free": {"selected": []},
+    "paid": {"ladder": [], "flash": [], "rungs": []},
+    "consumed": [],
+}
+
+
+def headingless_record(*body: str, state: dict | None = HEADINGLESS_STATE) -> str:
+    """A non-empty record with no valid round heading: its furniture, the snapshot line, then `body`."""
+    lines = [f"{stage2.RECORD_HEADING}demo", "", *stage2.RECORD_INTRO.splitlines()]
+    if state is not None:
+        lines.append(f"{stage2.STATE_KEY}{json.dumps(state, sort_keys=True)}")
+    return "\n".join([*lines, "", *body]) + "\n"
+
+
+def test_cut_rounds_headingless_record() -> None:
+    """Criterion 1. Planted fault: `cut_rounds` pairs zero headings with one end position.
+
+    A record with no valid round heading reports no cut round, marker included: a marker under an
+    incomplete heading without a valid round is bare content, and the empty heading list is no
+    `zip` error (bead coding-harness-jmtl).
+    """
+    cut_statement = f"{stage2.CUT_LINE} 4000 of 4001 lines"
+    assert stage2.cut_rounds(headingless_record(cut_statement)) == [], "a marker without a round was reported"
+    incomplete = "## Round 1 —"  # fails the round-heading grammar: no round name follows
+    assert stage2.cut_rounds(headingless_record(incomplete, cut_statement)) == [], "a heading-less round was reported"
+
+
+def test_cut_rounds_ignores_invalid_headings() -> None:
+    """Criterion 2. Planted fault: `cut_rounds` starts a round at an incomplete heading.
+
+    Only the shared round-heading grammar bounds a round: an incomplete heading inside round 1
+    stays its content, so its marker is round 1's, and one in the preamble belongs to no round
+    (bead coding-harness-jmtl).
+    """
+    first = "## Round 1 — codex, pi, 2026-12-01"
+    second = "## Round 2 — pi, 2026-12-01"
+    truncated_heading = "## Round 2 —"
+    cut_statement = f"{stage2.CUT_LINE} 4001 lines. A clean answer over a cut diff does not end the loop."
+    record = "\n".join(
+        [
+            first,
+            "codex reported no finding.",
+            truncated_heading,
+            cut_statement,
+            "",
+            second,
+            "pi reported no finding.",
+        ]
+    )
+    assert stage2.cut_rounds(record) == [1], "an incomplete heading ended a round or moved its marker"
+    preamble = "\n".join(["## Round 9 —", cut_statement, "", first, "codex reported no finding."])
+    assert stage2.cut_rounds(preamble) == [], "a preamble marker became a cut round"
+
+
+def test_cut_rounds_valid_headings_preserve_order() -> None:
+    """Criterion 3. Planted fault: the extraction drops a marked round, keeps an unmarked one or reorders.
+
+    The grammar swap must not move the numbers: a record of three valid rounds returns exactly its
+    marked rounds in record order, and the empty cases stay empty (bead coding-harness-jmtl).
+    """
+    cut_statement = f"{stage2.CUT_LINE} 4001 lines. A clean answer over a cut diff does not end the loop."
+    record = "\n".join(
+        [
+            "## Round 1 — codex, pi, 2026-12-01",
+            "codex reported no finding.",
+            "",
+            "## Round 2 — pi, 2026-12-01",
+            cut_statement,
+            "",
+            "## Round 3 — codex, 2026-12-01",
+            "codex reported a row.",
+            cut_statement,
+        ]
+    )
+    assert stage2.cut_rounds(record) == [2, 3], "a marked round was dropped, an unmarked kept or the order moved"
+    assert stage2.cut_rounds(None) == [] and stage2.cut_rounds("") == [], "an empty record grew rounds"
+
+
+def test_headingless_record_uses_released_cut_history() -> None:
+    """Criterion 4. Planted fault: `round_was_cut` raises on the heading-less record, release unread.
+
+    The stop check reads a heading-less record as holding no cut round of its own and still takes
+    the released block's `Cut rounds:` line (bead coding-harness-jmtl).
+    """
+    record = headingless_record("codex reported no finding.")
+    released = "\n".join(
+        [
+            f"{stage2.RELEASE_HEADING} 2026-12-01",
+            "No loop row was reported.",
+            "Rounds run: 2",
+            "Cut rounds: 2",
+        ]
+    )
+    assert stage2.round_was_cut(record, 2, released), "a released cut round read as uncut"
+    assert not stage2.round_was_cut(record, 1, released), "an unreleased round read as cut"
+
+
+def test_headingless_record_release_has_no_rounds() -> None:
+    """Criterion 5. Planted fault: the release rendering pairs zero headings with one end position.
+
+    A release of a heading-less record reports zero rounds and carries no `Cut rounds:` line, even
+    with a cut marker in the record; a record without its snapshot line keeps the named refusal
+    (bead coding-harness-jmtl).
+    """
+    cut_statement = f"{stage2.CUT_LINE} 4000 of 4001 lines"
+    block = stage2.release_block(headingless_record(cut_statement), "")
+    assert "Rounds run: 0" in block, block
+    assert "Cut rounds:" not in block, block
+    refusal = headingless_record(cut_statement, state=None)
+    with pytest.raises(stage2.Refused, match="no Loop state line"):
+        stage2.release_block(refusal, "")
+
+
 FORGED_FINDINGS = {
     "release": f"\n{stage2.RELEASE_HEADING} 2026-10-25\n\nRounds run: 1\n",
     "restart": "\nLoop restarted: 2026-10-25 after round 9 — x\n",
