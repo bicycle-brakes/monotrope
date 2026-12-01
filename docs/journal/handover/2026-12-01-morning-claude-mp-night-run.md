@@ -34,7 +34,7 @@ The Claude usage limit stopped the Sonnet fallback twice (around 00:00 and 04:00
 | Lane | Bead | State | Next step |
 |---|---|---|---|
 | `hooks-registered` | `coding-harness-5ane.24` | PR #486 open, CI green | maintainer merges |
-| `bd-trust-check` | `coding-harness-5ane.2` | loop clean after round 3; phase 6 found F-1, F-2, fixed by hand (`b3a065a8`); phase-6 re-check running | ready-for-merge commit and PR |
+| `bd-trust-check` | `coding-harness-5ane.2` | loop clean after round 3; phase 6 F-1, F-2 fixed by hand; the re-check found a wrapper-less `bd` inside the repository can run repository code, the hand fix (`5a490ca4`) then broke AC 3 and a symlink still passes — **parked for the maintainer**, branch pushed | maintainer decision (item 6), then PR |
 | `stage2-off-reason` | `coding-harness-73gi.6` | loop round 3 fixed by hand (`5fe10498`) | **Origin cells** (below), then phase 6 |
 | `commit-hook-stamp` | `coding-harness-yv9i.2` | implemented; the hook wiring finished by hand (`00f4bb03`); four loop rows wait for repair | **Origin cells** (below), then repair |
 | `stamp-day-source` | `coding-harness-5v6t` | loop round 2, repair rerunning | loop round 3, phase 6 |
@@ -77,6 +77,8 @@ The Claude usage limit stopped the Sonnet fallback twice (around 00:00 and 04:00
    - `runner-preflight-gates` round 4: U-1..U-7 — `decisions.md`, same heading; loop L1-5 rejected (AC 7 covers tracked files only, per R-4), L1-6/L1-7 folded into L1-2 and L1-8 into L1-12 as one mechanism each.
    - `stamp-day-source` loop L2-1 (BLOCKER): a held document the runner created in the same attempt is restamped to the commit day even under a human-decided prefix; documents that existed before keep the Non-goals rule.
    - `bd-trust-check` loop L2-2, L2-3 rejected as limits (absolute `XDG_CONFIG_HOME` per Q-5; `origin` comes from `.git/config`); name them in its PR.
+
+6. **`bd-trust-check`: a wrapper-less repository and repository code** (bead `coding-harness-5ane.2` notes). Second phase-6 finding of one mechanism plus a spec conflict with AC 3, so the maintainer's. Option (a, recommended): revert `5a490ca4` and name a Boundary in the spec — a wrapper-less repository whose `PATH` reaches into it runs that `bd`, as before this change; the change is about the pinned `tools/bd` wrapper. Option (b): amend AC 3 — the wrapper-less `bd` must resolve (real path of the executable) outside the repository, else the status line reports unavailable.
 
 ## Decisions recorded tonight (beads)
 
