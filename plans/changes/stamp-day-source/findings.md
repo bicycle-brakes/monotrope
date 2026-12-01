@@ -1078,3 +1078,28 @@ Reviewed commit: 740825fc3d36306296b5ef664d87bb5232b196e6
 
 Phase 6 verdict: codex 01a23236-af6d-7413-b8a6-d4ad85313686, 2026-12-01
 Reviewer session: codex 01a23236-af6d-7413-b8a6-d4ad85313686 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1339 files, 6429 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_stage2.py::test_checkpoint_stamp_survives_midnight — fault: stamping writes the previous day, including during preparation and checkpoint refresh — catches without switch: yes.
+> 
+> Guard evidence: tests/test_stage2.py::test_checkpoint_stamp_uses_commit_offset_at_half_past_midnight — fault: stamping writes the previous day, including during preparation and checkpoint refresh — catches without switch: yes.
+> 
+> Guard evidence: tests/test_stage2.py::test_pre_existing_protected_document_keeps_its_stamp_guard — fault: the baseline lookup falsely says an existing protected document is new, causing its stamp to be refreshed — catches without switch: yes.
+> 
+> Guard evidence: tests/test_stage2.py::test_world_map_holds_the_fixture_documents — fault: the fixture’s provenance map makes a required findings document optional — catches without switch: yes.
+> 
+> Guard evidence: tests/test_stage2.py::test_protected_preparation_registration_guard — fault: preparation fails to register a protected document’s writing day, so the checkpoint rerun omits it — catches without switch: yes.
+
+Reviewed commit: 908a7510b8a2abf5cceb3dfd60551edde7ed706a
+
+Phase 6 verdict: codex 01a23290-9933-7140-8a29-3d8caed5be11, 2026-12-01
+Reviewer session: codex 01a23290-9933-7140-8a29-3d8caed5be11 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
