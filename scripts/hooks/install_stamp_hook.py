@@ -20,6 +20,7 @@ missing or the tracked hook cannot be read.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -75,12 +76,15 @@ def with_stamp_block(text: str) -> str:
 
 
 def _write_atomic(target: Path, text: str, executable: bool) -> None:
-    tmp = target.with_name(target.name + ".stamp-new")
-    with tmp.open("w", encoding="utf-8", newline="\n") as handle:  # no write_text(newline=): Python < 3.10
-        handle.write(text)
-    mode = 0o755 if executable else 0o644
-    tmp.chmod(mode)
-    tmp.replace(target)
+    tmp = target.with_name(f"{target.name}.stamp-new-{os.getpid()}")
+    try:
+        with tmp.open("w", encoding="utf-8", newline="\n") as handle:
+            handle.write(text)
+        mode = 0o755 if executable else 0o644
+        tmp.chmod(mode)
+        tmp.replace(target)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def main() -> int:

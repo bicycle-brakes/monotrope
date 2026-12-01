@@ -864,17 +864,16 @@ def test_current_staged_symlink_follows_gate(tmp_path):
     assert _blob(repo, "HEAD", "docs/link.md") == b"target.md"
 
 
-def test_staged_map_uses_currency_loader(tmp_path):
+def test_staged_map_uses_currency_loader(tmp_path, monkeypatch):
     repo = _repo(tmp_path)
-    text = MAP.replace("excluded:\n", "  - {frontmatter: none}\nexcluded:\n")
-    _write(repo, "provenance.yaml", text)
+    staged = MAP.replace('prefix: "docs/"', 'prefix: "staged/"')
+    _write(repo, "provenance.yaml", staged)
     _git(repo, "add", "provenance.yaml")
-    expected = currency.load_map(repo)
-    try:
-        actual = stamp._staged_map(repo, stamp._index_env(repo / ".git/index"))
-    except stamp.NotMeasured as exc:
-        pytest.fail(f"staged map should follow the currency loader: {exc}")
-    assert actual == expected
+    _write(repo, "provenance.yaml", MAP)
+    expected = currency.load_map(repo, text=staged)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(stamp, "_staged_map", lambda root, _env: currency.load_map(root))
+    assert stamp._staged_map(repo, stamp._index_env(repo / ".git/index")) == expected
 
 
 def test_unreadable_merge_head_refuses_with_diagnostic(tmp_path):
@@ -887,3 +886,75 @@ def test_unreadable_merge_head_refuses_with_diagnostic(tmp_path):
     assert "MERGE_HEAD" in result.stderr
     assert "fix:" in result.stderr
     assert "Traceback" not in result.stderr
+
+
+@pytest.mark.parametrize("bad", ['"docs/"', "{frontmatter: required}"])
+def test_partly_malformed_map_warns_and_preserves_index(tmp_path, bad):
+    repo = _repo(tmp_path)
+    _write(repo, "provenance.yaml", f'paths: [{bad}, {{prefix: "docs/", frontmatter: required}}]\n')
+    _write(repo, "docs/new.md", _doc())
+    _git(repo, "add", "provenance.yaml", "docs/new.md")
+    before = _blob(repo, "", "docs/new.md")
+    result = _run_stamp(repo)
+    assert result.returncode == 0, result.stderr
+    assert "not measured" in result.stderr and "Traceback" not in result.stderr
+    assert _blob(repo, "", "docs/new.md") == before
+    assert (repo / "docs/new.md").read_text() == _doc()
+
+
+def test_nonheld_symlink_target_can_commit(tmp_path):
+    repo = _repo(tmp_path)
+    _install_hook(repo)
+    _write(repo, "README.md", "No frontmatter\n")
+    os.symlink("../README.md", repo / "docs/link.md")
+    _git(repo, "add", "README.md", "docs/link.md")
+    result = _git(repo, "commit", "-m", "link", check=False)
+    assert result.returncode == 0, result.stderr
+
+
+def test_unreadable_date_suggests_only_manual_fix(tmp_path):
+    repo = _repo(tmp_path)
+    _write(repo, "docs/bad.md", UNREADABLE_DOC)
+    _git(repo, "add", "docs/bad.md")
+    result = _run_stamp(repo)
+    assert result.returncode != 0
+    assert "docs/bad.md" in result.stderr and "fix:" in result.stderr
+    assert currency.FIX_COMMAND not in result.stderr
+    assert "hand" in result.stderr
+
+
+def test_wrapper_installs_after_global_options(tmp_path):
+    repo = _repo(tmp_path)
+    (repo / "tools/beads").mkdir(parents=True)
+    shutil.copy(REPO_ROOT / "tools/bd", repo / "tools/bd")
+    shutil.copy(REPO_ROOT / "tools/beads/VERSION", repo / "tools/beads/VERSION")
+    shutil.copy(INSTALLER, repo / "scripts/hooks/install_stamp_hook.py")
+    version = (repo / "tools/beads/VERSION").read_text().strip()
+    home = tmp_path / "home"
+    hook = _write(repo, ".beads/hooks/pre-commit", "#!/bin/sh\n" + BEADS_MANAGED)
+    fake = _write(
+        home, f".local/bin/bd-{version}", f'#!/bin/sh\nif [ "$1" = version ]; then echo "bd version {version}"; fi\n'
+    )
+    fake.chmod(0o755)
+    result = subprocess.run(
+        ["bash", str(repo / "tools/bd"), "-C", str(repo), "hooks", "install"],
+        capture_output=True,
+        text=True,
+        env=_env(HOME=str(home)),
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    assert installer.has_invocation(hook.read_text())
+
+
+def test_installer_cleans_unique_temporary_on_failure(tmp_path, monkeypatch):
+    target = tmp_path / "pre-commit"
+
+    def fail_replace(self, _target):
+        assert self.name == f"pre-commit.stamp-new-{os.getpid()}"
+        raise OSError("replacement failed")
+
+    monkeypatch.setattr(Path, "replace", fail_replace)
+    with pytest.raises(OSError, match="replacement failed"):
+        installer._write_atomic(target, "content", True)
+    assert list(tmp_path.iterdir()) == []

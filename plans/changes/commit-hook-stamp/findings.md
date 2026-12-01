@@ -577,3 +577,7 @@ Stage-2 call, 2026-12-01: repair · attempt 2 · route codex-repair · endpoint 
 Runner restoration, 2026-12-01: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/commit-hook-stamp/plan.md, plans/changes/commit-hook-stamp/spec.md — unchanged
 
 Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1347 files, 6372 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1347 files, 6380 commits, 12 rules.
+
+Runner restoration, 2026-12-01: repair · attempt 1 · route codex — lifecycle fields: plans/changes/commit-hook-stamp/plan.md, plans/changes/commit-hook-stamp/spec.md — unchanged

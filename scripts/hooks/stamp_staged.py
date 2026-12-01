@@ -240,7 +240,9 @@ def _staged_map(root: Path, env: dict[str, str]) -> tuple[list[dict], list[str]]
     except UnicodeDecodeError:
         raise NotMeasured("the staged provenance.yaml is not valid UTF-8") from None
     paths, excluded = currency.load_map(root, text=text)
-    if not any(isinstance(rule, dict) and rule.get("frontmatter") == "required" for rule in paths):
+    if any(not isinstance(rule, dict) or not isinstance(rule.get("prefix"), str) for rule in paths):
+        raise NotMeasured("the staged provenance.yaml has a malformed path rule")
+    if not any(rule.get("frontmatter") == "required" for rule in paths):
         raise NotMeasured("the staged provenance.yaml holds no `frontmatter: required` prefix")
     return paths, excluded
 
@@ -402,6 +404,8 @@ def main() -> int:
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(target), os.fsdecode(link.stdout)))
             if target not in entries or entries[target][0] == "120000":
                 continue  # like the gate's is_file(), a dangling link is not held
+            if not currency.is_held(target, paths, excluded):
+                continue
             blob = _git(root, _base_env(), "cat-file", "blob", entries[target][1])
             try:
                 result = currency.read_updated(blob.stdout.decode("utf-8")) if blob.returncode == 0 else None
@@ -427,7 +431,7 @@ def main() -> int:
             refusals.append(f"{path}: {gelesen} — commit refused; fix: {FIX_HAND}")
             continue
         if gelesen == currency.UNREADABLE:
-            refusals.append(f"{path}: unreadable `updated:` date — commit refused; fix: {currency.FIX_COMMAND}")
+            refusals.append(f"{path}: unreadable `updated:` date — commit refused; fix: {FIX_HAND}")
             continue
         if isinstance(gelesen, date) and today <= gelesen <= future_limit:
             continue  # current: the document is left unchanged

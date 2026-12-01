@@ -70,7 +70,17 @@ done
 # A missing installer or interpreter only warns — sandboxes and kit copies
 # without the script must keep working. Every other verb keeps exec'ing the
 # binary, so its process semantics are unchanged.
-case "${1:-}/${2:-}" in
+args=("$@")
+i=0
+while [ "$i" -lt "${#args[@]}" ]; do
+  case "${args[$i]}" in
+    -C|--db|--actor|--lock-timeout) i=$((i + 2)) ;;
+    --*=*|-C?*) i=$((i + 1)) ;;
+    -*) i=$((i + 1)) ;;
+    *) break ;;
+  esac
+done
+case "${args[$i]:-}/${args[$((i + 1))]:-}" in
 bootstrap/* | hooks/install) ;;
 *)
   exec "$BD_BIN" "$@"
