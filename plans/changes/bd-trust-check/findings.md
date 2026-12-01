@@ -494,3 +494,24 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-01: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1336 files, 6355 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1336 files, 6361 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | MAINT | base | tools/claude-code/statusline.sh; tools/claude-code/hooks/handover.sh | In a repository with `.beads/` but no executable `tools/bd`, if `PATH` contains `.` or another directory inside that repository, the installed status line or handover hook can run a repository-supplied executable named `bd`. The spec’s premise that this fallback runs no repository code therefore does not hold; opening such a repository can execute its code without tracker trust. | Codex | fixed — orchestrator hand edit 5a490ca4: tracker-trust.sh resolves the wrapper-less bd and refuses one inside the repository or found by a relative PATH entry; callers run only the bd the helper resolved; test_wrapperless_bd_inside_the_repository_never_runs. Limit: without the helper the old PATH lookup stays (criterion 3) | no |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_tracker_trust.py::test_trust_skip_reports_once_per_path — fault: removes the trust-list path from the start hook’s untrusted warning — catches without switch: yes.
+> Guard evidence: tests/test_tracker_trust.py::test_missing_trust_inputs_fail_closed — fault: removes the trust-list path from the start hook’s warning for list-related cases; the no-origin case plants no fault — catches without switch: yes, for the planted list-related cases.
+> Guard evidence: tests/test_tracker_trust.py::test_installed_helper_and_missing_helper — fault: removes the unavailable-check text from the handover’s visible report — catches without switch: yes.
+> Guard evidence: tests/test_tracker_trust.py::test_installer_and_helper_agree_on_list_path — fault: removes the trust-list path from the installer’s missing-list note — catches without switch: yes.
+> Guard evidence: tests/test_tracker_trust.py::test_trust_report_details_guard — fault: removes the trust-list path from the start hook’s untrusted warning — catches without switch: yes.
+
+Reviewed commit: 11a144c0d5f668b69934f1a6a87ea94a409bd613
+
+Phase 6 verdict: codex 01a22ffe-775b-7491-8d3c-f81696b6f15f, 2026-12-01
+Reviewer session: codex 01a22ffe-775b-7491-8d3c-f81696b6f15f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
