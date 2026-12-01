@@ -395,7 +395,10 @@ def test_allowlist_valve_closed_and_history_recorded() -> None:
         "ramp_valves.py holds no dated closing comment for agent-writes-allowlist"
     )
     version = str(_regelwerk_frontmatter()["version"])
-    assert version == "8.0.0", f"the rule set stands at {version}, expected 8.0.0 (one major above 7.0.0)"
+    # The raise came with 8.0.0; a later release keeps it (RB-H4 took 9.0.0 next).
+    assert tuple(int(n) for n in version.split(".")) >= (8, 0, 0), (
+        f"the rule set stands at {version}, expected 8.0.0 or later (one major above 7.0.0)"
+    )
     text = REGELWERK.read_text(encoding="utf-8")
     start = text.find("### 8.0.0 — ")
     assert start != -1, "the change history has no entry for 8.0.0"

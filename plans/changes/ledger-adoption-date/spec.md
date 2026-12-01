@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-29
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-64fa
