@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-23
 last_reviewed: 2026-11-23
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-yv9i.2
@@ -74,7 +74,7 @@ The Beads managed hook section and tracker database are protected to preserve tr
 ## Definition of Done
 
 - `make verify` green and the temporary-repository commit tests pass.
-- The tracked hook and lane setup, `tools/bd`, `Makefile`, `scripts/hooks/stamp_staged.py`, `scripts/hooks/install_stamp_hook.py`, `scripts/kit/manifest.yaml`, tests and workflow documentation move in the same pull request; no ADR is due.
+- The tracked hook, `tools/bd`, `scripts/hooks/stamp_staged.py`, `scripts/hooks/install_stamp_hook.py`, `scripts/kit/manifest.yaml`, tests and workflow documentation move in the same pull request; no ADR is due.
 - Protected areas and non-goals are checked against the pull request file list.
 - The pull request closes `coding-harness-yv9i.2` and its last commit carries `Closes-Bead: coding-harness-yv9i.2`.
 - Special runs: none.

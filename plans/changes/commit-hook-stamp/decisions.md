@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-23
 created: 2026-11-23
 last_reviewed: 2026-11-23
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-yv9i.2
@@ -158,3 +158,5 @@ Decided by the orchestrator by its recommendation; the pull request lists them f
 - [DETAIL] **S-30:** the installer is one tracked entry, scripts/hooks/install_stamp_hook.py, idempotent; the LANE SETUP block of .beads/hooks/post-checkout and tools/bd bootstrap's documented fresh-clone path call it; the criterion-14 check is a test in make verify (blocking) that names the tracked hook without the call line.
 - [DETAIL] **S-32:** a kit copy carries scripts/hooks/stamp_staged.py and the installer through scripts/kit/manifest.yaml; .beads/ and tools/ stay bestand, so wiring the hook in a kit instance is that instance's own setup, named in the manifest entry.
 - [DETAIL] **S-33:** the hook decides held paths from the staged provenance.yaml (git show :decisions/provenance.yaml), in line with S-11's staged-blob rule; the gate's working-file reading is unchanged.
+
+- [DETAIL] **S-30, amended 2026-12-01 (review-loop L2-1, L2-5):** LANE SETUP installs no Beads hooks, so criterion 9's lane-setup condition never fires: the call line is tracked in `.beads/hooks/pre-commit`, which a new worktree checks out. The installer runs from `tools/bd` after `bootstrap` and `hooks install`; the criterion-14 check is `tests/test_commit_hook_stamp.py::test_tracked_hook_calls_the_stamp` in `make verify`, so no `Makefile` change is due.
