@@ -254,18 +254,27 @@ def test_refusal_preserves_fix_command(
     assert f"a fix exists: `{FIX_STAMP}`" in error, error
 
 
-@pytest.mark.parametrize("case", ["empty", "interpreter", "launch-error", "timeout"])
+@pytest.mark.parametrize(
+    "case", ["empty", "interpreter", "interpreter-not-executable", "shell-126", "shell-127", "launch-error", "timeout"]
+)
 def test_unavailable_or_empty_checks_refuse(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], case: str
 ) -> None:
     """Criterion 5. Planted fault: an empty selection, a missing interpreter, a launch failure or a
-    timeout starts a model call."""
+    timeout starts a model call; a locked interpreter that is present but not executable, or a
+    blocking gate whose shell cannot start its command (exit 126 or 127), is read as a fixable
+    gate finding (phase-6 F-1)."""
     successful_implementation(world)
     commands = LocalCommands(monkeypatch)
     if case == "empty":
         monkeypatch.setattr(stage2, "entry_gate_selection", lambda: [])
     elif case == "interpreter":
         (world.root / ".venv" / "bin" / "python3").unlink()
+    elif case == "interpreter-not-executable":
+        (world.root / ".venv" / "bin" / "python3").chmod(0o644)
+    elif case.startswith("shell-"):
+        code = int(case.removeprefix("shell-"))
+        commands.outcomes["entry"] = lambda _command: (code, "sh: .venv/bin/python3: Permission denied\n")
     elif case == "launch-error":
         commands.outcomes["entry"] = stage2.CallFailed("sh: could not be started: planted launch fault")
     else:
@@ -274,7 +283,7 @@ def test_unavailable_or_empty_checks_refuse(
     error = assert_no_dispatch(world, capsys)
     if case == "empty":
         assert "no cheap document gate is selected" in error, error
-    elif case == "interpreter":
+    elif case.startswith("interpreter"):
         assert "no interpreter" in error, error
     else:
         assert "did not run to the end" in error, error

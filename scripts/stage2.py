@@ -9370,6 +9370,9 @@ class RunEveryGate:
     not_run: list[dict] = field(default_factory=list)
 
 
+SHELL_CANNOT_RUN = (126, 127)  # POSIX sh: command found but not executable, command not found
+
+
 def run_gates(
     root: Path,
     env: dict[str, str],
@@ -9383,8 +9386,10 @@ def run_gates(
     executor of the targeted check, of the draft's document check (bead coding-harness-0swp) and of
     the starting-tree check (bead coding-harness-yv9i.3) alike. The first blocking red, launch error
     or timeout ends the run with one bounded, protected diagnostic; a gate that only reports or
-    advises is noted and never blocks, as in the local runner. A missing locked interpreter or tool
-    is red.
+    advises is noted and never blocks, as in the local runner. A missing or non-executable locked
+    interpreter is red before any gate starts, and a blocking gate whose shell answers 126 or 127
+    (found but not executable, or not found) did not run to the end: it is never read as a gate
+    finding (runner-preflight-gates phase-6 F-1).
 
     With `every`, nothing is skipped for an earlier result: a blocking nonzero exit is collected in
     `every.red` with its full output and exit code, and the problems are the blocking gates that could
@@ -9393,8 +9398,14 @@ def run_gates(
     """
     label = every.label if every else TARGETED_LABEL
     python = root / PYTEST[0]
-    if gates and not python.is_file():
-        return [protect_diagnostics(f"{label}: no interpreter at `{PYTEST[0]}`; `make venv` builds it.", key)], []
+    if gates and not (python.is_file() and os.access(python, os.X_OK)):
+        return [
+            protect_diagnostics(
+                f"{label}: no interpreter at `{PYTEST[0]}` that can run (missing or not executable); "
+                "`make venv` builds it.",
+                key,
+            )
+        ], []
     limit = f"the runner's tool limit after {TOOL_SECONDS // 60} minutes"
     gate_env = _gate_child_env(root, env)
     if every:
@@ -9422,6 +9433,15 @@ def run_gates(
                     break
             else:
                 notes.append(f"`{gate['id']}` did not run to the end")
+            continue
+        if done.returncode in SHELL_CANNOT_RUN and blocking:
+            # The shell could not start the command: the gate never measured anything.
+            problems.append(
+                f"{label}: {identity} did not run to the end: the shell could not start it "
+                f"(exit {done.returncode})\n{_cheap_evidence(done, key)}"
+            )
+            if not every:
+                break
             continue
         if done.returncode and blocking:
             if every:

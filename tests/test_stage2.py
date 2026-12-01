@@ -33522,6 +33522,7 @@ def test_targeted_pytest_has_its_own_limit_and_the_other_tools_keep_the_tool_lim
     python = tmp_path / stage2.PYTEST[0]
     python.parent.mkdir(parents=True)
     python.write_text("", encoding="utf-8")
+    python.chmod(0o755)  # the runner requires an interpreter that can run (runner-preflight-gates F-1)
     seen: list[tuple[str, float | None, str | None]] = []
 
     def record(command, *_args, timeout=None, limit=None, **_kwargs):
