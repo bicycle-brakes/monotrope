@@ -36652,11 +36652,38 @@ def test_rejected_time_rewrite_drops_scope_and_refuses_missing_match(world: Worl
         )
 
 
-def test_pinned_clock_is_consistent_guard(monkeypatch: pytest.MonkeyPatch) -> None:
-    pinned_stamp_date(monkeypatch, dt.date(2026, 11, 20))
-    reading = stage2.clock_now()
-    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-        reading = dataclasses.replace(reading, utc=reading.utc + dt.timedelta(days=1))
+@pytest.mark.parametrize(
+    ("zone", "local_day", "offset_hours"),
+    [("Pacific/Kiritimati", dt.date(2026, 11, 21), 14), ("Etc/GMT+12", dt.date(2026, 11, 19), -12)],
+)
+def test_real_clock_derives_date_and_offset_from_one_instant(
+    monkeypatch: pytest.MonkeyPatch, zone: str, local_day: dt.date, offset_hours: int
+) -> None:
+    """Phase-6 P6-2 (S-13): the real `clock_now`, not the pinned test clock, derives the local date
+    and offset from its one UTC instant in the process time zone. The instant 10:30 UTC lies on the
+    next day east of the date line and on the previous day west of it, so a clock that takes the date
+    from UTC or from another zone, or drops the offset, is caught without a switch."""
+    instant = dt.datetime(2026, 11, 20, 10, 30, tzinfo=dt.UTC)
+
+    class FixedNow(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):  # noqa: ANN001, ANN206 - the stand-in mirrors datetime.now
+            assert tz is dt.UTC, "the clock reads UTC once"
+            return instant
+
+    clock_module = SimpleNamespace(datetime=FixedNow, UTC=dt.UTC, timedelta=dt.timedelta)
+    with monkeypatch.context() as patch:
+        patch.setattr(stage2, "dt", clock_module)
+        patch.setenv("TZ", zone)
+        time.tzset()
+        try:
+            reading = stage2.clock_now()
+        finally:
+            patch.undo()
+            time.tzset()
+    assert reading.utc == instant
+    assert reading.local_date == local_day
+    assert reading.local_offset == dt.timedelta(hours=offset_hours)
     assert reading.utc.astimezone(dt.timezone(reading.local_offset)).date() == reading.local_date
 
 
