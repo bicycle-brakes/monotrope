@@ -540,3 +540,22 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-01: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1346 files, 6386 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1346 files, 6389 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:13710 | If `research-handoff` cannot read a change’s `decisions.md`, it exits 3 and names that file. The preflight skips path classification for every unmeasured gate, so draft, implement and model-backed repair can proceed even though `decisions.md` is outside their writable scope. The starting-tree check must refuse this named outside-scope case. [Open decisions: unmeasured gates] | Codex | fixed — orchestrator hand edit 78e81999: one rule for unmeasured gates — never work for the attempt, but a named file outside the writable scope refuses; tests use the gate's real not-measured lines | no |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2_preflight_gates.py::test_interview_case_exercises_its_own_output — fault: the interview fixture supplies ADR-gate output instead of interview-gate output — catches without switch: yes.
+> Guard evidence: tests/test_stage2_preflight_gates.py::test_world_calls_show_the_entry_checks_launches — fault: `World.calls` hides preflight gate launches — catches without switch: yes.
+> Guard evidence: tests/test_stage2_preflight_gates.py::test_each_reader_reads_its_real_gate — fault: finding lines are prefixed so the gate-output readers no longer recognize their files — catches without switch: yes.
+
+Reviewed commit: 50d9d44b0fda84f2ac923c713a6bb721027cdd3c
+
+Phase 6 verdict: codex 01a230a8-edb7-7b92-85a3-ab1363ed520d, 2026-12-01
+Reviewer session: codex 01a230a8-edb7-7b92-85a3-ab1363ed520d — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
