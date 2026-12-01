@@ -13626,7 +13626,7 @@ def implement_entry_scope(root: Path, change: str) -> Callable[[str], bool]:
     folder = f"plans/changes/{change}/"
 
     def writable(posix: str) -> bool:
-        if re.fullmatch(r"plans/changes/[^/]+/(?:decisions|research)\.md", posix):
+        if re.fullmatch(r"plans/changes/(?:.+/)?(?:decisions|research)\.md", posix):
             return False
         if posix.startswith("decisions/answers/"):
             return False
@@ -13650,7 +13650,7 @@ def repair_entry_scope(root: Path, change: str, cells: list[str]) -> Callable[[s
     scope = repair_scope(cells, change, root)
 
     def writable(posix: str) -> bool:
-        if re.fullmatch(r"plans/changes/[^/]+/(?:decisions|research)\.md", posix):
+        if re.fullmatch(r"plans/changes/(?:.+/)?(?:decisions|research)\.md", posix):
             return False
         if posix.startswith("decisions/answers/"):
             return False

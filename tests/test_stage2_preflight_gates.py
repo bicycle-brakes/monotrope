@@ -560,10 +560,12 @@ def test_world_calls_show_the_entry_checks_launches(world: World, monkeypatch: p
 
 
 def test_other_changes_statements_are_outside_scope(world: World) -> None:
-    for name in ("decisions.md", "research.md"):
-        path = f"plans/changes/other/{name}"
-        assert not stage2.implement_entry_scope(world.root, "demo")(path)
-        assert not stage2.repair_entry_scope(world.root, "demo", ["plans/changes/other/"])(path)
+    # phase-6 F-1 (last re-check): archived changes sit two levels below plans/changes/
+    for folder in ("plans/changes/other/", "plans/changes/archive/2026-01-01-old/"):
+        for name in ("decisions.md", "research.md"):
+            path = f"{folder}{name}"
+            assert not stage2.implement_entry_scope(world.root, "demo")(path), path
+            assert not stage2.repair_entry_scope(world.root, "demo", [folder])(path), path
 
 
 @pytest.mark.parametrize(
