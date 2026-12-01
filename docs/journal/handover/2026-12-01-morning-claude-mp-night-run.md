@@ -153,3 +153,13 @@ Rejections count duplicates of another member's row, so a low share is not low q
 **Not opened:** `review-mechanism` (bead `coding-harness-har2.1`) and the `wq1m` explore — `scripts/new_change.py` needs `.venv/bin/python` here (bead `coding-harness-6elz`).
 
 **Lessons recorded as tracker memories:** `duplicate-row-canonical-form`, `check-the-gate-before-a-reviewer`; `test-file-rows-are-guard-rows` already existed and was missed twice tonight.
+
+## Addendum — 2026-12-01 afternoon (after the goal window; maintainer said "finish it, merge 490, start nothing new")
+
+- **Merged:** #489 (`stage2-off-reason`), #490 (`bd-trust-check`), #491 (`commit-hook-stamp`). Beads closed through `make close-merged ARGS=--write`: `coding-harness-73gi.6` (reason on `--stage2-off`), `coding-harness-5ane.2` (trust check before the repository's `tools/bd`), `coding-harness-yv9i.2` (commit hook stamps held documents).
+- **#490 dropped once from the queue:** #486's rule RB-H4 found `tools/claude-code/hooks/tracker-trust.sh` unregistered; it is now a declared helper, tracked 100755 (`5f4d09da`). **Maintainer action still due:** add this repository's origin to the tracker trust list once (`tools/claude-code/README.md`, "Tracker trust").
+- **PR #492** `stamp-day-source` (bead `coding-harness-5v6t`): Origin cells set by the maintainer; phase-6 re-checks found P6-1 (spec silent on the L2-1 carve-out), P6-2 (clock guard planted no real fault) and then a new P6-1 (`HARNESS_STAMP_DAY` excused every uncommitted document) — all fixed by hand; the last re-check reported no finding. Merged with main (conflict in `checkpoint`/`_commit_checkpoint` with #489, both sides kept); `make verify` green, 7712 passed.
+- **PR #493** `runner-preflight-gates` (bead `coding-harness-yv9i.3`): phase-6 F-1 (a non-executable interpreter or a shell exit 126/127 counted as a fixable gate finding) fixed by hand at the gate executor; the last re-check reported no finding. `make verify` green on the merged tree, 7744 passed.
+- **Waiting for the maintainer's merge:** #492, #493, and this handover #487.
+- **Not opened, as agreed:** `review-mechanism` (bead `coding-harness-har2.1`) and the `wq1m` explore.
+- **Lesson:** a behaviour change in a shared runner function needs the full suite before a review run, not only the files that name it — the F-1 fix broke `tests/test_stage2_fail_fast.py`, found only by the review's own `make verify`.
