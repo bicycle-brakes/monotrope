@@ -18,20 +18,22 @@ tags: [plan, review-loop]
 # Plan — review-mechanism
 
 ```text
-For you:     Review findings group related places, and repairs must prove every listed file.
-Done when:   Review-format, multi-file proof and compatibility regressions and make verify pass.
+For you:     Review findings group related places, and repairs provide proof for each listed place.
+Done when:   Review-format, multi-place proof and compatibility regressions and make verify pass.
 Appetite:    6 hours of phase 4 including repairs; stop at the limit.
 Not now:     Redesigning spec reviews or discovering places outside a reviewer's view.
-Pre-mortem:  suppose it failed: most likely because a proof names a file without exercising its failure.
+Pre-mortem:  suppose it failed: most likely because counted proof cases do not cover the intended places.
 Starts unless you say stop.
 ```
 
+Phase 4 is blocked until the open decisions in `spec.md` are answered and the spec review is current. The card does not override that gate.
+
 ## Build sequence
 
-1. In `scripts/stage2.py`, keep the six-cell grammar and existing spec-review format; require and validate a nonempty structured mechanism suffix only on newly received phase-4b and phase-6 answers, through their shared answer-validation boundary and existing retry. Preserve historical row reading and release identity. Supply the same instructions to free and paid reviewers and phase 6, limiting free reviewers to their visible diff. Add one pure normalization/extraction helper for the orchestrator; absence is distinct from a name.
-2. Extend the existing Fixed-line parser and repair proof path to accept one or comma-separated test anchors. Freeze distinct file paths from the selected Where cells using the existing shared path grammar. Run the existing appropriate red-first or guard proof for every anchor and require evidence that those tests exercise each listed file's affected behavior; mere file names or execution of unrelated lines do not prove the failure. Fail closed when this cannot be established; retain existing single-file and historical behavior. Exercise both proof legs and restoration/refusal paths in tests. Do not equate line coverage alone with proof of the reported failure; if reliable proof cannot be established, stop and surface the boundary rather than accept it.
-3. Add provider-free behavioral regressions in `tests/test_stage2.py`, including prompt variants, retry, malformed and historical rows, normalized names, multi-anchor and parametrized proof, one omitted file, false coverage, failed anchors, and guard/red-first modes. Update `docs/WORKFLOW.md` with the contract and proof limit.
-4. After the accepted implementation attempt, the orchestrator updates the held `prompts/04b-review-loop.md` and `prompts/06-review.md` to match the runner, and runs the prompt consistency checks. The attempt must not edit either held prompt. The runner records phase-4 time and review evidence in the change folder.
+1. In `scripts/stage2.py`, retain the six-cell table and historical reader. Assemble grouping and choke-point instructions for free and paid loop reviews and phase 6, without adding them to phase 2a. Validate and normalize the final mechanism suffix as specified; preserve the existing release identity.
+2. In the existing repair proof path, count distinct tracked Where places including line ranges, excluding tests and the change folder. Accept one or more comma-separated anchors or one parametrized anchor with at least N cases; execute each applicable red-first or guard proof and refuse insufficient or failed proof. Do not use runtime line tracing. Preserve status, test marks and guard evidence for all anchors. Count is not proof of semantic coverage; phase 6 reviews that the tests address the listed places.
+3. Compare normalized names from the current change's earlier loop, released and phase-6 findings and report the first match. Apply the maintainer's answers to the pending questions before implementing the contested validation and exemptions.
+4. Add provider-free regressions in `tests/test_stage2.py`, and update `docs/WORKFLOW.md`. After the accepted implementation attempt, the orchestrator updates the held `prompts/04b-review-loop.md` and `prompts/06-review.md` and runs the prompt consistency checks; the attempt must not edit those prompts.
 
 ## Files and limits
 
@@ -54,15 +56,17 @@ Wait for the detached verification job to finish and inspect its exit before pha
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_mechanism_review_prompts_cover_sibling_places — a review route omits grouping or locations.
-- 2: not yet written tests/test_stage2.py::test_mechanism_review_prompts_require_name_and_known_choke_point — a route omits either instruction or demands unseen information.
-- 3: not yet written tests/test_stage2.py::test_mechanism_answer_validation_and_retry — malformed names pass or valid rows fail.
-- 4: not yet written tests/test_stage2.py::test_mechanism_name_normalization_across_rounds — equivalent names differ or a missing name matches.
-- 5: not yet written tests/test_stage2.py::test_repair_proof_covers_every_where_file — a missed or merely mentioned path is accepted.
-- 6: not yet written tests/test_stage2.py::test_repair_proves_every_anchor — a failed anchor passes or one comprehensive test is rejected.
-- 7: not yet written tests/test_stage2.py::test_mechanism_contract_preserves_legacy_and_spec_review — historical or spec-review rows are refused.
+- 1: not yet written tests/test_stage2.py::test_mechanism_review_prompts_cover_sibling_places — a route omits grouping or locations.
+- 2: not yet written tests/test_stage2.py::test_mechanism_choke_point_scope — an external choke point is not included in Where.
+- 3: not yet written tests/test_stage2.py::test_mechanism_answer_validation — an invalid name passes or a valid suffix fails.
+- 4: not yet written tests/test_stage2.py::test_mechanism_name_normalization — equivalent spellings differ.
+- 5: not yet written tests/test_stage2.py::test_repair_proof_counts_where_places — insufficient anchors or cases pass.
+- 6: not yet written tests/test_stage2.py::test_repair_proves_every_anchor — a failed anchor passes or evidence omits an anchor.
+- 7: not yet written tests/test_stage2.py::test_mechanism_contract_preserves_legacy_and_spec_review — historical or spec-review rows are refused or the spec-review prompt changes.
+- 8: not yet written tests/test_stage2.py::test_returning_mechanism_notice — a prior phase-6 match is ignored.
 
 ## Time used
 
 2026-12-01 21:12:44–21:14:45 UTC, 121 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-01 21:50:38–21:51:42 UTC, 64 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-01 22:10:16–22:12:55 UTC, 159 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
