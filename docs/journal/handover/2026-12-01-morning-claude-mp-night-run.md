@@ -119,3 +119,11 @@ Rejections count duplicates of another member's row, so a low share is not low q
 - `commit-hook-stamp`: repair round 1 done; loop round 2 — L2-1, L2-5 fixed by hand (S-30 amended: lane setup installs no hooks), six rows in repair.
 - `runner-preflight-gates`: loop clean after round 3 (three MINOR rows rejected); phase 6 running.
 - `review-mechanism` (har2.1): `new_change.py` still fails — `/usr/bin/python3` is 3.9.6 and `venv_guard` cannot re-exec below 3.10 (bead `coding-harness-6elz`); run it with `.venv/bin/python`.
+
+## Addendum — 2026-12-01 ~10:35 CET
+
+- #488 merged. #486 requeued after an unrelated flaky signal test (`test_an_interrupt_on_the_main_thread_kills_the_launched_group`); it is in the merge queue.
+- **#490** CI was red on Linux only: `statusline.sh` read the lock age with `stat -f %m` first, which is file-system status on Linux and aborted the script; GNU `stat -c` now comes first (`ff8f6d15`, a latent fault on main too). CI green.
+- `runner-preflight-gates`: phase 6 found the unmeasured-gate mechanism twice more; one rule now — an unmeasured gate never becomes prompt work, but a named file outside the writable scope refuses — and archived changes' `decisions.md`/`research.md` stay outside scope. A last re-check waits for one Origin cell (the last F-1 → `base`).
+- `stamp-day-source`: waits for its Origin cell (L3-1 → `fix-r2`), then phase 6.
+- **`commit-hook-stamp` parked** for the maintainer (bead `coding-harness-yv9i.2` notes): P6-1 and P6-3 are the third findings of two mechanisms, P6-2 is a real index-loss case for `commit --only`; three recommendations in the notes.
