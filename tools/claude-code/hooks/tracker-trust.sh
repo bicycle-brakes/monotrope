@@ -45,23 +45,7 @@ say() {
 
 wrapper=$root/tools/bd
 if [ ! -x "$wrapper" ]; then
-  # Wrapper-less: the bd on PATH decides, but never one from inside the
-  # repository being displayed (a PATH holding `.` or a repository directory)
-  # and never a relative hit — the one choke point for both callers (phase-6 F-1).
   tt_state=wrapperless
-  found=$(command -v bd 2>/dev/null || true)
-  case $found in
-    /*)
-      real="$(CDPATH= cd -- "$(dirname -- "$found")" 2>/dev/null && pwd -P)/$(basename -- "$found")"
-      rootp=$(CDPATH= cd -- "$root" 2>/dev/null && pwd -P)
-      case $real in
-        "$rootp"/*) tt_state=unavailable ;;
-        *) tt_bd=$found ;;
-      esac
-      ;;
-    */*) tt_state=unavailable ;;
-    *) ;;
-  esac
   say
   exit 0
 fi

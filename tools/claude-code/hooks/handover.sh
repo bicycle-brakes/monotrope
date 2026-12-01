@@ -155,10 +155,7 @@ beads_json() {
   case $script_path in */*) ;; *) script_path=$(command -v -- "$script_path") ;; esac
   script_dir=
   [ -n "$script_path" ] && script_dir=$(CDPATH= cd -- "$(dirname -- "$script_path")" && pwd)
-  tt_out=
   [ -n "$script_dir" ] && tt_out=$(bash "$script_dir/tracker-trust.sh" "$root" 2>/dev/null) && eval "$tt_out"
-  # No answer from the helper: a wrapper-less repository keeps the old PATH lookup (criterion 3).
-  if [ -z "$tt_out" ] && [ "$tt_state" = wrapperless ]; then tt_bd=$(command -v bd 2>/dev/null || true); fi
   if [ "$tt_state" = trusted ] && [ ! -x "$tt_bd" ]; then tt_state=unavailable; fi
   case $tt_state in
     untrusted) beads_state=untrusted; return ;;
@@ -171,7 +168,7 @@ beads_json() {
   fi
   case $tt_state in
     trusted) bdc=$tt_bd ;;
-    wrapperless) [ -n "$tt_bd" ] && [ -x "$tt_bd" ] || return; bdc=$tt_bd ;;
+    wrapperless) command -v "$bdc" >/dev/null 2>&1 || return ;;
   esac
   out=$(mktemp)
   "$bdc" -C "$root" list --status in_progress --brief --skip-labels --json -q > "$out" 2>/dev/null &
