@@ -28,10 +28,12 @@ On 2026-12-01, research found that `cut_rounds` pairs zero headings with one end
 
 ## Acceptance criteria
 
+For criteria 4 and 5, a heading-less record is non-empty, has a valid `Loop state:` line, and has no valid round heading. A record without a valid state line retains the existing named `Refused` outcome.
+
 1. When a non-empty loop record has no valid round heading, its cut-round list is empty, even if it contains a cut marker.
    *Refuted by:* an exception or a reported cut round.
-2. When a record contains a line that fails the existing round-heading grammar, that line does not start a round for cut detection.
-   *Refuted by:* an incomplete heading such as `## Round 1 — x` is counted as a round.
+2. When a record contains a line that fails the existing round-heading grammar, cut detection treats it as content of the preceding valid round, or as preamble if none precedes it.
+   *Refuted by:* an incomplete heading starts or ends a round, or a marker after it is not attributed to the preceding valid round.
 3. When valid rounds contain cut markers, cut detection returns exactly their numbers in record order.
    *Refuted by:* a marked round is omitted, an unmarked round is included, or their order changes.
 4. When a heading-less record is combined with released cut-round history, the review-loop cut check still recognizes the released cut rounds.
@@ -57,6 +59,6 @@ None beyond the non-goals.
 
 ## Open decisions
 
-[DETAIL] Return the existing empty list, rather than a set, for no cut rounds: the function's public return type is a list. Use the existing round-heading grammar for cut detection so sibling readers agree; both choices are recorded in `decisions.md` and are reversible within this change. A one-hour phase-4 appetite is a stop for this bounded fix, including repairs.
+[DETAIL] Return an empty list for no cut rounds, matching the declared return type. Use the existing round-heading grammar and spans between valid headings so sibling readers agree. For review and release, require the existing valid state line; preserving its named refusal keeps the existing policy. These reversible choices are recorded in `decisions.md`. A one-hour phase-4 appetite is a stop for this bounded fix, including repairs.
 
 None open.

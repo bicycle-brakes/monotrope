@@ -28,7 +28,7 @@ Starts unless you say stop.
 
 ## Files and steps
 
-1. `tests/test_stage2.py`: add the regression tests in the ledger, including a non-empty heading-less record with a cut marker, a malformed heading, mixed valid marked and unmarked rounds, released history and release rendering.
+1. `tests/test_stage2.py`: add the ledger regressions, including a cut marker after a malformed heading within a valid round, and heading-less records with a valid state line for released history and release rendering; preserve the named refusal for a missing state line.
 2. `scripts/stage2.py`: make `cut_rounds` use the existing `ROUND_HEADING` grammar, extracting each matched round number while preserving record order and boundaries; return an empty list when there are no matches. Keep the existing released-history and release behavior.
 3. `plans/changes/cut-rounds-no-headings/spec.md`, `plans/changes/cut-rounds-no-headings/plan.md`, and `plans/changes/cut-rounds-no-headings/findings.md`: maintain the yardstick, plan and review dispositions if review requires them. `plans/INDEX.md`: regenerate through its writer only if artifact headers make it stale.
 
@@ -54,3 +54,4 @@ Inspect the detached job's exit with `python3 scripts/jobs.py list`; a started j
 ## Time used
 
 2026-12-01 21:12:17–21:14:13 UTC, 116 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-01 21:27:50–21:29:38 UTC, 108 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
