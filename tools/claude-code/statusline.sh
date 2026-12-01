@@ -182,7 +182,7 @@ if [ -n "$beads_root" ]; then
       ' _ "$beads_root" "$cache" "$lock" "$bdc" >/dev/null 2>&1 &
     fi
     # A lock older than two minutes belongs to a refresh that died; release it.
-    lmt=$(stat -f %m "$lock" 2>/dev/null || stat -c %Y "$lock" 2>/dev/null || echo "$now")
+    lmt=$(stat -c %Y "$lock" 2>/dev/null || stat -f %m "$lock" 2>/dev/null || echo "$now")  # GNU first: `stat -f` is file-system status on Linux
     [ $(( now - lmt )) -gt 120 ] && rmdir "$lock" 2>/dev/null
 
     if [ -s "$cache" ]; then
