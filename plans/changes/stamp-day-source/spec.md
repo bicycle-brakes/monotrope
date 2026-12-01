@@ -29,13 +29,13 @@ Runner checkpoint stamps and the frontmatter check agree on the commit's calenda
 
 ## Terms
 
-**Runner-maintained stamp:** the `updated:` field of a changed document under a `frontmatter: required` prefix, outside every `human-decided` prefix.
+**Runner-maintained stamp:** the `updated:` field of a changed document under a `frontmatter: required` prefix, outside every `human-decided` prefix — and of a document under such a prefix that this attempt created, whose stamp the runner wrote itself (loop L2-1).
 
 ## Acceptance criteria
 
 1. When a runner checkpoint commits a changed document with a runner-maintained `updated:` stamp, its stamp equals the checkpoint commit's calendar date in the commit's recorded offset.
    *Refuted by:* a stamp later than that date (S-11), or the checkpoint commits a runner-maintained stamp older than its own recorded day.
-2. When stamping occurs before local midnight and the checkpoint commits after it, the resulting committed runner-maintained document passes the frontmatter-current check. Human-decided documents retain their pre-midnight stamp (see Non-goals) and are no part of this criterion.
+2. When stamping occurs before local midnight and the checkpoint commits after it, the resulting committed runner-maintained document passes the frontmatter-current check. Human-decided documents the attempt did not create retain their pre-midnight stamp (see Non-goals) and are no part of this criterion.
    *Refuted by:* a committed runner-maintained document is reported stale after that crossing.
 3. When a checkpoint is made at 00:30 at offset +0100, its runner-maintained stamp uses that commit's calendar day even though UTC is still on the preceding day.
    *Refuted by:* the stamp is the preceding UTC day or the check reports it stale.
@@ -59,7 +59,7 @@ Runner checkpoint stamps and the frontmatter check agree on the commit's calenda
 
 - Changing the recorded-offset rule for existing history, the future-date allowance, or manual Git commits outside the runner.
 - Redesigning clocks, duration measurement, or unrelated date-bearing fields.
-- Refreshing human-decided documents at the checkpoint: a protected document stamped before midnight can remain dated before its eventual commit and fail a later ordinary full check.
+- Refreshing human-decided documents that existed before the attempt at the checkpoint: such a protected document stamped before midnight can remain dated before its eventual commit and fail a later ordinary full check.
 
 ## Protected areas
 
@@ -83,5 +83,7 @@ Runner-held paths and human-decided content retain their existing protections; t
 [DETAIL] Spec-review S-7..S-11 (round 2, orchestrator under the bounded standing grant, 2026-11-28): S-7, as narrowed by Q-2 — the rerun judges the documents stamped in this attempt; refreshed documents use the checkpoint reading and earlier protected stamps use their writing day. A red rerun is a refusal like AC 5 (`CheckpointRolledBack`, attempt saved). S-8 reading A — the refusal ends the run as every `CheckpointRolledBack` does today, no next route runs, and the attempt's already persisted time line is rewritten from `accepted` to `rejected`. S-9 — documents under a `human-decided` prefix are not refreshed (Protected areas governs); their own `updated:` stays as written. S-10 — `ClockReading` gains the local offset, computed in `clock_now()` from the same single read (the process time zone applied to `utc`), so no second raw clock read is added. S-11 — AC 1 now requires the stamp to equal the commit day, and a later stamp refutes it.
 
 [DETAIL] Spec-review S-12..S-14 (round 3, fallback reviewer; orchestrator under the bounded standing grant, 2026-11-28): S-12 — a "runner-maintained stamp" is the `updated:` of a changed held document with `frontmatter: required` outside every `human-decided` prefix; AC 1 and AC 2 apply only to those, and human-decided documents keep their date as written (S-9). S-13 — `clock_now()` takes one raw reading, `dt.datetime.now(dt.UTC)`, and derives the local date and offset from it with the process time zone; the stamp reads that local date, the commit dates use that instant and offset. S-14, corrected by Q-3 — both the work-loop and draft attempt-loop callers save a refused attempt and rewrite its time line; callers without an attempt raise `CheckpointRolledBack` without either.
+
+[DETAIL] Loop L2-1 and phase-6 P6-1 (orchestrator under the bounded standing grant, 2026-12-01): a document under a `human-decided` prefix that the attempt itself created (the baseline does not hold it, e.g. a draft's new ADR) carries a stamp only the runner wrote, so it is a runner-maintained stamp and the checkpoint refreshes it to the commit day. Otherwise the blocking `frontmatter-current` gate would read the committed document as stale on every later `make verify`, and no later attempt could repair a human-decided path. A protected document that existed before the attempt keeps its date as written (S-9); criterion 8 governs its rerun. The Terms, criterion 2 and the Non-goals say so.
 
 [DETAIL] Spec-review round 4, maintainer answers 2026-11-30: Q-2 settles S-15 as the attempt-scoped rerun in criteria 7–8; Q-3 settles S-16 as criterion 9; Q-4 settles S-17 as criterion 10, using the same path refusal as `prepare_derived`. These answers supersede conflicting details from earlier rounds.
