@@ -577,6 +577,12 @@ def test_other_changes_statements_are_outside_scope(world: World) -> None:
             "1 haengende Vorgangs-Zitationen:\n"
             "  - der Export x.jsonl nennt keine einzige ID — die Pruefung misst nichts\n",
         ),
+        (
+            # phase-6 F-1: an unmeasured gate that names a writable path of the change is still no work
+            "check_research_handoff.py",
+            3,
+            "research-handoff: plans/changes/demo/spec.md cannot be read: [Errno 13] Permission denied\n",
+        ),
     ],
 )
 def test_unmeasured_blocking_gate_is_not_prompt_work(

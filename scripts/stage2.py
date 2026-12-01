@@ -13712,6 +13712,9 @@ def entry_preflight(
                 f"gate `{gate['id']}` could not measure; this is no fault for the attempt to fix:\n"
                 + output.strip()[:2000]
             )
+            # One choke point for the mechanism (L2-3, phase-6 F-1): an unmeasured gate's output is never
+            # read for paths, so nothing it names reaches the attempt or a refusal.
+            continue
         commands = _gate_fix_commands(output)
         paths = _gate_failure_paths(root, str(gate["id"]), output)
         derived = [path for path in paths if derived_leftover(root, Path(path))]
@@ -13734,7 +13737,7 @@ def entry_preflight(
             reports.append(
                 f"gate `{gate['id']}` exited red on fixable paths: " + ", ".join(f"`{path}`" for path in paths)
             )
-        elif not derived and not unmeasured:
+        elif not derived:
             reports.append(
                 f"gate `{gate['id']}` exited red; its failing paths cannot be read from its output, "
                 "so the fault counts as fixable"
