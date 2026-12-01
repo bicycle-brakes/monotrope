@@ -64,4 +64,36 @@ for verb in init migrate upgrade; do
   fi
 done
 
-exec "$BD_BIN" "$@"
+# After a successful bootstrap or hooks install (initial installation and
+# regeneration alike), the repository's hook installer re-adds the staged
+# stamping call to the tracked pre-commit hook (bead coding-harness-yv9i.2).
+# A missing installer or interpreter only warns — sandboxes and kit copies
+# without the script must keep working. Every other verb keeps exec'ing the
+# binary, so its process semantics are unchanged.
+args=("$@")
+i=0
+while [ "$i" -lt "${#args[@]}" ]; do
+  case "${args[$i]}" in
+    -C|--db|--actor|--lock-timeout) i=$((i + 2)) ;;
+    --*=*|-C?*) i=$((i + 1)) ;;
+    -*) i=$((i + 1)) ;;
+    *) break ;;
+  esac
+done
+case "${args[$i]:-}/${args[$((i + 1))]:-}" in
+bootstrap/* | hooks/install) ;;
+*)
+  exec "$BD_BIN" "$@"
+  ;;
+esac
+status=0
+"$BD_BIN" "$@" || status=$?
+if [ "$status" -eq 0 ]; then
+  STAMP_INSTALLER="$REPO_ROOT/scripts/hooks/install_stamp_hook.py"
+  if [ ! -f "$STAMP_INSTALLER" ] || ! command -v python3 >/dev/null 2>&1; then
+    printf '%s\n' "stamp-staged: skipped — python3 or scripts/hooks/install_stamp_hook.py not found" >&2
+  elif ! python3 "$STAMP_INSTALLER" --root "$REPO_ROOT"; then
+    die "the staged-stamp installer failed; the tracked hook may lack the stamping call."
+  fi
+fi
+exit "$status"

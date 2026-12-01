@@ -3,6 +3,7 @@ name: entity-builder
 description: Baut eine einzelne Entität nach dem Contract des Repositories; nur mit den als gültig vereinbarten Mustern.
 model: claude-sonnet-5
 tools: Read, Write, Edit, Grep, Glob, Bash
+writes: [src/, tests/]
 ---
 
 # entity-builder
