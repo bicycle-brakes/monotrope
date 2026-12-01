@@ -5147,8 +5147,10 @@ def review(root: Path, change: str) -> None:
     block = "\n\n".join(
         [
             f"## Phase 6 — Codex, {today()}",
+            # The reviewer's own verdict stays verbatim (findings-no-abs-paths, criterion 11); the
+            # runner's notices carry saved-evidence locators and go out in the neutral forms.
             answer_block(rows, answer, "Codex"),
-            *notices,
+            *(neutralize_findings_paths(notice, root) for notice in notices),
             # The commit this verdict reviewed, the head the fresh full check measured; the
             # admission command (`scripts/enqueue_pr.py`) reads it back (enqueue-pr, criterion 13).
             f"{REVIEWED_COMMIT_KEY}{reviewed}",
@@ -7774,7 +7776,7 @@ def record_credential_scan_skips(
     fresh = [d for d in diagnostics if seen is None or d not in seen]
     if not fresh:
         return
-    block = quote_block("\n".join(fresh), key)
+    block = quote_block("\n".join(fresh), key, root=root)
     try:
         if write is not None:
             write(findings, block)
@@ -8076,15 +8078,133 @@ def put_back_lines(paths: list[str]) -> list[str]:
     return [f"- `{path}`" for path in paths]
 
 
-def attempt_block(attempt: int, route: str, listing: str, files: list[str] | str, *, moved_head: bool = False) -> str:
+# The neutral marker findings use for the loop record's state root, spelled so a shell reads the
+# reader's own state home back (spec, criterion 2 of findings-no-abs-paths).
+FINDINGS_STATE_FORM = "${XDG_STATE_HOME:-~/.local/state}"
+
+# A root match starts at the text's beginning, after a character outside the prefix characters, or
+# right after a `file://` scheme before the leading slash; it ends at the text's end, a newline, a
+# slash, or any character outside the name characters (spec, criterion 4). The prefix characters
+# are `[A-Za-z0-9._/-]`, the name characters `[A-Za-z0-9_-]`.
+_PATH_PREFIX_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._/-")
+_PATH_NAME_CHARS = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")
+
+
+def _root_spellings(path: Path, marker: str, candidates: list[tuple[str, str]]) -> None:
+    """Register `path` in its configured and its realpath spelling under one marker."""
+    candidates.append((str(path), marker))
+    resolved = os.path.realpath(str(path))
+    if resolved != str(path):
+        candidates.append((resolved, marker))
+
+
+def findings_root_markers(root: Path) -> list[tuple[str, str]]:
+    """This worktree's local root spellings with the neutral markers findings write for them.
+
+    One list per worktree: the git directory, the worktree root, the XDG state root and the home
+    directory, each in its configured and its realpath spelling, deduplicated, longest first -
+    equal spellings keep the precedence the spec fixes for equal roots (`<git-dir>`, `<repo>`,
+    the state form, `~`), because the sort is stable (spec, criteria 3-5). A root that cannot be
+    determined is left out, so the remaining roots still neutralize (criterion 6); the caller
+    never sees a refusal from here.
+    """
+    candidates: list[tuple[str, str]] = []
+    try:
+        git_dir = Path(_git_output(root, "rev-parse", "--absolute-git-dir").strip())
+        if not git_dir.is_absolute():
+            git_dir = root / git_dir
+        _root_spellings(git_dir, "<git-dir>", candidates)
+    except (Refused, OSError):
+        pass  # an unavailable git directory omits only its own root (spec, criterion 6)
+    _root_spellings(root, "<repo>", candidates)
+    # The state root itself, never the record base below it: the marker stands for the XDG
+    # state root, so a record locator keeps its `/coding-harness/stage2/...` tail as literal
+    # text (spec, criterion 2 of findings-no-abs-paths).
+    state = os.environ.get("XDG_STATE_HOME")
+    _root_spellings(Path(state) if state else Path.home() / ".local" / "state", FINDINGS_STATE_FORM, candidates)
+    _root_spellings(Path.home(), "~", candidates)
+    ordered: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for spelling, marker in candidates:
+        if spelling and spelling not in seen:
+            seen.add(spelling)
+            ordered.append((spelling, marker))
+    return sorted(ordered, key=lambda pair: -len(pair[0]))
+
+
+def _neutralize_spelling(text: str, spelling: str, marker: str) -> str:
+    """Every boundary-checked occurrence of `spelling` in `text` becomes `marker`.
+
+    A candidate inside a longer name (`/Users/alice2` beside a `/Users/alice` root) or glued to a
+    preceding path character fails its start check and is rescanned from its next character, so a
+    shorter root never bites inside a longer spelling (spec, criterion 4).
+    """
+    pieces: list[str] = []
+    position = 0
+    while True:
+        found = text.find(spelling, position)
+        if found < 0:
+            pieces.append(text[position:])
+            return "".join(pieces)
+        start = (
+            found == 0
+            or text[found - 1] not in _PATH_PREFIX_CHARS
+            or (spelling.startswith("/") and text[max(0, found - 7) : found] == "file://")
+        )
+        end = found + len(spelling)
+        finish = end == len(text) or text[end] not in _PATH_NAME_CHARS
+        if start and finish:
+            pieces.append(text[position:found])
+            pieces.append(marker)
+            position = end
+        else:
+            pieces.append(text[position : found + 1])
+            position = found + 1
+
+
+def neutralize_findings_paths(text: str, root: Path, roots: list[tuple[str, str]] | None = None) -> str:
+    """A runner-authored findings text with this worktree's local roots in their neutral forms.
+
+    One helper, used only where runner text reaches findings.md: the attempt blocks and the
+    findings-bound `quote_block` calls, the hand-step record locator, and the phase-6 notices.
+    Reviewer-authored blocks, all `release-loop` output, retry prompts, terminal messages and
+    saved evidence bodies keep their bytes (spec, criteria 8 and 10-12). The longest eligible
+    prefix wins and neutralization runs before `quote_block` cuts a line, so no cut leaves a root
+    fragment behind (spec, criteria 4 and 13).
+    """
+    for spelling, marker in findings_root_markers(root) if roots is None else roots:
+        text = _neutralize_spelling(text, spelling, marker)
+    return text
+
+
+def attempt_block(
+    attempt: int,
+    route: str,
+    listing: str,
+    files: list[str] | str,
+    *,
+    moved_head: bool = False,
+    root: Path | None = None,
+) -> str:
     """The unquoted text of one failed attempt's block: its header, the files, the diagnostics.
 
     `files` is the entry list of `attempt_files`, a reason string when the trees could not be measured,
     or empty when the attempt's model changed no file. The diagnostics stand in a fenced code block
     whose fence is one backtick longer than the longest run they contain, at least three, so gate
     output with fences of its own is quoted whole (spec: the block's shape). A moved-HEAD stop
-    precedes all post-run checks, so its header must not claim those checks failed.
+    precedes all post-run checks, so its header must not claim those checks failed. With `root`,
+    the diagnostics and the file entries carry this worktree's roots in their neutral forms
+    (spec, criterion 3); the same listing reaches the retry prompt raw, so its path behavior is
+    unchanged (criterion 10).
     """
+    if root is not None:
+        roots = findings_root_markers(root)
+        listing = neutralize_findings_paths(listing, root, roots)
+        files = (
+            neutralize_findings_paths(files, root, roots)
+            if isinstance(files, str)
+            else [neutralize_findings_paths(entry, root, roots) for entry in files]
+        )
     head = (
         f"Attempt {attempt} ({route}) stopped because the call moved HEAD; no post-run check ran."
         if moved_head
@@ -8103,15 +8223,27 @@ def attempt_block(attempt: int, route: str, listing: str, files: list[str] | str
     return f"{head}\n\n{file_part}\n\nDiagnostics:\n{fence}text\n{listing}\n{fence}"
 
 
-def quote_block(text: str, key: str | None, whole: tuple[str, ...] | list[str] = ()) -> str:
+def quote_block(
+    text: str,
+    key: str | None,
+    whole: tuple[str, ...] | list[str] = (),
+    root: Path | None = None,
+) -> str:
     """`text` as one Markdown quote: every line begins `>`, the key scrubbed, long lines cut.
 
     One mark on every line defeats the line-anchored readers of findings.md at once (spec, criterion 11).
     A line longer than `QUOTE_LINE_CHARS` keeps its first characters and says how many were left out
     (criterion 13). A line that is one of `whole` is never cut: the put-back list names each path in
     full, and a cut would turn two long paths into one line (spec, criterion 8; phase-6 F-12). Under
-    `--stage2-off` the key is `None` and nothing is scrubbed: that run never reads it.
+    `--stage2-off` the key is `None` and nothing is scrubbed: that run never reads it. With `root`,
+    the text and every `whole` entry carry this worktree's roots in their neutral forms before the
+    cut runs, so an exempt line keeps its length only after neutralization, not before (spec,
+    criteria 13 and 14); the same entries reach the retry prompt raw (criterion 10).
     """
+    if root is not None:
+        roots = findings_root_markers(root)
+        text = neutralize_findings_paths(text, root, roots)
+        whole = [neutralize_findings_paths(line, root, roots) for line in whole]
     lines = []
     # An entry may itself hold line breaks (a path can): every line it splits into stays uncut (F-15).
     uncut = {part for line in whole for part in scrub(line, key).splitlines()}
@@ -11394,7 +11526,10 @@ def repair_hand_rows(
 
 
 def hand_step_listing(
-    hand: list[tuple[str, list[str], list[str]]], day: str, record_path: str = "the loop record"
+    hand: list[tuple[str, list[str], list[str]]],
+    day: str,
+    record_path: str = "the loop record",
+    root: Path | None = None,
 ) -> str:
     """The dated bullet block the runner appends to findings.md once per invocation (spec, criteria 5, 12 and 15).
 
@@ -11402,7 +11537,12 @@ def hand_step_listing(
     hint keeps the existing valid forms and opens `fixed — not a test — orchestrator hand edit <sha>`
     only behind a retake as `taken — not a test`; no bare hand-edit form exists. It names the file
     each row's Status is edited in: `findings.md`, or the loop record at `record_path` (P6-2).
+    With `root`, the record locator carries this worktree's roots in their neutral forms (spec,
+    criterion 2 of findings-no-abs-paths); the row bullets are paths the runner does not commit
+    and stay as they are.
     """
+    if root is not None:
+        record_path = neutralize_findings_paths(record_path, root)
     in_record = [row[0] for place, row, _ in hand if place == "record"]
     in_findings = [row[0] for place, row, _ in hand if place != "record"]
     places = []
@@ -12589,9 +12729,11 @@ def run_attempts(
                                 protect_diagnostics(listing, key),
                                 protect_files(moved_files, key),
                                 moved_head=True,
+                                root=root,
                             ),
                             key,
                             whole=[line for line in listing.splitlines() if evidence and evidence in line],
+                            root=root,
                         )
                     )
                     lifecycle_report_persisted = protect_lifecycle
@@ -12911,7 +13053,7 @@ def run_attempts(
                 diagnostics.append(f"Attempt {attempt} ({route}):\n{listing}")
                 write_runner_record(
                     quote_block(
-                        attempt_block(attempt, route, listing, files),
+                        attempt_block(attempt, route, listing, files, root=root),
                         key,
                         # Conflict diagnostics already passed protection above. Keep every quoted
                         # claim, even when a long preceding reason would push it past the line cut.
@@ -12922,6 +13064,7 @@ def run_attempts(
                             or (retain_answer and ": several fixed lines (" in line)
                             or line.startswith(f"- {SCOPE_LABEL}: ")
                         ],
+                        root=root,
                     )
                 )
             record += [protect_diagnostics(f"- Attempt {attempt} ({route}): {line}", key) for line in formatted]
@@ -12952,9 +13095,10 @@ def run_attempts(
                     )
                     write_runner_record(
                         quote_block(
-                            attempt_block(attempt, route, listing, protect_files(files, key)),
+                            attempt_block(attempt, route, listing, protect_files(files, key), root=root),
                             key,
                             whole=[line for line in listing.splitlines() if line.startswith(f"- {SCOPE_LABEL}: ")],
+                            root=root,
                         )
                     )
                 if not verified_exposed:
@@ -13588,7 +13732,7 @@ def draft(root: Path, change: str) -> None:
             block = f"Attempt {attempt} ({route}) failed its call: {call_error}\n\n{saved}."
             if put:
                 block += "\n\nThe runner put back:\n" + "\n".join(put_back_lines(put))
-            append(ctx.findings, quote_block(block, key, put_back_lines(put)))
+            append(ctx.findings, quote_block(block, key, put_back_lines(put), root=root))
             continue
         if unmeasured is None:
             # Both snapshots stand around the model call alone: the runner's own writes - the audit
@@ -13618,6 +13762,7 @@ def draft(root: Path, change: str) -> None:
                     f"Attempt {attempt} ({route}): the runner put back what a draft may not change:\n{listing}",
                     key,
                     restored,
+                    root=root,
                 ),
             )
         problems, owed, scope = verify_draft(root, ctx, key, new_adrs, tools)
@@ -13629,7 +13774,7 @@ def draft(root: Path, change: str) -> None:
             )
             files = protect_files(files, key)
             diagnostics.append(f"Attempt {attempt} ({route}):\n{listing}")
-            append(ctx.findings, quote_block(attempt_block(attempt, route, listing, files), key))
+            append(ctx.findings, quote_block(attempt_block(attempt, route, listing, files, root=root), key, root=root))
         if key is not None:
             # The gate runs repository code the model just edited: scan again after it, against the
             # baseline as before (2a's F-4).
@@ -13844,7 +13989,7 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
                 ctx.findings.write_text(findings_header(ctx, producer), encoding="utf-8")
             append(
                 ctx.findings,
-                hand_step_listing(fresh, today(), str(record_dir(change, root) / "loop.md")),
+                hand_step_listing(fresh, today(), str(record_dir(change, root) / "loop.md"), root=root),
             )
         report_hand_steps()
 

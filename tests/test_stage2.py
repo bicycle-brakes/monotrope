@@ -11154,9 +11154,11 @@ def test_phase6_first_answer_is_retained_as_protected_evidence(world: World) -> 
     """Criterion 10. Planted fault: the notice names no retrievable file, or the first answer is quoted."""
     assert run_language_review(world, [codex_ok("T1", GERMAN_ANSWER), codex_ok("T1", ENGLISH_ANSWER)]) == 0
     text = world.text()
-    named = re.search(r"protected local evidence at (/\S+\.md) ", verdict_block(text))
+    named = re.search(r"protected local evidence at (\S+\.md) ", verdict_block(text))
     assert named, "the verdict block names no evidence file"
-    path = Path(named.group(1))
+    # The notice writes the neutral locator; it resolves through this worktree's git directory.
+    assert named.group(1).startswith("<git-dir>/stage2/attempts/demo/"), named.group(1)
+    path = Path(named.group(1).replace("<git-dir>", git(world.root, "rev-parse", "--absolute-git-dir")))
     assert path.is_file() and path.read_text(encoding="utf-8").strip() == GERMAN_ANSWER.strip()
     assert path.stat().st_mode & 0o777 == 0o600
     assert path in evidence_files(world)
@@ -13836,7 +13838,9 @@ def test_repair_hand_step_listing_names_the_file_of_each_row(world: World) -> No
     assert world.run("repair") == 0
     block = hand_steps_of(world)
     assert "L1-1 in the loop record" in block
-    assert str(world.record()) in block
+    expected = f"{stage2.FINDINGS_STATE_FORM}/coding-harness/stage2/{stage2.record_key('demo', world.root)}/loop.md"
+    assert expected in block, block
+    assert str(world.record()) not in block, "the listing kept the absolute state path"
     assert "in findings.md" not in block
 
 
@@ -18536,7 +18540,9 @@ def test_repair_contested_claims_survive_the_quote_cut(world: World, claim_count
         for claim in claims:
             assert f"`{claim}`" in diagnostics, "a contested claim was cut from the persisted quotation"
         named = next(line for line in block if "the attempt's protected answer is saved at " in line)
-        saved = Path(named.rpartition("saved at ")[2].strip())
+        locator = named.rpartition("saved at ")[2].strip()
+        assert locator.startswith("<git-dir>/stage2/attempts/demo/attempt-"), locator
+        saved = Path(locator.replace("<git-dir>", git(world.root, "rev-parse", "--absolute-git-dir")))
         assert saved.read_text(encoding="utf-8") == answer + "\n"
 
 
@@ -31534,8 +31540,11 @@ def test_repair_answer_evidence_locator_survives_the_quote_cut(world: World) -> 
     saved = sorted((world.root / ".git/stage2/attempts/demo").glob("attempt-*.md"))
     assert len(saved) == 3
     for path in saved:
-        assert len(str(path)) > stage2.QUOTE_LINE_CHARS
-        assert str(path) in world.text(), "the quoted locator lost its evidence filename"
+        assert len(str(path)) > stage2.QUOTE_LINE_CHARS, "the planted path no longer exercises the quote cut"
+        # The findings carry the neutral locator; it resolves to the same evidence file.
+        neutral = f"<git-dir>/stage2/attempts/demo/{path.name}"
+        assert neutral in world.text(), "the quoted locator lost its evidence filename"
+        assert str(path) not in world.text(), "the quoted locator kept the absolute git directory"
         assert path.read_text(encoding="utf-8") == answer + "\n"
 
 
@@ -32103,6 +32112,348 @@ def test_targeted_repair_preserves_carriage_return_test_paths(
     chosen = stage2.targeted_selection(world.root, dict(os.environ), baseline)
     assert chosen.fallback is None, chosen.fallback
     assert chosen.tests == [relative], "the surviving changed test was omitted or its name changed"
+
+
+# ---------------------------------------------------------------------------
+# Findings carry neutral local paths (findings-no-abs-paths, criteria 1-14)
+# ---------------------------------------------------------------------------
+
+
+def neutral_loop_locator(world: World) -> str:
+    """The loop record's locator as findings write it: the state form, then this record's key."""
+    return f"{stage2.FINDINGS_STATE_FORM}/coding-harness/stage2/{stage2.record_key('demo', world.root)}/loop.md"
+
+
+def resolve_git_dir(world: World, locator: str) -> Path:
+    """A `<git-dir>` locator resolved through this worktree's own git directory."""
+    return Path(locator.replace("<git-dir>", git(world.root, "rev-parse", "--absolute-git-dir")))
+
+
+def held_only_run(world: World) -> str:
+    """A repair run whose only row is held: no model call, the hand-step listing written."""
+    world.script(codex=[codex_ok("TR1", "must not run")])
+    seed_tests(world)
+    write_cells_record(world, [record_cells("L1-1", "taken — test_a", where="AGENTS.md")])
+    assert world.run("repair") == 0
+    block = hand_steps_of(world)
+    assert "L1-1 in the loop record" in block, block
+    return block
+
+
+def test_repair_findings_use_neutral_answer_locator(world: World) -> None:
+    """Criterion 1. Planted fault: a locator carries the absolute git directory or names no saved answer."""
+    repair_world(world)
+    answer = "L1-1: fixed — tests/test_fix.py::test_fix\nL1-1: fixed — tests/test_other.py::test_other"
+    script_repair(world, [repair_step(stdout=answer), repair_step()], make=[{"stdout": "green\n"}] * 2)
+    assert world.run("repair") == 0
+    text = world.text()
+    assert "/.git/stage2/attempts/" not in text, "findings kept an absolute evidence locator"
+    named = [line for line in text.splitlines() if "the attempt's protected answer is saved at " in line]
+    assert named, "findings never name the saved answer"
+    for line in named:
+        locator = line.rpartition("saved at ")[2].strip()
+        assert locator.startswith("<git-dir>/stage2/attempts/demo/attempt-"), locator
+        saved = resolve_git_dir(world, locator)
+        assert saved.is_file(), f"the neutral locator resolved to nothing: {locator}"
+        assert saved.read_text(encoding="utf-8") == answer + "\n"
+
+
+def test_repair_findings_use_neutral_loop_locator(world: World) -> None:
+    """Criterion 2. Planted fault: the record locator carries the absolute state root or the wrong key."""
+    block = held_only_run(world)
+    assert neutral_loop_locator(world) in block, block
+    assert str(world.record()) not in block, "the listing kept the absolute state path"
+    assert "`AGENTS.md`" in block, "the held rows' own paths must stay as they are"
+
+
+def test_findings_neutralize_configured_and_realpath_roots(world: World) -> None:
+    """Criterion 3. Planted fault: a symlink-resolved or configured root spelling survives in findings text."""
+    roots = stage2.findings_root_markers(world.root)
+    real = Path(os.path.realpath(str(world.root)))
+    text = stage2.neutralize_findings_paths(f"configured {world.root}/y and real {real}/z", world.root, roots)
+    assert text == "configured <repo>/y and real <repo>/z"
+    home = Path(os.environ["HOME"])
+    state = Path(os.environ["XDG_STATE_HOME"])
+    git_dir = Path(git(world.root, "rev-parse", "--absolute-git-dir"))
+    text = stage2.neutralize_findings_paths(
+        f"home {home}/h state {state}/s git {git_dir}/g work {world.root}/w", world.root, roots
+    )
+    assert text == f"home ~/h state {stage2.FINDINGS_STATE_FORM}/s git <git-dir>/g work <repo>/w"
+    # Findings leg: gate output naming the worktree root loses it in both spellings.
+    red = "\n".join(_gate("pytest", [f"rooted {world.root} and {real} failed"], "red"))
+    _red_run(world, red)
+    text = world.text()
+    assert "rooted <repo> and <repo> failed" in text
+    assert str(world.root) not in text and str(real) not in text
+
+
+def test_draft_failed_call_findings_neutralize_paths(world: World) -> None:
+    """Criterion 3. Planted fault: a failed draft call writes an absolute home path into findings."""
+    home = Path(os.environ["HOME"])
+    draft_world(world)
+    world.script(
+        codex=[
+            {
+                "stdout": "",
+                "exit": 1,
+                "stderr": f"half-written at {home}/scratch\n",
+                "plant": {"plans/changes/demo/spec.md": "# half-written spec\n"},
+            },
+            codex_ok(
+                "T2",
+                "drafted",
+                plant={
+                    "plans/changes/demo/spec.md": "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n",
+                    "plans/changes/demo/plan.md": PLAN_CARD,
+                },
+            ),
+        ],
+        docs=[{"stdout": "green\n"}],
+    )
+    assert world.run("draft") == 0
+    text = world.text()
+    assert "half-written at ~/scratch" in text, "the failed call's path kept its absolute spelling"
+    assert f"{home}/scratch" not in text
+
+
+def test_findings_neutralize_longest_path_at_boundaries(world: World) -> None:
+    """Criterion 4. Planted fault: a nested root gets the shorter root's marker, or a boundary stops a real match."""
+    git_dir = git(world.root, "rev-parse", "--absolute-git-dir")
+    home = Path(os.environ["HOME"])
+    # The git directory sits inside the worktree root: the longer prefix wins the locator.
+    text = f"evidence {git_dir}/stage2/attempts/demo/attempt-1-a.md saved"
+    expected = "evidence <git-dir>/stage2/attempts/demo/attempt-1-a.md saved"
+    assert stage2.neutralize_findings_paths(text, world.root) == expected
+    # Punctuation and a newline end the match without hiding it; a quote is no path character either.
+    text = f"'{home}/q' then {home}/t, done {home}/y.\nlast {home}/z"
+    expected = "'~/q' then ~/t, done ~/y.\nlast ~/z"
+    assert stage2.neutralize_findings_paths(text, world.root) == expected
+    # A longer name is not the root, and a path that only contains the root stays whole.
+    text = f"kept {home}2/longer stale /Volumes/Backup{home}/f"
+    assert stage2.neutralize_findings_paths(text, world.root) == text
+
+
+def test_findings_neutralize_path_start_boundaries(world: World) -> None:
+    """Criterion 4. Planted fault: an assignment, path-list or file URI keeps its absolute root, or a
+    root glued into a longer path is replaced."""
+    home = Path(os.environ["HOME"])
+    state = Path(os.environ["XDG_STATE_HOME"])
+    form = stage2.FINDINGS_STATE_FORM
+    text = (
+        f"--basetemp={home}/x\nPYTHONPATH=/a:{state}/p\nfile://{home}/u\nuri file://{state}/v\nrun foo-file://{home}/w"
+    )
+    expected = f"--basetemp=~/x\nPYTHONPATH=/a:{form}/p\nfile://~/u\nuri file://{form}/v\nrun foo-file://~/w"
+    assert stage2.neutralize_findings_paths(text, world.root) == expected
+    # A root glued behind a path character starts no match, for the state form as for the home root.
+    glued = f"x{home}/kept other y{state}/held"
+    assert stage2.neutralize_findings_paths(f"see {glued}", world.root) == f"see {glued}"
+
+
+def test_findings_neutralize_equal_roots_by_precedence(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 5. Planted fault: a lower-precedence marker wins for two equal roots."""
+    bare = world.state / "bare.git"
+    world.state.mkdir(parents=True, exist_ok=True)
+    git(world.state, "init", "--quiet", "--bare", "--initial-branch=main", str(bare))
+    # A bare repository's git directory is its root: <git-dir> outranks <repo> for one spelling.
+    assert stage2.neutralize_findings_paths(f"{bare}/objects", bare) == "<git-dir>/objects"
+    home = Path(os.environ["HOME"])
+    monkeypatch.setenv("XDG_STATE_HOME", str(world.root))
+    # The state root equal to the worktree root: <repo> outranks the state form.
+    assert stage2.neutralize_findings_paths(f"{world.root}/loop.md", world.root) == "<repo>/loop.md"
+    monkeypatch.setenv("XDG_STATE_HOME", str(home))
+    # The state root equal to the home directory: the state form outranks ~, in text and in findings.
+    expected = f"{stage2.FINDINGS_STATE_FORM}/loop-digest"
+    assert stage2.neutralize_findings_paths(f"{home}/loop-digest", world.root) == expected
+    block = held_only_run(world)
+    assert neutral_loop_locator(world) in block, block
+    assert "~/coding-harness" not in block, "the home marker won over the state form"
+
+
+def test_findings_neutralize_available_roots_when_one_is_missing(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 6. Planted fault: an unavailable git root stops the write or keeps other roots absolute."""
+    real = stage2._git_output
+
+    def no_git_dir(root: Path, *args: str, **kwargs: object) -> str:
+        if args == ("rev-parse", "--absolute-git-dir"):
+            raise stage2.Refused("planted: the git directory is unavailable")
+        return real(root, *args, **kwargs)
+
+    monkeypatch.setattr(stage2, "_git_output", no_git_dir)
+    home = Path(os.environ["HOME"])
+    state = Path(os.environ["XDG_STATE_HOME"])
+    text = f"a {world.root}/w b {home}/h c {state}/s d <git-dir>/g"
+    expected = f"a <repo>/w b ~/h c {stage2.FINDINGS_STATE_FORM}/s d <git-dir>/g"
+    assert stage2.neutralize_findings_paths(text, world.root) == expected
+    # Findings leg: the draft run still neutralizes its diagnostics with the remaining roots.
+    draft_world(world)
+    world.script(
+        codex=[
+            {
+                "stdout": "",
+                "exit": 1,
+                "stderr": f"half-written at {home}/scratch\n",
+                "plant": {"plans/changes/demo/spec.md": "# half-written spec\n"},
+            }
+        ]
+    )
+    world.run("draft")
+    text = world.text()
+    assert "half-written at ~/scratch" in text, "an unavailable root stopped the neutralization"
+    assert f"{home}/scratch" not in text
+
+
+def test_path_neutralization_preserves_diagnostics_protection(world: World) -> None:
+    """Criterion 7. Planted fault: neutralization unmasks a redacted secret or bypasses a blocking rule."""
+    home = Path(os.environ["HOME"])
+    set_denylist(DENYLIST + FIXTURE_RULE)
+    protected = stage2.protect_diagnostics(f"report at {home}/out token {FIXTURE_SECRET}\n", None)
+    assert protected == f"report at {home}/out token {FIXTURE_MARKER}\n"
+    assert stage2.neutralize_findings_paths(protected, world.root) == f"report at ~/out token {FIXTURE_MARKER}\n"
+    # A blocking rule still refuses the protection itself; neutralization changes nothing there.
+    set_denylist(DENYLIST)
+    with pytest.raises(stage2.Refused):
+        stage2.protect_diagnostics(f"mark {LEAK} at {home}/out\n", None)
+    # Findings leg: the red gate's secret stays redacted while its path is neutralized.
+    set_denylist(DENYLIST + FIXTURE_RULE)
+    _red_run(world, "\n".join(_gate("pytest", [f"token {FIXTURE_SECRET} rooted {home}/out"], "red")))
+    text = world.text()
+    assert FIXTURE_SECRET not in text
+    assert f"token {FIXTURE_MARKER} rooted ~/out" in text
+
+
+def test_saved_answer_preserves_local_paths(world: World) -> None:
+    """Criterion 8. Planted fault: a local path in the saved answer body is rewritten to a neutral marker."""
+    home = Path(os.environ["HOME"])
+    answer = f"L1-1: fixed — the fault stood at {home}/notes/module.py, see tests/test_fix.py::test_fix"
+    saved = stage2.save_answer_evidence(world.root, "demo", "keeps-paths", 1, answer, None)
+    evidence_dir = Path(git(world.root, "rev-parse", "--absolute-git-dir")) / "stage2" / "attempts" / "demo"
+    assert Path(saved) == evidence_dir / "attempt-1-keeps-paths.md"
+    body = Path(saved).read_text(encoding="utf-8")
+    assert body == answer + "\n", "the saved answer's local path was rewritten"
+
+
+def test_neutral_locator_preserves_evidence_safeguards(world: World) -> None:
+    """Criterion 9. Planted fault: the neutral locator names unprotected, overwritten or aliased evidence."""
+    repair_world(world)
+    answer = "L1-1: fixed — tests/test_fix.py::test_fix\nL1-1: fixed — tests/test_other.py::test_other"
+    script_repair(world, [repair_step(stdout=answer), repair_step()], make=[{"stdout": "green\n"}] * 2)
+    assert world.run("repair") == 0
+    named = [line for line in world.text().splitlines() if "the attempt's protected answer is saved at " in line]
+    saved = resolve_git_dir(world, named[-1].rpartition("saved at ")[2].strip())
+    assert saved.is_file() and saved.read_text(encoding="utf-8") == answer + "\n"
+    assert saved.stat().st_mode & 0o777 == 0o600, "the locator's file is no protected evidence"
+    # Exclusive creation: the same destination is refused twice and keeps its first content.
+    token = saved.name.removeprefix("attempt-1-").removesuffix(".md")
+    with pytest.raises(stage2.CallFailed):
+        stage2.save_answer_evidence(world.root, "demo", token, 1, "again", None)
+    assert saved.read_text(encoding="utf-8") == answer + "\n"
+    # An aliased evidence directory is refused; nothing reaches the alias. The evidence of the
+    # earlier attempts stands in the way of the alias, so the real directory goes first.
+    shutil.rmtree(world.root / ".git" / "stage2")
+    outside = world.state / "elsewhere"
+    outside.mkdir(parents=True, exist_ok=True)
+    (world.root / ".git" / "stage2").symlink_to(outside)
+    with pytest.raises(stage2.CallFailed):
+        stage2.save_answer_evidence(world.root, "demo", "alias-check", 2, "x", None)
+    assert not any(outside.iterdir())
+
+
+def test_retry_and_terminal_paths_remain_unchanged(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 10. Planted fault: a retry prompt or a terminal message loses its absolute paths."""
+    home = Path(os.environ["HOME"])
+    repair_world(world)
+    claim = f"fixed — the fault stood at {home}/notes/module.py"
+    answer = f"L1-1: {claim}\nL1-1: fixed — tests/test_other.py::test_other"
+    script_repair(
+        world,
+        [
+            repair_step(stdout=answer),
+            repair_step(stdout=answer),
+            {"stdout": "", "exit": 1, "stderr": f"stopped at {home}/late\n"},
+        ],
+    )
+    assert world.run("repair") == 1
+    # The retry prompt keeps the absolute claim and the absolute evidence locator.
+    prompt = prompt_of(world.calls("codex")[1])
+    assert f"{home}/notes/module.py" in prompt, "the retry prompt lost the model's own absolute path"
+    named = [line for line in prompt.splitlines() if "the attempt's protected answer is saved at " in line]
+    assert named, "the retry prompt never names the saved answer"
+    locator = named[-1].rpartition("saved at ")[2].strip()
+    git_dir = git(world.root, "rev-parse", "--absolute-git-dir")
+    assert "<git-dir>" not in prompt and locator.startswith(git_dir)
+    assert Path(locator).is_file()
+    # The terminal message keeps its absolute path too.
+    error = capsys.readouterr().err
+    assert f"stopped at {home}/late" in error, "the terminal message lost its absolute path"
+    assert "<git-dir>" not in error and "~/late" not in error
+    # Findings carry the neutral forms instead.
+    text = world.text()
+    assert "<git-dir>/stage2/attempts/demo/" in text
+    assert f"{home}/notes/module.py" not in text and "/.git/stage2/attempts/" not in text
+
+
+def test_reviewer_authored_findings_remain_verbatim(world: World) -> None:
+    """Criterion 11. Planted fault: spec-review or phase-6 review rewrites a reviewer path."""
+    home = Path(os.environ["HOME"])
+    planted = f"the spec drifts at {home}/notes/spec-copy.md"
+    world.script(claude=[{"stdout": f"| S1 | MAJOR | SPEC | criterion 1 | spec.md:1 | {planted} |"}])
+    assert world.run("spec-review") == 0
+    text = world.text()
+    assert planted in text, "the spec review rewrote the reviewer's own words"
+    assert "~/notes" not in text and "<repo>" not in text
+    # Phase 6: the recorded verdict keeps the reviewer's path verbatim as well.
+    replacement = verdict_answer([planted], "E")
+    assert run_language_review(world, [codex_ok("T1", GERMAN_ANSWER), codex_ok("T1", replacement)]) == 0
+    block = verdict_block(world.text())
+    assert planted in block, "the phase-6 verdict rewrote the reviewer's own words"
+    assert "~/notes" not in block and "<repo>" not in block
+
+
+def test_release_loop_preserves_carried_text(world: World) -> None:
+    """Criterion 12. Planted fault: the release neutralizes a carried path or changes carried text."""
+    home = Path(os.environ["HOME"])
+    world.write_record([("L1-1", FIXED, "yes")], state=loop_state(("free",)))
+    carried = f"codex call failed: Model is unavailable (half-written at {home}/scratch)"
+    record = world.record().read_text(encoding="utf-8")
+    record = record.replace("## Round 1", f"{carried}\n\n## Round 1", 1)
+    world.record().write_text(record, encoding="utf-8")
+    world.write_findings(VERDICT)
+    assert world.run("release-loop") == 0
+    text = world.text()
+    assert carried in text, "the release rewrote the record's carried call-failure line"
+    assert f"> {carried}" in text
+    assert stage2.FINDINGS_STATE_FORM not in text and "<repo>" not in text
+
+
+def test_findings_neutralize_before_quote_cut(world: World) -> None:
+    """Criterion 13. Planted fault: a root straddling the quote cut leaves a fragment of the local username."""
+    home = Path(os.environ["HOME"])
+    # The root starts after a space (a valid path start) and straddles the 500-character cut raw.
+    line = "p" * 490 + f" {home}/out" + "q" * 40
+    _red_run(world, "\n".join(_gate("pytest", [line], "red")))
+    blocks = quote_blocks(world.text())
+    assert len(blocks) == 1
+    diagnostics = "\n".join(blocks[0])
+    assert "p" * 490 + " ~/out" in diagnostics, "the cut kept a fragment of the local path"
+    assert "characters left out" in diagnostics, "the line was not cut after neutralization"
+    assert str(home) not in world.text()
+
+
+def test_neutralized_whole_lines_survive_quote_cut(world: World) -> None:
+    """Criterion 14. Planted fault: a long exempt line is cut after its paths were neutralized."""
+    home = Path(os.environ["HOME"])
+    repair_world(world)
+    claim = "fixed — not a test — the runner's own note at " + "y" * 470 + f" {home}/kept"
+    answer = f"L1-1: {claim}\nL1-1: fixed — tests/test_other.py::test_other"
+    script_repair(world, [repair_step(stdout=answer)] * 3, make=[{"stdout": "green\n"}] * 3)
+    assert world.run("repair") == 1
+    blocks = quote_blocks(world.text())
+    assert len(blocks) == 3, "each rejected attempt must leave persisted diagnostics"
+    neutral_claim = "fixed — not a test — the runner's own note at " + "y" * 470 + " ~/kept"
+    for block in blocks:
+        diagnostics = "\n".join(block)
+        assert "L1-1: several fixed lines" in diagnostics
+        assert neutral_claim in diagnostics, "the exempt contested claim was cut or left absolute"
 
 
 @pytest.mark.parametrize("byte_class", [b"\r", b"\n", b"\xff", b"\xc3\x28"], ids=["cr", "lf", "ff", "invalid-utf8"])

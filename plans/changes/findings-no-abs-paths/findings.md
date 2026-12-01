@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-01
 created: 2026-12-01
 last_reviewed: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 supersedes: null
 superseded_by: null
 bead: coding-harness-vu2h
@@ -66,3 +66,117 @@ Spec review commit: 9a4173f85af6d2e59d420189a16d2277a82b3690
 | S-10 | MINOR | SPEC | base | spec.md, AC3 and AC4 ("the longest prefix with a path-separator boundary"); decisions.md, S-7 | S-7 settled where a match starts. Where a match ends is still only "a path-separator boundary", and that has two readings. Literal reading: a root matches only when `/` or the end of the text follows it. Other reading: any character outside the path class ends it, mirroring the start rule. They differ whenever a root is not followed by `/`. Examples: pytest's `rootdir: <worktree>` ending one line inside a multi-line block, `'<worktree>'` in a git error, `HOME=$HOME:` or `cwd=$HOME,`. Under the literal reading, a bare `'$HOME'` keeps the user name, which AC3 refutes. A worktree root followed by a newline becomes `~/…/worktrees/<n>` instead of `<repo>`, which AC3's sentence forbids but its refutation clause does not catch, because the full spelling no longer stands. Under the other reading, both become markers. That reading also leaves open whether `.` (in the start class) ends a match, as in `$HOME.` at the end of a sentence, and whether a line end counts as "end of text". A test that puts `'$HOME'` or `<worktree>` followed by a newline in the middle of the diagnostics has no stated expected output. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-01: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1382 files, 6456 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1382 files, 6458 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/findings-no-abs-paths/plan.md` +16 -16
+> - `scripts/stage2.py` +155 -14
+> - `tests/test_stage2.py` +354 -6
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_stage2.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2.py:32341:23: E741 Ambiguous variable name: `l`
+>       |
+> 32339 |     script_repair(world, [repair_step(stdout=answer), repair_step()], make=[{"stdout": "green\n"}] * 2)
+> 32340 |     assert world.run("repair") == 0
+> 32341 |     line = next(l for l in world.text().splitlines() if "the attempt's protected answer is saved at " in l)
+>       |                       ^ E741
+> 32342 |     saved = resolve_git_dir(world, line.rpartition("saved at ")[2].strip())
+> 32343 |     assert saved.is_file() and saved.read_text(encoding="utf-8") == answer + "\n"
+>       |
+>
+> Found 1 error.
+> ```
+
+Stage-2 call, 2026-12-01: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1382 files, 6461 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/findings-no-abs-paths/plan.md` +16 -16
+> - `scripts/stage2.py` +5 -1
+> - `tests/test_stage2.py` +5 -3
+>
+> Diagnostics:
+> ````text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .......F..F...........                                                   [100%]
+> =================================== FAILURES ===================================
+> __________________ test_findings_neutralize_before_quote_cut ___________________
+> [gw1] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/findings-no-abs-paths/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4700/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+>
+>     def test_findings_neutralize_before_quote_cut(world: World) -> None:
+>         """Criterion 13. Planted fault: a root straddling the quote cut leaves a fragment of the local username."""
+>         home = Path(os.environ["HOME"])
+>         line = "p" * 490 + f"{home}/out" + "q" * 40
+>         _red_run(world, "\n".join(_gate("pytest", [line], "red")))
+>         blocks = quote_blocks(world.text())
+>         assert len(blocks) == 1
+>         diagnostics = "\n".join(blocks[0])
+> >       assert "p" * 490 + "~/out" in diagnostics, "the cut kept a fragment of the local path"
+> E       AssertionError: the cut kept a fragment of the local path
+> E       assert (('p' * 490) + '~/out') in 'Attempt 1 (flash) failed its post-run checks.\n\nFiles the attempt changed (lines added, removed):\n- `plans/changes/...racters left out …]\n── [pytest] RED (block) — der Lauf ist rot.\n── [verify-all] RED (block) — der Lauf ist rot.\n```'
+>
+> tests/test_stage2.py:32436: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> implement: verified and committed · route flash-repair · attempt 2
+> ----------------------------- Captured stderr call -----------------------------
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> ________________ test_neutralized_whole_lines_survive_quote_cut ________________
+> [gw4] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/findings-no-abs-paths/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4700/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+>
+>     def test_neutralized_whole_lines_survive_quote_cut(world: World) -> None:
+>         """Criterion 14. Planted fault: a long exempt line is cut after its paths were neutralized."""
+>         home = Path(os.environ["HOME"])
+>         repair_world(world)
+>         claim = "fixed — not a test — the runner's own note at " + "y" * 470 + f"{home}/kept"
+>         answer = f"L1-1: {claim}\nL1-1: fixed — tests/test_other.py::test_other"
+>         script_repair(world, [repair_step(stdout=answer)] * 3, make=[{"stdout": "green\n"}] * 3)
+>         assert world.run("repair") == 1
+>         blocks = quote_blocks(world.text())
+>         assert len(blocks) == 3, "each rejected attempt must leave persisted diagnostics"
+>         neutral_claim = "fixed — not a test — the runner's own note at " + "y" * 470 + "~/kept"
+>         for block in blocks:
+>             diagnostics = "\n".join(block)
+>             assert "L1-1: several fixed lines" in diagnostics
+> >           assert neutral_claim in diagnostics, "the exempt contested claim was cut or left absolute"
+> E           AssertionError: the exempt contested claim was cut or left absolute
+> E           assert "fixed — not a test — the runner's own note at yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy...yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy~/kept" in "Attempt 1 (codex) failed its post-run checks.\n\nFiles the attempt changed (lines added, removed):\n- `plans/changes/...ttempt's protected answer is saved at <git-dir>/stage2/attempts/demo/attempt-1-20261201T231551690628Z-90d5736f.md\n` [… 3 characters left out …]
+>
+> tests/test_stage2.py:32455: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 35 files, 4 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 37 files, 4 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 37 files, 4 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> failed: repair post-run checks failed after the allowed attempts; why each attempt failed and the files it changed: plans/changes/demo/findings.md
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_findings_neutralize_before_quote_cut - Asse...
+> FAILED tests/test_stage2.py::test_neutralized_whole_lines_survive_quote_cut
+> 2 failed, 20 passed in 15.19s
+> ````
+
+Stage-2 call, 2026-12-02: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1382 files, 6464 commits, 12 rules.
