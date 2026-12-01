@@ -705,6 +705,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/commit-hook-stamp/plan.md`](changes/commit-hook-stamp/plan.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
 | [`changes/commit-hook-stamp/research.md`](changes/commit-hook-stamp/research.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
 | [`changes/commit-hook-stamp/spec.md`](changes/commit-hook-stamp/spec.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
+| [`changes/cut-rounds-no-headings/decisions.md`](changes/cut-rounds-no-headings/decisions.md) | draft | none | 2026-12-01 | coding-harness-jmtl |
 | [`changes/cut-rounds-no-headings/research.md`](changes/cut-rounds-no-headings/research.md) | draft | none | 2026-12-01 | coding-harness-jmtl |
 | [`changes/drift-lane-branches/decisions.md`](changes/drift-lane-branches/decisions.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/findings.md`](changes/drift-lane-branches/findings.md) | draft | none | 2026-11-21 | coding-harness-l54q |
