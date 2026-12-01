@@ -134,3 +134,22 @@ Rejections count duplicates of another member's row, so a low share is not low q
 - #489 had a conflict with main (both sides extended `checkpoint`'s signature); resolved keeping both, full `make verify` green, pushed.
 - **PR #491** `commit-hook-stamp`: the last phase-6 findings P6-1..P6-3 fixed by hand under one rule per mechanism (criterion 14 proven by a real commit through the tracked hook; a held link to a non-staged target refuses; `commit --only` keeps a separately staged edit), listed in `decisions.md`. **No Codex re-check of that last repair** (Origin `impl`). Full `make verify` green.
 - Ready for the merge queue on the maintainer's word: #489, #490, #491. Still waiting on Origin cells: `runner-preflight-gates` (last F-1 → `base`), `stamp-day-source` (L3-1 → `fix-r2`).
+
+## Closing addendum — 2026-12-01 13:45 CET (end of the goal "work through until 14:00")
+
+**Merged during the run:** #478..#486, #488. **Open, CI green, conflict-free, waiting for the maintainer's merge:**
+
+| PR | Lane | Bead | Note |
+|---|---|---|---|
+| #489 | `stage2-off-reason` | `coding-harness-73gi.6` | phase 6 clean; carries the AGENTS.md wording (bead `coding-harness-ccjn`) |
+| #490 | `bd-trust-check` | `coding-harness-5ane.2` | Boundary Q-6; Linux `stat` fix; **after merge add this repository's origin to the trust list** |
+| #491 | `commit-hook-stamp` | `coding-harness-yv9i.2` | last hand repair (P6-1..P6-3) **not re-checked by Codex** (Origin `impl`) |
+
+**Waiting on one Origin cell each (the classifier refuses the edit for the orchestrator):**
+
+- `runner-preflight-gates` (bead `coding-harness-yv9i.3`): the last phase-6 F-1 in `plans/changes/runner-preflight-gates/findings.md` → `base`, then the last re-check and PR. Loop clean after round 3; F-1 fixed by hand (`5ce8b671`).
+- `stamp-day-source` (bead `coding-harness-5v6t`): loop row L3-1 → `fix-r2`, then phase 6. Loop round 3 handled (`L3-1` fixed by hand, L3-2/L3-3 rejected).
+
+**Not opened:** `review-mechanism` (bead `coding-harness-har2.1`) and the `wq1m` explore — `scripts/new_change.py` needs `.venv/bin/python` here (bead `coding-harness-6elz`).
+
+**Lessons recorded as tracker memories:** `duplicate-row-canonical-form`, `check-the-gate-before-a-reviewer`; `test-file-rows-are-guard-rows` already existed and was missed twice tonight.
