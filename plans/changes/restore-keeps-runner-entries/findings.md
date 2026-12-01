@@ -589,3 +589,24 @@ Stage-2 call, 2026-12-01: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-12-01: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1351 files, 6364 commits, 12 rules.
 
 Runner restoration, 2026-12-01: repair · attempt 1 · route codex — lifecycle fields: plans/changes/restore-keeps-runner-entries/plan.md, plans/changes/restore-keeps-runner-entries/spec.md — unchanged
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1351 files, 6367 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_stage2_fail_fast.py::test_genuine_scan_record_is_present_immediately_after_restore — fault: drops the genuine skipped-scan record when restoration reapplies it — catches without switch: yes; the assertion inspects the file immediately after restoration.
+> 
+> Guard evidence: tests/test_stage2_fail_fast.py::test_record_preservation_respects_restoration_refusal — fault: appends a scan record after restoration is refused — catches without switch: yes; the test compares the findings file with its bytes at refusal.
+> 
+> Guard evidence: tests/test_stage2_fail_fast.py::test_parent_gone_batch_preserves_runner_records — fault: drops repeated scan-record appends, including reapplication after the change folder disappears — catches without switch: yes; the test requires both attempts’ records in the committed file.
+
+Reviewed commit: 20c94adb63d45ca9b9e870b256dfc45b1afb240b
+
+Phase 6 verdict: codex 01a2303e-9f0a-7071-a77a-e33015364394, 2026-12-01
+Reviewer session: codex 01a2303e-9f0a-7071-a77a-e33015364394 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
