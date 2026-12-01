@@ -271,3 +271,109 @@ Stage-2 call, 2026-11-30: implement · attempt 2 · route flash-repair · endpoi
 > ````
 
 Stage-2 call, 2026-12-01: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1346 files, 6338 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model hy4-flash-free · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model hy3 · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model hy4-preview · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model kimi-k2.7-code · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model deepseek-v4-pro · leak check clean over 1346 files, 6347 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1346 files, 6348 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model glm-5.3 · leak check clean over 1346 files, 6348 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model grok-4.7 · leak check clean over 1346 files, 6348 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model qwen3.8-max · leak check clean over 1346 files, 6348 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: prepare-loop · endpoint opencode-go · model kimi-k3 · leak check clean over 1346 files, 6348 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1346 files, 6348 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1346 files, 6348 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1346 files, 6348 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1346 files, 6349 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +15 -7
+> - `tests/test_stage2_preflight_gates.py` +42 -4
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-preflight-gates/plan.md, plans/changes/runner-preflight-gates/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `tests/test_stage2_preflight_gates.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2_preflight_gates.py:329:15: ARG001 Unused function argument: `args`
+>     |
+> 328 | def test_scope_read_errors_refuse(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+> 329 |     def fail(*args: object, **kwargs: object) -> None:
+>     |               ^^^^ ARG001
+> 330 |         raise OSError("unreadable")
+>     |
+>
+> tests/test_stage2_preflight_gates.py:329:31: ARG001 Unused function argument: `kwargs`
+>     |
+> 328 | def test_scope_read_errors_refuse(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+> 329 |     def fail(*args: object, **kwargs: object) -> None:
+>     |                               ^^^^^^ ARG001
+> 330 |         raise OSError("unreadable")
+>     |
+>
+> Found 2 errors.
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/runner-preflight-gates/stage2/attempts/runner-preflight-gates/attempt-1-20261201T010254431517Z-399d3676.md
+> ```
+
+Stage-2 call, 2026-12-01: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1346 files, 6349 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_stage2_preflight_gates.py` +13 -3
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-preflight-gates/plan.md, plans/changes/runner-preflight-gates/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L1-1: no fixed line
+> - L1-2: no fixed line
+> - L1-4: no fixed line
+> - L1-12: no fixed line
+> - L1-13: no fixed line
+> - L1-14: no fixed line
+> - L1-15: no fixed line
+> - L1-16: no fixed line
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/runner-preflight-gates/stage2/attempts/runner-preflight-gates/attempt-2-20261201T010254431517Z-399d3676.md
+> ```
+
+Stage-2 call, 2026-12-01: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1346 files, 6349 commits, 12 rules.
+
+Runner restoration, 2026-12-01: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/runner-preflight-gates/plan.md, plans/changes/runner-preflight-gates/spec.md — unchanged

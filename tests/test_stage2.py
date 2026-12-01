@@ -434,18 +434,18 @@ class World:
         (self.bin / "scenario.json").write_text(json.dumps(scenario), encoding="utf-8")
 
     def calls(self, name: str | None = None) -> list[dict]:
-        """The recorded stand-in calls; the starting-tree check's marked `sh` launches are not among them.
+        """Every recorded stand-in call, the starting-tree check's `sh` launches included."""
+        found = read_records(self.bin / "calls.jsonl")
+        return [call for call in found if name is None or call["name"] == name]
+
+    def route_calls(self, name: str | None = None) -> list[dict]:
+        """The calls of the route itself: `calls` without the starting-tree check's marked launches.
 
         Every draft, implement and model-backed repair starts that read-only check (bead
-        coding-harness-yv9i.3) before its first model call, so "no call" keeps meaning no call of
-        the route itself; the check's own launches are asserted through `LocalCommands`' `entry` kind.
+        coding-harness-yv9i.3) before its first model call. A test that expects a refusal before
+        the check asserts `calls`, so a gate that ran anyway is seen.
         """
-        found = read_records(self.bin / "calls.jsonl")
-        return [
-            call
-            for call in found
-            if (name is None or call["name"] == name) and stage2.STAGE2_ENTRY_PREFLIGHT not in call.get("env", {})
-        ]
+        return [call for call in self.calls(name) if stage2.STAGE2_ENTRY_PREFLIGHT not in call.get("env", {})]
 
     def reviews(self, name: str = "pi") -> list[dict]:
         """The reviewer calls: the catalog refresh and listing stay out (they carry a `kind`)."""
@@ -2380,9 +2380,9 @@ def test_a_leak_before_the_first_work_call_starts_no_model(world: World, verb: s
         git(world.root, "commit", "--quiet", "-m", "planted leak")
     world.script(claude=[{"stdout": "must not run"}])
     assert world.run(verb) == 2
-    assert world.calls() == []
+    assert world.route_calls() == []
     assert world.run(verb, "demo", "--stage2-off", "r") == 2, "a leak never falls back"
-    assert world.calls() == []
+    assert world.route_calls() == []
 
 
 @pytest.mark.parametrize("verb", ["explore", "implement"])
@@ -2390,7 +2390,7 @@ def test_a_missing_glm_key_refuses_the_flash_route(world: World, verb: str) -> N
     Path(os.environ["CC_SECRETS"]).write_text("OTHER=1\n", encoding="utf-8")
     world.script(claude=[{"stdout": "must not run"}])
     assert world.run(verb) == 2
-    assert world.calls() == []
+    assert world.route_calls() == []
 
 
 def test_the_foreign_environment_is_the_runners(world: World) -> None:
@@ -4354,7 +4354,7 @@ def test_a_stage1_route_line_is_written_only_after_a_clean_leak_check(world: Wor
     git(world.root, "commit", "--quiet", "-m", "planted leak")
     before = world.plan.read_bytes()
     assert world.run("implement", "demo", "--stage2-off", "Z.ai unavailable") == 2
-    assert world.calls() == [] and world.plan.read_bytes() == before
+    assert world.route_calls() == [] and world.plan.read_bytes() == before
 
 
 def test_a_changed_file_with_the_glm_key_is_cleaned_and_refused(world: World) -> None:
@@ -5142,7 +5142,7 @@ def assert_no_dispatch(world: World, capsys: pytest.CaptureFixture[str]) -> str:
     findings.md without a second audit line beside the seed's own.
     """
     error = capsys.readouterr().err
-    assert world.calls() == [], "a model call started on refused input"
+    assert world.route_calls() == [], "a model call started on refused input"
     text = world.text() if world.findings.exists() else ""
     assert text.count("Stage-2 call,") <= 1, "an attempt entry was written"
     assert "Stage-2 call" not in error
@@ -5366,7 +5366,7 @@ def test_a_leak_before_a_draft_attempt_stops_the_chain(world: World) -> None:
     git(world.root, "commit", "--quiet", "-m", "planted leak")
     world.script(codex=[{"stdout": "must not run"}, {"stdout": "nor this"}], claude=[{"stdout": "nor GLM"}])
     assert world.run("draft") == 2
-    assert world.calls() == [], "a leak refusal starts no later attempt"
+    assert world.route_calls() == [], "a leak refusal starts no later attempt"
 
 
 def test_paths_outside_the_change_folder_are_put_back_and_named(world: World) -> None:
@@ -15389,7 +15389,7 @@ def test_a_leak_in_a_taken_row_stops_the_repair_without_fallback(world: World) -
         make=[{"stdout": "must not run"}],
     )
     assert world.run("repair") == 2
-    assert world.calls() == []
+    assert world.route_calls() == []
     assert world.findings.read_bytes() == findings_before, "a leak refusal wrote findings"
 
 
@@ -21916,7 +21916,7 @@ def test_a_missing_codex_executable_stops_the_repair(world: World) -> None:
     (world.bin / "codex").unlink()
     world.script(claude=[{"stdout": "must not run"}], make=[{"stdout": "must not run"}])
     assert world.run("repair") == 1
-    assert world.calls() == []
+    assert world.route_calls() == []
 
 
 def test_codex_repair_that_moves_head_stops_without_rewriting(world: World) -> None:

@@ -9353,42 +9353,86 @@ def _gate_child_env(root: Path, env: dict[str, str]) -> dict[str, str]:
     }
 
 
-def run_gates(root: Path, env: dict[str, str], key: str | None, gates: Sequence[dict]) -> tuple[list[str], list[str]]:
+@dataclass
+class RunEveryGate:
+    """What turns `run_gates` into a run through every gate, as the starting-tree check needs it.
+
+    `label` names the check in its diagnostics, `mark` is an environment variable set on each launch,
+    and `deadline` (`monotonic_now()` seconds) bounds all the gates together. The run fills `red`
+    with every blocking gate that exited red, beside its full protected output, and `not_run` with
+    the gates the expired deadline left unfinished.
+    """
+
+    label: str
+    mark: str
+    deadline: float
+    red: list[tuple[dict, str]] = field(default_factory=list)
+    not_run: list[dict] = field(default_factory=list)
+
+
+def run_gates(
+    root: Path,
+    env: dict[str, str],
+    key: str | None,
+    gates: Sequence[dict],
+    every: RunEveryGate | None = None,
+) -> tuple[list[str], list[str]]:
     """Run the selected gates outside the verify admission: (blocking problems, reported notes).
 
     Gate-list order, through the locked interpreter, as `verify_all.sh` runs them - the one gate
-    executor of the targeted check and of the draft's document check alike (bead
-    coding-harness-0swp). The first blocking red, launch error or timeout ends the run with one
-    bounded, protected diagnostic; a gate that only reports or advises is noted and never blocks,
-    as in the local runner. A missing locked interpreter or tool is red.
+    executor of the targeted check, of the draft's document check (bead coding-harness-0swp) and of
+    the starting-tree check (bead coding-harness-yv9i.3) alike. The first blocking red, launch error
+    or timeout ends the run with one bounded, protected diagnostic; a gate that only reports or
+    advises is noted and never blocks, as in the local runner. A missing locked interpreter or tool
+    is red.
+
+    With `every`, nothing is skipped for an earlier result: a blocking red is collected in
+    `every.red` with its full output, and the problems are the blocking gates that could not run to
+    the end. A gate its shared deadline leaves unfinished is collected in `every.not_run` instead.
     """
+    label = every.label if every else TARGETED_LABEL
     python = root / PYTEST[0]
     if gates and not python.is_file():
-        return [
-            protect_diagnostics(f"{TARGETED_LABEL}: no interpreter at `{PYTEST[0]}`; `make venv` builds it.", key)
-        ], []
+        return [protect_diagnostics(f"{label}: no interpreter at `{PYTEST[0]}`; `make venv` builds it.", key)], []
     limit = f"the runner's tool limit after {TOOL_SECONDS // 60} minutes"
     gate_env = _gate_child_env(root, env)
+    if every:
+        gate_env[every.mark] = "1"
+    bound = {"deadline": every.deadline} if every else {}
+    problems: list[str] = []
     notes: list[str] = []
     for gate in gates:
+        if every and monotonic_now() >= every.deadline:
+            every.not_run.append(gate)
+            continue
         command = str(gate["command"])
         command = _parse_gate_command(shlex.split(command)).locked_command(python, command)
         identity = f"gate `{gate['id']}` ({gate['enforcement']})"
         blocking = gate["enforcement"] == "block"
         try:
-            done = launch(["sh", "-c", command], root, gate_env, key, timeout=TOOL_SECONDS, limit=limit)
+            done = launch(["sh", "-c", command], root, gate_env, key, timeout=TOOL_SECONDS, limit=limit, **bound)
         except (StepTimedOut, CallFailed) as error:
-            if blocking:
-                return [
-                    protect_diagnostics(f"{TARGETED_LABEL}: {identity} did not run to the end: {error}", key)
-                ], notes
-            notes.append(f"`{gate['id']}` did not run to the end")
+            cut_off = isinstance(error, StepTimedOut | NotStarted)
+            if every and cut_off and monotonic_now() >= every.deadline:
+                every.not_run.append(gate)
+            elif blocking:
+                problems.append(protect_diagnostics(f"{label}: {identity} did not run to the end: {error}", key))
+                if not every:
+                    break
+            else:
+                notes.append(f"`{gate['id']}` did not run to the end")
             continue
         if done.returncode and blocking:
-            return [f"{TARGETED_LABEL}: {identity} exited {done.returncode}\n{_cheap_evidence(done, key)}"], notes
+            if every:
+                # The whole output: the failing files are read from it, and a bounded tail would lose some.
+                output = (done.stdout or "") + "\n" + (done.stderr or "")
+                every.red.append((gate, protect_diagnostics(output, key)))
+                continue
+            problems.append(f"{label}: {identity} exited {done.returncode}\n{_cheap_evidence(done, key)}")
+            break
         if done.returncode:
             notes.append(f"`{gate['id']}` exited {done.returncode}")
-    return [], notes
+    return problems, notes
 
 
 def _checked_tree(root: Path, change: str | None) -> str | None:
@@ -12254,10 +12298,7 @@ def run_attempts(
     # first call, so the attempt knows what it is expected to fix; retries keep them.
     entry_note = ""
     if entry_reports:
-        entry_note = (
-            "## Starting-tree check findings (the runner reported them before the first call)\n\n"
-            + "\n\n".join(entry_reports)
-        )
+        entry_note = f"{ENTRY_HEADING}\n\n" + "\n\n".join(entry_reports)
     record: list[str] = []
     scope_record: list[str] = []  # targeted verification: the passing attempt's mode, selected checks and result
     # The tests pytest reported as failed in the attempt before; the next cheap run selects them too.
@@ -13102,13 +13143,15 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
 # ---------------------------------------------------------------------------
 
 
-def draft_prompt(ctx: Context, diagnostics: list[str]) -> str:
+def draft_prompt(ctx: Context, diagnostics: list[str], entry_reports: Sequence[str] = ()) -> str:
     """The spec prompt with the design and plan prompts, the drafting rules and earlier diagnostics."""
     extra = []
     for heading, name in (("## Phase 2b prompt", "02b-design.md"), ("## Phase 3 prompt", "03-plan.md")):
         body = (ctx.root / "prompts" / name).read_text(encoding="utf-8")
         extra.append(f"{heading}\n\n{body.rstrip()}")
     extra.append(DRAFT_RULES.replace("<change>", ctx.change))
+    if entry_reports:
+        extra.append(f"{ENTRY_HEADING}\n\n" + "\n\n".join(entry_reports))
     if diagnostics:
         extra.append("## Earlier attempts' diagnostics\n\n" + "\n\n".join(diagnostics))
     return work_prompt(ctx.root, "02-spec.md", ctx.change, "\n\n".join(extra))
@@ -13292,6 +13335,11 @@ def document_gate_env(root: Path, change: str, *, tolerate_missing_answer: bool 
 STAGE2_ENTRY_PREFLIGHT = "STAGE2_ENTRY_PREFLIGHT"
 PREFLIGHT_LABEL = "preflight:"
 PREFLIGHT_TAG = "Runner starting-tree check"
+# The one heading under which every verb's prompt carries the check's findings.
+ENTRY_HEADING = "## Starting-tree check findings (the runner reported them before the first call)"
+# The one deadline of all selected gates together. It stands above `TOOL_SECONDS`, so a single hung
+# gate still meets its own limit and refuses the run.
+ENTRY_SECONDS = TOOL_SECONDS + 60
 
 
 def entry_gate_selection() -> list[dict]:
@@ -13304,147 +13352,183 @@ def entry_gate_selection() -> list[dict]:
     return [gate for gate in document_gates() if ci_gates.declared_cheap(gate)]
 
 
-def run_entry_gates(
-    root: Path, env: dict[str, str], key: str | None, gates: Sequence[dict]
-) -> tuple[list[str], list[tuple[dict, str]], list[str]]:
-    """Every selected gate runs to completion; nothing is skipped for an earlier result.
-
-    `run_gates` without the early return, for the starting-tree check: the returns are (blocking
-    gates that could not run to the end, as protected diagnostics), (blocking gates that exited
-    red, as (gate, output) pairs), (reported notes). An earlier fixable fault can therefore never
-    hide a later blocking one, and a gate that only reports or advises is noted and never blocks.
-    The check itself writes nothing: each gate runs read-only through the shared child
-    environment, here carrying `STAGE2_ENTRY_PREFLIGHT`.
-    """
-    python = root / PYTEST[0]
-    if gates and not python.is_file():
-        problem = f"{PREFLIGHT_TAG}: no interpreter at `{PYTEST[0]}`; `make venv` builds it."
-        return [protect_diagnostics(problem, key)], [], []
-    limit = f"the runner's tool limit after {TOOL_SECONDS // 60} minutes"
-    gate_env = {**_gate_child_env(root, env), STAGE2_ENTRY_PREFLIGHT: "1"}
-    broken: list[str] = []
-    red: list[tuple[dict, str]] = []
-    notes: list[str] = []
-    for gate in gates:
-        command = str(gate["command"])
-        command = _parse_gate_command(shlex.split(command)).locked_command(python, command)
-        identity = f"gate `{gate['id']}` ({gate['enforcement']})"
-        blocking = gate["enforcement"] == "block"
-        try:
-            done = launch(["sh", "-c", command], root, gate_env, key, timeout=TOOL_SECONDS, limit=limit)
-        except (StepTimedOut, CallFailed) as error:
-            note = f"{identity} did not run to the end: {error}"
-            if blocking:
-                broken.append(protect_diagnostics(f"{PREFLIGHT_TAG}: {note}", key))
-            else:
-                notes.append(f"`{gate['id']}` did not run to the end")
-            continue
-        if done.returncode and blocking:
-            red.append((gate, f"{identity} exited {done.returncode}\n{_cheap_evidence(done, key)}"))
-        elif done.returncode:
-            notes.append(f"`{gate['id']}` exited {done.returncode}")
-    return broken, red, notes
-
-
 _FIX_COMMAND = re.compile(r"(?:^|; |\s)fix: ([^\n;]+)")
-_BULLET = re.compile(r"^(?:[-*]|\d+[.)])\s+")
-_GATE_PATH_TOKEN = re.compile(r"(?:[A-Za-z0-9._-]+/)+[A-Za-z0-9._+-]+")
-_PATH_TAIL = re.compile(r"(?::\d+|#L\d+|[.,;:!?])+$")
-_DANGLING_BULLET = re.compile(r"^\s*-\s+(\S+?): haengende ID\b")
+
+# One reader per blocking gate, each for that gate's own output format. A reader returns the file
+# each finding is about; a path a finding merely cites (an anchor, a neighbour, a remedy) and any
+# prose token is never returned.
+_FRONTMATTER_KINDS = (
+    check_frontmatter_current.NO_FRONTMATTER,
+    check_frontmatter_current.MISSING,
+    check_frontmatter_current.DUPLICATE,
+    check_frontmatter_current.UNREADABLE,
+    check_frontmatter_current.STALE,
+    check_frontmatter_current.FUTURE,
+)
+_FRONTMATTER_FINDING = re.compile(r"^([^(\s][^:]*): (?:" + "|".join(_FRONTMATTER_KINDS) + r")(?: |$)")
+# The path that opens a finding below `plans/`, its optional line number left out.
+_PLANS_FINDING = re.compile(r"^(plans/\S+?)(?::\d+)?: ")
+_REGISTRY_FINDING = re.compile(r"^  - (plans/[^\s:]+)")
+_DANGLING_FINDING = re.compile(r"^  - (\S+?): haengende ID ")
+_CONTINUITY_MISSING_ADR = re.compile(r"^ADR missing: (docs/adr/\S+)")
+_CONTINUITY_ADR = re.compile(r"^(docs/adr/\S+?): ")
+_CONTINUITY_TARGET = re.compile(
+    r"^(?:Target file missing: (?:\S*/)?|decision-continuity NICHT GEMESSEN \(not measured\): )?"
+    r"([^\s/:]+\.md)(?:: | is missing|$)"
+)
+_ADR_ANCHOR = re.compile(r"^(plans/changes/\S+?): ")
+_ADR_CHANGE = re.compile(r"^([^\s/:]+): (?:no answer |decisions/answers/)")
+_MINIMUM_CLASSES = "|".join(("ADR change", *check_interview_minimums.CLASSES))
+_MINIMUM_FINDING = re.compile(r"^([^\s/:]+) \((?:" + _MINIMUM_CLASSES + r")\): ")
+_CLAIM_ANSWER_FINDING = re.compile(r"^([^\s/:]+): answers (?:yes|no) to the ADR question")
+_CLAIM_PATH_FINDING = re.compile(r"^((?:plans|docs)/\S+?)(?:: adr_files cannot be read| changed, but | is claimed by )")
+_HANDOFF_FINDING = re.compile(r"^research-handoff: (?:not measured - )?((?:archive/)?[^\s/:]+)(?=:| Q-| run )(.*)$")
+_HANDOFF_RECORD = re.compile(r"^(?: Q-|: Q-\S+ and Q-\S+ give |: open research item |: decisions\.md )")
+_HANDOFF_SPEC = (": spec.md ", ": the neighbours header", ": criterion ")
 
 
 def _repo_rel(token: str) -> str | None:
-    """The token as a relative repository path, or None: absolute, `..`, or without a slash."""
-    if not token or token.startswith(("/", "\\")) or "/" not in token:
+    """The token as a relative repository path, or None: empty, absolute or holding `..`."""
+    if not token or token.startswith(("/", "\\")):
         return None
     if any(part in ("", ".", "..") for part in token.split("/")):
         return None
     return token
 
 
-def _leading_line_paths(output: str) -> list[str]:
-    """The relative repository path each non-empty output line leads with, deduplicated in order.
+def _line_matches(output: str, pattern: re.Pattern) -> list[str]:
+    """The first group of every output line the pattern matches."""
+    return [match.group(1) for line in output.splitlines() if (match := pattern.match(line))]
 
-    The common gate dialect: one finding per line whose first token names the failing path -
-    `{path}: {finding}` or a bullet naming the path first (plans-registry's verdict bullets,
-    frontmatter-current, criterion-ledger, question-context and the rest). A line led by a fix
-    command is skipped; bullets, `:12` line and `#L12` anchor suffixes and trailing punctuation
-    are stripped. A path named mid-line is not this dialect's failing path and is not guessed at;
-    readers with another dialect are dispatched by gate id (`_GATE_PATH_READERS`).
-    """
+
+def _bullets(output: str) -> list[str]:
+    """The text of every `  - ` finding bullet."""
+    return [line.strip()[2:] for line in output.splitlines() if line.strip().startswith("- ")]
+
+
+def _registry_paths(_root: Path, output: str) -> list[str]:
+    """`plans-registry`: only the bullets below a BLOCK heading make the gate red."""
+    blocking = False
     paths: list[str] = []
     for line in output.splitlines():
-        stripped = _BULLET.sub("", line.strip())
-        if not stripped or stripped.startswith("fix:"):
+        if re.match(r"^(?:BLOCK|DRIFT|INFO)\s*\(", line):
+            blocking = line.startswith("BLOCK")
+        elif blocking and (match := _REGISTRY_FINDING.match(line)):
+            paths.append(match.group(1))
+    return paths
+
+
+def _frontmatter_paths(_root: Path, output: str) -> list[str]:
+    return _line_matches(output, _FRONTMATTER_FINDING)
+
+
+def _dangling_beads_paths(_root: Path, output: str) -> list[str]:
+    """`dangling-beads` names its files relative to `docs/`, its scan basis."""
+    return [f"docs/{path}" for path in _line_matches(output, _DANGLING_FINDING)]
+
+
+def _continuity_paths(_root: Path, output: str) -> list[str]:
+    """`decision-continuity` names an ADR by its path and its target document by name alone."""
+    paths: list[str] = []
+    for line in output.splitlines():
+        text = line.strip().removeprefix("- ")
+        if match := _CONTINUITY_MISSING_ADR.match(text) or _CONTINUITY_ADR.match(text):
+            paths.append(match.group(1))
+        elif match := _CONTINUITY_TARGET.match(text):
+            paths.append(f"docs/architecture/{match.group(1)}")
+    return paths
+
+
+def _adr_answers_paths(_root: Path, output: str) -> list[str]:
+    """`adr-answers`: a missing or refused answer is about the answer file, an anchor fault about the anchor."""
+    paths: list[str] = []
+    for line in output.splitlines():
+        if not line.startswith("adr-answers: "):
             continue
-        words = stripped.split()
-        if not words:
+        text = line.removeprefix("adr-answers: ")
+        if match := _ADR_ANCHOR.match(text):
+            paths.append(match.group(1))
+        elif match := _ADR_CHANGE.match(text):
+            paths.append(check_adr_answers.answer_rel(match.group(1)))
+    return paths
+
+
+def _change_folders(root: Path, name: str) -> list[str]:
+    """The folder a change's bare name stands for: the active one, else its dated archive folders."""
+    active = f"plans/changes/{name}"
+    if (root / active).is_dir():
+        return [active]
+    dated = re.compile(rf"\d{{4}}-\d{{2}}-\d{{2}}-{re.escape(name)}")
+    archive = root / "plans" / "changes" / "archive"
+    found = [path.name for path in sorted(archive.glob("*")) if dated.fullmatch(path.name)]
+    return [f"plans/changes/archive/{folder}" for folder in found] or [active]
+
+
+def _interview_paths(root: Path, output: str) -> list[str]:
+    """`interview-minimums`: owed records stand in `decisions.md`, a claim in the spec header."""
+    paths: list[str] = []
+    for text in _bullets(output):
+        if match := _CLAIM_PATH_FINDING.match(text):
+            paths.append(match.group(1))
+        elif match := _MINIMUM_FINDING.match(text):
+            paths.extend(f"{folder}/decisions.md" for folder in _change_folders(root, match.group(1)))
+        elif match := _CLAIM_ANSWER_FINDING.match(text):
+            paths.extend(f"{folder}/spec.md" for folder in _change_folders(root, match.group(1)))
+    return paths
+
+
+def _question_context_paths(_root: Path, output: str) -> list[str]:
+    return [match.group(1) for text in _bullets(output) if (match := _PLANS_FINDING.match(text))]
+
+
+def _ledger_paths(_root: Path, output: str) -> list[str]:
+    return _line_matches(output, _PLANS_FINDING)
+
+
+def _research_handoff_paths(_root: Path, output: str) -> list[str]:
+    """`research-handoff` names the change, not a file: the finding's kind decides which of its files."""
+    paths: list[str] = []
+    for line in output.splitlines():
+        match = _HANDOFF_FINDING.match(line)
+        if not match or match.group(1).endswith(".md"):
             continue
-        rel = _repo_rel(_PATH_TAIL.sub("", words[0]))
-        if rel and rel not in paths:
-            paths.append(rel)
-    return paths
-
-
-def _inline_line_paths(line: str) -> list[str]:
-    """The relative repository paths named anywhere in one line, in order, deduplicated."""
-    paths: list[str] = []
-    for match in _GATE_PATH_TOKEN.finditer(line):
-        rel = _repo_rel(_PATH_TAIL.sub("", match.group(0)))
-        if rel and rel not in paths:
-            paths.append(rel)
-    return paths
-
-
-def _inline_scan_paths(output: str) -> list[str]:
-    """The paths named anywhere in the output, in order (a dialect whose lines lead with prose)."""
-    paths: list[str] = []
-    for line in output.splitlines():
-        for rel in _inline_line_paths(line):
-            if rel not in paths:
-                paths.append(rel)
-    return paths
-
-
-def _adr_answers_paths(output: str) -> list[str]:
-    """The paths an `adr-answers` finding names: each line before its mid-line fix command, nothing after.
-
-    The dialect names the answer path and the anchor document mid-line and the remedy only after
-    `; fix:`, so the line is cut there before it is scanned - `scripts/harness.py` inside the fix
-    command is not a failing path.
-    """
-    paths: list[str] = []
-    for line in output.splitlines():
-        for rel in _inline_line_paths(line.split("; fix:", 1)[0]):
-            if rel not in paths:
-                paths.append(rel)
-    return paths
-
-
-def _dangling_beads_paths(output: str) -> list[str]:
-    """The paths `dangling-beads` names: its bullets are relative to `docs/`, its scan basis."""
-    paths: list[str] = []
-    for match in _DANGLING_BULLET.finditer(output):
-        rel = _repo_rel(f"docs/{match.group(1)}")
-        if rel and rel not in paths:
-            paths.append(rel)
+        label, rest = match.groups()
+        if _HANDOFF_RECORD.match(rest):
+            name = "decisions.md"
+        elif rest.startswith(_HANDOFF_SPEC):
+            name = "spec.md"
+        else:
+            name = "research.md"
+        paths.append(f"plans/changes/{label}/{name}")
     return paths
 
 
 _GATE_PATH_READERS = {
-    "adr-answers": _adr_answers_paths,
+    "plans-registry": _registry_paths,
+    "frontmatter-current": _frontmatter_paths,
     "dangling-beads": _dangling_beads_paths,
-    "decision-continuity": _inline_scan_paths,
+    "decision-continuity": _continuity_paths,
+    "adr-answers": _adr_answers_paths,
+    "interview-minimums": _interview_paths,
+    "question-context": _question_context_paths,
+    "criterion-ledger": _ledger_paths,
+    "research-handoff": _research_handoff_paths,
 }
 
 
-def _gate_failure_paths(gate_id: str, output: str) -> list[str]:
-    """The failing paths a red gate's own output names, in that gate's dialect; nothing is guessed."""
-    reader = _GATE_PATH_READERS.get(gate_id, _leading_line_paths)
-    try:
-        return reader(output)
-    except (OSError, ValueError, re.error):
+def _gate_failure_paths(root: Path, gate_id: str, output: str) -> list[str]:
+    """The failing files a red gate's own output names, in that gate's format; nothing is guessed.
+
+    A gate without a reader, and an output its reader finds no file in, name none.
+    """
+    reader = _GATE_PATH_READERS.get(gate_id)
+    if reader is None:
         return []
+    try:
+        found = reader(root, output)
+    except OSError:
+        return []
+    return list(dict.fromkeys(path for path in found if _repo_rel(path)))
 
 
 def _gate_fix_commands(output: str) -> list[str]:
@@ -13484,14 +13568,22 @@ def draft_entry_scope(root: Path, change: str, baseline: str) -> Callable[[str],
     files either.
     """
     prefix = f"plans/changes/{change}/"
-    base = _git_output(root, "merge-base", baseline, "origin/main").strip()
+    try:
+        base = _git_output(root, "merge-base", baseline, "origin/main").strip()
+    except (Refused, OSError, subprocess.TimeoutExpired) as error:
+        raise Refused(f"draft entry scope: cannot read merge base ({error})") from error
 
     def writable(posix: str) -> bool:
         if posix == prefix + "decisions.md":
             return False
         if posix.startswith(prefix):
             return True
-        return bool(NEW_ADR.fullmatch(posix)) and not _adr_held_in_base(root, base, posix)
+        if not NEW_ADR.fullmatch(posix):
+            return False
+        try:
+            return not _adr_held_in_base(root, base, posix)
+        except (Refused, OSError) as error:
+            raise Refused(f"draft entry scope: cannot read the merge base's tree ({error})") from error
 
     return writable
 
@@ -13515,7 +13607,10 @@ def implement_entry_scope(root: Path, change: str) -> Callable[[str], bool]:
             return False
         if posix.startswith(folder):
             return True
-        return not posix.casefold().startswith(tuple(_held_prefixes(root)))
+        try:
+            return not posix.casefold().startswith(tuple(_held_prefixes(root)))
+        except (Refused, OSError, ValueError, yaml.YAMLError) as error:
+            raise Refused(f"implement entry scope: cannot read held paths ({error})") from error
 
     return writable
 
@@ -13552,9 +13647,10 @@ def entry_preflight(
     itself; a red gate whose failing paths cannot be read from its output counts as fixable and is
     reported, never refused on a guess. Report-only findings keep their report-only enforcement.
     An out-of-scope fault, an empty or invalid selection, and a blocking gate that cannot run to
-    the end refuse the invocation before its admission, the refusal showing the gate's fix
-    command; fixable faults are reported on standard error and returned for the attempt prompt.
-    Nothing is written, derived or stamped here.
+    the end refuse the invocation before its admission, the refusal showing the fix commands of
+    the gates that cause it; fixable faults are reported on standard error and returned for the
+    attempt prompt. The gates share one deadline of `ENTRY_SECONDS`; those it leaves unfinished
+    are reported and count as fixable. Nothing is written, derived or stamped here.
     """
     try:
         gates = entry_gate_selection()
@@ -13563,15 +13659,20 @@ def entry_preflight(
     if not gates:
         raise Refused(f"{PREFLIGHT_LABEL} {verb} · no cheap document gate is selected; refusing before any call.")
     env = document_gate_env(root, change, tolerate_missing_answer=tolerate_missing_answer)
-    broken, red, notes = run_entry_gates(root, env, None, gates)
+    run = RunEveryGate(PREFLIGHT_TAG, STAGE2_ENTRY_PREFLIGHT, monotonic_now() + ENTRY_SECONDS)
+    broken, notes = run_gates(root, env, None, gates, every=run)
     reports: list[str] = []
     refusals: list[str] = []
     fix_commands: list[str] = []
-    for gate, output in red:
+    for gate, output in run.red:
         commands = _gate_fix_commands(output)
-        paths = _gate_failure_paths(str(gate["id"]), output)
-        outside = sorted({path for path in paths if not derived_leftover(root, Path(path)) and not writable(path)})
+        paths = _gate_failure_paths(root, str(gate["id"]), output)
+        try:
+            outside = sorted({path for path in paths if not derived_leftover(root, Path(path)) and not writable(path)})
+        except OSError as error:
+            raise Refused(f"{PREFLIGHT_LABEL} {verb} · a failing path cannot be examined ({error}).") from error
         if outside:
+            fix_commands.extend(command for command in commands if command not in fix_commands)
             refusals.append(
                 f"gate `{gate['id']}` names a fault outside this verb's writable scope: "
                 + ", ".join(f"`{path}`" for path in outside)
@@ -13585,11 +13686,16 @@ def entry_preflight(
                 f"gate `{gate['id']}` exited red; its failing paths cannot be read from its output, "
                 "so the fault counts as fixable"
             )
-        fix_commands.extend(command for command in commands if command not in fix_commands)
+    if run.not_run:
+        reports.append(
+            f"the starting-tree check's deadline of {ENTRY_SECONDS // 60} minutes expired; gates not run: "
+            + ", ".join(f"`{gate['id']}`" for gate in run.not_run)
+            + ", so they count as fixable"
+        )
     result = "green"
     if refusals or broken:
         result = "refused"
-    elif red:
+    elif reports:
         result = "fixable faults reported"
     line = (
         f"{PREFLIGHT_LABEL} {verb} · document gates over the starting tree, before any model call; "
@@ -13732,7 +13838,7 @@ def draft(root: Path, change: str) -> None:
         (CODEX, "codex-repair", "the first draft attempt failed"),
         (GLM, "glm", "two Codex draft attempts failed"),
     ]
-    diagnostics: list[str] = list(entry_reports)
+    diagnostics: list[str] = []
     for attempt, (endpoint, route, reason) in enumerate(routes, 1):
         key = None
         if endpoint == GLM:
@@ -13743,7 +13849,7 @@ def draft(root: Path, change: str) -> None:
         prior_plan = ctx.plan.read_text(encoding="utf-8") if ctx.plan.exists() else ""
         prior_time = prior_plan if TIME_HEADING.search(prior_plan) else "## Time used\n"
         started_wall, started_mono = utc_now(), monotonic_now()
-        prompt = draft_prompt(ctx, diagnostics)
+        prompt = draft_prompt(ctx, diagnostics, entry_reports)
         begin_work_call(ctx, "draft", endpoint, prompt, attempt, route, ctx.findings, reason)
         unmeasured: str | None = None
         try:
@@ -14013,6 +14119,7 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
     # verb's scope; only the maintainer supplies one.
     entry_reports: list[str] = []
     if eligible:
+        time_log(ctx.plan)  # Require the initial time heading before any gate runs or a model call starts.
         entry_reports = entry_preflight(
             root,
             change,
@@ -14125,7 +14232,6 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
             raise
         print("repair: hand steps committed for the orchestrator · no model call · nothing repaired")
         return
-    time_log(ctx.plan)  # Require the initial time heading before a model call starts.
     # No route reads the GLM credential: the repair is Codex, then Sonnet (ADR 0017).
     key = None
     if stage2_off is None:
