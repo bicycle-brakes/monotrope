@@ -10,9 +10,10 @@ date is not earlier than the date of the file's last change.
     recorded in the commit) of the newest non-merge commit that changed it —
     what `git log -1 --no-merges -- <file>` answers with literal pathspecs and
     `log.follow` off, read for every clean file from one batched `git log`;
-  * the reference date of an untracked or modified file is today - or, in a check the
-    stage-2 runner starts just after midnight, the day before that its stamps carry
-    (`HARNESS_STAMP_DAY`);
+  * the reference date of an untracked or modified file is today - or, for a document the
+    stage-2 runner stamped itself just before midnight, the day before that its stamp carries
+    (`HARNESS_STAMP_DAY` names the day, `HARNESS_STAMPED` the documents; every other file keeps
+    today);
   * a shallow clone cannot answer the question and is refused, not guessed at.
 
 `--stamp` sets `updated:` to today in every file reported for a missing,
@@ -30,6 +31,7 @@ from __future__ import annotations
 import argparse
 import heapq
 import itertools
+import json
 import os
 import re
 import shlex
@@ -59,6 +61,9 @@ OTHER_DAY = "other-day"
 
 # The stamping runner's own day, handed to the checks it starts (`stated_today`).
 STAMP_DAY_ENV = "HARNESS_STAMP_DAY"
+# The documents that runner stamped on that day, as a JSON list of repository paths: the stated
+# day reaches these and no other file (stamp-day-source phase-6 P6-1).
+STAMPED_ENV = "HARNESS_STAMPED"
 
 # A stamp repairs these. The other two need a person: there is no header to
 # write into, or two lines and no way to tell which one is meant.
@@ -422,8 +427,14 @@ def history_dates(root: Path, targets: set[str]) -> dict[str, tuple[str, str]]:
     return _History(command, erg.stdout).dates(targets)
 
 
-def reference_dates(root: Path, files: list[str], today: date) -> dict[str, tuple[date, str]]:
-    """Per file: the date its `updated:` must reach, and where that date comes from."""
+def reference_dates(
+    root: Path, files: list[str], today: date, stated: dict[str, date] | None = None
+) -> dict[str, tuple[date, str]]:
+    """Per file: the date its `updated:` must reach, and where that date comes from.
+
+    An uncommitted file must reach today, or the runner's stated stamp day where `stated` names it.
+    """
+    stated = stated or {}
     dirty = set(_git_z(root, "diff", "--name-only", "--no-renames", "--relative", "-z", "HEAD"))
     dirty |= set(_git_z(root, "ls-files", "-z", "--others", "--exclude-standard"))
     clean = {f for f in files if f not in dirty}
@@ -431,7 +442,7 @@ def reference_dates(root: Path, files: list[str], today: date) -> dict[str, tupl
     out: dict[str, tuple[date, str]] = {}
     for f in files:
         if f in dirty:
-            out[f] = (today, "uncommitted")
+            out[f] = (stated[f], "uncommitted, the runner's stamp day") if f in stated else (today, "uncommitted")
             continue
         if f not in dated:
             raise CannotMeasure(f"git log cannot date {f}: no commit changed it")
@@ -440,8 +451,13 @@ def reference_dates(root: Path, files: list[str], today: date) -> dict[str, tupl
     return out
 
 
-def findings(root: Path, today: date, utc_today: date) -> list[tuple[str, str, str]]:
-    """(path, kind, detail) for every held file that is reported. Empty = green."""
+def findings(
+    root: Path, today: date, utc_today: date, stated: dict[str, date] | None = None
+) -> list[tuple[str, str, str]]:
+    """(path, kind, detail) for every held file that is reported. Empty = green.
+
+    `stated` maps the documents the stage-2 runner stamped to its stamp day (`stated_stamps`).
+    """
     files = held_files(root)
     if not files:
         # A gate over an empty set cannot bite, and green here would say it did.
@@ -449,7 +465,7 @@ def findings(root: Path, today: date, utc_today: date) -> list[tuple[str, str, s
             "provenance.yaml holds no document: no `frontmatter: required` prefix matches a Markdown file, "
             "so the check measures nothing"
         )
-    refs = reference_dates(root, files, today)
+    refs = reference_dates(root, files, today, stated)
     grenze = utc_today + timedelta(days=1)
     befunde: list[tuple[str, str, str]] = []
     for f in files:
@@ -508,6 +524,24 @@ def stated_today(today: date, stated: str | None) -> date:
     return day if today - timedelta(days=1) <= day <= today else today
 
 
+def stated_stamps(today: date, stated_day: str | None, stamped: str | None) -> dict[str, date]:
+    """The runner's stamped documents with its stamp day; empty where the runner stated none.
+
+    The day bridges one midnight (`stated_today`) and reaches only the documents the runner names
+    in `STAMPED_ENV`: a stale uncommitted document the runner did not stamp keeps today as its
+    reference, so the variables cannot make the ordinary check pass it (phase-6 P6-1). A missing or
+    unreadable list states nothing.
+    """
+    day = stated_today(today, stated_day)
+    try:
+        paths = json.loads(stamped or "")
+    except ValueError:
+        return {}
+    if day == today or not isinstance(paths, list) or not all(isinstance(p, str) for p in paths):
+        return {}
+    return dict.fromkeys(paths, day)
+
+
 # ---------------------------------------------------------------------------
 # the stamp
 # ---------------------------------------------------------------------------
@@ -563,10 +597,10 @@ def stamp(path: Path, today: date) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def run(root: Path, do_stamp: bool, today: date, utc_today: date) -> int:
+def run(root: Path, do_stamp: bool, today: date, utc_today: date, stated: dict[str, date] | None = None) -> int:
     try:
         preflight(root)
-        befunde = findings(root, today, utc_today)
+        befunde = findings(root, today, utc_today, stated)
         gezaehlt = len(held_files(root))
     except CannotMeasure as exc:
         print(f"NOT MEASURED: {exc}", file=sys.stderr)
@@ -607,9 +641,8 @@ def main() -> int:
     ap.add_argument("--root", type=Path, default=REPO_ROOT, help="repository to measure (default: this one)")
     args = ap.parse_args()
     today = date.today()
-    if not args.stamp:
-        today = stated_today(today, os.environ.get(STAMP_DAY_ENV))
-    return run(args.root.resolve(), args.stamp, today, datetime.now(UTC).date())
+    stated = {} if args.stamp else stated_stamps(today, os.environ.get(STAMP_DAY_ENV), os.environ.get(STAMPED_ENV))
+    return run(args.root.resolve(), args.stamp, today, datetime.now(UTC).date(), stated)
 
 
 if __name__ == "__main__":

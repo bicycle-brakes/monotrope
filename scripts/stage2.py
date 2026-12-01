@@ -8253,6 +8253,8 @@ def prepare_derived(root: Path, env: dict[str, str], key: str | None = None) -> 
         # One writing day for the whole batch: a batch straddling midnight stamps one day, not two.
         stamp_day = clock_now().local_date
         env[check_frontmatter_current.STAMP_DAY_ENV] = stamp_day.isoformat()
+        # The day reaches only the documents stamped below (phase-6 P6-1): none until they are.
+        env[check_frontmatter_current.STAMPED_ENV] = "[]"
         for relative in sorted(changed_paths(root, env=env)):
             if not check_frontmatter_current.is_held(relative.as_posix(), paths, excluded):
                 continue
@@ -8273,6 +8275,7 @@ def prepare_derived(root: Path, env: dict[str, str], key: str | None = None) -> 
                         _ATTEMPT_STAMPS[relative] = stamp_day
             except (check_frontmatter_current.CannotStamp, OSError, RuntimeError) as error:
                 errors.append(f"{relative}: {error}")
+        env[check_frontmatter_current.STAMPED_ENV] = json.dumps(sorted(p.as_posix() for p in _ATTEMPT_STAMPS))
         if not errors:
             index = root / "plans" / "INDEX.md"
             if not index.resolve().is_relative_to(root.resolve()):

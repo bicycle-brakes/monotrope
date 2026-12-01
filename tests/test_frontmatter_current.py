@@ -16,7 +16,7 @@ import os
 import shlex
 import subprocess
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -562,14 +562,18 @@ def _oracle(root: Path, rel: str) -> tuple[date, str] | None:
     return date.fromisoformat(tag), kurz
 
 
-def _per_file_reference_dates(root: Path, files: list[str], today: date) -> dict[str, tuple[date, str]]:
+def _per_file_reference_dates(
+    root: Path, files: list[str], today: date, stated: dict[str, date] | None = None
+) -> dict[str, tuple[date, str]]:
     """The check's former per-file lookup, with the literal pathspec and `log.follow` off the spec asks for."""
     dirty = set(cfc._git_z(root, "diff", "--name-only", "--no-renames", "--relative", "-z", "HEAD"))
     dirty |= set(cfc._git_z(root, "ls-files", "-z", "--others", "--exclude-standard"))
     out: dict[str, tuple[date, str]] = {}
     for f in files:
         if f in dirty:
-            out[f] = (today, "uncommitted")
+            out[f] = (
+                (stated[f], "uncommitted, the runner's stamp day") if stated and f in stated else (today, "uncommitted")
+            )
             continue
         found = _oracle(root, f)
         if found is None:
@@ -880,6 +884,50 @@ def test_batch_preserves_check_and_stamp_output(
 def test_a_stated_stamp_day_bridges_one_midnight_only(stated: str | None, expected: date) -> None:
     """Planted fault: the runner's stamp day excuses a stamp older than the day before."""
     assert cfc.stated_today(date(2026, 9, 20), stated) == expected
+
+
+@pytest.mark.parametrize(
+    ("day", "stamped", "expected"),
+    [
+        ("2026-09-19", '["docs/a.md"]', {"docs/a.md": date(2026, 9, 19)}),
+        ("2026-09-19", None, {}),
+        ("2026-09-19", "not json", {}),
+        ("2026-09-19", '{"docs/a.md": 1}', {}),
+        ("2026-09-19", '["docs/a.md", 3]', {}),
+        ("2026-09-18", '["docs/a.md"]', {}),
+        (None, '["docs/a.md"]', {}),
+    ],
+)
+def test_the_stated_day_reaches_only_named_documents(
+    day: str | None, stamped: str | None, expected: dict[str, date]
+) -> None:
+    """Phase-6 P6-1: without the runner's list of stamped documents, a stated day states nothing."""
+    assert cfc.stated_stamps(date(2026, 9, 20), day, stamped) == expected
+
+
+def test_a_stated_stamp_day_does_not_excuse_a_document_the_runner_did_not_stamp(tmp_path: Path) -> None:
+    """Phase-6 P6-1, through the gate's own entry point: with the runner's day set to yesterday, the
+    document the runner stamped passes, and a stale uncommitted document it did not stamp is still
+    reported - also when the day alone is set."""
+    repo = _repo(tmp_path)
+    _write(repo, "docs/a.md", _doc("2026-09-01"))
+    _write(repo, "docs/b.md", _doc("2026-09-01"))
+    _commit(repo, "2026-09-01T12:00:00+00:00")
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    _write(repo, "docs/a.md", _doc(yesterday, "changed by the runner"))
+    _write(repo, "docs/b.md", _doc(yesterday, "changed by hand"))
+    script = Path(__file__).resolve().parent.parent / "scripts" / "check_frontmatter_current.py"
+    for stamped in ('["docs/a.md"]', None):
+        env = {**os.environ, cfc.STAMP_DAY_ENV: yesterday}
+        env.pop(cfc.STAMPED_ENV, None)
+        if stamped is not None:
+            env[cfc.STAMPED_ENV] = stamped
+        done = subprocess.run(
+            [sys.executable, str(script), "--root", str(repo)], capture_output=True, text=True, env=env, check=False
+        )
+        assert done.returncode == 1, done.stdout + done.stderr
+        assert "docs/b.md: " in done.stdout, done.stdout
+        assert ("docs/a.md: " in done.stdout) == (stamped is None), done.stdout
 
 
 def test_scoped_findings_judge_only_the_named_documents_on_their_own_day(tmp_path: Path) -> None:

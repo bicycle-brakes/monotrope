@@ -36652,6 +36652,18 @@ def test_rejected_time_rewrite_drops_scope_and_refuses_missing_match(world: Worl
         )
 
 
+def test_preparation_names_exactly_the_documents_it_stamped(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Phase-6 P6-1: the checks after preparation receive the stamp day together with the documents
+    it stamped, and an inherited list from the caller's environment never survives."""
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    world.plan.write_text(world.plan.read_text(encoding="utf-8") + "\nThe body line the attempt wrote.\n")
+    env = stage2.foreign_env({})
+    env[check_frontmatter_current.STAMPED_ENV] = '["docs/inherited.md"]'
+    assert stage2.prepare_derived(world.root, env) == []
+    assert json.loads(env[check_frontmatter_current.STAMPED_ENV]) == ["plans/changes/demo/plan.md"]
+    assert env[check_frontmatter_current.STAMP_DAY_ENV] == updated_of(world.plan).isoformat()
+
+
 @pytest.mark.parametrize(
     ("zone", "local_day", "offset_hours"),
     [("Pacific/Kiritimati", dt.date(2026, 11, 21), 14), ("Etc/GMT+12", dt.date(2026, 11, 19), -12)],
