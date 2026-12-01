@@ -57,3 +57,28 @@ In the context of repeated review rounds finding sibling cases of the same bug m
 - [DETAIL] **S-10 (which `Where` tokens require coverage):** Only tracked repository file paths returned by `where_locations` outside `tests/` and outside `plans/changes/<change>/` require proof coverage. Untracked paths, trailing-slash directories, `tests/` paths, and change-folder docs remain scope grants only.
 - [DETAIL] **S-11 (hand-repaired rows):** Automated runner coverage checks apply to runner-repaired rows only (same boundary as red-first today); orchestrator hand-repaired rows (`repair_hand_rows`) keep existing targeted/full verify + phase-6 re-check.
 - [DETAIL] **S-12 (multiple anchors format):** `Fixed` accepts one or more comma-separated `tests/<file>.py::test_<function>` anchors; `Status` writes `fixed — <anchor1>, <anchor2>`, `Broke a test` writes `yes — <anchor1>, <anchor2>` or `yes — guard test — <anchor1>, <anchor2>` (or `no`). For guard rows, every listed anchor must pass the guard proof; phase-6 `Guard evidence:` accepts one line per anchor (or the existing single line for one anchor).
+
+## Q-2 · Multi-place repair proof without runtime line tracing (replaces S-1..S-3 runtime tracing)
+
+asked: 2026-12-01
+answer: "Option A — maintainer answered on 2026-12-01 (AskUserQuestion): for a multi-place Where cell, require one red-first or guard test anchor per listed place (or a parametrised test with >= N cases where N is the number of distinct listed places), proven by red-first or guard proof without fragile runtime line tracing; keep the fixed trailing 'Mechanism: <slug>' suffix at the end of the Finding cell."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 2 (S-14..S-16) showed that runtime line/file tracing breaks on module-level imports, subprocess CLI tests, and structural choke-point repairs that delete or shift lines at sibling places.
+  Intention: make multi-place mechanism repair proofs enforceable, deterministic, and compatible with choke-point deletions and subprocess tests.
+  Today: FIXED_TEST matches one test anchor and red-first runs it on baseline without checking multi-place coverage.
+  Repository change: plans/changes/review-mechanism/spec.md (criteria 3..6 rewritten directly into the criteria), scripts/stage2.py (multi-anchor FIXED_TEST, parametrised case count check, mechanism parser + returning-mechanism notice), prompts/04b-review-loop.md, prompts/06-review.md, and tests/test_stage2.py.
+  Architecture change: none (bounded change inside existing review-loop and phase-6 contracts; no ADR edit).
+
+In the context of multi-place mechanism findings where runtime tracing fails on imports, subprocesses, and choke-point deletions, facing a choice between subprocess-aware coverage instrumentation or multi-anchor/parametrised red-first proofs, we decided on Option A (one red-first or guard anchor per listed place, or a parametrised test with at least N cases, without runtime tracing), to achieve a sustainable and deterministic proof rule, accepting that coverage is proven by red-first/guard failure count rather than line execution tracing — 2026-12-01
+
+## Orchestrator [DETAIL] decisions on spec review round 2 (2026-12-01, run 2026-12-01-a)
+
+- [DETAIL] **S-13 (write every rule into spec.md criteria):** All rules from Q-2 and S-4..S-12 and S-17..S-22 MUST be written directly into the acceptance criteria and Refuted-by lines of `spec.md` (not only referenced in `decisions.md`). Specifically: Criterion 5 explicitly exempts `taken — not a test` rows (S-4) and orchestrator hand-repaired rows (S-11).
+- [DETAIL] **S-17 (what counts as a listed place N):** Each distinct `(path, line_spec)` entry returned by `where_locations` outside `tests/` and outside `plans/changes/<change>/` counts as one listed place. Thus `scripts/stage2.py:1200, scripts/stage2.py:8800` has N=2 places; `scripts/stage2.py` + `tests/test_stage2.py` has N=1 after filtering. Criterion 5's multi-place anchor/case count check applies whenever N >= 2.
+- [DETAIL] **S-18 (normalize before validate):** Reading B — extract the raw value after the final `Mechanism:` (stopping at `; Choke point:` or end-of-cell or trailing bracketed criterion), normalize it with `normalize_mechanism(raw)` (strip whitespace/backticks/trailing `.;,`, lowercase, collapse whitespace/underscores/hyphens to `-`), and validate the normalized slug against `^[a-z0-9]+(?:-[a-z0-9]+)*$` (2–64 chars).
+- [DETAIL] **S-19 (returning-mechanism criterion):** Add an explicit acceptance criterion requiring `review_loop` and phase-6 `review` to compare each new finding's normalized mechanism against prior rounds of the same change (loop record, released blocks, prior phase-6 blocks in `findings.md`) and print `returning mechanism: <slug> (first seen in <ID>)`.
+- [DETAIL] **S-20 (`[AMBIGUITY]` rows exempt):** Reading B — rows whose Severity is `[AMBIGUITY]` are exempt from requiring a `Mechanism:` suffix (so spec-ambiguity rows do not trigger false returning-mechanism matches or reject phase-6 verdicts).
+- [DETAIL] **S-21 (bracketed criterion position in phase 6):** Allow an optional trailing parenthetical `(criterion ...)` after the `Mechanism:` / `Choke point:` suffix in the Finding cell (and document in `prompts/06-review.md` that `(criterion N)` goes before `Mechanism:` or after it — both parse cleanly).
+- [DETAIL] **S-22 (phase-2a prompt untouched):** Keep `SPEC_REVIEW_ANSWER_FORMAT` completely free of any `Mechanism:` or `Choke point:` instruction (derive `ANSWER_FORMAT` for 4b/6 without injecting mechanism instructions into 2a), and add a test asserting `SPEC_REVIEW_ANSWER_FORMAT` does not mention `Mechanism:`.
