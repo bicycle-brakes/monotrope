@@ -21,15 +21,15 @@ tags: [plan, stage-2]
 For you:     Newly written runner findings use neutral local paths and keep answer evidence retrievable.
 Done when:   The path, evidence and existing protection tests pass, as does make verify.
 Appetite:    3 hours for implementation and repair rounds; stop when spent.
-Not now:     Historical findings, terminal-only messages and verbatim reviewer text.
+Not now:     Historical findings, retry prompts, terminal messages, saved evidence bodies and verbatim reviewer text.
 Pre-mortem:  suppose it failed: most likely because a nested path is replaced with the wrong root.
 Starts unless you say stop.
 ```
 
 ## Files
 
-- `scripts/stage2.py` — format answer and loop locators as specified; neutralize resolved roots longest first with separator boundaries at the diagnostics protection choke point, preserving original-text secret checks and boundary mapping; keep evidence storage and safeguards intact.
-- `tests/test_stage2.py` — resolve the neutral answer locator through the worktree git directory in existing readback tests; add findings-level path tests, nested and boundary cases, loop locator coverage and protection regressions.
+- `scripts/stage2.py` — format answer and loop locators as specified; use one path-neutralization helper only at the findings-writing boundary (`attempt_block`, findings-bound locator formatting and `hand_step_listing`); register configured and realpath root spellings, deduplicate, apply longest prefix with separator boundaries and equal-root precedence from the spec, and omit unavailable roots; keep `protect_diagnostics`, its return values and all other destinations unchanged.
+- `tests/test_stage2.py` — resolve the neutral answer locator through the worktree git directory in existing readback tests; add findings-level tests for both root spellings, nesting, boundaries, equal roots and unavailable roots; test unchanged retry prompts, terminal messages and evidence bodies, loop locators and protection safeguards.
 - `plans/changes/findings-no-abs-paths/plan.md` — replace pending ledger entries when tests exist and record phase-4 time.
 
 ## Verification command
@@ -42,15 +42,21 @@ make verify
 
 - 1: not yet written tests/test_stage2.py::test_repair_findings_use_neutral_answer_locator — an absolute locator or wrong evidence file appears.
 - 2: not yet written tests/test_stage2.py::test_repair_findings_use_neutral_loop_locator — the locator contains the absolute state root or wrong key.
-- 3: not yet written tests/test_stage2.py::test_findings_neutralize_diagnostic_path_roots — a planted root survives, nested roots use the wrong marker, or an unrelated prefix changes.
-- 4: not yet written tests/test_stage2.py::test_path_neutralization_preserves_diagnostics_protection — a secret survives or a blocking rule is bypassed.
-- 5: tests/test_stage2.py::test_repair_retains_each_attempt_answer — evidence is missing or differs from the saved answer.
-- 5: not yet written tests/test_stage2.py::test_neutral_locator_preserves_evidence_safeguards — evidence is unprotected, overwritten or accepted through an alias.
+- 3: not yet written tests/test_stage2.py::test_findings_neutralize_configured_and_realpath_roots — a configured or symlink-resolved root survives.
+- 4: not yet written tests/test_stage2.py::test_findings_neutralize_longest_path_at_boundaries — a nested root gets the wrong marker or an unrelated prefix changes.
+- 5: not yet written tests/test_stage2.py::test_findings_neutralize_equal_roots_by_precedence — a lower-precedence marker wins.
+- 6: not yet written tests/test_stage2.py::test_findings_neutralize_available_roots_when_one_is_missing — failure to determine one root stops writing or leaves another unchanged.
+- 7: not yet written tests/test_stage2.py::test_path_neutralization_preserves_diagnostics_protection — a secret survives or a blocking rule is bypassed.
+- 8: not yet written tests/test_stage2.py::test_saved_answer_preserves_local_paths — a path in the secret-redacted answer is rewritten.
+- 9: tests/test_stage2.py::test_repair_retains_each_attempt_answer — evidence is missing or differs from the saved answer.
+- 9: not yet written tests/test_stage2.py::test_neutral_locator_preserves_evidence_safeguards — evidence is unprotected, overwritten or accepted through an alias.
+- 10: not yet written tests/test_stage2.py::test_retry_and_terminal_paths_remain_unchanged — a path or evidence locator is neutralized outside findings.
 
 ## Not touched
 
-Historical files, terminal-only messages, verbatim reviewer rows and unrelated temporary paths remain outside scope. No held path needs an orchestrator bootstrap edit.
+Historical files, retry prompts, terminal messages, saved evidence bodies, verbatim reviewer rows and unrelated temporary paths remain outside scope. No held path needs an orchestrator bootstrap edit.
 
 ## Time used
 
 2026-12-01 21:14:12–21:15:57 UTC, 105 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-01 21:50:15–21:51:53 UTC, 97 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner

@@ -33,16 +33,26 @@ Runner-authored findings use neutral local path forms while retaining retrievabl
    *Refuted by:* a locator containing the absolute git directory or resolving to a missing or different answer.
 2. When a repair writes a hand-step loop-record locator into findings, it uses `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/<record-key>/loop.md`.
    *Refuted by:* an absolute state directory or an incorrect record key in the locator.
-3. When runner diagnostics contain the resolved git directory, worktree root, XDG state root, or home directory as a path, findings replace those roots with `<git-dir>`, `<repo>`, `${XDG_STATE_HOME:-~/.local/state}`, or `~` respectively, preferring the longest matching root and respecting path boundaries.
-   *Refuted by:* a planted root surviving as a path, a nested root receiving the wrong marker, or a longer unrelated path being altered.
-4. When diagnostics are protected, existing secret redaction and refusal behavior remains effective.
+3. When runner-authored findings contain a configured or realpath-resolved spelling of the git directory, worktree root, XDG state root, or home directory as a path, findings replace it with `<git-dir>`, `<repo>`, `${XDG_STATE_HOME:-~/.local/state}`, or `~` respectively.
+   *Refuted by:* either spelling of an available planted root remaining in findings.
+4. When available roots overlap, findings use the longest matching path prefix with a path-separator boundary.
+   *Refuted by:* a nested root receiving the shorter root's marker or an unrelated longer path being altered.
+5. When available roots have the same path, findings choose the marker in this order: `<git-dir>`, `<repo>`, `${XDG_STATE_HOME:-~/.local/state}`, `~`.
+   *Refuted by:* a lower-precedence marker for two equal roots.
+6. If a root cannot be determined, findings still neutralize the remaining available roots without refusing the operation.
+   *Refuted by:* a failed git-directory lookup stopping the operation or an available home root remaining unmodified.
+7. When diagnostics are protected, existing secret redaction and refusal behavior remains effective.
    *Refuted by:* a protected secret appearing in output or a previously blocking match being allowed.
-5. When answer evidence is saved, its contents remain retrievable and its existing protection, exclusive creation and alias safeguards remain effective.
+8. When answer evidence is saved, its secret-redacted body retains local paths from the model's answer.
+   *Refuted by:* a planted local path in the saved body being replaced with a neutral marker.
+9. When answer evidence is saved, its existing protection, exclusive creation and alias safeguards remain effective.
    *Refuted by:* a missing or unprotected answer, overwritten evidence, or an accepted aliased destination.
+10. When diagnostics and evidence locators also reach retry prompts or terminal messages, those destinations retain their existing path behavior.
+    *Refuted by:* a planted absolute path or the absolute evidence locator being neutralized in a retry prompt or terminal message.
 
 ## Non-goals
 
-Rewriting historical findings requires a separate maintainer decision. Terminal-only messages, reviewer text carried verbatim by `release-loop`, paths sent to models as a separate concern, and neutralizing unrelated temporary paths are outside this change.
+Rewriting historical findings requires a separate maintainer decision. Retry prompts, terminal messages, saved evidence bodies, reviewer text carried verbatim by `release-loop`, and neutralizing unrelated temporary paths are outside this change; their existing path behavior remains unchanged.
 
 ## Protected areas
 
@@ -58,4 +68,4 @@ None beyond the non-goals.
 
 ## Open decisions
 
-[DETAIL] Use the path forms and the diagnostics protection point recorded in `decisions.md`: they preserve the existing evidence location and apply one consistent rule to runner diagnostics. These reversible choices need no maintainer decision.
+[DETAIL] Apply a single neutralization rule at the findings-writing boundary, as recorded in `decisions.md`; this preserves the existing behavior of other destinations. Root spelling, precedence and unavailable-root behavior are recorded there because they are reversible implementation choices. No maintainer decision is open.
