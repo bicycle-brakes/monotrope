@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-27
 last_reviewed: 2026-11-27
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.2
@@ -70,6 +70,7 @@ Leave `.agents/hooks/session-start.sh` and its ancestry policy unchanged: it bel
 
 ## Definition of Done
 
+- After merge, add `https://github.com/bicycle-brakes/monotrope.git` as a line in the tracker trust list described above.
 - `make verify` green; the tracker trust behavior and the handover content trust format are documented in `tools/claude-code/README.md`.
 - Protected areas remain untouched and non-goals unbuilt, as shown by the pull request's file list.
 - The pull request closes bead `coding-harness-5ane.2` and its last commit carries `Closes-Bead: coding-harness-5ane.2`.

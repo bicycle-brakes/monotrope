@@ -161,6 +161,7 @@ if [ -n "$beads_root" ]; then
   [ -n "$script_path" ] && script_dir=$(CDPATH= cd -- "$(dirname -- "$script_path")" && pwd)
   tt_helper="$script_dir/hooks/tracker-trust.sh"
   [ -n "$script_dir" ] && tt_out=$(bash "$tt_helper" "$beads_root" 2>/dev/null) && eval "$tt_out"
+  if [ "$tt_state" = trusted ] && [ ! -x "$tt_bd" ]; then tt_state=unavailable; fi
   if [ "$tt_state" = untrusted ]; then
     printf '%s\n' "${dim}◆ bd: nicht vertraut${reset}"
   elif [ "$tt_state" = unavailable ]; then

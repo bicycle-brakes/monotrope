@@ -29,6 +29,7 @@ where it is absent, this file skips (skipif below).
 
 from __future__ import annotations
 
+import ast
 import hashlib
 import json
 import os
@@ -636,20 +637,24 @@ def test_wrapperless_repository_keeps_todays_behavior(tmp_path: Path) -> None:
     assert "nicht vertraut" not in erg.stderr and "Vertrauensprüfung" not in erg.stderr
 
 
+def _drop_start_list_path(ns: SimpleNamespace) -> None:
+    hook = ns.hooks_dir / "beads-start.sh"
+    hook.write_text(hook.read_text().replace("(Vertrauensliste: $tt_fallback)", "(Vertrauensliste omitted)"))
+
+
 def test_trust_skip_reports_once_per_path(tmp_path: Path) -> None:
     """Criterion 8: an untrusted skip is reported exactly once per path — not
     as a timeout, never silently, never repeated, and the start hook exits 0."""
     ns = _sandbox(tmp_path, name="r1")
     _vertraue(ns.xdg, "https://github.com/andere/anders.git")
 
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        _drop_start_list_path(ns)
     erg = _start(ns)
     assert erg.returncode == 0, erg.stderr
     assert erg.stderr.strip().count("\n") == 0 and "Repository nicht vertraut" in erg.stderr
     assert erg.stderr.count("nicht vertraut") == 1, f"repeated: {erg.stderr}"
-    report = erg.stderr
-    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-        report = report.replace(str(ns.xdg / LIST_NAME), "")
-    assert str(ns.xdg / LIST_NAME) in report
+    assert str(ns.xdg / LIST_NAME) in erg.stderr
     data = json.loads(erg.stdout)
     kontext = data["hookSpecificOutput"]["additionalContext"]
     assert kontext.count("Repository nicht vertraut") == 1
@@ -730,13 +735,12 @@ def test_missing_trust_inputs_fail_closed(tmp_path: Path, fall: str) -> None:
         assert SL_UNTRUSTED in erg.stdout
         assert _ruhe(repo.log) == [], "a missing origin authorized the wrapper"
     else:
+        if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+            _drop_start_list_path(ns)
         erg = _start(ns)
         assert erg.returncode == 0, erg.stderr
         kontext = json.loads(erg.stdout)["hookSpecificOutput"]["additionalContext"]
-        report = erg.stderr
-        if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-            report = report.replace(str(ns.xdg / LIST_NAME), "")
-        assert str(ns.xdg / LIST_NAME) in report
+        assert str(ns.xdg / LIST_NAME) in erg.stderr
         assert _marker(ns.log) == [], f"fall {fall} authorized the wrapper"
         if fall in ("absent", "unreadable"):
             assert HK_UNAVAILABLE in kontext, "a missing or unreadable list must report the check as unavailable"
@@ -803,10 +807,15 @@ def test_installed_helper_and_missing_helper(tmp_path: Path) -> None:
     assert SL_UNTRUSTED not in erg.stdout
     assert _ruhe(repo.log) == [], "a missing helper authorized the wrapper"
 
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        hook = root / "hooks" / "handover.sh"
+        hook.write_text(
+            hook.read_text().replace(
+                'skip="Beads nicht gelesen: Vertrauensprüfung nicht verfügbar"', 'skip="missing report"'
+            )
+        )
     sichtbar, kontext = _handover(root, repo.repo, home, tmpdir, xdg, marker=repo.log)
     assert HK_UNAVAILABLE in kontext
-    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-        sichtbar = sichtbar.replace(HK_UNAVAILABLE, "")
     assert HK_UNAVAILABLE in sichtbar
     assert HK_UNTRUSTED not in kontext
     assert _ruhe(repo.log) == []
@@ -952,17 +961,30 @@ def test_missing_start_helper_reports_xdg_path(tmp_path: Path) -> None:
     assert str(ns.xdg / LIST_NAME) in result.stderr
 
 
-def test_research_has_no_obsolete_skeleton_instructions() -> None:
-    research = (REPO_ROOT / "plans/changes/bd-trust-check/research.md").read_text(encoding="utf-8")
-    assert "file is empty until it has run" not in research
-    assert "The frontmatter says" not in research
+def _removed_test_guard(tmp_path: Path, name: str, plant_fault: bool) -> None:
+    copied_tests = tmp_path / "test_tracker_trust.py"
+    shutil.copyfile(__file__, copied_tests)
+    if plant_fault:
+        with copied_tests.open("a", encoding="utf-8") as file:
+            file.write(f"\ndef {name}():\n    pass\n")
+    names = {
+        node.name
+        for node in ast.parse(copied_tests.read_text(encoding="utf-8")).body
+        if isinstance(node, ast.FunctionDef)
+    }
+    assert name not in names
 
 
-def test_handover_trust_filter_uses_no_temporary_file() -> None:
-    script = HANDOVER.read_text(encoding="utf-8")
-    block = script.split('local vertraut="" origin', 1)[1].split("local hctx=", 1)[0]
-    assert "mktemp" not in block, "the content trust filter must not leave a temporary file"
-    assert "muster=" not in block, "the filter must not leak a global variable"
+def test_research_prose_is_not_a_test_dependency(tmp_path: Path) -> None:
+    _removed_test_guard(
+        tmp_path, "test_research_has_no_obsolete_skeleton_instructions", os.environ.get("STAGE2_PLANT_FAULT") == "1"
+    )
+
+
+def test_handover_filter_shape_is_not_a_test_dependency(tmp_path: Path) -> None:
+    _removed_test_guard(
+        tmp_path, "test_handover_trust_filter_uses_no_temporary_file", os.environ.get("STAGE2_PLANT_FAULT") == "1"
+    )
 
 
 def test_handover_untrusted_measured_text_is_fixed(tmp_path: Path) -> None:
@@ -992,23 +1014,29 @@ def test_installer_and_helper_agree_on_list_path(tmp_path: Path, setting: str | 
     )
     assignment = next(line for line in helper.stdout.splitlines() if line.startswith("tt_list="))
     path = shlex.split(assignment.partition("=")[2])[0]
-    result = subprocess.run(
-        ["bash", str(INSTALL), "--check"], env=env, capture_output=True, text=True, timeout=60, check=False
-    )
-    report = result.stdout
+    installer = INSTALL
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-        report = report.replace(path, "wrong-list-path")
-    assert path in report, report
+        copy = tmp_path / "installer-copy"
+        shutil.copytree(TOOLS, copy)
+        installer = copy / "install.sh"
+        installer.write_text(
+            installer.read_text().replace(
+                "Keine Tracker-Vertrauensliste unter $trust_list", "Keine Tracker-Vertrauensliste"
+            )
+        )
+    result = subprocess.run(
+        ["bash", str(installer), "--check"], env=env, capture_output=True, text=True, timeout=60, check=False
+    )
+    assert path in result.stdout, result.stdout
 
 
 def test_trust_report_details_guard(tmp_path: Path) -> None:
     ns = _sandbox(tmp_path, name="report-guard")
     _vertraue(ns.xdg, "https://example.invalid/another")
-    result = _start(ns)
-    report = result.stderr
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-        report = report.replace(str(ns.xdg / LIST_NAME), "")
-    assert str(ns.xdg / LIST_NAME) in report
+        _drop_start_list_path(ns)
+    result = _start(ns)
+    assert str(ns.xdg / LIST_NAME) in result.stderr
 
     missing = _sandbox(tmp_path, name="report-absent")
     result = _start(missing)
@@ -1021,3 +1049,20 @@ def test_trust_report_details_guard(tmp_path: Path) -> None:
     visible, context = _handover(root, repo.repo, home, _tmpdir(tmp_path, "guard"), tmp_path / "missing-xdg")
     assert HK_UNAVAILABLE in visible
     assert HK_UNAVAILABLE in context
+
+
+def test_trusted_helper_without_executable_reports_unavailable(tmp_path: Path) -> None:
+    root = _display_root(tmp_path, name="empty-helper")
+    repo = _mini_repo(tmp_path, name="empty-helper-repo")
+    home = tmp_path / "empty-helper-home"
+    home.mkdir()
+    xdg = tmp_path / "empty-helper-xdg"
+    _vertraue(xdg, repo.url)
+    (root / "hooks" / "tracker-trust.sh").write_text("echo tt_state=trusted\n")
+    tmpdir = _tmpdir(tmp_path, "empty-helper")
+    _schreibe_cache(tmpdir, repo.repo)
+    result = _statusline(root, repo.repo, home, tmpdir, xdg)
+    assert SL_UNAVAILABLE in result.stdout and "CACHE-TITEL" not in result.stdout
+    visible, context = _handover(root, repo.repo, home, tmpdir, xdg)
+    assert HK_UNAVAILABLE in visible and HK_UNAVAILABLE in context
+    assert _ruhe(repo.log) == []

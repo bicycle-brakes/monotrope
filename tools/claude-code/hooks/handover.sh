@@ -156,6 +156,7 @@ beads_json() {
   script_dir=
   [ -n "$script_path" ] && script_dir=$(CDPATH= cd -- "$(dirname -- "$script_path")" && pwd)
   [ -n "$script_dir" ] && tt_out=$(bash "$script_dir/tracker-trust.sh" "$root" 2>/dev/null) && eval "$tt_out"
+  if [ "$tt_state" = trusted ] && [ ! -x "$tt_bd" ]; then tt_state=unavailable; fi
   case $tt_state in
     untrusted) beads_state=untrusted; return ;;
     unavailable) beads_state=unavailable; return ;;

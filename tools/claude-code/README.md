@@ -111,9 +111,9 @@ or select any executable:
   the behaviour before this change — the `bd` on `PATH` decides, and the
   status line hides the beads line without one.
 
-Each installed script loads the helper from its installed location
-(`~/.claude/hooks/`), the repository start hook from beside itself; a
-displayed repository's own helper is never loaded. A missing origin URL
+Installed scripts load the helper from `~/.claude/hooks/`. This repository's
+start hook loads the tracked helper beside itself, not a helper from a
+repository displayed by an installed script. A missing origin URL
 leaves the repository untrusted.
 
 ## Install, check, update
@@ -179,3 +179,10 @@ own change once the maintainer chooses a push service.
 | `~/.claude/recaps/<session>.*` | recap, current request, entry line, which note a session continues | 7 days |
 | `~/.claude/session-notes/<session>.*` | the automatic note and its metadata | 90 days |
 | `$TMPDIR/claude-statusline/` | beads cache, fetch lock | until the machine clears it |
+
+After merging this change, add this repository’s origin as a line in the tracker
+trust list before relying on its tracker hooks:
+
+```text
+https://github.com/bicycle-brakes/monotrope.git
+```
