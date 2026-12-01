@@ -35824,7 +35824,9 @@ def test_checkpoint_check_is_scoped_to_attempt_stamps(world: World, monkeypatch:
 MIDNIGHT_ADR = "docs/adr/0008-midnight-record.md"
 
 
-def midnight_draft(world: World, monkeypatch: pytest.MonkeyPatch, *, earlier_adr: bool) -> dict[str, dt.date]:
+def midnight_draft(
+    world: World, monkeypatch: pytest.MonkeyPatch, *, earlier_adr: bool, plant_registration: bool = True
+) -> dict[str, dt.date]:
     """The draft verb with its stamps written before midnight and its checkpoint after it.
 
     `docs/adr/` is human-decided and held. `earlier_adr` commits the ADR an earlier draft of the
@@ -35887,7 +35889,7 @@ def midnight_draft(world: World, monkeypatch: pytest.MonkeyPatch, *, earlier_adr
 
     def prepare(*args: Any, **kwargs: Any) -> Any:
         result = real_prepare(*args, **kwargs)
-        if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        if plant_registration and os.environ.get("STAGE2_PLANT_FAULT") == "1":
             # The planted fault: the protected document's writing day is never registered.
             stage2._ATTEMPT_STAMPS.pop(Path(MIDNIGHT_ADR), None)
         return result
@@ -35936,7 +35938,8 @@ def test_pre_existing_protected_document_keeps_its_stamp_guard(world: World, mon
     before the attempt is treated as the attempt's own and restamped."""
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         monkeypatch.setattr(stage2, "_held_at", lambda *_args: False)
-    midnight_draft(world, monkeypatch, earlier_adr=True)
+    # Only this test's own fault is planted; the registration fault of midnight_draft would hide it (L3-1).
+    midnight_draft(world, monkeypatch, earlier_adr=True, plant_registration=False)
     assert "updated: 2026-11-20" in git(world.root, "show", f"HEAD:{MIDNIGHT_ADR}")
 
 
