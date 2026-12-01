@@ -2,7 +2,7 @@
 title: "Session handover — 2026-11-30 night: Claude Code (claude-mp) took over from claude-bddh, three lanes implemented, main red on expired skip deadlines"
 category: handover
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-01
 direction: framework->framework
 provenance: ai-drafted-reviewed
 produced_by:

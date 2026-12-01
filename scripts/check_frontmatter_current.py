@@ -114,11 +114,11 @@ def preflight(root: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def load_map(root: Path) -> tuple[list[dict[str, Any]], list[str]]:
+def load_map(root: Path, *, text: str | None = None) -> tuple[list[dict[str, Any]], list[str]]:
     """`paths:` and `excluded:` of the provenance map, or CannotMeasure."""
     karte = root / "provenance.yaml"
     try:
-        doc = yaml.safe_load(karte.read_text(encoding="utf-8"))
+        doc = yaml.safe_load(karte.read_text(encoding="utf-8") if text is None else text)
     except (OSError, yaml.YAMLError) as exc:
         raise CannotMeasure(f"cannot read {karte}: {exc}") from exc
     if not isinstance(doc, dict) or not isinstance(doc.get("paths"), list):
