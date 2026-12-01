@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-27
 created: 2026-11-27
 last_reviewed: 2026-11-27
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.2
@@ -100,3 +100,18 @@ context: |
   Architecture change: none.
 
 In the context of locating the trust list, facing a relative XDG_CONFIG_HOME that would resolve inside the repository, we decided to ignore a relative value and read $HOME/.config as the XDG rule says, to achieve a trust list no repository controls, accepting that a relative setting is silently not honoured — 2026-11-30
+
+## Q-6 · Phase-6 F-1/F-2 (a wrapper-less bd from inside the repository)
+
+asked: 2026-12-01
+answer: "Option (a): keep today's behaviour for a wrapper-less repository and name it as a Boundary in the spec; the orchestrator's hand fix 5a490ca4 is reverted. The maintainer chose the orchestrator's recommendation on 2026-12-01 in the Claude Code session (\"(a), meine Empfehlung: So lassen wie bisher und in der Spec als bekannte Grenze benennen.\")."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: phase-6 rows F-1 and F-2 of 2026-12-01: a wrapper-less repository whose PATH reaches into it can run repository code through the bd on PATH.
+  Intention: the change guards the pinned tools/bd wrapper; acceptance criterion 3 keeps wrapper-less repositories unchanged.
+  Today: the hand fix 5a490ca4 broke criterion 3 and a symlink still passed it.
+  Repository change: plans/changes/bd-trust-check/spec.md gains a Boundary section; 5a490ca4 is reverted.
+  Architecture change: none.
+
+In the context of a trust check for the pinned tracker wrapper, facing a wrapper-less repository whose PATH reaches into it, we decided to keep today's behaviour and name it as a Boundary, to achieve a change that holds acceptance criterion 3, accepting that a PATH entry into a wrapper-less repository still runs its bd — 2026-12-01

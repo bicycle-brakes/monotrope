@@ -64,6 +64,10 @@ The status line and start and handover hooks run a repository's tracker wrapper 
 - Changing the Antigravity hook's separate ancestry check, general workspace trust, or the tracker itself.
 - Guaranteeing safety if a user runs a malicious repository's own hook or other arbitrary repository code; this change guards tracker selection by these paths.
 
+## Boundary
+
+- A wrapper-less repository (`.beads/` without an executable `tools/bd`) keeps today's behaviour: the `bd` on `PATH` runs. If the maintainer's `PATH` reaches into the displayed repository (a `.` entry, a repository directory, or a `bd` symlink that points into it), that `bd` is repository code and runs as it did before this change. This change guards the pinned `tools/bd` wrapper only; it is an accepted limit (maintainer, 2026-12-01, decisions.md Q-6; phase-6 rows F-1 and F-2 of that day), and phase 6 rejects a row that describes only this case.
+
 ## Protected areas
 
 Leave `.agents/hooks/session-start.sh` and its ancestry policy unchanged: it belongs to a separate hook.
