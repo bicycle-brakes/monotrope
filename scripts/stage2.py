@@ -43,7 +43,7 @@ A fresh loop run forces a live catalog refresh (`pi update --models`) before it
 lists the models (`pi --list-models`) in the same fresh scratch directories; a
 failed or timed-out refresh refuses instead of listing a stale cache.
 
-`explore`, `implement` and `repair` accept `--stage2-off [REASON]`: the declared
+`explore`, `implement` and `repair` accept `--stage2-off <REASON>`: the declared
 Stage-1 route uses Haiku 5.5 or Sonnet 5.5. A leak refusal never falls back.
 Implement lets the model edit but not run commands; before its post-run check the
 runner applies ruff's safe fixes and its formatter to the changed Python files
@@ -89,7 +89,7 @@ The leak check covered this launch only - later edits, later prompts and a
 model switched in the UI are not scanned, and the terminal permissions
 confine nothing at the operating-system level; another model starts again
 through this runner. `--model` and `--handover` belong to the session verb
-alone, and `--stage2-off` to explore, implement and repair.
+alone, and `--stage2-off <REASON>` to explore, implement and repair.
 
 **What every call carries** (before it starts, in this order):
 
@@ -7488,6 +7488,7 @@ def restore_baseline(
     keep: set[Path],
     ignored_before: dict[Path, tuple[int, int]] | None = None,
     planned: tuple[list[str], list[Path]] | None = None,
+    verb: str | None = None,
 ) -> str:
     """After a failed model call, put every path but `keep` back at the baseline; say what was undone.
 
@@ -7533,15 +7534,22 @@ def restore_baseline(
     undone = f"undone: {', '.join(touched)}" if touched else ""
     ignored = f"ignored paths removed: {', '.join(removed)}" if removed else ""
     inner = "; ".join(part for part in (undone, ignored) if part)
-    return f"the runner restored the worktree to {baseline[:12]} ({inner}); rerun the verb or add --stage2-off."
+    advice = "rerun the verb"
+    if verb in {"explore", "implement", "repair"}:
+        advice += " or add --stage2-off <REASON>"
+    return f"the runner restored the worktree to {baseline[:12]} ({inner}); {advice}."
 
 
 def restore_after_inventory_failure(
-    root: Path, baseline: str, keep: set[Path], ignored_before: dict[Path, tuple[int, int]] | None
+    root: Path,
+    baseline: str,
+    keep: set[Path],
+    ignored_before: dict[Path, tuple[int, int]] | None,
+    verb: str | None = None,
 ) -> str:
     """Restore or explicitly refuse when an unmeasurable inventory makes a retry unsafe."""
     try:
-        result = restore_baseline(root, baseline, keep, ignored_before)
+        result = restore_baseline(root, baseline, keep, ignored_before, verb=verb)
         touched, created = plan_baseline_restore(root, keep, ignored_before, baseline)
         if touched or created:
             raise RestorationRefused(f"restoration is incomplete after inventory failure: {result}")
@@ -9891,6 +9899,7 @@ def checkpoint(
     scope_ignored: dict[Path, tuple[int, int]] | None = None,
     scan_seen: set[str] | None = None,
     write_scan_record: Callable[[Path, str], None] | None = None,
+    verb: str | None = None,
 ) -> None:
     """Commit a passing work phase and prove the one clean descendant commit.
 
@@ -9930,7 +9939,7 @@ def checkpoint(
         # first, so nothing the runner could not classify stays in the tree (O192-5). Preserve the
         # classification failure if the rollback itself must refuse.
         try:
-            restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before)
+            restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before, verb=verb)
         except RestorationRefused as safety_error:
             preserve_attempt_failure(safety_error, error)
             raise
@@ -9943,7 +9952,7 @@ def checkpoint(
             f"`{path}`" for path in blocked
         )
         try:
-            restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before)
+            restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before, verb=verb)
         except RestorationRefused as safety_error:
             preserve_attempt_failure(safety_error, Refused(reason))
             raise
@@ -9968,7 +9977,9 @@ def checkpoint(
             # An unreadable inventory fails this attempt like an unreadable held-path map: the edits
             # go first, so nothing the runner could not classify stays in the tree (L2-9).
             try:
-                restored = restore_after_inventory_failure(root, baseline, set(keep or ()) - stamps, ignored_before)
+                restored = restore_after_inventory_failure(
+                    root, baseline, set(keep or ()) - stamps, ignored_before, verb=verb
+                )
             except RestorationRefused as safety_error:
                 preserve_attempt_failure(safety_error, error)
                 raise
@@ -9983,7 +9994,7 @@ def checkpoint(
             )
             saved = save_attempt(root, baseline, change, attempt_label or "attempt", stray=stray, reason=reason)
             try:
-                restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before)
+                restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before, verb=verb)
             except RestorationRefused as safety_error:
                 preserve_attempt_failure(safety_error, Refused(reason))
                 raise
@@ -12515,7 +12526,7 @@ def run_attempts(
                     restored = (
                         "HEAD moved or could not be read; history was not rewritten"
                         if moved
-                        else restore_baseline(root, baseline, allowed, ignored_before, planned=planned)
+                        else restore_baseline(root, baseline, allowed, ignored_before, planned=planned, verb=verb)
                     )
                     if protect_lifecycle:
                         persist_lifecycle_report([*lifecycle_report, *broken])
@@ -12610,7 +12621,7 @@ def run_attempts(
                     saved = f"saving the attempt failed ({save_error})"
                 if protect_lifecycle:
                     lifecycle_report, broken = restore_attempt_lifecycle()
-                restored = restore_baseline(root, baseline, allowed, ignored_before, planned=planned)
+                restored = restore_baseline(root, baseline, allowed, ignored_before, planned=planned, verb=verb)
                 if protect_lifecycle:
                     persist_lifecycle_report([*lifecycle_report, *broken])
                 leaked = f"; {credential_message(exposed)}" if exposed else ""
@@ -12831,7 +12842,7 @@ def run_attempts(
                 # Without the post-call inventory no retry can safely inherit the tree: a stray
                 # would become part of the next attempt's baseline. Restore and stop this run.
                 try:
-                    restored = restore_after_inventory_failure(root, baseline, allowed, ignored_before)
+                    restored = restore_after_inventory_failure(root, baseline, allowed, ignored_before, verb=verb)
                 except RestorationRefused as safety_error:
                     preserve_attempt_failure(safety_error, Refused(scope_problem))
                     raise
@@ -12849,7 +12860,7 @@ def run_attempts(
                         f"`{path}`" for path in journal
                     )
                     try:
-                        restored = restore_baseline(root, baseline, allowed, ignored_before)
+                        restored = restore_baseline(root, baseline, allowed, ignored_before, verb=verb)
                     except RestorationRefused as safety_error:
                         preserve_attempt_failure(safety_error, Refused(reason))
                         raise
@@ -13032,6 +13043,7 @@ def run_attempts(
                         attempt_label=f"{verb}-attempt-{attempt}",
                         scan_seen=scan_seen,
                         write_scan_record=write_scan_record,
+                        verb=verb,
                     )
                 except CheckpointRolledBack as error:
                     # `before_commit` may have written statuses (a repair's `fixed — <test>`) that the
@@ -14743,11 +14755,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument(
         "--stage2-off",
-        nargs="?",
-        const="stage 2 disabled by caller",
         default=None,
         metavar="REASON",
-        help="use the Stage-1 route for explore, implement or repair and record the optional reason",
+        help="use the Stage-1 route for explore, implement or repair and record the reason",
     )
     parser.add_argument(
         "--model",
@@ -14878,15 +14888,6 @@ def _run(args: argparse.Namespace) -> int:
             raise Refused(
                 f"`{args.verb}` is no verb of this runner; choose from {', '.join(known)}, "
                 "or run --spec-review-inventory without one."
-            )
-        if (
-            args.stage2_off is not None
-            and not args.change
-            and (Path(args.root) / "plans" / "changes" / args.stage2_off).is_dir()
-        ):
-            raise Refused(
-                f"the change name `{args.stage2_off}` was taken as the --stage2-off reason; "
-                "put the change before the flag or write --stage2-off=REASON."
             )
         if args.stage2_off is not None and args.verb not in {"explore", "implement", "repair"}:
             raise Refused("--stage2-off applies only to explore, implement and repair.")

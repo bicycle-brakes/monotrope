@@ -1061,7 +1061,7 @@ routing table. The class is therefore needed before the spec exists: explore
 takes the class from the explicit `--class` argument and the headers of
 `research.md` and `spec.md`, wherever stated. All available declarations must
 agree; missing, invalid or disagreeing declarations refuse before any model
-call. For explore, `--stage2-off [REASON]` keeps the Stage-1 route and
+call. For explore, `--stage2-off <REASON>` keeps the Stage-1 route and
 skips class derivation and class/neighbour header checks. Passing `--class`
 beside `--stage2-off` is refused with exit 2 before any call; the class has
 no effect on that route.
@@ -1111,12 +1111,12 @@ The runner's line and every span an interactive session logs itself
 (`python3 scripts/harness.py time-log <change> …`, route `orchestrator`)
 come from one shared writer, `scripts/time_records.py`, whose seconds are the
 explicitly measured duration; an interactive session never writes a runner
-attempt's line and never logs an interval the runner is measuring. An explicit `--stage2-off [REASON]` uses
+attempt's line and never logs an interval the runner is measuring. An explicit `--stage2-off <REASON>` uses
 §3's Haiku 5.5 or Sonnet 5.5 route and records why. A leak refusal always stops
 the call; it never selects the fallback.
 If the model process itself fails, the runner restores the worktree to the
 baseline commit (every path except the change's `findings.md`), says what it
-undid and exits 1; the next step is `implement <change> --stage2-off`.
+undid and exits 1; the next step is `implement <change> --stage2-off <REASON>`.
 An `implement` or `repair` attempt must also have done work: its model call
 changed at least one Git-visible thing beyond the runner's own records — the
 change's `findings.md` and the body of the plan's `## Time used` section, both
@@ -1318,7 +1318,7 @@ into a shell. Thirteen verbs exist:
   class is read wherever stated in `--class` and the headers of `research.md`
   and `spec.md`; missing, invalid or disagreeing declarations refuse before any
   model call; a swarm run needs `--availability-reported <id>` from
-  `prepare-explore`; `--stage2-off [REASON]` uses Haiku 5.5 and skips class derivation
+  `prepare-explore`; `--stage2-off <REASON>` uses Haiku 5.5 and skips class derivation
   and class/neighbour header checks; combining it with `--class` is refused
   with exit 2 before any call. The runner states
   the explorer's role and read-only tools in the prompt, and an answer that
@@ -1333,12 +1333,12 @@ into a shell. Thirteen verbs exist:
   no session kept; one retry after the configured pause, then the declared
   fallback through Pi; at most three rounds ("The spec review before the plan
   card").
-- `implement` — GLM 5.3 Flash, phase 4; `--stage2-off [REASON]` uses Sonnet
+- `implement` — GLM 5.3 Flash, phase 4; `--stage2-off <REASON>` uses Sonnet
   5.5 at effort `medium`. On every route it first refuses, before any model
   starts, a refused class or a `bounded`, `feature` or `architectural` change
   without a current spec review free of open `[AMBIGUITY]` rows.
 - `repair` — Codex, every taken finding of the loop record, the released
-  blocks and the phase-6 tables in one call; `--stage2-off [REASON]` uses
+  blocks and the phase-6 tables in one call; `--stage2-off <REASON>` uses
   Sonnet 5.5 at effort `medium` ("Repairing taken findings" below).
 - `prepare-loop` — actual tool-free reachability probes for an availability-enabled
   fresh run, a timestamped report and an external input-bound receipt; report
@@ -1605,7 +1605,7 @@ Codex attempt with the first one's diagnostics, then `glm-5.3` with both — a
 failed call is put back and moves along the same chain, a failed post-run
 check leaves its tree and its quoted block, and three failures exit 1. The
 GLM key is read only when the GLM attempt is due, and a draft takes no
-`--stage2-off`: where Stage 2 is off, Opus 5.5 drafts as §3 says, by hand.
+`--stage2-off <REASON>`: where Stage 2 is off, Opus 5.5 drafts as §3 says, by hand.
 
 A drafted change runs in this order:
 
@@ -1644,7 +1644,7 @@ A `bounded`, `feature` or `architectural` change reaches its plan card, and
 `implement`, only with a current spec review; a `spike` stands outside this
 rule (bead coding-harness-ttic). The rule is enforced where it costs: the
 `implement` verb refuses before any model starts, on every route,
-`--stage2-off` included, and a change implemented earlier faces it again on
+`--stage2-off <REASON>` included, and a change implemented earlier faces it again on
 its next `implement`.
 
 - **What counts.** Only a block the runner wrote: an Opus 5.5 block, or a
@@ -2225,7 +2225,7 @@ its place, makes the one checkpoint commit `fix(<change>): repair taken findings
 the loop record after it. The attempts are Codex, one fresh Codex attempt
 with the first one's diagnostics, and Sonnet 5.5 at effort `medium`, the last
 only after two failed post-run checks; a failed call stops the run without a
-fallback and `--stage2-off [REASON]` runs Sonnet 5.5 alone and records why. A
+fallback and `--stage2-off <REASON>` runs Sonnet 5.5 alone and records why. A
 leak-check BLOCK stops without a fallback, and a Codex call that moves HEAD
 stops the run unrewritten. Every attempt's complete answer is kept as
 protected local evidence below the worktree's own git directory (git's
@@ -2361,7 +2361,7 @@ day session would ask:
 
 1. **Codex at capacity:** wait four minutes and retry once. If the retry
    fails too, Sonnet 5.5 takes that one step — a repair through
-   `stage2.py repair <change> --stage2-off "<reason>"`, a phase-6 review or
+   `stage2.py repair <change> --stage2-off "<REASON>"`, a phase-6 review or
    re-check through a read-only Sonnet 5.5 sub-agent whose rows the
    orchestrator records unchanged, in the runner's form: the block ends
    with `Reviewed commit: <full sha of the reviewed head>` and, when no row
