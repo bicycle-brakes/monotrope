@@ -127,3 +127,10 @@ Rejections count duplicates of another member's row, so a low share is not low q
 - `runner-preflight-gates`: phase 6 found the unmeasured-gate mechanism twice more; one rule now — an unmeasured gate never becomes prompt work, but a named file outside the writable scope refuses — and archived changes' `decisions.md`/`research.md` stay outside scope. A last re-check waits for one Origin cell (the last F-1 → `base`).
 - `stamp-day-source`: waits for its Origin cell (L3-1 → `fix-r2`), then phase 6.
 - **`commit-hook-stamp` parked** for the maintainer (bead `coding-harness-yv9i.2` notes): P6-1 and P6-3 are the third findings of two mechanisms, P6-2 is a real index-loss case for `commit --only`; three recommendations in the notes.
+
+## Addendum — 2026-12-01 ~11:20 CET
+
+- **#486 merged** (`hooks-registered`); beads `coding-harness-7awf`, `-5ane.24`, `-5ane.20` closed through `make close-merged ARGS=--write`.
+- #489 had a conflict with main (both sides extended `checkpoint`'s signature); resolved keeping both, full `make verify` green, pushed.
+- **PR #491** `commit-hook-stamp`: the last phase-6 findings P6-1..P6-3 fixed by hand under one rule per mechanism (criterion 14 proven by a real commit through the tracked hook; a held link to a non-staged target refuses; `commit --only` keeps a separately staged edit), listed in `decisions.md`. **No Codex re-check of that last repair** (Origin `impl`). Full `make verify` green.
+- Ready for the merge queue on the maintainer's word: #489, #490, #491. Still waiting on Origin cells: `runner-preflight-gates` (last F-1 → `base`), `stamp-day-source` (L3-1 → `fix-r2`).
