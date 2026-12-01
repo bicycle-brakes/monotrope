@@ -41,7 +41,7 @@ Scope note (orchestrator, 2026-11-28): spec [DETAIL] S-4 is read under S-12 — 
 
 Fixture note (repair of the review findings, 2026-12-01): the test world's provenance map holds everything below `plans/`, `findings.md`, `third.md` and `notes.md` included, so those fixtures carry headers. Only the generated `plans/INDEX.md` is declared `frontmatter: optional`.
 
-Repair note (round-two findings, orchestrator decisions, 2026-12-01): a document under a human-decided prefix that the attempt itself created is restamped to the checkpoint day; the preparation hands its stamp day to the checks that follow (`HARNESS_STAMP_DAY`, today or the day before only); the attempt-scoped rerun requires exactly the registered day.
+Repair note (round-two findings, orchestrator decisions, 2026-12-01): a document under a human-decided prefix that the attempt itself created is restamped to the checkpoint day; the preparation hands its stamp day to the checks that follow (`HARNESS_STAMP_DAY`, today or the day before only), and that day reaches only the documents it stamped (`HARNESS_STAMPED`, phase-6 P6-1); the attempt-scoped rerun requires exactly the registered day.
 
 ## Verification
 
