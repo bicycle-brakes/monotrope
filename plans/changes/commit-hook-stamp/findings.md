@@ -678,3 +678,22 @@ Reviewed commit: 34504900349f39d1b4f201d3b4d827ad87330f36
 
 Phase 6 verdict: codex 01a230e8-b423-7213-a99c-67ddf9b82756, 2026-12-01
 Reviewer session: codex 01a230e8-b423-7213-a99c-67ddf9b82756 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1347 files, 6400 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | impl | `scripts/hooks/install_stamp_hook.py::has_invocation` | A hook can contain the complete canonical stamping block inside `if false; then ... fi`. The check accepts the block byte for byte, but the shell never executes it, so `make verify` can pass while commits receive no stamps. The earlier fix checked for the canonical block; this nested-block case is new evidence that the check still fails open. [Criterion 14] | Codex | open | — |
+| P6-2 | MAJOR | SPEC | impl | `scripts/hooks/stamp_staged.py::_publish_and_write` | For `git commit --only docs/a.md`, if the real index contains staged edits to `docs/a.md` that differ from its working file, stamping replaces the real index entry with the entire temporary commit-index blob. Those previously staged edits are lost, including if a later commit-message check aborts the commit. The stamp must preserve unrelated staged content. [Criteria 2, 13] | Codex | open | — |
+| P6-3 | MAJOR | SPEC | impl | `scripts/hooks/stamp_staged.py::main` | A staged held symlink to an existing **untracked** file with no frontmatter is skipped because its target has no index entry. The currency gate follows the symlink and rejects its content, but the hook admits the commit. This target-outside-the-index case is new evidence beyond the earlier fix for staged non-held targets. [Criteria 4, 12] | Codex | open | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_commit_hook_stamp.py::test_staged_map_uses_currency_loader — fault: replaces the staged provenance-map reader with one that reads the working-tree map — catches without switch: yes; if that faulty implementation were present without the switch, the staged and working maps in the test differ and the assertion would fail.
+
+Reviewed commit: 23e1148d4d4b4e815902d48c3c6d44529885b165
+
+Phase 6 verdict: codex 01a230fc-1cd2-7eb1-af6c-0b6fc97c5be3, 2026-12-01
+Reviewer session: codex 01a230fc-1cd2-7eb1-af6c-0b6fc97c5be3 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
