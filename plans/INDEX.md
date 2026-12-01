@@ -695,6 +695,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/cheap-checks-admission/research.md`](changes/cheap-checks-admission/research.md) | draft | none | 2026-11-25 | coding-harness-bxxt.13 |
 | [`changes/cheap-checks-admission/spec.md`](changes/cheap-checks-admission/spec.md) | draft | none | 2026-11-25 | coding-harness-bxxt.13 |
 | [`changes/ci-bead-summary/research.md`](changes/ci-bead-summary/research.md) | draft | none | 2026-10-14 | coding-harness-1jg.4 |
+| [`changes/commit-hook-stamp/decisions.md`](changes/commit-hook-stamp/decisions.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
+| [`changes/commit-hook-stamp/findings.md`](changes/commit-hook-stamp/findings.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
+| [`changes/commit-hook-stamp/plan.md`](changes/commit-hook-stamp/plan.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
+| [`changes/commit-hook-stamp/research.md`](changes/commit-hook-stamp/research.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
+| [`changes/commit-hook-stamp/spec.md`](changes/commit-hook-stamp/spec.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
 | [`changes/drift-lane-branches/decisions.md`](changes/drift-lane-branches/decisions.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/findings.md`](changes/drift-lane-branches/findings.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/plan.md`](changes/drift-lane-branches/plan.md) | draft | none | 2026-11-21 | coding-harness-l54q |

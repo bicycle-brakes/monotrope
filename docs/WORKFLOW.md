@@ -2353,6 +2353,54 @@ each learned on the night of 2026-10-29/30:
   check never runs to override it. The draft runs its document check only
   ("The draft (phases 2, 2b and 3)").
 
+### The commit hook stamps held documents
+
+Since 2026-12-01 (bead coding-harness-yv9i.2) the tracked pre-commit hook
+`.beads/hooks/pre-commit` — the hook Git runs through `core.hooksPath` — calls
+`scripts/hooks/stamp_staged.py` before the Beads tracker step, so a stale
+`updated:` can no longer survive a commit that changes the document.
+
+- **What is stamped:** every staged held document the commit changes —
+  additions, modifications and type changes, moves and copies without rename
+  detection, and during a merge only blobs that differ from both parents —
+  whose `updated:` is missing, older than the host's local date, or later
+  than tomorrow UTC. The classification and the stamp are the currency gate's
+  own, imported from `scripts/check_frontmatter_current.py`, and the held
+  paths come from the staged `provenance.yaml`, never the working copy.
+- **What refuses the commit:** a staged held document without frontmatter,
+  with duplicate `updated:` lines, with an unreadable date or content that is
+  not valid UTF-8 — the diagnostic on standard error names the path, the
+  reason and the applicable fix, and the tracker step never runs for a
+  refused commit. A failure after measurement (a failed object or index
+  write, an index lock) refuses the commit and restores both indexes and all
+  working files.
+- **What passes with a warning:** when the measurement itself cannot run — a
+  shallow clone, an empty held set, unreadable or malformed staged
+  provenance, no HEAD yet, a missing `python3` or PyYAML, a `python3` too old
+  to load the currency gate (before 3.11), a missing stamping script — the
+  commit goes through unstamped and the reason is printed on standard error.
+- **Partial staging:** the commit carries the stamped staged content and
+  never unstaged edits. The working copy is updated to the stamped content
+  only when it matched the staged content before stamping; otherwise it is
+  left unchanged and one notice names the path on standard error.
+- **Commit modes:** for `commit -a`, `-i` and `--only` the hook stamps the
+  index Git is committing (`GIT_INDEX_FILE`) and then brings the real index
+  and the matching working copies to the same stamped blob, so no staged
+  change survives that would undo the stamp; an abort after stamping keeps
+  the stamped index.
+- **Installation:** the call line is committed in the tracked hook, outside
+  the Beads managed section. `scripts/hooks/install_stamp_hook.py` re-adds it
+  idempotently; `tools/bd` runs it after `bootstrap` and `hooks install`
+  (regeneration included), and
+  `tests/test_commit_hook_stamp.py::test_tracked_hook_calls_the_stamp` fails
+  `make verify` when the tracked hook lacks the line.
+- **Limits:** a commit made with hooks disabled (`--no-verify`, hookless
+  commands) is outside the hook's reach; an amend with no staged diff after
+  midnight can leave a document stale, which the gate reports; a host whose
+  local timezone differs from the committer offset can stamp a date the gate
+  reports stale. A kit copy carries both scripts
+  (`scripts/kit/manifest.yaml`) and wires its own hook.
+
 ### Night runs
 
 A night run works its queue alone and sequentially; two standing rules
