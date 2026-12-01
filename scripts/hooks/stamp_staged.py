@@ -35,15 +35,15 @@ Outside this script's reach, and reported by the currency gate instead: a
 commit made with hooks disabled, and an amend whose only change is a date
 that went stale after midnight.
 
-Test seam: the environment variables STAMP_STAGED_TODAY and
-STAMP_STAGED_UTC_TODAY replace the host's clocks (ISO dates). The tracked
-hook never sets them; tests do, so a stamp does not depend on the wall
-clock. An unreadable value warns and falls back to the host clock.
+Test seam: STAMP_STAGED_TODAY and STAMP_STAGED_UTC_TODAY replace the
+host clocks only with STAMP_STAGED_TEST_CLOCK=1. Otherwise overrides are
+ignored with a warning. An unreadable value falls back to the host clock.
 """
 
 from __future__ import annotations
 
 import os
+import posixpath
 import subprocess
 import sys
 from datetime import date, datetime, timedelta
@@ -112,6 +112,10 @@ def _clocks() -> tuple[date, date]:
     today = date.today()
     # the gate module's own UTC: this file must still load under an older interpreter
     utc_today = datetime.now(currency.UTC).date()
+    if os.environ.get("STAMP_STAGED_TEST_CLOCK") != "1":
+        if os.environ.get("STAMP_STAGED_TODAY") or os.environ.get("STAMP_STAGED_UTC_TODAY"):
+            _warn("test clock overrides ignored without STAMP_STAGED_TEST_CLOCK=1")
+        return today, utc_today
     seam = os.environ.get("STAMP_STAGED_TODAY", "")
     if seam:
         try:
@@ -208,7 +212,12 @@ def _selected(root: Path, env: dict[str, str], entries: dict[str, tuple[str, str
     merge_head = _git_dir(root) / "MERGE_HEAD"
     if not merge_head.is_file():
         return picked
-    parents = merge_head.read_text(encoding="utf-8").split()
+    try:
+        parents = merge_head.read_text(encoding="utf-8").split()
+    except (OSError, UnicodeError) as exc:
+        raise StampingFailed(
+            f"{merge_head}: cannot read merge parents ({exc}) — fix: restore a readable MERGE_HEAD"
+        ) from exc
     kept: list[str] = []
     for path in picked:
         staged = entries[path][1]
@@ -230,21 +239,10 @@ def _staged_map(root: Path, env: dict[str, str]) -> tuple[list[dict], list[str]]
         text = erg.stdout.decode("utf-8")
     except UnicodeDecodeError:
         raise NotMeasured("the staged provenance.yaml is not valid UTF-8") from None
-    try:
-        doc = currency.yaml.safe_load(text)
-    except currency.yaml.YAMLError as exc:
-        raise NotMeasured(f"the staged provenance.yaml does not parse ({_tail(str(exc).encode())})") from None
-    if not isinstance(doc, dict) or not isinstance(doc.get("paths"), list):
-        raise NotMeasured("the staged provenance.yaml has no `paths:` list")
-    paths = doc["paths"]
-    if not all(isinstance(rule, dict) and isinstance(rule.get("prefix"), str) for rule in paths):
-        raise NotMeasured("the staged provenance.yaml: a `paths:` entry has no text `prefix:`")
-    excluded = doc.get("excluded") or []
-    if not isinstance(excluded, list):
-        raise NotMeasured("the staged provenance.yaml: `excluded:` is not a list")
-    if not any(rule.get("frontmatter") == "required" for rule in paths):
+    paths, excluded = currency.load_map(root, text=text)
+    if not any(isinstance(rule, dict) and rule.get("frontmatter") == "required" for rule in paths):
         raise NotMeasured("the staged provenance.yaml holds no `frontmatter: required` prefix")
-    return paths, [str(item) for item in excluded]
+    return paths, excluded
 
 
 def validate_stamped(text: str, today: date) -> str | None:
@@ -378,6 +376,9 @@ def main() -> int:
         paths, excluded = _staged_map(root, _index_env(commit_index))
         entries = _stage_entries(root, _index_env(commit_index))
         selected = _selected(root, _index_env(commit_index), entries)
+    except StampingFailed as exc:
+        _warn(f"{exc} — commit refused; nothing was written")
+        return 1
     except (currency.CannotMeasure, NotMeasured) as exc:
         _warn(f"not measured — {exc}; continuing without stamping")
         return 0
@@ -389,6 +390,29 @@ def main() -> int:
     future_limit = utc_today + timedelta(days=1)
     for path in held:
         mode, oid = entries[path]
+        if mode == "120000":
+            # Resolve through the staged index, never through an unstaged target.
+            target = path
+            seen: set[str] = set()
+            while target in entries and entries[target][0] == "120000" and target not in seen:
+                seen.add(target)
+                link = _git(root, _base_env(), "cat-file", "blob", entries[target][1])
+                if link.returncode:
+                    break
+                target = posixpath.normpath(posixpath.join(posixpath.dirname(target), os.fsdecode(link.stdout)))
+            if target not in entries or entries[target][0] == "120000":
+                continue  # like the gate's is_file(), a dangling link is not held
+            blob = _git(root, _base_env(), "cat-file", "blob", entries[target][1])
+            try:
+                result = currency.read_updated(blob.stdout.decode("utf-8")) if blob.returncode == 0 else None
+            except UnicodeError:
+                result = None
+            if isinstance(result, date) and today <= result <= future_limit:
+                continue
+            if target in held and entries[target][0] != "120000":
+                continue  # the selected target is checked and stamped separately
+            refusals.append(f"{path}: link target needs a stamp — commit refused; fix: stage the target")
+            continue
         erg = _git(root, _base_env(), "cat-file", "blob", oid)
         if erg.returncode != 0:
             refusals.append(f"{path}: the staged blob cannot be read — commit refused; fix: stage the file again")

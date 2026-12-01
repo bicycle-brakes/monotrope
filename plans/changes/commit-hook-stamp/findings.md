@@ -553,3 +553,25 @@ Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model glm-5.3-f
 ## Orchestrator hand finish — 2026-12-01
 
 The implement run of 2026-12-01 ended with all three attempts rejected: attempts 1 and 2 (GLM Flash) failed ruff and the targeted checks, attempt 3 (Sonnet) failed the full `make verify` only on `tests/test_venv_guard.py` (path setup before the venv guard in `scripts/hooks/stamp_staged.py`). The orchestrator kept attempt 3 and fixed that line (8743860d; full `make verify` green afterwards). The runner's sandbox cannot write `.beads/hooks/`, `scripts/kit/manifest.yaml` or the repository's own hook, so the wiring the spec and `docs/WORKFLOW.md` describe is the orchestrator's hand step after review-loop round 1: the installer wrote the call block into the tracked `.beads/hooks/pre-commit` (before the Beads section), the kit manifest lists both scripts, `test_tracked_hook_calls_the_stamp` checks the real tracked hook in `make verify`, the kit test uses the real manifest rules, the installer refuses a truncated block instead of deleting to the end of the file and writes without the Python 3.10-only `newline=` argument, and the doctrine states only what the tree does (loop rows L1-1..L1-4, L1-10..L1-15).
+
+Stage-2 call, 2026-12-01: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1347 files, 6370 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/check_frontmatter_current.py` +2 -2
+> - `scripts/hooks/stamp_staged.py` +43 -19
+> - `tests/test_commit_hook_stamp.py` +50 -2
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/commit-hook-stamp/plan.md, plans/changes/commit-hook-stamp/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_check_adr_answers.py`, `tests/test_commit_hook_stamp.py`, `tests/test_frontmatter_current.py`, `tests/test_harness_decide_adr.py`, `tests/test_harness_time_log.py`, `tests/test_run_report.py`, `tests/test_templates.py`, `tests/test_venv_guard.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L1-16: tests/test_commit_hook_stamp.py::test_staged_map_uses_currency_loader: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/commit-hook-stamp/stage2/attempts/commit-hook-stamp/attempt-1-20261201T064046591176Z-e49a6ca2.md
+> ```
+
+Stage-2 call, 2026-12-01: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1347 files, 6370 commits, 12 rules.
+
+Runner restoration, 2026-12-01: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/commit-hook-stamp/plan.md, plans/changes/commit-hook-stamp/spec.md — unchanged

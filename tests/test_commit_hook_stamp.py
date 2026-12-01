@@ -78,6 +78,7 @@ def _env(**extra: str) -> dict[str, str]:
     # link is not resolved: a virtual environment's own directory is the one.
     env["PATH"] = os.pathsep.join([str(Path(sys.executable).parent), env.get("PATH", "")])
     env["PYTHONDONTWRITEBYTECODE"] = "1"  # no untracked __pycache__ in the throwaway repository
+    env["STAMP_STAGED_TEST_CLOCK"] = "1"
     env["STAMP_STAGED_TODAY"] = TODAY.isoformat()
     env["STAMP_STAGED_UTC_TODAY"] = TODAY.isoformat()
     env.update(extra)
@@ -338,13 +339,12 @@ def test_unsafe_header_blocks_commit_with_diagnostic(tmp_path):
     _write(repo, "docs/nofm.md", NO_FM_DOC)
     _write(repo, "docs/dup.md", DUP_DOC)
     _write(repo, "docs/unread.md", UNREADABLE_DOC)
-    os.symlink("base.md", repo / "docs/link.md")  # an added symlink: a blob without frontmatter
     _git(repo, "add", "-A")
     head_before = _git(repo, "rev-parse", "HEAD").stdout
     index_before = _index(repo)
     erg = _git(repo, "commit", "-m", "unsafe", check=False)
     assert erg.returncode != 0
-    for path in ("docs/nofm.md", "docs/dup.md", "docs/unread.md", "docs/link.md"):
+    for path in ("docs/nofm.md", "docs/dup.md", "docs/unread.md"):
         assert path in erg.stderr, path
     assert "fix" in erg.stderr
     assert _git(repo, "rev-parse", "HEAD").stdout == head_before
@@ -839,3 +839,51 @@ def test_tracked_hook_calls_the_stamp():
     assert installer.has_invocation(text), f"{hook} does not call scripts/hooks/stamp_staged.py"
     assert text.index(installer.BEGIN) < text.index(installer.BEADS_BEGIN), "the stamp must run before the tracker step"
     assert os.access(hook, os.X_OK), f"{hook} is not executable"
+
+
+def test_clock_override_requires_test_marker(monkeypatch, capsys):
+    monkeypatch.delenv("STAMP_STAGED_TEST_CLOCK", raising=False)
+    monkeypatch.setenv("STAMP_STAGED_TODAY", "2000-01-01")
+    monkeypatch.setenv("STAMP_STAGED_UTC_TODAY", "2000-01-01")
+    local, utc = stamp._clocks()
+    assert local == date.today()
+    assert utc == stamp.datetime.now(currency.UTC).date()
+    assert "ignored" in capsys.readouterr().err
+    monkeypatch.setenv("STAMP_STAGED_TEST_CLOCK", "1")
+    assert stamp._clocks() == (date(2000, 1, 1), date(2000, 1, 1))
+
+
+def test_current_staged_symlink_follows_gate(tmp_path):
+    repo = _repo(tmp_path)
+    _install_hook(repo)
+    _write(repo, "docs/target.md", _doc(TODAY.isoformat()))
+    os.symlink("target.md", repo / "docs/link.md")
+    _git(repo, "add", "docs/target.md", "docs/link.md")
+    result = _git(repo, "commit", "-m", "link", check=False)
+    assert result.returncode == 0, result.stderr
+    assert _blob(repo, "HEAD", "docs/link.md") == b"target.md"
+
+
+def test_staged_map_uses_currency_loader(tmp_path):
+    repo = _repo(tmp_path)
+    text = MAP.replace("excluded:\n", "  - {frontmatter: none}\nexcluded:\n")
+    _write(repo, "provenance.yaml", text)
+    _git(repo, "add", "provenance.yaml")
+    expected = currency.load_map(repo)
+    try:
+        actual = stamp._staged_map(repo, stamp._index_env(repo / ".git/index"))
+    except stamp.NotMeasured as exc:
+        pytest.fail(f"staged map should follow the currency loader: {exc}")
+    assert actual == expected
+
+
+def test_unreadable_merge_head_refuses_with_diagnostic(tmp_path):
+    repo = _repo(tmp_path)
+    _write(repo, "docs/new.md", _doc())
+    _git(repo, "add", "docs/new.md")
+    (repo / ".git/MERGE_HEAD").write_bytes(b"\xff")
+    result = _run_stamp(repo)
+    assert result.returncode != 0
+    assert "MERGE_HEAD" in result.stderr
+    assert "fix:" in result.stderr
+    assert "Traceback" not in result.stderr
