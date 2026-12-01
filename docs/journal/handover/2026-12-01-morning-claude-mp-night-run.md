@@ -1,0 +1,109 @@
+---
+title: "Session handover — 2026-12-01 morning: night run of claude-mp, eight lanes moved, one PR open, three lanes wait on an Origin cell"
+category: handover
+created: 2026-12-01
+updated: 2026-12-01
+direction: framework->framework
+provenance: ai-drafted-reviewed
+produced_by:
+  kind: llm-session
+  name: claude-code
+  version: "Opus 5.5, 2026-12-01"
+tags: [handover, night-run, lanes, maintainer-decisions]
+target_ref: d86c947a
+status: pending
+session: "claude-code/abf3424a-498b-4fc7-a796-69fb68c0ee1c"
+review:
+  status: pending
+  approved_by: null
+  approved_at: null
+---
+
+# Resume here
+
+## Where we are
+
+Night run of the session in tmux `claude-mp` (session `abf3424a`), from 2026-11-30 ~19:00 CET under the goal "work through until 2026-12-01 14:00, use a heartbeat". From ~23:05 CET the maintainer asked for no question dialogs until the goal ends, so the orchestrator settled every later open row by its own recommendation; those decisions are listed below for review.
+
+Merged during the session: #478, #479, #480, #481, #482, #483, #484, #485. Open: **#486** (`hooks-registered`, RB-H4, rule set 9.0.0, decision PR, CI green), waiting for the maintainer's merge.
+
+The Claude usage limit stopped the Sonnet fallback twice (around 00:00 and 04:00 CET); every lane hit by it was rerun from its kept runner records. The machine ran four to seven runner jobs at once; one repair attempt took up to 82 minutes.
+
+## Lanes, state at 2026-12-01 ~06:00 CET
+
+| Lane | Bead | State | Next step |
+|---|---|---|---|
+| `hooks-registered` | `coding-harness-5ane.24` | PR #486 open, CI green | maintainer merges |
+| `bd-trust-check` | `coding-harness-5ane.2` | loop clean after round 3; phase 6 found F-1, F-2, fixed by hand (`b3a065a8`); phase-6 re-check running | ready-for-merge commit and PR |
+| `stage2-off-reason` | `coding-harness-73gi.6` | loop round 3 fixed by hand (`5fe10498`) | **Origin cells** (below), then phase 6 |
+| `commit-hook-stamp` | `coding-harness-yv9i.2` | implemented; the hook wiring finished by hand (`00f4bb03`); four loop rows wait for repair | **Origin cells** (below), then repair |
+| `stamp-day-source` | `coding-harness-5v6t` | loop round 2, repair rerunning | loop round 3, phase 6 |
+| `restore-keeps-runner-entries` | `coding-harness-7awf` | repair round 1 done; loop round 2 retried (a paid reviewer hit the 45-minute round limit) | triage, repair |
+| `runner-preflight-gates` | `coding-harness-yv9i.3` | loop round 2, repair rerunning | loop round 3, phase 6 |
+| `repair-scope-guard` | `coding-harness-t83` | **closed**: done in PR #451 (merged 2026-11-25); the 2026-11-30 confirmation matched what main holds | — |
+
+## Needed from the maintainer
+
+1. **Merge PR #486** (`hooks-registered`). It raises the rule set to 9.0.0 (RB-A4 took 8.0.0 in #485) and `DECKEL` to 46; `tests/test_agents.py`'s exact pin to 8.0.0 became "8.0.0 or later".
+2. **Three Origin-cell corrections.** The auto-mode classifier refuses them for the orchestrator; the runner refuses phase 6 or repair until they are set. Each command rewrites only the named rows' `Origin` cell in the lane's loop record:
+
+   ```sh
+   # stage2-off-reason: L3-1 -> base, L3-2 -> fix-r2
+   python3 - ~/.local/state/coding-harness/stage2/stage2-off-reason@336db02d/loop.md <<'PY'
+   import re,sys
+   p=sys.argv[1]; s=open(p).read().split('\n'); m={'L3-1':'base','L3-2':'fix-r2'}
+   for i,l in enumerate(s):
+       for k,v in m.items():
+           if l.startswith('| '+k+' |'):
+               c=re.split(r'(?<!\\)\|',l); c[4]=' '+v+' '; s[i]='|'.join(c)
+   open(p,'w').write('\n'.join(s)); print('ok')
+   PY
+   # commit-hook-stamp: L1-10, L1-11, L1-12 -> base
+   python3 - ~/.local/state/coding-harness/stage2/commit-hook-stamp@6696d408/loop.md <<'PY'
+   import re,sys
+   p=sys.argv[1]; s=open(p).read().split('\n')
+   for i,l in enumerate(s):
+       if re.match(r'\| L1-(10|11|12) \|',l):
+           c=re.split(r'(?<!\\)\|',l); c[4]=' base '; s[i]='|'.join(c)
+   open(p,'w').write('\n'.join(s)); print('ok')
+   PY
+   ```
+
+   A permission rule for this cell would end the hand step for good; it came up in four lanes tonight.
+3. **`make venv` in the main checkout.** `scripts/new_change.py` fails there (`No module named 'yaml'`), so the lanes `review-mechanism` (bead `coding-harness-har2.1`) and the `wq1m` explore could not be opened.
+4. **After merging `bd-trust-check`**, add this repository's origin to the trust list once, or the status line shows `bd: Vertrauensprüfung nicht verfügbar` on every machine (loop row L2-4; the repair wrote the step into the spec, plan and `tools/claude-code/README.md`).
+5. **Review the orchestrator's decisions of the night** (made without a dialog at the maintainer's request):
+   - `commit-hook-stamp` round 4: S-26 (merge commits stamp only blobs that differ from both parents; amend named as a limit), S-28 (cannot measure lets through, a failure after measuring refuses), S-30 (installer `scripts/hooks/install_stamp_hook.py`; the check is a test in `make verify`), S-32, S-33 — `decisions.md`, "Orchestrator [DETAIL] decisions on spec review round 4".
+   - `runner-preflight-gates` round 4: U-1..U-7 — `decisions.md`, same heading; loop L1-5 rejected (AC 7 covers tracked files only, per R-4), L1-6/L1-7 folded into L1-2 and L1-8 into L1-12 as one mechanism each.
+   - `stamp-day-source` loop L2-1 (BLOCKER): a held document the runner created in the same attempt is restamped to the commit day even under a human-decided prefix; documents that existed before keep the Non-goals rule.
+   - `bd-trust-check` loop L2-2, L2-3 rejected as limits (absolute `XDG_CONFIG_HOME` per Q-5; `origin` comes from `.git/config`); name them in its PR.
+
+## Decisions recorded tonight (beads)
+
+- `wq1m` (one model registry) goes first; `pi-work-route` (`363r.3`) is folded into it. Answers: Z.ai retired for implement and repair; a model's `valid_until` also blocks its fallback; only the maintainer changes a step's model, by pull request (a GUI later); an entry declares model, fallbacks, effort, route, time limit and attempts; `wq1m` no longer waits for `twvx`.
+- `har2` part (c) split off as `har2.1` (bounded, P1): one finding row per mechanism, every place in `Where`, a `Mechanism:` line, repair proof covers every place.
+- New beads: `coding-harness-ccjn` (apply the `--stage2-off <REASON>` wording in AGENTS.md after the `stage2-off-reason` merge), `coding-harness-x2r3` (the runner writes absolute home paths into `findings.md`; measured in 15 files).
+
+## Findings per reviewer model (loop records of tonight's nine lanes, all rounds, measured 2026-12-01 ~05:50 CET)
+
+| Model | Rows | Taken or fixed | Rejected |
+|---|---|---|---|
+| qwen3.8-flash | 31 | 27 | 4 |
+| deepseek-v4.1-flash | 25 | 24 | 1 |
+| glm-5.3-flash | 21 | 16 | 5 |
+| mimo-v2.6-flash | 21 | 9 | 12 |
+| qwen3.7-plus | 2 | 2 | 0 |
+
+Rejections count duplicates of another member's row, so a low share is not low quality alone. Phase 6 (Codex) found real faults in every lane it reached (`hooks-registered` P6-1..P6-5, `bd-trust-check` F-1, F-2).
+
+## Learned tonight
+
+- A loop row about a test file only must be triaged `taken — guard test`. Plain `taken` made two repair runs (three attempts each) fail on "red first" or "no fixed line" (`hooks-registered`, `bd-trust-check`).
+- A repair cannot fix a row whose remedy is a runner record in `findings.md` (absolute paths, L2-9 of `stage2-off-reason`); such rows are the orchestrator's hand step.
+- The runner sandbox cannot write `.beads/hooks/`, `scripts/kit/manifest.yaml` or the tracked hook; an implement that needs them ends with a hand finish (`commit-hook-stamp`).
+- Two tests pinned the rule-set version exactly (`hooks-registered` P6-4, `tests/test_agents.py`); a raise check must accept later releases.
+
+## Next step
+
+1. Merge #486; run the two Origin commands; `make venv` in the main checkout.
+2. The session (or the next one) carries `bd-trust-check` to its PR, `stage2-off-reason` and `commit-hook-stamp` past their Origin gate, and the three running loops to phase 6.
