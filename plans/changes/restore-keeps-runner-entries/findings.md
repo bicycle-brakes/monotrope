@@ -469,3 +469,52 @@ Stage-2 call, 2026-12-01: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-01: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1351 files, 6349 commits, 12 rules.
 
 Runner restoration, 2026-12-01: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/restore-keeps-runner-entries/plan.md, plans/changes/restore-keeps-runner-entries/spec.md — unchanged
+
+Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1351 files, 6353 commits, 12 rules.
+
+Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1351 files, 6355 commits, 12 rules.
+
+Loop attempt: 2026-12-01 — no round was written; the review-loop calls above consumed no stage; audit calls: 2
+
+qwen3.7-plus was asked again with the format reminder: the first answer was malformed
+
+Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+From qwen3.7-plus:
+
+qwen3.7-plus's first answer, which was not in the required format:
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Based on my thorough review of the diff, I've traced through the key mechanisms:
+> 
+> **The change implements:**
+> 1. A `runner_records` list that captures every record the runner writes to findings.md during an attempt
+> 2. A `restore_attempt_input` function that serves as the choke point for all restores - it restores the file then re-applies `runner_records`
+> 3. Dedup at two levels: `scan_seen` for diagnostics and `runner_records` for blocks
+> 4. Proper handling of the CheckpointRolledBack case where the pre-check restoration line survives and only the rollback's own non-unchanged part gets a second line
+> 
+> **I traced through multiple code paths:**
+> - The `put_findings_back` function is called in various error paths
+> - The `restore_attempt_input` function correctly restores findings.md and re-applies runner records
+> - The dedup mechanisms prevent duplicate records within an attempt
+> - The safety checks prevent writes through unsafe paths
+> - The exception handling properly stops the run when safety checks fail
+> 
+> **The implementation correctly:**
+> - Preserves runner records across all types of restores (criterion 1)
+> - Removes attempt edits while keeping runner records (criterion 2)
+> - Doesn't attribute runner-only writes to the attempt (criterion 3)
+> - Handles safety refusals correctly (criterion 4)
+> - Applies the same rules to implement and repair (criterion 5)
+> - Deduplicates records within an attempt and handles rollback lifecycle reports correctly (criterion 6)
+> 
+> **The tests are comprehensive** and cover the key scenarios including:
+> - Single and multiple restores
+> - Safety refusals
+> - Deduplication
+> - Draft verb behavior
+> - Aliased parent detection
+> - Rolled-back lifecycle reports
+> 
+> No finding.
