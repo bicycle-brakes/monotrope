@@ -721,7 +721,10 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/enqueue-pr-rulesets/research.md`](changes/enqueue-pr-rulesets/research.md) | draft | none | 2026-11-27 | coding-harness-3wtk |
 | [`changes/enqueue-pr-rulesets/spec.md`](changes/enqueue-pr-rulesets/spec.md) | draft | none | 2026-11-27 | coding-harness-3wtk |
 | [`changes/findings-no-abs-paths/decisions.md`](changes/findings-no-abs-paths/decisions.md) | draft | none | 2026-12-01 | coding-harness-vu2h |
+| [`changes/findings-no-abs-paths/findings.md`](changes/findings-no-abs-paths/findings.md) | draft | none | 2026-12-01 | coding-harness-vu2h |
+| [`changes/findings-no-abs-paths/plan.md`](changes/findings-no-abs-paths/plan.md) | draft | none | 2026-12-01 | coding-harness-vu2h |
 | [`changes/findings-no-abs-paths/research.md`](changes/findings-no-abs-paths/research.md) | draft | none | 2026-12-01 | coding-harness-vu2h |
+| [`changes/findings-no-abs-paths/spec.md`](changes/findings-no-abs-paths/spec.md) | draft | none | 2026-12-01 | coding-harness-vu2h |
 | [`changes/findings-per-model/decisions.md`](changes/findings-per-model/decisions.md) | draft | none | 2026-11-17 | coding-harness-qut1 |
 | [`changes/findings-per-model/findings.md`](changes/findings-per-model/findings.md) | draft | none | 2026-11-17 | coding-harness-qut1 |
 | [`changes/findings-per-model/plan.md`](changes/findings-per-model/plan.md) | draft | none | 2026-11-18 | coding-harness-qut1 |
