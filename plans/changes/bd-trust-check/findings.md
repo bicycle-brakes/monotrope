@@ -515,3 +515,25 @@ Reviewed commit: 11a144c0d5f668b69934f1a6a87ea94a409bd613
 
 Phase 6 verdict: codex 01a22ffe-775b-7491-8d3c-f81696b6f15f, 2026-12-01
 Reviewer session: codex 01a22ffe-775b-7491-8d3c-f81696b6f15f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-01: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1336 files, 6364 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-01
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | Phase 6 | tools/claude-code/hooks/tracker-trust.sh:48 | In a repository with `.beads/` but no executable `tools/bd`, an executable `bd` inside the repository on an absolute `PATH` previously ran. The helper now reports the trust check as unavailable and suppresses it, so the status line and handover no longer preserve wrapperless behavior. [AC 3] | Codex | open | — |
+| F-2 | MAJOR | MAINT | Phase 6 | tools/claude-code/hooks/tracker-trust.sh:54 | A wrapperless repository can place its executable in the repository and have an external `PATH` directory contain a `bd` symlink to it. The check resolves the directory but not the executable symlink, so both display paths run repository code despite treating that `bd` as outside the repository. | Codex | open | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_tracker_trust.py::test_trust_skip_reports_once_per_path — fault: removes the trust-list path from the start hook’s untrusted warning — catches without switch: yes.
+> Guard evidence: tests/test_tracker_trust.py::test_missing_trust_inputs_fail_closed — fault: removes the trust-list path from the start hook’s warning for the absent, unreadable, empty and blank-only list cases — catches without switch: yes; the no-origin parameter does not plant that fault.
+> Guard evidence: tests/test_tracker_trust.py::test_installed_helper_and_missing_helper — fault: replaces the handover’s visible unavailable-check report with unrelated text — catches without switch: yes.
+> Guard evidence: tests/test_tracker_trust.py::test_installer_and_helper_agree_on_list_path — fault: removes the trust-list path from the installer’s missing-list note — catches without switch: yes.
+> Guard evidence: tests/test_tracker_trust.py::test_trust_report_details_guard — fault: removes the trust-list path from the start hook’s untrusted warning — catches without switch: yes.
+
+Reviewed commit: 3ca1b4584758bd8006e69b51621e8208398d5d4d
+
+Phase 6 verdict: codex 01a23028-019b-76d0-b9bb-b77dc52f15a9, 2026-12-01
+Reviewer session: codex 01a23028-019b-76d0-b9bb-b77dc52f15a9 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
