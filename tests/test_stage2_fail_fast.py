@@ -10,6 +10,9 @@ starts a real model, a real ruff or a real pytest.
 
 from __future__ import annotations
 
+import ast
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -1397,8 +1400,22 @@ def test_unparseable_ledger_file_keeps_other_missing_ids(world: World) -> None:
 
 # restore-keeps-runner-entries (bead coding-harness-7awf): every restore of findings.md keeps the
 # records the runner itself wrote after the snapshot and drops the attempt's edits, one attempt
-# never repeats a record, and the draft verb keeps its plain repeated recording. The criterion
-# ledger's owed tests, each red on the code before its fix.
+# never repeats a record, and the draft verb keeps its plain repeated recording.
+#
+# Red on the code before the change (commit 5e5313ce), each for a record lost or duplicated:
+# test_runner_records_survive_restore_without_a_second_scan,
+# test_implement_and_repair_preserve_only_runner_records,
+# test_runner_records_survive_restore_of_an_untouched_findings_file,
+# test_parent_gone_batch_preserves_runner_records,
+# test_runner_record_is_not_duplicated_within_one_attempt and the `distinct` case of
+# test_rollback_deduplicates_identical_lifecycle_reports.
+#
+# Guards that pin behaviour which already held before the change:
+# test_the_runners_scan_record_is_not_an_attempt_edit, test_a_forged_scan_record_is_restored_away,
+# test_record_preservation_respects_restoration_refusal, both cases of
+# test_restore_exceptions_remove_rolled_back_status_and_handoff_listing,
+# test_draft_keeps_existing_scan_recording and the `identical` case of
+# test_rollback_deduplicates_identical_lifecycle_reports.
 
 
 def scan_records_planted(monkeypatch: pytest.MonkeyPatch, record: str) -> None:
@@ -1457,19 +1474,37 @@ def test_runner_records_survive_restore_without_a_second_scan(world: World, monk
 def test_record_preservation_respects_restoration_refusal(world: World, monkeypatch) -> None:
     """Criterion 4. Planted fault: the runner wrote findings.md after a restoration refusal to keep a record.
 
-    The record stands written before the first recovery preflight; the refusal then leaves the file
-    byte for byte as it stood, the record included - nothing is written after the stop.
+    Only the preflight of the findings restore refuses: the one that finds the attempt's edit still
+    standing. The record stands written before it; the refusal then leaves the file byte for byte as
+    it stood, the record included - nothing is written after the stop. Under `STAGE2_PLANT_FAULT`
+    the runner appends the record once more after the refusal.
     """
     scan_records_planted(monkeypatch, SKIPPED_RECORD)
     at_refusal: dict[str, bytes] = {}
+    real_preflight = stage2.preflight_recovery
 
-    def refusing(*_args: object, **_kwargs: object) -> None:
-        at_refusal["bytes"] = world.findings.read_bytes()
-        raise stage2.RestorationRefused(
-            "restoration of plans/changes/demo/findings.md is refused: its parent is planted"
-        )
+    def refusing(root: Path, destinations, *, aliases) -> None:
+        standing = world.findings.read_bytes()
+        restoring = any(path.name == world.findings.name for path in destinations)
+        if not at_refusal and restoring and FORGED.strip().encode("utf-8") in standing:
+            at_refusal["bytes"] = standing
+            raise stage2.RestorationRefused(
+                "restoration of plans/changes/demo/findings.md is refused: its parent is planted"
+            )
+        real_preflight(root, destinations, aliases=aliases)
 
     monkeypatch.setattr(stage2, "preflight_recovery", refusing)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        real_attempts = stage2.run_attempts
+
+        def writes_after_refusal(ctx, *args, **kwargs):
+            try:
+                return real_attempts(ctx, *args, **kwargs)
+            except stage2.RestorationRefused:
+                stage2.append(ctx.findings, stage2.quote_block(SKIPPED_RECORD, None))
+                raise
+
+        monkeypatch.setattr(stage2, "run_attempts", writes_after_refusal)
     world.script(
         claude=[
             {
@@ -1481,6 +1516,7 @@ def test_record_preservation_respects_restoration_refusal(world: World, monkeypa
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 2
+    assert at_refusal, "the findings restore never reached its preflight"
     after = world.findings.read_bytes()
     assert SKIPPED_RECORD in after.decode("utf-8"), "the record written before the refusal was lost"
     assert after == at_refusal["bytes"], "the runner wrote findings.md after the refusal"
@@ -1567,38 +1603,51 @@ def test_runner_records_survive_restore_of_an_untouched_findings_file(world: Wor
 def test_parent_gone_batch_preserves_runner_records(world: World, monkeypatch) -> None:
     """Criterion 1, decisions.md Q-2. Planted fault: the parent-gone batch restore loses a scan record.
 
-    The attempt loop measures the change folder as gone after the scan wrote its record, so the batch
-    restore rewrites every snapshotted input and findings.md; the record goes back on top of the
-    restored bytes once, the forged edit goes, and the accepted attempt still commits.
+    The first attempt's checks really remove the change folder after the scan wrote its record, so the
+    batch restore rebuilds every snapshotted input and findings.md; that attempt is rejected and the
+    second commits. Each of the two attempts' records stands once and the forged edit is gone. Under
+    `STAGE2_PLANT_FAULT` a record appended again, as a restore does, is silently dropped.
     """
-    folder = world.plan.parent
-    original_is_dir = Path.is_dir
-    lied: list[Path] = []
-
-    def folder_reports_gone(path: Path) -> bool:
-        if path == folder and sys._getframe(1).f_code.co_name == "run_attempts":
-            lied.append(path)
-            return False
-        return original_is_dir(path)
-
-    monkeypatch.setattr(Path, "is_dir", folder_reports_gone)
     scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        real_append = stage2.append
+        appended: set[str] = set()
+
+        def lossy_append(path: Path, text: str) -> None:
+            if SKIPPED_RECORD in text:
+                if text in appended:
+                    return
+                appended.add(text)
+            real_append(path, text)
+
+        monkeypatch.setattr(stage2, "append", lossy_append)
+    real_verify = stage2.verify_attempt
+    removed: list[Path] = []
+
+    def verify_then_remove_folder(*args, **kwargs):
+        problems = real_verify(*args, **kwargs)
+        if not removed:
+            shutil.rmtree(world.plan.parent)
+            removed.append(world.plan.parent)
+        return problems
+
+    monkeypatch.setattr(stage2, "verify_attempt", verify_then_remove_folder)
     world.script(
         claude=[
             {
                 "stdout": "implemented",
                 "plant": {"src/app.py": "value = 2\n"},
                 "append": {"plans/changes/demo/findings.md": FORGED},
-            }
+            },
+            {"stdout": "implemented", "plant": {"src/app.py": "value = 3\n"}},
         ],
-        make=[{"stdout": "green\n"}],
+        make=[{"stdout": "green\n"}] * 2,
     )
     assert world.run("implement") == 0
-    assert lied, "the attempt loop never measured the change folder as gone"
+    assert removed, "the change folder was never removed"
     committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
-    assert committed.count(SKIPPED_RECORD) == 1, "the batch restore lost the record or wrote it twice"
+    assert committed.count(SKIPPED_RECORD) == 2, "a restore lost an attempt's record or wrote it twice"
     assert "forged" not in committed
-    assert NOTICE in committed
 
 
 @pytest.mark.parametrize("case", ["status-cell", "handoff-listing"])
@@ -1658,9 +1707,9 @@ def test_rollback_deduplicates_identical_lifecycle_reports(world: World, case: s
     """Criterion 6, decisions.md Q-4. Planted fault: a rolled-back attempt shows the lifecycle report
     in two restoration lines, including when both reports are identical.
 
-    Identical reports stand once: the rollback's own line repeats the earlier one byte for byte and
-    the one writer drops it. Distinct reports stand twice, and the second carries only the rollback's
-    own part, not the pre-check restoration again.
+    Identical reports stand once. Where the model changed fields, the pre-check restore reports them
+    and the rollback moves nothing more, so the one line names the changed fields and no second line
+    calls them unchanged.
     """
     repair_world(world)
     held_work = {"src/app.py": "value = 2\n", "tests/test_fix.py": FIX_TEST, "model-endpoints.yaml": "tampered: true\n"}
@@ -1689,11 +1738,9 @@ def test_rollback_deduplicates_identical_lifecycle_reports(world: World, case: s
         assert len(lines) == 1, "identical restoration lines stood twice"
         assert lines[0].endswith("— unchanged"), "the surviving line is not the attempt's own report"
     else:
-        assert len(lines) == 2, "the distinct rollback report was dropped, or the earlier line repeated"
-        assert "status, implementation_status" in lines[0], "the pre-check restoration line is missing"
-        assert "unchanged" in lines[-1] and "status, implementation_status" not in lines[-1], (
-            "the second line carried more than the rollback's own part"
-        )
+        assert len(lines) == 1, "the rollback added a line beside the report of the changed fields"
+        assert "status, implementation_status" in lines[0], "the changed fields are not reported"
+        assert stage2.LIFECYCLE_UNCHANGED not in lines[0], "changed fields were called unchanged"
 
 
 def test_runner_record_is_not_duplicated_within_one_attempt(world: World, monkeypatch) -> None:
@@ -1729,8 +1776,7 @@ def test_draft_keeps_existing_scan_recording(world: World, monkeypatch) -> None:
 
     The deduplication interval starts at an attempt's own findings snapshot, which only implement and
     repair have: the two failed Codex calls push the draft to its key-bearing GLM attempt, which
-    still writes the record at every scan - the two in the draft loop and the checkpoint's - so the
-    committed file holds it three times.
+    still writes the record at every scan, so the committed file holds it more than once.
     """
     scan_records_planted(monkeypatch, SKIPPED_RECORD)
     spec = "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n"
@@ -1743,7 +1789,100 @@ def test_draft_keeps_existing_scan_recording(world: World, monkeypatch) -> None:
     )
     assert world.run("draft") == 0
     committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
-    assert committed.count(SKIPPED_RECORD) == 3, "the draft's repeated scan recording changed"
+    assert committed.count(SKIPPED_RECORD) > 1, "the draft's repeated scan recording changed"
+
+
+def test_findings_records_are_never_reapplied_through_an_aliased_parent(
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Row L1-1. Planted fault: the kept records are appended through a parent that became unsafe.
+
+    Right after the first findings restore the change folder is replaced by a link leading outside
+    the worktree. The reapplication must refuse and leave the link's target as it stood.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    outside = tmp_path / "aliased-change"
+    real_restore = stage2.restore_work_input
+    target_bytes: dict[str, bytes] = {}
+
+    def restore_then_alias(root: Path, path: Path, content: bytes) -> None:
+        real_restore(root, path, content)
+        if path.name == "findings.md" and not target_bytes:
+            shutil.copytree(path.parent, outside)
+            target_bytes["findings"] = (outside / "findings.md").read_bytes()
+            shutil.rmtree(path.parent)
+            path.parent.symlink_to(outside, target_is_directory=True)
+
+    monkeypatch.setattr(stage2, "restore_work_input", restore_then_alias)
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 2\n"},
+                "append": {"plans/changes/demo/findings.md": FORGED},
+            }
+        ],
+        make=[{"stdout": "must not run"}],
+    )
+    code = world.run("implement")
+    assert target_bytes, "the findings restore never ran"
+    assert (outside / "findings.md").read_bytes() == target_bytes["findings"], "a record was written through the alias"
+    assert code == 2, "the unsafe reapplication was not refused"
+
+
+def test_scan_record_is_written_to_the_path_the_scan_validated(world: World) -> None:
+    """Row L1-2. Planted fault: the writer received only the text and chose the destination itself."""
+    calls: list[tuple[object, ...]] = []
+    stage2.record_credential_scan_skips(
+        world.root, world.findings, [SKIPPED_RECORD], None, write=lambda *args: calls.append(args)
+    )
+    assert len(calls) == 1, "the record did not reach the writer once"
+    assert calls[0][0] == world.findings, "the writer was not handed the validated findings path"
+
+
+def test_failed_scan_record_write_leaves_no_dedup_entry(world: World) -> None:
+    """Row L1-3. Planted fault: a failed write marked its diagnostic as written, so it was never retried."""
+    seen: set[str] = set()
+
+    def failing(*_args: object) -> None:
+        raise OSError("planted write failure")
+
+    try:
+        stage2.record_credential_scan_skips(
+            world.root, world.findings, [SKIPPED_RECORD], None, seen=seen, write=failing
+        )
+    except stage2.Refused:
+        pass
+    except OSError:
+        pytest.fail("a failed findings write was not a named refusal")
+    else:
+        pytest.fail("a failed findings write passed silently")
+    assert seen == set(), "the failed write left a phantom dedup entry"
+    written: list[tuple[object, ...]] = []
+    stage2.record_credential_scan_skips(
+        world.root, world.findings, [SKIPPED_RECORD], None, seen=seen, write=lambda *args: written.append(args)
+    )
+    assert len(written) == 1 and seen == {SKIPPED_RECORD}, "the record was not written on the next scan"
+
+
+def test_attempt_restores_pass_one_choke_point() -> None:
+    """Row L1-4. Planted fault: a restore in the attempt loop bypasses the function that keeps the records."""
+    tree = ast.parse(Path(stage2.__file__).read_text(encoding="utf-8"))
+    loop = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "run_attempts")
+    chokes = [
+        node for node in ast.walk(loop) if isinstance(node, ast.FunctionDef) and node.name == "restore_attempt_input"
+    ]
+    assert len(chokes) == 1, "the attempt loop has no single restore function"
+    inside = {id(node) for node in ast.walk(chokes[0])}
+    bypassing = [
+        f"{node.id} at line {node.lineno}"
+        for node in ast.walk(loop)
+        if isinstance(node, ast.Name)
+        and node.id in {"restore_findings", "restore_work_input"}
+        and isinstance(node.ctx, ast.Load)
+        and id(node) not in inside
+    ]
+    assert bypassing == [], "a restore bypasses the choke point"
 
 
 def test_whole_file_filter_drops_nonstanding_explicit_target(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

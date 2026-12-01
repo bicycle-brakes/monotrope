@@ -7697,7 +7697,7 @@ def remove_changed_credential(
     against: str = "HEAD",
     findings: Path | None = None,
     scan_seen: set[str] | None = None,
-    write_record: Callable[[str], None] | None = None,
+    write_record: Callable[[Path, str], None] | None = None,
 ) -> list[Path]:
     """Remove an exact GLM credential from changed regular files and name those files.
 
@@ -7749,7 +7749,7 @@ def record_credential_scan_skips(
     diagnostics: list[str],
     key: str | None,
     seen: set[str] | None = None,
-    write: Callable[[str], None] | None = None,
+    write: Callable[[Path, str], None] | None = None,
 ) -> None:
     """Record scan limits only in a contained regular call record, never through an alias.
 
@@ -7764,15 +7764,18 @@ def record_credential_scan_skips(
     if findings.is_symlink() or (findings.exists() and (not findings.is_file() or findings.stat().st_nlink > 1)):
         return
     fresh = [d for d in diagnostics if seen is None or d not in seen]
-    if seen is not None:
-        seen.update(fresh)
     if not fresh:
         return
     block = quote_block("\n".join(fresh), key)
-    if write is not None:
-        write(block)
-    else:
-        append(findings, block)
+    try:
+        if write is not None:
+            write(findings, block)
+        else:
+            append(findings, block)
+    except OSError as error:
+        raise Refused(f"credential scan record could not be written: {error}") from error
+    if seen is not None:
+        seen.update(fresh)
 
 
 def credential_message(exposed: list[Path]) -> str:
@@ -9887,7 +9890,7 @@ def checkpoint(
     scope_rules: dict[str, bytes] | None = None,
     scope_ignored: dict[Path, tuple[int, int]] | None = None,
     scan_seen: set[str] | None = None,
-    write_scan_record: Callable[[str], None] | None = None,
+    write_scan_record: Callable[[Path, str], None] | None = None,
 ) -> None:
     """Commit a passing work phase and prove the one clean descendant commit.
 
@@ -12341,13 +12344,38 @@ def run_attempts(
             """The one writer for the runner's own findings appends of this attempt."""
             if text in records:
                 return
-            records.append(text)
             append(path, text)
+            records.append(text)
 
-        def reapply_runner_records(path=ctx.findings, records=runner_records) -> None:
-            """Put every runner record back that the snapshot restore just removed."""
-            for text in records:
-                append(path, text)
+        def write_scan_record(path: Path, text: str) -> None:
+            write_runner_record(text, path=path)
+
+        def restore_attempt_input(
+            path: Path,
+            content: bytes | None = None,
+            kept=kept,
+            records=runner_records,
+        ) -> None:
+            """The one way this attempt puts a snapshotted file back, findings.md included.
+
+            `content` holds the bytes to restore; None means the verb's own findings snapshot. Every
+            restore of the attempt goes through here, so after any restore of findings.md the
+            runner's own records go back on top and no restore can skip them.
+            """
+            if content is None:
+                restore_findings(kept)
+            else:
+                restore_work_input(root, path, content)
+            if path != ctx.findings:
+                return
+            unsafe = restoration_parent_problem(root, path) is not None
+            if unsafe or path.is_symlink() or (path.exists() and (not path.is_file() or path.stat().st_nlink > 1)):
+                raise RestorationRefused(f"findings record restoration is refused: unsafe destination {path}")
+            try:
+                for text in records:
+                    append(path, text)
+            except OSError as append_error:
+                raise RestorationRefused(f"findings record restoration is refused: {append_error}") from append_error
 
         def restore_attempt_lifecycle(
             lifecycle_before=lifecycle_before,
@@ -12360,7 +12388,6 @@ def run_attempts(
             original: BaseException | None = None,
             kept=kept,
             destinations=(*inputs_before, ctx.findings),
-            records=runner_records,
         ) -> None:
             """Put findings.md back, refusing first when its parent would carry the write outside."""
             # Even implement (without a findings snapshot) must validate the complete batch
@@ -12371,11 +12398,9 @@ def run_attempts(
                 preserve_attempt_failure(safety_error, original)
                 raise
             if kept is not None:
-                restore_findings(kept)
                 # The refusal above stands ahead of every write: after it nothing is written,
-                # so a record from before the refusal simply remains (criterion 4). After a
-                # passed restore, the runner's own records go back on top of the snapshot.
-                reapply_runner_records(path=ctx.findings, records=records)
+                # so a record from before the refusal simply remains (criterion 4).
+                restore_attempt_input(ctx.findings)
 
         unmeasured: str | None = None
         # This call's own ledger-clearing evidence, fresh per attempt: what verification actually
@@ -12577,7 +12602,7 @@ def run_attempts(
                         ignored_before,
                         findings=ctx.findings,
                         scan_seen=scan_seen,
-                        write_record=write_runner_record,
+                        write_record=write_scan_record,
                     )
                 try:
                     saved = save_attempt(root, baseline, ctx.change, f"{verb}-attempt-{attempt}")
@@ -12610,7 +12635,7 @@ def run_attempts(
                     ignored_before,
                     findings=ctx.findings,
                     scan_seen=scan_seen,
-                    write_record=write_runner_record,
+                    write_record=write_scan_record,
                 )
                 if exposed:
                     error = Refused(credential_message(exposed))
@@ -12657,10 +12682,9 @@ def run_attempts(
                 unchanged = findings_after_call == findings_before
                 if not unchanged:
                     preflight_recovery(root, {**inputs_before, ctx.findings: findings_before}, aliases=aliases)
-                    restore_findings(kept)
                     # The scan record this attempt wrote between call and restore goes back on
                     # top of the snapshot; a later scan does not recreate it (criterion 1).
-                    reapply_runner_records(path=ctx.findings, records=runner_records)
+                    restore_attempt_input(ctx.findings)
                     findings_restored = True
             # The lifecycle fields go back before any post-run check, the derived preparation or the
             # checkpoint reads the documents; the changed-file measurement above still names the
@@ -12799,8 +12823,7 @@ def run_attempts(
                 # The runner's own findings records of this attempt go back on top of the restored
                 # findings bytes, as at every restore (criterion 1, decisions.md Q-2).
                 for path, content in batch.items():
-                    restore_work_input(root, path, content)
-                reapply_runner_records(path=ctx.findings, records=runner_records)
+                    restore_attempt_input(path, content)
             if not problems and answer_check is not None:
                 problems = answer_check(answer)
             scope_inventory_failed = scope_before is not None and scope_problem is not None and scope_new is None
@@ -12905,7 +12928,7 @@ def run_attempts(
                     ignored_before,
                     findings=ctx.findings,
                     scan_seen=scan_seen,
-                    write_record=write_runner_record,
+                    write_record=write_scan_record,
                 )
             if exposed:
                 if not problems:
@@ -13008,7 +13031,7 @@ def run_attempts(
                         scope_ignored=scope_ignored,
                         attempt_label=f"{verb}-attempt-{attempt}",
                         scan_seen=scan_seen,
-                        write_scan_record=write_runner_record,
+                        write_scan_record=write_scan_record,
                     )
                 except CheckpointRolledBack as error:
                     # `before_commit` may have written statuses (a repair's `fixed — <test>`) that the
@@ -13034,17 +13057,19 @@ def run_attempts(
                         for line in [*lifecycle_report, *rollback_report, *broken]:
                             error.args = (f"{error}; {LIFECYCLE_LABEL}: {line}",)
                     if kept is not None and not moved:
-                        restore_findings(kept)
                         # The accepted path's records - the restoration line written before the
                         # checkpoint, the restore notice, the scan records - go back on top of the
                         # snapshot. The `fixed —` status cells `before_commit` wrote are not among
                         # them: a rolled-back commit's statuses go (criterion 1's exceptions).
-                        reapply_runner_records(path=ctx.findings, records=runner_records)
+                        restore_attempt_input(ctx.findings)
                     if protect_lifecycle:
-                        # The earlier report's line survived the restore above; this write carries
-                        # only the rollback's own part, so no identical line stands twice
-                        # (criterion 6, decisions.md Q-4).
-                        persist_lifecycle_report([*rollback_report, *broken])
+                        # The pre-check line survived the restore above and names the fields the
+                        # model changed. A second line is written only for what the rollback itself
+                        # moved or found broken: its "unchanged" entries would contradict the first
+                        # line (criterion 6, decisions.md Q-4).
+                        own = [line for line in rollback_report if not line.endswith(f" — {LIFECYCLE_UNCHANGED}")]
+                        if own or broken:
+                            persist_lifecycle_report([*own, *broken])
                     raise
                 if after_commit is not None:
                     after_commit()
@@ -13061,7 +13086,7 @@ def run_attempts(
                 # The batch stands rechecked at this recovery boundary; a refusal leaves it unwritten.
                 preflight_recovery(root, inputs_before, aliases=aliases)
                 for path, content in inputs_before.items():
-                    restore_work_input(root, path, content)
+                    restore_attempt_input(path, content)
                 stamp_updated(ctx.plan)
         except BaseException as error:
             # Include interrupts: an exceptional departure of a completed attempt logs first,

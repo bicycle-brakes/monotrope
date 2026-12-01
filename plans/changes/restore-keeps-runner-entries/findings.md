@@ -347,3 +347,125 @@ Stage-2 call, 2026-12-01: review-loop · endpoint opencode-go · model qwen3.8-f
 ## Orchestrator hand finish — 2026-12-01
 
 The implement run of 2026-11-30 ended red: attempt 2's full `make verify` failed `tests/test_stage2.py::test_repair_lifecycle_checkpoint_rollback_reports_restoration` (fixed by attempt 3) and `tests/test_feedback_channel.py::test_every_skip_here_carries_a_future_expiry_date`; attempt 3 stopped only on the second, whose six skip deadlines had expired on 2026-11-30 and which origin/main moved to 2026-12-31 (23344b9d). The orchestrator kept attempt 3 by hand, merged origin/main, and the full `make verify` is green on the merge (loop row L1-12). Spec criterion 6 now cites decisions.md Q-3 instead of "S-12 reading A" (loop row L1-11).
+
+Stage-2 call, 2026-12-01: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1351 files, 6348 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +41 -26
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/restore-keeps-runner-entries/plan.md, plans/changes/restore-keeps-runner-entries/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `scripts/stage2.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+>       |
+> 12363 |                 raise RestorationRefused(f"findings record restoration is refused: unsafe destination {path}")
+> 12364 |             try:
+> 12365 |                 for text in runner_records:
+>       |                             ^^^^^^^^^^^^^^ B023
+> 12366 |                     append(path, text)
+> 12367 |             except OSError as error:
+>       |
+>
+> scripts/stage2.py:12368:85: B023 Function definition does not bind loop variable `error`
+>       |
+> 12366 |                     append(path, text)
+> 12367 |             except OSError as error:
+> 12368 |                 raise RestorationRefused(f"findings record restoration is refused: {error}") from error
+>       |                                                                                     ^^^^^ B023
+> 12369 |
+> 12370 |         def restore_attempt_lifecycle(
+>       |
+>
+> scripts/stage2.py:12368:99: B023 Function definition does not bind loop variable `error`
+>       |
+> 12366 |                     append(path, text)
+> 12367 |             except OSError as error:
+> 12368 |                 raise RestorationRefused(f"findings record restoration is refused: {error}") from error
+>       |                                                                                                   ^^^^^ B023
+> 12369 |
+> 12370 |         def restore_attempt_lifecycle(
+>       |
+>
+> scripts/stage2.py:12381:13: ARG001 Unused function argument: `records`
+>       |
+> 12379 |             kept=kept,
+> 12380 |             destinations=(*inputs_before, ctx.findings),
+> 12381 |             records=runner_records,
+>       |             ^^^^^^^ ARG001
+> 12382 |         ) -> None:
+> 12383 |             """Put findings.md back, refusing first when its parent would carry the write outside."""
+>       |
+>
+> scripts/stage2.py:12677:71: B023 Function definition does not bind loop variable `kept`
+>       |
+> 12675 |                 if not unchanged:
+> 12676 |                     preflight_recovery(root, {**inputs_before, ctx.findings: findings_before}, aliases=aliases)
+> 12677 |                     restore_attempt_findings(lambda: restore_findings(kept))
+>       |                                                                       ^^^^ B023
+> 12678 |                     # The scan record this attempt wrote between call and restore goes back on
+> 12679 |                     # top of the snapshot; a later scan does not recreate it (criterion 1).
+>       |
+>
+> scripts/stage2.py:12819:83: B023 Function definition does not bind loop variable `path`
+>       |
+> 12817 |                 for path, content in batch.items():
+> 12818 |                     if path == ctx.findings:
+> 12819 |                         restore_attempt_findings(lambda: restore_work_input(root, path, content))
+>       |                                                                                   ^^^^ B023
+> 12820 |                     else:
+> 12821 |                         restore_work_input(root, path, content)
+>       |
+>
+> scripts/stage2.py:12819:89: B023 Function definition does not bind loop variable `content`
+>       |
+> 12817 |                 for path, content in batch.items():
+> 12818 |                     if path == ctx.findings:
+> 12819 |                         restore_attempt_findings(lambda: restore_work_input(root, path, content))
+>       |                                                                                         ^^^^^^^ B023
+> 12820 |                     else:
+> 12821 |                         restore_work_input(root, path, content)
+>       |
+>
+> scripts/stage2.py:13055:75: B023 Function definition does not bind loop variable `kept`
+>       |
+> 13053 |                             error.args = (f"{error}; {LIFECYCLE_LABEL}: {line}",)
+> 13054 |                     if kept is not None and not moved:
+> 13055 |                         restore_attempt_findings(lambda: restore_findings(kept))
+>       |                                                                           ^^^^ B023
+> 13056 |                         # The accepted path's records - the restoration line written before the
+> 13057 |                         # checkpoint, the restore notice, the scan records - go back on top of the
+>       |
+>
+> Found 8 errors.
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/restore-keeps-runner-entries/stage2/attempts/restore-keeps-runner-entries/attempt-1-20261201T003437411688Z-7d1fe21a.md
+> ```
+
+Stage-2 call, 2026-12-01: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1351 files, 6348 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +9 -9
+> - `tests/test_stage2_fail_fast.py` +3 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/restore-keeps-runner-entries/plan.md, plans/changes/restore-keeps-runner-entries/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L1-1: no fixed line
+> - L1-2: no fixed line
+> - L1-3: no fixed line
+> - L1-4: no fixed line
+> - L1-6: no fixed line
+> - L1-13: no fixed line
+> - L1-14: no fixed line
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/restore-keeps-runner-entries/stage2/attempts/restore-keeps-runner-entries/attempt-2-20261201T003437411688Z-7d1fe21a.md
+> ```
+
+Stage-2 call, 2026-12-01: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1351 files, 6349 commits, 12 rules.
+
+Runner restoration, 2026-12-01: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/restore-keeps-runner-entries/plan.md, plans/changes/restore-keeps-runner-entries/spec.md — unchanged
