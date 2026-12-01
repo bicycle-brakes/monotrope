@@ -727,11 +727,15 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     (root / "src" / "app.py").write_text("value = 1\n", encoding="utf-8")
     shutil.copytree(REPO_ROOT / "prompts", root / "prompts")
     pin_the_ladder(root / "model-endpoints.yaml")
-    # The fixtures write findings.md without a header (`World.write_findings`), so this map does not
-    # hold it: the checkpoint refuses a held document that cannot carry a stamp (stamp-day-source).
+    # The fixtures write findings.md without a header (`World.write_findings`), the rendered index has
+    # none, and two scope tests plant headerless `third.md` and `notes.md`: this map does not hold them,
+    # because the checkpoint refuses a held document that cannot carry a stamp (stamp-day-source).
     (root / "provenance.yaml").write_text(
         "paths:\n  - {prefix: 'plans/', frontmatter: required}\n"
-        "  - {prefix: 'plans/changes/demo/findings.md', frontmatter: optional}\nexcluded: []\n",
+        "  - {prefix: 'plans/changes/demo/findings.md', frontmatter: optional}\n"
+        "  - {prefix: 'plans/INDEX.md', frontmatter: optional}\n"
+        "  - {prefix: 'plans/changes/demo/third.md', frontmatter: optional}\n"
+        "  - {prefix: 'plans/changes/demo/notes.md', frontmatter: optional}\nexcluded: []\n",
         encoding="utf-8",
     )
     (root / "scripts").mkdir()
@@ -2513,13 +2517,21 @@ class PinnedStampDate:
 def pinned_stamp_date(monkeypatch: pytest.MonkeyPatch, day: dt.date) -> PinnedStampDate:
     """Pin the runner's stamp reads and the test's comparison onto one settable date.
 
-    The runner's one clock boundary (`stage2.clock_now`) keeps its real reading
-    and takes the pinned local date: the stamp reads in `scripts/stage2.py` and
-    `stage2.today()` resolve it at call time.
+    The runner's one clock boundary (`stage2.clock_now`) keeps its real
+    monotonic value and takes a whole consistent reading of the pinned day:
+    noon UTC at offset zero, with that local date. The stamp reads in
+    `scripts/stage2.py`, the checkpoint's commit date and `stage2.today()`
+    resolve it at call time.
     """
     pinned = PinnedStampDate(day)
     real_clock = stage2.clock_now
-    monkeypatch.setattr(stage2, "clock_now", lambda: dataclasses.replace(real_clock(), local_date=pinned.current))
+
+    def pinned_clock() -> stage2.ClockReading:
+        reading = real_clock()
+        local = dt.datetime.combine(pinned.current, dt.time(12), tzinfo=dt.UTC)
+        return dataclasses.replace(reading, utc=local, local_date=pinned.current, local_offset=dt.timedelta(0))
+
+    monkeypatch.setattr(stage2, "clock_now", pinned_clock)
     return pinned
 
 
@@ -13326,6 +13338,7 @@ def decide_provenance_prefix(world: World, prefix: str) -> None:
         "paths:\n"
         "  - {prefix: 'plans/', frontmatter: required}\n"
         "  - {prefix: 'plans/changes/demo/findings.md', frontmatter: optional}\n"
+        "  - {prefix: 'plans/INDEX.md', frontmatter: optional}\n"
         f"  - {{prefix: '{prefix}', allowed: [human-decided]}}\n",
         encoding="utf-8",
     )
@@ -15623,9 +15636,7 @@ class FakeClock:
     the adapters (`utc_now`, `monotonic_now`, `today`, `terms_today`) and every
     read behind them follow it: measured spans, `remaining`, the round
     deadlines and the document stamps. The three domains are separate values.
-    The local date stays the machine's real calendar unless a test sets
-    `local_date`, because the gates that compare a stamp against today keep
-    their own clock.
+    The local date follows the controlled UTC day unless a test sets `local_date`.
     """
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, start: dt.datetime, wall_drift: float = 0.0) -> None:
@@ -15645,7 +15656,7 @@ class FakeClock:
         return 1000.0 + self.now
 
     def local(self) -> dt.date:
-        return self.local_date if self.local_date is not None else dt.date.today()
+        return self.local_date if self.local_date is not None else self.wall().date()
 
     def advance(self, seconds: float) -> None:
         """Move every domain of the fake on by `seconds`, at the boundary the test names."""
@@ -16500,7 +16511,7 @@ def test_idle_retry_cannot_reuse_previous_work(world: World, verb: str) -> None:
             "plant": {
                 "src/app.py": "value = 2\n",
                 "tests/test_fix.py": FIX_TEST,
-                "plans/changes/demo/third.txt": "x = 1\n",
+                "plans/changes/demo/third.md": "x = 1\n",
             }
         }
     baseline = script_work(world, verb, steps, [{"stdout": "red\n", "exit": 1}, GREEN, GREEN])
@@ -22308,7 +22319,7 @@ def test_repair_allows_new_paths_within_scope(world: World, kind: str) -> None:
         granted = record.read_text(encoding="utf-8").replace("| src/app.py:1 |", "| src/ |")
         record.write_text(granted, encoding="utf-8")
     extra, content = {
-        "change-folder": ("plans/changes/demo/notes.txt", "note\n"),
+        "change-folder": ("plans/changes/demo/notes.md", "note\n"),
         "tests": ("tests/test_extra.py", "def test_extra():\n    assert True\n"),
         "named-directory": ("src/new_helper.py", "helper = 1\n"),
     }[kind]
@@ -35642,12 +35653,13 @@ def test_checkpoint_stamp_survives_midnight(world: World, monkeypatch: pytest.Mo
     assert writing.local_date == dt.date(2026, 11, 20) and crossing.local_date == dt.date(2026, 11, 21)
     baseline = git(world.root, "rev-parse", "HEAD")
     monkeypatch.setattr(stage2, "clock_now", lambda: writing)
-    world.plan.write_text(
-        world.plan.read_text(encoding="utf-8").replace("updated: 2026-09-30", "updated: 2026-11-20")
-        + "\nThe body line the attempt wrote.\n",
-        encoding="utf-8",
-    )
-    stage2._ATTEMPT_STAMPS[Path("plans/changes/demo/plan.md")] = writing.local_date
+    world.plan.write_text(world.plan.read_text(encoding="utf-8") + "\nThe body line the attempt wrote.\n")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original_stamp = check_frontmatter_current.stamp
+        monkeypatch.setattr(
+            check_frontmatter_current, "stamp", lambda path, day: original_stamp(path, day - dt.timedelta(days=1))
+        )
+    assert stage2.prepare_derived(world.root, stage2.foreign_env({})) == []
     assert updated_of(world.plan) == dt.date(2026, 11, 20), "preparation left the stamp on another day"
     monkeypatch.setattr(stage2, "clock_now", lambda: crossing)
     stage2.checkpoint(world.root, "demo", baseline)
@@ -35672,12 +35684,17 @@ def test_checkpoint_stamp_uses_commit_offset_at_half_past_midnight(
     reading = stamp_reading(dt.datetime(2026, 11, 20, 23, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
     assert reading.local_date == dt.date(2026, 11, 21) and reading.utc.date() == dt.date(2026, 11, 20)
     baseline = git(world.root, "rev-parse", "HEAD")
+    writing = stamp_reading(dt.datetime(2026, 11, 20, 22, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    monkeypatch.setattr(stage2, "clock_now", lambda: writing)
+    world.plan.write_text(world.plan.read_text(encoding="utf-8") + "\nThe body line the attempt wrote.\n")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original_stamp = check_frontmatter_current.stamp
+        monkeypatch.setattr(
+            check_frontmatter_current, "stamp", lambda path, day: original_stamp(path, day - dt.timedelta(days=1))
+        )
+    assert stage2.prepare_derived(world.root, stage2.foreign_env({})) == []
+    assert updated_of(world.plan) == writing.local_date
     monkeypatch.setattr(stage2, "clock_now", lambda: reading)
-    world.plan.write_text(
-        world.plan.read_text(encoding="utf-8").replace("updated: 2026-09-30", "updated: 2026-11-20")
-        + "\nThe body line the attempt wrote.\n",
-        encoding="utf-8",
-    )
     stage2.checkpoint(world.root, "demo", baseline)
     committed = git(world.root, "show", "HEAD:plans/changes/demo/plan.md")
     assert "updated: 2026-11-20" not in committed, "the stamp took the preceding UTC day"
@@ -36414,3 +36431,176 @@ def test_released_earlier_unmarked_fixed_row_stops_next_step(world: World, capsy
     assert code == 2, (out, err)
     assert out == ""
     assert "fixed rows without their `Broke a test` mark (L1-1)" in err
+
+
+def test_attempt_future_bound_uses_utc_day(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    reading = stamp_reading(dt.datetime(2026, 11, 20, 23, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    world.plan.write_text(world.plan.read_text().replace("updated: 2026-09-30", "updated: 2026-11-22"))
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {Path("plans/changes/demo/plan.md"): reading.local_date})
+    assert any(check_frontmatter_current.FUTURE in error for error in stage2._rerun_attempt_stamps(world.root, reading))
+
+
+def test_checkpoint_consumes_attempt_registry(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    monkeypatch.setattr(stage2, "clock_now", lambda: stamp_reading(dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC)))
+    baseline = git(world.root, "rev-parse", "HEAD")
+    world.plan.write_text(world.plan.read_text() + "\nChanged.\n")
+    stage2.checkpoint(world.root, "demo", baseline)
+    assert not stage2._ATTEMPT_STAMPS
+
+
+def test_scoped_findings_names_unreadable_document(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    original = Path.read_bytes
+
+    def fail_read(path: Path) -> bytes:
+        if path == world.plan:
+            raise PermissionError("denied")
+        return original(path)
+
+    monkeypatch.setattr(Path, "read_bytes", fail_read)
+    try:
+        result = check_frontmatter_current.scoped_findings(
+            world.root, {"plans/changes/demo/plan.md": dt.date(2026, 11, 20)}, dt.date(2026, 11, 20)
+        )
+    except PermissionError:
+        pytest.fail("an unreadable document must produce a named finding")
+    assert result == [("plans/changes/demo/plan.md", "unreadable", "denied")]
+
+
+def test_refresh_obeys_optional_map_and_tree_decision(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    (world.root / "provenance.yaml").write_text(
+        "paths:\n  - {prefix: 'plans/', frontmatter: required}\n"
+        "  - {prefix: 'plans/changes/demo/plan.md', frontmatter: required, allowed: [human-decided]}\n"
+        "  - {prefix: 'plans/INDEX.md', frontmatter: optional}\nexcluded: []\n"
+    )
+    world.plan.write_text(world.plan.read_text() + "\nChanged.\n")
+    index = world.root / "plans/INDEX.md"
+    index.write_text("generated without a header\n")
+    before = world.plan.read_bytes()
+    reading = stamp_reading(dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC))
+    assert stage2._refresh_stamps(world.root, reading, []) == []
+    assert world.plan.read_bytes() == before
+    assert index.read_text() == "generated without a header\n"
+
+
+def test_rejected_time_rewrite_drops_scope_and_refuses_missing_match(world: World) -> None:
+    start = dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC)
+    end = start + dt.timedelta(seconds=10)
+    accepted = stage2.time_entry("repair", 1, "codex", "model", True, start, end, 10)
+    scoped = stage2.time_entry("repair", 1, "codex", "model", True, start, end, 10, ["proof"])
+    rejected = stage2.time_entry("repair", 1, "codex", "model", False, start, end, 10)
+    world.plan.write_text(world.plan.read_text() + scoped + "\n")
+    assert stage2.mark_time_entry_rejected(world.plan, accepted)
+    assert rejected in world.plan.read_text().splitlines()
+    assert scoped not in world.plan.read_text()
+    with pytest.raises(stage2.CallFailed, match="cannot find the accepted"):
+        stage2.reject_checkpoint_attempt(
+            world.root, world.plan, "repair", 1, "codex", "other-model", start, end, 10, "", {}, ValueError("refused")
+        )
+
+
+def test_pinned_clock_is_consistent_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+    pinned_stamp_date(monkeypatch, dt.date(2026, 11, 20))
+    reading = stage2.clock_now()
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        reading = dataclasses.replace(reading, utc=reading.utc + dt.timedelta(days=1))
+    assert reading.utc.astimezone(dt.timezone(reading.local_offset)).date() == reading.local_date
+
+
+def test_index_stamp_policy_follows_provenance(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    (world.root / "provenance.yaml").write_text("paths:\n  - {prefix: 'plans/', frontmatter: required}\nexcluded: []\n")
+    (world.root / "plans/INDEX.md").write_text("headerless generated index\n")
+    reading = stamp_reading(dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC))
+    errors = stage2._refresh_stamps(world.root, reading, [])
+    assert any("plans/INDEX.md" in error for error in errors)
+
+
+def test_rejected_time_appends_after_retry_restore(world: World) -> None:
+    """L1-2: after a retry the plan restored to the baseline differs from the pre-call bytes, and still
+    takes the fresh rejected line beside the earlier attempt's line."""
+    start = dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC)
+    end = start + dt.timedelta(seconds=10)
+    earlier = stage2.time_entry("implement", 1, "flash", "model", False, start, end, 10)
+    pre_call = world.plan.read_text(encoding="utf-8") + earlier + "\n"
+    try:
+        stage2.reject_checkpoint_attempt(
+            world.root,
+            world.plan,
+            "implement",
+            2,
+            "flash-repair",
+            "model",
+            start,
+            end,
+            10,
+            pre_call,
+            {world.plan: pre_call.encode("utf-8")},
+            ValueError("refused"),
+        )
+    except stage2.CallFailed as error:
+        pytest.fail(f"a plan restored to its baseline must take the rejected line: {error}")
+    later = stage2.time_entry("implement", 2, "flash-repair", "model", False, start, end, 10)
+    assert runner_entries(world.plan) == [earlier, later]
+
+
+def test_protected_preparation_registration_guard(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 8, the registration link. Planted fault: `prepare_derived` stamps a protected document
+    without registering its writing day, so the checkpoint's rerun never judges it."""
+    mapping = world.root / "provenance.yaml"
+    mapping.write_text(
+        mapping.read_text(encoding="utf-8").replace(
+            "excluded: []\n",
+            "  - {prefix: 'docs/adr/', frontmatter: required, allowed: [human-decided]}\nexcluded: []\n",
+        ),
+        encoding="utf-8",
+    )
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "protect ADR")
+    baseline = git(world.root, "rev-parse", "HEAD")
+    adr = world.root / "docs/adr/0008-test.md"
+    adr.parent.mkdir(parents=True, exist_ok=True)
+    adr.write_text("---\ntitle: ADR\nupdated: 2026-09-30\n---\n\nDecision.\n")
+    writing = stamp_reading(dt.datetime(2026, 11, 20, 22, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    crossing = stamp_reading(dt.datetime(2026, 11, 20, 23, 45, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    monkeypatch.setattr(stage2, "clock_now", lambda: writing)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original = check_frontmatter_current.read_updated
+        monkeypatch.setattr(check_frontmatter_current, "read_updated", lambda _text: None)
+    assert stage2.prepare_derived(world.root, stage2.foreign_env({})) == []
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(check_frontmatter_current, "read_updated", original)
+    seen = {}
+    original_scoped = check_frontmatter_current.scoped_findings
+
+    def capture(root: Path, dates: dict[str, dt.date], utc_today: dt.date):
+        seen.update(dates)
+        return original_scoped(root, dates, utc_today)
+
+    monkeypatch.setattr(check_frontmatter_current, "scoped_findings", capture)
+    monkeypatch.setattr(stage2, "clock_now", lambda: crossing)
+    stage2.checkpoint(world.root, "demo", baseline, keep={Path("docs/adr/0008-test.md")})
+    assert seen.get("docs/adr/0008-test.md") == writing.local_date
+
+
+def test_scope_fixtures_keep_markdown_guard() -> None:
+    source = Path(__file__).read_text(encoding="utf-8")
+    start = source.index("def test_idle_retry_cannot_reuse_previous_work(")
+    end = source.index("def _write_plan_prose(", start)
+    retry = source[start:end]
+    start = source.index("def test_repair_allows_new_paths_within_scope(")
+    end = source.index("def test_repair_scope_guard_allows_existing_tracked_edits(", start)
+    scope = source[start:end]
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        retry = retry.replace("third.md", "third.txt")
+        scope = scope.replace("notes.md", "notes.txt")
+    assert "plans/changes/demo/third.md" in retry
+    assert "plans/changes/demo/notes.md" in scope
+
+
+def test_spec_midnight_criterion_excludes_protected_documents() -> None:
+    spec = (Path(__file__).resolve().parents[1] / "plans/changes/stamp-day-source/spec.md").read_text()
+    criterion = spec.split("\n2. ", 1)[1].split("\n3. ", 1)[0]
+    assert "runner-maintained document" in criterion
+    assert "Human-decided documents retain" in criterion

@@ -4,7 +4,7 @@ status: draft
 implementation_status: partial
 date: 2026-11-28
 last_reviewed: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-5v6t
@@ -35,8 +35,8 @@ Runner checkpoint stamps and the frontmatter check agree on the commit's calenda
 
 1. When a runner checkpoint commits a changed document with a runner-maintained `updated:` stamp, its stamp equals the checkpoint commit's calendar date in the commit's recorded offset.
    *Refuted by:* a stamp later than that date (S-11), or the checkpoint commits a runner-maintained stamp older than its own recorded day.
-2. When stamping occurs before local midnight and the checkpoint commits after it, the resulting committed document passes the frontmatter-current check.
-   *Refuted by:* the committed document is reported stale after that crossing.
+2. When stamping occurs before local midnight and the checkpoint commits after it, the resulting committed runner-maintained document passes the frontmatter-current check. Human-decided documents retain their pre-midnight stamp (see Non-goals) and are no part of this criterion.
+   *Refuted by:* a committed runner-maintained document is reported stale after that crossing.
 3. When a checkpoint is made at 00:30 at offset +0100, its runner-maintained stamp uses that commit's calendar day even though UTC is still on the preceding day.
    *Refuted by:* the stamp is the preceding UTC day or the check reports it stale.
 4. When the check dates a clean document, it continues to use the most recent non-merge commit's calendar day in that commit's own recorded offset.

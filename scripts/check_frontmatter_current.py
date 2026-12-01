@@ -474,7 +474,11 @@ def scoped_findings(root: Path, dates: dict[str, date], utc_today: date) -> list
         pfad = root / f
         if not pfad.is_file():
             continue
-        gelesen = read_updated(pfad.read_bytes().decode("utf-8", errors="replace"))
+        try:
+            gelesen = read_updated(pfad.read_bytes().decode("utf-8", errors="replace"))
+        except OSError as error:
+            befunde.append((f, "unreadable", str(error)))
+            continue
         if isinstance(gelesen, str):
             befunde.append((f, gelesen, ""))
             continue

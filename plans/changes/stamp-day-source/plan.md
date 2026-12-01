@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-28
 last_reviewed: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-01
 supersedes: null
 superseded_by: null
 bead: coding-harness-5v6t
@@ -38,6 +38,8 @@ The change is bounded, so no design or ADR is due. Explore used Stage 1, endpoin
 The refresh changes only the `updated:` line on eligible runner-maintained documents and must not admit a held path to the checkpoint. If a refresh after verification changes bytes, rerun the relevant frontmatter check on the final bytes before committing; do not silently commit when that check fails. Do not touch historical commits, unrelated clocks or other change folders.
 
 Scope note (orchestrator, 2026-11-28): spec [DETAIL] S-4 is read under S-12 — the refusal for a document without frontmatter applies only to runner-maintained documents (held, `frontmatter: required`, outside every `human-decided` prefix). Generated or frontmatter-free held files such as `plans/INDEX.md` are not stamped and never refuse a checkpoint; implement attempt 1 was rejected because it refused every checkpoint on `plans/INDEX.md`.
+
+Fixture note (repair of the review findings, 2026-12-01): the test world's provenance map declares `findings.md`, `plans/INDEX.md`, `third.md` and `notes.md` as `frontmatter: optional`. These fixtures are headerless by design, and a held document that cannot carry a stamp now refuses the checkpoint; the two scope tests keep their Markdown fixtures.
 
 ## Verification
 
@@ -74,6 +76,10 @@ Stage-1 route: implement · model claude-sonnet-5-5 · reason: GLM through Z.ai 
 
 Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
 
+## Runner route — 2026-12-01
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-11-28 00:14:51–00:16:51 UTC, 120 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -82,3 +88,6 @@ Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-ru
 2026-11-30 19:22:06–19:51:50 UTC, 1784 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
 2026-11-30 19:52:05–20:02:21 UTC, 616 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
 2026-11-30 20:02:34–20:28:13 UTC, 1539 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
+2026-11-30 23:46:30–2026-12-01 00:26:00 UTC, 2369 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-01 00:26:15–00:28:31 UTC, 136 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-01 00:28:50–01:52:26 UTC, 5016 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

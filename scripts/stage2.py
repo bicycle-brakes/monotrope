@@ -8221,9 +8221,6 @@ def trusted_registry(root: Path, env: dict[str, str]) -> Path:
     return mirror
 
 
-GENERATED_INDEX = Path("plans/INDEX.md")
-"""The rendered plans index: generated, without frontmatter, so no stamp of the runner's stands in it."""
-
 _ATTEMPT_STAMPS: dict[Path, dt.date] = {}
 """Held documents the runner stamped in this attempt, with the day each stamp was written.
 
@@ -9930,8 +9927,9 @@ def _refresh_stamps(root: Path, reading: ClockReading, decided: list[str]) -> li
     holds (`frontmatter: required`) that no `human-decided` prefix covers. Each is stamped with
     the reading's local date and registered for the rerun; a linked, aliased, hard-linked or
     outside path is refused by name before any write, under the same safety rules as
-    `prepare_derived`. The generated plans index is never stamped and never refuses. Returns the
-    named failures; empty means every stamp stands.
+    `prepare_derived`. A generated or headerless file is exempt only where the provenance map does
+    not hold it (`frontmatter` other than `required`), like the plans index. Returns the named
+    failures; empty means every stamp stands.
     """
     try:
         candidates = sorted(changed_paths(root))
@@ -9939,7 +9937,17 @@ def _refresh_stamps(root: Path, reading: ClockReading, decided: list[str]) -> li
         paths, excluded = check_frontmatter_current.load_map(root) if candidates else ([], [])
         if any(not isinstance(entry, dict) or not isinstance(entry.get("prefix"), str) for entry in paths):
             raise check_frontmatter_current.CannotMeasure("provenance paths must be mappings with string prefixes")
-    except (check_frontmatter_current.CannotMeasure, Refused) as error:
+        # Human-decided in either map protects: the committed one (`decided`) or the tree's own,
+        # which also answers what is held - so a map the attempt changed fails closed.
+        decided = [
+            *decided,
+            *(
+                entry["prefix"].casefold()
+                for entry in paths
+                if entry.get("allowed") and set(entry["allowed"]) == {"human-decided"}
+            ),
+        ]
+    except (check_frontmatter_current.CannotMeasure, Refused, TypeError) as error:
         return [str(error)]
     live = set(candidates)
     for relative in [entry for entry in _ATTEMPT_STAMPS if entry not in live]:
@@ -9949,7 +9957,7 @@ def _refresh_stamps(root: Path, reading: ClockReading, decided: list[str]) -> li
     errors: list[str] = []
     for relative in candidates:
         posix = relative.as_posix()
-        if relative == GENERATED_INDEX or not check_frontmatter_current.is_held(posix, paths, excluded):
+        if not check_frontmatter_current.is_held(posix, paths, excluded):
             continue
         if any(posix.casefold().startswith(prefix) for prefix in decided):
             # A human-decided document keeps its date as written (S-9); the checkpoint never touches it.
@@ -9982,14 +9990,14 @@ def _rerun_attempt_stamps(root: Path, reading: ClockReading) -> list[str]:
     dates = {relative.as_posix(): day for relative, day in _ATTEMPT_STAMPS.items()}
     # The future bound counts from the UTC day, as in the full check; the day this same reading
     # stamped with is never in the future of its own checkpoint.
-    latest = max(reading.utc.date(), reading.local_date)
+    latest = reading.utc.date()
     return [
         f"{f}: {kind}" + (f" — {detail}" if detail else "")
         for f, kind, detail in check_frontmatter_current.scoped_findings(root, dates, latest)
     ]
 
 
-def checkpoint(
+def _checkpoint(
     root: Path,
     change: str,
     baseline: str,
@@ -10159,6 +10167,14 @@ def checkpoint(
         raise CallFailed(f"the runner checkpoint failed: {error}") from error
     if dirty:
         raise CallFailed("the runner checkpoint left a dirty worktree")
+
+
+def checkpoint(*args, **kwargs) -> None:
+    """Consume this attempt's stamp registry even when the checkpoint refuses."""
+    try:
+        _checkpoint(*args, **kwargs)
+    finally:
+        _ATTEMPT_STAMPS.clear()
 
 
 # ---------------------------------------------------------------------------
@@ -12337,38 +12353,27 @@ def persist_time_entry(
 
 
 def mark_time_entry_rejected(plan: Path, accepted: str) -> bool:
-    """This attempt's persisted runner line, rewritten from accepted to rejected; False when none stands.
-
-    `accepted` is the attempt's accepted entry without scope. Its span and metadata identify the
-    line, so an earlier run's line of the same verb and attempt number is never rewritten.
-
-    The draft keeps its change folder through a refused checkpoint's restore, so its plan still
-    carries the accepted verdict the refusal rewrites (stamp-day-source, criterion 9). A plan the
-    restore put back at its baseline holds no line for this attempt; the caller persists the
-    rejected entry fresh there. One write, the verdict word only: the span, the scope and the
-    marker stand as they were. Bytes go back exactly as they were read, line endings included.
-    """
+    """Rewrite the exact accepted entry, dropping its passing-only scope; return whether found."""
     try:
         text = plan.read_bytes().decode("utf-8")
-    except (OSError, UnicodeDecodeError):
-        return False
+    except (OSError, UnicodeDecodeError) as error:
+        raise CallFailed(f"cannot read attempt time entry in {plan}: {error}") from error
     lines = text.splitlines(keepends=True)
-    verdict = f" · {time_records.ACCEPTED} · "
-    stem = accepted.removeprefix("- ").split(verdict)[0] + verdict
-    target = None
-    for index, line in enumerate(lines):
-        if line.removeprefix("- ").startswith(stem):
-            target = index  # the attempt's last persisted line stands
+    marker = f" · {time_records.ACCEPTED} · "
+    stem = accepted.removeprefix("- ").split(marker)[0] + marker
+    target = next((i for i in reversed(range(len(lines))) if lines[i].removeprefix("- ").startswith(stem)), None)
     if target is None:
         return False
-    rewritten = lines[target].replace(f" · {time_records.ACCEPTED} · ", f" · {time_records.REJECTED} · ", 1)
-    if rewritten == lines[target]:
-        return False
+    original = lines[target]
+    ending = original[len(original.rstrip("\r\n")) :]
+    bullet = "- " if original.startswith("- ") else ""
+    rejected = accepted.replace(marker, f" · {time_records.REJECTED} · ", 1)
+    lines[target] = bullet + rejected.removeprefix("- ") + ending
     try:
-        plan.write_bytes("".join([*lines[:target], rewritten, *lines[target + 1 :]]).encode("utf-8"))
-    except OSError:
-        return False
-    stamp_updated(plan)
+        plan.write_bytes("".join(lines).encode("utf-8"))
+        stamp_updated(plan)
+    except (OSError, UnicodeDecodeError) as error:
+        raise CallFailed(f"cannot rewrite attempt time entry in {plan}: {error}") from error
     return True
 
 
@@ -12390,11 +12395,24 @@ def reject_checkpoint_attempt(
 
     Criterion 9 (stamp-day-source): the refusal is a failed attempt. Where the plan kept its bytes,
     its accepted verdict is rewritten in place; where the restore put the plan back at its baseline,
-    the rejected entry is persisted fresh, with the span the verdict already measured. A failed
-    write fails closed through `persist_time_entry`, beside the refusal.
+    the rejected entry is persisted fresh, with the span the verdict already measured. The baseline
+    is the commit the refused checkpoint left at `HEAD`: after a retry its plan differs from the
+    attempt's pre-call bytes, which hold the earlier attempts' uncommitted lines. A plan that kept
+    other bytes without the accepted line is a named refusal. A failed write fails closed through
+    `persist_time_entry`, beside the refusal.
     """
     if mark_time_entry_rejected(plan, time_entry(verb, attempt, route, model, True, started, ended, seconds)):
         return
+    try:
+        restored = plan.read_bytes() == inputs.get(plan) or not _git_output(
+            root, "status", "--porcelain=v1", "--untracked-files=all", "--", plan.relative_to(root).as_posix()
+        )
+    except (OSError, Refused) as error:
+        raise CallFailed(f"cannot read attempt time entry in {plan}: {error}; original refusal: {original}") from error
+    if not restored:
+        raise CallFailed(
+            f"cannot find the accepted attempt time entry in {plan}; original refusal: {original}"
+        ) from original
     persist_time_entry(
         root,
         plan,

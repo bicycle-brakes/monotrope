@@ -613,3 +613,158 @@ Stage-2 call, 2026-11-30: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-01: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1339 files, 6338 commits, 12 rules.
 
 Runner restoration, 2026-12-01: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/stamp-day-source/plan.md, plans/changes/stamp-day-source/spec.md — unchanged
+
+Stage-2 call, 2026-12-01: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1339 files, 6345 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/stamp-day-source/spec.md` +2 -2
+> - `scripts/check_frontmatter_current.py` +5 -1
+> - `scripts/stage2.py` +42 -32
+> - `tests/test_stage2.py` +93 -2
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/stamp-day-source/plan.md, plans/changes/stamp-day-source/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 490 lines of this gate left out …]
+>                 {"stdout": "one", "append": {"src/scenario-work.txt": "declared attempt work\n"}},
+>                 {"stdout": "two", "append": {"src/scenario-work.txt": "declared attempt work\n"}},
+>                 {"stdout": "three", "append": {"src/scenario-work.txt": "declared attempt work\n"}},
+>             ],
+>             make=[{"stdout": "red\n", "exit": 1}] * 2
+>             + [{"stdout": "green\n" if accepted else "red\n", "exit": 0 if accepted else 1}],
+>         )
+> >       assert world.run("implement") == (0 if accepted else 1)
+> E       AssertionError: assert 1 == 0
+> E        +  where 1 = run('implement')
+> E        +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-f0d7tpam/pytest-of-mikypiky/...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:17467: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 33 files, 4 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 4 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 4 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> failed: cannot find the accepted attempt time entry in /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-f0d7tpam/pytest-of-mikypiky/pytest-1/popen-gw0/test_runner_preserves_precall_0/repo/plans/changes/demo/plan.md; original refusal: the checkpoint could not keep its runner-maintained stamps current: plans/changes/demo/plan.md: future — updated 2026-12-01 is later than tomorrow (UTC) 2026-10-21 the attempt is saved at refs/stage2/attempts/demo/implement-attempt-3-20261020T1000 [… 290 characters left out …]
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   /Users/mikypiky/coding-harness/.claude/worktrees/stamp-day-source/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=41727) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   /Users/mikypiky/coding-harness/.claude/worktrees/stamp-day-source/tests/test_stage2.py:28798: DeprecationWarning: This process (pid=41727) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_runner_accepts_attempt_without_model_time_entry
+> FAILED tests/test_stage2.py::test_runner_logs_each_completed_attempt_once - A...
+> FAILED tests/test_stage2.py::test_repair_classifies_held_paths_before_dispatch
+> FAILED tests/test_stage2.py::test_runner_span_includes_model_and_postchecks
+> FAILED tests/test_stage2.py::test_runner_restores_deleted_change_directory_before_logging[0-False]
+> FAILED tests/test_stage2.py::test_runner_restores_deleted_change_directory_before_logging[2-False]
+> FAILED tests/test_stage2.py::test_runner_time_entry_identifies_attempt_and_midnight_span
+> FAILED tests/test_stage2.py::test_runner_time_persistence_uses_shared_writer
+> FAILED tests/test_stage2.py::test_runner_keeps_rejected_time_across_input_restore
+> FAILED tests/test_stage2.py::test_runner_preserves_precall_time_on_final_verdict[True]
+> 10 failed, 7577 passed, 17 skipped, 6 warnings in 1058.67s (0:17:38)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 71040 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:85:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 180]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 442]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:71:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:136:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:136:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:136:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:136:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:137:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:138:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:139:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/stamp-day-source/stage2/attempts/stamp-day-source/attempt-1-20261130T234552939038Z-f6e98fe1.md
+> ````
+
+Stage-2 call, 2026-12-01: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1339 files, 6346 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/stamp-day-source/plan.md` +2 -0
+> - `plans/changes/stamp-day-source/spec.md` +2 -2
+> - `tests/test_stage2.py` +93 -18
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/stamp-day-source/plan.md, plans/changes/stamp-day-source/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2.py:36546:79: ARG005 Unused lambda argument: `text`
+>       |
+> 36544 |     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+> 36545 |         original = check_frontmatter_current.read_updated
+> 36546 |         monkeypatch.setattr(check_frontmatter_current, "read_updated", lambda text: None)
+>       |                                                                               ^^^^ ARG005
+> 36547 |     assert stage2.prepare_derived(world.root, stage2.foreign_env({})) == []
+> 36548 |     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+>       |
+>
+> Found 1 error.
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/stamp-day-source/stage2/attempts/stamp-day-source/attempt-2-20261130T234552939038Z-f6e98fe1.md
+> ```
+
+Stage-2 call, 2026-12-01: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1339 files, 6346 commits, 12 rules.
+
+Runner restoration, 2026-12-01: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/stamp-day-source/plan.md, plans/changes/stamp-day-source/spec.md — unchanged
