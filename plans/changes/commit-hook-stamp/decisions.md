@@ -160,3 +160,11 @@ Decided by the orchestrator by its recommendation; the pull request lists them f
 - [DETAIL] **S-33:** the hook decides held paths from the staged provenance.yaml (git show :decisions/provenance.yaml), in line with S-11's staged-blob rule; the gate's working-file reading is unchanged.
 
 - [DETAIL] **S-30, amended 2026-12-01 (review-loop L2-1, L2-5):** LANE SETUP installs no Beads hooks, so criterion 9's lane-setup condition never fires: the call line is tracked in `.beads/hooks/pre-commit`, which a new worktree checks out. The installer runs from `tools/bd` after `bootstrap` and `hooks install`; the criterion-14 check is `tests/test_commit_hook_stamp.py::test_tracked_hook_calls_the_stamp` in `make verify`, so no `Makefile` change is due.
+
+## Orchestrator decisions on the last phase-6 re-check (2026-12-01, under the maintainer's night instruction)
+
+The maintainer asked on 2026-11-30 for no question dialogs until the night run ends (2026-12-01 14:00); P6-1 and P6-3 are the third findings of two mechanisms, so the orchestrator took one rule per mechanism. The pull request lists them for the maintainer.
+
+- [DETAIL] **P6-1 (hook check reads shell text):** criterion 14 is proven by behaviour — `test_tracked_hook_calls_the_stamp` commits through the real tracked hook and asserts the stamp; `has_invocation` stays the installer's own byte-for-byte check of its canonical block, no longer the proof.
+- [DETAIL] **P6-3 (held symlinks):** a held link whose target is not a staged regular file refuses the commit (fix: replace the link by the file, or stage its target); a staged target is judged by its content as the gate does (R-1).
+- [DETAIL] **P6-2 (`commit --only` with a separately staged edit):** the hook writes the real index only where it still holds HEAD's blob or the committed blob; another staged edit is left as staged, with one notice on standard error. Q-7 (both indexes stamped for `-a`, `-i`, `--only`) holds for every real index without such an edit.

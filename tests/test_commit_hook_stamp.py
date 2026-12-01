@@ -1014,3 +1014,31 @@ def test_empty_held_documents_reports_measurement_refusal(tmp_path):
     assert "not measured" in result.stderr
     assert "held" in result.stderr
     assert _index(repo) == before
+
+
+def test_only_commit_keeps_other_staged_edits_in_the_real_index(tmp_path):
+    # phase-6 P6-2: `commit --only` with a separately staged edit; the abort keeps that edit
+    repo = _repo(tmp_path)
+    _write(repo, "docs/a.md", _doc(body="committed\n"))
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-m", "setup")
+    _install_hook(repo)
+    staged = _doc(body="staged edit\n")
+    _write(repo, "docs/a.md", staged)
+    _git(repo, "add", "docs/a.md")
+    _write(repo, "docs/a.md", _doc(body="working edit\n"))
+    erg = _git(repo, "commit", "--only", "docs/a.md", "-m", "", check=False)
+    assert erg.returncode != 0 and "Aborting" in erg.stderr
+    assert _blob(repo, "", "docs/a.md") == staged.encode(), "the real index lost the separately staged edit"
+
+
+def test_held_link_to_an_untracked_target_refuses(tmp_path):
+    # phase-6 P6-3: a held link whose target is not a staged regular file refuses (one rule)
+    repo = _repo(tmp_path)
+    _install_hook(repo)
+    _write(repo, "notes.md", "No frontmatter\n")  # exists, never staged
+    os.symlink("../notes.md", repo / "docs/untracked-link.md")
+    _git(repo, "add", "docs/untracked-link.md")
+    erg = _git(repo, "commit", "-m", "link", check=False)
+    assert erg.returncode != 0
+    assert "docs/untracked-link.md" in erg.stderr and "not a staged regular file" in erg.stderr

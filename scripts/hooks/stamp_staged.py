@@ -301,6 +301,28 @@ class _State:
                 _warn(f"{path}: could not be restored ({exc})")
 
 
+def _index_holds(root: Path, env: dict[str, str], path: str, text: str) -> bool:
+    """Whether the index named by `env` stages exactly `text` at `path`."""
+    listed = _git(root, env, "ls-files", "-s", "--", path)
+    wanted = _git(root, env, "hash-object", "--stdin", stdin=text.encode("utf-8"))
+    if listed.returncode or wanted.returncode or not listed.stdout.strip():
+        return False
+    return listed.stdout.split()[1] == wanted.stdout.strip()
+
+
+def _index_staged_other(root: Path, env: dict[str, str], path: str) -> bool:
+    """Whether the index named by `env` stages an edit of `path` that HEAD does not hold.
+
+    A real index that still holds HEAD's blob (commit -a, -i, or --only without a separate staged
+    edit) takes the stamp so git status stays clean (Q-7); one holding another staged edit keeps it.
+    """
+    listed = _git(root, env, "ls-files", "-s", "--", path)
+    head = _git(root, _base_env(), "rev-parse", "--verify", "--quiet", f"HEAD:{path}")
+    if listed.returncode or not listed.stdout.strip():
+        return False
+    return head.returncode != 0 or listed.stdout.split()[1] != head.stdout.strip()
+
+
 def _publish_and_write(
     state: _State,
     root: Path,
@@ -322,6 +344,7 @@ def _publish_and_write(
             raise StampingFailed(f"an index lock exists ({lock})")
 
     prepared: list[tuple[Path, Path, bytes, os.stat_result]] = []
+    early_notices: list[str] = []
     for number, target in enumerate(targets):
         data, before = _snapshot(target)
         tmp = target.with_name(f".stamp-staged-{os.getpid()}-{number}")
@@ -330,7 +353,12 @@ def _publish_and_write(
         # git tells a racily clean entry by the index file's time: the copy keeps it
         os.utime(tmp, ns=(before.st_atime_ns, before.st_mtime_ns))
         env = _index_env(tmp)
-        for path, mode, _old, _new in stamps:
+        for path, mode, old_text, _new in stamps:
+            if number > 0 and not _index_holds(root, env, path, old_text) and _index_staged_other(root, env, path):
+                # The real index carries a different staged blob for this path (commit --only with
+                # partly staged edits): leave it as the user staged it (phase-6 P6-2).
+                early_notices.append(f"stamp_staged: {path}: the real index holds other staged edits — left unchanged")
+                continue
             erg = _git(root, env, "update-index", "--add", "--cacheinfo", f"{mode},{new_oids[path]},{path}")
             if erg.returncode != 0:
                 raise StampingFailed(f"{path}: staging the stamp failed ({_tail(erg.stderr)})")
@@ -340,7 +368,7 @@ def _publish_and_write(
         tmp.replace(target)
         state.indexes.append((target, data, before))
 
-    notices: list[str] = []
+    notices: list[str] = list(early_notices)
     for path, _mode, old_text, new_text in stamps:
         work = root / path
         try:
@@ -405,7 +433,13 @@ def main() -> int:
                     break
                 target = posixpath.normpath(posixpath.join(posixpath.dirname(target), os.fsdecode(link.stdout)))
             if target not in entries or entries[target][0] == "120000":
-                continue  # like the gate's is_file(), a dangling link is not held
+                # One rule for held links (phase-6 P6-3, third symlink finding): a held link whose
+                # target is not a staged regular file cannot be judged from the commit, so it refuses.
+                refusals.append(
+                    f"{path}: the link target {target} is not a staged regular file — commit refused; "
+                    "fix: replace the link by the file, or stage its target"
+                )
+                continue
             # The gate follows a held link and judges the content, whoever holds the target
             # (phase-6 R-1); only a held, staged target is stamped by this hook itself.
             target_held = currency.is_held(target, paths, excluded)

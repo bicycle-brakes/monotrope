@@ -47,7 +47,10 @@ BLOCK_LINES = [
 
 
 def has_invocation(text: str) -> bool:
-    """The hook carries the installer's canonical block, byte for byte, as top-level lines.
+    """The hook carries the installer's canonical block, byte for byte (the installer's own check).
+
+    Criterion 14 is proven by behaviour, not by this function: tests/test_commit_hook_stamp.py::
+    test_tracked_hook_calls_the_stamp commits through the real tracked hook (phase-6 P6-1).
 
     No reading of shell text: a stamping line inside `echo`, a string, `if false` or any other
     construct is not the canonical block, so the check cannot be talked into passing (phase-6
