@@ -1041,3 +1041,30 @@ def test_trusted_helper_without_executable_reports_unavailable(tmp_path: Path) -
     visible, context = _handover(root, repo.repo, home, tmpdir, xdg)
     assert HK_UNAVAILABLE in visible and HK_UNAVAILABLE in context
     assert _ruhe(repo.log) == []
+
+
+def test_wrapperless_bd_inside_the_repository_never_runs(tmp_path: Path) -> None:
+    """Phase-6 F-1: a wrapper-less repository whose bd on PATH lies inside the
+    repository (PATH holds a repository directory) runs no bd; the status line
+    reports the trust check as unavailable."""
+    root = _display_root(tmp_path, name="display-w2")
+    repo = _mini_repo(tmp_path, name="repo-w2", wrapper=False)
+    home = tmp_path / "home-w2"
+    home.mkdir()
+    xdg = tmp_path / "xdg-w2"
+    bin_dir, fake_log = _fake_bd_bin(tmp_path, name="bin-w2")
+    inside = repo.repo / "bin"
+    inside.mkdir()
+    shutil.copy2(bin_dir / "bd", inside / "bd")
+    liste = tmp_path / "fake-list-w2.json"
+    liste.write_text(FAKE_LIST_JSON, encoding="utf-8")
+    extra = {
+        "PATH": str(inside) + os.pathsep + os.environ["PATH"],
+        "FAKE_BD_LOG": str(fake_log),
+        "FAKE_BD_LIST": str(liste),
+    }
+    erg = _statusline(root, repo.repo, home, _tmpdir(tmp_path, "w2-display"), xdg, extra=extra, marker=repo.log)
+    assert SL_UNAVAILABLE in erg.stdout, erg.stdout
+    _sichtbar, kontext = _handover(root, repo.repo, home, _tmpdir(tmp_path, "w2-handover"), xdg, extra=extra)
+    assert "Pfad-Bead" not in kontext
+    assert not any("list --status in_progress" in zeile for zeile in _marker(fake_log)), "a repository bd ran"

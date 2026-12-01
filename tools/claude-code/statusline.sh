@@ -160,14 +160,18 @@ if [ -n "$beads_root" ]; then
   script_dir=
   [ -n "$script_path" ] && script_dir=$(CDPATH= cd -- "$(dirname -- "$script_path")" && pwd)
   tt_helper="$script_dir/hooks/tracker-trust.sh"
+  tt_out=
   [ -n "$script_dir" ] && tt_out=$(bash "$tt_helper" "$beads_root" 2>/dev/null) && eval "$tt_out"
+  # No answer from the helper: a wrapper-less repository keeps the old PATH lookup (criterion 3).
+  if [ -z "$tt_out" ] && [ "$tt_state" = wrapperless ]; then tt_bd=$(command -v bd 2>/dev/null || true); fi
   if [ "$tt_state" = trusted ] && [ ! -x "$tt_bd" ]; then tt_state=unavailable; fi
   if [ "$tt_state" = untrusted ]; then
     printf '%s\n' "${dim}◆ bd: nicht vertraut${reset}"
   elif [ "$tt_state" = unavailable ]; then
     printf '%s\n' "${dim}◆ bd: Vertrauensprüfung nicht verfügbar${reset}"
-  elif [ "$tt_state" = trusted ] || command -v bd >/dev/null 2>&1; then
-    if [ "$tt_state" = trusted ]; then bdc=$tt_bd; else bdc=bd; fi
+  elif [ -n "$tt_bd" ] && [ -x "$tt_bd" ]; then
+    # trusted wrapper or a wrapper-less bd the helper resolved outside the repository
+    bdc=$tt_bd
     key=$(printf '%s' "$beads_root" | shasum | cut -c1-12)
     cache="$cache_dir/beads-$key.json"
     lock="$cache_dir/beads-$key.lock"
