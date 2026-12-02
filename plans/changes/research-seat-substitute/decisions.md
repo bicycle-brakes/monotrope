@@ -114,3 +114,65 @@ In the context of resumed runs with fresh receipts and per-model judge attributi
 - [DETAIL] **S-22 (durable swap store and write timing):** Persist each swap record into the change's research state store (`scripts/stage2_research_store.py`, alongside the durable slot records) **immediately when the swap is assigned**, before dispatching the first substitute call, and also emit the swap audit line in `research.md`.
 - [DETAIL] **S-23 (data class per trio):** Reading (b) — at substitute dispatch, check admission and data-terms validity against **that trio's own data class** (`framework` for repository trio, `public-web` for paid-online trio), matching `_Selection.fill`.
 - [DETAIL] **S-24 (dispatch rejection vs leak-check BLOCK):** Reading (b) for admission/terms rejection, hard stop for leak-check `BLOCK` — if the leak check returns `BLOCK`, stop the whole run immediately with exit 2 without fallback (ADR 0007). If the substitute's admission/data-terms check rejects a candidate, record that candidate as refused/ineligible with its reason without consuming the seat's one swap, and try the next eligible probed-reachable candidate (or leave the slot unsuccessful if none remains).
+
+## Q-6 · Ambiguity S-25
+
+asked: 2026-12-02
+answer: "Raise ADR 0020 point 9 ceiling to 72 + 6N + 36 (= 108 + 6N) — maintainer answered on 2026-12-02 (AskUserQuestion): raise the invocation ceiling cleanly to 72 + 6N + 36 (covering up to 3 finder substitutes and 33 required topic substitutes) so every unsuccessful slot of a swapped seat is re-answered in the follow-up batch without hitting a premature cap."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 3 row S-25 of research-seat-substitute — invocation ceiling when multiple invalid topic reports of a seat all fail same-model correction in pass 1.
+  Intention: allow a swapped seat's substitute to re-answer every unsuccessful slot of that seat without violating the ADR 0020 invocation ceiling.
+  Today: ADR 0020 point 9 sets invocation_ceiling at 72 + 6N; Q-3 proposed 72 + 6N + S (S <= 6), which is exceeded if multiple slots of one seat fail same-model correction before swapping.
+  Repository change: scripts/stage2_research_run.py (invocation_ceiling = 108 + 6N) and docs/adr/0020-phase-1-research-swarm.md point 9.
+  Architecture change: amends docs/adr/0020-phase-1-research-swarm.md point 9 to 72 + 6N + 36 (= 108 + 6N).
+
+In the context of parallel topic correction batches where multiple invalid reports of one seat can all fail correction before the seat swaps, facing a choice between dropping remaining substitute calls at 72+6N+S or raising the ceiling to cover all 36 required slots, we decided to raise ADR 0020 point 9 to 72 + 6N + 36 (= 108 + 6N), to achieve complete slot recovery for swapped seats without mid-batch serialization, accepting a higher worst-case call ceiling — 2026-12-02
+
+## Q-7 · Ambiguity S-27
+
+asked: 2026-12-02
+answer: "Reading (b) — maintainer answered on 2026-12-02 (AskUserQuestion): check admission and data terms BEFORE assigning and persisting a swap so a rejected candidate never consumes the seat's swap or lands in the store; if an already-persisted substitute expires later mid-run, that slot fails without assigning a second substitute."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 3 row S-27 of research-seat-substitute — ordering of admission/terms check vs swap assignment and durable persistence.
+  Intention: prevent an inadmissible candidate from burning a seat's one swap or poisoning a resumed run's state store.
+  Today: no swap persistence or substitute dispatch check exists.
+  Repository change: scripts/stage2_research_run.py and scripts/stage2_research_store.py check admission/terms before persisting the swap.
+  Architecture change: none beyond ADR 0020 point 11 amendment.
+
+In the context of durable swap records checked for admission before dispatch, facing a choice between persisting before checking or checking before persisting, we decided on Reading (b) (check admission/terms before assigning and persisting; later mid-run expiry of a persisted substitute fails that slot without a second swap), to achieve a clean state store and preserve the one-swap limit, accepting that a mid-run terms expiry leaves remaining slots of that seat failed — 2026-12-02
+
+## Q-8 · Ambiguity S-28
+
+asked: 2026-12-02
+answer: "Carry swaps across chained resumes and reset on unusable resume_source (Reading b) — maintainer answered on 2026-12-02 (AskUserQuestion): when run B resumes run A, B copies A's active swap records into B's own store so a subsequent run C still honors them; if resume_source is unusable (worktree changed), treat it as a fresh run with a fresh swap budget."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 3 row S-28 of research-seat-substitute — swap persistence across chained resumes (A -> B -> C) and runs with an unusable resume_source.
+  Intention: keep one-substitute accounting intact across multi-abort resumes while not locking an unrelated fresh run after worktree changes.
+  Today: resume_source reads only the latest stored run and reuses nothing when its binding changed.
+  Repository change: scripts/stage2_research_store.py and scripts/stage2_research_run.py carry active swaps forward into each resumed run's store and start fresh when resume_source is unusable.
+  Architecture change: amends docs/adr/0020-phase-1-research-swarm.md point 12 for chained swap propagation.
+
+In the context of multi-abort research runs where resume_source reads only the latest run, facing a choice between dropping swaps after the second abort or carrying swaps even across invalidated worktrees, we decided to propagate active swaps into each resumed run's store and start fresh when resume_source is unusable, to achieve reliable cross-resume one-swap enforcement without locking modified worktrees, accepting that a worktree edit resets swap history — 2026-12-02
+
+## Q-9 · Ambiguity S-30
+
+asked: 2026-12-02
+answer: "Reading (a) — maintainer answered on 2026-12-02 (AskUserQuestion): any probed-reachable, admitted model in the trio's data-class-filtered pool that is not held by another seat of the same trio and not already assigned to a swap run-wide is eligible; preparation still probes one designated spare per trio."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 3 row S-30 of research-seat-substitute — candidate pool for a seat swap (all probed-reachable filtered pool models vs designated spare only).
+  Intention: preserve wrap-around selection across all probed-reachable models of the trio's data class while preventing seat-id collisions.
+  Today: preparation shares a single pool filtered by data class per trio.
+  Repository change: scripts/stage2_availability.py probes one designated spare per trio; scripts/stage2_research_run.py selects from all probed-reachable admitted models in the trio's data-class pool not held in that trio and not already swapped run-wide.
+  Architecture change: none beyond ADR 0020 point 11 amendment.
+
+In the context of a shared pool filtered by data class where preparation probes seats and one spare per trio, facing a choice between restricting swaps to the one designated spare or allowing any eligible probed-reachable model in the filtered pool, we decided on Reading (a) (any eligible probed-reachable model in the trio's data-class pool, run-wide swap exclusivity, plus one probed spare per trio), to achieve higher failover coverage and meaningful wrap-around order, accepting that an early swap can claim a spare model probed for the other trio — 2026-12-02
+
+- [DETAIL] **S-29 (resume seat-id collision refusal):** If a persisted swap overrides a seat to a model that the fresh receipt assigned to another seat of the same trio, the runner refuses cleanly before dispatch with a named message instead of overwriting finder or topic slots.
