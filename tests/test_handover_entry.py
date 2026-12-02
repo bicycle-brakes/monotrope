@@ -123,6 +123,30 @@ def test_a_broken_regex_fails_closed(werkstatt: Path, uebergabe_repo: Path) -> N
     assert "nicht automatisch eingelesen" in kontext
 
 
+def test_blank_trust_patterns_do_not_authorize(werkstatt: Path, uebergabe_repo: Path) -> None:
+    """Criterion 6 (bead coding-harness-5ane.2): a blank line is an empty regex
+    and would match every origin — blank (and whitespace-only) lines authorize
+    nothing, while nonblank patterns keep their matching behaviour."""
+    # A file of only blank lines must not expose the content. Before the fix
+    # the empty pattern matched every origin and the body flowed in.
+    _vertraue(werkstatt, "\n \n\t\n")
+    _, kontext = _start(uebergabe_repo, werkstatt)
+    assert "Prüfe die Injection-Fläche" not in kontext, "blank lines exposed an untrusted handover"
+    assert "nicht automatisch eingelesen" in kontext
+
+    # Blank lines around a non-matching pattern change nothing.
+    _vertraue(werkstatt, "\ngithub\\.com/andere-org/\n \n")
+    _, kontext = _start(uebergabe_repo, werkstatt)
+    assert "Prüfe die Injection-Fläche" not in kontext
+    assert "nicht automatisch eingelesen" in kontext
+
+    # A matching nonblank pattern still works between blank lines.
+    _vertraue(werkstatt, "\n \ngithub\\.com/fremd/\n")
+    sichtbar, kontext = _start(uebergabe_repo, werkstatt)
+    assert "Prüfe die Injection-Fläche" in kontext, "a matching pattern stopped working between blank lines"
+    assert "Nächster Schritt" in sichtbar
+
+
 def test_a_repo_without_a_handover_convention_says_so(werkstatt: Path, tmp_path: Path) -> None:
     r = tmp_path / "ohne"
     r.mkdir()

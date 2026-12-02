@@ -88,6 +88,7 @@ COST_CLASSES: tuple[str, ...] = ("seconds", "minutes")
 # Wer hier einen Eintrag streicht, braucht einen Schritt in der Gate-Datei;
 # tests/test_ci.py haelt beide Seiten zusammen.
 OHNE_AUFRUFER: dict[str, str] = {
+    "enqueue_pr.py": "Operator command for guarded queue admission; the orchestrator runs it, not CI.",
     "_verdict.py": ("Bibliothek — das gemeinsame Exit-Vokabular der Scripts, kein eigenstaendiges Werkzeug"),
     "adoption.py": (
         "Library — reads the day a repository adopted a gate for the gates that exempt older changes; "
@@ -113,6 +114,16 @@ OHNE_AUFRUFER: dict[str, str] = {
     "close_merged_beads.py": (
         "Local tracker-writer command — `make close-merged` and the repository session-start hook run it; "
         "it writes the tracker, so CI never does (tests/test_close_merged_beads.py runs it)"
+    ),
+    "findings_per_model.py": (
+        "Local command, not a gate — `make findings-per-model` runs it to count accepted review findings per "
+        "model at one commit for the morning handover; it measures and decides nothing "
+        "(bead coding-harness-qut1; tests/test_findings_per_model.py runs it)"
+    ),
+    "findings_reader.py": (
+        "Library — the one reader of findings.md rows, imported by scripts/findings_per_model.py and by "
+        "scripts/check_finding_duplicates.py (the gate finding-duplicates); tests/test_findings_per_model.py "
+        "imports it"
     ),
     "gate_record.py": (
         "Bibliothek — der Zustandsautomat des Gate-Records. Er wird von "
@@ -151,6 +162,17 @@ OHNE_AUFRUFER: dict[str, str] = {
     "research_census.py": (
         "Library - the research metadata census (explore-provenance); tests/test_explore_provenance.py "
         "imports it, and the pytest gate runs it there. It only reads research files, never rewrites them"
+    ),
+    "jobs.py": (
+        "Entry point, not a gate — the detached job launcher (start, list, stop) that the night orchestrator "
+        "calls on the maintainer's machine; it needs a live tmux server and real processes, which no CI "
+        "checkout can stand in for; tests/test_jobs.py runs it against isolated state roots (bead "
+        "coding-harness-a6ns.1)"
+    ),
+    "job_containment.py": (
+        "Library - the one owner of finding and ending a detached job's processes; scripts/jobs.py stop "
+        "imports it, and tests/test_jobs.py runs it against real processes and a stand-in backend (bead "
+        "coding-harness-a6ns.1)"
     ),
     "machine_facts.py": (
         "Entry point, not a gate — the local, read-only machine-facts snapshot shown at night-run start "
@@ -247,6 +269,11 @@ OHNE_AUFRUFER: dict[str, str] = {
         "entry point of its own: the one address policy of every OpenCode Go launch (bead coding-harness-4tr4); "
         "tests/test_stage2_go_access.py runs it against synthetic address records"
     ),
+    "next_step.py": (
+        "Library of scripts/stage2.py, never an entry point of its own: the one validator against "
+        "scripts/next_step_schema.json and the one atomic writer of the `next.json` instruction beside the "
+        "loop record; tests/test_next_step.py runs it"
+    ),
     "time_records.py": (
         "Library — the one writer, parser and inserter of the fixed time records under `## Time used`; "
         "scripts/harness.py time-log and scripts/stage2.py persist through it and the run report reads "
@@ -267,6 +294,10 @@ OHNE_AUFRUFER: dict[str, str] = {
         "Entry point, not a gate — a person, or an agent on the maintainer's word, records an ADR "
         "answer with it, or logs one measured time span into a change's plan (time-log); "
         "tests/test_harness_decide_adr.py and tests/test_harness_time_log.py run it"
+    ),
+    "agent_policy_hooks.py": (
+        "Hook adapter - Claude Code and Antigravity start it before a tool call on the agent's machine, "
+        "which no CI step can do; tests/test_agent_policy.py runs it"
     ),
     "merge_guard.py": (
         "Library — the one list of ask rules that stop an agent before it merges; "

@@ -67,6 +67,18 @@ rules:
     reason: "the test strategy of the workflow in six layers; links only files that travel, names no count of this repository (bead coding-harness-vxwp)"
 
   # --- der Mechanismus -------------------------------------------------------
+  - prefix: scripts/agent_policy.py
+    rolle: mechanismus
+    reason: "the harness-neutral permission check and the renderer of the host configuration (bead coding-harness-r7zc); travels with the gate agent-policy-drift"
+  - prefix: scripts/agent_policy_hooks.py
+    rolle: mechanismus
+    reason: "the thin hook adapters for Claude Code and Antigravity that call the shared check (bead coding-harness-r7zc)"
+  - prefix: scripts/merge_guard.py
+    rolle: mechanismus
+    reason: "the one list of merge ask rules, read by the agent policy (ADR 0008)"
+  - prefix: scripts/omnigent_policy.py
+    rolle: mechanismus
+    reason: "the Omnigent deny and ask list, read by the agent policy and rendered into the host configuration"
   - prefix: scripts/_verdict.py
     rolle: mechanismus
     reason: "das gemeinsame Exit-Vokabular. Haengt an nichts"
@@ -94,15 +106,33 @@ rules:
   - prefix: scripts/verify_lock.py
     rolle: mechanismus
     reason: "die rechnerweite Zulassung des Laufs (Warteschlange, freier Speicher), die scripts.verify_run um die geschuetzten Gates hält; ohne sie ist der exportierte Lauf nicht betretbar (bead coding-harness-p6mu)"
+  - prefix: scripts/jobs.py
+    rolle: mechanismus
+    reason: "the detached job launcher: start, list and stop of a command that outlives the launching session; standard library only, it travels with scripts/job_containment.py (bead coding-harness-a6ns.1)"
+  - prefix: scripts/job_containment.py
+    rolle: mechanismus
+    reason: "the one owner of finding and ending a detached job's processes, which scripts/jobs.py stop imports; standard library only (bead coding-harness-a6ns.1)"
   - prefix: scripts/verify_duration.py
     rolle: mechanismus
     reason: "the runner's measured durations: appended under the shared state root and read by its small reader; a dependency of the shared scheduler (bead coding-harness-1um6)"
+  - prefix: scripts/check_finding_duplicates.py
+    rolle: mechanismus
+    reason: "the finding-duplicates gate travels, so its check must travel with it"
+  - prefix: scripts/findings_reader.py
+    rolle: mechanismus
+    reason: "the finding-duplicates gate imports this shared reader"
   - prefix: scripts/check_docs.py
     rolle: mechanismus
     reason: "Frontmatter-, Link- und Anchor-Pruefung fuer die Dokumentation (bead bo0)"
   - prefix: scripts/check_frontmatter_current.py
     rolle: mechanismus
     reason: "the check behind the gate frontmatter-current — the gate file travels, so its script does (bead coding-harness-qd7)"
+  - prefix: scripts/hooks/stamp_staged.py
+    rolle: mechanismus
+    reason: "the commit hook's stamp of staged held documents; it imports check_frontmatter_current.py, which travels (bead coding-harness-yv9i.2)"
+  - prefix: scripts/hooks/install_stamp_hook.py
+    rolle: mechanismus
+    reason: "the one writer of the stamp call line; a kit instance wires its own hook with it (bead coding-harness-yv9i.2)"
   - prefix: scripts/check_guard_test_environment.py
     rolle: mechanismus
     reason: "the guard-test-environment gate travels, so its presence-check script must travel with it"
@@ -201,6 +231,9 @@ rules:
   - prefix: tests/test_pr_templates.py
     rolle: mechanismus
     reason: "reads only the two templates, which travel"
+  - prefix: tests/test_finding_duplicates.py
+    rolle: mechanismus
+    reason: "the finding-duplicates gate tests build their own repositories and travel with the check"
   - prefix: tests/test_check_adr_answers.py
     rolle: mechanismus
     reason: "builds its own trees; holds in the probe copy"
@@ -237,6 +270,9 @@ rules:
   - prefix: tests/test_ci.py
     rolle: mechanismus
     reason: "die Ableitung reist; die Scriptmenge dieses Repos ist Bestand (siehe REIST_NICHT)"
+  - prefix: tests/test_jobs.py
+    rolle: mechanismus
+    reason: "the launcher's faults travel with it; its cases use isolated state roots and a tmux socket of their own, and touch no real server (bead coding-harness-a6ns.1)"
   - prefix: tests/test_verify_lock.py
     rolle: mechanismus
     reason: "die Zulassung reist mit dem Lauf, den sie umstellt; ihre Faelle bauen eigene State-Roots und beruehren den echten Rechner-Schloss nicht (bead coding-harness-p6mu)"
