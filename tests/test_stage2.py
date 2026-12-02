@@ -28650,7 +28650,7 @@ def test_cut_rounds_ignores_invalid_headings() -> None:
 
 
 def test_cut_rounds_valid_headings_preserve_order() -> None:
-    """Criterion 3. Planted fault: the extraction drops a marked round, keeps an unmarked one or reorders.
+    """Criterion 3. Regression guard: the extraction must not drop a marked round, keep an unmarked one or reorder.
 
     The grammar swap must not move the numbers: a record of three valid rounds returns exactly its
     marked rounds in record order, and the empty cases stay empty (bead coding-harness-jmtl).
