@@ -8186,7 +8186,6 @@ def attempt_block(
     files: list[str] | str,
     *,
     moved_head: bool = False,
-    root: Path | None = None,
 ) -> str:
     """The unquoted text of one failed attempt's block: its header, the files, the diagnostics.
 
@@ -8194,19 +8193,8 @@ def attempt_block(
     or empty when the attempt's model changed no file. The diagnostics stand in a fenced code block
     whose fence is one backtick longer than the longest run they contain, at least three, so gate
     output with fences of its own is quoted whole (spec: the block's shape). A moved-HEAD stop
-    precedes all post-run checks, so its header must not claim those checks failed. With `root`,
-    the diagnostics and the file entries carry this worktree's roots in their neutral forms
-    (spec, criterion 3); the same listing reaches the retry prompt raw, so its path behavior is
-    unchanged (criterion 10).
+    precedes all post-run checks, so its header must not claim those checks failed.
     """
-    if root is not None:
-        roots = findings_root_markers(root)
-        listing = neutralize_findings_paths(listing, root, roots)
-        files = (
-            neutralize_findings_paths(files, root, roots)
-            if isinstance(files, str)
-            else [neutralize_findings_paths(entry, root, roots) for entry in files]
-        )
     head = (
         f"Attempt {attempt} ({route}) stopped because the call moved HEAD; no post-run check ran."
         if moved_head
@@ -11160,11 +11148,12 @@ def mark_repaired_findings(
     by_key = {(place, row[0]): row for place, row in taken}
     text = ctx.findings.read_text(encoding="utf-8")
     lines = text.split("\n")
+    roots = findings_root_markers(ctx.root)
     for item in resolved:
         cells = item.cells.copy()
         if item.place != "record" and cells == by_key.get((item.place, cells[0])):
             _require_unchanged_resolved_row(lines, item)
-            cells[7] = neutralize_findings_paths(fixes[cells[0]], ctx.root)
+            cells[7] = neutralize_findings_paths(fixes[cells[0]], ctx.root, roots)
             lines[item.line] = "| " + " | ".join(cells) + " |"
     ctx.findings.write_text("\n".join(lines), encoding="utf-8")
     stamp_updated(ctx.findings)

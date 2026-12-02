@@ -270,3 +270,9 @@ Stage-2 call, 2026-12-02: review-loop · endpoint opencode-go · model glm-5.3-f
 Stage-2 call, 2026-12-02: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1382 files, 6481 commits, 12 rules.
 
 Runner restoration, 2026-12-02: repair · attempt 1 · route codex — lifecycle fields: plans/changes/findings-no-abs-paths/plan.md, plans/changes/findings-no-abs-paths/spec.md — unchanged
+
+Stage-2 call, 2026-12-02: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1382 files, 6485 commits, 12 rules.
+
+Stage-2 call, 2026-12-02: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1382 files, 6485 commits, 12 rules.
+
+Runner restoration, 2026-12-02: repair · attempt 1 · route codex — lifecycle fields: plans/changes/findings-no-abs-paths/plan.md, plans/changes/findings-no-abs-paths/spec.md — unchanged
