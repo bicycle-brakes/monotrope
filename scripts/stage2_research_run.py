@@ -2487,8 +2487,9 @@ class Run:
             "free_selected": self.free,
             "free_count": len(self.free),
             "budget": 39 + 3 * len(self.free),
-            # One correction and one substitute per topic slot raise the invocation ceiling above
-            # the logical-slot budget (ADR 0020, point 9 as amended, decisions Q-3/Q-6: 36 + 72 + 6N);
+            # One correction and one substitute per required slot raise the invocation ceiling above
+            # the logical-slot budget (ADR 0020, point 9 as amended, decision Q-6 superseding Q-3's
+            # ceiling clause: 72 + 6N + 36 = 108 + 6N);
             # actual calls stay visible in the slots and their launched flags.
             "invocation_ceiling": 108 + 6 * len(self.free),
             "correction_calls": len(

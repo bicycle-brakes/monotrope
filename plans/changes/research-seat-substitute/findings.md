@@ -337,3 +337,5 @@ Stage-2 call, 2026-12-02: review-loop · endpoint opencode-go · model glm-5.3-f
 Stage-2 call, 2026-12-02: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1394 files, 6497 commits, 12 rules.
 
 Runner restoration, 2026-12-02: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-seat-substitute/plan.md, plans/changes/research-seat-substitute/spec.md — unchanged
+
+Stage-2 call, 2026-12-02: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1395 files, 6502 commits, 12 rules.
