@@ -11154,7 +11154,7 @@ def test_phase6_first_answer_is_retained_as_protected_evidence(world: World) -> 
     """Criterion 10. Planted fault: the notice names no retrievable file, or the first answer is quoted."""
     assert run_language_review(world, [codex_ok("T1", GERMAN_ANSWER), codex_ok("T1", ENGLISH_ANSWER)]) == 0
     text = world.text()
-    named = re.search(r"protected local evidence at (\S+\.md) ", verdict_block(text))
+    named = re.search(r"protected local evidence at `(\S+\.md)` ", verdict_block(text))
     assert named, "the verdict block names no evidence file"
     # The notice writes the neutral locator; it resolves through this worktree's git directory.
     assert named.group(1).startswith("<git-dir>/stage2/attempts/demo/"), named.group(1)
@@ -31525,7 +31525,7 @@ def test_repair_answer_evidence_failure_restores_the_attempt(
 
 
 def test_repair_answer_evidence_locator_survives_the_quote_cut(world: World) -> None:
-    """A long absolute evidence path must still name its complete file in findings."""
+    """A long absolute evidence path is replaced by a complete neutral locator in findings."""
     repair_world(world)
     # Move the disposable repository under a path longer than the quote limit.
     parent = world.state / ("a" * 180) / ("b" * 180) / ("c" * 180)
@@ -31540,7 +31540,7 @@ def test_repair_answer_evidence_locator_survives_the_quote_cut(world: World) -> 
     saved = sorted((world.root / ".git/stage2/attempts/demo").glob("attempt-*.md"))
     assert len(saved) == 3
     for path in saved:
-        assert len(str(path)) > stage2.QUOTE_LINE_CHARS, "the planted path no longer exercises the quote cut"
+        assert len(str(path)) > stage2.QUOTE_LINE_CHARS, "the fixture no longer supplies a long absolute path"
         # The findings carry the neutral locator; it resolves to the same evidence file.
         neutral = f"<git-dir>/stage2/attempts/demo/{path.name}"
         assert neutral in world.text(), "the quoted locator lost its evidence filename"
@@ -36563,3 +36563,46 @@ def test_stage2_off_missing_value_avoids_argparse_wording() -> None:
         source = source.replace('"--stage2-off" in capsys', '"argument --stage2-off" in capsys')
     assert '"argument --stage2-off"' not in source
     assert '"--stage2-off" in capsys' in source
+
+
+def test_repair_status_neutralizes_local_paths(world: World) -> None:
+    row = phase6_cells("F-1", "taken — fix", "finding")
+    world.write_findings(phase6_block([row]))
+    ctx = stage2.Context(world.root, "demo", world.plan.parent, "demo-1")
+    resolved = stage2.resolve_finding_rows(None, world.text())
+    taken, _ = stage2.repair_targets(ctx, None, resolved=resolved)
+    stage2.mark_repaired_findings(ctx, taken, {"F-1": f"fixed — not a test — {world.root}/note"}, resolved=resolved)
+    assert "fixed — not a test — <repo>/note" in world.text()
+
+
+def test_language_notice_neutralizes_before_shortening(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    ctx = stage2.Context(world.root, "demo", world.plan.parent, "demo-1")
+
+    def fail(*_args, **_kwargs):
+        raise stage2.CallFailed("x" * 289 + " " + str(world.root) + "/note")
+
+    monkeypatch.setattr(stage2, "save_answer_evidence", fail)
+    notices = []
+    stage2.language_replacement(ctx, "answer", [], "thread", notices)
+    assert "<repo>" in notices[0]
+    assert str(world.root)[:5] not in notices[0]
+
+
+def test_language_notice_quotes_evidence_locator(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    ctx = stage2.Context(world.root, "demo", world.plan.parent, "demo-1")
+    monkeypatch.setattr(stage2, "save_answer_evidence", lambda *_a, **_k: "<git-dir>/stage2/attempts/demo/a.md")
+    monkeypatch.setattr(stage2, "begin_call", lambda *_a, **_k: None)
+    monkeypatch.setattr(stage2, "run_codex", lambda *_a, **_k: ("No finding.", "thread"))
+    notices = []
+    stage2.language_replacement(ctx, "answer", [], "thread", notices)
+    assert "`<git-dir>/stage2/attempts/demo/a.md`" in notices[0]
+
+
+def test_relative_state_root_does_not_replace_prose(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("XDG_STATE_HOME", "state")
+    roots = stage2.findings_root_markers(world.root)
+    assert stage2.neutralize_findings_paths("the state is draft", world.root, roots) == "the state is draft"
+    assert (
+        stage2.neutralize_findings_paths(str(Path("state").resolve()) + "/record", world.root, roots)
+        == stage2.FINDINGS_STATE_FORM + "/record"
+    )
