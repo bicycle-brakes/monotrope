@@ -725,6 +725,17 @@ class CheckpointRolledBack(CallFailed):
     """The commit guard refused the attempt and ran its baseline restore."""
 
 
+class CheckpointStampRefused(CheckpointRolledBack):
+    """The checkpoint refused because a stamp refresh or its attempt-scoped check failed.
+
+    A document the runner must stamp but cannot make current (not valid UTF-8, no frontmatter,
+    two `updated:` lines), a linked or outside path, or a red rerun of the attempt's stamps rolls
+    the checkpoint back like any other refusal (stamp-day-source, AC 5 and 7-10). The attempt is
+    saved under its local ref, and the work and draft loops rewrite its persisted time line to
+    rejected (criterion 9); a caller without an attempt gets the plain rollback without either.
+    """
+
+
 class RestorationRefused(Refused):
     """A recovery would act through a parent outside the worktree, or one that cannot be resolved.
 
@@ -759,34 +770,42 @@ class MalformedAnswer(CallFailed):
 
 @dataclass(frozen=True)
 class ClockReading:
-    """One instant of the runner's time, in its three domains.
+    """One instant of the runner's time, in its domains.
 
     `monotonic` is the seconds value every duration is measured in, `utc` the
-    wall clock of UTC boundaries (terms expiry, audit and token stamps), and
-    `local_date` the local calendar date of document stamps. A consumer reads
-    the whole reading at once and never touches the machine clocks itself, so
-    a wall-clock step cannot bend a duration and a timezone boundary cannot
-    swap a terms date for a stamp date.
+    wall clock of UTC boundaries (terms expiry, audit and token stamps),
+    `local_date` the local calendar date of document stamps, and `local_offset`
+    that date's UTC offset, so a checkpoint can record its commit with the same
+    offset its stamps were read in. A consumer reads the whole reading at once
+    and never touches the machine clocks itself, so a wall-clock step cannot
+    bend a duration and a timezone boundary cannot swap a terms date for a
+    stamp date. The offset defaults to UTC for readings a test builds without
+    one; the real boundary derives all four domains from a single read.
     """
 
     monotonic: float
     utc: dt.datetime
     local_date: dt.date
+    local_offset: dt.timedelta = dt.timedelta(0)
 
 
 def clock_now() -> ClockReading:
     """The one time boundary of this module (a seam for tests).
 
-    Every current monotonic reading, wall clock and calendar date the runner
-    obtains flows through here, and the source guard admits raw acquisition in
-    this body alone - no caller or line is exempt. Keeping the three domains in
-    one reading is what preserves their meanings: durations stay monotonic
-    differences, terms stay UTC dates and stamps stay local dates.
+    Every current monotonic reading, wall clock, calendar date and local
+    offset the runner obtains flows through here, and the source guard admits
+    raw acquisition in this body alone - no caller or line is exempt. One raw
+    read feeds the whole reading: the UTC instant, and the process time zone
+    applied to that same instant for the local date and offset (stamp-day-source
+    S-13), so a midnight between two reads cannot split what one instant means.
     """
+    utc = dt.datetime.now(dt.UTC)
+    local = utc.astimezone()
     return ClockReading(
         monotonic=time.monotonic(),
-        utc=dt.datetime.now(dt.UTC),
-        local_date=dt.date.today(),
+        utc=utc,
+        local_date=local.date(),
+        local_offset=local.utcoffset() or dt.timedelta(0),
     )
 
 
@@ -8240,19 +8259,40 @@ def trusted_registry(root: Path, env: dict[str, str]) -> Path:
     return mirror
 
 
+_ATTEMPT_STAMPS: dict[Path, dt.date] = {}
+"""Held documents the runner stamped in this attempt, with the day each stamp was written.
+
+`prepare_derived` clears the registry and writes one entry per document it stamps, at that
+call's own day; the checkpoint refreshes the eligible ones to its commit day, drops the ones
+its held-path restore took back, and reruns the frontmatter check over exactly what remains
+(stamp-day-source, criteria 7 and 8). Only `prepare_derived` and the checkpoint write it,
+and `checkpoint` empties it however it ends.
+"""
+
+
 def prepare_derived(root: Path, env: dict[str, str], key: str | None = None) -> list[str]:
     """Stamp only changed, held documents, then render the index before verification.
 
     Clean documents are not an implementation's repair surface. The existing stamp leaves
     duplicate or absent headers alone, so the verifier still reports those structural errors.
+    `env` is the environment of the checks that follow: the stamping day is written into it, so
+    the frontmatter check judges the uncommitted documents on the same clock reading.
     Before emitting diagnostics, read the active denylist and raise Refused fail-closed if
     protection refuses, on every route including keyless routes (key=None).
     """
+    # This attempt's stamps start here: the checkpoint's rerun judges exactly what this call and
+    # its own refresh stamped, never an earlier attempt's leftovers (stamp-day-source, criterion 7).
+    _ATTEMPT_STAMPS.clear()
     try:
         paths, excluded = check_frontmatter_current.load_map(root)
         if any(not isinstance(entry, dict) or not isinstance(entry.get("prefix"), str) for entry in paths):
             raise check_frontmatter_current.CannotMeasure("provenance paths must be mappings with string prefixes")
         errors = []
+        # One writing day for the whole batch: a batch straddling midnight stamps one day, not two.
+        stamp_day = clock_now().local_date
+        env[check_frontmatter_current.STAMP_DAY_ENV] = stamp_day.isoformat()
+        # The day reaches only the documents stamped below (phase-6 P6-1): none until they are.
+        env[check_frontmatter_current.STAMPED_ENV] = "[]"
         for relative in sorted(changed_paths(root, env=env)):
             if not check_frontmatter_current.is_held(relative.as_posix(), paths, excluded):
                 continue
@@ -8265,9 +8305,15 @@ def prepare_derived(root: Path, env: dict[str, str], key: str | None = None) -> 
                 if path.is_file():
                     if path.stat().st_nlink > 1:
                         raise OSError("refusing a hard-linked document path")
-                    check_frontmatter_current.stamp(path, clock_now().local_date)
+                    check_frontmatter_current.stamp(path, stamp_day)
+                    # Only a document that now carries this day was stamped: the index and a header the
+                    # stamp leaves alone carry none, and the checkpoint's rerun must not judge them.
+                    written = path.read_bytes().decode("utf-8", errors="replace")
+                    if check_frontmatter_current.read_updated(written) == stamp_day:
+                        _ATTEMPT_STAMPS[relative] = stamp_day
             except (check_frontmatter_current.CannotStamp, OSError, RuntimeError) as error:
                 errors.append(f"{relative}: {error}")
+        env[check_frontmatter_current.STAMPED_ENV] = json.dumps(sorted(p.as_posix() for p in _ATTEMPT_STAMPS))
         if not errors:
             index = root / "plans" / "INDEX.md"
             if not index.resolve().is_relative_to(root.resolve()):
@@ -9846,21 +9892,30 @@ RUNNER_HELD = (
 )
 
 
-def _held_prefixes(root: Path) -> list[str]:
-    """Committed human-decided and runner-held prefixes for checkpoint protection."""
+def _human_decided_prefixes(root: Path) -> list[str]:
+    """The committed map's human-decided prefixes, case-folded.
+
+    A document under one of them keeps its date as written: the checkpoint never refreshes its
+    stamp (stamp-day-source S-9, Protected areas). Read from `HEAD` like `_held_prefixes`, so the
+    classes come from the committed map, never from the tree the attempt wrote.
+    """
     try:
         data = yaml.safe_load(_git_output(root, "show", "HEAD:provenance.yaml"))
-        # A commit without a provenance map declares no class; `RUNNER_HELD` still holds.
+        # A commit without a provenance map declares no class.
         entries = data.get("paths") or [] if isinstance(data, dict) else []
-        decided = [
-            str(entry["prefix"])
+        return [
+            str(entry["prefix"]).casefold()
             for entry in entries
             if entry.get("allowed") and set(entry["allowed"]) == {"human-decided"}
         ]
-    except (Refused, KeyError, TypeError, AttributeError, yaml.YAMLError) as error:
+    except (Refused, subprocess.TimeoutExpired, KeyError, TypeError, AttributeError, yaml.YAMLError) as error:
         raise Refused(f"the committed provenance map cannot be read; no attempt is committed ({error})") from error
+
+
+def _held_prefixes(root: Path) -> list[str]:
+    """Committed human-decided and runner-held prefixes for checkpoint protection."""
     # Case-folded on both sides: on a case-insensitive checkout `.Claude/Rules/` is `.claude/rules/` (O192-2).
-    return [path.casefold() for path in [*decided, *RUNNER_HELD]]
+    return [*_human_decided_prefixes(root), *(path.casefold() for path in RUNNER_HELD)]
 
 
 def uncommittable(root: Path, change: str, keep: set[Path] | None = None) -> list[str]:
@@ -9883,30 +9938,139 @@ def uncommittable(root: Path, change: str, keep: set[Path] | None = None) -> lis
     )
 
 
-def checkpoint(
+def _commit_instant(reading: ClockReading) -> str:
+    """The checkpoint reading as Git's own date: the instant shown in its local offset (S-13).
+
+    The commit records this offset, so its `%cs` day is the reading's local date - the same day
+    the checkpoint's stamps carry, whatever the machine zone does across the boundary.
+    """
+    return reading.utc.astimezone(dt.timezone(reading.local_offset)).isoformat(timespec="seconds")
+
+
+def _stamp_for_checkpoint(path: Path, day: dt.date) -> None:
+    """One changed held document's stamp, made the given day or refused by name (stamp-day-source S-4).
+
+    A document whose header cannot carry one stamp - no frontmatter block, or two `updated:`
+    lines - and one that is not valid UTF-8 refuse as `CannotStamp`: committed as they stand,
+    they could never pass the frontmatter check, so no checkpoint is created for them.
+    """
+    try:
+        text = path.read_bytes().decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise check_frontmatter_current.CannotStamp(f"not valid UTF-8 ({exc.reason} at byte {exc.start})") from exc
+    verdict = check_frontmatter_current.read_updated(text)
+    if verdict in (check_frontmatter_current.NO_FRONTMATTER, check_frontmatter_current.DUPLICATE):
+        raise check_frontmatter_current.CannotStamp(f"the header cannot carry one stamp ({verdict})")
+    check_frontmatter_current.stamp(path, day)
+
+
+def _held_at(root: Path, commit: str, relative: Path) -> bool:
+    """Whether `commit` already holds the path."""
+    listed = _git_output(root, "--literal-pathspecs", "ls-tree", "--name-only", "-z", commit, "--", relative.as_posix())
+    return bool(listed.strip("\0"))
+
+
+def _refresh_stamps(root: Path, reading: ClockReading, decided: list[str], baseline: str = "HEAD") -> list[str]:
+    """Stamp every changed held document the runner maintains to the checkpoint day.
+
+    The runner-maintained stamps (stamp-day-source S-12): a changed document the provenance map
+    holds (`frontmatter: required`) that no `human-decided` prefix covers - and a document under
+    such a prefix that this attempt created (`baseline` does not hold it) and `prepare_derived`
+    stamped, because that stamp is the runner's own, not decided content. Each is stamped with
+    the reading's local date and registered for the rerun; a linked, aliased, hard-linked or
+    outside path is refused by name before any write, under the same safety rules as
+    `prepare_derived`. A generated or headerless file is exempt only where the provenance map does
+    not hold it (`frontmatter` other than `required`), like the plans index. Returns the named
+    failures; empty means every stamp stands.
+    """
+    try:
+        candidates = sorted(changed_paths(root))
+        # Without a changed path there is no document to hold, so the map is not needed.
+        paths, excluded = check_frontmatter_current.load_map(root) if candidates else ([], [])
+        if any(not isinstance(entry, dict) or not isinstance(entry.get("prefix"), str) for entry in paths):
+            raise check_frontmatter_current.CannotMeasure("provenance paths must be mappings with string prefixes")
+        # Human-decided in either map protects: the committed one (`decided`) or the tree's own,
+        # which also answers what is held - so a map the attempt changed fails closed.
+        decided = [
+            *decided,
+            *(
+                entry["prefix"].casefold()
+                for entry in paths
+                if entry.get("allowed") and set(entry["allowed"]) == {"human-decided"}
+            ),
+        ]
+    except (check_frontmatter_current.CannotMeasure, Refused, TypeError) as error:
+        return [str(error)]
+    live = set(candidates)
+    for relative in [entry for entry in _ATTEMPT_STAMPS if entry not in live]:
+        # A document put back before the checkpoint differs from HEAD no more: no stamp of this
+        # attempt stands in it, and the rerun must not judge its baseline bytes (S-7).
+        _ATTEMPT_STAMPS.pop(relative, None)
+    errors: list[str] = []
+    for relative in candidates:
+        posix = relative.as_posix()
+        if not check_frontmatter_current.is_held(posix, paths, excluded):
+            continue
+        protected = any(posix.casefold().startswith(prefix) for prefix in decided)
+        path = root / relative
+        try:
+            if protected and (relative not in _ATTEMPT_STAMPS or _held_at(root, baseline, relative)):
+                # A human-decided document that existed before the attempt keeps its date as
+                # written (S-9); the checkpoint never touches it.
+                continue
+            if not path.resolve().is_relative_to(root.resolve()):
+                raise OSError("refusing a document outside the worktree")
+            if path.resolve() != root.resolve() / relative:
+                raise OSError("refusing an aliased document path")
+            if path.is_file():
+                if path.stat().st_nlink > 1:
+                    raise OSError("refusing a hard-linked document path")
+                _stamp_for_checkpoint(path, reading.local_date)
+                _ATTEMPT_STAMPS[relative] = reading.local_date
+        except (
+            check_frontmatter_current.CannotStamp,
+            OSError,
+            RuntimeError,
+            Refused,
+            subprocess.TimeoutExpired,
+        ) as error:
+            errors.append(f"{relative}: {error}")
+    return errors
+
+
+def _rerun_attempt_stamps(root: Path) -> list[str]:
+    """Read back every document stamped in this attempt: it must carry exactly its registered day (S-7).
+
+    A refreshed document is registered with the checkpoint day, an earlier protected stamp with
+    its writing day. A stamp that did not land, or landed as another day, is reported. Empty when
+    nothing was stamped: a checkpoint without runner-maintained stamps measures nothing here.
+    """
+    dates = {relative.as_posix(): day for relative, day in _ATTEMPT_STAMPS.items()}
+    return [
+        f"{f}: {kind}" + (f" — {detail}" if detail else "")
+        for f, kind, detail in check_frontmatter_current.scoped_findings(root, dates)
+    ]
+
+
+def _commit_checkpoint(
     root: Path,
     change: str,
     baseline: str,
-    key: str | None = None,
-    ignored_before: dict[Path, tuple[int, int]] | None = None,
-    message: str | None = None,
-    keep: set[Path] | None = None,
-    repair_scope: frozenset[str] | None = None,
-    scope_baseline: set[Path] | None = None,
-    attempt_label: str | None = None,
-    scope_new: set[Path] | None = None,
-    scope_rules: dict[str, bytes] | None = None,
-    scope_ignored: dict[Path, tuple[int, int]] | None = None,
-    scan_seen: set[str] | None = None,
-    write_scan_record: Callable[[Path, str], None] | None = None,
-    verb: str | None = None,
+    key: str | None,
+    ignored_before: dict[Path, tuple[int, int]] | None,
+    message: str | None,
+    keep: set[Path] | None,
+    repair_scope: frozenset[str] | None,
+    scope_baseline: set[Path] | None,
+    attempt_label: str | None,
+    scope_new: set[Path] | None,
+    scope_rules: dict[str, bytes] | None,
+    scope_ignored: dict[Path, tuple[int, int]] | None,
+    scan_seen: set[str] | None,
+    write_scan_record: Callable[[Path, str], None] | None,
+    verb: str | None,
 ) -> None:
-    """Commit a passing work phase and prove the one clean descendant commit.
-
-    `scan_seen` and `write_scan_record` carry the calling attempt's dedup interval and its one
-    findings writer, so the pre-commit scan does not append a record the attempt already wrote
-    (restore-keeps-runner-entries, criterion 6) and the rollback restore keeps the one it wrote.
-    """
+    """The guards and the commit of `checkpoint`, its one caller."""
     if key is not None:
         exposed = remove_changed_credential(
             root,
@@ -9934,6 +10098,7 @@ def checkpoint(
         # Classify without resetting stamps: a later rollback must check its entire batch
         # before even these derived bytes are restored.
         blocked = uncommittable(root, change, set(keep or ()) | stamps)
+        decided = _human_decided_prefixes(root)
     except Refused as error:
         # An unreadable map is a failure of this attempt, repairable by the next one - and the edits go
         # first, so nothing the runner could not classify stays in the tree (O192-5). Preserve the
@@ -10005,8 +10170,39 @@ def checkpoint(
         )
         for path in sorted(stamps):
             _git_output(root, "restore", f"--source={baseline}", "--staged", "--worktree", "--", path.as_posix())
+            # The restored bytes carry no stamp of this attempt; the rerun below must not judge them.
+            _ATTEMPT_STAMPS.pop(path, None)
+    # One reading binds the checkpoint: the stamps it writes, the commit it records and the rerun
+    # that judges them share this instant, so a verification that crossed midnight cannot commit a
+    # stamp of the day before (stamp-day-source, AC 1-3; S-1 and S-13).
+    reading = clock_now()
+    refresh_errors = _refresh_stamps(root, reading, decided, baseline)
+    rerun_errors = _rerun_attempt_stamps(root)
+    if refresh_errors or rerun_errors:
+        reason = "the checkpoint could not keep its runner-maintained stamps current: " + "; ".join(
+            [*refresh_errors, *rerun_errors]
+        )
+        # A caller with an attempt has it saved under the local attempts ref, reason in the commit
+        # message (S-5); a caller without one - the hand-step commit - gets the plain rollback (Q-3).
+        saved = ""
+        if attempt_label:
+            saved = save_attempt(root, baseline, change, attempt_label, reason=reason)
+        try:
+            restored = restore_baseline(root, baseline, set(keep or ()) - stamps, ignored_before)
+        except RestorationRefused as safety_error:
+            preserve_attempt_failure(safety_error, Refused(reason))
+            raise
+        named = f"{reason} {saved}" if saved else reason
+        raise CheckpointStampRefused(f"{named}; {restored}")
     try:
         _git_output(root, "add", "-A")
+        # The same instant the stamps were read in: the commit's recorded day is the stamps' day
+        # (S-1), in the reading's own offset - never a second, fresher clock read.
+        commit_env = {
+            **os.environ,
+            "GIT_AUTHOR_DATE": _commit_instant(reading),
+            "GIT_COMMITTER_DATE": _commit_instant(reading),
+        }
         _git_output(
             root,
             "-c",
@@ -10018,6 +10214,7 @@ def checkpoint(
             "commit",
             "-m",
             message or f"feat({change}): implement accepted plan",
+            env=commit_env,
         )
         count = _git_output(root, "rev-list", "--count", f"{baseline}..HEAD").strip()
     except Refused as error:
@@ -10036,6 +10233,54 @@ def checkpoint(
         raise CallFailed(f"the runner checkpoint failed: {error}") from error
     if dirty:
         raise CallFailed("the runner checkpoint left a dirty worktree")
+
+
+def checkpoint(
+    root: Path,
+    change: str,
+    baseline: str,
+    key: str | None = None,
+    ignored_before: dict[Path, tuple[int, int]] | None = None,
+    message: str | None = None,
+    keep: set[Path] | None = None,
+    repair_scope: frozenset[str] | None = None,
+    scope_baseline: set[Path] | None = None,
+    attempt_label: str | None = None,
+    scope_new: set[Path] | None = None,
+    scope_rules: dict[str, bytes] | None = None,
+    scope_ignored: dict[Path, tuple[int, int]] | None = None,
+    scan_seen: set[str] | None = None,
+    write_scan_record: Callable[[Path, str], None] | None = None,
+    verb: str | None = None,
+) -> None:
+    """Commit a passing work phase and prove the one clean descendant commit.
+
+    `scan_seen` and `write_scan_record` carry the calling attempt's dedup interval and its one
+    findings writer, so the pre-commit scan does not append a record the attempt already wrote
+    (restore-keeps-runner-entries, criterion 6) and the rollback restore keeps the one it wrote.
+    The attempt's stamp registry is consumed here, whether the checkpoint commits or refuses.
+    """
+    try:
+        _commit_checkpoint(
+            root,
+            change,
+            baseline,
+            key,
+            ignored_before,
+            message,
+            keep,
+            repair_scope,
+            scope_baseline,
+            attempt_label,
+            scope_new,
+            scope_rules,
+            scope_ignored,
+            scan_seen,
+            write_scan_record,
+            verb,
+        )
+    finally:
+        _ATTEMPT_STAMPS.clear()
 
 
 # ---------------------------------------------------------------------------
@@ -12213,6 +12458,79 @@ def persist_time_entry(
         raise CallFailed(f"{message}; the attempt's own failure stands: {original}") from original
 
 
+def mark_time_entry_rejected(plan: Path, accepted: str) -> bool:
+    """Rewrite the exact accepted entry, dropping its passing-only scope; return whether found."""
+    try:
+        text = plan.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise CallFailed(f"cannot read attempt time entry in {plan}: {error}") from error
+    lines = text.splitlines(keepends=True)
+    marker = f" · {time_records.ACCEPTED} · "
+    stem = accepted.removeprefix("- ").split(marker)[0] + marker
+    target = next((i for i in reversed(range(len(lines))) if lines[i].removeprefix("- ").startswith(stem)), None)
+    if target is None:
+        return False
+    original = lines[target]
+    ending = original[len(original.rstrip("\r\n")) :]
+    bullet = "- " if original.startswith("- ") else ""
+    rejected = accepted.replace(marker, f" · {time_records.REJECTED} · ", 1)
+    lines[target] = bullet + rejected.removeprefix("- ") + ending
+    try:
+        plan.write_bytes("".join(lines).encode("utf-8"))
+        stamp_updated(plan)
+    except (OSError, UnicodeDecodeError) as error:
+        raise CallFailed(f"cannot rewrite attempt time entry in {plan}: {error}") from error
+    return True
+
+
+def reject_checkpoint_attempt(
+    root: Path,
+    plan: Path,
+    verb: str,
+    attempt: int,
+    route: str,
+    model: str,
+    started: dt.datetime,
+    ended: dt.datetime,
+    seconds: int,
+    prior: str,
+    inputs: dict[Path, bytes],
+    original: BaseException,
+) -> None:
+    """A stamp-refused checkpoint records its attempt as rejected, wherever the restore left the plan.
+
+    Criterion 9 (stamp-day-source): the refusal is a failed attempt. Where the plan kept its bytes,
+    its accepted verdict is rewritten in place; where the restore put the plan back at its baseline,
+    the rejected entry is persisted fresh, with the span the verdict already measured. The baseline
+    is the commit the refused checkpoint left at `HEAD`: after a retry its plan differs from the
+    attempt's pre-call bytes, which hold the earlier attempts' uncommitted lines. A plan that kept
+    other bytes without the accepted line is a named refusal. A failed write fails closed through
+    `persist_time_entry`, beside the refusal.
+    """
+    if mark_time_entry_rejected(plan, time_entry(verb, attempt, route, model, True, started, ended, seconds)):
+        return
+    try:
+        restored = plan.read_bytes() == inputs.get(plan) or not _git_output(
+            root, "status", "--porcelain=v1", "--untracked-files=all", "--", plan.relative_to(root).as_posix()
+        )
+    except (OSError, Refused) as error:
+        raise CallFailed(f"cannot read attempt time entry in {plan}: {error}; original refusal: {original}") from error
+    if not restored:
+        raise CallFailed(
+            f"cannot find the accepted attempt time entry in {plan}; original refusal: {original}"
+        ) from original
+    persist_time_entry(
+        root,
+        plan,
+        time_entry(verb, attempt, route, model, False, started, ended, seconds),
+        prior,
+        inputs,
+        accepted=False,
+        retry=False,
+        original=original,
+    )
+
+
 def run_attempts(
     ctx: Context,
     verb: str,
@@ -13082,6 +13400,24 @@ def run_attempts(
                         own = [line for line in rollback_report if not line.endswith(f" — {LIFECYCLE_UNCHANGED}")]
                         if own or broken:
                             persist_lifecycle_report([*own, *broken])
+                    if isinstance(error, CheckpointStampRefused):
+                        # Criterion 9 (stamp-day-source): the refused attempt's time line says
+                        # rejected - rewritten where the restore kept the plan, persisted fresh
+                        # where it put the plan back at the baseline.
+                        reject_checkpoint_attempt(
+                            root,
+                            ctx.plan,
+                            verb,
+                            attempt,
+                            route,
+                            endpoint[1],
+                            started_wall,
+                            ended_wall,
+                            max(0, round(ended_mono - started_mono)),
+                            baseline_time,
+                            inputs_before,
+                            error,
+                        )
                     raise
                 if after_commit is not None:
                     after_commit()
@@ -13667,20 +14003,41 @@ def draft(root: Path, change: str) -> None:
             # never worded as tests or as the full verification (bead coding-harness-0swp). A passing
             # attempt leaves it in the time line and checkpoint message, nothing after its audit line.
             scope_line = f"- Attempt {attempt} ({route}): {scope}"
-            checkpoint(
-                root,
-                ctx.change,
-                baseline,
-                key,
-                ignored_before,
-                message=(
-                    f"docs({change}): draft spec and plan — route {route}\n\n"
-                    + SCOPE_COMMIT_HEADING
-                    + "\n"
-                    + scope_line
-                ),
-                keep=keep,
-            )
+            try:
+                checkpoint(
+                    root,
+                    ctx.change,
+                    baseline,
+                    key,
+                    ignored_before,
+                    message=(
+                        f"docs({change}): draft spec and plan — route {route}\n\n"
+                        + SCOPE_COMMIT_HEADING
+                        + "\n"
+                        + scope_line
+                    ),
+                    keep=keep,
+                    attempt_label=f"draft-attempt-{attempt}",
+                )
+            except CheckpointStampRefused as error:
+                # Criterion 9 (stamp-day-source): the refusal saves the draft attempt (S-5, inside
+                # `checkpoint`) and its persisted time line is rewritten - the keep holds the change
+                # folder, so the accepted verdict stands where it is and flips to rejected.
+                reject_checkpoint_attempt(
+                    root,
+                    ctx.plan,
+                    "draft",
+                    attempt,
+                    route,
+                    endpoint[1],
+                    started_wall,
+                    ended_wall,
+                    max(0, round(ended_mono - started_mono)),
+                    prior_time,
+                    {ctx.plan: prior_plan.encode("utf-8")},
+                    error,
+                )
+                raise
             print(f"draft: verified and committed · route {route} · attempt {attempt}")
             return
     raise CallFailed(
