@@ -246,9 +246,9 @@ checkable.
    corrected once by the model that wrote it; with those calls, at most
    `33 + 3N` more, the budget was at most `72 + 6N` invocations.
    Amended 2026-12-01/02 (`research-seat-substitute`, bead `coding-harness-0ysc`,
-   Q-1..Q-9): a failed required seat (timeout, call failure, or an invalid topic
-   report whose same-model correction also fails) may take at most one logged
-   substitute per seat across a run and its usable resumes, dispatched in the
+   Q-1..Q-9): a failed required seat (timeout, call failure, an invalid finder
+   report, or an invalid topic report whose same-model correction also fails)
+   may take at most one logged substitute per seat across a run and its usable resumes, dispatched in the
    follow-up batches with a fresh role allowance bounded by the run deadline
    minus the judge reserve; the substitute itself receives no correction and
    free online seats are never substituted. Adding up to 3 finder substitutes
