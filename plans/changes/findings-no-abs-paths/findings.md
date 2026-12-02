@@ -283,8 +283,8 @@ Stage-2 call, 2026-12-02: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/stage2.py:11769 | With `XDG_STATE_HOME=state`, the loop record is stored under the relative path `state/coding-harness/stage2/...`, but the hand-step listing leaves that path unchanged. The required `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/...` locator is therefore absent. [Criterion 2] | Codex | taken — Criterion 2: format the hand-step loop-record locator directly in write_hand_listing (scripts/stage2.py:14346) as f"{FINDINGS_STATE_FORM}/coding-harness/stage2/{record_key(change, root)}/loop.md" (matching decisions.md line 32 and ARCHIVE_PATH_FORM) instead of passing raw record_dir through neutralize_findings_paths; keep neutralize_findings_paths in hand_step_listing as a no-op safeguard for direct callers, and add a red-first test with relative XDG_STATE_HOME=state. | — |
-| F-2 | BLOCKER | SPEC | base | plans/changes/findings-no-abs-paths/spec.md | [DIVERGENT] If `XDG_STATE_HOME` is the worktree’s git directory, the hand-step locator starts with `<git-dir>` under the equal-root precedence rule, while the locator rule requires it to start with `${XDG_STATE_HOME:-~/.local/state}`. Both rules apply to the same path and demand different results. [Criteria 2 and 5] | Codex | taken — Criterion 2 (same root fix as F-1, do NOT edit spec.md): formatting the loop-record locator directly from FINDINGS_STATE_FORM in write_hand_listing avoids routing a local state path through neutralize_findings_paths, so Criterion 2 holds even when XDG_STATE_HOME equals git_dir without conflicting with Criterion 5 equal-root neutralization; add a red-first test with XDG_STATE_HOME set to git_dir. | — |
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:11769 | With `XDG_STATE_HOME=state`, the loop record is stored under the relative path `state/coding-harness/stage2/...`, but the hand-step listing leaves that path unchanged. The required `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/...` locator is therefore absent. [Criterion 2] | Codex | fixed — tests/test_stage2.py::test_hand_listing_uses_state_form_for_relative_state | — |
+| F-2 | BLOCKER | SPEC | base | plans/changes/findings-no-abs-paths/spec.md | [DIVERGENT] If `XDG_STATE_HOME` is the worktree’s git directory, the hand-step locator starts with `<git-dir>` under the equal-root precedence rule, while the locator rule requires it to start with `${XDG_STATE_HOME:-~/.local/state}`. Both rules apply to the same path and demand different results. [Criteria 2 and 5] | Codex | fixed — tests/test_stage2.py::test_hand_listing_uses_state_form_when_state_is_git_dir | — |
 
 Reviewed commit: 302f1dd5f6482592abdbbb7899c9f67c2be53403
 
@@ -333,3 +333,7 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-02: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1393 files, 6493 commits, 12 rules.
+
+Stage-2 call, 2026-12-02: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1393 files, 6494 commits, 12 rules.
+
+Runner restoration, 2026-12-02: repair · attempt 1 · route codex — lifecycle fields: plans/changes/findings-no-abs-paths/plan.md, plans/changes/findings-no-abs-paths/spec.md — unchanged

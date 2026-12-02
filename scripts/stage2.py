@@ -14343,7 +14343,12 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
                 ctx.findings.write_text(findings_header(ctx, producer), encoding="utf-8")
             append(
                 ctx.findings,
-                hand_step_listing(fresh, today(), str(record_dir(change, root) / "loop.md"), root=root),
+                hand_step_listing(
+                    fresh,
+                    today(),
+                    f"{FINDINGS_STATE_FORM}/coding-harness/stage2/{record_key(change, root)}/loop.md",
+                    root=root,
+                ),
             )
         report_hand_steps()
 

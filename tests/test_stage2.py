@@ -32324,6 +32324,20 @@ def test_repair_findings_use_neutral_loop_locator(world: World) -> None:
     assert "`AGENTS.md`" in block, "the held rows' own paths must stay as they are"
 
 
+def test_hand_listing_uses_state_form_for_relative_state(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.chdir(world.root.parent)
+    monkeypatch.setenv("XDG_STATE_HOME", "state")
+    block = held_only_run(world)
+    assert neutral_loop_locator(world) in block, block
+
+
+def test_hand_listing_uses_state_form_when_state_is_git_dir(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    git_dir = git(world.root, "rev-parse", "--absolute-git-dir")
+    monkeypatch.setenv("XDG_STATE_HOME", git_dir)
+    block = held_only_run(world)
+    assert neutral_loop_locator(world) in block, block
+
+
 def test_findings_neutralize_configured_and_realpath_roots(world: World) -> None:
     """Criterion 3. Planted fault: a symlink-resolved or configured root spelling survives in findings text."""
     roots = stage2.findings_root_markers(world.root)
