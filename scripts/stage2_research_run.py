@@ -781,6 +781,13 @@ class Run:
 
     def gate(self, slot: Slot) -> GateVerdict:
         entry = self.entries[slot.slot_id]
+        if entry.get("substitutes") is not None:
+            key = self.seat_key(entry)
+            assert key is not None
+            problem = self.substitute_admission_problem(entry["model"], key[0])
+            if problem is not None:
+                self.expired_keys.add(key)
+                return GateVerdict(False, skip_reason=f"substitute admission or terms: {problem}")
         data = stage2_availability.read_declaration(self.root)
         problem = (
             data
@@ -1645,7 +1652,9 @@ class Run:
                     )
                 seen[model] = number
 
-    def slot_identity(self, stage: str, topic: int | None, trio: str, number: int, seat: dict) -> tuple[str, dict]:
+    def slot_identity(
+        self, stage: str, topic: int | None, trio: str, number: int, seat: dict, original: dict | None = None
+    ) -> tuple[str, dict]:
         """The planned identity of one logical paid slot under the seat's active swap (criterion 26).
 
         A stored ok answer of the original identity keeps that identity; every unfinished or
@@ -1655,12 +1664,16 @@ class Run:
         """
         slot_id = stage if topic is None and number is None else f"{stage}-{topic if topic else 0}-{number}"
         swap = self.swaps.get((trio, number))
-        if swap is None or (trio, number) in self.expired_keys:
+        if swap is None or (original is not None and self.stored_correction_final(original) is not None):
             return slot_id, seat
         source_record = self.source.results.get(slot_id) if self.source else None
         if source_record is not None and source_record.get("outcome") == "ok":
             return slot_id, seat
         substitute_id = self.substitute_slot_id(slot_id)
+        if (trio, number) in self.expired_keys:
+            stored_sub = self.source.results.get(substitute_id) if self.source else None
+            if stored_sub is None or stored_sub.get("outcome") != "ok":
+                return slot_id, seat
         self.logical_specs[slot_id] = dict(seat)
         self.final_of[slot_id] = substitute_id  # the substitute answers the logical slot's outcomes
         return substitute_id, {
@@ -1711,7 +1724,7 @@ class Run:
             return None
         return research_seat_id(spec["endpoint"], spec["model"])
 
-    def skip_expired(self, entry: dict) -> bool:
+    def skip_expired(self, entry: dict, valid) -> bool:
         """Lift an expired persisted substitute's logical slot out of dispatch (criterion 25).
 
         The slot is synthesized ``cancelled`` before anything launches: no call reaches the
@@ -1719,8 +1732,12 @@ class Run:
         is assigned - the required slot stays unsuccessful and ends the run incomplete.
         """
         key = self.seat_key(entry)
-        if key is None or key not in self.expired_keys or entry.get("substitutes") is not None:
+        if key is None or key not in self.expired_keys:
             return False
+        if self.source is not None:
+            reuse = plan_reuse(self.source, [entry], lambda record: valid(entry, record))
+            if entry["slot_id"] in reuse.reused:
+                return False
         self.records[entry["slot_id"]] = {
             **{k: entry[k] for k in ("slot_id", "stage", "topic", "seat", "endpoint", "model", "required")},
             "outcome": "cancelled",
@@ -1790,7 +1807,7 @@ class Run:
                 return False
             return True
 
-        batch = [entry for entry in entries if not self.skip_expired(entry)]
+        batch = [entry for entry in entries if not self.skip_expired(entry, valid)]
         records = self.run_stage("finders", batch, valid, reserve=self.limits.role_seconds("judge"))
         for record in records:
             if record["outcome"] == "ok":
@@ -1998,7 +2015,8 @@ class Run:
                 agents = self.roles["online_agents"]
                 tools = "public"
             for number, seat in enumerate(agents, 1):
-                slot_id, spec = self.slot_identity("topics", topic, trio, number, seat)
+                original = self.entry("topics", role, number, seat, prompt, topic=topic, tools=tools, system=system)
+                slot_id, spec = self.slot_identity("topics", topic, trio, number, seat, original)
                 entry = self.entry(
                     "topics",
                     role,
@@ -2128,7 +2146,7 @@ class Run:
         reports: dict[str, dict] = {}
         for slot_id, final in adopted.items():
             reports[slot_id] = self.adopt_corrected_final(slot_id, final)
-        batch = [entry for entry in entries if not self.skip_expired(entry)]
+        batch = [entry for entry in entries if not self.skip_expired(entry, valid)]
         records = self.run_stage("topics", batch, valid, reserve=self.limits.role_seconds("judge"))
         rejected: list[tuple[dict, dict]] = []
         subs: list[dict] = []
@@ -2163,7 +2181,10 @@ class Run:
             if entry.get("substitutes") is not None:
                 continue  # a substitute's invalid report receives no correction call (criterion 5)
             key = self.seat_key(entry)
-            if key is not None and (key in self.swaps or key in self.expired_keys):
+            if key is not None and key in self.swaps and key not in self.expired_keys:
+                subs.append(self.substitute_entry(entry, "topics", entry["topic"]))
+                continue
+            if key is not None and key in self.expired_keys:
                 # The seat already carries its one substitute, or it expired: the invalid answer
                 # stands and no same-model correction delays the substitute pass (criterion 25).
                 continue

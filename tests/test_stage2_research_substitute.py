@@ -394,9 +394,20 @@ def test_substitute_receives_fresh_bounded_allowance(sworld: SwarmWorld, monkeyp
     # or its allowance exceeds the bound the run deadline less the judge reserve enforces.
     captured: list[dict[str, float]] = []
     real_dispatch = stage2_research_run.dispatch
+    actual_allowances = []
 
     def spy(slots, **kwargs):
         captured.append({slot.slot_id: slot.role_allowance for slot in slots})
+        if any(slot.slot_id == "topics-4-2-substitute" for slot in slots):
+            kwargs["deadline"] = stage2_research_run.CLOCK() + kwargs["reserve"] + 10
+            launcher = kwargs["launcher"]
+
+            def capture_launch(slot, allowance):
+                if slot.slot_id == "topics-4-2-substitute":
+                    actual_allowances.append(allowance)
+                return launcher(slot, allowance)
+
+            kwargs["launcher"] = capture_launch
         return real_dispatch(slots, **kwargs)
 
     monkeypatch.setattr(stage2_research_run, "dispatch", spy)
@@ -423,7 +434,9 @@ def test_substitute_receives_fresh_bounded_allowance(sworld: SwarmWorld, monkeyp
     assert 0.0 < correction_batch[correction_id] < topics_limit, (
         "a correction rides the seat's remaining original allowance, never a fresh one"
     )
-    assert followup["topics-4-2-substitute"] <= topics_limit, "the allowance never exceeds the role bound"
+    assert actual_allowances and 0 < actual_allowances[0] <= 10 < topics_limit, (
+        "the dispatched allowance is capped by the deadline less the judge reserve"
+    )
 
 
 def test_finder_swap_precedes_barrier(sworld: SwarmWorld) -> None:
@@ -765,24 +778,31 @@ def test_leak_block_stops_run(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatc
             "repository:3:backup-one": [{"stdout": repository_report(3)}],
         },
     )
-    seen: dict[str, int] = {}
+    real_gate = stage2_research_run.Run.gate
     real_check = leakcheck.check
+    checking_substitute = False
+    blocked_calls = []
+
+    def gate(run, slot):
+        nonlocal checking_substitute
+        checking_substitute = run.entries[slot.slot_id].get("substitutes") is not None
+        try:
+            return real_gate(run, slot)
+        finally:
+            checking_substitute = False
 
     def blocked(name, denylist, root=None, prompt_texts=(), **kwargs):
-        # A prompt never names its model, so the fake blocks the second use of one prompt:
-        # the finders share the run's first prompt, and the failed seat's substitute repeats
-        # its topic prompt verbatim, so that repeat is exactly the substitute dispatch.
-        for _, text in prompt_texts:
-            seen[text] = seen.get(text, 0) + 1
-        finder = next(iter(seen))
-        if any(text != finder and count >= 2 for text, count in seen.items()):
+        if checking_substitute:
+            blocked_calls.append(True)
             verdict = leakcheck.Verdict()
             verdict.block("the substitute's prompt hit the planted rule", "a leak must stop the run")
             return leakcheck.Result(verdict, files=1, commits=1, rules=1)
         return real_check(name, denylist, root, prompt_texts, **kwargs)
 
+    monkeypatch.setattr(stage2_research_run.Run, "gate", gate)
     monkeypatch.setattr(leakcheck, "check", blocked)
     assert sworld.run() == 2, "a BLOCK verdict stops the whole run with exit 2"
+    assert blocked_calls, "the substitute reached the leak check"
     assert not [c for c in sworld.calls("repository") if c["model"] == "backup-one"], (
         "the blocked substitute call never started"
     )
@@ -821,7 +841,62 @@ def test_expired_persisted_substitute_fails_without_reswap(sworld: SwarmWorld, m
     manifest = manifest_of(sworld)
     assert len(manifest["swaps"]) == 1, "the expired seat kept its one swap"
     slots = {slot["slot_id"]: slot for slot in manifest["slots"]}
-    assert slots["finders-0-1"]["outcome"] == "cancelled"
-    assert slots["topics-3-1"]["outcome"] == "not-started"
+    assert slots["finders-0-1"]["outcome"] == "ok"
+    assert slots["topics-3-1"]["outcome"] == "cancelled"
     assert slots["topics-3-1"]["substitutes"] is None
     assert "status: incomplete" in status_line(text)
+
+
+def test_failed_and_invalid_slots_both_reach_substitute(sworld: SwarmWorld) -> None:
+    prepared_world(
+        sworld,
+        **{
+            "repository:2:deepseek-v4.1-flash": [{"exit": 1}],
+            "repository:3:deepseek-v4.1-flash": [{"stdout": with_extra_field(repository_report(3))}],
+        },
+    )
+    assert sworld.run() == 0
+    assert "backup-one" in models(sworld, "repository", 2)
+    assert "backup-one" in models(sworld, "repository", 3)
+
+
+def test_resume_preserves_corrected_slot_after_seat_swap(sworld: SwarmWorld) -> None:
+    prepared_world(
+        sworld,
+        **{
+            "repository:2:deepseek-v4.1-flash": [
+                {"stdout": with_extra_field(repository_report(2))},
+                {"stdout": repository_report(2)},
+            ],
+            "repository:3:deepseek-v4.1-flash": [{"stdout": with_extra_field(repository_report(3))}, {"exit": 1}],
+            "repository:3:backup-one": [{"exit": 1}, {"stdout": repository_report(3)}],
+        },
+    )
+    assert sworld.run() == 1
+    assert models(sworld, "repository", 2).count("deepseek-v4.1-flash") == 2
+    before = sworld.calls()
+    assert sworld.run() == 0
+    assert not [
+        c
+        for c in calls_between(sworld, before)
+        if c["kind"] == "repository" and c["topic"] == 2 and c["model"] in ("deepseek-v4.1-flash", "backup-one")
+    ]
+
+
+def test_midrun_expiry_stops_later_substitute_calls(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    prepared_world(sworld, **{"finder:None:deepseek-v4.1-flash": [{"exit": 1}]})
+    original = stage2_research_run.Run.substitute_admission_problem
+    checks = []
+
+    def expires(run, model, trio):
+        if model == "backup-one":
+            checks.append(model)
+            if len(checks) > 2:
+                return "terms expired"
+        return original(run, model, trio)
+
+    monkeypatch.setattr(stage2_research_run.Run, "substitute_admission_problem", expires)
+    assert sworld.run() == 1
+    assert len(checks) > 2
+    assert len([c for c in sworld.calls() if c.get("model") == "backup-one"]) == 1
+    assert not [c for c in sworld.calls() if c.get("model") == "backup-two"]

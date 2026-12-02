@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-27
 last_reviewed: 2026-11-27
-updated: 2026-11-28
+updated: 2026-12-02
 supersedes: null
 superseded_by: null
 bead: coding-harness-0ysc
@@ -37,15 +37,6 @@ Further evidence (orchestrator, 2026-11-27): `state-first-records` runs 4
 text instead of finder JSON (`invalid-report`); run 6 completed after the
 orchestrator moved that seat to `glm-5.3-flash` by hand. An invalid report is
 a failure of the same kind as a timeout for this change.
-
-Phase 1 per [`prompts/01-explore.md`](../../../prompts/01-explore.md); this
-file is empty until it has run.
-
-> **Bring the provenance up to date.** The frontmatter says
-> `provenance: human-written` — that holds for this skeleton. Whoever fills it
-> with a language model sets `ai-drafted-reviewed` and adds `produced_by:` and
-> `review:` (`provenance.yaml`, class `ai-drafted-reviewed`,
-> `review_required: true`).
 
 Stage-2 call, 2026-11-28: explore · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-haiku-5-5 · reason GLM through Z.ai at its weekly limit until 2026-11-29 · leak check clean over 1319 files, 6146 commits, 12 rules.
 
