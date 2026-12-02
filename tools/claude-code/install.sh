@@ -26,6 +26,7 @@ files=(
   hooks/handover.sh
   hooks/parallel-sessions.sh
   hooks/session-scan.sh
+  hooks/tracker-trust.sh
   skills/handover/SKILL.md
 )
 
@@ -34,6 +35,15 @@ for tool in jq git perl; do
 done
 command -v claude >/dev/null || echo "note: 'claude' not on PATH — the rolling recap and the session note stay empty"
 command -v bd >/dev/null || echo "note: 'bd' not on PATH — the beads line stays hidden"
+
+# The tracker trust list (bead coding-harness-5ane.2), at the same path the
+# tracker-trust helper reads: under an absolute, nonempty XDG_CONFIG_HOME,
+# else $HOME/.config. An install never creates or seeds it.
+trust_list_dir=${XDG_CONFIG_HOME:-}
+case $trust_list_dir in
+  '' | [^/]*) trust_list_dir=$HOME/.config ;;
+esac
+trust_list=$trust_list_dir/coding-harness/trusted-repositories
 
 # The settings as they would be after an install.
 merged_settings() {
@@ -58,6 +68,18 @@ if [ "${1:-}" = "--check" ]; then
   done
   if ! diff -q <(jq -S . "$dst/settings.json" 2>/dev/null || echo '{}') <(merged_settings | jq -S .) >/dev/null; then
     echo "differs    ~/.claude/settings.json (status line or hooks)"; drift=1
+  fi
+  # An absent trust list is a note with the exact line to add, not drift: the
+  # wrapper repositories simply stay untrusted until the person adds one.
+  if [ ! -e "$trust_list" ]; then
+    origin=$(git -C "$src" remote get-url origin 2>/dev/null) || origin=""
+    echo "Hinweis    Keine Tracker-Vertrauensliste unter $trust_list"
+    if [ -n "$origin" ]; then
+      echo "           Eine Origin-URL pro Zeile hinzufügen; für dieses Repository diese Zeile:"
+      echo "           $origin"
+    else
+      echo "           Eine Origin-URL pro Zeile hinzufügen"
+    fi
   fi
   [ "$drift" -eq 0 ] && echo "in sync with $src"
   exit "$drift"
