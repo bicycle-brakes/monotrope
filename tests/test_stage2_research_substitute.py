@@ -26,6 +26,7 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import leakcheck  # noqa: E402
 import stage2  # noqa: E402
+import stage2_availability  # noqa: E402
 import stage2_research_limits  # noqa: E402
 import stage2_research_run  # noqa: E402
 import stage2_research_store  # noqa: E402
@@ -297,6 +298,20 @@ def test_preparation_probes_spare_per_trio(request: pytest.FixtureRequest, capsy
     )
     assert "Designated spare (repository): opencode-go/longcat-2.0" in out
     assert "Designated spare (online): opencode-go/glm-5.3-flash" in out
+    selection = object.__new__(stage2_availability._Selection)
+    selection.pool = [{"model": "one"}, {"model": "two"}]
+    selection.go_framework = False
+    selection.usable = lambda *_args: True
+    probes = []
+    selection.reachable = lambda *args: probes.append(args[1]) or False
+    assert selection.designate_spare("repository", []) is None
+    assert probes == [], "framework-disabled repository spares must not be probed"
+    assert selection.designate_spare("online", []) is None
+    assert probes == ["one", "two"], "all unreachable candidates are exhausted"
+    probes.clear()
+    held = [{"endpoint": "opencode-go", "model": name} for name in ("one", "two")]
+    assert selection.designate_spare("online", held) is None
+    assert probes == [], "a fully held pool has no spare to probe"
 
 
 def test_selects_next_reachable_pool_candidate(sworld: SwarmWorld) -> None:
@@ -455,7 +470,7 @@ def test_finder_swap_precedes_barrier(sworld: SwarmWorld) -> None:
     assert "backup-one" in merge["prompt"]
 
 
-def test_topic_swap_precedes_free_within_cap(sworld: SwarmWorld) -> None:
+def test_topic_swap_precedes_free_within_cap(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
     # Criterion 14. Planted fault: a follow-up pass overlaps the initial batch, a substitute
     # yields its queue priority to a free slot, or the provider concurrency exceeds its cap.
     free_steps = [{"stdout": online_report(), "receipts": [RECEIPT], "sleep": 0.05}]
@@ -484,6 +499,63 @@ def test_topic_swap_precedes_free_within_cap(sworld: SwarmWorld) -> None:
     spans = [(c["t0"], c["t0"] + max(c["sleep"], 1e-9)) for c in sworld.calls("online") + substitute]
     peak = max(sum(1 for lo, hi in spans if lo <= start < hi) for start, _ in spans)
     assert peak <= 4, f"the provider queue stayed at four concurrent calls: {peak} overlapped"
+
+    # A failed required online call and an invalid free answer produce a shared follow-up batch.
+    sworld.rewind()
+    batches = []
+    original_run_stage = stage2_research_run.Run.run_stage
+
+    def capture(self, stage, entries, *args, **kwargs):
+        if (
+            stage == "topics"
+            and any(e.get("substitutes") for e in entries)
+            and any(e.get("corrects") and not e["required"] for e in entries)
+        ):
+            batches.append(entries[:])
+        return original_run_stage(self, stage, entries, *args, **kwargs)
+
+    monkeypatch.setattr(stage2_research_run.Run, "run_stage", capture)
+    prepared_world(
+        sworld,
+        free=FREE,
+        **{
+            "online:9:deepseek-v4.1-flash": [{"exit": 1}],
+            "online:9:alpha-free": [{"stdout": "invalid"}, {"stdout": online_report(), "receipts": [RECEIPT]}],
+        },
+    )
+    assert sworld.run() == 0
+    assert batches, "the substitute and free correction must compete in one batch"
+    contenders = [
+        e for e in batches[0] if e["topic"] == 9 and (e.get("substitutes") or (e.get("corrects") and not e["required"]))
+    ]
+    ordered = sorted(contenders, key=lambda e: e["order"])
+    assert ordered[0].get("substitutes"), "the substitute has priority over the free correction"
+
+    # On resume, an unfinished carried substitute competes with unfinished free seats
+    # in the initial batch too. Its rank must remain the substitute rank.
+    prepared_world(
+        sworld,
+        free=FREE,
+        **{
+            "online:9:deepseek-v4.1-flash": [{"exit": 1}],
+            "online:9:backup-one": [{"exit": 1}, {"stdout": online_report(), "receipts": [RECEIPT]}],
+            "online:9:alpha-free": [{"exit": 1}, {"stdout": online_report(), "receipts": [RECEIPT]}],
+        },
+    )
+    assert sworld.run() == 1
+    initial_batches = []
+
+    def capture_resume(self, stage, entries, *args, **kwargs):
+        if stage == "topics" and any(e.get("substitutes") for e in entries):
+            initial_batches.append(entries[:])
+        return original_run_stage(self, stage, entries, *args, **kwargs)
+
+    monkeypatch.setattr(stage2_research_run.Run, "run_stage", capture_resume)
+    assert sworld.run() == 0
+    contenders = [e for e in initial_batches[0] if e["topic"] == 9 and (e.get("substitutes") or not e["required"])]
+    assert sorted(contenders, key=lambda e: e["order"])[0].get("substitutes"), (
+        "a carried substitute has priority over free seats"
+    )
 
 
 def test_invocation_ceiling_includes_seats(sworld: SwarmWorld) -> None:
@@ -900,3 +972,57 @@ def test_midrun_expiry_stops_later_substitute_calls(sworld: SwarmWorld, monkeypa
     assert len(checks) > 2
     assert len([c for c in sworld.calls() if c.get("model") == "backup-one"]) == 1
     assert not [c for c in sworld.calls() if c.get("model") == "backup-two"]
+
+
+def test_aborted_resumed_swap_keeps_not_started_budget(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    prepared_world(
+        sworld, **{"repository:3:deepseek-v4.1-flash": [{"exit": 1}], "repository:3:backup-one": [{"exit": 1}]}
+    )
+    assert sworld.run() == 1
+    original = stage2_research_run.Run.run_stage
+
+    def abort(self, stage, *args, **kwargs):
+        if stage == "topics":
+            raise stage2_research_run.Stop("test abort before dispatch", 1)
+        return original(self, stage, *args, **kwargs)
+
+    monkeypatch.setattr(stage2_research_run.Run, "run_stage", abort)
+    assert sworld.run() == 1
+    manifest = manifest_of(sworld)
+    slots = {slot["slot_id"]: slot for slot in manifest["slots"]}
+    assert len(slots) >= manifest["budget"]
+    assert slots["topics-3-1"]["outcome"] == "not-started"
+
+
+def test_resume_collision_does_not_poison_next_resume(sworld: SwarmWorld) -> None:
+    prepared_world(sworld, **{"repository:3:mimo-v2.6-pro": [{"exit": 1}], "judge": [{"exit": 1}, {"stdout": "AUTO"}]})
+    assert sworld.run() == 1
+    store = store_of(sworld)
+    (swap,) = store.swap_records(manifest_of(sworld)["run_id"])
+    store.write_swaps(
+        manifest_of(sworld)["run_id"], [swap, {**swap, "seat": 1, "original_model": "deepseek-v4.1-flash"}]
+    )
+    assert sworld.run() == 1
+    assert store.swap_records(manifest_of(sworld)["run_id"]) == []
+    assert sworld.run() == 0
+
+
+def test_finders_substitute_slot_id_and_expired_store_durability(
+    sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    run = object.__new__(stage2_research_run.Run)
+    run.entries = {"finders-0-1-substitute": {}}
+    assert run.substitute_slot_id("finders-0-1").startswith("finders-substitute-sha256-")
+    prepared_world(
+        sworld,
+        expiry={"backup-one": "2098-06-01"},
+        **{
+            "repository:3:deepseek-v4.1-flash": [{"exit": 1}],
+            "repository:3:backup-one": [{"exit": 1}],
+        },
+    )
+    assert sworld.run() == 1
+    monkeypatch.setattr(stage2, "terms_today", lambda: dt.date(2098, 6, 2))
+    assert sworld.run() == 1
+    records, _ = store_of(sworld).slot_records(manifest_of(sworld)["run_id"])
+    assert records["topics-3-1"]["outcome"] == "cancelled"

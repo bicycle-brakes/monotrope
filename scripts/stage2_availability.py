@@ -962,6 +962,8 @@ class _Selection:
         for the other trio, so the two trios prefer distinct spares where the pool allows it.
         An exhausted pool records no spare: mid-run selection then walks the pool itself.
         """
+        if label == "repository" and not self.go_framework:
+            return None
         data_class = "framework" if label == "repository" else "public-web"
         taken = {f"{seat['endpoint']}/{seat['model']}" for seat in seats if seat and "model" in seat}
         taken |= set(avoid or ())
@@ -1221,9 +1223,7 @@ def prepare_research(
     spares: dict[str, dict | None] = {}
     for label in ("repository", "online"):
         spares[label] = selection.designate_spare(label, chosen[label])
-    designated = {
-        label: f"{item['endpoint']}/{item['model']}" if item else None for label, item in spares.items()
-    }
+    designated = {label: f"{item['endpoint']}/{item['model']}" if item else None for label, item in spares.items()}
     for label in ("repository", "online"):
         other = "online" if label == "repository" else "repository"
         if designated[label] is not None and designated[label] == designated[other]:

@@ -264,7 +264,6 @@ def claude_finder_output(stdout: str) -> tuple[str, dict | None, dict | None]:
 CORRECTION_SUFFIX = "-correction"
 SUBSTITUTE_SUFFIX = "-substitute"
 # The paid trios and the data class each candidate is admitted for (S-23), matching `_Selection.fill`.
-TRIO_DATA_CLASS = {"repository": "framework", "online": "public-web"}
 TRIO_SEAT_ROLES = {"repository": "repository", "online": "online"}
 
 
@@ -1488,7 +1487,8 @@ class Run:
         number = 0
         while True:
             identity = slot_id if number == 0 else f"{slot_id}:{number}"
-            candidate = "topics-substitute-sha256-" + digest(identity)
+            stage = slot_id.split("-", 1)[0]
+            candidate = f"{stage}-substitute-sha256-" + digest(identity)
             if candidate not in self.entries:
                 return candidate
             number += 1
@@ -1516,6 +1516,9 @@ class Run:
                     f"· run {self.run_id} · model {record['substitute_model']} · {problem}; its unfinished slots "
                     "fail without a second swap."
                 )
+
+    def persist_carried_history(self) -> None:
+        assert self.store is not None and self.run_id is not None
         if self.swaps:
             self.store.write_swaps(self.run_id, [self.swaps[key] for key in sorted(self.swaps)])
         if self.failures:
@@ -1636,7 +1639,7 @@ class Run:
 
     def check_swap_collisions(self) -> None:
         """Refuse a persisted swap that would give two seats of one trio the same model (criterion 28)."""
-        for trio in TRIO_DATA_CLASS:
+        for trio in TRIO_SEAT_ROLES:
             seen: dict[str, int] = {}
             for number, seat in enumerate(self.trio_seats(trio), 1):
                 active = self.swaps.get((trio, number))
@@ -1745,6 +1748,10 @@ class Run:
             "returncode": None,
             "error": "the persisted substitute lost its admission or data terms; the slot fails without a second swap",
         }
+        self.unstored.add(entry["slot_id"])
+        assert self.store is not None and self.run_id is not None
+        self.store.write_result(self.run_id, entry["slot_id"], self.records[entry["slot_id"]])
+        self.unstored.discard(entry["slot_id"])
         return True
 
     def topic_followup_allowance(self, entry: dict) -> float:
@@ -1758,6 +1765,7 @@ class Run:
 
     def stages(self) -> None:
         self.check_swap_collisions()
+        self.persist_carried_history()
         self.stage_finders()
         self.stage_merge()
         self.stage_sentence()
@@ -2027,6 +2035,7 @@ class Run:
                     tools=tools,
                     system=system,
                     slot_id=slot_id,
+                    order=(topic, -1, spec["model"]) if slot_id != original["slot_id"] else None,
                 )
                 if slot_id != f"topics-{topic}-{number}":
                     entry["substitutes"] = f"topics-{topic}-{number}"
@@ -2450,7 +2459,7 @@ class Run:
                 }
             )
         for planned in self.expected_slots():  # an aborted run still names every slot it never started
-            if planned["slot_id"] not in self.records and planned["slot_id"] not in self.final_of:
+            if planned["slot_id"] not in self.records and self.final_of.get(planned["slot_id"]) not in self.records:
                 # A substituted logical slot is answered on its substitute's row (its `substitutes`
                 # link names the logical id), so it needs no not-started filler.
                 slots.append(
