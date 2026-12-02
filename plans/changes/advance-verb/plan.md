@@ -2,7 +2,7 @@
 title: "Plan — advance-verb"
 category: plan
 created: 2026-11-24
-updated: 2026-11-24
+updated: 2026-12-02
 status: draft
 implementation_status: none
 date: 2026-11-24
@@ -43,43 +43,47 @@ The change artifacts `spec.md`, `design.md`, `plan.md` and `findings.md` record 
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_lanes.py::test_listed_lanes — The driver reads entries out of order or omits one.
-- 2: not yet written tests/test_lanes.py::test_target_exclusive — Another or unlisted change runs.
-- 3: not yet written tests/test_lanes.py::test_invalid_file_refused — A malformed file starts a step or is not refused.
-- 4: not yet written tests/test_lanes.py::test_worktree_isolation — A record or execution belongs to another checkout.
-- 5: not yet written tests/test_lanes.py::test_latest_instruction — The driver reads loop.md or ignores a valid next.json.
-- 6: not yet written tests/test_lanes.py::test_invalid_instruction — The driver guesses or starts the instruction.
-- 7: not yet written tests/test_lanes.py::test_child_process — A different step runs or the runner is called in-process.
-- 8: not yet written tests/test_lanes.py::test_allow_list — A listed verb is refused as disallowed or another verb is accepted.
-- 9: not yet written tests/test_lanes.py::test_counted_list — One of these is not counted or an unlisted verb is counted.
-- 10: not yet written tests/test_lanes.py::test_per_lane_limit — The new instruction is read, another step starts, or reaching either limit parks the lane.
-- 11: not yet written tests/test_lanes.py::test_default_limit — The default differs from two.
-- 12: not yet written tests/test_lanes.py::test_invalid_limit — An invalid value is accepted or a step starts.
-- 13: not yet written tests/test_lanes.py::test_hand_and_failure — A subsequent step starts in the stopped lane.
-- 14: not yet written tests/test_lanes.py::test_park_persists — A later call retries a parked lane without clearing it or the reason is missing.
-- 15: not yet written tests/test_lanes.py::test_sequential_lanes — A stop aborts the remaining lanes or lanes overlap.
-- 16: not yet written tests/test_lanes.py::test_stop_reporting — Standard error lacks the reason.
-- 17: not yet written tests/test_lanes.py::test_exit_codes — An outcome has a different exit code.
-- 18: not yet written tests/test_lanes.py::test_lifecycle_untouched — The driver itself changes such a field.
+- 1: tests/test_lanes.py::test_listed_lanes — The driver reads entries out of order or omits one.
+- 2: tests/test_lanes.py::test_target_exclusive — Another or unlisted change runs.
+- 3: tests/test_lanes.py::test_invalid_file_refused — A malformed file starts a step or is not refused.
+- 4: tests/test_lanes.py::test_worktree_isolation — A record or execution belongs to another checkout.
+- 5: tests/test_lanes.py::test_latest_instruction — The driver reads loop.md or ignores a valid next.json.
+- 6: tests/test_lanes.py::test_invalid_instruction — The driver guesses or starts the instruction.
+- 7: tests/test_lanes.py::test_child_process — A different step runs or the runner is called in-process.
+- 8: tests/test_lanes.py::test_allow_list — A listed verb is refused as disallowed or another verb is accepted.
+- 9: tests/test_lanes.py::test_counted_list — One of these is not counted or an unlisted verb is counted.
+- 10: tests/test_lanes.py::test_per_lane_limit — The new instruction is read, another step starts, or reaching either limit parks the lane.
+- 11: tests/test_lanes.py::test_default_limit — The default differs from two.
+- 12: tests/test_lanes.py::test_invalid_limit — An invalid value is accepted or a step starts.
+- 13: tests/test_lanes.py::test_hand_and_failure — A subsequent step starts in the stopped lane.
+- 14: tests/test_lanes.py::test_park_persists — A later call retries a parked lane without clearing it or the reason is missing.
+- 15: tests/test_lanes.py::test_sequential_lanes — A stop aborts the remaining lanes or lanes overlap.
+- 16: tests/test_lanes.py::test_stop_reporting — Standard error lacks the reason.
+- 17: tests/test_lanes.py::test_exit_codes — An outcome has a different exit code.
+- 18: tests/test_lanes.py::test_lifecycle_untouched — The driver itself changes such a field.
 - 19: not a test — phase-6 review checks the ADR amendment against the criterion and existing stops.
 
-- 20: not yet written tests/test_lanes.py::test_missing_record_or_instruction — A missing next.json parks the lane.
-- 21: not yet written tests/test_lanes.py::test_used_instruction — The same instruction starts twice in one call.
-- 22: not yet written tests/test_lanes.py::test_parked_lane_skipped — A parked lane runs, counts as a stop, or its reason is not reported.
-- 23: not yet written tests/test_lanes.py::test_runner_refusal — Exit 2 retries or parks the lane, or does not contribute exit 1.
-- 24: not yet written tests/test_lanes.py::test_lane_lock — Concurrent calls work on the same lane, or contention blocks or returns a stop rather than being skipped with a reason.
-- 25: not yet written tests/test_lanes.py::test_lanes_file_lock — Concurrent park writes lose a mark, corrupt the file or expose partial JSON.
-- 26: not yet written tests/test_lanes.py::test_invalid_worktree_lane_local — A bad worktree refuses all lanes, is not parked, or does not contribute exit 1.
-- 27: not yet written tests/test_lanes.py::test_invalid_verb_lists — A missing, invalid or inconsistent list starts a step.
+- 20: tests/test_lanes.py::test_missing_record_or_instruction — A missing next.json parks the lane.
+- 21: tests/test_lanes.py::test_used_instruction — The same instruction starts twice in one call.
+- 22: tests/test_lanes.py::test_parked_lane_skipped — A parked lane runs, counts as a stop, or its reason is not reported.
+- 23: tests/test_lanes.py::test_runner_refusal — Exit 2 retries or parks the lane, or does not contribute exit 1.
+- 24: tests/test_lanes.py::test_lane_lock — Concurrent calls work on the same lane, or contention blocks or returns a stop rather than being skipped with a reason.
+- 25: tests/test_lanes.py::test_lanes_file_lock — Concurrent park writes lose a mark, corrupt the file or expose partial JSON.
+- 26: tests/test_lanes.py::test_invalid_worktree_lane_local — A bad worktree refuses all lanes, is not parked, or does not contribute exit 1.
+- 27: tests/test_lanes.py::test_invalid_verb_lists — A missing, invalid or inconsistent list starts a step.
 - 28: not a test — phase-6 review checks the night routine against the criterion.
-- 29: not yet written tests/test_lanes.py::test_state_subcommands_lock — An operator write loses a concurrent update or bypasses locking.
+- 29: tests/test_lanes.py::test_state_subcommands_lock — An operator write loses a concurrent update or bypasses locking.
 - 30: not a test — phase-6 review checks that the night routine adds and removes entries in the required order.
-- 31: not yet written tests/test_lanes.py::test_all_steps_limit — A sequence of changing uncounted steps exceeds the limit.
-- 32: not yet written tests/test_lanes.py::test_initial_all_steps_limit — The initial limit is not six.
-- 33: not yet written tests/test_lanes.py::test_invalid_all_steps_limit — An invalid value permits a step.
-- 34: not yet written tests/test_lanes.py::test_missing_lanes_file — An untargeted call on a fresh machine refuses or starts a step.
-- 35: not yet written tests/test_lanes.py::test_reread_lane_under_lock — A concurrently parked or removed lane runs from stale state.
-- 36: not yet written tests/test_lanes.py::test_signalled_child_parks — A signalled child does not park its lane and contribute exit 1.
+- 31: tests/test_lanes.py::test_all_steps_limit — A sequence of changing uncounted steps exceeds the limit.
+- 32: tests/test_lanes.py::test_initial_all_steps_limit — The initial limit is not six.
+- 33: tests/test_lanes.py::test_invalid_all_steps_limit — An invalid value permits a step.
+- 34: tests/test_lanes.py::test_missing_lanes_file — An untargeted call on a fresh machine refuses or starts a step.
+- 35: tests/test_lanes.py::test_reread_lane_under_lock — A concurrently parked or removed lane runs from stale state.
+- 36: tests/test_lanes.py::test_signalled_child_parks — A signalled child does not park its lane and contribute exit 1.
+
+## Runner route — 2026-12-02
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
 
 ## Time used
 
@@ -89,3 +93,6 @@ The change artifacts `spec.md`, `design.md`, `plan.md` and `findings.md` record 
 2026-11-24 15:17:01–15:19:39 UTC, 158 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-24 15:37:51–15:40:00 UTC, 129 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-24 17:38:44–17:41:24 UTC, 161 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-02 19:36:56–20:16:15 UTC, 2359 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-12-02 20:16:31–20:24:06 UTC, 454 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
+2026-12-02 20:24:21–20:44:06 UTC, 1185 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

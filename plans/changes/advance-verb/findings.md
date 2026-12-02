@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-24
 created: 2026-11-24
 last_reviewed: 2026-11-24
-updated: 2026-11-24
+updated: 2026-12-02
 supersedes: null
 superseded_by: null
 bead: coding-harness-z40g
@@ -125,3 +125,305 @@ Spec review commit: 5a717d08dbfbaf6779a79e3b859654b0546226c2
 | S-37 | MINOR | SPEC | base | spec.md criteria 13, 17, 23; `scripts/stage2.py:13965-13971` | The spec says what happens to a lane only when its step exits 0, 1 (criterion 13) or 2 (criterion 23). The runner also returns 128 plus the signal number when SIGTERM, SIGHUP or SIGQUIT stops it, and it re-raises Ctrl-C. A child killed outright has no exit code at all. For such a child, the implementer has to decide three things: whether the lane is parked as failed, ends without a mark like a refusal, or stops the whole call; and which of 0, 1 or 2 the call exits with. The spec also does not say what the driver does with its running child, or what it exits with, when the driver itself is terminated during a step. | Opus | in spec — decided by the maintainer, decisions.md Q-25 (2026-11-24) | — |
 
 Stage-2 call, 2026-11-24: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1201 files, 5673 commits, 12 rules.
+
+Stage-2 call, 2026-12-02: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1395 files, 6506 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +66 -50
+> - `lane-driver.yaml` +13 -0
+> - `plans/changes/advance-verb/plan.md` +33 -33
+> - `scripts/lanes.py` +693 -0
+> - `scripts/lanes_schema.json` +16 -0
+> - `scripts/next_step.py` +13 -1
+> - `tests/test_lanes.py` +1032 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/lanes.py`, `tests/test_lanes.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_lanes.py:315:85: ARG001 Unused function argument: `case`
+>     |
+> 313 |     ],
+> 314 | )
+> 315 | def test_invalid_file_refused(machine: Machine, capsys: pytest.CaptureFixture[str], case: str, text: str) -> None:
+>     |                                                                                     ^^^^ ARG001
+> 316 |     """Criterion 3: any malformed entry refuses the call before a step starts."""
+> 317 |     lanes.lanes_path().parent.mkdir(parents=True, exist_ok=True)
+>     |
+>
+> tests/test_lanes.py:488:78: ARG001 Unused function argument: `case`
+>     |
+> 486 |     ],
+> 487 | )
+> 488 | def test_invalid_limit(machine: Machine, capsys: pytest.CaptureFixture[str], case: str, line: str) -> None:
+>     |                                                                              ^^^^ ARG001
+> 489 |     """Criterion 12: a limit outside 1 through 5 refuses the call before a step starts."""
+> 490 |     alpha = machine.worktree("alpha")
+>     |
+>
+> tests/test_lanes.py:767:13: F841 Local variable `entries` is assigned to but never used
+>     |
+> 765 |         deadline = time.monotonic() + 2.0
+> 766 |         while time.monotonic() < deadline and worker.is_alive():
+> 767 |             entries = machine.lanes_file()  # the file stays whole and readable throughout
+>     |             ^^^^^^^ F841
+> 768 |             assert machine.park_reason("alpha") is None
+> 769 |             time.sleep(0.05)
+>     |
+>     = help: Remove assignment to unused variable `entries`
+>
+> tests/test_lanes.py:823:83: ARG001 Unused function argument: `case`
+>     |
+> 821 |     ],
+> 822 | )
+> 823 | def test_invalid_verb_lists(machine: Machine, capsys: pytest.CaptureFixture[str], case: str, text: str) -> None:
+>     |                                                                                   ^^^^ ARG001
+> 824 |     """Criterion 27: absent, malformed, unknown-verb or inconsistent lists refuse the call."""
+> 825 |     alpha = machine.worktree("alpha")
+>     |
+>
+> tests/test_lanes.py:906:88: ARG001 Unused function argument: `case`
+>     |
+> 904 |     ],
+> 905 | )
+> 906 | def test_invalid_all_steps_limit(machine: Machine, capsys: pytest.CaptureFixture[str], case: str, line: str) -> None:
+>     |                                                                                        ^^^^ ARG001
+> 907 |     """Criterion 33: an all-step limit outside 1 through 20 refuses the call before a step."""
+> 908 |     alpha = machine.worktree("alpha")
+>     |
+>
+> tests/test_lanes.py:920:29: ARG001 Unused function argument: `machine`
+>     |
+> 920 | def test_missing_lanes_file(machine: Machine, capsys: pytest.CaptureFixture[str]) -> None:
+>     |                             ^^^^^^^ ARG001
+> 921 |     """Criterion 34: no lanes file, no lanes; an untargeted call exits 0 and creates nothing."""
+> 922 |     assert lanes.main(["advance"]) == 0
+>     |
+>
+> tests/test_lanes.py:973:59: ARG001 Unused function argument: `case`
+>     |
+> 971 | )
+> 972 | def test_signalled_child_parks(
+> 973 |     machine: Machine, capsys: pytest.CaptureFixture[str], case: str, step: dict, fragment: str
+>     |                                                           ^^^^ ARG001
+> 974 | ) -> None:
+> 975 |     """Criterion 36: a signalled step parks its lane with its reason and contributes exit 1."""
+>     |
+>
+> Found 7 errors.
+> No fixes available (1 hidden fix can be enabled with the `--unsafe-fixes` option).
+> ```
+
+Stage-2 call, 2026-12-02: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1399 files, 6507 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_lanes.py` +8 -8
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>
+>     def test_park_persists(machine: Machine, capsys: pytest.CaptureFixture[str]) -> None:
+>         """Criterion 14: a parked lane is not run again until `clear` lifts the mark."""
+>         alpha = machine.worktree("alpha")
+>         machine.add_lane("alpha", alpha)
+>         plant_instruction("alpha", alpha, "repair")
+>         machine.plan({"alpha": [{"exit": 1}]})
+>         assert lanes.main(["advance"]) == 1
+>         assert "failed with exit code 1" in capsys.readouterr().err
+>         machine.plan({"alpha": [{"exit": 0}]})
+>         assert lanes.main(["advance"]) == 0
+>         assert "parked" in capsys.readouterr().err
+> >       assert machine.log_lines() == []
+> E       AssertionError: assert [{'argv': ['/...s0/wt-alpha'}] == []
+> E         
+> E         Left contains one more item: {'argv': ['/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-gw1/test_park...var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-gw1/test_park_persists0/wt-alpha'}
+> E         Use -v to get more diff
+>
+> tests/test_lanes.py:536: AssertionError
+> _____________________________ test_stop_reporting ______________________________
+> [gw3] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/advance-verb/.venv/bin/python3
+>
+> machine = Machine(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-.../folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-gw3/test_stop_reporting0/plan.json'))
+> capsys = <_pytest.capture.CaptureFixture object at 0x10b0e2ea0>
+>
+>     def test_stop_reporting(machine: Machine, capsys: pytest.CaptureFixture[str]) -> None:
+>         """Criterion 16: every stop names its lane and its reason on standard error."""
+>         names = {}
+>         for name in ("alpha", "beta", "gamma", "epsilon"):
+>             names[name] = machine.worktree(name)
+>             machine.add_lane(name, names[name])
+>         machine.add_lane("delta", machine.root / "gone")  # a worktree that never existed
+>         plant_instruction("alpha", names["alpha"], "repair")
+>         plant_instruction("beta", names["beta"], "hand")
+>         write_raw_instruction("gamma", names["gamma"], b"nope")
+>         plant_instruction("epsilon", names["epsilon"], "repair")
+>         machine.plan({"alpha": [{"exit": 1}], "epsilon": [{"exit": 2}]})
+>         assert lanes.main(["advance"]) == 1
+>         err = capsys.readouterr().err
+>         assert "lane alpha: stopped" in err and "failed with exit code 1" in err
+>         assert "lane beta: stopped" in err and "hand action" in err
+>         assert "lane gamma: stopped" in err and "not valid JSON" in err
+>         assert "lane delta: stopped" in err and "does not exist" in err
+> >       assert "lane epsilon: stopped" in err and "refused" in err
+> E       AssertionError: assert ('lane epsilon: stopped' in 'lane alpha: stopped - the step failed with exit code 1.\nlane beta: stopped - the instruction asks for a hand action .../var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-gw3/test_stop_reporting0/gone)\n')
+>
+> tests/test_lanes.py:573: AssertionError
+> _____________________________ test_runner_refusal ______________________________
+> [gw4] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/advance-verb/.venv/bin/python3
+>
+> machine = Machine(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-.../folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-gw4/test_runner_refusal0/plan.json'))
+> capsys = <_pytest.capture.CaptureFixture object at 0x106c6fe30>
+>
+>     def test_runner_refusal(machine: Machine, capsys: pytest.CaptureFixture[str]) -> None:
+>         """Criterion 23: exit 2 stops the lane for this call, without a mark - and the next call
+>         retries it."""
+>         alpha = machine.worktree("alpha")
+>         machine.add_lane("alpha", alpha)
+>         plant_instruction("alpha", alpha, "repair")
+>         machine.plan({"alpha": [{"exit": 2}]})
+>         assert lanes.main(["advance"]) == 1
+>         err = capsys.readouterr().err
+>         assert "refused" in err and "no park mark" in err
+>         assert machine.park_reason("alpha") is None
+>         machine.plan({"alpha": [{"exit": 0}]})
+>         assert lanes.main(["advance"]) == 0
+> >       assert len(machine.log_lines()) == 1
+> E       AssertionError: assert 2 == 1
+> E        +  where 2 = len([{'argv': ['/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-gw4/test_run...r/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-gw4/test_runner_refusal0/wt-alpha'}])
+> E        +    where [{'argv': ['/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-gw4/test_run...r/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-gw4/test_runner_refusal0/wt-alpha'}] = log_lines()
+> E        +      where log_lines = Machine(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-.../folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4783/popen-gw4/test_runner_refusal0/plan.json')).log_lines
+>
+> tests/test_lanes.py:716: AssertionError
+> ----------------------------- Captured stderr call -----------------------------
+> lane alpha: the instruction is unchanged after the step - used up, nothing more this call.
+> =========================== short test summary info ============================
+> FAILED tests/test_lanes.py::test_park_persists - AssertionError: assert [{'ar...
+> FAILED tests/test_lanes.py::test_stop_reporting - AssertionError: assert ('la...
+> FAILED tests/test_lanes.py::test_runner_refusal - AssertionError: assert 2 == 1
+> 3 failed, 75 passed in 3.60s
+> ```
+
+Stage-2 call, 2026-12-02: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1399 files, 6507 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/lanes.py` +2 -1
+> - `tests/test_lanes.py` +8 -5
+>
+> Diagnostics:
+> ````text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `lane-driver.yaml` is an input kind the targeted selector does not cover
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 155 lines of this gate left out …]
+> tests/test_kit.py:59: AssertionError
+> _____________ test_every_script_has_a_caller_or_a_declared_reason ______________
+> [gw2] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/advance-verb/.venv/bin/python3
+>
+>     def test_every_script_has_a_caller_or_a_declared_reason() -> None:
+>         """A tool without a caller cannot be told apart from a forgotten one.
+>     
+>         On 2026-08-14, nine of twenty-one scripts had none — and nowhere did it say
+>         which of them were intentional. Since then the rule is: every script —
+>         `*.py` as well as `*.sh` — stands either in a `run:` step (`ci.yml`, both
+>         jobs) or in `ci_gates.OHNE_AUFRUFER` with a reason (RB-G3).
+>     
+>         `ci_gates.py` itself is the caller of the local runner; it counts as wired
+>         as soon as `verify_all.sh` starts it.
+>         """
+>         from ci_gates import OHNE_AUFRUFER
+>     
+>         ci = CI_FILE.read_text(encoding="utf-8")
+>         runner = RUNNER.read_text(encoding="utf-8")
+>     
+>         inventar = _scripts()
+>         assert inventar, "the script inventory is empty — this check ran over the empty set"
+>         heimatlos = _heimatlose_namen([p.name for p in inventar], ci, runner, OHNE_AUFRUFER)
+> >       assert not heimatlos, (
+>             "Without a caller and without a reason:\n  "
+>             + "\n  ".join(heimatlos)
+>             + "\n\nEither a step in ci.yml or a line in ci_gates.OHNE_AUFRUFER."
+>         )
+> E       AssertionError: Without a caller and without a reason:
+> E           lanes.py
+> E         
+> E         Either a step in ci.yml or a line in ci_gates.OHNE_AUFRUFER.
+> E       assert not ['lanes.py']
+>
+> tests/test_ci.py:3578: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   /Users/mikypiky/coding-harness/.claude/worktrees/advance-verb/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=36026) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   /Users/mikypiky/coding-harness/.claude/worktrees/advance-verb/tests/test_stage2.py:29086: DeprecationWarning: This process (pid=36017) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_kit.py::test_the_role_check_goes_red_when_a_rule_is_removed
+> FAILED tests/test_kit.py::test_every_tracked_file_has_a_role - AssertionError...
+> FAILED tests/test_ci.py::test_every_script_has_a_caller_or_a_declared_reason
+> 3 failed, 7820 passed, 17 skipped, 6 warnings in 1076.05s (0:17:56)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 80757 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> ````

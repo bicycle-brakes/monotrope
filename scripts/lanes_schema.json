@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "lanes file, version 1",
+  "description": "The machine-local lanes file of the lane driver (`${XDG_STATE_HOME:-~/.local/state}/coding-harness/lanes.json`): an ordered array, one entry per lane, written only by `scripts/lanes.py` and validated against this declaration on every read (spec of advance-verb, criteria 1 and 3). `change` names one change folder and appears at most once in the file; `worktree` is the absolute path of the checkout the lane's steps run in; `park_reason` is present exactly while the lane is parked or held.",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": ["change", "worktree"],
+    "properties": {
+      "change": {"type": "string", "minLength": 1},
+      "worktree": {"type": "string", "minLength": 1},
+      "park_reason": {"type": "string", "minLength": 1}
+    }
+  }
+}
