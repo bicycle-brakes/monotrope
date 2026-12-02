@@ -5594,13 +5594,20 @@ CUT_LINE = "The diff was cut:"
 
 
 def cut_rounds(record: str | None) -> list[int]:
-    """The numbers of the record's rounds whose diff was cut."""
+    """The numbers of the record's rounds whose diff was cut, in record order.
+
+    A round is bounded by the existing ROUND_HEADING grammar: an incomplete
+    heading stays content of the valid round it stands in, or of the preamble, and a record without
+    a valid heading keeps its cut marker as bare content, reported for no round.
+    """
     if not record:
         return []
-    heads = list(re.finditer(r"^## Round (\d+) —", record, re.M))
+    heads = list(ROUND_HEADING.finditer(record))
+    if not heads:
+        return []
     ends = [head.start() for head in heads[1:]] + [len(record)]
     return [
-        int(head.group(1))
+        int(head.group().split()[2])
         for head, end in zip(heads, ends, strict=True)
         if any(line.startswith(CUT_LINE) for line in record[head.start() : end].splitlines())
     ]
