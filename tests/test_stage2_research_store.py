@@ -931,3 +931,117 @@ def test_storing_publication_requires_its_day(repo):
             first.manifest(), RESEARCH, frozen, publication=frozen, publication_day="2026-11-06"
         )
         assert snap.stored_publication(stored) == (frozen, "2026-11-06")
+
+
+# --- seat swaps and failure history (bead coding-harness-0ysc) ---------------------------------
+
+
+def swap_record(**more):
+    record = {
+        "trio": "repository",
+        "seat": 2,
+        "original_endpoint": "opencode-go",
+        "original_model": "mimo-v2.6-pro",
+        "substitute_endpoint": "opencode-go",
+        "substitute_model": "longcat-2.0",
+        "reason": "the finder call ended failed",
+        "run_id": "r" * 32,
+        "assigned_at": "2026-12-02T10:00:00Z",
+    }
+    record.update(more)
+    return record
+
+
+def failure_record(**more):
+    record = {
+        "endpoint": "opencode-go",
+        "model": "mimo-v2.6-pro",
+        "reason": "the finder call ended failed",
+        "slot_id": "finders-2",
+        "run_id": "r" * 32,
+        "recorded_at": "2026-12-02T10:00:00Z",
+    }
+    record.update(more)
+    return record
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("trio", "pair"),
+        ("trio", None),
+        ("seat", 0),
+        ("seat", "2"),
+        ("substitute_model", ""),
+        ("reason", None),
+        ("assigned_at", 7),
+        ("original_endpoint", ""),
+    ],
+)
+def test_a_malformed_swap_record_is_refused(store, field, value):
+    # Planted fault: a swap record missing its original, replacement or reason is persisted.
+    m = module()
+    run = begin(store)
+    record = swap_record(run_id=run, **{field: value})
+    with pytest.raises(m.StoreWriteError):
+        store.write_swaps(run, [record])
+
+
+@pytest.mark.parametrize(
+    "field, value",
+    [
+        ("slot_id", "finders 2"),
+        ("slot_id", "../escape"),
+        ("model", ""),
+        ("reason", None),
+        ("endpoint", 5),
+    ],
+)
+def test_a_malformed_failure_record_is_refused(store, field, value):
+    # Planted fault: a failure record without a safe slot identity or reason is persisted.
+    m = module()
+    run = begin(store)
+    record = failure_record(run_id=run, **{field: value})
+    with pytest.raises(m.StoreWriteError):
+        store.write_failures(run, [record])
+
+
+def test_swaps_and_failures_round_trip_and_resume_source_carries_them(store, repo):
+    # Criterion 19/26. Planted fault: the stored swap or failure record is unread on resume,
+    # so a chained resume loses the seat's substitute or its failed-model exclusion.
+    k = key("s1")
+    run = make_source(store, repo, results=[(k, terminal(k))])
+    swap = swap_record(run_id=run)
+    failure = failure_record(run_id=run)
+    store.write_swaps(run, [swap])
+    store.write_failures(run, [failure])
+    source, _plan = resume(store, repo, [k])
+    assert source.usable
+    assert source.swaps == [swap]
+    assert source.failures == [failure]
+
+
+def test_an_unreadable_swap_or_failure_record_makes_the_source_unusable(store, repo):
+    # Criterion 27. Planted fault: a corrupt swap record is ignored and the resume starts swapped.
+    k = key("s1")
+    run = make_source(store, repo, results=[(k, terminal(k))])
+    store.write_swaps(run, [swap_record(run_id=run)])
+    directory = store._run_directory(run)
+    (directory / "swaps.json").write_text("not sealed JSON", encoding="utf-8")
+    source, _plan = resume(store, repo, [k])
+    assert not source.usable
+    assert source.reasons == [f"run {run} has an unreadable swap or failure record: nothing is reused"]
+    with freeze(repo) as state:
+        resealed = store._run_directory(run) / "swaps.json"
+        resealed.write_text(json.dumps({"kind": "swaps", "run_id": run, "swaps": [{"trio": "pair"}]}), encoding="utf-8")
+        source = store.resume_source(state.manifest(), RESEARCH, state.sources()[RESEARCH])
+    assert not source.usable, "a malformed swap item must fail the source closed"
+
+
+def test_a_run_without_swaps_or_failures_yields_empty_lists(store, repo):
+    # Planted fault: an absent record is read as malformed and a clean run loses its resume.
+    k = key("s1")
+    make_source(store, repo, results=[(k, terminal(k))])
+    source, plan = resume(store, repo, [k])
+    assert source.usable and source.swaps == [] and source.failures == []
+    assert set(plan.reused) == {"s1"}

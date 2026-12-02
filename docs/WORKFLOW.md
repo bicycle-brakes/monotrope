@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-01
+updated: 2026-12-02
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1229,9 +1229,13 @@ validation) gets at most one correction call from the same frozen seat, in a
 second batch after every first topic call has ended; the correction carries
 the rejected answer and the rejection reason as data, stays inside the seat's
 remaining original topic allowance, the run deadline and the judge reserve,
-and a second rejection ends the seat. With those calls a run is at most
-`72 + 6N` sequential-by-queue invocations (ADR 0020, point 9, amended
-2026-11-10); a run without a rejected report stays at `39 + 3N`. The Go models ride the pinned Pi, at most four per provider at a
+and a second rejection ends the seat. With those calls and at most one logged substitute per failed required seat
+(up to 3 finder and 33 required topic substitutes, each with a fresh role
+allowance bounded by the run deadline minus the judge reserve, never corrected
+and never applied to best-effort free seats), a run is at most
+`108 + 6N` sequential-by-queue invocations (ADR 0020, point 9, amended
+2026-11-10 and 2026-12-02, bead `coding-harness-0ysc`); a run without a
+rejected report or seat swap stays at `39 + 3N`. The Go models ride the pinned Pi, at most four per provider at a
 time, required slots before free ones; the Opus calls ride official Claude
 Code without tools. Online contexts expose only public search and page
 retrieval, and the topic sentence is mechanically filtered; no repository

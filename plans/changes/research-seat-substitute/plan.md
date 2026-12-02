@@ -38,35 +38,34 @@ This bounded change has no design phase. Explore used the Stage-1 route with `cl
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2_research_substitute.py::test_one_swap_across_resume — a second substitute is assigned.
-- 2: not yet written tests/test_stage2_research_substitute.py::test_finder_failure_triggers_swap — an eligible finder failure stops without a substitute.
-- 3: not yet written tests/test_stage2_research_substitute.py::test_topic_failure_triggers_swap — a timeout stops despite an eligible candidate.
-- 4: not yet written tests/test_stage2_research_substitute.py::test_invalid_topic_corrected_before_swap — a successful correction still causes a swap.
-- 5: not yet written tests/test_stage2_research_substitute.py::test_substitute_has_no_correction — an invalid substitute receives a correction.
-- 6: not yet written tests/test_stage2_research_substitute.py::test_free_seat_is_not_substituted — a free failure starts a swap or blocks completion.
-- 7: not yet written tests/test_stage2_research_substitute.py::test_preparation_probes_spare_per_trio — a reachable spare is skipped before pool exhaustion.
-- 8: not yet written tests/test_stage2_research_substitute.py::test_selects_next_reachable_pool_candidate — selection skips an eligible candidate across the wrap or picks an unprobed model.
-- 9: not yet written tests/test_stage2_research_substitute.py::test_selection_excludes_held_assigned_and_failed — simultaneous swaps select a held, assigned or failed model.
-- 10: not yet written tests/test_stage2_research_substitute.py::test_pinned_and_chosen_seats_can_swap — a pinned or chosen required seat is excluded.
-- 11: not yet written tests/test_stage2_research_substitute.py::test_swap_applies_to_remaining_slots — a later slot uses the original model.
-- 12: not yet written tests/test_stage2_research_substitute.py::test_substitute_receives_fresh_bounded_allowance — the substitute gets no fresh allowance or exceeds the deadline reserve.
-- 13: not yet written tests/test_stage2_research_substitute.py::test_finder_swap_precedes_barrier — the finder barrier advances early.
-- 14: not yet written tests/test_stage2_research_substitute.py::test_topic_swap_precedes_free_within_cap — free slots precede a swap or provider concurrency exceeds its cap.
-- 15: not yet written tests/test_stage2_research_substitute.py::test_invocation_ceiling_includes_seats — the recorded ceiling differs from 108 + 6N or dispatched calls exceed it.
-- 16: not yet written tests/test_stage2_research_substitute.py::test_valid_substitute_supplies_slot — a valid report is discarded or assigned to another slot.
-- 17: not yet written tests/test_stage2_research_substitute.py::test_failure_and_exhaustion_record_reason — an unsuccessful slot has no reason or an ineligible call starts.
-- 18: not yet written tests/test_stage2_research_substitute.py::test_failed_required_slot_keeps_run_incomplete — a run completes with an unsuccessful required slot.
-- 19: not yet written tests/test_stage2_research_substitute.py::test_history_records_original_replacement_and_reason — dispatch starts before the durable swap record exists or a field is absent.
-- 20: not yet written tests/test_stage2_research_substitute.py::test_resume_reuses_only_matching_valid_swap — resume accepts a mismatch or discards a valid matching result.
-- 21: not yet written tests/test_stage2_research_substitute.py::test_claims_and_scores_credit_substitute — claims credit the original model or omit its link.
-- 22: not yet written tests/test_stage2_research_substitute.py::test_dispatch_checks_admission_terms_and_leaks — a substitute receives a prompt without its trio-specific checks or after rejection.
-
-- 23: not yet written tests/test_stage2_research_substitute.py::test_rejected_candidate_does_not_consume_swap — refusal consumes the swap or skips the next candidate.
-- 24: not yet written tests/test_stage2_research_substitute.py::test_leak_block_stops_run — a BLOCK continues or falls back.
-- 25: not yet written tests/test_stage2_research_substitute.py::test_expired_persisted_substitute_fails_without_reswap — expiry causes another swap or dispatch.
-- 26: not yet written tests/test_stage2_research_substitute.py::test_chained_resume_carries_swaps_and_failures — a second resume loses either record.
-- 27: not yet written tests/test_stage2_research_substitute.py::test_unusable_resume_resets_history — stale state prevents a fresh swap.
-- 28: not yet written tests/test_stage2_research_substitute.py::test_resume_collision_refused_before_dispatch — a duplicate seat identity is dispatched.
+- 1: tests/test_stage2_research_substitute.py::test_one_swap_across_resume — a second substitute is assigned.
+- 2: tests/test_stage2_research_substitute.py::test_finder_failure_triggers_swap — an eligible finder failure stops without a substitute.
+- 3: tests/test_stage2_research_substitute.py::test_topic_failure_triggers_swap — a timeout stops despite an eligible candidate.
+- 4: tests/test_stage2_research_substitute.py::test_invalid_topic_corrected_before_swap — a successful correction still causes a swap.
+- 5: tests/test_stage2_research_substitute.py::test_substitute_has_no_correction — an invalid substitute receives a correction.
+- 6: tests/test_stage2_research_substitute.py::test_free_seat_is_not_substituted — a free failure starts a swap or blocks completion.
+- 7: tests/test_stage2_research_substitute.py::test_preparation_probes_spare_per_trio — a reachable spare is skipped before pool exhaustion.
+- 8: tests/test_stage2_research_substitute.py::test_selects_next_reachable_pool_candidate — selection skips an eligible candidate across the wrap or picks an unprobed model.
+- 9: tests/test_stage2_research_substitute.py::test_selection_excludes_held_assigned_and_failed — simultaneous swaps select a held, assigned or failed model.
+- 10: tests/test_stage2_research_substitute.py::test_pinned_and_chosen_seats_can_swap — a pinned or chosen required seat is excluded.
+- 11: tests/test_stage2_research_substitute.py::test_swap_applies_to_remaining_slots — a later slot uses the original model.
+- 12: tests/test_stage2_research_substitute.py::test_substitute_receives_fresh_bounded_allowance — the substitute gets no fresh allowance or exceeds the deadline reserve.
+- 13: tests/test_stage2_research_substitute.py::test_finder_swap_precedes_barrier — the finder barrier advances early.
+- 14: tests/test_stage2_research_substitute.py::test_topic_swap_precedes_free_within_cap — free slots precede a swap or provider concurrency exceeds its cap.
+- 15: tests/test_stage2_research_substitute.py::test_invocation_ceiling_includes_seats — the recorded ceiling differs from 108 + 6N or dispatched calls exceed it.
+- 16: tests/test_stage2_research_substitute.py::test_valid_substitute_supplies_slot — a valid report is discarded or assigned to another slot.
+- 17: tests/test_stage2_research_substitute.py::test_failure_and_exhaustion_record_reason — an unsuccessful slot has no reason or an ineligible call starts.
+- 18: tests/test_stage2_research_substitute.py::test_failed_required_slot_keeps_run_incomplete — a run completes with an unsuccessful required slot.
+- 19: tests/test_stage2_research_substitute.py::test_history_records_original_replacement_and_reason — dispatch starts before the durable swap record exists or a field is absent.
+- 20: tests/test_stage2_research_substitute.py::test_resume_reuses_only_matching_valid_swap — resume accepts a mismatch or discards a valid matching result.
+- 21: tests/test_stage2_research_substitute.py::test_claims_and_scores_credit_substitute — claims credit the original model or omit its link.
+- 22: tests/test_stage2_research_substitute.py::test_dispatch_checks_admission_terms_and_leaks — a substitute receives a prompt without its trio-specific checks or after rejection.
+- 23: tests/test_stage2_research_substitute.py::test_rejected_candidate_does_not_consume_swap — refusal consumes the swap or skips the next candidate.
+- 24: tests/test_stage2_research_substitute.py::test_leak_block_stops_run — a BLOCK continues or falls back.
+- 25: tests/test_stage2_research_substitute.py::test_expired_persisted_substitute_fails_without_reswap — expiry causes another swap or dispatch.
+- 26: tests/test_stage2_research_substitute.py::test_chained_resume_carries_swaps_and_failures — a second resume loses either record.
+- 27: tests/test_stage2_research_substitute.py::test_unusable_resume_resets_history — stale state prevents a fresh swap.
+- 28: tests/test_stage2_research_substitute.py::test_resume_collision_refused_before_dispatch — a duplicate seat identity is dispatched.
 
 ## Verification and boundaries
 
@@ -77,9 +76,16 @@ python3 scripts/jobs.py start -- make verify
 
 Do not change finder limits, model terms, customer material or admission policy. The orchestrator owns held paths; no other files are planned.
 
+## Runner route — 2026-12-02
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
+
 ## Time used
 
 2026-11-27 23:01:37–23:04:15 UTC, 158 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-01 23:10:54–23:13:06 UTC, 131 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-01 23:23:47–23:25:32 UTC, 105 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-02 15:05:27–15:07:23 UTC, 116 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-02 15:10:57–16:08:52 UTC, 3475 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-12-02 16:09:07–16:19:50 UTC, 642 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
+2026-12-02 16:20:04–16:20:44 UTC, 39 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

@@ -954,6 +954,26 @@ class _Selection:
                     break
         return chosen
 
+    def designate_spare(self, label: str, seats: list[dict], avoid: set[str] | None = None) -> dict | None:
+        """Probe unheld pool candidates in pool order to one reachable spare (S-18, criterion 7).
+
+        The spare is the first candidate of the trio's data-class pool that no seat of the trio
+        holds and that the preparation has probed reachable; ``avoid`` names models designated
+        for the other trio, so the two trios prefer distinct spares where the pool allows it.
+        An exhausted pool records no spare: mid-run selection then walks the pool itself.
+        """
+        data_class = "framework" if label == "repository" else "public-web"
+        taken = {f"{seat['endpoint']}/{seat['model']}" for seat in seats if seat and "model" in seat}
+        taken |= set(avoid or ())
+        for entry in self.pool:
+            model = entry["model"]
+            key = f"{GO}/{model}"
+            if key in taken or not self.usable(GO, model, data_class):
+                continue
+            if self.reachable(GO, model, data_class):
+                return {"trio": label, "endpoint": GO, "model": model}
+        return None
+
 
 # A public topic is one sentence of at most 20 words, authored at run time; the probe stands one in.
 PROBE_TOPIC_SENTENCE = "Availability probe only, not a real research topic"
@@ -1049,6 +1069,10 @@ def research_report(state: dict) -> str:
         lines.extend(f"seat-unavailable: {label} seat {number}" for number in items)
     pool = ", ".join(f"{item['model']} ({item['anfragen_5h']:g})" for item in state["pool"]) or "empty"
     lines.append(f"Pool, cheapest first: {pool}")
+    for label in ("repository", "online"):
+        spare = (state.get("spares") or {}).get(label)
+        if spare:
+            lines.append(f"Designated spare ({label}): {spare['endpoint']}/{spare['model']}")
     lines.extend(intelligence_lines(state))
     lines.append(f"Free selection: {_free_text(state['free']['selected'])}")
     lines.extend(f"Dropped (free): {model}: {reason}" for model, reason in state["free"].get("dropped", {}).items())
@@ -1191,6 +1215,22 @@ def prepare_research(
         raise runner.CallFailed(f"the Go catalog is unmeasured: {error}; no probe or research call starts.") from error
     selection = _Selection(root, change, runner, data, rule, catalog)
     chosen = {label: selection.fill(label, trio) for label, trio in seats.items()}
+    # One designated spare per trio (S-18, criterion 7): probed here, so a mid-run
+    # swap has a reachable candidate without ever probing during the run. The two
+    # trios prefer distinct spares; a pool too small for that keeps its spare.
+    spares: dict[str, dict | None] = {}
+    for label in ("repository", "online"):
+        spares[label] = selection.designate_spare(label, chosen[label])
+    designated = {
+        label: f"{item['endpoint']}/{item['model']}" if item else None for label, item in spares.items()
+    }
+    for label in ("repository", "online"):
+        other = "online" if label == "repository" else "repository"
+        if designated[label] is not None and designated[label] == designated[other]:
+            distinct = selection.designate_spare(label, chosen[label], avoid={designated[other]})
+            if distinct is not None:
+                spares[label] = distinct
+                designated[label] = f"{distinct['endpoint']}/{distinct['model']}"
     # The one shared selection already applied paid admission and the public-web exclusion: no second filter.
     free_selected = list(catalog["selected"])
     free_excluded = sorted(c["id"] for c in catalog["candidates"] if c["reason"] == "excluded-by-declaration")
@@ -1231,6 +1271,7 @@ def prepare_research(
             label: [number + 1 for number, item in enumerate(items) if item is None] for label, items in chosen.items()
         },
         "pool": selection.pool,
+        "spares": spares,
         "request_costs": {
             model: runner.request_value(selection.go, model)
             for model in terms

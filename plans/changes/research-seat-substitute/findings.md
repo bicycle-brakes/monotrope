@@ -86,3 +86,202 @@ Spec review commit: bf44788242116f27e7eadf54412f937cbe101f4c
 | S-30 | [AMBIGUITY] | SPEC | base | Acceptance criteria 8, 9; decisions S-18, S-19 [DETAIL] | S-19 says the trio pool is the shared pool filtered by data class, and also that each trio has its own designated spare. These give two different candidate sets. (a) Any probed-reachable, admitted model in the filtered pool is eligible. That includes models preparation probed while filling seats that only the other trio holds, and the other trio's designated spare. The walk order of criterion 8 then decides the pick. Because "assigned to a swap" is run-wide, a repository failure can use up the online trio's spare, and the online trio's later failure then has no candidate. (b) Only the trio's own designated spare is eligible. Each trio then has exactly one candidate, and criterion 8's "next after the failed model" and S-20's wrap can never go red. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-02: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1382 files, 6477 commits, 12 rules.
+
+Stage-2 call, 2026-12-02: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1382 files, 6479 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/research-seat-substitute/plan.md` +28 -28
+> - `scripts/stage2_availability.py` +38 -0
+> - `scripts/stage2_research_judge.py` +4 -0
+> - `scripts/stage2_research_report.py` +6 -1
+> - `scripts/stage2_research_run.py` +562 -64
+> - `scripts/stage2_research_store.py` +97 -1
+> - `tests/test_stage2_research_availability.py` +15 -5
+> - `tests/test_stage2_research_judge.py` +30 -0
+> - `tests/test_stage2_research_report.py` +21 -0
+> - `tests/test_stage2_research_store.py` +115 -0
+> - `tests/test_stage2_research_substitute.py` +813 -0
+> - `tests/test_stage2_swarm.py` +2 -2
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/stage2_research_run.py`, `tests/test_stage2_research_substitute.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> scripts/stage2_research_run.py:1699:23: ARG005 Unused lambda argument: `entry`
+>      |
+> 1697 |     def substitute_allowance(self, stage: str):
+> 1698 |         """The fresh role allowance of a substitute (Q-3); the dispatcher caps it at the judge reserve."""
+> 1699 |         return lambda entry: self.limits.role_seconds(stage)
+>      |                       ^^^^^ ARG005
+> 1700 |
+> 1701 |     def original_seat_of(self, entry: dict) -> str | None:
+>      |
+>
+> scripts/stage2_research_run.py:1798:20: B007 Loop control variable `record` not used within loop body
+>      |
+> 1796 |         self.require_ok(records, "a finder")
+> 1797 |         self.finder_reports = {}
+> 1798 |         for entry, record in zip(entries, records, strict=True):
+>      |                    ^^^^^^ B007
+> 1799 |             answer_id = self.final_of.get(entry["slot_id"], entry["slot_id"])
+> 1800 |             answer = self.records[answer_id]
+>      |
+>      = help: Rename unused `record` to `_record`
+>
+> tests/test_stage2_research_store.py:1026:5: F841 Local variable `m` is assigned to but never used
+>      |
+> 1024 | def test_an_unreadable_swap_or_failure_record_makes_the_source_unusable(store, repo):
+> 1025 |     # Criterion 27. Planted fault: a corrupt swap record is ignored and the resume starts swapped.
+> 1026 |     m = module()
+>      |     ^ F841
+> 1027 |     k = key("s1")
+> 1028 |     run = make_source(store, repo, results=[(k, terminal(k))])
+>      |
+>      = help: Remove assignment to unused variable `m`
+>
+> tests/test_stage2_research_store.py:1045:5: F841 Local variable `run` is assigned to but never used
+>      |
+> 1043 |     # Planted fault: an absent record is read as malformed and a clean run loses its resume.
+> 1044 |     k = key("s1")
+> 1045 |     run = make_source(store, repo, results=[(k, terminal(k))])
+>      |     ^^^ F841
+> 1046 |     source, plan = resume(store, repo, [k])
+> 1047 |     assert source.usable and source.swaps == [] and source.failures == []
+>      |
+>      = help: Remove assignment to unused variable `run`
+>
+> tests/test_stage2_research_substitute.py:273:44: F811 Redefinition of unused `fx` from line 33
+>     |
+> 273 | def test_preparation_probes_spare_per_trio(fx, capsys) -> None:
+>     |                                            ^^ F811
+> 274 |     # Criterion 7, S-18. Planted fault: preparation stops before finding a reachable spare,
+> 275 |     # fails to record it, or probes past the first reachable candidate per trio.
+>     |
+>     = help: Remove definition: `fx`
+>
+> Found 5 errors.
+> No fixes available (2 hidden fixes can be enabled with the `--unsafe-fixes` option).
+> ```
+
+Stage-2 call, 2026-12-02: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1383 files, 6485 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/research-seat-substitute/plan.md` +28 -28
+> - `scripts/stage2_research_run.py` +8 -2
+> - `tests/test_stage2_research_store.py` +1 -2
+> - `tests/test_stage2_research_substitute.py` +2 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2_research_substitute.py:276:5: F811 Redefinition of unused `fx` from line 33
+>     |
+> 274 |     # Criterion 7, S-18. Planted fault: preparation stops before finding a reachable spare,
+> 275 |     # fails to record it, or probes past the first reachable candidate per trio.
+> 276 |     fx = request.getfixturevalue("fx")
+>     |     ^^ F811
+> 277 |     assert fx.prepare() == 0
+> 278 |     out = capsys.readouterr().out
+>     |
+>     = help: Remove definition: `fx`
+>
+> Found 1 error.
+> ```
+
+Stage-2 call, 2026-12-02: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1383 files, 6485 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_stage2_research_substitute.py` +4 -4
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>   - leak check clean: 36 files, 5 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 36 files, 5 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 36 files, 5 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 36 files, 5 commits, 1 rules, 1 prompt texts
+> Availability checked: 2026-10-18T12:00:00+00:00
+> Address notice: opencode-go/anthropic-model: wire api "anthropic-messages" has no recorded base; the record declares openai-completions; running on with the definition's own base
+> Address notice: opencode-go/qwen3.8-flash: wire api "anthropic-messages" has no recorded base; the record declares openai-completions; running on with the definition's own base
+> repository seat 1: opencode-go/deepseek-v4.1-flash (preferred)
+> repository seat 2: opencode-go/mimo-v2.6-flash (preferred)
+> repository seat 3: claude-code-plan/claude-haiku-5-5 (preferred)
+> online seat 1: opencode-go/deepseek-v4.1-flash (preferred)
+> online seat 2: opencode-go/mimo-v2.6-flash (preferred)
+> online seat 3: opencode-go/longcat-2.0 (substitute for 3)
+> Pool, cheapest first: deepseek-v4.1-flash (34670), mimo-v2.6-flash (30100), longcat-2.0 (11400), glm-5.3-flash (6320), zz-tie-model (6320), mimo-v2.6-pro (3250)
+> Designated spare (repository): opencode-go/longcat-2.0
+> Designated spare (online): opencode-go/longcat-2.0
+> Intelligence: Artificial Analysis Intelligence Index, https://artificialanalysis.ai/ - not read: ARTIFICIAL_ANALYSIS_API_KEY is not set
+> Candidates (reachable; requests per 5 hours, more is cheaper; intelligence index):
+>   opencode-go/deepseek-v4.1-flash: requests 34670, intelligence not read: ARTIFICIAL_ANALYSIS_API_KEY is not set
+>   opencode-go/longcat-2.0: requests 11400, intelligence not read: ARTIFICIAL_ANALYSIS_API_KEY is not set
+>   opencode-go/mimo-v2.6-flash: requests 30100, intelligence not read: ARTIFICIAL_ANALYSIS_API_KEY is not set
+>   claude-code-plan/claude-haiku-5-5: requests subscription, intelligence not read: ARTIFICIAL_ANALYSIS_API_KEY is not set
+> Recommendation: the seats above - per trio the cheapest reachable admitted models; intelligence was not read, so cost alone decides.
+> Recommendation caveat: intelligence was not weighed for deepseek-v4.1-flash, longcat-2.0, mimo-v2.6-flash, claude-haiku-5-5; cost alone decides for these candidates.
+> Free selection: alpha-free, beta-free
+> Models:
+>   opencode-go/absent-model: skipped - not-in-fresh-pi; raw {"api": {"present": false}, "baseUrl": {"present": false}, "input": {"present": false}, "provider": {"present": false}, "type": {"present": false}}
+>   opencode-go/anthropic-model: skipped - wire-api-not-measured; raw {"api": {"present": true, "value": "anthropic-messages"}, "baseUrl": {"present": true, "value": "https://opencode.ai/zen/go/v1"}, "input": {"present": true, "value": ["text"]}, "provider": {"present": true, "value": "opencode-go"}, "type": {"present": false}}
+>   opencode-go/baseline-only-model: skipped - baseline-only; raw {"api": {"present": false}, "baseUrl": {"present": false}, "input": {"present": false}, "provider": {"present": false}, "type": {"present": false}}
+>   opencode-go/deepseek-v4.1-flash: selected - reachable
+>   opencode-go/embed-model: skipped - not-chat; raw {"api": {"present": true, "value": "openai-completions"}, "baseUrl": {"present": true, "value": "https://opencode.ai/zen/go/v1"}, "input": {"present": true, "value": ["text"]}, "provider": {"present": true, "value": "opencode-go"}, "type": {"present": true, "value": "classifier"}}
+>   opencode-go/glm-5.3-flash: not probed
+>   opencode-go/longcat-2.0: selected - reachable
+>   opencode-go/mimo-v2.6-flash: selected - reachable
+>   opencode-go/mimo-v2.6-pro: not probed
+>   opencode-go/nocost-model: skipped - no admitted cost value (anfragen_5h missing or not positive)
+>   opencode-go/noterms-model: skipped - the model noterms-model has no dated reading of its data terms (gelesen is not an ISO date YYYY-MM-DD)
+>   opencode-go/notool-model: not probed - no-tool-support: not in the substitute pool
+>   opencode-go/qwen3.8-flash: skipped - wire-api-not-measured; raw {"api": {"present": true, "value": "anthropic-messages"}, "baseUrl": {"present": true, "value": "https://opencode.ai/zen/go/v1"}, "input": {"present": true, "value": ["text"]}, "provider": {"present": true, "value": "opencode-go"}, "type": {"present": false}}
+>   opencode-go/skipped-model: skipped - the model skipped-model was skipped on 2026-10-17: wire API not measured
+>   opencode-go/zz-tie-model: not probed
+>   claude-code-plan/claude-haiku-5-5: selected - reachable
+> Unread (no data-terms record, never used): noterms-model
+> Reachability is a point-in-time result, not a billing or research-quality measurement.
+> Ask the maintainer in the main conversation which models to use, with this recommendation and its reason (intelligence against cost). To use a different choice, run prepare-explore demo --seats repository=<go models> --seats online=<go models>; to use this one, run explore demo --availability-reported ee4efd564d648163a212f40aee795215ed01fe82285f336a0196a03cd1d04331
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_research_substitute.py::test_preparation_probes_spare_per_trio
+> FAILED tests/test_stage2_research_availability.py::test_probes_are_lazy_unique_and_outside_the_run_budget
+> FAILED tests/test_stage2_research_availability.py::test_probes_send_only_the_fixed_text_without_tools
+> ERROR tests/test_stage2_research_substitute.py::test_one_swap_across_resume
+> ERROR tests/test_stage2_research_substitute.py::test_topic_failure_triggers_swap
+> ERROR tests/test_stage2_research_substitute.py::test_free_seat_is_not_substituted
+> ERROR tests/test_stage2_research_substitute.py::test_selects_next_reachable_pool_candidate
+> ERROR tests/test_stage2_research_substitute.py::test_selection_excludes_held_assigned_and_failed
+> ERROR tests/test_stage2_research_substitute.py::test_pinned_and_chosen_seats_can_swap
+> ERROR tests/test_stage2_research_substitute.py::test_swap_applies_to_remaining_slots
+> ERROR tests/test_stage2_research_substitute.py::test_substitute_receives_fresh_bounded_allowance
+> ERROR tests/test_stage2_research_substitute.py::test_finder_swap_precedes_barrier
+> ERROR tests/test_stage2_research_substitute.py::test_topic_swap_precedes_free_within_cap
+> ERROR tests/test_stage2_research_substitute.py::test_invocation_ceiling_includes_seats
+> ERROR tests/test_stage2_research_substitute.py::test_valid_substitute_supplies_slot
+> ERROR tests/test_stage2_research_substitute.py::test_failure_and_exhaustion_record_reason
+> ERROR tests/test_stage2_research_substitute.py::test_failed_required_slot_keeps_run_incomplete
+> ERROR tests/test_stage2_research_substitute.py::test_history_records_original_replacement_and_reason
+> ERROR tests/test_stage2_research_substitute.py::test_resume_reuses_only_matching_valid_swap
+> ERROR tests/test_stage2_research_substitute.py::test_claims_and_scores_credit_substitute
+> ERROR tests/test_stage2_research_substitute.py::test_chained_resume_carries_swaps_and_failures
+> ERROR tests/test_stage2_research_substitute.py::test_unusable_resume_resets_history
+> ERROR tests/test_stage2_research_substitute.py::test_resume_collision_refused_before_dispatch
+> ERROR tests/test_stage2_research_substitute.py::test_dispatch_checks_admission_terms_and_leaks
+> ERROR tests/test_stage2_research_substitute.py::test_rejected_candidate_does_not_consume_swap
+> ERROR tests/test_stage2_research_substitute.py::test_leak_block_stops_run
+> ERROR tests/test_stage2_research_substitute.py::test_expired_persisted_substitute_fails_without_reswap
+> ERROR tests/test_stage2_research_substitute.py::test_substitute_has_no_correction
+> ERROR tests/test_stage2_research_substitute.py::test_finder_failure_triggers_swap
+> ERROR tests/test_stage2_research_substitute.py::test_invalid_topic_corrected_before_swap
+> 3 failed, 23 passed, 27 errors in 15.86s
+> ```
