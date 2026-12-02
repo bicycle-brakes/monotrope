@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-01
 created: 2026-12-01
 last_reviewed: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2.1
@@ -93,3 +93,48 @@ In the context of multi-place mechanism findings where runtime tracing fails on 
 - [DETAIL] **S-28 (`[AMBIGUITY]` exemption):** Reading B — reuse the runner's existing ambiguity detection: a row is exempt when Severity is `[AMBIGUITY]` or `AMBIGUITY` (case-insensitive) OR when the Finding cell starts with `[AMBIGUITY]` (after optional whitespace).
 - [DETAIL] **S-29 (trailing bracketed reference after `Mechanism:`):** Before matching the trailing `Mechanism: <raw>(; Choke point: <target>)?\.?$` suffix, strip at most one trailing parenthetical `(...)` or bracketed `[...]` reference (e.g. `(criterion 5)`, `(criteria 3 and 5)`, `[criterion 5]`, `(non-goal 2)`) at the end of the Finding cell.
 - [DETAIL] **S-30 (returning-mechanism sources and earliest ID):** Compare against all three sources of the same change — earlier phase-6 blocks in `findings.md`, released loop blocks in `findings.md`, and earlier rounds in the current loop record — in document/round order, and report the earliest recorded finding ID across all three sources (`returning mechanism: <slug> (first seen in <ID>)`), with tests covering all three sources.
+
+## Q-3 · Ambiguity S-25
+
+asked: 2026-12-02
+answer: "Reading B — maintainer answered on 2026-12-02 (AskUserQuestion): for a parametrized anchor proving N listed places, at least N distinct selected test cases must fail on baseline (or under the planted fault for a guard row), and all selected cases must pass on the repaired/clean tree."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 3 row S-25 of review-mechanism — how many cases of a parametrized test must fail on baseline/planted-fault for an N-place row.
+  Intention: prevent 1 failing case plus N-1 already-passing dummy cases from satisfying a multi-place repair proof.
+  Today: red-first accepts any >=1 failing case.
+  Repository change: scripts/stage2.py counts distinct failing pytest node ids on the baseline/planted run (>= N) and requires 0 failures on the repaired/clean run.
+  Architecture change: none.
+
+In the context of parametrized anchors proving N listed places of one mechanism, facing a choice between requiring >=1 failing case or >=N distinct failing cases, we decided on Reading B (>=N distinct failing cases on baseline/planted-fault and 0 failing after repair), to achieve genuine coverage of every listed place without dummy cases, accepting stricter pytest node-id counting in the proof runner — 2026-12-02
+
+## Q-4 · Ambiguity S-26
+
+asked: 2026-12-02
+answer: "Reading A — maintainer answered on 2026-12-02 (AskUserQuestion): every distinct tracked production place in Where (outside tests/ and plans/changes/<change>/), including a choke-point file added to Where for repair scope, counts toward N; no free-text matching against the Choke point: text."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 3 row S-26 of review-mechanism — whether a choke-point file added to Where counts toward the place count N.
+  Intention: keep place counting deterministic without brittle free-text matching against Choke point: while ensuring the choke point itself is covered by tests.
+  Today: no place count N exists.
+  Repository change: scripts/stage2.py counts every distinct tracked place in Where outside tests/ and the change folder.
+  Architecture change: none.
+
+In the context of multi-place Where cells that also name a choke-point file for repair scope, facing a choice between counting it toward N or excluding it via free-text matching, we decided on Reading A (count every distinct tracked production place in Where toward N), to achieve a deterministic rule that covers the choke point too, accepting one additional test anchor/case when the choke point sits in a separate file — 2026-12-02
+
+## Q-5 · Ambiguity S-28
+
+asked: 2026-12-02
+answer: "Reading B — maintainer answered on 2026-12-02 (AskUserQuestion): a finding row is exempt from the Mechanism: suffix when Severity is [AMBIGUITY] or AMBIGUITY (case-insensitive) OR when the Finding cell starts with [AMBIGUITY] after optional whitespace, matching the runner's existing open-ambiguity detection."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 3 row S-28 of review-mechanism — how the runner identifies an [AMBIGUITY] row exempt from requiring Mechanism:.
+  Intention: avoid rejecting an entire phase-6 verdict when a reviewer writes Severity=MAJOR with [AMBIGUITY] at the start of the Finding cell.
+  Today: open-ambiguity detection checks both Severity and the start of Finding (scripts/stage2.py:4131).
+  Repository change: scripts/stage2.py reuses both positions for the Mechanism: exemption.
+  Architecture change: none.
+
+In the context of phase-4b and phase-6 ambiguity findings that report no failure mechanism, facing a choice between checking Severity only or checking both Severity and the Finding prefix, we decided on Reading B (exempt on both positions, case-insensitive AMBIGUITY), to achieve consistency with existing ambiguity detection and prevent false phase-6 verdict rejections, accepting two recognized markers for ambiguity rows — 2026-12-02
