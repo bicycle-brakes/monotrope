@@ -1026,3 +1026,45 @@ def test_finders_substitute_slot_id_and_expired_store_durability(
     assert sworld.run() == 1
     records, _ = store_of(sworld).slot_records(manifest_of(sworld)["run_id"])
     assert records["topics-3-1"]["outcome"] == "cancelled"
+
+
+def test_resumed_swapped_seat_routes_invalid_ok_result_to_substitute(sworld: SwarmWorld) -> None:
+    prepared_world(
+        sworld,
+        **{
+            "repository:3:deepseek-v4.1-flash": [{"exit": 1}],
+            "judge": [{"exit": 1}, {"stdout": "AUTO"}],
+        },
+    )
+    assert sworld.run() == 1
+    run_id = manifest_of(sworld)["run_id"]
+    store = store_of(sworld)
+    path = store.directory / run_id / "topics-4-1.result.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["stdout"] = "invalid report"
+    record.pop("sha256")
+    store.write_result(run_id, "topics-4-1", record)
+    before = sworld.calls()
+    assert sworld.run() == 0
+    calls = [c["model"] for c in calls_between(sworld, before) if c["kind"] == "repository" and c["topic"] == 4]
+    assert calls == ["backup-one"], "invalid stored success must be rerun on the recorded substitute"
+
+
+def test_exhausted_swap_records_failed_model_across_resume(sworld: SwarmWorld) -> None:
+    prepared_world(
+        sworld,
+        pool=["deepseek-v4.1-flash"],
+        **{
+            "repository:3:deepseek-v4.1-flash": [{"exit": 1}],
+            "repository:4:mimo-v2.6-pro": [{"exit": 1}, {"exit": 1}],
+        },
+    )
+    assert sworld.run() == 1
+    first_id = manifest_of(sworld)["run_id"]
+    failed = {record["model"] for record in store_of(sworld).failure_records(first_id)}
+    assert "deepseek-v4.1-flash" in failed, "exhaustion must persist the failed original model"
+    assert sworld.run() == 1
+    second_id = manifest_of(sworld)["run_id"]
+    failed = {record["model"] for record in store_of(sworld).failure_records(second_id)}
+    assert "deepseek-v4.1-flash" in failed, "usable resume must carry the failure"
+    assert not manifest_of(sworld)["swaps"], "a failed model cannot become another seat's substitute"

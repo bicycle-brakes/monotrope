@@ -368,8 +368,8 @@ Stage-2 call, 2026-12-02: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| R-1 | MAJOR | SPEC | base | `scripts/stage2_research_run.py:1668` | After a seat is swapped, a crash can leave another original topic result stored as `ok` before its report is validated. On resume, `slot_identity` treats that result as successful and selects the original model. If validation then rejects the stored report, `run_stage` launches the original model again instead of the recorded substitute. The unsuccessful slot must remain with the substitute. [Criteria 11, 20, 26] | Codex | taken — tests/test_stage2_research_substitute.py::test_resumed_swapped_seat_routes_invalid_ok_result_to_substitute — validate the stored `ok` result in `slot_identity` when the seat is swapped and keep rejected slots on the substitute | — |
-| R-2 | MAJOR | SPEC | base | `scripts/stage2_research_run.py:1564` | When a required model fails and no eligible substitute is available, `assign_swap` records the failure reason in the audit but does not add the model to durable failure history. On a usable resume, that model can be selected as another seat’s substitute if preparation has probed it reachable. The failed model must remain excluded across the resume chain. [Criteria 9, 17, 26] | Codex | taken — tests/test_stage2_research_substitute.py::test_exhausted_swap_records_failed_model_across_resume — record the failed original model in durable failure history even when swap assignment finds no eligible substitute | — |
+| R-1 | MAJOR | SPEC | base | `scripts/stage2_research_run.py:1668` | After a seat is swapped, a crash can leave another original topic result stored as `ok` before its report is validated. On resume, `slot_identity` treats that result as successful and selects the original model. If validation then rejects the stored report, `run_stage` launches the original model again instead of the recorded substitute. The unsuccessful slot must remain with the substitute. [Criteria 11, 20, 26] | Codex | fixed — tests/test_stage2_research_substitute.py::test_resumed_swapped_seat_routes_invalid_ok_result_to_substitute | — |
+| R-2 | MAJOR | SPEC | base | `scripts/stage2_research_run.py:1564` | When a required model fails and no eligible substitute is available, `assign_swap` records the failure reason in the audit but does not add the model to durable failure history. On a usable resume, that model can be selected as another seat’s substitute if preparation has probed it reachable. The failed model must remain excluded across the resume chain. [Criteria 9, 17, 26] | Codex | fixed — tests/test_stage2_research_substitute.py::test_exhausted_swap_records_failed_model_across_resume | — |
 
 Reviewed commit: f375c0c633a23f1371f929bb854d71a2deeb4f03
 
@@ -435,3 +435,7 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-02: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1395 files, 6507 commits, 12 rules.
+
+Stage-2 call, 2026-12-02: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1395 files, 6508 commits, 12 rules.
+
+Runner restoration, 2026-12-02: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-seat-substitute/plan.md, plans/changes/research-seat-substitute/spec.md — unchanged

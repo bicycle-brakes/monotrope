@@ -1574,6 +1574,7 @@ class Run:
         seats = self.trio_seats(trio)
         original = seats[number - 1]
         assert self.store is not None and self.run_id is not None
+        self.record_failure(original["endpoint"], original["model"], reason, slot_id)
         if CLOCK() >= self.deadline - self.limits.role_seconds("judge"):
             self.line(
                 f"Substitute withheld, {self.runner.today()}: {trio} seat {number} · run {self.run_id} · "
@@ -1607,7 +1608,6 @@ class Run:
             # Durably recorded before the first substitute dispatch (S-22, criterion 19), with the
             # failed model in the failure history that later selection excludes (criterion 9).
             self.store.write_swaps(self.run_id, [self.swaps[k] for k in sorted(self.swaps)])
-            self.record_failure(original["endpoint"], original["model"], reason, slot_id)
             self.line(
                 f"Seat swap, {self.runner.today()}: {trio} seat {number} · run {self.run_id} · "
                 f"model {original['model']} -> {model} · reason {reason}."
@@ -1670,8 +1670,17 @@ class Run:
         if swap is None or (original is not None and self.stored_correction_final(original) is not None):
             return slot_id, seat
         source_record = self.source.results.get(slot_id) if self.source else None
-        if source_record is not None and source_record.get("outcome") == "ok":
-            return slot_id, seat
+        if source_record is not None and original is not None and self.source is not None:
+
+            def valid(record):
+                if stage == "topics":
+                    self.validate_topic(original, record, reused=True)
+                else:
+                    stage2_research_map.filter_locator_report(payload_text(record["stdout"]), self.locator_schema)
+                return True
+
+            if slot_id in plan_reuse(self.source, [original], valid).reused:
+                return slot_id, seat
         substitute_id = self.substitute_slot_id(slot_id)
         if (trio, number) in self.expired_keys:
             stored_sub = self.source.results.get(substitute_id) if self.source else None
@@ -1800,7 +1809,8 @@ class Run:
         prompt = self.finder_prompt()
         entries = []
         for number, seat in enumerate(self.roles["finder_agents"], 1):
-            slot_id, spec = self.slot_identity("finders", None, "repository", number, seat)
+            original = self.entry("finders", "finder", number, seat, prompt)
+            slot_id, spec = self.slot_identity("finders", None, "repository", number, seat, original)
             logical = f"finders-0-{number}"
             entry = self.entry("finders", "finder", number, spec, prompt, slot_id=slot_id)
             if slot_id != logical:
