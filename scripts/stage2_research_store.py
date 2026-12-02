@@ -296,7 +296,7 @@ class Store:
             raise StoreWriteError("invalid run id")
         return self.directory / run_id
 
-    def start_run(self, change, receipt_id, binding, *, run_id=None):
+    def start_run(self, change, receipt_id, binding, *, run_id=None, swaps=None, failures=None):
         """Create the run directory and its ``run.json``; returns the new run id."""
         self._ensure()
         run_id = run_id or secrets.token_hex(16)
@@ -305,6 +305,12 @@ class Store:
             directory.mkdir(mode=0o700)
         except OSError as error:
             raise StoreWriteError(f"cannot create a run directory: {error}") from error
+        # A run is discoverable only after run.json exists. Seal inherited history first,
+        # so an interruption cannot expose a usable run with a fresh swap budget.
+        if swaps:
+            self.write_swaps(run_id, swaps)
+        if failures:
+            self.write_failures(run_id, failures)
         self._write(
             directory,
             "run.json",

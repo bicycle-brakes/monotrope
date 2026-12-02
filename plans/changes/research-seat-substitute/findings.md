@@ -446,10 +446,14 @@ Stage-2 call, 2026-12-02: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| R-3 | MAJOR | SPEC | base | `scripts/stage2_research_run.py:642` | If a resumed run is interrupted after its new `run.json` is created but before `persist_carried_history` writes the inherited swaps and failures, the next resume treats that new run as usable with empty history. It can return a swapped seat to the original model or assign another substitute. The inherited history must survive another interruption. [Criteria 1, 26] | Codex | taken — tests/test_stage2_research_substitute.py::test_interrupted_resume_before_history_persist_keeps_carried_swaps — write carried swaps and failure history atomically with/before the new run becomes usable (or mark run history-ready only after persisting) so an interrupted resume cannot erase inherited history | — |
-| R-4 | MAJOR | SPEC | base | `scripts/stage2_research_run.py:1695` | If a fresh selection names a different original model for a seat whose swap is carried from a usable run, substitute reports link `original_seat` to the freshly selected model rather than the original model recorded in the swap. Claims are therefore linked to the wrong original seat. [Criteria 19, 21, 26] | Codex | taken — tests/test_stage2_research_substitute.py::test_carried_swap_attributes_original_seat_from_swap_record — set original_seat on substitute reports from the carried/active swap record's original endpoint and model rather than the fresh selection | — |
+| R-3 | MAJOR | SPEC | base | `scripts/stage2_research_run.py:642` | If a resumed run is interrupted after its new `run.json` is created but before `persist_carried_history` writes the inherited swaps and failures, the next resume treats that new run as usable with empty history. It can return a swapped seat to the original model or assign another substitute. The inherited history must survive another interruption. [Criteria 1, 26] | Codex | fixed — tests/test_stage2_research_substitute.py::test_interrupted_resume_before_history_persist_keeps_carried_swaps | — |
+| R-4 | MAJOR | SPEC | base | `scripts/stage2_research_run.py:1695` | If a fresh selection names a different original model for a seat whose swap is carried from a usable run, substitute reports link `original_seat` to the freshly selected model rather than the original model recorded in the swap. Claims are therefore linked to the wrong original seat. [Criteria 19, 21, 26] | Codex | fixed — tests/test_stage2_research_substitute.py::test_carried_swap_attributes_original_seat_from_swap_record | — |
 
 Reviewed commit: 7a200044ac7d5be6e6ea8f01010deed3ce7ad72b
 
 Phase 6 verdict: codex 01a23893-8a84-7f30-bf24-0964eabac9c8, 2026-12-02
 Reviewer session: codex 01a23893-8a84-7f30-bf24-0964eabac9c8 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-02: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1395 files, 6498 commits, 12 rules.
+
+Runner restoration, 2026-12-02: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-seat-substitute/plan.md, plans/changes/research-seat-substitute/spec.md — unchanged

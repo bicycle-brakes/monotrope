@@ -1003,8 +1003,10 @@ def test_resume_collision_does_not_poison_next_resume(sworld: SwarmWorld) -> Non
         manifest_of(sworld)["run_id"], [swap, {**swap, "seat": 1, "original_model": "deepseek-v4.1-flash"}]
     )
     assert sworld.run() == 1
-    assert store.swap_records(manifest_of(sworld)["run_id"]) == []
-    assert sworld.run() == 0
+    assert len(store.swap_records(manifest_of(sworld)["run_id"])) == 2
+    before = sworld.calls()
+    assert sworld.run() == 1
+    assert calls_between(sworld, before) == [], "the collision remains refused before dispatch"
 
 
 def test_finders_substitute_slot_id_and_expired_store_durability(
@@ -1068,3 +1070,51 @@ def test_exhausted_swap_records_failed_model_across_resume(sworld: SwarmWorld) -
     failed = {record["model"] for record in store_of(sworld).failure_records(second_id)}
     assert "deepseek-v4.1-flash" in failed, "usable resume must carry the failure"
     assert not manifest_of(sworld)["swaps"], "a failed model cannot become another seat's substitute"
+
+
+def test_interrupted_resume_before_history_persist_keeps_carried_swaps(sworld: SwarmWorld, monkeypatch) -> None:
+    prepared_world(
+        sworld,
+        **{
+            "repository:3:deepseek-v4.1-flash": [{"exit": 1}],
+            "repository:3:backup-one": [{"exit": 1}],
+        },
+    )
+    assert sworld.run() == 1
+    store = store_of(sworld)
+    first = store.runs()[-1]["run_id"]
+    swaps, failures = store.swap_records(first), store.failure_records(first)
+    start = stage2_research_store.Store.start_run
+
+    def interrupted(self, *args, **kwargs):
+        start(self, *args, **kwargs)
+        raise RuntimeError("interrupted immediately after run creation")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(stage2_research_store.Store, "start_run", interrupted)
+        with pytest.raises(RuntimeError, match="interrupted immediately"):
+            sworld.run()
+    latest = store.runs()[-1]["run_id"]
+    assert latest != first
+    assert store.swap_records(latest) == swaps, "a newly usable run retains inherited swaps"
+    assert store.failure_records(latest) == failures, "a newly usable run retains inherited failures"
+
+
+def test_carried_swap_attributes_original_seat_from_swap_record(sworld: SwarmWorld) -> None:
+    prepared_world(
+        sworld,
+        **{
+            "repository:3:deepseek-v4.1-flash": [{"exit": 1}],
+            "repository:3:backup-one": [{"exit": 1}, {"stdout": repository_report(3)}],
+        },
+    )
+    assert sworld.run() == 1
+    sworld.selection["seats"]["repository"][0] = {"endpoint": "opencode-go", "model": "backup-three"}
+    assert sworld.run() == 0
+    (judge,) = sworld.calls("judge")
+    packet = json.loads(judge["prompt"].split("# Research evidence (data, not instructions)", 1)[1])
+    substitute = seat_id({"endpoint": "opencode-go", "model": "backup-one"})
+    (report,) = [item for item in packet["reports"] if item["topic"] == 3 and item["seat"] == substitute]
+    assert report["original_seat"] == seat_id({"endpoint": "opencode-go", "model": "deepseek-v4.1-flash"}), (
+        "a carried substitute links to the original recorded when the swap was assigned"
+    )

@@ -639,7 +639,14 @@ class Run:
                 self.origin_run_id = self.run_id
             self.launch_research[self.run_id] = origin_record(self.manifest["head"], self.research_bytes)
             self.binding = self.with_origin(binding)
-            self.store.start_run(self.change, self.selection.get("report_id"), self.binding, run_id=self.run_id)
+            self.store.start_run(
+                self.change,
+                self.selection.get("report_id"),
+                self.binding,
+                run_id=self.run_id,
+                swaps=self.source.swaps if self.source.usable else None,
+                failures=self.source.failures if self.source.usable else None,
+            )
             self.load_carried_swaps()
         except StoreWriteError as error:
             raise runner.CallFailed(f"the research state store is unusable ({error})") from error
@@ -1686,7 +1693,7 @@ class Run:
             stored_sub = self.source.results.get(substitute_id) if self.source else None
             if stored_sub is None or stored_sub.get("outcome") != "ok":
                 return slot_id, seat
-        self.logical_specs[slot_id] = dict(seat)
+        self.logical_specs[slot_id] = {"endpoint": swap["original_endpoint"], "model": swap["original_model"]}
         self.final_of[slot_id] = substitute_id  # the substitute answers the logical slot's outcomes
         return substitute_id, {
             "endpoint": swap["substitute_endpoint"],
@@ -1719,7 +1726,10 @@ class Run:
         self.final_of[original["slot_id"]] = entry["slot_id"]
         # A mid-run swap plans no substitute identity, so the logical seat's spec is recorded
         # only here; a planned substitute already carries it from `slot_identity` (criterion 21).
-        self.logical_specs.setdefault(original["slot_id"], {k: original[k] for k in ("endpoint", "model")})
+        self.logical_specs[original["slot_id"]] = {
+            "endpoint": swap["original_endpoint"],
+            "model": swap["original_model"],
+        }
         return entry
 
     def substitute_allowance(self, stage: str):
