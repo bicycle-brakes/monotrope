@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-01
 last_reviewed: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-03
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2.1
@@ -56,15 +56,15 @@ Wait for the detached verification job to finish and inspect its exit before pha
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_mechanism_review_prompts_cover_sibling_places — a route omits grouping or locations.
-- 2: not yet written tests/test_stage2.py::test_mechanism_choke_point_scope — an external choke point is not included in Where.
-- 3: not yet written tests/test_stage2.py::test_mechanism_answer_validation — an invalid name passes or a valid suffix fails.
-- 4: not yet written tests/test_stage2.py::test_mechanism_name_normalization — equivalent spellings differ.
-- 5: not yet written tests/test_stage2.py::test_repair_proof_counts_where_places — insufficient anchors or cases pass.
-- 6: not yet written tests/test_stage2.py::test_repair_proves_every_anchor — a failed anchor passes or evidence omits an anchor.
-- 7: not yet written tests/test_stage2.py::test_mechanism_contract_preserves_legacy_and_spec_review — historical or spec-review rows are refused or the spec-review prompt changes.
-- 8: not yet written tests/test_stage2.py::test_returning_mechanism_notice — a match in any of the three sources is ignored or a later ID is reported.
-- 9: not yet written tests/test_stage2.py::test_mechanism_review_prompts_describe_suffix — a review route omits the suffix grammar.
+- 1: tests/test_stage2.py::test_mechanism_review_prompts_cover_sibling_places — a route omits grouping or locations.
+- 2: tests/test_stage2.py::test_mechanism_choke_point_scope — an external choke point is not included in Where.
+- 3: tests/test_stage2.py::test_mechanism_answer_validation — an invalid name passes or a valid suffix fails.
+- 4: tests/test_stage2.py::test_mechanism_name_normalization — equivalent spellings differ.
+- 5: tests/test_stage2.py::test_repair_proof_counts_where_places — insufficient anchors or cases pass.
+- 6: tests/test_stage2.py::test_repair_proves_every_anchor — a failed anchor passes or evidence omits an anchor.
+- 7: tests/test_stage2.py::test_mechanism_contract_preserves_legacy_and_spec_review — historical or spec-review rows are refused or the spec-review prompt changes.
+- 8: tests/test_stage2.py::test_returning_mechanism_notice — a match in any of the three sources is ignored or a later ID is reported.
+- 9: tests/test_stage2.py::test_mechanism_review_prompts_describe_suffix — a review route omits the suffix grammar.
 
 ## Time used
 
@@ -73,3 +73,5 @@ Wait for the detached verification job to finish and inspect its exit before pha
 2026-12-01 22:10:16–22:12:55 UTC, 159 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-01 22:28:34–22:30:55 UTC, 141 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-02 15:05:05–15:06:57 UTC, 112 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-03 20:54:24–21:31:33 UTC, 2229 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-12-03 21:31:50–22:14:07 UTC, 2537 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

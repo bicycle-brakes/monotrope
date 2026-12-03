@@ -104,3 +104,101 @@ Spec review commit: 5556ed1579abeb003a72d5600d0f43d98293acb8
 | S-34 | [AMBIGUITY] | SPEC | spec | spec.md, criteria 1 and 5 | It is unclear how many places a Where cell such as `scripts/stage2.py:1104-1114, 989-993, 1067-1068` lists. Reading A: three, because it names three ranges in one tracked file, so a repair needs three failing cases. Reading B: one, because the existing Where parser splits at commas and ignores the bare numbers, so one failing case is enough and the multi-place check never starts. Reviewers have used this shorthand repeatedly in archived findings. The spec neither defines how it counts nor requires the prompts to ask for a full path per place. | Opus | open | — |
 | S-35 | [AMBIGUITY] | SPEC | spec | spec.md, criteria 5 and 7; decisions.md Q-1 | It is unclear whether the N-failing-cases rule covers findings that carry no mechanism name, such as rows already taken in open changes when this merges, or exempt ambiguity rows. Reading A: criterion 5 covers every runner-repaired finding with two or more places. An older row citing a code line and the document it contradicts is then refused with one valid red-first test. Reading B: only rows reported as one mechanism are covered, as Q-1 says ("a repair of such a row"), so the older row is accepted with one test. Criterion 7 protects only the reading of historical rows, not their repair. | Opus | open | — |
 | S-36 | MINOR | SPEC | spec | spec.md, criteria 3 and 4 | The spec does not say whether a full stop may follow the trailing reference, as in `Mechanism: stale-lock (criterion 5).`. Criterion 4 strips punctuation from the name, and criterion 3 allows a reference only at the end. The implementer must therefore choose between accepting the row and treating it as malformed, which in phase 6 discards the whole verdict. An archived finding in `plans/changes/archive/2026-11-06-pi-pin/findings.md` ends with a reference and a full stop. | Opus | open | — |
+
+Stage-2 call, 2026-12-03: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1400 files, 6527 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +54 -1
+> - `plans/changes/review-mechanism/plan.md` +9 -9
+> - `scripts/stage2.py` +416 -43
+> - `tests/test_stage2.py` +568 -12
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/stage2.py`, `tests/test_stage2.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>                 "body Mechanism: shared-mechanism (criteria 3 and 5)",
+>                 "shared-mechanism",
+>                 None,
+>                 True,
+>                 id="parenthesized-ref",
+>             ),
+>             pytest.param(
+>                 "body Mechanism: shared-mechanism [criterion 5].",
+>                 "shared-mechanism",
+>                 None,
+>                 True,
+>                 id="bracketed-ref",
+>             ),
+>             pytest.param(
+>                 "body Mechanism: shared-mechanism (non-goal 2)",
+>                 "shared-mechanism",
+>                 None,
+>                 True,
+>                 id="non-goal-ref",
+>             ),
+>             pytest.param(
+>                 "the note quotes `Mechanism: old-name` Mechanism: new-name",
+>                 "new-name",
+>                 None,
+>                 True,
+>                 id="quoted-label-behind",
+>             ),
+>             pytest.param("body without any suffix", None, None, False, id="no-suffix"),
+>             pytest.param("the text names `Mechanism: old-name` only in quotes", None, None, False, id="quoted-label-only"),
+>             pytest.param("Mechanism: x", None, None, False, id="one-char-name"),
+>             pytest.param("Mechanism: " + "a" * 65, None, None, False, id="overlong-name"),
+>             pytest.param("Mechanism: shared.mechanism", None, None, False, id="dotted-name"),
+>             pytest.param("Mechanism: shared|mechanism", None, None, False, id="raw-pipe"),
+>             pytest.param("Mechanism: shared; Choke point:   ", None, None, False, id="empty-choke"),
+>             pytest.param("Mechanism: shared; Choke point: " + "t" * 121, None, None, False, id="overlong-choke"),
+>             pytest.param("Mechanism: shared; Choke point: one; two", None, None, False, id="second-semicolon"),
+>             pytest.param("Mechanism: shared-mechanism (criteria 3) and more", None, None, False, id="prose-after-ref"),
+>         ],
+>     )
+>     def test_mechanism_answer_validation(finding: str, name: str | None, choke: str | None, valid: bool) -> None:
+>         """Criterion 3. Planted fault: a valid suffix is refused, or an empty, overlong or
+>         otherwise malformed one passes as a name."""
+>         if valid:
+>             assert stage2.mechanism_suffix(finding) == (name, choke), finding
+>             assert stage2.mechanism_problem(mechanism_cells(finding=finding)) is None, finding
+>         else:
+>             problem = stage2.mechanism_problem(mechanism_cells(finding=finding))
+> >           assert problem is not None and problem.startswith("L1-9: "), finding
+> E           AssertionError: Mechanism: shared; Choke point:   
+> E           assert (None is not None)
+>
+> tests/test_stage2.py:37278: AssertionError
+> ______________ test_a_returning_mechanism_is_reported_in_the_loop ______________
+> [gw1] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/review-mechanism/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4832/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> capsys = <_pytest.capture.CaptureFixture object at 0x106badb20>
+>
+>     def test_a_returning_mechanism_is_reported_in_the_loop(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+>         """Criterion 8, the loop wiring. Planted fault: a round started without consulting the record's
+>         earlier rounds, or the notice replaced the round."""
+>         write_cells_record(
+>             world, [record_cells("L1-1", "taken — test_a", finding="first sighting Mechanism: shared-mechanism")]
+>         )
+>         world.script(
+>             pi=[{"stdout": "| A1 | MAJOR | SPEC | criterion 1 | spec.md:1 | second sighting Mechanism: shared-mechanism |"}]
+>         )
+>         capsys.readouterr()
+> >       assert world.run("review-loop") == 0
+> E       AssertionError: assert 2 == 0
+> E        +  where 2 = run('review-loop')
+> E        +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4832/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:37617: AssertionError
+> ----------------------------- Captured stderr call -----------------------------
+> refused: taken rows are not repaired yet (L1-1); run `repair` and make `make verify` green before the next round starts.
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_mechanism_answer_validation[empty-choke] - ...
+> FAILED tests/test_stage2.py::test_a_returning_mechanism_is_reported_in_the_loop
+> 2 failed, 62 passed in 16.96s
+> ```
+
+Stage-2 call, 2026-12-03: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1400 files, 6531 commits, 12 rules.
