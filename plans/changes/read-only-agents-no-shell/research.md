@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-28
+updated: 2026-12-03
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.22
@@ -28,18 +28,18 @@ today and fails on a planted fault; then the valve is due and the rule is
 raised in the rule set
 (`tests/test_ramp_valves.py::test_no_valve_is_due_and_still_open`).
 
-Phase 1 per [`prompts/01-explore.md`](../../../prompts/01-explore.md); this
-file is empty until it has run.
-
-> **Bring the provenance up to date.** The frontmatter says
-> `provenance: human-written` — that holds for this skeleton. Whoever fills it
-> with a language model sets `ai-drafted-reviewed` and adds `produced_by:` and
-> `review:` (`provenance.yaml`, class `ai-drafted-reviewed`,
-> `review_required: true`).
+Phase 1 per [`prompts/01-explore.md`](../../../prompts/01-explore.md).
 
 Stage-2 call, 2026-11-28: explore · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-haiku-5-5 · reason GLM through Z.ai at its weekly limit until 2026-11-29 · leak check clean over 1320 files, 6152 commits, 12 rules.
 
 ## Runner exploration — 2026-11-28
+
+**Correction — 2026-12-03:** The exploration below is historical. Decisions Q-1
+and Q-2 supersede its proposed level-4 raise and valve closure: RB-A2 remains
+at level 2 with partial enforcement, and `scripts/ramp_valves.py` is repointed
+to the deferred clauses. Resolution F-1 records that `tests/test_agents.py`
+already exists and must be extended, and that the cited due-valve test does not
+exist. See `decisions.md` for the decisions and the valve choreography.
 
 # Research: read-only-agents-no-shell (phase 1 output, for appending to `research.md`)
 
