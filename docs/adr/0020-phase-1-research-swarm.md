@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-10-15
 last_reviewed: 2026-10-18
-updated: 2026-11-13
+updated: 2026-12-02
 owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-10-18"}
@@ -244,7 +244,16 @@ checkable.
    models before model calls; the budget is at most `39 + 3N` invocations.
    Amended 2026-11-10: a topic report that fails its format contract may be
    corrected once by the model that wrote it; with those calls, at most
-   `33 + 3N` more, the budget is at most `72 + 6N` invocations. No other
+   `33 + 3N` more, the budget was at most `72 + 6N` invocations.
+   Amended 2026-12-01/02 (`research-seat-substitute`, bead `coding-harness-0ysc`,
+   Q-1..Q-9): a failed required seat (timeout, call failure, an invalid finder
+   report, or an invalid topic report whose same-model correction also fails)
+   may take at most one logged substitute per seat across a run and its usable resumes, dispatched in the
+   follow-up batches with a fresh role allowance bounded by the run deadline
+   minus the judge reserve; the substitute itself receives no correction and
+   free online seats are never substituted. Adding up to 3 finder substitutes
+   and 33 required topic substitutes raises the invocation ceiling to
+   `108 + 6N` (`72 + 6N + 36`). No other
    retry is allowed and the time limits stay as they are. A
    bounded Go-only Pi catalog refresh must succeed in each run's preparation; failures exit 1
    before models and never use cached/shipped rosters or Zen. Both catalog
@@ -307,8 +316,16 @@ checkable.
     selection is printed for the main conversation and sealed
     in a single-use receipt bound to worktree, change, configuration, class
     and neighbours; `explore --availability-reported <id>` consumes it within
-    the maximum age, and the selection stays frozen for the run, with no swap,
-    re-probe or retry. A seat without a candidate stops preparation with
+    the maximum age. Preparation also probes lazily past the filled seats in
+    pool order to designate one reachable spare per trio where the pool allows
+    it (preferring distinct spares across the two trios) without ever probing
+    during the run. During `explore`, the selection stays frozen except for at
+    most one logged substitute swap per required seat (pinned and `--seats`
+    choices included), taking the next probed-reachable, admitted candidate in
+    wrap-around pool order for that trio's data class that no seat of the trio
+    holds and that has neither failed nor been assigned to another swap
+    run-wide; admission and data terms are checked before persisting the swap,
+    and a leak-check `BLOCK` stops the run immediately with exit 2. A seat without a candidate stops preparation with
     exit 1 and names the seat; receipt, declaration and argument faults
     refuse with exit 2. Go free models and Opus roles are not probed. Probes
     are not research invocations. Rule validation, timed exclusion, the
@@ -320,9 +337,16 @@ checkable.
     receipt and deadlines, reuses a stored `ok` result whose report
     validates, from the latest stored run only. Reuse needs equal input
     digests, ignoring that run's own research append and HEAD, and the same
-    stage, topic, seat, endpoint, model and prompt hash. The run launches
-    the rest within the ceiling of point 9 (`39 + 3N`, or `72 + 6N` with
-    corrections) and marks reused and interrupted slots. A
+    stage, topic, seat, endpoint, model and prompt hash — or, for a swapped
+    seat, a stored valid substitute result whose model matches the seat's
+    persisted swap record. Active swap records and failed-model history are
+    persisted before dispatch and carried forward into each usable resumed run's
+    store (resetting on an unusable source); a persisted swap colliding with
+    another seat's model in the same trio is refused before dispatch, and claims
+    and judge scores credit the substitute's own endpoint/model linked to the
+    original seat. The run launches
+    the rest within the ceiling of point 9 (`39 + 3N`, `72 + 6N` with
+    corrections, or `108 + 6N` with seat substitutes) and marks reused and interrupted slots. A
     stored run with a security refusal is never resumed; a complete
     publication clears the store; a failed store write stops the run with
     exit 1.
