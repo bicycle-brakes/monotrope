@@ -737,9 +737,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/frontmatter-batch-log/spec.md`](changes/frontmatter-batch-log/spec.md) | draft | none | 2026-11-25 | coding-harness-bxxt.21 |
 | [`changes/guard-no-silencer/decisions.md`](changes/guard-no-silencer/decisions.md) | draft | none | 2026-11-30 | coding-harness-5ane.23 |
 | [`changes/guard-no-silencer/findings.md`](changes/guard-no-silencer/findings.md) | draft | none | 2026-11-30 | coding-harness-5ane.23 |
-| [`changes/guard-no-silencer/plan.md`](changes/guard-no-silencer/plan.md) | draft | none | 2026-11-30 | coding-harness-5ane.23 |
+| [`changes/guard-no-silencer/plan.md`](changes/guard-no-silencer/plan.md) | draft | none | 2026-12-03 | coding-harness-5ane.23 |
 | [`changes/guard-no-silencer/research.md`](changes/guard-no-silencer/research.md) | draft | none | 2026-11-30 | coding-harness-5ane.23 |
-| [`changes/guard-no-silencer/spec.md`](changes/guard-no-silencer/spec.md) | draft | none | 2026-11-30 | coding-harness-5ane.23 |
+| [`changes/guard-no-silencer/spec.md`](changes/guard-no-silencer/spec.md) | draft | none | 2026-12-03 | coding-harness-5ane.23 |
 | [`changes/handover-at-95/research.md`](changes/handover-at-95/research.md) | draft | none | 2026-10-14 | coding-harness-l9s |
 | [`changes/harness-decide-adr/decisions.md`](changes/harness-decide-adr/decisions.md) | accepted | none | 2026-09-30 | coding-harness-3ar |
 | [`changes/harness-decide-adr/findings.md`](changes/harness-decide-adr/findings.md) | draft | partial | 2026-09-30 | coding-harness-3ar |
