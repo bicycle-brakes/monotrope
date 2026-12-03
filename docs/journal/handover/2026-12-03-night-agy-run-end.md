@@ -159,7 +159,7 @@ Task status stays in Beads (`.beads/`, synced to `refs/dolt/data` on `origin`).
 - **`feat/advance-verb` (`4f03b012`):** targeted `test_lanes.py` + `test_kit.py` + `test_ci.py` -> `323 passed` (empty `HOME`) + `test_no_declared_reason_cites_a_closed_or_unknown_bead` (`1 passed in 1.22s`).
 - **`test/read-only-agents-no-shell` (`d8ae7226`) & `feat/guard-no-silencer` (`791bd4c8`):** document gates (`frontmatter-current`, `plans-registry`, `interview-minimums`, `question-context`, `decision-continuity`, `adr-answers`) green before Round-2 drafts (`98a3a8`, `665780`).
 
-## Addendum — 2026-12-03, 21:55 CET: evening work, session taken over by Claude Code
+## Addendum — 2026-12-03, 21:48 CET: evening work, session taken over by Claude Code
 
 The Antigravity session `b0a2a863` continued after this handover (maintainer, 19:07 CET:
 work until 22:00 and ask the open questions). It then hit its Gemini quota; the last message,
