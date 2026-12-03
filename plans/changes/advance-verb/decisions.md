@@ -509,3 +509,18 @@ context: |
   Architecture change: ADR 0021 amended (effective on merge).
 
 In the context of the change's decision record, facing a draft ADR that contradicts the recorded answer, we decided to remove it and amend ADR 0021 now, to achieve one decision text for phase 6, accepting that a held ADR is edited by hand before the implementation exists. — 2026-11-24
+
+## Q-27 · Lane steps start through the job launcher (review row L1-1)
+
+asked: 2026-12-03
+answer: "Option B — maintainer answered on 2026-12-03 (ask_question, Antigravity session b0a2a863), after asking which option is more modular: scripts/lanes.py starts each step through scripts/jobs.py; ADR 0026 stays without an exception and spec criterion 7 is adapted."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how `scripts/lanes.py advance` starts a runner step, given the accepted ADR 0026.
+  Intention: review row L1-1 is a BLOCKER; phase 6 cannot pass while the two contradict each other.
+  Today: the driver starts `scripts/stage2.py` as a direct child process, while ADR 0026 requires the job launcher for every runner verb.
+  Repository change: `start_step` in scripts/lanes.py, spec criterion 7 and the night-run text in docs/WORKFLOW.md.
+  Architecture change: none; ADR 0026 holds as written.
+
+In the context of two ways to start a runner step, facing a choice between an exception in ADR 0026 and one launcher for all steps, we decided on one launcher, to achieve one entry point and a job record for every step, accepting a small rebuild of `start_step` and an adapted criterion. — 2026-12-03

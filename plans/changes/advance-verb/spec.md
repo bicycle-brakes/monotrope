@@ -47,9 +47,9 @@ On 2026-11-24 lanes waited for a hand start between 03:20 and 08:00 (`decisions.
 6. If an existing `next.json` is unreadable, schema-invalid, names another change or names a disallowed verb, the lane stops without starting that instruction.
    *Refuted by:* The driver guesses or starts the instruction.
    *Basis:* `decisions.md#Q-3`, `decisions.md#Q-10`, `decisions.md#Q-20`.
-7. When a valid allowed instruction is read, the driver starts the exact verb and change as a separate `python3 scripts/stage2.py` child process.
-   *Refuted by:* A different step runs or the runner is called in-process.
-   *Basis:* `decisions.md#Q-2`, `decisions.md#Q-10`.
+7. When a valid allowed instruction is read, the driver starts the exact verb and change through `python3 scripts/jobs.py start` (ADR 0026), waits for that job to end and uses its recorded exit status.
+   *Refuted by:* A different step runs, the runner is called in-process or as a direct child, or the driver continues before the job has ended.
+   *Basis:* `decisions.md#Q-2`, `decisions.md#Q-10`, `decisions.md#Q-27`.
 8. While the central allow list has its initial values, only `repair`, `review`, `review-loop`, `release-loop`, `prepare-loop` and `implement` are allowed.
    *Refuted by:* A listed verb is refused as disallowed or another verb is accepted.
    *Basis:* `decisions.md#Q-10`.
