@@ -80,8 +80,10 @@ into one row and name every affected place you can establish in the Where cell.
 End the finding with `Mechanism: <name>` (2-64 lowercase letters, digits and
 hyphen-separated groups). When you know a choke point, the one place whose
 correction closes all listed instances, add `; Choke point: <target>` and name
-its file in the Where cell when it lies outside the affected places. A finding
-marked `[AMBIGUITY]` needs no name.
+its file in the Where cell when it lies outside the affected places. A reference
+like `(criterion 5)` may follow the suffix. Every finding carries the suffix; a
+finding without it is malformed. A finding marked `[AMBIGUITY]` reports no
+failure mechanism and needs no name.
 
 **Guard tests (ADR 0023).** Read every guard test the change adds or changes —
 every one, no sample. For each, record in your verdict the real fault it plants
