@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-30
 last_reviewed: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-03
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.23
@@ -79,6 +79,8 @@ Valve and deadline: `scripts/ramp_valves.py` (`REGEL_VENTILE["hook-behaviour-tes
 2. **The missing due-check test named by the topic.** `tests/test_ramp_valves.py::test_no_valve_is_due_and_still_open` is named by the research topic and twice by `scripts/ramp_valves.py` prose (21–22, 171–174) and does not exist; the due-check that actually runs is the gate-machinery pair. Whether this change also writes that test (making the script's prose true) or the topic sentence is stale is open for the spec.
 3. **Enforcer coverage across three rules.** The valve names one enforcer for the RB-H1/H2/H3 cluster — the silencer test. `tests/test_regelwerk.py` only checks that a raised rule's refs exist, so one ref satisfies the machinery; whether that single test honestly measures RB-H2 (fail closed) and RB-H3 (matcher = tool name) too, or whether the rows name it as a partial enforcer (the precedent: RB-P3 with `ci.yml#export-identity` as Teil-Erwinger, regelwerk changelog 2.0.0 entry, docs/governance/regelwerk.md:297) is a spec question.
 4. **Version class of the raise.** Every recorded raise so far went out as MAJOR ("die Regel fordert anderes als vorher", docs/governance/regelwerk.md:263); current version is 7.0.0, so the precedent points at 8.0.0 — for the spec to confirm against §4's semver line ("MINOR = neue Regel · PATCH = Wortlaut oder Testname"; a Stufe raise is neither, literally).
+
+   **Correction, 2026-12-03:** The rule set is now at 9.0.0, so a major raise from that version would be 10.0.0. Check the version current when preparing the edit.
 5. **What "fails on a planted fault" must look like as evidence.** A correct guard test over correct code cannot fail on baseline — the situation ADR 0023 regulates for stage-2 repairs (docs/adr/0023-guard-proof-for-test-only-repairs.md:29–36); it governs repair-phase proof, not phase-4 test authorship, and nothing in `tests/` prescribes a form for a planted fault inside a new pytest file. Existing forms in the tree: seeded valves via monkeypatch (tests/test_gate_machinery.py:352) and a silencer-pattern list asserted against a fixture (tests/test_repo_settings.py:1284). The spec decides the form; not found is any harness-enforced requirement beyond the bead topic's sentence.
 6. **Whether `.beads/hooks/post-checkout` runs at all in a given checkout** — nothing tracked sets `core.hooksPath` (plans/changes/worktree-setup-hook/research.md:58); it stays open and is untouched by this change, but bounds any claim that the git hook is "registered" in RB-H4's sense.
 

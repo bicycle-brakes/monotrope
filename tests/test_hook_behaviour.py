@@ -625,7 +625,9 @@ def test_registration_template_silencers_are_detected(tmp_path: Path) -> None:
     rel = "scripts/agent_policy.py"
     text = (REPO_ROOT / rel).read_text(encoding="utf-8")
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-        text = text.replace(" claude-code',", " claude-code || true',", 1)
+        planted = text.replace(" claude-code',", " claude-code || true',", 1)
+        assert planted != text, "registration template fault was not planted"
+        text = planted
     root = _fixture_root(tmp_path, rel, text)
     assert not guard_code_faults(root, rel), "registration command template contains a silencer"
 
