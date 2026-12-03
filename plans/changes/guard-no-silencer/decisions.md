@@ -59,3 +59,18 @@ In the context of `RB-H2` differing from the existing Claude Code JSON-deny prot
 - **[DETAIL] S-13 (narrowed `hook-behaviour-tests` valve description):** Narrow the tuple description of `REGEL_VENTILE["hook-behaviour-tests"]` in `scripts/ramp_valves.py` to `"RB-H2: guards fail closed on unreadable input or missing interpreter (RB-H1/RB-H3 enforced by coding-harness-5ane.23)"` with a dated comment naming `coding-harness-5ane.23` and `coding-harness-2l9y`.
 - **[DETAIL] S-14 (remove stale comment AND fix stale module docstring):** Reading B — remove the stale `tests/test_ramp_valves.py::test_no_valve_is_due_and_still_open` comment at `scripts/ramp_valves.py:171-174` AND update the module docstring at `scripts/ramp_valves.py:21-22` so neither claims `tests/test_ramp_valves.py` fails on due valves.
 - **[DETAIL] S-15 (closed list of shell suppression patterns, Python `contextlib.suppress` unaffected):** Reading A — match the closed list of shell suppression forms (`|| true`, `||true`, `|| :`, `2>/dev/null`, `2> /dev/null`, `>/dev/null`, `&>/dev/null`, `; exit 0`) in registered hook `command` strings and shell/subprocess invocations in `scripts/agent_policy_hooks.py` and its policy modules (`scripts/agent_policy.py`, `scripts/merge_guard.py`, `scripts/omnigent_policy.py`), ignoring Python comments/docstrings and Python `contextlib.suppress` (so `scripts/omnigent_policy.py:475` passes cleanly).
+
+## Q-2 · Ambiguity S-16
+
+asked: 2026-12-03
+answer: "Scan commands, not every string — maintainer answered on 2026-12-03 (AskUserQuestion): scan registered hook command strings, REGISTRATIONS command strings and the arguments of subprocess or os.system calls; comments, docstrings and policy pattern tables are not scanned."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: which Python text of the four guard modules is scanned for shell silencers.
+  Intention: unblock implement; round 3 was the last allowed spec review.
+  Today: none of the four modules calls subprocess or os.system; the REGISTRATIONS commands stand at scripts/agent_policy.py:613 and :623.
+  Repository change: tests/test_hook_behaviour.py.
+  Architecture change: none.
+
+In the context of guard modules that hold both commands and policy patterns, facing a choice between scanning commands only or every string literal, we decided to scan commands (including REGISTRATIONS), to catch a planted silencer without rejecting policy data, accepting that other string literals are not scanned — 2026-12-03
