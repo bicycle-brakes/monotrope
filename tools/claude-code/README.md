@@ -24,7 +24,7 @@ example-app ⎇ feat/add-checks ✓ aktuell │ Opus 5 (1M context) │ ctx 259k
 | Line | Says | Comes from |
 |---|---|---|
 | 1 | repository (and `[worktree x]` inside a linked worktree), branch, distance to the upstream (`✓ aktuell`, `↓N hinterher`, `↑N nicht gepusht`), model, context used against the auto-compact window | `statusline.sh`; a background `git fetch` at most every five minutes |
-| `◆` | beads in progress, always with their title | `bd list --status in_progress`, cached 30 s, refreshed in the background; the repository's `tools/bd` wrapper when it has one |
+| `◆` | beads in progress, always with their title | `bd list --status in_progress`, cached 30 s, refreshed in the background; the repository's `tools/bd` wrapper when it has one — see "Tracker trust" below |
 | `⚠` (red) | another session works in **the same checkout** | `hooks/session-scan.sh` over `~/.claude/sessions/` |
 | `⧉` | other live sessions, their state and their recap | same |
 | `↪ Einstieg` | until this session has a recap: the next step of the handover it started from | `hooks/handover.sh start` |
@@ -39,10 +39,11 @@ the maintainer reads them.
 | File | Hook event | Does |
 |---|---|---|
 | `statusline.sh` | status line | everything above |
-| `hooks/handover.sh start` | SessionStart | shows the entry (latest handover under `docs/journal/handover/` or `journal/`, its next step, the working tree measured now). The handover's content goes to Claude only for **trusted** repositories — `~/.claude/handover-trust`, one regex per line, matched against origin (bead `hit`: a cloned repo must not pipe its `journal/` into every session). Others get metadata and a hint to read the file |
+| `hooks/handover.sh start` | SessionStart | shows the entry (latest handover under `docs/journal/handover/` or `journal/`, its next step, the working tree measured now). The handover's content goes to Claude only for **trusted** repositories — `~/.claude/handover-trust`, one regex per line, matched against origin (bead `hit`: a cloned repo must not pipe its `journal/` into every session). Blank lines in that file match nothing (bead `coding-harness-5ane.2`). Others get metadata and a hint to read the file |
 | `hooks/parallel-sessions.sh` | SessionStart, UserPromptSubmit | tells Claude when another session works in the same checkout, so it warns before changing files |
 | `hooks/recap.sh` | UserPromptSubmit, Stop | the rolling recap, and the automatic session note (`~/.claude/session-notes/`) |
 | `hooks/session-scan.sh` | — | the one session scan both of the above and the status line use |
+| `hooks/tracker-trust.sh` | — | the one tracker trust decision the status line, the handover hook and the repository start hook share — see "Tracker trust" below |
 | `skills/handover/SKILL.md` | `/handover` | writes the handover as a file in the repository, by that repository's convention, and always opens a pull request for it |
 | `night.py` | CLI launcher | wraps `claude --permission-mode dontAsk` with a temporary settings overlay that turns sourced `ask` rules into `deny` rules |
 | `night-settings.json` | night profile | base settings fragment loaded by `night.py` for unattended night runs |
@@ -79,6 +80,42 @@ still fail once; unknown beads and refused closures keep failing until resolved.
 Deleting the receipt file makes historical malformed trailers fail once again;
 no history is skipped, and valid closures always use the current tracker state.
 
+### Tracker trust (bead `coding-harness-5ane.2`)
+
+Opening a repository must not run that repository's tracker code. Three paths
+would run a wrapper repository's own `tools/bd` — the status line, the
+handover hook and this repository's start hook (`hooks/beads-start.sh`,
+including its reconciliation, which reaches `tools/bd` indirectly). All three
+decide through `hooks/tracker-trust.sh` **before** they read the beads cache
+or select any executable:
+
+- **Wrapper repository** (executable `tools/bd` at the tracker root): runs its
+  wrapper only when the origin URL from `git remote get-url origin` is on the
+  **tracker trust list**, `coding-harness/trusted-repositories` under
+  `$XDG_CONFIG_HOME` (only when set, nonempty and absolute) or
+  `$HOME/.config`. Entries are compared **literally**, one origin URL per
+  line; leading and trailing whitespace (including a carriage return) is
+  trimmed, and blank or `#` lines are ignored. Permission to read handover
+  text (`~/.claude/handover-trust`) never authorizes code execution — the two
+  lists are kept apart on purpose.
+- **Untrusted wrapper repository:** no `bd` runs at all — neither the
+  repository's wrapper nor one from the `PATH`, and no cached beads line is
+  shown or injected. The status line shows `bd: nicht vertraut`; the handover
+  hook reports `Beads nicht gelesen: Repository nicht vertraut`; the start
+  hook writes one stderr line naming the trust list and a SessionStart JSON
+  with the same text, and exits 0.
+- **Missing or unreadable trust list, or the helper itself missing:** fails
+  closed — same skips, but the reports say `Vertrauensprüfung nicht
+  verfügbar` (`bd: Vertrauensprüfung nicht verfügbar` in the status line).
+- **No executable `tools/bd`** (`.beads/` present but no wrapper): exactly
+  the behaviour before this change — the `bd` on `PATH` decides, and the
+  status line hides the beads line without one.
+
+Installed scripts load the helper from `~/.claude/hooks/`. This repository's
+start hook loads the tracked helper beside itself, not a helper from a
+repository displayed by an installed script. A missing origin URL
+leaves the repository untrusted.
+
 ## Install, check, update
 
 ```bash
@@ -86,10 +123,15 @@ tools/claude-code/install.sh --check   # what differs from ~/.claude; changes no
 tools/claude-code/install.sh           # copy the files, merge settings.json
 ```
 
-The install copies the eight files into `~/.claude` and merges `settings.json`:
+The install copies the nine files into `~/.claude` and merges `settings.json`:
 it sets `statusLine` and adds each hook of `./settings.json` whose command is
 not there yet; everything else in the file stays. A replaced file is kept as
 `<name>.bak-<timestamp>`. Restart Claude Code afterwards.
+
+The install never creates or seeds the tracker trust list. `install.sh
+--check` reports an absent list as a note, with its path and the exact line to
+add for this repository (its origin URL); until a line is added, wrapper
+repositories stay untrusted.
 
 Change a file here and reinstall — a change made only in `~/.claude` is
 overwritten by the next install, which `--check` shows first.
@@ -137,3 +179,10 @@ own change once the maintainer chooses a push service.
 | `~/.claude/recaps/<session>.*` | recap, current request, entry line, which note a session continues | 7 days |
 | `~/.claude/session-notes/<session>.*` | the automatic note and its metadata | 90 days |
 | `$TMPDIR/claude-statusline/` | beads cache, fetch lock | until the machine clears it |
+
+After merging this change, add this repository’s origin as a line in the tracker
+trust list before relying on its tracker hooks:
+
+```text
+https://github.com/bicycle-brakes/monotrope.git
+```
