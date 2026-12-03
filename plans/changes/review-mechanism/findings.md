@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-01
 created: 2026-12-01
 last_reviewed: 2026-12-01
-updated: 2026-12-02
+updated: 2026-12-03
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2.1
@@ -88,3 +88,19 @@ Spec review commit: 965ac10baaa5643d82e09cf9fa78649f45d4a331
 Stage-2 call, 2026-12-01: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1382 files, 6460 commits, 12 rules.
 
 Stage-2 call, 2026-12-02: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1382 files, 6477 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1382 files, 6513 commits, 12 rules.
+## Phase 2a — Opus 5.5, 2026-12-03
+
+Spec fingerprint: sha256:8aaa753335ac7cbca2447935dbda470af8c8acd757d3de8a849eaf7c74fcbb5d
+
+Spec review commit: 5556ed1579abeb003a72d5600d0f43d98293acb8
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| S-31 | [AMBIGUITY] | SPEC | spec | spec.md, Open decisions; criteria 3, 4, 5, 8 and 9 | Both `[DECISION]` blocks still ask the maintainer to choose, and the spec says the criteria are not final until they are answered. Reading A (option A in both): ambiguity rows need no suffix, non-test and hand repairs skip the count, names are normalized before validation, phase 6 has no retry, and returning mechanisms are printed. Reading B (option B in both): every row and repair must comply, `Repair_Scope.` is refused, phase 6 retries once, and no returning-mechanism notice exists, which contradicts criteria 4 and 8 as written. decisions.md Q-5 already records the maintainer's answer on the ambiguity exemption, yet the spec makes that answer depend on the open decision. | Opus | open | — |
+| S-32 | [AMBIGUITY] | SPEC | spec | spec.md, Open decisions, first [DETAIL]; decisions.md Q-5 | It is unclear whether a finding with Severity `[AMBIGUITY] MAJOR` is exempt from the suffix. Reading A: the Severity cell must equal `AMBIGUITY` or `[AMBIGUITY]`, as the detail says. The row then needs a suffix, and without one the whole phase-6 verdict is rejected. Reading B: the cell only has to begin with the mark, as in the existing detection that Q-5 says it matches (`scripts/stage2.py:4131` uses `startswith`). The row is then exempt and the verdict stands. Recorded spec-review rows use this combined form, for example in `plans/changes/commit-hook-stamp/findings.md`. | Opus | open | — |
+| S-33 | MAJOR | SPEC | spec | spec.md, criteria 3 and 9 | No criterion goes red when the runner accepts a new finding that has no `Mechanism:` suffix. Criterion 3 starts only when a finding contains a name, and its refutation covers only bad names. Criterion 9's refutation covers only the prompt text. The sentence "omission is malformed", with its reminder and rejection behavior, is conditional and has no refuting case. A runner that never enforces the suffix therefore passes every criterion, and returning mechanisms go undetected for those rows. | Opus | open | — |
+| S-34 | [AMBIGUITY] | SPEC | spec | spec.md, criteria 1 and 5 | It is unclear how many places a Where cell such as `scripts/stage2.py:1104-1114, 989-993, 1067-1068` lists. Reading A: three, because it names three ranges in one tracked file, so a repair needs three failing cases. Reading B: one, because the existing Where parser splits at commas and ignores the bare numbers, so one failing case is enough and the multi-place check never starts. Reviewers have used this shorthand repeatedly in archived findings. The spec neither defines how it counts nor requires the prompts to ask for a full path per place. | Opus | open | — |
+| S-35 | [AMBIGUITY] | SPEC | spec | spec.md, criteria 5 and 7; decisions.md Q-1 | It is unclear whether the N-failing-cases rule covers findings that carry no mechanism name, such as rows already taken in open changes when this merges, or exempt ambiguity rows. Reading A: criterion 5 covers every runner-repaired finding with two or more places. An older row citing a code line and the document it contradicts is then refused with one valid red-first test. Reading B: only rows reported as one mechanism are covered, as Q-1 says ("a repair of such a row"), so the older row is accepted with one test. Criterion 7 protects only the reading of historical rows, not their repair. | Opus | open | — |
+| S-36 | MINOR | SPEC | spec | spec.md, criteria 3 and 4 | The spec does not say whether a full stop may follow the trailing reference, as in `Mechanism: stale-lock (criterion 5).`. Criterion 4 strips punctuation from the name, and criterion 3 allows a reference only at the end. The implementer must therefore choose between accepting the row and treating it as malformed, which in phase 6 discards the whole verdict. An archived finding in `plans/changes/archive/2026-11-06-pi-pin/findings.md` ends with a reference and a full stop. | Opus | open | — |
