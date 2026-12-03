@@ -1,0 +1,349 @@
+---
+title: "Decisions — one-model-registry"
+class: architectural
+status: draft
+implementation_status: none
+date: 2026-12-03
+last_reviewed: 2026-12-03
+updated: 2026-12-03
+supersedes: null
+superseded_by: null
+bead: coding-harness-wq1m
+owner: Data Architect
+provenance: ai-drafted-reviewed
+review: {status: pending, approved_by: null, approved_at: null}
+produced_by: {kind: llm-session, name: claude-code, version: "Opus 5.5, 2026-12-03"}
+tags: [decisions, interview]
+---
+
+# one model registry — Decisions
+
+Phase 1a, held with the maintainer in German on 2026-12-03 in three grouped
+questions: the six recommendations, their downsides with hermes-runner (Q-1 to
+Q-7), and eight remaining details (Q-8 to Q-15). Each group was answered as a
+whole. The maintainer saw the plain summaries recorded here, not the 83
+research items one by one; the assignment of items to answers is the agent's.
+
+## Q-1 · One registry file that only the maintainer changes
+
+asked: 2026-12-03
+answer: "Yes: one registry file, reserved as human-decided in provenance.yaml. provenance.yaml stays the path-to-class map. Whether the registry is a file of its own or a section of model-endpoints.yaml is left to the spec. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-2
+  - 15b5502a0248b6dd28b20240d1544e00/H-3
+  - 15b5502a0248b6dd28b20240d1544e00/H-5
+  - 15b5502a0248b6dd28b20240d1544e00/H-12
+  - 15b5502a0248b6dd28b20240d1544e00/H-15
+  - 15b5502a0248b6dd28b20240d1544e00/H-20
+  - 15b5502a0248b6dd28b20240d1544e00/H-25
+  - 15b5502a0248b6dd28b20240d1544e00/H-28
+  - 15b5502a0248b6dd28b20240d1544e00/H-31
+  - 15b5502a0248b6dd28b20240d1544e00/H-32
+  - 15b5502a0248b6dd28b20240d1544e00/H-35
+  - 15b5502a0248b6dd28b20240d1544e00/H-38
+  - 15b5502a0248b6dd28b20240d1544e00/H-43
+  - 15b5502a0248b6dd28b20240d1544e00/H-45
+  - 15b5502a0248b6dd28b20240d1544e00/H-58
+  - 15b5502a0248b6dd28b20240d1544e00/H-63
+  - 15b5502a0248b6dd28b20240d1544e00/H-69
+  - 15b5502a0248b6dd28b20240d1544e00/H-70
+  - 15b5502a0248b6dd28b20240d1544e00/H-72
+  - 15b5502a0248b6dd28b20240d1544e00/H-73
+  - 15b5502a0248b6dd28b20240d1544e00/H-82
+context: |
+  Topic: which file declares the model of each step and who may change it.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: model choices stand in runner code, prompts and model-endpoints.yaml.
+  Repository change: one registry file and its provenance.yaml entry.
+  Architecture change: one human-held declaration.
+
+In the context of model choices spread over code, prompts and configuration, facing a choice between agents changing models and only the maintainer doing so, we decided one registry file that only the maintainer changes, to achieve one place to read and change a model, accepting that every model change waits for the maintainer. — 2026-12-03
+
+## Q-2 · Scope of the registry and of the prompts
+
+asked: 2026-12-03
+answer: "Yes: the registry covers all runner steps and the research swarm; prompts and docs are checked against it, not generated. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-16
+  - 15b5502a0248b6dd28b20240d1544e00/H-17
+  - 15b5502a0248b6dd28b20240d1544e00/H-18
+  - 15b5502a0248b6dd28b20240d1544e00/H-19
+  - 15b5502a0248b6dd28b20240d1544e00/H-23
+  - 15b5502a0248b6dd28b20240d1544e00/H-33
+  - 15b5502a0248b6dd28b20240d1544e00/H-40
+  - 15b5502a0248b6dd28b20240d1544e00/H-60
+  - 15b5502a0248b6dd28b20240d1544e00/H-65
+  - 15b5502a0248b6dd28b20240d1544e00/H-67
+  - 15b5502a0248b6dd28b20240d1544e00/H-77
+  - 15b5502a0248b6dd28b20240d1544e00/H-81
+context: |
+  Topic: which steps the registry covers and how prompts follow it.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: ten prompt files carry model or effort lines of their own.
+  Repository change: registry, runner and the checks over prompts and docs.
+  Architecture change: one source for the model of each step.
+
+In the context of prompts that repeat model names, facing a choice between generating and checking them, we decided checking them against the registry, to achieve prompts that stay readable and cannot drift unnoticed, accepting that a model change also edits the prompts. — 2026-12-03
+
+## Q-3 · One admission check that refuses missing or expired records
+
+asked: 2026-12-03
+answer: "Yes: one shared admission check for every provider; a missing or expired record is refused. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-1
+  - 15b5502a0248b6dd28b20240d1544e00/H-7
+  - 15b5502a0248b6dd28b20240d1544e00/H-9
+  - 15b5502a0248b6dd28b20240d1544e00/H-39
+  - 15b5502a0248b6dd28b20240d1544e00/H-49
+  - 15b5502a0248b6dd28b20240d1544e00/H-53
+  - 15b5502a0248b6dd28b20240d1544e00/H-54
+  - 15b5502a0248b6dd28b20240d1544e00/H-68
+  - 15b5502a0248b6dd28b20240d1544e00/H-78
+context: |
+  Topic: how a provider is admitted.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: admission checks stand in three runner modules.
+  Repository change: one admission function that reads the existing endpoint list.
+  Architecture change: one fail-closed admission point.
+
+In the context of admission rules spread over three modules, facing a choice between refusing and falling back silently, we decided one shared check that refuses, to achieve no call under unread or expired terms, accepting that a step can stand still because of it. — 2026-12-03
+
+## Q-4 · Implement and repair leave Z.ai
+
+asked: 2026-12-03
+answer: "Yes: implement and repair no longer run through Z.ai, but through OpenCode Go, then Codex, then Sonnet. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-50
+  - 15b5502a0248b6dd28b20240d1544e00/H-52
+  - 15b5502a0248b6dd28b20240d1544e00/H-55
+  - 15b5502a0248b6dd28b20240d1544e00/H-66
+context: |
+  Topic: the routes for implement and repair.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: both can still reach Z.ai, whose terms expire on 2026-12-08.
+  Repository change: initial registry values and the endpoint tests.
+  Architecture change: Z.ai leaves these two steps.
+
+In the context of Z.ai terms that expire on 2026-12-08, facing a choice between renewing and leaving, we decided OpenCode Go, then Codex, then Sonnet, to achieve routes that keep working after that date, accepting more load on the OpenCode Go, Codex and Claude quotas. — 2026-12-03
+
+## Q-5 · One new ADR and six amendments
+
+asked: 2026-12-03
+answer: "Yes: class architectural, one new ADR with the next free number at merge, and short amendments to ADRs 0007, 0011, 0016, 0017, 0020 and 0021. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-21
+  - 15b5502a0248b6dd28b20240d1544e00/H-22
+  - 15b5502a0248b6dd28b20240d1544e00/H-27
+  - 15b5502a0248b6dd28b20240d1544e00/H-29
+  - 15b5502a0248b6dd28b20240d1544e00/H-30
+  - 15b5502a0248b6dd28b20240d1544e00/H-36
+  - 15b5502a0248b6dd28b20240d1544e00/H-51
+  - 15b5502a0248b6dd28b20240d1544e00/H-57
+  - 15b5502a0248b6dd28b20240d1544e00/H-80
+context: |
+  Topic: how the decision is recorded.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: six ADRs carry routing rules.
+  Repository change: docs/adr/, one new file and six amendments.
+  Architecture change: the registry becomes an accepted decision.
+
+In the context of routing rules in six ADRs, facing a choice between one new ADR with amendments and a declaration change only, we decided one new ADR and six short amendments, to achieve one decision the old ones point to, accepting a large pull request that takes the maintainer more time. — 2026-12-03
+
+## Q-6 · A test refuses drift between registry and runner
+
+asked: 2026-12-03
+answer: "Yes: a test reports when registry and runner disagree, proven by a planted fault. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-4
+  - 15b5502a0248b6dd28b20240d1544e00/H-59
+  - 15b5502a0248b6dd28b20240d1544e00/H-61
+  - 15b5502a0248b6dd28b20240d1544e00/H-64
+context: |
+  Topic: what notices a disagreement between registry and runner.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: several tests each check a part.
+  Repository change: the existing model tests are extended.
+  Architecture change: one blocking drift check.
+
+In the context of a declaration and a runner that can disagree, facing a choice between a report and a blocking test, we decided a blocking test, to achieve no silent drift, accepting that every disagreement turns CI red. — 2026-12-03
+
+## Q-7 · hermes-runner stays outside
+
+asked: 2026-12-03
+answer: "Yes: the configuration of hermes-runner stays outside the registry. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-41
+  - 15b5502a0248b6dd28b20240d1544e00/H-42
+  - 15b5502a0248b6dd28b20240d1544e00/H-46
+  - 15b5502a0248b6dd28b20240d1544e00/H-47
+  - 15b5502a0248b6dd28b20240d1544e00/H-48
+  - 15b5502a0248b6dd28b20240d1544e00/H-83
+research_neighbours: {keep: [], drop: [plans/changes/hermes-runner/spec.md], add: []}
+context: |
+  Topic: whether the separate agent hermes-runner is governed too.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: it has its own model setting and an unfinished spec.
+  Repository change: none for hermes-runner.
+  Architecture change: none.
+
+In the context of a separate agent with its own model setting, facing a choice between including it and leaving it out, we decided leaving it out, to achieve a smaller change that does not wait for it, accepting that its model is maintained separately. — 2026-12-03
+
+## Q-8 · The review models stay ordered by cost
+
+asked: 2026-12-03
+answer: "Yes: the order of the review models stays derived from their cost. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-13
+  - 15b5502a0248b6dd28b20240d1544e00/H-44
+  - 15b5502a0248b6dd28b20240d1544e00/H-71
+context: |
+  Topic: who orders the review-loop models.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: the runner orders them by the declared cost value.
+  Repository change: none to the order.
+  Architecture change: none.
+
+In the context of a ladder derived from declared cost, facing a choice between that order and a declared list, we decided keeping the derived order, to achieve no second order to maintain, accepting that the order cannot be set freely. — 2026-12-03
+
+## Q-9 · Codex effort stays as in the code
+
+asked: 2026-12-03
+answer: "Yes: draft and review high, repair medium; the values in the code hold, and they move into the registry. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-24
+  - 15b5502a0248b6dd28b20240d1544e00/H-62
+context: |
+  Topic: which effort Codex uses per step.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: the comment and the values in the code disagree.
+  Repository change: the comment is corrected and the values move into the registry.
+  Architecture change: none.
+
+In the context of a comment and values that disagree, facing a choice between the two, we decided the values in the code, to achieve unchanged behavior, accepting that repairs are thought through less thoroughly. — 2026-12-03
+
+## Q-10 · A fixed file, no routing service
+
+asked: 2026-12-03
+answer: "Yes: a fixed, checked-in file instead of automatic model routing. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-6
+  - 15b5502a0248b6dd28b20240d1544e00/H-8
+  - 15b5502a0248b6dd28b20240d1544e00/H-75
+  - 15b5502a0248b6dd28b20240d1544e00/H-76
+context: |
+  Topic: whether models are chosen from a file or at run time.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: the runner reads fixed routes.
+  Repository change: a static registry file.
+  Architecture change: no routing service.
+
+In the context of fixed routes today, facing a choice between a static file and a routing service, we decided a static file, to achieve choices that can be read and reviewed, accepting no spontaneous adaptation beyond the declared fallbacks. — 2026-12-03
+
+## Q-11 · Research judge and spec-review fallback move in
+
+asked: 2026-12-03
+answer: "Yes: the models of the research judge and the spec review move into the registry. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-14
+  - 15b5502a0248b6dd28b20240d1544e00/H-34
+context: |
+  Topic: where the research and spec-review models are declared.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: they stand in blocks of model-endpoints.yaml and in code.
+  Repository change: both move into the registry.
+  Architecture change: the registry becomes their only owner.
+
+In the context of two declarations beside the registry, facing a choice between moving and keeping them, we decided moving them, to achieve one owner for every model choice, accepting a larger rebuild. — 2026-12-03
+
+## Q-12 · Known limits of interactive sessions stay
+
+asked: 2026-12-03
+answer: "Yes: the documented limits of interactive sessions stay accepted. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-74
+context: |
+  Topic: the limits of the interactive session verb.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: a model switched inside a session gets no new leak check.
+  Repository change: none.
+  Architecture change: none.
+
+In the context of documented limits of interactive sessions, facing a choice between accepting them and building a new boundary, we decided accepting them, to achieve a bounded change, accepting that a model switched there gets no new leak check. — 2026-12-03
+
+## Q-13 · Old model names stay as history
+
+asked: 2026-12-03
+answer: "Yes: old model names in ADRs stay as history. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-56
+context: |
+  Topic: what happens to old model names in ADRs.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: ADRs 0016 and 0017 still name an earlier model.
+  Repository change: none to the old names.
+  Architecture change: none.
+
+In the context of ADRs that name earlier models, facing a choice between rewriting and keeping them, we decided keeping them, to achieve an unchanged record of past decisions, accepting that a reader may take them for current. — 2026-12-03
+
+## Q-14 · Two pull requests above 800 lines
+
+asked: 2026-12-03
+answer: "Yes: above 800 lines the change is split into two pull requests. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-26
+  - 15b5502a0248b6dd28b20240d1544e00/H-37
+context: |
+  Topic: how the change is delivered.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: pull requests above 800 lines are hard to review.
+  Repository change: one or two pull requests.
+  Architecture change: none.
+
+In the context of a change that may grow large, facing a choice between one and two pull requests, we decided two above 800 lines, to achieve pull requests that can be reviewed, accepting that the maintainer merges twice. — 2026-12-03
+
+## Q-15 · The failed vulnerability search is no evidence
+
+asked: 2026-12-03
+answer: "Yes: the failed search for vulnerabilities does not count as evidence. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-10
+  - 15b5502a0248b6dd28b20240d1544e00/H-11
+  - 15b5502a0248b6dd28b20240d1544e00/H-79
+context: |
+  Topic: whether the failed vulnerability lookup supports a conclusion.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: the lookup returned empty pages.
+  Repository change: none.
+  Architecture change: none.
+
+In the context of a lookup that returned empty pages, facing a choice between using and discarding it, we decided discarding it as evidence, to achieve no conclusion from an unread source, accepting that known incidents stay unknown. — 2026-12-03
