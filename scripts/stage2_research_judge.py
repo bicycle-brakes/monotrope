@@ -80,6 +80,10 @@ def _inputs(run_id, reports, outcomes):
             raise ResearchJudgeError("duplicate or unplanned report identity")
         if not isinstance(report.get("claims"), list):
             raise ResearchJudgeError("validated report has no claim list")
+        # A substitute's answer keeps its own seat identity and names the logical seat it
+        # answers (criterion 21): an absent link is a plain seat, a present one must be text.
+        if "original_seat" in report and (not isinstance(report["original_seat"], str) or not report["original_seat"]):
+            raise ResearchJudgeError("a substitute report's original_seat link must be a nonempty string")
         accepted[key] = report
         local_ids = set()
         for claim in report["claims"]:

@@ -7,17 +7,29 @@ Stages, in order: receipt consumption (done by the caller) -> lock, frozen input
 finder trio -> Opus map merge -> Opus public sentence -> local history -> topics 1-11 (`33 + 3N`
 required and free slots) -> Opus judge. A topic answer that is process-successful but rejected for
 its format (extraction or validation) gets exactly one correction call from the same frozen seat, in
-a second non-overlapping dispatch batch; with those calls the invocation ceiling is `72 + 6N`
-(ADR 0020, point 9). Every stage is one `dispatch` call: provider queues of four,
-serialised declaration and leak check at dispatch, one terminal outcome per slot, and a durable
-record in the runner-owned state store written as each slot ends (Q-13). A finished valid slot of the
-latest stored run is reused only on an exact match of binding, stage, topic, seat, endpoint, model and
-prompt hash; reused slots are not dispatched. No worker writes `research.md`: audit lines, reports and
-the status are buffered and appended once, by the runner, at the end (or abort) of the run.
+a second non-overlapping dispatch batch; with those calls the invocation ceiling is `108 + 6N`
+(ADR 0020, point 9 as amended for seat substitution, decisions Q-3 and Q-6). Every stage is one
+`dispatch` call: provider queues of four, serialised declaration and leak check at dispatch, one
+terminal outcome per slot, and a durable record in the runner-owned state store written as each slot
+ends (Q-13). A finished valid slot of the latest stored run is reused only on an exact match of
+binding, stage, topic, seat, endpoint, model and prompt hash; reused slots are not dispatched. No
+worker writes `research.md`: audit lines, reports and the status are buffered and appended once, by
+the runner, at the end (or abort) of the run.
+
+A required research seat recovers from one failure through one recorded substitute (bead
+coding-harness-0ysc, decisions Q-1..Q-9): a finder that times out, fails or returns an invalid
+report, and a required topic call that times out, fails, or whose same-model correction also fails,
+swaps that seat to the next eligible probed-reachable pool candidate - at most one substitute per
+seat per run, persisted durably before the first substitute call, applied to all remaining and
+unsuccessful slots of the seat, carried across usable resumes, never given a correction, and never
+for a free online seat. The substitute's allowance is fresh and bounded by the run deadline less the
+judge reserve; its claims are attributed to its own model identity and linked back to the original
+seat.
 
 Seat identities come from the run's frozen selection (`stage2_availability.research_roles`) and the
 declaration, never from a hardcoded tuple. Opus roles run with an empty tool list and see only their
-own packet. The run never probes, refreshes the catalog, retries or swaps a seat.
+own packet. The run never probes, refreshes the catalog or retries a seat; the one substitute swap
+per required seat is the single recorded exception.
 
 The whole-run allowance and the role allowances come from `research-swarm-limits.yaml` at the worktree
 root, read once per invocation by `stage2_research_limits.load`; an unreadable or implausible file
@@ -26,12 +38,15 @@ refuses the invocation before anything starts.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import contextlib
 import dataclasses
 import hashlib
 import json
 import os
 import re
+import secrets
 import subprocess
 import sys
 import tempfile
@@ -68,6 +83,36 @@ from stage2_research_snapshot import (
 from stage2_research_store import SLOT_ID, STOP_REASON, Store, StoreLocked, StoreWriteError, plan_reuse, research_dir
 
 CLOCK = time.monotonic  # injectable; the dispatcher and all deadlines of the run read it
+
+_HEAD = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
+
+
+def origin_record(head: str, research: bytes) -> dict:
+    """The replayable origin baseline a stored run carries (Q-13): its baseline HEAD and research bytes.
+
+    A matching resume may run on a moved HEAD and a research.md that grew by an earlier run's
+    publication and `updated:` restamp. Every other frozen path must match the stored binding, so
+    these two inputs are all a resume needs to rebuild the origin run's map, history and prompts.
+    """
+    return {
+        "head": head,
+        "research": {"base64": base64.b64encode(research).decode("ascii"), "sha256": _sha256(research)},
+    }
+
+
+def stored_origin(binding: object) -> tuple[str, bytes] | None:
+    """The origin baseline a stored binding carries; None when absent or malformed (a pre-fix store)."""
+    record = binding.get("origin") if isinstance(binding, dict) else None
+    if not isinstance(record, dict):
+        return None
+    try:
+        head = record["head"]
+        data = base64.b64decode(record["research"]["base64"], validate=True)
+        if not isinstance(head, str) or not _HEAD.fullmatch(head) or _sha256(data) != record["research"]["sha256"]:
+            return None
+    except (KeyError, TypeError, ValueError, binascii.Error):
+        return None
+    return head, data
 
 
 def free_slot_id(stage: str, topic: int, model: str) -> str:
@@ -217,6 +262,9 @@ def claude_finder_output(stdout: str) -> tuple[str, dict | None, dict | None]:
 
 
 CORRECTION_SUFFIX = "-correction"
+SUBSTITUTE_SUFFIX = "-substitute"
+# The paid trios and the data class each candidate is admitted for (S-23), matching `_Selection.fill`.
+TRIO_SEAT_ROLES = {"repository": "repository", "online": "online"}
 
 
 def topic_report_payload(stdout: str) -> str:
@@ -439,7 +487,12 @@ class Run:
         self.source = None
         self.not_reused: list[tuple[str, str]] = []
         self.map: dict | None = None
-        self.history: dict | None = None
+        self.history: dict | None = None  # the origin baseline's history: prompts, reuse, judge, publication
+        self.live_history: dict | None = None  # this run's own freeze: validation of newly launched seats
+        self.origin_head: str | None = None
+        self.origin_run_id: str | None = None
+        self.origin_research: bytes | None = None
+        self.origin_sources: dict[str, bytes] = {}
         self.sentence: str | None = None
         self.reports: list[dict] = []
         self.outcomes: list[dict] = []
@@ -453,6 +506,18 @@ class Run:
         self.locator_schema: dict | None = None
         self.locator_schema_text: str | None = None
         self.lock = threading.Lock()
+        # One recorded substitute per required seat (decisions Q-1..Q-9): the swap map is keyed by
+        # (trio, seat number) and persisted durably before the first substitute call; failures name
+        # the models excluded from later selection across the usable resume chain (criterion 9).
+        self.swaps: dict[tuple[str, int], dict] = {}
+        self.expired_keys: set[tuple[str, int]] = set()
+        self.failed_models: set[tuple[str, str]] = set()
+        self.failures: list[dict] = []
+        self.swap_refusals: list[dict] = []
+        # original logical slot id -> the substitute slot id that answers it (criterion 11).
+        self.final_of: dict[str, str] = {}
+        # original logical slot id -> the original seat spec, for the link back (criterion 21).
+        self.logical_specs: dict[str, dict] = {}
 
     # -- small helpers ---------------------------------------------------------------------------
 
@@ -550,7 +615,18 @@ class Run:
                 research = BLOCK.sub("", self.research_bytes.decode("utf-8"))
                 corrected = runner.research_publication(research.encode(), producer=SWARM_PUBLISHER, day=BRIEF_DAY)
                 self.brief_research = _without_updated(corrected)
-            self.binding = stored_binding(
+            # A matching resume replays the origin run's baseline (its HEAD and research bytes), carried
+            # forward through every resumed run, so the repository prompts stay byte-identical; a run
+            # without a usable source, or a pre-fix source without the record, is its own origin.
+            origin = stored_origin(previous) if previous is not None else None
+            if origin is None:
+                origin = (self.manifest["head"], self.research_bytes)
+            self.origin_head, self.origin_research = origin
+            if previous is not None:
+                self.origin_run_id = previous.get("origin_run_id") or self.source.run_id
+            self.origin_sources = {**self.sources, self.research_rel: self.origin_research}
+            self.launch_research = dict(previous.get("launch_research", {})) if previous else {}
+            binding = stored_binding(
                 self.manifest,
                 self.research_rel,
                 self.research_bytes,
@@ -558,7 +634,20 @@ class Run:
                 publication_day=self.publication_day,
                 brief=self.brief_research,
             )
-            self.run_id = self.store.start_run(self.change, self.selection.get("report_id"), self.binding)
+            self.run_id = secrets.token_hex(16)
+            if self.origin_run_id is None:
+                self.origin_run_id = self.run_id
+            self.launch_research[self.run_id] = origin_record(self.manifest["head"], self.research_bytes)
+            self.binding = self.with_origin(binding)
+            self.store.start_run(
+                self.change,
+                self.selection.get("report_id"),
+                self.binding,
+                run_id=self.run_id,
+                swaps=self.source.swaps if self.source.usable else None,
+                failures=self.source.failures if self.source.usable else None,
+            )
+            self.load_carried_swaps()
         except StoreWriteError as error:
             raise runner.CallFailed(f"the research state store is unusable ({error})") from error
         # A stored security refusal is named before any model call (F-37, criterion 56): run, slot, reason.
@@ -567,6 +656,22 @@ class Run:
                 print(f"swarm: not reusing the earlier run - {reason}")
         self.brief = self.build_brief()
         self.agents = self.sources.get("AGENTS.md", b"").decode("utf-8", errors="replace")
+
+    def with_origin(self, binding: dict) -> dict:
+        """The stored binding plus the replayable origin baseline; the reuse comparison ignores it."""
+        assert self.origin_head is not None and self.origin_research is not None
+        return {
+            **binding,
+            "origin": origin_record(self.origin_head, self.origin_research),
+            "origin_run_id": getattr(self, "origin_run_id", None),
+            "history_commits": getattr(self, "history_commits", {}),
+            "launch_research": getattr(self, "launch_research", {}),
+        }
+
+    @property
+    def replayed(self) -> bool:
+        """True when the origin baseline differs from this run's own freeze."""
+        return self.origin_head != self.manifest["head"] or self.origin_research != self.research_bytes
 
     def all_seats(self) -> list[dict]:
         return [
@@ -682,6 +787,13 @@ class Run:
 
     def gate(self, slot: Slot) -> GateVerdict:
         entry = self.entries[slot.slot_id]
+        if entry.get("substitutes") is not None:
+            key = self.seat_key(entry)
+            assert key is not None
+            problem = self.substitute_admission_problem(entry["model"], key[0])
+            if problem is not None:
+                self.expired_keys.add(key)
+                return GateVerdict(False, skip_reason=f"substitute admission or terms: {problem}")
         data = stage2_availability.read_declaration(self.root)
         problem = (
             data
@@ -745,6 +857,8 @@ class Run:
         }
         if entry.get("corrects") is not None:
             fields["corrects"] = entry["corrects"]
+        if entry.get("substitutes") is not None:
+            fields["substitutes"] = entry["substitutes"]
         return fields
 
     def on_terminal(self, slot: Slot, result, *, persist: bool = True) -> None:
@@ -1339,7 +1453,7 @@ class Run:
         if final.get("prompt_sha256") != digest(self.correction_prompt(entry, first)):
             return None
         try:
-            self.validate_topic(entry, final)
+            self.validate_topic(entry, final, reused=True)
         except ResearchReportError:
             return None
         return final
@@ -1357,11 +1471,320 @@ class Run:
                 "launched_in": record.get("launched_in") or self.source.run_id,
             }
         self.records[slot_id]["final_attempt"] = final["slot_id"]
-        return self.validate_topic(self.entries[slot_id], final)
+        return self.validate_topic(self.entries[slot_id], final, reused=True)
+
+    # -- one recorded seat substitute (bead coding-harness-0ysc, decisions Q-1..Q-9) --------------
+
+    def seat_key(self, entry: dict) -> tuple[str, int] | None:
+        """The (trio, seat number) of a required paid seat entry; None for free and Opus roles."""
+        if entry.get("role") == "finder":
+            return ("repository", entry["seat"])
+        if entry.get("role") in TRIO_SEAT_ROLES:
+            return (entry["role"], entry["seat"])
+        return None
+
+    def trio_seats(self, trio: str) -> list[dict]:
+        return self.roles["finder_agents"] if trio == "repository" else self.roles["online_agents"]
+
+    def substitute_slot_id(self, slot_id: str) -> str:
+        """Bound substitute keys with the store's rule and avoid other frozen identities."""
+        candidate = slot_id + SUBSTITUTE_SUFFIX
+        if SLOT_ID.fullmatch(candidate) and candidate not in self.entries:
+            return candidate
+        number = 0
+        while True:
+            identity = slot_id if number == 0 else f"{slot_id}:{number}"
+            stage = slot_id.split("-", 1)[0]
+            candidate = f"{stage}-substitute-sha256-" + digest(identity)
+            if candidate not in self.entries:
+                return candidate
+            number += 1
+
+    def load_carried_swaps(self) -> None:
+        """Load the usable source's swap and failure history and copy it into this run's store (Q-8).
+
+        A persisted substitute that has lost its admission or data terms marks the seat expired:
+        the swap stays recorded, its unfinished slots fail, and no second substitute is assigned
+        (criterion 25, Q-7). An unusable source starts this run with a fresh budget (criterion 27).
+        """
+        assert self.store is not None and self.run_id is not None
+        if self.source is not None and self.source.usable:
+            for record in self.source.swaps:
+                self.swaps[(record["trio"], record["seat"])] = record
+            self.failed_models = {(record["endpoint"], record["model"]) for record in self.source.failures}
+            self.failures = [dict(record) for record in self.source.failures]
+        for key in sorted(self.swaps):
+            record = self.swaps[key]
+            problem = self.substitute_admission_problem(record["substitute_model"], record["trio"])
+            if problem:
+                self.expired_keys.add(key)
+                self.line(
+                    f"Persisted substitute expired, {self.runner.today()}: {record['trio']} seat {record['seat']} "
+                    f"· run {self.run_id} · model {record['substitute_model']} · {problem}; its unfinished slots "
+                    "fail without a second swap."
+                )
+
+    def persist_carried_history(self) -> None:
+        assert self.store is not None and self.run_id is not None
+        if self.swaps:
+            self.store.write_swaps(self.run_id, [self.swaps[key] for key in sorted(self.swaps)])
+        if self.failures:
+            self.store.write_failures(self.run_id, list(self.failures))
+
+    def substitute_admission_problem(self, model: str, trio: str) -> str | None:
+        """Why this candidate is not admitted with valid terms for the trio's data class now (S-11, S-23)."""
+        data = stage2_availability.read_declaration(self.root)
+        if isinstance(data, str):
+            return data
+        problem = stage2_swarm.invocation_problem(data, TRIO_SEAT_ROLES[trio], GO, model, selected_free=self.free)
+        if problem is None:
+            problem = stage2_availability.research_terms_problem(self.runner, self.root, GO, model)
+        return problem
+
+    def substitute_candidates(self, trio: str, failed_model: str):
+        """The eligible candidates in pool order after the failed model, wrapping to the head (Q-9, S-20).
+
+        Excluded are the failed model itself, models another seat of the trio holds (its substitute
+        once swapped), models assigned to any swap in the run, models recorded failed in the usable
+        resume chain, and models preparation did not probe reachable (criterion 8, criterion 9, S-3).
+        """
+        pool = [item["model"] for item in (self.selection.get("pool") or [])]
+        models = self.selection.get("models") or {}
+        held = set()
+        for number, seat in enumerate(self.trio_seats(trio), 1):
+            active = self.swaps.get((trio, number))
+            model = (active or seat).get("substitute_model") or seat.get("model")
+            if model is not None:
+                held.add(model)
+        assigned = {record["substitute_model"] for record in self.swaps.values()}
+        start = pool.index(failed_model) + 1 if failed_model in pool else 0
+        for offset in range(len(pool)):
+            model = pool[(start + offset) % len(pool)]
+            if model == failed_model or model in held or model in assigned:
+                continue
+            if (GO, model) in self.failed_models:
+                continue
+            if (models.get(f"{GO}/{model}") or {}).get("state") != "selected":
+                continue  # only what preparation probed reachable is ever selected (S-3)
+            yield {"endpoint": GO, "model": model}
+
+    def assign_swap(self, key: tuple[str, int], reason: str, slot_id: str) -> dict | None:
+        """Assign the seat's one substitute, admission checked before persisting (Q-7, criterion 19).
+
+        Returns the recorded swap, or None when no time remains, no candidate is eligible, or every
+        candidate is refused - the refusal and its reason are recorded, and the seat's swap is not
+        consumed by a refused candidate (criterion 23).
+        """
+        if key in self.swaps:
+            return self.swaps[key]  # at most one substitute per seat across the run and its resumes
+        trio, number = key
+        seats = self.trio_seats(trio)
+        original = seats[number - 1]
+        assert self.store is not None and self.run_id is not None
+        self.record_failure(original["endpoint"], original["model"], reason, slot_id)
+        if CLOCK() >= self.deadline - self.limits.role_seconds("judge"):
+            self.line(
+                f"Substitute withheld, {self.runner.today()}: {trio} seat {number} · run {self.run_id} · "
+                f"model {original['model']} · no permitted call time remains before the judge reserve."
+            )
+            return None
+        for candidate in self.substitute_candidates(trio, original["model"]):
+            model = candidate["model"]
+            problem = self.substitute_admission_problem(model, trio)
+            if problem:
+                self.swap_refusals.append(
+                    {"trio": trio, "seat": number, "model": model, "slot_id": slot_id, "reason": problem}
+                )
+                self.line(
+                    f"Substitute candidate refused, {self.runner.today()}: {trio} seat {number} · run "
+                    f"{self.run_id} · model {model} · {problem}; the next candidate is considered."
+                )
+                continue
+            swap = {
+                "trio": trio,
+                "seat": number,
+                "original_endpoint": original["endpoint"],
+                "original_model": original["model"],
+                "substitute_endpoint": candidate["endpoint"],
+                "substitute_model": model,
+                "reason": reason,
+                "run_id": self.run_id,
+                "assigned_at": utc(),
+            }
+            self.swaps[key] = swap
+            # Durably recorded before the first substitute dispatch (S-22, criterion 19), with the
+            # failed model in the failure history that later selection excludes (criterion 9).
+            self.store.write_swaps(self.run_id, [self.swaps[k] for k in sorted(self.swaps)])
+            self.line(
+                f"Seat swap, {self.runner.today()}: {trio} seat {number} · run {self.run_id} · "
+                f"model {original['model']} -> {model} · reason {reason}."
+            )
+            return swap
+        self.line(
+            f"Substitute withheld, {self.runner.today()}: {trio} seat {number} · run {self.run_id} · "
+            f"model {original['model']} · no eligible probed-reachable candidate remains."
+        )
+        return None
+
+    def record_failure(self, endpoint: str, model: str, reason: str, slot_id: str) -> None:
+        """Record one failed required model in the durable history later selection excludes (criterion 9)."""
+        assert self.store is not None and self.run_id is not None
+        if (endpoint, model) in self.failed_models:
+            return
+        self.failed_models.add((endpoint, model))
+        self.failures.append(
+            {
+                "endpoint": endpoint,
+                "model": model,
+                "reason": reason,
+                "slot_id": slot_id,
+                "run_id": self.run_id,
+                "recorded_at": utc(),
+            }
+        )
+        self.store.write_failures(self.run_id, list(self.failures))
+
+    def check_swap_collisions(self) -> None:
+        """Refuse a persisted swap that would give two seats of one trio the same model (criterion 28)."""
+        for trio in TRIO_SEAT_ROLES:
+            seen: dict[str, int] = {}
+            for number, seat in enumerate(self.trio_seats(trio), 1):
+                active = self.swaps.get((trio, number))
+                expired = (trio, number) in self.expired_keys
+                model = active["substitute_model"] if active is not None and not expired else seat.get("model")
+                if model is None:
+                    continue
+                if model in seen:
+                    raise Stop(
+                        f"resume swap collision in the {trio} trio: seat {seen[model]} and seat {number} "
+                        f"would both run {model}; no call starts.",
+                        1,
+                    )
+                seen[model] = number
+
+    def slot_identity(
+        self, stage: str, topic: int | None, trio: str, number: int, seat: dict, original: dict | None = None
+    ) -> tuple[str, dict]:
+        """The planned identity of one logical paid slot under the seat's active swap (criterion 26).
+
+        A stored ok answer of the original identity keeps that identity; every unfinished or
+        unsuccessful slot of a swapped seat is planned for the substitute, never for the original
+        model again (criterion 11, S-14). An expired persisted substitute plans the original slot
+        and its stage skips the dispatch (criterion 25).
+        """
+        slot_id = stage if topic is None and number is None else f"{stage}-{topic if topic else 0}-{number}"
+        swap = self.swaps.get((trio, number))
+        if swap is None or (original is not None and self.stored_correction_final(original) is not None):
+            return slot_id, seat
+        source_record = self.source.results.get(slot_id) if self.source else None
+        if source_record is not None and original is not None and self.source is not None:
+
+            def valid(record):
+                if stage == "topics":
+                    self.validate_topic(original, record, reused=True)
+                else:
+                    stage2_research_map.filter_locator_report(payload_text(record["stdout"]), self.locator_schema)
+                return True
+
+            if slot_id in plan_reuse(self.source, [original], valid).reused:
+                return slot_id, seat
+        substitute_id = self.substitute_slot_id(slot_id)
+        if (trio, number) in self.expired_keys:
+            stored_sub = self.source.results.get(substitute_id) if self.source else None
+            if stored_sub is None or stored_sub.get("outcome") != "ok":
+                return slot_id, seat
+        self.logical_specs[slot_id] = {"endpoint": swap["original_endpoint"], "model": swap["original_model"]}
+        self.final_of[slot_id] = substitute_id  # the substitute answers the logical slot's outcomes
+        return substitute_id, {
+            "endpoint": swap["substitute_endpoint"],
+            "model": swap["substitute_model"],
+        }
+
+    def substitute_entry(self, original: dict, stage: str, topic: int | None) -> dict:
+        """The substitute's entry beside its logical slot: fresh role, its own identity, no correction."""
+        key = self.seat_key(original)
+        assert key is not None
+        swap = self.swaps[key]
+        spec = {"endpoint": swap["substitute_endpoint"], "model": swap["substitute_model"]}
+        required = original["required"]
+        order = (topic or 0, -1, spec["model"])  # substitutes run ahead of free slots (criterion 14)
+        entry = self.entry(
+            stage,
+            original["role"],
+            original["seat"],
+            spec,
+            original["prompt"],
+            topic=topic,
+            required=required,
+            order=order,
+            tools=original["tools"],
+            system=original.get("system"),
+            slot_id=self.substitute_slot_id(original["slot_id"]),
+        )
+        entry["substitutes"] = original["slot_id"]
+        entry["attempt"] = 2
+        self.final_of[original["slot_id"]] = entry["slot_id"]
+        # A mid-run swap plans no substitute identity, so the logical seat's spec is recorded
+        # only here; a planned substitute already carries it from `slot_identity` (criterion 21).
+        self.logical_specs[original["slot_id"]] = {
+            "endpoint": swap["original_endpoint"],
+            "model": swap["original_model"],
+        }
+        return entry
+
+    def substitute_allowance(self, stage: str):
+        """The fresh role allowance of a substitute (Q-3); the dispatcher caps it at the judge reserve."""
+        return lambda _entry: self.limits.role_seconds(stage)
+
+    def original_seat_of(self, entry: dict) -> str | None:
+        """The logical seat a substitute entry answers, for the link back (criterion 21)."""
+        origin = entry.get("substitutes")
+        if origin is None:
+            return None
+        spec = self.logical_specs.get(origin)
+        if spec is None:
+            return None
+        return research_seat_id(spec["endpoint"], spec["model"])
+
+    def skip_expired(self, entry: dict, valid) -> bool:
+        """Lift an expired persisted substitute's logical slot out of dispatch (criterion 25).
+
+        The slot is synthesized ``cancelled`` before anything launches: no call reaches the
+        inadmissible substitute, none reaches the original model again, and no second swap
+        is assigned - the required slot stays unsuccessful and ends the run incomplete.
+        """
+        key = self.seat_key(entry)
+        if key is None or key not in self.expired_keys:
+            return False
+        if self.source is not None:
+            reuse = plan_reuse(self.source, [entry], lambda record: valid(entry, record))
+            if entry["slot_id"] in reuse.reused:
+                return False
+        self.records[entry["slot_id"]] = {
+            **{k: entry[k] for k in ("slot_id", "stage", "topic", "seat", "endpoint", "model", "required")},
+            "outcome": "cancelled",
+            "started": False,
+            "returncode": None,
+            "error": "the persisted substitute lost its admission or data terms; the slot fails without a second swap",
+        }
+        self.unstored.add(entry["slot_id"])
+        assert self.store is not None and self.run_id is not None
+        self.store.write_result(self.run_id, entry["slot_id"], self.records[entry["slot_id"]])
+        self.unstored.discard(entry["slot_id"])
+        return True
+
+    def topic_followup_allowance(self, entry: dict) -> float:
+        """One follow-up slot's allowance: the seat's remaining original allowance for a correction,
+        a fresh topic role allowance for a substitute (criterion 12)."""
+        if entry.get("corrects") is not None:
+            return self.correction_slot_allowance(entry)
+        return self.limits.role_seconds("topics")
 
     # -- stages ----------------------------------------------------------------------------------
 
     def stages(self) -> None:
+        self.check_swap_collisions()
+        self.persist_carried_history()
         self.stage_finders()
         self.stage_merge()
         self.stage_sentence()
@@ -1396,7 +1819,14 @@ class Run:
         prompt = self.finder_prompt()
         entries = []
         for number, seat in enumerate(self.roles["finder_agents"], 1):
-            entries.append(self.entry("finders", "finder", number, seat, prompt))
+            original = self.entry("finders", "finder", number, seat, prompt)
+            slot_id, spec = self.slot_identity("finders", None, "repository", number, seat, original)
+            logical = f"finders-0-{number}"
+            entry = self.entry("finders", "finder", number, spec, prompt, slot_id=slot_id)
+            if slot_id != logical:
+                entry["substitutes"] = logical
+                entry["attempt"] = 2
+            entries.append(entry)
 
         def valid(_entry, record) -> bool:
             try:
@@ -1405,12 +1835,18 @@ class Run:
                 return False
             return True
 
-        records = self.run_stage("finders", entries, valid, reserve=self.limits.role_seconds("judge"))
+        batch = [entry for entry in entries if not self.skip_expired(entry, valid)]
+        records = self.run_stage("finders", batch, valid, reserve=self.limits.role_seconds("judge"))
         for record in records:
             if record["outcome"] == "ok":
                 self.filter_finder_record(record)
+        records = self.finder_substitutes(entries, valid)
         self.require_ok(records, "a finder")
-        self.finder_reports = {self.seat_id(self.entries[r["slot_id"]]): payload_text(r["stdout"]) for r in records}
+        self.finder_reports = {}
+        for entry, _record in zip(entries, records, strict=True):
+            answer_id = self.final_of.get(entry["slot_id"], entry["slot_id"])
+            answer = self.records[answer_id]
+            self.finder_reports[self.seat_id(self.entries[answer_id])] = payload_text(answer["stdout"])
 
     def filter_finder_record(self, record: dict) -> None:
         """Filter the first process-successful finder answer without any correction call (Q-2, criterion 4).
@@ -1436,10 +1872,65 @@ class Run:
         self.store.write_result(self.run_id, record["slot_id"], record)
         self.unstored.discard(record["slot_id"])
 
+    def finder_substitutes(self, entries: list[dict], valid) -> list[dict]:
+        """One substitute batch for failed required finders, before the finder barrier (criterion 13).
+
+        A required finder seat that timed out, failed or returned an invalid report takes its one
+        substitute if a candidate and permitted time remain (criterion 2); its substitute runs in
+        this batch, ahead of the barrier, with a fresh finder allowance (Q-3). A seat without an
+        eligible candidate stays unsuccessful with its recorded reason (criterion 17), and the
+        barrier then ends the run (criterion 18). A substitute answer gets no correction (S-17).
+        """
+        subs = []
+        for entry, record in zip(entries, [self.records[e["slot_id"]] for e in entries], strict=True):
+            if record["outcome"] == "ok":
+                continue
+            if entry.get("substitutes") is not None:
+                # A planned substitute attempt is the seat's one call on that slot; its failed
+                # model is named in the history later selection excludes (criterion 9).
+                self.record_failure(
+                    entry["endpoint"],
+                    entry["model"],
+                    f"the substitute call ended {record['outcome']}",
+                    entry["slot_id"],
+                )
+                continue
+            key = self.seat_key(entry)
+            if key is None:
+                continue
+            if key in self.expired_keys:
+                continue  # an expired persisted substitute fails without a second swap (criterion 25)
+            swap = self.assign_swap(key, f"the finder call ended {record['outcome']}", entry["slot_id"])
+            if swap is not None:
+                subs.append(self.substitute_entry(entry, "finders", None))
+        if not subs:
+            return [self.records[e["slot_id"]] for e in entries]
+        substitute_records = self.run_stage(
+            "finders",
+            subs,
+            valid,
+            reserve=self.limits.role_seconds("judge"),
+            allowance=self.substitute_allowance("finders"),
+        )
+        for entry, record in zip(subs, substitute_records, strict=True):
+            origin = entry["substitutes"]
+            self.records[origin]["final_attempt"] = entry["slot_id"]
+            if record["outcome"] == "ok":
+                self.filter_finder_record(record)
+            else:
+                # The substitute's own failed model joins the history later selection excludes (criterion 9).
+                self.record_failure(
+                    entry["endpoint"],
+                    entry["model"],
+                    f"the substitute call ended {record['outcome']}",
+                    entry["slot_id"],
+                )
+        return [self.records[self.final_of.get(e["slot_id"], e["slot_id"])] for e in entries]
+
     def map_merge(self, record: dict) -> dict:
         try:
             return stage2_research_map.merge_research_map(
-                self.finder_reports, payload_text(record["stdout"]), self.sources, self.given, self.own_spec
+                self.finder_reports, payload_text(record["stdout"]), self.origin_sources, self.given, self.own_spec
             )
         except stage2_research_map.ResearchMapError as error:
             if error.exit_code == 2:
@@ -1502,69 +1993,130 @@ class Run:
 
     def stage_history(self) -> None:
         assert self.map is not None
+        assert self.origin_head is not None
         paths = sorted({entry["path"] for entry in self.map["entries"] if entry["status"] == "resolved"})
         try:
+            # The prompts carry the origin baseline's history; seats launched by this run are also
+            # validated against the history at this run's own frozen HEAD.
             self.history = build_research_history(
-                self.root, self.manifest["head"], paths, deadline=time.monotonic() + PREPARATION_SECONDS
+                self.root, self.origin_head, paths, deadline=time.monotonic() + PREPARATION_SECONDS
             )
+            self.live_history = self.history
+            if self.origin_head != self.manifest["head"]:
+                self.live_history = build_research_history(
+                    self.root, self.manifest["head"], paths, deadline=time.monotonic() + PREPARATION_SECONDS
+                )
         except ResearchHistoryError as error:
             raise Stop(f"the local history could not be collected ({error}); no topic starts.", 1) from error
+        previous = self.source.run["binding"].get("history_commits", {}) if self.source and self.source.usable else {}
+        if not isinstance(previous, dict):
+            previous = {}
+        self.history_commits = {
+            **{
+                key: value
+                for key, value in previous.items()
+                if isinstance(key, str)
+                and _HEAD.fullmatch(key)
+                and isinstance(value, dict)
+                and value.get("hash") == key
+            },
+            **self.history["commits"],
+            **self.live_history["commits"],
+        }
+        self.binding = self.with_origin(self.binding)
+        self.store.set_append(self.run_id, self.binding)
 
     def topic_entries(self) -> list[dict]:
         entries = []
+        self.logical_topics = []
         for topic in range(1, 12):
             if topic <= 8:
                 prompt = self.repository_prompt(topic)
-                for number, seat in enumerate(self.roles["repository_agents"], 1):
-                    entries.append(
-                        self.entry(
-                            "topics",
-                            "repository",
-                            number,
-                            seat,
-                            prompt,
-                            topic=topic,
-                            system="\n\n".join(
-                                [self.topic_head(topic, "repository.md"), self.prompt_file("report.md")]
-                            ),
-                        )
-                    )
+                system = "\n\n".join([self.topic_head(topic, "repository.md"), self.prompt_file("report.md")])
+                trio, role = "repository", "repository"
+                agents = self.roles["repository_agents"]
+                tools = "repository"
             else:
                 prompt = self.online_prompt(topic)
-                for number, seat in enumerate(self.roles["online_agents"], 1):
-                    entries.append(
-                        self.entry("topics", "online", number, seat, prompt, topic=topic, tools="public", system=prompt)
-                    )
+                system = prompt
+                trio, role = "online", "online"
+                agents = self.roles["online_agents"]
+                tools = "public"
+            for number, seat in enumerate(agents, 1):
+                original = self.entry("topics", role, number, seat, prompt, topic=topic, tools=tools, system=system)
+                slot_id, spec = self.slot_identity("topics", topic, trio, number, seat, original)
+                entry = self.entry(
+                    "topics",
+                    role,
+                    number,
+                    spec,
+                    prompt,
+                    topic=topic,
+                    tools=tools,
+                    system=system,
+                    slot_id=slot_id,
+                    order=(topic, -1, spec["model"]) if slot_id != original["slot_id"] else None,
+                )
+                if slot_id != f"topics-{topic}-{number}":
+                    entry["substitutes"] = f"topics-{topic}-{number}"
+                    entry["attempt"] = 2
+                entries.append(entry)
+                self.logical_topics.append(
+                    {"slot_id": f"topics-{topic}-{number}", "topic": topic, "required": True, "entry": entry}
+                )
         for topic in range(9, 12):
             prompt = self.online_prompt(topic)
             for ident in sorted(self.free):
                 spec = {"endpoint": GO, "model": ident}
-                entries.append(
-                    self.entry(
-                        "topics",
-                        "online_free",
-                        "free",
-                        spec,
-                        prompt,
-                        topic=topic,
-                        required=False,
-                        tools="public",
-                        system=prompt,
-                        order=(topic, 0, ident),
-                    )
+                entry = self.entry(
+                    "topics",
+                    "online_free",
+                    "free",
+                    spec,
+                    prompt,
+                    topic=topic,
+                    required=False,
+                    tools="public",
+                    system=prompt,
+                    order=(topic, 0, ident),
+                )
+                entries.append(entry)
+                self.logical_topics.append(
+                    {"slot_id": entry["slot_id"], "topic": topic, "required": False, "entry": entry}
                 )
         return entries
 
-    def validate_topic(self, entry: dict, record: dict) -> dict:
+    def validate_topic(self, entry: dict, record: dict, *, reused: bool | None = None) -> dict:
+        """Validate citations against both frozen views, preferring the appropriate baseline."""
         assert self.map is not None
         topic = entry["topic"]
+        if reused is None:
+            reused = bool(record.get("reused_from"))
+        origin = (self.origin_sources, self.history if topic == 6 else None)
+        live = (self.sources, self.live_history if topic == 6 else None)
+        if reused and topic == 6:
+            live = (live[0], {**self.live_history, "commits": self.history_commits})
+        launched_in = record.get("launched_in") or getattr(getattr(self, "source", None), "run_id", None)
+        origin_run_id = getattr(self, "origin_run_id", None)
+        primary, alternate = (
+            (origin, None) if reused and origin_run_id and launched_in == origin_run_id else (live, origin)
+        )
+        if reused and topic <= 8 and launched_in and launched_in != origin_run_id:
+            snapshots = getattr(self, "launch_research", None)
+            if snapshots is not None:
+                launch = stored_origin({"origin": snapshots.get(launched_in)})
+                if launch is not None:
+                    primary = ({**self.sources, self.research_rel: launch[1]}, live[1])
+                    alternate = origin
         return validate_research_report(
             topic_report_payload(record["stdout"]),
             run_id=self.run_id,
             topic=topic,
             seat=self.seat_id(entry),
-            sources=self.sources,
-            history=self.history if topic == 6 else None,
+            original_seat=self.original_seat_of(entry),
+            sources=primary[0],
+            history=primary[1],
+            alternate=alternate if topic <= 8 else None,
             receipts=stage2_swarm.parse_receipts(record.get("receipts", "")) if topic >= 9 else (),
             neighbours=[item["path"] for item in self.map["neighbours"]] if topic == 5 else (),
         )
@@ -1605,7 +2157,7 @@ class Run:
 
         def valid(entry, record) -> bool:
             try:
-                self.validate_topic(entry, record)
+                self.validate_topic(entry, record, reused=True)  # only stored results reach the reuse check
             except ResearchReportError:
                 return False
             return True
@@ -1614,6 +2166,8 @@ class Run:
         # launches: reuse starts no call, and the seat keeps its validated result (criterion 7).
         adopted: dict[str, dict] = {}
         for entry in planned:
+            if entry.get("substitutes") is not None:
+                continue  # a substitute receives no correction, so none is adopted (criterion 5)
             final = self.stored_correction_final(entry)
             if final is not None:
                 adopted[entry["slot_id"]] = final
@@ -1621,9 +2175,11 @@ class Run:
         reports: dict[str, dict] = {}
         for slot_id, final in adopted.items():
             reports[slot_id] = self.adopt_corrected_final(slot_id, final)
-        records = self.run_stage("topics", entries, valid, reserve=self.limits.role_seconds("judge"))
+        batch = [entry for entry in entries if not self.skip_expired(entry, valid)]
+        records = self.run_stage("topics", batch, valid, reserve=self.limits.role_seconds("judge"))
         rejected: list[tuple[dict, dict]] = []
-        for entry, record in zip(entries, records, strict=True):
+        subs: list[dict] = []
+        for entry, record in zip(batch, records, strict=True):
             if record["outcome"] == "ok":
                 try:
                     reports[entry["slot_id"]] = self.validate_topic(entry, record)
@@ -1632,45 +2188,150 @@ class Run:
                     # (criterion 7) and retained in later writes.
                     self.invalidate(record, str(error), getattr(error, "citation_failures", None))
                     rejected.append((entry, record))
+                continue
+            if entry.get("substitutes") is not None:
+                # A resumed substitute's one attempt has ended: its own model joins the failure
+                # history (criterion 9), the logical slot stays unsuccessful, and no second
+                # substitute is assigned (criterion 1, criterion 25).
+                self.record_failure(
+                    entry["endpoint"], entry["model"], f"the call ended {record['outcome']}", entry["slot_id"]
+                )
+                continue
+            key = self.seat_key(entry)
+            if key is None:
+                continue  # a free seat stays best-effort and receives no substitute (criterion 6)
+            if key in self.expired_keys:
+                continue  # lifted slots never dispatch and never re-swap (criterion 25)
+            swap = self.assign_swap(key, f"the call ended {record['outcome']}", entry["slot_id"])
+            if swap is not None:
+                subs.append(self.substitute_entry(entry, "topics", entry["topic"]))
         corrections = []
         for entry, record in rejected:
+            if entry.get("substitutes") is not None:
+                continue  # a substitute's invalid report receives no correction call (criterion 5)
+            key = self.seat_key(entry)
+            if key is not None and key in self.swaps and key not in self.expired_keys:
+                subs.append(self.substitute_entry(entry, "topics", entry["topic"]))
+                continue
+            if key is not None and key in self.expired_keys:
+                # The seat already carries its one substitute, or it expired: the invalid answer
+                # stands and no same-model correction delays the substitute pass (criterion 25).
+                continue
             correction = self.correction_entry(entry, record)
             if correction is not None:
                 record["final_attempt"] = correction["slot_id"]
                 assert self.store is not None and self.run_id is not None
                 self.store.write_result(self.run_id, entry["slot_id"], record)
                 corrections.append(correction)
-        if corrections:
-            # One non-overlapping batch: every initial call has ended, required seats first, each
-            # provider queue at four (criterion 6).
-            correction_records = self.run_stage(
+            elif key is not None:
+                # The correction is withheld (the seat's topic allowance is spent): the invalid
+                # report stands and the seat's one substitute still follows (criterion 4, S-16).
+                swap = self.assign_swap(
+                    key, "the same-model correction was withheld; the report stayed invalid", entry["slot_id"]
+                )
+                if swap is not None:
+                    subs.append(self.substitute_entry(entry, "topics", entry["topic"]))
+        if subs or corrections:
+            # Follow-up pass 1 (S-16): one non-overlapping batch that combines the same-model
+            # corrections of unswapped seats with the substitutes of already swapped seats; the
+            # dispatcher orders required slots ahead of free slots inside each provider queue of
+            # four (criterion 14).
+            followups = subs + corrections
+            followup_records = self.run_stage(
                 "topics",
-                corrections,
+                followups,
                 valid,
                 reserve=self.limits.role_seconds("judge"),
-                allowance=self.correction_slot_allowance,
+                allowance=self.topic_followup_allowance,
             )
-            for entry, record in zip(corrections, correction_records, strict=True):
+            pass2: list[dict] = []
+            for entry, record in zip(followups, followup_records, strict=True):
+                if entry.get("corrects") is None:
+                    origin = entry["substitutes"]
+                    self.records[origin]["final_attempt"] = entry["slot_id"]
+                    if record["outcome"] == "ok":
+                        try:
+                            reports[entry["slot_id"]] = self.validate_topic(entry, record)
+                        except ResearchReportError as error:
+                            # A substitute's invalid answer stands; no correction follows it (criterion 5).
+                            self.invalidate(record, str(error), getattr(error, "citation_failures", None))
+                            reports.pop(entry["slot_id"], None)
+                    else:
+                        self.record_failure(
+                            entry["endpoint"],
+                            entry["model"],
+                            f"the substitute call ended {record['outcome']}",
+                            entry["slot_id"],
+                        )
+                    continue
                 origin = entry["corrects"]
                 self.records[origin]["final_attempt"] = entry["slot_id"]
+                failed = record["outcome"] != "ok"
                 if record["outcome"] == "ok":
                     try:
                         reports[origin] = self.validate_topic(self.entries[origin], record)
                     except ResearchReportError as error:
-                        # A second invalid answer ends the seat (criterion 5).
                         self.invalidate(record, str(error), getattr(error, "citation_failures", None))
                         reports.pop(origin, None)
-        for entry in planned:
-            slot_id = entry["slot_id"]
-            record = self.records[slot_id]
-            report = reports.get(slot_id)
+                        failed = True
+                if not failed:
+                    continue
+                # The correction failed or stayed invalid: the seat's one substitute follows in
+                # the second pass (criterion 4, S-16). Free seats take no substitute (criterion 6).
+                reports.pop(origin, None)
+                key = self.seat_key(self.entries[origin])
+                if key is None or key in self.expired_keys:
+                    continue
+                swap = self.assign_swap(
+                    key,
+                    f"the same-model correction ended {record['outcome']}"
+                    if record["outcome"] != "ok"
+                    else "the same-model correction stayed invalid",
+                    origin,
+                )
+                if swap is not None:
+                    original = self.entries[origin]
+                    pass2.append(self.substitute_entry(original, "topics", original["topic"]))
+            if pass2:
+                # Follow-up pass 2 (S-16): only the substitutes whose seats' swaps were triggered
+                # by failed corrections of pass 1; it starts after pass 1 has fully ended.
+                pass2_records = self.run_stage(
+                    "topics",
+                    pass2,
+                    valid,
+                    reserve=self.limits.role_seconds("judge"),
+                    allowance=self.substitute_allowance("topics"),
+                )
+                for entry, record in zip(pass2, pass2_records, strict=True):
+                    origin = entry["substitutes"]
+                    self.records[origin]["final_attempt"] = entry["slot_id"]
+                    if record["outcome"] == "ok":
+                        try:
+                            reports[entry["slot_id"]] = self.validate_topic(entry, record)
+                        except ResearchReportError as error:
+                            # A substitute's invalid answer stands; no correction follows it (criterion 5).
+                            self.invalidate(record, str(error), getattr(error, "citation_failures", None))
+                            reports.pop(entry["slot_id"], None)
+                    else:
+                        self.record_failure(
+                            entry["endpoint"],
+                            entry["model"],
+                            f"the substitute call ended {record['outcome']}",
+                            entry["slot_id"],
+                        )
+        for logical in self.logical_topics:
+            answer_id = self.final_of.get(logical["slot_id"], logical["slot_id"])
+            record = self.records.get(answer_id)
+            if record is None:  # defensive: an aborted stage never reaches the judge
+                continue
+            report = reports.get(answer_id)
             if report is not None:
                 self.reports.append(report)
             self.outcomes.append(
                 {
-                    "topic": entry["topic"],
-                    "seat": self.seat_id(entry),
-                    "required": entry["required"],
+                    "topic": logical["topic"],
+                    "seat": self.seat_id(self.entries[answer_id]),
+                    "required": logical["required"],
                     "outcome": "ok" if report is not None else record["outcome"],
                 }
             )
@@ -1806,6 +2467,7 @@ class Run:
                     "outcome": record["outcome"],
                     "attempt": record.get("attempt"),
                     "corrects": record.get("corrects"),
+                    "substitutes": record.get("substitutes"),
                     "final_attempt": record.get("final_attempt"),
                     "launched": bool(record.get("started")) and "reused_from" not in record,
                     "reused_from": record.get("reused_from"),
@@ -1817,7 +2479,9 @@ class Run:
                 }
             )
         for planned in self.expected_slots():  # an aborted run still names every slot it never started
-            if planned["slot_id"] not in self.records:
+            if planned["slot_id"] not in self.records and self.final_of.get(planned["slot_id"]) not in self.records:
+                # A substituted logical slot is answered on its substitute's row (its `substitutes`
+                # link names the logical id), so it needs no not-started filler.
                 slots.append(
                     {
                         **planned,
@@ -1825,6 +2489,7 @@ class Run:
                         "outcome": "not-started",
                         "attempt": None,
                         "corrects": None,
+                        "substitutes": None,
                         "final_attempt": None,
                         "launched": False,
                         "reused_from": None,
@@ -1845,14 +2510,17 @@ class Run:
             "receipt_id": self.selection.get("report_id"),
             "head": self.manifest["head"],
             "digest": self.manifest["digest"],
+            # The baseline HEAD whose map and history this run replays (its own on a first run).
+            "origin_head": self.origin_head,
             "untracked": self.manifest["untracked"],
             "free_selected": self.free,
             "free_count": len(self.free),
             "budget": 39 + 3 * len(self.free),
-            # One correction per topic slot raises the invocation ceiling above
-            # the logical-slot budget (ADR 0020, point 9); actual calls stay
-            # visible in the slots and their launched flags.
-            "invocation_ceiling": 72 + 6 * len(self.free),
+            # One correction and one substitute per required slot raise the invocation ceiling above
+            # the logical-slot budget (ADR 0020, point 9 as amended, decision Q-6 superseding Q-3's
+            # ceiling clause: 72 + 6N + 36 = 108 + 6N);
+            # actual calls stay visible in the slots and their launched flags.
+            "invocation_ceiling": 108 + 6 * len(self.free),
             "correction_calls": len(
                 [
                     record
@@ -1860,6 +2528,18 @@ class Run:
                     if record.get("corrects") and record.get("started") and "reused_from" not in record
                 ]
             ),
+            "substitute_calls": len(
+                [
+                    record
+                    for record in self.records.values()
+                    if record.get("substitutes") and record.get("started") and "reused_from" not in record
+                ]
+            ),
+            "swaps": [self.swaps[key] for key in sorted(self.swaps)],
+            "swap_refusals": list(self.swap_refusals),
+            # The failed required models with their reasons (criterion 17): the substitute's own
+            # failure is recorded beside the swap it belongs to, not only in the state store.
+            "failures": list(self.failures),
             "judge_packet": self.judge_packet,
             "selection": self.selection.get("seats"),
             "catalog": {k: v for k, v in (self.selection.get("catalog") or {}).items() if k != "models_store"},
@@ -1909,18 +2589,16 @@ class Run:
         def bind(text: str) -> None:
             addition = text.rstrip().encode() + b"\n"
             separator = (b"" if prepared.endswith(b"\n") else b"\n") + b"\n"
-            self.store.set_append(
-                self.run_id,
-                stored_binding(
-                    self.manifest,
-                    self.research_rel,
-                    self.research_bytes,
-                    append=separator + addition,
-                    publication=prepared,
-                    publication_day=self.publication_day,
-                    brief=self.brief_research,
-                ),
+            binding = stored_binding(
+                self.manifest,
+                self.research_rel,
+                self.research_bytes,
+                append=separator + addition,
+                publication=prepared,
+                publication_day=self.publication_day,
+                brief=self.brief_research,
             )
+            self.store.set_append(self.run_id, self.with_origin(binding))
 
         text = self.compose(status)
         staging = None
