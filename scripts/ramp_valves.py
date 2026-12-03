@@ -18,7 +18,7 @@ This file is the answer. Every valve names
   * **how it is measured** — as a predicate a test runs,
   * **what happens once it holds** — the target state.
 
-`tests/test_gate_machinery.py::test_the_ramp_valve_gate_goes_red_when_a_valve_is_due`
+`tests/test_gate_machinery.py::test_the_ramp_valve_check_runs_green_here`
 fails as soon as a valve is due and still open. So the switch-up hangs on a
 test, not on memory.
 
@@ -170,7 +170,7 @@ def provenance_review_valve() -> Ramp:
 # So every such rule carries a valve, and the valve measures **not** the
 # existing stock but the work on it: its predicate is "the enforcer exists".
 # Once someone writes the named test, the valve becomes due, and
-# `tests/test_gate_machinery.py::test_the_ramp_valve_gate_goes_red_when_a_valve_is_due`
+# `tests/test_gate_machinery.py::test_the_ramp_valve_check_runs_green_here`
 # demands that the rule be raised in the rule set. The date beside it is the
 # second half: a rule nobody works on becomes due anyway.
 

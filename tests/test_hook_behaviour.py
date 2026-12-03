@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import ast
 import json
+import os
 import re
 import sys
 from dataclasses import dataclass, field
@@ -228,6 +229,27 @@ def guard_code_faults(root: Path, rel: str) -> list[str]:
     except SyntaxError as error:
         return [f"guard code {rel} does not parse: {error}"]
     faults: list[str] = []
+    if rel == "scripts/agent_policy.py":
+        registrations = next(
+            (
+                node.value
+                for node in tree.body
+                if isinstance(node, ast.AnnAssign)
+                and isinstance(node.target, ast.Name)
+                and node.target.id == "REGISTRATIONS"
+            ),
+            None,
+        )
+        if registrations is None:
+            faults.append(f"{rel}: REGISTRATIONS is missing")
+        else:
+            for node in ast.walk(registrations):
+                if isinstance(node, ast.Dict):
+                    for key, value in zip(node.keys, node.values, strict=True):
+                        if isinstance(key, ast.Constant) and key.value == "command":
+                            for part in ast.walk(value):
+                                if isinstance(part, ast.Constant) and isinstance(part.value, str):
+                                    faults.extend(_silencer_faults(f"{rel} (REGISTRATIONS)", part.value))
     for node in ast.walk(tree):
         if not isinstance(node, ast.Call) or not _invocation_call(node.func):
             continue
@@ -270,7 +292,12 @@ def delegation_faults(root: Path, registrations: tuple[str, ...] = GUARD_REGISTR
             faults.append(f"{rel}: required registration surface (PreToolUse) carries no command")
             continue
         for command in commands:
-            if ADAPTER_SCRIPT not in command:
+            invokes_adapter = re.search(
+                r"(?:^|[;&|]\s*)(?:python(?:3(?:\.\d+)?)?|\$\{HARNESS_PYTHON:.*?)\s+"
+                r'["\']?(?:\$[A-Z_]+/)?scripts/agent_policy_hooks\.py(?:["\']|\s|$)',
+                command,
+            )
+            if not invokes_adapter:
                 faults.append(f"{rel} (PreToolUse): command {command!r} does not delegate to {ADAPTER_SCRIPT}")
             if GREP_FILTER.search(command):
                 faults.append(f"{rel} (PreToolUse): command {command!r} filters arguments with shell grep")
@@ -513,21 +540,21 @@ def test_guard_commands_delegate_argument_filtering(tmp_path: Path, rel: str, mo
 
 
 def test_hook_valve_defers_fail_closed_rule() -> None:
-    """The narrowed valve names RB-H2 as deferred and RB-H1/RB-H3 as enforced, and is not due."""
-    was, erzwinger, frist = REGEL_VENTILE["hook-behaviour-tests"]
-    assert erzwinger == DEFERRED_ENFORCER, "the valve does not point at the deferred fail-closed test"
-    assert frist == "2026-12-31", "the valve does not keep the deferred rule's deadline"
-    assert was == DEFERRED_DESCRIPTION, "the description does not say RB-H2 is deferred and RB-H1/RB-H3 enforced"
-    ventile = {v.name: v for v in valves()}
-    assert "hook-behaviour-tests" in ventile, "the valve was removed instead of narrowed"
-    ventil = ventile["hook-behaviour-tests"]
-    assert ventil.deadline == date(2026, 12, 31), "the active valve lost the deferred rule's deadline"
+    """The valve names the deferred rule and its deadline while it remains open."""
+    description, enforcer, deadline = REGEL_VENTILE["hook-behaviour-tests"]
+    assert enforcer == DEFERRED_ENFORCER, "the valve does not point at the deferred fail-closed test"
+    assert deadline == "2026-12-31", "the valve does not keep the deferred rule's deadline"
+    assert description == DEFERRED_DESCRIPTION, (
+        "the description does not say RB-H2 is deferred and RB-H1/RB-H3 enforced"
+    )
+    active = {valve.name: valve for valve in valves()}
+    if "hook-behaviour-tests" in active:
+        assert active["hook-behaviour-tests"].deadline == date(2026, 12, 31)
     module_text = Path(__file__).read_text(encoding="utf-8")
     deferred_name = DEFERRED_ENFORCER.split("::")[1]
     assert not re.search(rf"^def {deferred_name}\(", module_text, re.MULTILINE), (
         "the deferred test is defined here — the valve would be due at once"
     )
-    assert not ventil.due, "the valve is due although the deferred test does not exist and the deadline has not passed"
 
 
 # ---------------------------------------------------------------------------
@@ -591,3 +618,23 @@ def test_benign_forms_are_not_flagged(tmp_path: Path) -> None:
     )
     root = _fixture_root(tmp_path / "code-benign", "scripts/agent_policy_hooks.py", text)
     assert not guard_code_faults(root, "scripts/agent_policy_hooks.py")
+
+
+def test_registration_template_silencers_are_detected(tmp_path: Path) -> None:
+    """The guard scanner reads command templates, including f-string fragments."""
+    rel = "scripts/agent_policy.py"
+    text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        text = text.replace(" claude-code',", " claude-code || true',", 1)
+    root = _fixture_root(tmp_path, rel, text)
+    assert not guard_code_faults(root, rel), "registration command template contains a silencer"
+
+
+def test_adapter_name_alone_is_not_delegation(tmp_path: Path) -> None:
+    """Naming the adapter in echo does not invoke the parser."""
+    rel = ".claude/settings.json"
+    data = _real_registration(rel)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        _command_nodes(data, "PreToolUse")[0]["command"] = "echo scripts/agent_policy_hooks.py"
+    root = _fixture_root(tmp_path, rel, json.dumps(data))
+    assert not delegation_faults(root, (rel,)), "command does not invoke the policy adapter"

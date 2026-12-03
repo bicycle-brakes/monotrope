@@ -74,3 +74,53 @@ Spec review commit: ab932682b659f328b9af4f4e10751fb2e6d8f3ad
 | S-18 | MINOR | SPEC | base | spec.md, Definition of Done, last item, against Protected areas | The last commit must carry `Closes-Bead: coding-harness-5ane.23`, but the maintainer applies the rule-set edit on the same pull request after the automated commits, so the maintainer's commit becomes the last one. The spec does not say whether that commit must carry the trailer or whether the last automated commit is meant. If only the automated commit carries it, the item fails as written, although the bead still closes on merge. | Opus | open | — |
 
 Stage-2 call, 2026-12-03: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1400 files, 6527 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model hy4-flash-free · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model hy3 · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model hy4-preview · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model kimi-k2.7-code · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model deepseek-v4-pro · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model glm-5.3 · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model grok-4.7 · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model qwen3.8-max · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: prepare-loop · endpoint opencode-go · model kimi-k3 · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1401 files, 6530 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1401 files, 6531 commits, 12 rules.
+
+Runner restoration, 2026-12-03: repair · attempt 1 · route codex — lifecycle fields: plans/changes/guard-no-silencer/plan.md, plans/changes/guard-no-silencer/spec.md — unchanged
