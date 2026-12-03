@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-28
 last_reviewed: 2026-11-28
-updated: 2026-11-28
+updated: 2026-12-03
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.22
@@ -33,51 +33,43 @@ The five currently identified read-only agents retain an explicit tool list with
 
 ## Acceptance criteria
 
-1. When the enforcer checks each identified read-only agent, its declared tool list excludes Bash, Write and Edit.
-   *Refuted by:* One identified agent has one of those tools and the enforcer passes.
-2. If an identified read-only agent has no explicit or valid tool list, the enforcer fails.
-   *Refuted by:* A missing or malformed list passes and may inherit tools.
-3. When a valid read-only definition is checked, the enforcer accepts it.
-   *Refuted by:* A valid fixture using Read, Grep and Glob fails.
-4. When a shell is planted in an identified read-only agent's tool list, the same enforcer fails.
-   *Refuted by:* The planted Bash mutation passes.
-5. When the named enforcer is present, the agent tool-scope ramp valve becomes due.
-   *Refuted by:* The valve predicate remains false with the named top-level test present.
+1. When the enforcer checks an identified read-only agent, its explicit nonempty tool list contains only `Read`, `Grep`, `Glob`, `WebFetch` or `WebSearch`.
+   *Refuted by:* An identified agent with `Bash`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Task`, an `mcp__*` tool, scoped `Bash(...)`, lowercase names or any other unlisted tool passes.
+2. If an identified agent's `tools` field is missing, null, empty, malformed or contains a non-string element, the enforcer fails.
+   *Refuted by:* Any such definition passes, including an empty YAML list.
+3. When a valid nonempty allowlisted tool list is expressed as a YAML list or comma-separated string, the enforcer accepts it.
+   *Refuted by:* A valid fixture in either form fails.
+4. When `Bash` is planted in a temporary copy of a baseline definition, the same checker used for the real definitions rejects it.
+   *Refuted by:* The planted shell passes that checker or the demonstration changes an agent definition in the repository.
+5. When the no-shell test exists, the valve's existence predicate recognizes it as present in a synthetic reference.
+   *Refuted by:* The predicate returns false for the existing named test.
+6. While the remaining obligations are deferred, the live `agents-tool-scopes` valve points to `tests/test_agents.py::test_read_only_agents_scope_and_deny_clauses` with deadline `2026-12-31`.
+   *Refuted by:* The live entry names another test or deadline.
+7. If any of the five identified agent definition files is missing or renamed, the enforcer fails.
+   *Refuted by:* The enforcer passes after one baseline file is removed.
+8. When the rule set records this change, it identifies the no-shell and no-write check as partial enforcement and retains the dated valve for the remaining obligations.
+   *Refuted by:* The rule claims complete enforcement, omits the test, or omits the remaining valve.
 
 ## Non-goals
 
-Changing executor tool scopes or permissions, enforcing shell-scope declarations or the four deny categories, and automatically classifying future agent roles are outside this bounded change. Their inclusion depends on the decision below or a separate change. A bounded change has no design phase.
+Changing executor tool scopes or permissions, enforcing shell-scope declarations or the four deny categories, and automatically classifying future agent roles are outside this bounded change. The remaining obligations are tracked separately (bead `coding-harness-1ecn`). A bounded change has no design phase.
 
 ## Protected areas
 
-`docs/governance/regelwerk.md` is human-decided: prepare an exact proposed change for the maintainer, without writing the file. Agent definitions, permission policies and generated settings are not changed.
+`docs/governance/regelwerk.md` is human-decided: the maintainer applies its proposed row edit in the same decision pull request; the implementation attempt does not edit it. Agent definitions, permission policies and generated settings are not changed.
 
 ## Definition of Done
 
-- `make verify` green after the governance decision and any authorized maintainer edit.
-- The proposed governance text and the test accompany the pull request; no ADR is changed.
-- Protected areas remain untouched by the implementation attempt and non-goals remain unbuilt, as shown by the pull request file list.
+- `make verify` green on the final pull request head, including the maintainer's rule-set edit.
+- The test and valve change accompany the maintainer's partial-enforcement rule-set edit; no ADR is changed.
+- Protected agent definitions, permission policies and generated settings remain untouched, and non-goals remain unbuilt, as shown by the pull request file list.
 - The pull request closes bead `coding-harness-5ane.22` and its last commit carries `Closes-Bead: coding-harness-5ane.22`.
-- Special runs: a planted shell mutation is shown to fail, with its commit in the pull request body.
+- A planted shell in a temporary copy fails through the shared checker; the pull request reports the run and its commit.
 
 ## Open decisions
 
-[DETAIL] The current five roles are named explicitly because their role descriptions do not provide a reliable machine-readable classification; the baseline makes mutation checks non-circular and does not silently claim coverage of future roles.
+[DETAIL] The five current roles are named explicitly because their descriptions do not reliably classify future roles; a fixed baseline also prevents a planted shell from excluding its own definition from the check.
 
-[DECISION]
+[DETAIL] A strict allowlist and explicit tool declaration reject unknown or inherited capabilities; YAML lists and comma-separated strings retain the existing declaration forms.
 
-Thema: Aussagekraft der Regel für Agentenwerkzeuge.
-Absicht: Der neue Test soll das offene Prüfventil schließen, ohne mehr Schutz zu behaupten, als er nachweist.
-Heute: Die Regel verlangt zusätzlich begrenzte Shell-Nutzung und vier Verbote; der vorgesehene Test prüft diese nicht. Die Regeldatei darf nur der Maintainer ändern.
-Repository-Änderung: Der Test macht das Ventil fällig; die Regeldatei muss danach passend geändert werden, damit die Gesamtprüfung besteht.
-Architektur-Änderung: Die bestehenden Berechtigungen bleiben unverändert; zusätzliche Durchsetzung wäre eine eigene Änderung.
-
-Ziel in einem Satz: Die Regel soll den tatsächlich nachgewiesenen Schutz korrekt ausweisen.
-Option 1 — Teilprüfung ausweisen: Die Shell-Prüfung wird als Teilprüfung gekennzeichnet und die übrigen Anforderungen bleiben offen. Nachteil: Die vollständige Regel ist noch nicht durchgesetzt.
-Option 2 — Vollständige Durchsetzung abwarten: Die Regel wird erst nach separater Prüfung aller Anforderungen hochgestuft. Nachteil: Der Abschluss dieses Arbeitsauftrags verzögert sich.
-Empfehlung: Option 1, weil sie den nachgewiesenen Fortschritt sichtbar macht, ohne die übrigen Anforderungen als geprüft darzustellen.
-Wenn du „ok“ sagst: Ein genauer Vorschlag für die Kennzeichnung als Teilprüfung wird vorbereitet; die übrigen Anforderungen bleiben offen.
-Was verloren geht: Option 2 würde die Hochstufung erst bei vollständig nachgewiesener Durchsetzung erlauben.
-Akzeptierter Nachteil: Bei Option 1 bleibt die vollständige Durchsetzung offen; bei Option 2 verzögert sich der Abschluss.
-
-Welchen Nachteil akzeptierst du: Option 1 oder Option 2?
+[DETAIL] A temporary copy and shared checker demonstrate the planted fault without editing protected agent definitions. The existing valve is repointed to the deferred test so its rule-set reference remains valid while the partial test lands.
