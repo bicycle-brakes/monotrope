@@ -763,7 +763,12 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/ledger-adoption-date/research.md`](changes/ledger-adoption-date/research.md) | draft | none | 2026-11-28 | coding-harness-64fa |
 | [`changes/ledger-adoption-date/spec.md`](changes/ledger-adoption-date/spec.md) | draft | none | 2026-11-28 | coding-harness-64fa |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
+| [`changes/one-model-registry/decisions.md`](changes/one-model-registry/decisions.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
+| [`changes/one-model-registry/design.md`](changes/one-model-registry/design.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
+| [`changes/one-model-registry/findings.md`](changes/one-model-registry/findings.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
+| [`changes/one-model-registry/plan.md`](changes/one-model-registry/plan.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
 | [`changes/one-model-registry/research.md`](changes/one-model-registry/research.md) | draft | none | 2026-12-02 | coding-harness-wq1m |
+| [`changes/one-model-registry/spec.md`](changes/one-model-registry/spec.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |

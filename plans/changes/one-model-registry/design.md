@@ -1,0 +1,63 @@
+---
+title: "Design — one-model-registry"
+category: design
+created: 2026-12-03
+status: draft
+implementation_status: none
+date: 2026-12-03
+last_reviewed: 2026-12-03
+updated: 2026-12-03
+supersedes: null
+superseded_by: null
+bead: coding-harness-wq1m
+owner: Data Architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: codex, version: "2026-12-03"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [design, model-routing]
+---
+
+# Design — one model registry
+
+## Alternatives
+
+- A separate human-held registry references existing provider records. It isolates workflow decisions, but requires coordinated updates with provider metadata.
+- Put step routes into `model-endpoints.yaml`. It reduces file count but couples workflow decisions to provider catalog maintenance and blurs their ownership.
+
+Chosen: the separate registry, because the interview permits the choice and its boundary is explicit. The merge decides the proposal.
+
+## Interfaces
+
+The registry reader gives each runner verb, research-swarm dispatcher and judge a validated route; the common admission decision receives the resolved endpoint, model, data class and current time and returns admission or a refusal before the existing leak check and dispatch. Diagnostics identify the refused route and reason. Prompts and current workflow documentation are checked against the same declarations, not generated.
+
+## Data model
+
+`model-registry.yaml`, written only by maintainer decision, holds a schema version and a record per workflow step or named swarm role, including primary and ordered fallback route, endpoint, model, transport, effort, data class, timeout and attempts. Dynamic review membership and cost ordering remain derived from the provider declarations; the registry identifies the policy rather than freezing its output. `model-endpoints.yaml` remains the authority for endpoints, allowed data classes, model exclusions, terms and expiry; `provenance.yaml` maps the new path to `human-decided`. Missing, malformed or conflicting declarations fail closed.
+
+## ADR draft
+
+The proposed decision is in `docs/adr/0027-one-model-registry.md`; it amends the six routing ADRs listed in the spec. Its acceptance is the decision pull request's merge.
+
+## Architecture delta
+
+```mermaid
+flowchart LR
+    maintainer["Person: maintainer"] --> registry["Container: model registry"]
+    endpoints["Container: endpoint declarations"] --> admission["Component: shared admission"]
+    registry --> runner["Component: Stage-2 runner and research swarm"]
+    runner --> admission
+    admission --> leak["Component: leak check and dispatch"]
+    registry --> checks["Component: drift checks"]
+```
+
+**Added**
+
+- A human-held route registry and blocking drift checks.
+
+**Changed**
+
+- Runner and swarm resolve routes from the registry and pass every call through shared admission.
+
+**Removed**
+
+- Independent hard-coded workflow route choices and duplicated admission decisions.

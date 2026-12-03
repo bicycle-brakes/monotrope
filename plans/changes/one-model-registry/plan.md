@@ -1,0 +1,73 @@
+---
+title: "Plan — one-model-registry"
+status: draft
+implementation_status: none
+date: 2026-12-03
+last_reviewed: 2026-12-03
+updated: 2026-12-03
+supersedes: null
+superseded_by: null
+bead: coding-harness-wq1m
+owner: Data Architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: codex, version: "2026-12-03"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [plan, model-routing]
+---
+
+# Plan — one-model-registry
+
+```text
+For you:     Workflow models have one maintainer-held registry and every call is checked against provider terms.
+Done when:   Route, drift, fallback and admission fault tests pass and make verify is green.
+Appetite:    16 hours of phase 4 including repair; stop at the limit.
+Not now:     Hermes configuration, a graphical editor and automatic model selection.
+Pre-mortem:  suppose it failed: most likely because one call path bypassed the shared admission check.
+Starts unless you say stop.
+```
+
+## Files and steps
+
+1. `model-registry.yaml` (held; orchestrator): declare versioned step and swarm-role routes with endpoint, model, transport, effort, data class, timeout, attempts and ordered fallbacks, using existing routes as the baseline and the spec's work-route and effort changes. Dynamic review choices retain their existing cost policy. `provenance.yaml` (held; orchestrator): reserve the registry as `human-decided`.
+2. `scripts/model_registry.py` (new): validate and resolve the complete registry, rejecting missing or malformed route records. `scripts/model_admission.py` (new): consolidate endpoint, allowlist, exclusion, reading and expiry checks into one fail-closed call boundary; preserve existing diagnostic and leak-check behavior.
+3. `scripts/stage2.py`, `scripts/stage2_go.py`, `scripts/stage2_availability.py`, `scripts/stage2_swarm.py`, `scripts/stage2_free.py`, `scripts/stage2_research_dispatch.py`, `scripts/stage2_research_run.py`, `scripts/stage2_research_judge.py`, and `scripts/kit/probe.py`: replace independent choices and admission paths with registry resolution and shared admission; preserve call retries, leak checks, snapshots and cost ordering. Enumerate every dispatch in these files before editing; pass every primary, retry, fallback, probe and swarm call through the same boundary. A route unavailable or refused must not become an unchecked call.
+4. `tests/test_model_registry.py` (new): exercise schema, every verb and role, routing, cost order, drift and planted faults. `tests/test_model_endpoints.py`, `tests/test_stage2.py`, `tests/test_stage2_declaration.py`, `tests/test_stage2_terms_expiry.py`, `tests/test_stage2_zai_terms.py`, `tests/test_stage2_go_access.py`, `tests/test_stage2_availability.py`, `tests/test_stage2_swarm.py`, `tests/test_stage2_research_dispatch.py`, and `tests/test_stage2_research_judge.py`: adapt existing fixtures and add cross-route admission, fallback and leak-check regressions.
+5. `prompts/01-explore.md`, `prompts/02-spec.md`, `prompts/02a-spec-review.md`, `prompts/02b-design.md`, `prompts/03-plan.md`, `prompts/04-implement.md`, `prompts/04b-review-loop.md`, `prompts/06-review.md`, `docs/WORKFLOW.md`, and `AGENTS.md` (held paths to orchestrator): align current model statements; a blocking check compares maintained statements to the registry and rejects a planted mismatch. Preserve historical statements.
+6. `docs/adr/0027-one-model-registry.md`, `docs/adr/0007-stage-2-reviews-by-codex-and-glm.md`, `docs/adr/0011-stage-2-reviews-through-opencode-go.md`, `docs/adr/0016-codex-drafts-and-opus-reviews-the-spec.md`, `docs/adr/0017-codex-repairs-taken-findings.md`, `docs/adr/0020-phase-1-research-swarm.md`, and `docs/adr/0021-review-swarms-until-clean.md` (human-decided; orchestrator): retain history and add short amendments pointing to the proposed decision. `plans/INDEX.md`: regenerate through its writer if headers require it.
+7. `plans/changes/one-model-registry/spec.md`, `plans/changes/one-model-registry/design.md`, `plans/changes/one-model-registry/plan.md`, and `plans/changes/one-model-registry/findings.md`: maintain review dispositions and evidence. If the implementation diff exceeds approximately 800 lines, split into two independently reviewable pull requests, with a working and verified boundary; the final one closes the bead.
+
+Held files are orchestrator bootstrap edits after the accepted implementation attempt, never assigned to the Stage-2 implement or repair attempt. The orchestrator supplies the registry and provenance edits as input before dependent integration verification, without making the attempt commit held paths.
+
+## Verification
+
+```sh
+.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_model_registry.py tests/test_model_endpoints.py tests/test_stage2_terms_expiry.py tests/test_stage2_go_access.py tests/test_stage2_research_dispatch.py
+python3 scripts/jobs.py start -- make verify
+```
+
+Check the detached job's exit using `python3 scripts/jobs.py list`; starting it is not evidence that it passed.
+
+## Criterion ledger
+
+- 1: not yet written tests/test_model_registry.py::test_all_step_and_swarm_routes_resolve_from_registry — a route still uses an independent value.
+- 2: not yet written tests/test_model_registry.py::test_registry_is_human_decided — an agent-editable registry is accepted.
+- 3: not yet written tests/test_model_registry.py::test_all_call_paths_use_shared_admission — a call path bypasses admission.
+- 4: not yet written tests/test_model_registry.py::test_missing_invalid_and_expired_terms_refuse_all_routes — an invalid record dispatches.
+- 5: not yet written tests/test_model_registry.py::test_every_attempt_runs_leak_check — a retry or fallback dispatches without a scan.
+- 6: not yet written tests/test_model_registry.py::test_implement_and_repair_fallback_order — Z.ai is tried or alternatives are reordered.
+- 7: not yet written tests/test_model_registry.py::test_codex_draft_and_review_effort — either dispatch uses another effort.
+- 8: not yet written tests/test_model_registry.py::test_codex_repair_effort — repair uses another effort.
+- 9: not yet written tests/test_model_registry.py::test_review_ladder_uses_declared_cost — list order overrides cost.
+- 10: not yet written tests/test_model_registry.py::test_planted_runner_drift_blocks — a mismatched runner route passes.
+- 11: not yet written tests/test_model_registry.py::test_planted_documentation_drift_blocks — a changed current model line passes.
+- 12: not a test — phase-6 review inspects the fixed registry and dispatch architecture; a service or automatic model selector refutes it.
+- 13: not a test — phase-6 review compares the seven ADRs with the spec; a missing amendment or rewritten historical model name refutes it.
+- 14: not a test — pull request review measures the implementation diff and verifies the split when it exceeds approximately 800 lines; one larger pull request refutes it.
+
+## Not touched
+
+Hermes configuration, customer instances, provider data restrictions, leak-check policy, historical model names, graphical interfaces and per-project selection stay outside this change.
+
+## Time used
+
+2026-12-03 22:18:47–22:22:28 UTC, 221 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
