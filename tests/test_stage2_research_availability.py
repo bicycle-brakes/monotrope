@@ -647,8 +647,10 @@ def test_probes_send_only_the_fixed_text_without_tools(fx: Fixture, monkeypatch:
     monkeypatch.setattr(stage2, "launch", capture)
     assert fx.prepare() == 0
     calls = [call for call in fx.w.calls() if call["name"] in {"pi", "claude"}]
-    assert len(calls) == 6
-    assert limits == [60] * 4 + [availability.FREE_PROBE_SECONDS] * 2
+    # The two designated trio spares ride the same probe budget: the repository's
+    # spare was already probed for a seat, the online trio's spare adds one call.
+    assert len(calls) == 7
+    assert limits == [60] * 5 + [availability.FREE_PROBE_SECONDS] * 2
     for call in calls:
         assert CANARY not in json.dumps(call), "a private canary reached a probe"
         assert call["cwd"] != str(fx.w.root)
@@ -660,7 +662,7 @@ def test_probes_send_only_the_fixed_text_without_tools(fx: Fixture, monkeypatch:
             assert "--no-tools" in call["argv"] and "--tools" not in call["argv"]
             assert "--no-context-files" in call["argv"] and "--no-extensions" in call["argv"]
     audit = fx.receipt()["state"]["audit"]
-    assert len(audit) == 6 and all("leak check clean" in line for line in audit)
+    assert len(audit) == 7 and all("leak check clean" in line for line in audit)
 
 
 def test_claude_code_candidate_is_probed_through_official_claude(fx: Fixture) -> None:
@@ -704,8 +706,16 @@ def test_probes_are_lazy_unique_and_outside_the_run_budget(fx: Fixture) -> None:
     assert fx.prepare() == 0
     probed = fx.probed()
     assert sorted(probed) == sorted(set(probed)), "a model was probed twice"
-    # Pool models beyond the one substitute that was needed are never probed.
-    assert set(probed) == {"deepseek-v4.1-flash", "mimo-v2.6-flash", HAIKU, "longcat-2.0", "alpha-free", "beta-free"}
+    # Pool models beyond the seats and the online trio's designated spare are never probed.
+    assert set(probed) == {
+        "deepseek-v4.1-flash",
+        "mimo-v2.6-flash",
+        HAIKU,
+        "longcat-2.0",
+        "glm-5.3-flash",
+        "alpha-free",
+        "beta-free",
+    }
     assert "claude-opus-5-5" not in probed, "an Opus role was probed"
     assert tree_digest(fx.w.root) == before, "preparation changed the worktree"
     assert run_git(fx.w.root, "status", "--porcelain") == ""
