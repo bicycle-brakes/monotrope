@@ -44,6 +44,7 @@ class Slot:
 class GateVerdict:
     blocked: bool
     record: Any = None
+    skip_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -224,6 +225,9 @@ def dispatch(
                 verdict = gate(slot)
             except Exception as exc:  # fail closed: an unreadable gate is a refusal
                 verdict = GateVerdict(blocked=True, record={"error": f"{type(exc).__name__}: {exc}"})
+            if verdict.skip_reason is not None:
+                finish(slot, "cancelled", err=verdict.skip_reason, record=verdict.record)
+                return None
             if verdict.blocked:
                 security.set()
                 stop.set()
