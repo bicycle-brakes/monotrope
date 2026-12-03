@@ -208,3 +208,31 @@ Stage-2 call, 2026-12-03: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-12-03: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1401 files, 6551 commits, 12 rules.
 
 Runner restoration, 2026-12-04: repair · attempt 1 · route codex — lifecycle fields: plans/changes/guard-no-silencer/plan.md, plans/changes/guard-no-silencer/spec.md — unchanged
+
+Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1402 files, 6556 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-04
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| R-1 | MAJOR | SPEC | base | tests/test_hook_behaviour.py | A guard containing `import subprocess as sp; sp.run("command \|\| true", shell=True)` passes the silencer check because the scanner recognizes the literal name `subprocess` but not its alias. The prohibited silencer must be rejected in subprocess call arguments. [Criterion 2] | Codex | fixed — guard test — tests/test_hook_behaviour.py::test_alias_process_guard_fault | — |
+| R-2 | MAJOR | SPEC | base | tests/test_hook_behaviour.py | A guard registration containing `false && python3 scripts/agent_policy_hooks.py` passes the delegation check even though the shell never starts the adapter. The registered guard therefore does not delegate argument filtering to the policy parser. [Criterion 5] | Codex | fixed — guard test — tests/test_hook_behaviour.py::test_exact_delegation_guard_fault | — |
+| R-3 | MAJOR | SPEC | base | tests/test_hook_behaviour.py | A clean command ending in `\|\| true-helper` is rejected as `\|\| true`, although it invokes a different command and the prohibited forms are a closed list. [Criterion 1] | Codex | fixed — guard test — tests/test_hook_behaviour.py::test_shell_token_guard_fault | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_hook_behaviour.py::test_registration_template_silencers_are_detected — fault: adds `|| true` to a registration command template — catches without switch: yes, if the same fault is present in the source template.
+> Guard evidence: tests/test_hook_behaviour.py::test_adapter_name_alone_is_not_delegation — fault: replaces the guard command with an `echo` naming the adapter — catches without switch: yes, if the registration contains that command.
+> Guard evidence: tests/test_hook_behaviour.py::test_every_guard_group_has_matcher — fault: adds a guard group without a matcher — catches without switch: yes, if that group is present in the registration.
+> Guard evidence: tests/test_hook_behaviour.py::test_imported_subprocess_call_is_scanned — fault: adds an aliased imported subprocess call containing `|| true` — catches without switch: yes, if that call is present in the guard source.
+> Guard evidence: tests/test_hook_behaviour.py::test_quoted_separator_is_not_delegation — fault: replaces the guard command with an `echo` containing a quoted adapter invocation — catches without switch: yes, if the registration contains that command.
+> Guard evidence: tests/test_hook_behaviour.py::test_dev_null_prefix_is_real_file — fault: appends a redirect to `/dev/null` in place of a redirect to `/dev/null.log` — catches without switch: yes, if the registration itself contains the prohibited redirect.
+
+Reviewed commit: 6a1aa20b22cabe4371b481a5e9660721c8a47c06
+
+Phase 6 verdict: codex 01a23e44-31a9-7173-9a4f-07d28001cf4b, 2026-12-04
+Reviewer session: codex 01a23e44-31a9-7173-9a4f-07d28001cf4b — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1402 files, 6556 commits, 12 rules.
+
+Runner restoration, 2026-12-04: repair · attempt 1 · route codex — lifecycle fields: plans/changes/guard-no-silencer/plan.md, plans/changes/guard-no-silencer/spec.md — unchanged

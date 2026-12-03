@@ -21,6 +21,7 @@ import ast
 import json
 import os
 import re
+import shlex
 import sys
 from dataclasses import dataclass, field
 from datetime import date
@@ -32,6 +33,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
+from agent_policy import REGISTRATIONS  # noqa: E402
 from ramp_valves import REGEL_VENTILE, valves  # noqa: E402
 
 # ---------------------------------------------------------------------------
@@ -79,14 +81,6 @@ HOOK_EVENT_KEYS = {
 # the Antigravity registration's `|| printf python3`, a redirect to a real
 # file, Python suppression and prose stay clean
 # (test_benign_forms_are_not_flagged).
-SILENCERS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("`|| true`", re.compile(r"\|\|\s*true")),
-    ("`|| :`", re.compile(r"\|\|\s*:")),
-    ("`2>/dev/null`", re.compile(r"2>\s*/dev/null(?![^\s;&|])")),
-    ("`>/dev/null`", re.compile(r">\s*/dev/null(?![^\s;&|])")),
-    ("`&>/dev/null`", re.compile(r"&>\s*/dev/null(?![^\s;&|])")),
-    ("`; exit 0`", re.compile(r";\s*exit\s*0")),
-)
 # The closed list's canonical spellings plus its whitespace variants; every
 # one of them must be rejected on every applicable surface.
 SILENCER_PLANTINGS: tuple[str, ...] = (
@@ -186,11 +180,26 @@ def _read_surface(root: Path, rel: str) -> tuple[_Surface, list[str]]:
 
 def _silencer_faults(location: str, command: str) -> list[str]:
     """Every prohibited form of the closed list found in one shell string."""
-    return [
-        f"{location}: prohibited silencer {label} in {command!r}"
-        for label, pattern in SILENCERS
-        if pattern.search(command)
-    ]
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|<>")
+    lexer.whitespace_split = True
+    lexer.commenters = ""
+    try:
+        tokens = list(lexer)
+    except ValueError:
+        # A partial Python literal need not be a complete shell program.
+        lexer = shlex.shlex(command, posix=False, punctuation_chars=";&|<>")
+        lexer.whitespace_split = True
+        lexer.commenters = ""
+        try:
+            tokens = list(lexer)
+        except ValueError:
+            return []
+    prohibited = any(
+        tokens[i : i + 2] in (["||", "true"], ["||", ":"], [">", "/dev/null"], ["&>", "/dev/null"])
+        or tokens[i : i + 3] == [";", "exit", "0"]
+        for i in range(len(tokens))
+    )
+    return [f"{location}: prohibited silencer in {command!r}"] if prohibited else []
 
 
 def registration_silencer_faults(root: Path, rel: str, events: tuple[str, ...]) -> list[str]:
@@ -204,20 +213,6 @@ def registration_silencer_faults(root: Path, rel: str, events: tuple[str, ...]) 
         for command in commands:
             faults.extend(_silencer_faults(f"{rel} ({event})", command))
     return faults
-
-
-def _invocation_call(func: ast.expr) -> bool:
-    """`subprocess.run(...)`, `os.system(...)` and the plain `system(...)`/`popen(...)` spellings."""
-    if isinstance(func, ast.Attribute):
-        owner = func.value.id if isinstance(func.value, ast.Name) else None
-        if owner == "subprocess":
-            return func.attr in _SUBPROCESS_CALLS
-        if owner == "os":
-            return func.attr in _OS_CALLS
-        return False
-    if isinstance(func, ast.Name):
-        return func.id in _OS_CALLS
-    return False
 
 
 def guard_code_faults(root: Path, rel: str) -> list[str]:
@@ -255,23 +250,33 @@ def guard_code_faults(root: Path, rel: str) -> list[str]:
                             for part in ast.walk(value):
                                 if isinstance(part, ast.Constant) and isinstance(part.value, str):
                                     faults.extend(_silencer_faults(f"{rel} (REGISTRATIONS)", part.value))
-    imported = {
-        alias.asname or alias.name
+    uses_process = any(
+        isinstance(node, ast.Import)
+        and any(alias.name == "subprocess" for alias in node.names)
+        or isinstance(node, ast.ImportFrom)
+        and node.module == "subprocess"
+        or isinstance(node, ast.Call)
+        and (
+            isinstance(node.func, ast.Attribute)
+            and node.func.attr in _OS_CALLS
+            or isinstance(node.func, ast.Name)
+            and node.func.id in _OS_CALLS
+        )
         for node in ast.walk(tree)
-        if isinstance(node, ast.ImportFrom) and node.module == "subprocess"
-        for alias in node.names
-        if alias.name in _SUBPROCESS_CALLS
-    }
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.Call) or not (
-            _invocation_call(node.func) or isinstance(node.func, ast.Name) and node.func.id in imported
-        ):
-            continue
-        arguments = [*node.args, *(keyword.value for keyword in node.keywords)]
-        for argument in arguments:
-            for sub in ast.walk(argument):
-                if isinstance(sub, ast.Constant) and isinstance(sub.value, str):
-                    faults.extend(_silencer_faults(f"{rel} (invocation)", sub.value))
+    )
+    if uses_process:
+        docstrings = {
+            id(node.body[0].value)
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Module | ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
+            and node.body
+            and isinstance(node.body[0], ast.Expr)
+            and isinstance(node.body[0].value, ast.Constant)
+            and isinstance(node.body[0].value.value, str)
+        }
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
+                faults.extend(_silencer_faults(f"{rel} (invocation)", node.value))
     return faults
 
 
@@ -295,26 +300,6 @@ def matcher_faults(root: Path, registrations: tuple[str, ...] = GUARD_REGISTRATI
     return faults
 
 
-def _mask_quoted_separators(command: str) -> str:
-    """Hide separators inside shell quotes while retaining quoted path arguments."""
-    result = []
-    quote = None
-    escaped = False
-    for char in command:
-        if escaped:
-            result.append(" " if char in ";&|" else char)
-            escaped = False
-        elif char == "\\" and quote != "'":
-            result.append(char)
-            escaped = True
-        elif char in "\"'" and (quote is None or quote == char):
-            quote = None if quote else char
-            result.append(char)
-        else:
-            result.append(" " if quote and char in ";&|" else char)
-    return "".join(result)
-
-
 def delegation_faults(root: Path, registrations: tuple[str, ...] = GUARD_REGISTRATION_FILES) -> list[str]:
     """PreToolUse commands delegate to the adapter and never filter arguments with shell grep."""
     faults: list[str] = []
@@ -326,13 +311,10 @@ def delegation_faults(root: Path, registrations: tuple[str, ...] = GUARD_REGISTR
             faults.append(f"{rel}: required registration surface (PreToolUse) carries no command")
             continue
         for command in commands:
-            invokes_adapter = re.search(
-                r"(?:^|[;&|]\s*)(?:python(?:3(?:\.\d+)?)?|\$\{HARNESS_PYTHON:.*?)\s+"
-                r'["\']?(?:\$[A-Z_]+/)?scripts/agent_policy_hooks\.py(?:["\']|\s|$)',
-                _mask_quoted_separators(command),
-            )
-            if not invokes_adapter:
-                faults.append(f"{rel} (PreToolUse): command {command!r} does not delegate to {ADAPTER_SCRIPT}")
+            host = "claude-code" if rel == ".claude/settings.json" else "antigravity"
+            expected = REGISTRATIONS[host]["hooks"][0]["command"]
+            if command != expected:
+                faults.append(f"{rel} (PreToolUse): command {command!r} does not delegate to {ADAPTER_SCRIPT} exactly")
             if GREP_FILTER.search(command):
                 faults.append(f"{rel} (PreToolUse): command {command!r} filters arguments with shell grep")
     return faults
@@ -710,3 +692,30 @@ def test_dev_null_prefix_is_real_file(tmp_path: Path) -> None:
     _command_nodes(data, "PreToolUse")[0]["command"] += " " + suffix
     root = _fixture_root(tmp_path, rel, json.dumps(data))
     assert not registration_silencer_faults(root, rel, ("PreToolUse",)), "only /dev/null is prohibited"
+
+
+def test_alias_process_guard_fault(tmp_path: Path) -> None:
+    text = 'import subprocess as sp\nsp.run("command", shell=True)\n'
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        text = text.replace('"command"', '"command || true"')
+    root = _fixture_root(tmp_path, "scripts/merge_guard.py", text)
+    assert not guard_code_faults(root, "scripts/merge_guard.py"), "aliased subprocess contains a silencer"
+
+
+def test_exact_delegation_guard_fault(tmp_path: Path) -> None:
+    rel = ".claude/settings.json"
+    data = _real_registration(rel)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        _command_nodes(data, "PreToolUse")[0]["command"] = (
+            "false && " + _command_nodes(data, "PreToolUse")[0]["command"]
+        )
+    assert not delegation_faults(_fixture_root(tmp_path, rel, json.dumps(data)), (rel,)), (
+        "registration must equal the rendered command"
+    )
+
+
+def test_shell_token_guard_fault() -> None:
+    command = "command || true-helper"
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        command = "command || true"
+    assert not _silencer_faults("fixture", command), "only the exact shell token true is prohibited"
