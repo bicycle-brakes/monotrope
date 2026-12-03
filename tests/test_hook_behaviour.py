@@ -82,9 +82,9 @@ HOOK_EVENT_KEYS = {
 SILENCERS: tuple[tuple[str, re.Pattern[str]], ...] = (
     ("`|| true`", re.compile(r"\|\|\s*true")),
     ("`|| :`", re.compile(r"\|\|\s*:")),
-    ("`2>/dev/null`", re.compile(r"2>\s*/dev/null")),
-    ("`>/dev/null`", re.compile(r">\s*/dev/null")),
-    ("`&>/dev/null`", re.compile(r"&>\s*/dev/null")),
+    ("`2>/dev/null`", re.compile(r"2>\s*/dev/null(?![^\s;&|])")),
+    ("`>/dev/null`", re.compile(r">\s*/dev/null(?![^\s;&|])")),
+    ("`&>/dev/null`", re.compile(r"&>\s*/dev/null(?![^\s;&|])")),
     ("`; exit 0`", re.compile(r";\s*exit\s*0")),
 )
 # The closed list's canonical spellings plus its whitespace variants; every
@@ -176,6 +176,11 @@ def _read_surface(root: Path, rel: str) -> tuple[_Surface, list[str]]:
                 walk(item, keys)
 
     walk(data, ())
+    groups = data.get("hooks", {}).get("PreToolUse", []) if isinstance(data, dict) else []
+    if isinstance(groups, list):
+        for group in groups:
+            if isinstance(group, dict) and "matcher" not in group:
+                faults.append(f"{rel} (PreToolUse): group carries no matcher")
     return surface, faults
 
 
@@ -250,8 +255,17 @@ def guard_code_faults(root: Path, rel: str) -> list[str]:
                             for part in ast.walk(value):
                                 if isinstance(part, ast.Constant) and isinstance(part.value, str):
                                     faults.extend(_silencer_faults(f"{rel} (REGISTRATIONS)", part.value))
+    imported = {
+        alias.asname or alias.name
+        for node in ast.walk(tree)
+        if isinstance(node, ast.ImportFrom) and node.module == "subprocess"
+        for alias in node.names
+        if alias.name in _SUBPROCESS_CALLS
+    }
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Call) or not _invocation_call(node.func):
+        if not isinstance(node, ast.Call) or not (
+            _invocation_call(node.func) or isinstance(node.func, ast.Name) and node.func.id in imported
+        ):
             continue
         arguments = [*node.args, *(keyword.value for keyword in node.keywords)]
         for argument in arguments:
@@ -281,6 +295,26 @@ def matcher_faults(root: Path, registrations: tuple[str, ...] = GUARD_REGISTRATI
     return faults
 
 
+def _mask_quoted_separators(command: str) -> str:
+    """Hide separators inside shell quotes while retaining quoted path arguments."""
+    result = []
+    quote = None
+    escaped = False
+    for char in command:
+        if escaped:
+            result.append(" " if char in ";&|" else char)
+            escaped = False
+        elif char == "\\" and quote != "'":
+            result.append(char)
+            escaped = True
+        elif char in "\"'" and (quote is None or quote == char):
+            quote = None if quote else char
+            result.append(char)
+        else:
+            result.append(" " if quote and char in ";&|" else char)
+    return "".join(result)
+
+
 def delegation_faults(root: Path, registrations: tuple[str, ...] = GUARD_REGISTRATION_FILES) -> list[str]:
     """PreToolUse commands delegate to the adapter and never filter arguments with shell grep."""
     faults: list[str] = []
@@ -295,7 +329,7 @@ def delegation_faults(root: Path, registrations: tuple[str, ...] = GUARD_REGISTR
             invokes_adapter = re.search(
                 r"(?:^|[;&|]\s*)(?:python(?:3(?:\.\d+)?)?|\$\{HARNESS_PYTHON:.*?)\s+"
                 r'["\']?(?:\$[A-Z_]+/)?scripts/agent_policy_hooks\.py(?:["\']|\s|$)',
-                command,
+                _mask_quoted_separators(command),
             )
             if not invokes_adapter:
                 faults.append(f"{rel} (PreToolUse): command {command!r} does not delegate to {ADAPTER_SCRIPT}")
@@ -640,3 +674,39 @@ def test_adapter_name_alone_is_not_delegation(tmp_path: Path) -> None:
         _command_nodes(data, "PreToolUse")[0]["command"] = "echo scripts/agent_policy_hooks.py"
     root = _fixture_root(tmp_path, rel, json.dumps(data))
     assert not delegation_faults(root, (rel,)), "command does not invoke the policy adapter"
+
+
+def test_every_guard_group_has_matcher(tmp_path: Path) -> None:
+    rel = ".claude/settings.json"
+    data = _real_registration(rel)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        data["hooks"]["PreToolUse"].append({"hooks": [{"type": "command", "command": "true"}]})
+    root = _fixture_root(tmp_path, rel, json.dumps(data))
+    assert not matcher_faults(root, (rel,)), "every guard group must carry its matcher"
+
+
+def test_imported_subprocess_call_is_scanned(tmp_path: Path) -> None:
+    rel = "scripts/merge_guard.py"
+    text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        text += '\nfrom subprocess import run as invoke\ninvoke("command || true", shell=True)\n'
+    root = _fixture_root(tmp_path, rel, text)
+    assert not guard_code_faults(root, rel), "imported subprocess call contains a silencer"
+
+
+def test_quoted_separator_is_not_delegation(tmp_path: Path) -> None:
+    rel = ".claude/settings.json"
+    data = _real_registration(rel)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        _command_nodes(data, "PreToolUse")[0]["command"] = "echo 'x; python3 scripts/agent_policy_hooks.py'"
+    root = _fixture_root(tmp_path, rel, json.dumps(data))
+    assert not delegation_faults(root, (rel,)), "quoted text does not invoke the adapter"
+
+
+def test_dev_null_prefix_is_real_file(tmp_path: Path) -> None:
+    rel = ".claude/settings.json"
+    data = _real_registration(rel)
+    suffix = ">/dev/null" if os.environ.get("STAGE2_PLANT_FAULT") == "1" else ">/dev/null.log"
+    _command_nodes(data, "PreToolUse")[0]["command"] += " " + suffix
+    root = _fixture_root(tmp_path, rel, json.dumps(data))
+    assert not registration_silencer_faults(root, rel, ("PreToolUse",)), "only /dev/null is prohibited"
