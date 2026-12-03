@@ -35,20 +35,20 @@ The five currently identified read-only agents retain an explicit tool list with
 
 1. When the enforcer checks an identified read-only agent, its explicit nonempty tool list contains only `Read`, `Grep`, `Glob`, `WebFetch` or `WebSearch`.
    *Refuted by:* An identified agent with `Bash`, `Write`, `Edit`, `MultiEdit`, `NotebookEdit`, `Task`, an `mcp__*` tool, scoped `Bash(...)`, lowercase names or any other unlisted tool passes.
-2. If an identified agent's `tools` field is missing, null, empty, malformed or contains a non-string element, the enforcer fails.
-   *Refuted by:* Any such definition passes, including an empty YAML list.
+2. If an identified agent's `tools` field is missing, null, empty, neither a string nor a list, contains an empty comma segment or trailing comma, or contains a blank or non-string list entry, the enforcer fails.
+   *Refuted by:* Any such definition passes, including `Read,,Grep`, `Read, Grep,` or `[Read, ""]`.
 3. When a valid nonempty allowlisted tool list is expressed as a YAML list or comma-separated string, the enforcer accepts it.
    *Refuted by:* A valid fixture in either form fails.
-4. When `Bash` is planted in a temporary copy of a baseline definition, the same checker used for the real definitions rejects it.
+4. When `Bash` is planted in a temporary copy of a baseline definition, an always-on fixture verifies that the same checker used for the real definitions rejects it.
    *Refuted by:* The planted shell passes that checker or the demonstration changes an agent definition in the repository.
 5. When the no-shell test exists, the valve's existence predicate recognizes it as present in a synthetic reference.
    *Refuted by:* The predicate returns false for the existing named test.
 6. While the remaining obligations are deferred, the live `agents-tool-scopes` valve points to `tests/test_agents.py::test_read_only_agents_scope_and_deny_clauses` with deadline `2026-12-31`.
-   *Refuted by:* The live entry names another test or deadline.
+   *Refuted by:* The live entry names another test or deadline, or describes the already-enforced clause as still outstanding.
 7. If any of the five identified agent definition files is missing or renamed, the enforcer fails.
    *Refuted by:* The enforcer passes after one baseline file is removed.
-8. When the rule set records this change, it identifies the no-shell and no-write check as partial enforcement and retains the dated valve for the remaining obligations.
-   *Refuted by:* The rule claims complete enforcement, omits the test, or omits the remaining valve.
+8. When the rule set records this change, it retains level 2, names `tests/test_agents.py::test_read_only_agents_have_no_bash` as partial enforcement and retains `Ramp:agents-tool-scopes` for the remaining obligations, with a patch version increment.
+   *Refuted by:* The rule changes level, omits the test or remaining valve, claims complete enforcement, or lacks the patch increment.
 
 ## Non-goals
 
@@ -60,11 +60,11 @@ Changing executor tool scopes or permissions, enforcing shell-scope declarations
 
 ## Definition of Done
 
-- `make verify` green on the final pull request head, including the maintainer's rule-set edit.
+- `make verify` green before and on the final pull request head, including the maintainer's rule-set edit. The row is reviewed in the decision pull request; no new test asserts it before the maintainer edits it. Existing rule-set tests check valid references, not continued partial coverage.
 - The test and valve change accompany the maintainer's partial-enforcement rule-set edit; no ADR is changed.
 - Protected agent definitions, permission policies and generated settings remain untouched, and non-goals remain unbuilt, as shown by the pull request file list.
-- The pull request closes bead `coding-harness-5ane.22` and its last commit carries `Closes-Bead: coding-harness-5ane.22`.
-- A planted shell in a temporary copy fails through the shared checker; the pull request reports the run and its commit.
+- The last automated commit carries `Closes-Bead: coding-harness-5ane.22`; after the maintainer edit, the final commit or a trailing commit carries that trailer on the pull request head.
+- The ordinary green pytest run includes the always-on planted-shell fixture; the pull request reports the run and its commit.
 
 ## Open decisions
 
@@ -72,4 +72,4 @@ Changing executor tool scopes or permissions, enforcing shell-scope declarations
 
 [DETAIL] A strict allowlist and explicit tool declaration reject unknown or inherited capabilities; YAML lists and comma-separated strings retain the existing declaration forms.
 
-[DETAIL] A temporary copy and shared checker demonstrate the planted fault without editing protected agent definitions. The existing valve is repointed to the deferred test so its rule-set reference remains valid while the partial test lands.
+[DETAIL] An always-on fixture uses a temporary copy and the shared checker to demonstrate the planted fault without editing protected agent definitions or adding a fault switch. The existing valve is repointed to the deferred test so its rule-set reference remains valid while the partial test lands.
