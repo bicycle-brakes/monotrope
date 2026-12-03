@@ -427,3 +427,24 @@ def test_report_seat_encoding_distinguishes_reserved_model_and_endpoint_characte
     seat = make_seat("go", "model/version:free")
     result = module().validate_research_report(report(), run_id="run-one", topic=1, seat=seat, sources=SOURCES)
     assert result["claims"][0]["id"] == "run-one/1/" + seat + "/C1"
+
+
+def test_report_stamps_the_original_seat_link_of_a_substitute_answer():
+    # Criterion 21 (Q-5). Planted fault: the answer loses the link to the logical seat it
+    # answers, or the link reaches the raw copy the seat's model produced.
+    value = report()
+    result = validate(value, original_seat="opencode-go:flash-two")
+    assert result["original_seat"] == "opencode-go:flash-two", "the link back to the logical seat is kept"
+    assert "original_seat" not in result["raw"], "the link is runner-owned, never the model's own field"
+    assert "original_seat" not in value, "the supplied template is not mutated"
+    assert result["claims"][0]["id"] == "run-one/1/opencode-go:flash-one/C1", "claims keep the substitute seat"
+    absent = validate(report())
+    assert "original_seat" not in absent, "a plain seat carries no link"
+
+
+@pytest.mark.parametrize("link", ["", 5])
+def test_report_refuses_an_empty_or_non_text_original_seat(link):
+    # Planted fault: an empty or non-text link is accepted and the judge binds a nameless logical seat.
+    # (None means the link is absent, the plain-seat case above.)
+    with pytest.raises(module().ResearchReportError, match="identity"):
+        validate(report(), original_seat=link)

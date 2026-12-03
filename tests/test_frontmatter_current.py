@@ -16,7 +16,7 @@ import os
 import shlex
 import subprocess
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -562,14 +562,18 @@ def _oracle(root: Path, rel: str) -> tuple[date, str] | None:
     return date.fromisoformat(tag), kurz
 
 
-def _per_file_reference_dates(root: Path, files: list[str], today: date) -> dict[str, tuple[date, str]]:
+def _per_file_reference_dates(
+    root: Path, files: list[str], today: date, stated: dict[str, date] | None = None
+) -> dict[str, tuple[date, str]]:
     """The check's former per-file lookup, with the literal pathspec and `log.follow` off the spec asks for."""
     dirty = set(cfc._git_z(root, "diff", "--name-only", "--no-renames", "--relative", "-z", "HEAD"))
     dirty |= set(cfc._git_z(root, "ls-files", "-z", "--others", "--exclude-standard"))
     out: dict[str, tuple[date, str]] = {}
     for f in files:
         if f in dirty:
-            out[f] = (today, "uncommitted")
+            out[f] = (
+                (stated[f], "uncommitted, the runner's stamp day") if stated and f in stated else (today, "uncommitted")
+            )
             continue
         found = _oracle(root, f)
         if found is None:
@@ -859,3 +863,106 @@ def test_batch_preserves_check_and_stamp_output(
     assert neu == alt
     assert _tree_bytes(batch) == _tree_bytes(per_file), "the stamp wrote different bytes"
     assert b"updated: 2026-09-20" in _tree_bytes(batch)["docs/stale.md"]
+
+
+# ---------------------------------------------------------------------------
+# the attempt-scoped rerun (stamp-day-source, spec criteria 7 and 8)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("stated", "expected"),
+    [
+        ("2026-09-19", date(2026, 9, 19)),
+        ("2026-09-20", date(2026, 9, 20)),
+        ("2026-09-18", date(2026, 9, 20)),
+        ("2026-09-21", date(2026, 9, 20)),
+        ("not a day", date(2026, 9, 20)),
+        (None, date(2026, 9, 20)),
+    ],
+)
+def test_a_stated_stamp_day_bridges_one_midnight_only(stated: str | None, expected: date) -> None:
+    """Planted fault: the runner's stamp day excuses a stamp older than the day before."""
+    assert cfc.stated_today(date(2026, 9, 20), stated) == expected
+
+
+@pytest.mark.parametrize(
+    ("day", "stamped", "expected"),
+    [
+        ("2026-09-19", '["docs/a.md"]', {"docs/a.md": date(2026, 9, 19)}),
+        ("2026-09-19", None, {}),
+        ("2026-09-19", "not json", {}),
+        ("2026-09-19", '{"docs/a.md": 1}', {}),
+        ("2026-09-19", '["docs/a.md", 3]', {}),
+        ("2026-09-18", '["docs/a.md"]', {}),
+        (None, '["docs/a.md"]', {}),
+    ],
+)
+def test_the_stated_day_reaches_only_named_documents(
+    day: str | None, stamped: str | None, expected: dict[str, date]
+) -> None:
+    """Phase-6 P6-1: without the runner's list of stamped documents, a stated day states nothing."""
+    assert cfc.stated_stamps(date(2026, 9, 20), day, stamped) == expected
+
+
+def test_a_stated_stamp_day_does_not_excuse_a_document_the_runner_did_not_stamp(tmp_path: Path) -> None:
+    """Phase-6 P6-1, through the gate's own entry point: with the runner's day set to yesterday, the
+    document the runner stamped passes, and a stale uncommitted document it did not stamp is still
+    reported - also when the day alone is set."""
+    repo = _repo(tmp_path)
+    _write(repo, "docs/a.md", _doc("2026-09-01"))
+    _write(repo, "docs/b.md", _doc("2026-09-01"))
+    _commit(repo, "2026-09-01T12:00:00+00:00")
+    yesterday = (date.today() - timedelta(days=1)).isoformat()
+    _write(repo, "docs/a.md", _doc(yesterday, "changed by the runner"))
+    _write(repo, "docs/b.md", _doc(yesterday, "changed by hand"))
+    script = Path(__file__).resolve().parent.parent / "scripts" / "check_frontmatter_current.py"
+    for stamped in ('["docs/a.md"]', None):
+        env = {**os.environ, cfc.STAMP_DAY_ENV: yesterday}
+        env.pop(cfc.STAMPED_ENV, None)
+        if stamped is not None:
+            env[cfc.STAMPED_ENV] = stamped
+        done = subprocess.run(
+            [sys.executable, str(script), "--root", str(repo)], capture_output=True, text=True, env=env, check=False
+        )
+        assert done.returncode == 1, done.stdout + done.stderr
+        assert "docs/b.md: " in done.stdout, done.stdout
+        assert ("docs/a.md: " in done.stdout) == (stamped is None), done.stdout
+
+
+def test_scoped_findings_judge_only_the_named_documents_on_their_own_day(tmp_path: Path) -> None:
+    """The checkpoint's rerun judges each named document against its own day, and nothing else.
+
+    A stale stranger that the full check reports is absent here (criterion 7), and a protected
+    stamp of the writing day stays green across a midnight crossing (criterion 8), while a named
+    document that carries any other day than its own, or no single stamp, is reported.
+    """
+    repo = _repo(tmp_path)
+    _write(repo, "docs/refreshed.md", _doc("2026-09-10"))  # committed on the 10th, refreshed below
+    _write(repo, "docs/protected.md", _doc("2026-09-19"))  # a protected stamp of its writing day
+    _write(repo, "docs/stale.md", _doc("2026-09-10"))
+    _write(repo, "docs/far-future.md", _doc("2099-01-01"))
+    _write(repo, "docs/double.md", _doc("2026-09-10").replace("updated:", "updated: 2026-09-09\nupdated:", 1))
+    _write(repo, "docs/stranger.md", _doc("2026-09-01"))
+    _write(repo, "docs/gone.md", _doc("2026-09-10"))
+    _commit(repo, "2026-09-10T12:00:00+00:00")
+    assert cfc.stamp(repo / "docs/refreshed.md", date(2026, 9, 20)) is True
+    (repo / "docs/gone.md").unlink()
+
+    dates = {
+        "docs/refreshed.md": date(2026, 9, 20),  # the checkpoint day it was refreshed to (S-7)
+        "docs/protected.md": date(2026, 9, 19),  # its writing day, before the crossing (criterion 8)
+        "docs/stale.md": date(2026, 9, 19),  # its writing day, which its stamp predates
+        "docs/far-future.md": date(2026, 9, 10),  # a later stamp than its day
+        "docs/double.md": date(2026, 9, 10),
+        "docs/gone.md": date(2026, 9, 10),  # deleted since: nothing on disk to judge
+    }
+    found = {f: (kind, detail) for f, kind, detail in cfc.scoped_findings(repo, dates)}
+    assert found == {
+        "docs/stale.md": ("other-day", "updated 2026-09-10 is not the attempt's stamp day 2026-09-19"),
+        "docs/far-future.md": ("other-day", "updated 2099-01-01 is not the attempt's stamp day 2026-09-10"),
+        "docs/double.md": (cfc.DUPLICATE, ""),
+    }
+    stranger = _found(repo, today=date(2026, 9, 21), utc_today=date(2026, 9, 21))
+    assert stranger["docs/stranger.md"][0] == cfc.STALE, "the fixture lost its unrelated stale document"
+    assert "docs/stranger.md" not in found, "an unrelated stale document must not refuse the rerun"
