@@ -58,3 +58,16 @@ Spec review commit: b672117dd5cd58c46a308bf53315a976cce403c6
 | F-14 | MINOR | SPEC | base | DoD bullets 1 and 4 | The DoD puts the maintainer's rule-set edit in this pull request and requires `Closes-Bead: coding-harness-5ane.22` on the pull request's last commit. The spec does not say which commit that is. (a) The maintainer's rule-set commit carries the trailer. (b) The attempt adds a commit after the maintainer's. That needs a resumed run after the human edit, and the spec names no such step. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-03: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1394 files, 6515 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1394 files, 6518 commits, 12 rules.
+## Phase 2a — Opus 5.5, 2026-12-03
+
+Spec fingerprint: sha256:93587bbac95f82814ffcf3b124e2c034a928390f29bf05398b372f0d57ef4d0c
+
+Spec review commit: ced2ae94878527a027e002a68ffb6498dff11c66
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-15 | MAJOR | SPEC | base | AC 8; Protected areas ("its proposed row edit"); DoD bullet 1; `tests/test_regelwerk.py:236-257` | The spec gives the maintainer only a row edit and a patch version increment. Applied as written, that turns `make verify` red on the final head. `test_version_is_semver_and_history_is_monotone` requires the top change-history entry to equal the new version, and `test_sync_impact_entry_exists_for_the_current_version` requires that entry to carry four mandatory lines (`Geändert:`, `Tests:`, `Agents/Hooks/Templates:`, `lakeswitch-ai:`). The spec never mentions this entry or says who drafts it. Its `lakeswitch-ai:` line also needs a decision the spec does not make: what LakeSwitch has to follow up. | Opus | open | — |
+| F-16 | MINOR | SPEC | base | AC 8; DoD bullet 1 ("Existing rule-set tests check valid references"); `tests/test_regelwerk.py:158-187` | The DoD claim does not hold for the test reference in this row. The check that a named enforcer exists returns early for rules below level 3, and the level-2 check looks only at `Ramp:` entries. Refuting case: RB-A2 stays at level 2 and its row names a misspelled or nonexistent test beside `Ramp:agents-tool-scopes`; every rule-set test stays green. The part of AC 8 that names the test can therefore go red only through a human reading the row, and the spec relies on a machine check that does not cover it. | Opus | open | — |
+| F-17 | MINOR | SPEC | base | Terms; AC 6; AC 8; Non-goals ("The remaining obligations are tracked separately") | The first clause of RB-A2 applies to every read-only agent, but the enforcer covers five named files. A new agent described as read-only that carries `Bash` passes it. Non-goals lists future roles next to the shell-scope and deny clauses and then says the remaining obligations are tracked in `coding-harness-1ecn`. `decisions.md` (Q-1, F-13) limits that bead and the valve to shell scopes and the four deny entries. The spec does not say where the uncovered part of the first clause is tracked, so closing the valve could raise RB-A2 to level 4 with that gap still open. | Opus | open | — |
