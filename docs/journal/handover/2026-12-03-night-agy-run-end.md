@@ -158,3 +158,46 @@ Task status stays in Beads (`.beads/`, synced to `refs/dolt/data` on `origin`).
 - **`feat/isolated-attempts` (`5e7f0818`):** `env HOME=/tmp/empty-home-s9r .venv/bin/pytest tests/test_stage2_attempts.py --tb=short -q` -> `34 passed in 16.36s`.
 - **`feat/advance-verb` (`4f03b012`):** targeted `test_lanes.py` + `test_kit.py` + `test_ci.py` -> `323 passed` (empty `HOME`) + `test_no_declared_reason_cites_a_closed_or_unknown_bead` (`1 passed in 1.22s`).
 - **`test/read-only-agents-no-shell` (`d8ae7226`) & `feat/guard-no-silencer` (`791bd4c8`):** document gates (`frontmatter-current`, `plans-registry`, `interview-minimums`, `question-context`, `decision-continuity`, `adr-answers`) green before Round-2 drafts (`98a3a8`, `665780`).
+
+## Addendum — 2026-12-03, 21:55 CET: evening work, session taken over by Claude Code
+
+The Antigravity session `b0a2a863` continued after this handover (maintainer, 19:07 CET:
+work until 22:00 and ask the open questions). It then hit its Gemini quota; the last message,
+at about 21:45 CET, reports a reset in about 116 hours. The maintainer asked Claude Code
+(Opus 5.5) to take the session over. This addendum replaces the closing step it could not finish.
+
+### Resume here
+
+Run `implement` for `read-only-agents-no-shell` (bead `coding-harness-5ane.22`, read-only agents
+without a shell) in `.claude/worktrees/read-only-agents-no-shell` @ `fb33dbe2`. Its final draft is
+done and round 3 raised no ambiguity. Start it through `scripts/jobs.py start`. Not started yet.
+
+### What changed since the handover
+
+- **PR #498** (`coding-harness-0ysc`) merged at 19:03 CET; `origin/main` is `732af4e9`.
+- **`coding-harness-z40g` (`advance-verb`):** the maintainer chose Option B: `scripts/lanes.py`
+  starts each step through `scripts/jobs.py`, and ADR 0026 stays without an exception. Recorded in
+  the bead only. Code, spec criterion 7 and the round-1 triage are not changed yet; the worktree
+  still holds an uncommitted `findings.md`.
+- **`coding-harness-har2.1` (`review-mechanism` @ `36127abf`):** the fourth spec-review round was
+  authorized and ran. It left four ambiguities, so `implement` is blocked.
+- **`coding-harness-5ane.22`:** the maintainer chose Option B for F-9: RB-A2 stays at level 2.
+- **`coding-harness-5ane.23` (`guard-no-silencer` @ `70a142ee`):** round 3, the last allowed one,
+  left one ambiguity, so `implement` is blocked.
+
+### Needed from the maintainer
+
+Full context for both is in the bead notes.
+
+1. `coding-harness-5ane.23`, S-16: which Python text is scanned for silencers? Recommended: hook
+   commands, `REGISTRATIONS` commands and subprocess arguments, not every string.
+2. `coding-harness-har2.1`, S-31, S-32, S-34, S-35. Recommended readings: A, B, A, B.
+3. Open with green CI: PR #493, #495, #497 and #499 (this one).
+
+### Sessions and ownership
+
+- No detached job was running at 21:47 CET (`scripts/jobs.py list`, last 15 entries).
+- The quota-blocked session is still open in tmux `agy-night-coding-harness`, with its
+  schedules and `caffeinate`. It was not stopped. Do not resume it beside another writer.
+- `claude-mp` and `agy-coding-harness` are also open in the main checkout. Claude Code therefore
+  wrote nothing to the tracker.
