@@ -56,6 +56,27 @@ import leakcheck  # noqa: E402
 import next_step  # noqa: E402
 import omnigent_policy  # noqa: E402
 import plans_registry  # noqa: E402
+
+
+@pytest.mark.parametrize("failure", ["oserror", "encoding"])
+def test_bead_records_unreadable_export_returns_none(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, failure: str
+) -> None:
+    export = tmp_path / "beads.jsonl"
+    export.write_bytes(b"\xff" if failure == "encoding" else b"{}")
+    if failure == "oserror":
+
+        def fail_read(_self: Path, *_args: object, **_kwargs: object) -> str:
+            raise OSError("unreadable export")
+
+        monkeypatch.setattr(Path, "read_text", fail_read)
+    try:
+        records = plans_registry._bead_records(export)
+    except (OSError, UnicodeDecodeError) as exc:
+        pytest.fail(f"unreadable export should return None, raised {exc!r}")
+    assert records is None
+
+
 import runner_clock_guard  # noqa: E402
 import stage2  # noqa: E402
 import stage2_go  # noqa: E402
@@ -479,7 +500,10 @@ class World:
         )
 
     def write_findings(self, *lines: str) -> None:
-        self.findings.write_text("# Findings — demo\n\n" + "\n\n".join(lines) + "\n", encoding="utf-8")
+        # A header as the real record carries it, stamped with the runner's own day, so the
+        # runner's stamp changes no byte: the map holds this file like every document below `plans/`.
+        header = f"---\ntitle: Findings\nupdated: {stage2.today()}\nbead: demo-1\n---\n\n"
+        self.findings.write_text(header + "# Findings — demo\n\n" + "\n\n".join(lines) + "\n", encoding="utf-8")
 
 
 def decide_record(w: World, status: str = "taken — test_a", broke: str = "no", origin: str = "base") -> None:
@@ -706,8 +730,13 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     (root / "src" / "app.py").write_text("value = 1\n", encoding="utf-8")
     shutil.copytree(REPO_ROOT / "prompts", root / "prompts")
     pin_the_ladder(root / "model-endpoints.yaml")
+    # Every document below `plans/` is held, as in the repository, so the fixtures carry headers.
+    # The one exception is the rendered index, which has none: the checkpoint refuses a held
+    # document that cannot carry a stamp (stamp-day-source).
     (root / "provenance.yaml").write_text(
-        "paths:\n  - {prefix: 'plans/', frontmatter: required}\nexcluded: []\n", encoding="utf-8"
+        "paths:\n  - {prefix: 'plans/', frontmatter: required}\n"
+        "  - {prefix: 'plans/INDEX.md', frontmatter: optional}\nexcluded: []\n",
+        encoding="utf-8",
     )
     (root / "scripts").mkdir()
     for script in (Path(plans_registry.__file__).name, "_verdict.py", "venv_guard.py"):
@@ -771,6 +800,11 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     # the document subset as an unprotected `seconds` gate that matches the stand-in's document
     # vector — a test that needs another shape rewrites this file and commits the rewrite.
     (root / "decisions").mkdir()
+    # ADR 0014: the criterion-ledger gate the runner reuses reads the tree's
+    # adoption day and is not measured without a usable record (exit 3).
+    (root / "decisions" / "adoption.yaml").write_text(
+        "schema_version: 1\nadopted:\n  criterion-ledger: 2026-10-29\n", encoding="utf-8"
+    )
     (root / "decisions" / "gates.yaml").write_text(
         yaml.safe_dump(
             {
@@ -2488,19 +2522,21 @@ class PinnedStampDate:
 def pinned_stamp_date(monkeypatch: pytest.MonkeyPatch, day: dt.date) -> PinnedStampDate:
     """Pin the runner's stamp reads and the test's comparison onto one settable date.
 
-    A `dt.date` subclass overriding only its `today()` classmethod sits on the
-    shared `datetime` module (`stage2.dt`), the module-attribute precedent of
-    `tests/test_stage2_terms_expiry.py`: the stamp reads in `scripts/stage2.py`
-    and `stage2.today()` resolve it at call time.
+    The runner's one clock boundary (`stage2.clock_now`) keeps its real
+    monotonic value and takes a whole consistent reading of the pinned day:
+    noon UTC at offset zero, with that local date. The stamp reads in
+    `scripts/stage2.py`, the checkpoint's commit date and `stage2.today()`
+    resolve it at call time.
     """
     pinned = PinnedStampDate(day)
+    real_clock = stage2.clock_now
 
-    class PinnedDate(dt.date):
-        @classmethod
-        def today(cls) -> dt.date:
-            return pinned.current
+    def pinned_clock() -> stage2.ClockReading:
+        reading = real_clock()
+        local = dt.datetime.combine(pinned.current, dt.time(12), tzinfo=dt.UTC)
+        return dataclasses.replace(reading, utc=local, local_date=pinned.current, local_offset=dt.timedelta(0))
 
-    monkeypatch.setattr(stage2.dt, "date", PinnedDate)
+    monkeypatch.setattr(stage2, "clock_now", pinned_clock)
     return pinned
 
 
@@ -2780,6 +2816,195 @@ def test_explore_removes_only_opening_skeleton_text(world: World) -> None:
     added = after[len(before_refusal) :].strip()
     assert added.startswith(b"Stage-2 call,"), "more than the audit line landed"
     assert b"Runner exploration" not in added, "a rejected answer landed as research"
+
+
+# ---------------------------------------------------------------------------
+# The bead's topic in a new change's research (bead coding-harness-5vts)
+# ---------------------------------------------------------------------------
+
+TOPIC_BEAD = "coding-harness-tpc1"
+OTHER_BEAD = "coding-harness-tpc2"
+
+
+def change_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rows: list[dict] | None) -> Path:
+    """A git worktree with its own plans/ tree and bead export, for `scripts/new_change.py`.
+
+    `rows` are the export's JSON lines; None leaves the export missing. The stamp date is pinned,
+    so a preview and a creation in one test compare the same bytes across local midnight.
+    """
+    import new_change
+
+    repo = tmp_path / "entry"
+    repo.mkdir()
+    (repo / ".gitkeep").write_text("", encoding="utf-8")
+    for args in (
+        ("init", "--initial-branch=main", "--quiet"),
+        ("config", "user.email", "test@example.invalid"),
+        ("config", "user.name", "Test"),
+        ("add", "-A"),
+        ("commit", "-m", "fixture", "--quiet"),
+    ):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True)
+    root = repo / "plans"
+    (root / "changes").mkdir(parents=True)
+    (root / "specs").mkdir()
+    monkeypatch.setattr(plans_registry, "REPO", repo)
+    monkeypatch.setattr(plans_registry, "PLANS", root)
+    monkeypatch.setattr(plans_registry, "INDEX", root / "INDEX.md")
+    if rows is not None:
+        (repo / ".beads").mkdir()
+        lines = "".join(json.dumps(row) + "\n" for row in rows)
+        (repo / ".beads" / "issues.jsonl").write_text(lines, encoding="utf-8")
+
+    class PinnedDate(dt.date):
+        @classmethod
+        def today(cls) -> dt.date:
+            return dt.date(2026, 11, 28)
+
+    monkeypatch.setattr(new_change.dt, "date", PinnedDate)
+    return root
+
+
+def test_new_change_copies_bead_description(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Spec criterion 1. Planted faults: the topic comes from another bead, its heading is absent, or the
+    # description is rewritten — or left unquoted, so its fence masks every later line of the file.
+    import new_change
+
+    separator = chr(0x2028)  # a line break for `str.splitlines`; it must become a space
+    description = f"First line\r\nsecond{separator}part\rthird\n  \t\n```python\nStage-2 call, attempt 9 · planted\n"
+    description += "## not a heading\n"
+    root = change_entry(
+        tmp_path,
+        monkeypatch,
+        [
+            {"id": OTHER_BEAD, "status": "open", "description": "The other bead's topic."},
+            {"id": TOPIC_BEAD, "status": "in_progress", "description": description},
+        ],
+    )
+    assert new_change.main(["probe", "--bead", TOPIC_BEAD]) == 0
+    text = (root / "changes" / "probe" / "research.md").read_text(encoding="utf-8")
+    body = text.split("\n---\n", 1)[1]
+    heading = f"## Topic (bead {TOPIC_BEAD})\n\n"
+    assert body.count("## Topic (bead ") == 1 and heading in body, "the heading is absent or names another bead"
+    assert "other bead's topic" not in text, "the topic came from another bead"
+    assert new_change.BODY_TEMPLATE.format(titel="probe") in body, "the generated notices lost their exact bytes"
+    assert body.index("# probe — Research\n") < body.index(heading), "the topic is not below the research title"
+    lines = body.split(heading, 1)[1].rstrip("\n").split("\n")
+    assert all(line == ">" or line.startswith("> ") for line in lines), f"an unquoted description line: {lines}"
+    assert lines[3] == ">", "a spaces-and-tabs line is not written as a blank quote line"
+    unquoted = "\n".join("" if line == ">" else line[2:] for line in lines)
+    expected = "First line\nsecond part\nthird\n\n```python\nStage-2 call, attempt 9 · planted\n## not a heading"
+    assert unquoted == expected, "the quoted description differs from the tracker text"
+    assert stage2.research_visible_text(text) == text, "the description's fence masks lines of the research file"
+
+
+@pytest.mark.parametrize(
+    "row",
+    [{}, {"description": ""}, {"description": " \n\t \r\n "}, {"description": None}],
+    ids=["absent", "empty", "whitespace", "null"],
+)
+def test_new_change_names_missing_description(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, row: dict) -> None:
+    # Spec criterion 2. Planted faults: no topic section without a description, or a section that
+    # quotes an invented or blank description instead of naming the missing one.
+    import new_change
+
+    root = change_entry(tmp_path, monkeypatch, [{"id": TOPIC_BEAD, "status": "open", **row}])
+    assert new_change.main(["probe", "--bead", TOPIC_BEAD]) == 0
+    text = (root / "changes" / "probe" / "research.md").read_text(encoding="utf-8")
+    heading = f"## Topic (bead {TOPIC_BEAD})\n\n"
+    assert heading in text, "the topic section is absent"
+    section = text.split(heading, 1)[1]
+    assert len(section.strip().splitlines()) == 1, f"more than the message: {section!r}"
+    assert not section.startswith(">"), f"a description was quoted: {section!r}"
+    assert f"no description for {TOPIC_BEAD}" in section and "missing or empty" in section, section
+
+
+def test_new_change_preview_matches_topic(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Spec criterion 3. Planted fault: the preview builds its own body without the topic, or another one.
+    import new_change
+
+    rows = [{"id": TOPIC_BEAD, "status": "open", "description": "Preview topic.\n\nSecond paragraph."}]
+    root = change_entry(tmp_path, monkeypatch, rows)
+    assert new_change.main(["probe", "--bead", TOPIC_BEAD, "--dry-run"]) == 0
+    preview = capsys.readouterr().out
+    assert not (root / "changes" / "probe").exists(), "the preview wrote the change"
+    assert new_change.main(["probe", "--bead", TOPIC_BEAD]) == 0
+    capsys.readouterr()
+    written = (root / "changes" / "probe" / "research.md").read_text(encoding="utf-8")
+    topic = written[written.index(f"## Topic (bead {TOPIC_BEAD})") :]
+    assert topic.endswith("> Preview topic.\n>\n> Second paragraph.\n"), topic
+    assert topic in preview, "the preview omits or changes the topic"
+    assert written in preview, "the preview differs from what creation writes"
+
+
+@pytest.mark.parametrize("case", ["missing export", "absent bead", "closed bead"])
+def test_new_change_keeps_bead_refusals(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], case: str
+) -> None:
+    # Spec criterion 6. Planted fault: reading the description from the records lets creation pass
+    # a missing export, an absent bead or a closed one, or loses the refusal's message.
+    import new_change
+
+    rows = {
+        "missing export": None,
+        "absent bead": [{"id": OTHER_BEAD, "status": "open", "description": "Not this bead."}],
+        "closed bead": [{"id": TOPIC_BEAD, "status": "closed", "description": "A closed topic."}],
+    }[case]
+    refusal = {
+        "missing export": "missing or empty",
+        "absent bead": f"Bead '{TOPIC_BEAD}' is not in the export",
+        "closed bead": f"Bead '{TOPIC_BEAD}' is 'closed' in the export",
+    }[case]
+    root = change_entry(tmp_path, monkeypatch, rows)
+    for options in ((), ("--dry-run",)):
+        assert new_change.main(["probe", "--bead", TOPIC_BEAD, *options]) == 2, f"{case} {options} created"
+        out = capsys.readouterr().out
+        assert refusal in out and "## Topic" not in out, f"{case} {options} lost its refusal: {out}"
+        assert not (root / "changes" / "probe").exists(), f"{case} {options} wrote the change"
+
+
+def topic_skeleton(description: object) -> str:
+    """The research skeleton as `scripts/new_change.py` now writes it for bead demo-1: notices, then the topic."""
+    import new_change
+
+    header = research_skeleton().removesuffix(new_change.BODY_TEMPLATE.format(titel="demo"))
+    return header + new_change.research_body("demo", "demo-1", description)
+
+
+TOPIC_DESCRIPTION = "Carry the bead's topic.\n\n```text\nStage-2 call, planted in the description\n## planted"
+
+
+def test_research_publication_preserves_generated_topic(world: World) -> None:
+    # Spec criterion 4. Planted fault: the publication treats the topic as part of the opening it strips,
+    # or the description's fence or heading moves the opening boundary.
+    import new_change
+
+    world.research.write_text(topic_skeleton(TOPIC_DESCRIPTION), encoding="utf-8")
+    topic = new_change.topic_section("demo-1", TOPIC_DESCRIPTION)
+    assert "> Carry the bead's topic.\n" in topic
+    world.script(claude=[{"stdout": "Fact from `src/app.py`."}])
+    assert world.run("explore") == 0
+    text = world.research.read_text(encoding="utf-8")
+    assert text.count(topic) == 1, "the publication dropped or changed the topic section"
+    assert text.index("# demo — Research") < text.index(topic) < text.index("## Runner exploration")
+
+
+def test_research_publication_removes_notices_with_topic(world: World) -> None:
+    # Spec criterion 5. Planted fault: the topic below the notices stops their removal.
+    import new_change
+
+    world.research.write_text(topic_skeleton(TOPIC_DESCRIPTION), encoding="utf-8")
+    world.script(claude=[{"stdout": "Fact from `src/app.py`."}])
+    assert world.run("explore") == 0
+    text = world.research.read_text(encoding="utf-8")
+    for notice in stage2.skeleton_notices():
+        assert notice not in text, f"a generated notice survived the publication: {notice[:40]}"
+    assert "file is empty until it has run" not in text and "Bring the provenance up to date" not in text
+    body_start = text.index("\n---\n", 4) + len("\n---\n")
+    assert stage2.research_opening_notices(text, body_start) == []
+    assert "# demo — Research\n\n" + new_change.topic_section("demo-1", TOPIC_DESCRIPTION) in text
 
 
 def anthropic_haiku_problems(declaration: dict) -> list[str]:
@@ -7599,7 +7824,7 @@ def test_checkpoint_git_failure_keeps_every_diagnostic_line(
     monkeypatch.setattr(stage2, "_held_prefixes", lambda _root: ())
     monkeypatch.setattr(stage2, "changed_paths", lambda _root: set())
     monkeypatch.setattr(stage2, "uncommittable", lambda *_args: [])
-    monkeypatch.setattr(stage2, "_git_output", lambda _root, *args: "1" if args[0] == "rev-list" else "")
+    monkeypatch.setattr(stage2, "_git_output", lambda _root, *args, **_kwargs: "1" if args[0] == "rev-list" else "")
     diagnostic = "fatal: could not read baseline object\n\nhint: restore the missing object\n"
     monkeypatch.setattr(
         stage2.subprocess,
@@ -7617,21 +7842,139 @@ def test_checkpoint_git_failure_keeps_every_diagnostic_line(
             assert line in message, f"checkpoint discarded Git's diagnostic: {line}"
 
 
-@pytest.mark.parametrize("verb", ["explore", "implement"])
-def test_a_change_name_after_the_stage2_off_flag_is_named_as_eaten(
-    world: World, verb: str, capsys: pytest.CaptureFixture[str]
+@pytest.mark.parametrize("verb", ["explore", "implement", "repair"])
+def test_stage2_off_requires_a_value(world: World, capsys: pytest.CaptureFixture[str], verb: str) -> None:
+    # Criterion 1. Planted fault: the bare flag starts a call, succeeds, or main catches and
+    # converts the parser exit. The value is mandatory, and argparse refuses on its own.
+    with pytest.raises(SystemExit) as raised:
+        world.run(verb, "demo", "--stage2-off")
+    assert raised.value.code == 2
+    assert "--stage2-off" in capsys.readouterr().err
+    assert world.calls() == []
+
+
+@pytest.mark.parametrize("reason", ["demo", "GLM weekly limit until 2026-12-01"])
+def test_stage2_off_required_reason_preserves_routes(
+    world: World, monkeypatch: pytest.MonkeyPatch, reason: str
 ) -> None:
+    # Criterion 2. Planted fault: a supported invocation rejects the supplied reason, replaces
+    # it, or chooses another route: explore runs alone on Haiku and carries the reason along.
+    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on Stage 1: {name}"))
+    world.script(claude=[{"stdout": f"Route fact from `src/app.py` with {reason}."}])
+    assert world.run("explore", "demo", "--stage2-off", reason) == 0
+    argv = world.calls("claude")[0]["argv"]
+    assert argv[argv.index("--model") + 1] == "claude-haiku-5-5", reason
+    text = world.research.read_text(encoding="utf-8")
+    assert "route stage-1" in text and f"reason {reason}" in text, (reason, text)
+
+
+def test_stage2_off_required_reason_preserves_the_implement_route(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Criterion 2 for implement (loop row L3-1; repair is pinned by
+    # test_stage2_off_repairs_with_one_sonnet_attempt_and_records_the_reason). Planted fault: the
+    # supplied reason is replaced or implement leaves its Stage-1 route (Sonnet 5.5).
+    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on Stage 1: {name}"))
+    successful_implementation(world)
+    reason = "GLM weekly limit until 2026-12-01"
+    assert world.run("implement", "demo", "--stage2-off", reason) == 0
+    calls = world.calls("claude")
+    assert calls, "implement made no Stage-1 call"
+    argv = calls[0]["argv"]
+    assert argv[argv.index("--model") + 1] == "claude-sonnet-5-5"
+    assert f"reason: {reason}" in world.plan.read_text(encoding="utf-8")
+
+
+def test_stage2_off_reason_remains_in_call_record(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Criterion 3. Planted fault: the phase artefact's call record omits the supplied reason,
+    # replaces it with the retired default, or moves it out of the runner route section.
+    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on Stage 1: {name}"))
+    successful_implementation(world)
+    reason = "GLM weekly limit until 2026-12-01"
+    assert world.run("implement", "demo", "--stage2-off", reason) == 0
+    record = world.plan.read_text(encoding="utf-8")
+    assert f"reason: {reason}" in record, record
+    assert "stage 2 disabled by caller" not in record, "the retired default replaced the caller's reason"
+    assert record.index("## Runner route") < record.index("## Time used")
+
+
+@pytest.mark.parametrize("verb", ["explore", "implement"])
+def test_stage2_off_reason_without_change_refuses(world: World, verb: str, capsys: pytest.CaptureFixture[str]) -> None:
+    # Criterion 4. Planted fault: a change name after the flag starts a call without the
+    # positional change, or the removed consumed-change guard still answers instead.
     assert world.run(verb, None, "--stage2-off", "demo") == 2
     error = capsys.readouterr().err
-    assert "`demo` was taken as the --stage2-off reason" in error and "--stage2-off=REASON" in error
+    assert "Name the change" in error, error
+    assert "was taken as the --stage2-off reason" not in error, "the removed guard answered"
     assert world.calls() == []
 
 
 @pytest.mark.parametrize("verb", ["draft", *REVIEW_VERBS, "release-loop"])
 def test_stage2_off_is_only_for_work_verbs(world: World, verb: str) -> None:
     # Criterion 26. Planted fault: `draft` joins the verbs that accept `--stage2-off`.
-    assert world.run(verb, "demo", "--stage2-off") == 2
+    assert world.run(verb, "demo", "--stage2-off", "r") == 2
     assert world.calls() == []
+
+
+def stage2_off_instruction_problems(texts: dict[str, str]) -> list[str]:
+    """Criterion 8: every current instruction that shows the fallback requires the reason value."""
+    found = []
+    for name, text in texts.items():
+        if "--stage2-off [REASON]" in text:
+            found.append(f"{name} presents the reason as optional")
+        if re.search(r'--stage2-off "?<reason>', text):
+            found.append(f"{name} spells the placeholder other than <REASON>")
+        if re.search(r"`[^`\n]*\b(?:explore|implement|repair)\s+<change>\s+--stage2-off`", text):
+            found.append(f"{name} presents a bare fallback invocation")
+    for name in ("docs/WORKFLOW.md", "prompts/01-explore.md", "prompts/04-implement.md", "README.md"):
+        if "--stage2-off <REASON>" not in texts[name]:
+            found.append(f"{name} shows no mandatory reason value")
+    if "--stage2-off <REASON>" not in texts["scripts/stage2.py module docstring"]:
+        found.append("the module docstring shows no mandatory reason value")
+    if "--stage2-off REASON" not in texts["scripts/stage2.py --help"]:
+        found.append("the --help text shows no mandatory reason value")
+    if "add --stage2-off <REASON>" not in texts["scripts/stage2.py next-step message"]:
+        found.append("the next-step message shows no mandatory reason value")
+    return found
+
+
+def test_stage2_off_current_instructions_require_reason(capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 8. Planted fault: a current instruction presents the reason as optional or the
+    flag as bare, so an invocation a caller copies from it is refused with exit 2."""
+    with pytest.raises(SystemExit):
+        stage2.main(["--help"])
+    usage = capsys.readouterr().out
+    texts = {
+        "docs/WORKFLOW.md": WORKFLOW.read_text(encoding="utf-8"),
+        "prompts/01-explore.md": (PROMPTS / "01-explore.md").read_text(encoding="utf-8"),
+        "prompts/04-implement.md": (PROMPTS / "04-implement.md").read_text(encoding="utf-8"),
+        "README.md": (REPO_ROOT / "README.md").read_text(encoding="utf-8"),
+        "scripts/stage2.py module docstring": stage2.__doc__ or "",
+        "scripts/stage2.py --help": usage,
+        "scripts/stage2.py next-step message": (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8"),
+    }
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        texts["docs/WORKFLOW.md"] = texts["docs/WORKFLOW.md"].replace(
+            "implement <change> --stage2-off <REASON>", "implement <change> --stage2-off", 1
+        )
+    assert stage2_off_instruction_problems(texts) == []
+    planted = {
+        **texts,
+        "docs/WORKFLOW.md": texts["docs/WORKFLOW.md"].replace("--stage2-off <REASON>", "--stage2-off [REASON]", 1),
+    }
+    assert stage2_off_instruction_problems(planted), "an optional reason is not detected"
+    planted = {
+        **texts,
+        "docs/WORKFLOW.md": texts["docs/WORKFLOW.md"].replace("--stage2-off <REASON>", "without a reason"),
+    }
+    assert stage2_off_instruction_problems(planted), "a missing reason value is not detected"
+
+
+def test_stage2_off_remaining_instruction_mentions_require_reason() -> None:
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    assert "`--stage2-off <REASON>`: where Stage 2 is off" in workflow
+    assert "`--stage2-off <REASON>` included, and a change implemented" in workflow
+    assert "and `--stage2-off <REASON>` to explore, implement and repair" in (stage2.__doc__ or "")
 
 
 def test_filling_the_marks_keeps_the_updated_stamp_current(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -13117,6 +13460,7 @@ def decide_provenance_prefix(world: World, prefix: str) -> None:
     (world.root / "provenance.yaml").write_text(
         "paths:\n"
         "  - {prefix: 'plans/', frontmatter: required}\n"
+        "  - {prefix: 'plans/INDEX.md', frontmatter: optional}\n"
         f"  - {{prefix: '{prefix}', allowed: [human-decided]}}\n",
         encoding="utf-8",
     )
@@ -15414,9 +15758,7 @@ class FakeClock:
     the adapters (`utc_now`, `monotonic_now`, `today`, `terms_today`) and every
     read behind them follow it: measured spans, `remaining`, the round
     deadlines and the document stamps. The three domains are separate values.
-    The local date stays the machine's real calendar unless a test sets
-    `local_date`, because the gates that compare a stamp against today keep
-    their own clock.
+    The local date follows the controlled UTC day unless a test sets `local_date`.
     """
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, start: dt.datetime, wall_drift: float = 0.0) -> None:
@@ -15436,7 +15778,7 @@ class FakeClock:
         return 1000.0 + self.now
 
     def local(self) -> dt.date:
-        return self.local_date if self.local_date is not None else dt.date.today()
+        return self.local_date if self.local_date is not None else self.wall().date()
 
     def advance(self, seconds: float) -> None:
         """Move every domain of the fake on by `seconds`, at the boundary the test names."""
@@ -16291,7 +16633,7 @@ def test_idle_retry_cannot_reuse_previous_work(world: World, verb: str) -> None:
             "plant": {
                 "src/app.py": "value = 2\n",
                 "tests/test_fix.py": FIX_TEST,
-                "plans/changes/demo/third.md": "x = 1\n",
+                "plans/changes/demo/third.md": f"---\ntitle: Third\nupdated: {stage2.today()}\n---\n\nx = 1\n",
             }
         }
     baseline = script_work(world, verb, steps, [{"stdout": "red\n", "exit": 1}, GREEN, GREEN])
@@ -18931,10 +19273,16 @@ def test_repair_lifecycle_checkpoint_rollback_reports_restoration(
     assert world.calls("make"), "the passing attempt must reach the checkpoint guard"
     assert git(world.root, "rev-parse", "HEAD") == baseline
     assert (world.root / "src/app.py").read_text(encoding="utf-8") == "value = 1\n"
+    # The pre-check restoration line survives the rollback's findings restore; the rollback moved
+    # nothing itself, so no second line calls the fields unchanged (restore-keeps-runner-entries,
+    # criterion 6).
+    lines = [line for line in world.text().splitlines() if line.startswith(stage2.RESTORATION_PREFIX)]
+    assert len(lines) == 1, "the pre-check report is missing, repeated or contradicted"
     for relative, content in baseline_bytes.items():
         standing = (world.root / relative).read_text(encoding="utf-8")
         assert stage2.frontmatter_fields(standing) == stage2.frontmatter_fields(content.decode("utf-8")), relative
         assert f"{relative} — status, implementation_status" in restored_line(world)
+    assert stage2.LIFECYCLE_UNCHANGED not in restored_line(world)
     assert "fixed — tests/test_fix.py::test_fix" not in world.text()
 
 
@@ -22099,7 +22447,10 @@ def test_repair_allows_new_paths_within_scope(world: World, kind: str) -> None:
         granted = record.read_text(encoding="utf-8").replace("| src/app.py:1 |", "| src/ |")
         record.write_text(granted, encoding="utf-8")
     extra, content = {
-        "change-folder": ("plans/changes/demo/notes.md", "note\n"),
+        "change-folder": (
+            "plans/changes/demo/notes.md",
+            f"---\ntitle: Notes\nupdated: {stage2.today()}\n---\n\nnote\n",
+        ),
         "tests": ("tests/test_extra.py", "def test_extra():\n    assert True\n"),
         "named-directory": ("src/new_helper.py", "helper = 1\n"),
     }[kind]
@@ -24875,7 +25226,7 @@ def implement_line_problems(line: str) -> list[str]:
         found.append("the implement prompt does not name the live runner verb")
     if "Sonnet 5.5 at effort `medium`" not in line or "claude-sonnet-5-5" not in line:
         found.append("the implement prompt does not pin the Stage-1 route to Sonnet 5.5 at effort `medium`")
-    if "--stage2-off [REASON]" not in line:
+    if "--stage2-off <REASON>" not in line:
         found.append("the implement prompt does not name the explicit fallback option")
     if "leak-check BLOCK stops" not in line or "never falls back" not in line:
         found.append("the implement prompt does not stop a leak without fallback")
@@ -24898,7 +25249,7 @@ def test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback() ->
     assert line.startswith("GLM 5.3 Flash —")
     for required in (
         "stage2.py explore <change>",
-        "--stage2-off [REASON]",
+        "--stage2-off <REASON>",
         "Haiku 5.5 explores",
         "leak-check BLOCK stops",
         "never falls back",
@@ -24907,7 +25258,7 @@ def test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback() ->
     for planted in ("Haiku 5.5 — much input", "GLM 5.3 Flash — much input; Haiku 5.5 explores"):
         bad = model_line(f"**Model:** {planted}\n**Input:** x\n")
         assert not all(
-            phrase in bad for phrase in ("stage2.py explore <change>", "--stage2-off [REASON]", "Haiku 5.5 explores")
+            phrase in bad for phrase in ("stage2.py explore <change>", "--stage2-off <REASON>", "Haiku 5.5 explores")
         ), planted
 
 
@@ -24971,12 +25322,19 @@ def flash_runner_doctrine_problems(texts: dict[str, str]) -> list[str]:
         ("explore prompt", explore),
         ("implement prompt", implement),
     ):
-        if "--stage2-off [REASON]" not in one:
-            found.append(f"{name} does not name the explicit Stage-1 route")
         if "leak" not in one.lower() or not any(
             phrase in one.lower() for phrase in ("without fallback", "never falls back", "never selects the fallback")
         ):
             found.append(f"{name} does not stop on a leak without fallback")
+    for name, one in (
+        ("workflow", workflow),
+        ("explore prompt", explore),
+        ("implement prompt", implement),
+    ):
+        if "--stage2-off <REASON>" not in one:
+            found.append(f"{name} does not name the explicit Stage-1 route")
+    if not any(form in agents for form in ("--stage2-off [REASON]", "--stage2-off <REASON>")):
+        found.append("agents does not name the explicit Stage-1 route")
     if (
         not re.search(r"runner runs its post-run check|runner runs (?:exactly )?`make verify`", workflow)
         or "checkpoint commit" not in workflow
@@ -24997,7 +25355,7 @@ def test_the_doctrine_and_prompts_say_the_flash_verbs_are_live() -> None:
     texts = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in paths}
     assert flash_runner_doctrine_problems(texts) == []
     for name, needle, replacement in (
-        ("docs/WORKFLOW.md", "--stage2-off [REASON]", "automatic fallback"),
+        ("docs/WORKFLOW.md", "--stage2-off <REASON>", "automatic fallback"),
         ("AGENTS.md", "without fallback", "with fallback"),
         ("prompts/01-explore.md", "stage2.py explore <change>", "stage2.py research <change>"),
         ("prompts/04-implement.md", "file tools but no command tool", "all tools"),
@@ -25043,7 +25401,7 @@ def test_no_fable_in_the_routing_rows_or_the_prompts() -> None:
 def test_the_flash_rows_say_they_are_live_through_the_runner() -> None:
     one = flat(section(WORKFLOW.read_text(encoding="utf-8"), "## 4 · "))
     assert "The two Flash rows are live through the runner." in one
-    for phrase in ("`explore` starts phase 1", "`implement` starts phase 4", "--stage2-off [REASON]"):
+    for phrase in ("`explore` starts phase 1", "`implement` starts phase 4", "--stage2-off <REASON>"):
         assert phrase in one
     assert "The two Flash rows are decided and not built." not in one and "Until that is built" not in one
 
@@ -26707,7 +27065,7 @@ def test_baseline_cleanup_refuses_reinstated_external_parent(
     cache.symlink_to("relay" if chain else "../outside", target_is_directory=True)
     if chain:
         (world.root / "relay").symlink_to("../outside", target_is_directory=True)
-    world.findings.write_text("# Findings\n\n" + opus_review_block(world) + "\n", encoding="utf-8")
+    world.write_findings(opus_review_block(world))
     (world.root / ".gitignore").write_text("cache/\n", encoding="utf-8")
     git(world.root, "add", "-f", "cache")
     git(world.root, "add", "-A")
@@ -28242,6 +28600,152 @@ def test_review_diff_4000_probe_carries_free_cut_overshoots(world: World) -> Non
     probe = stage2.free_probe_prompt(world.root)
     assert probe is not None and diff in probe
     assert "the change diff was cut" not in probe
+
+
+# ---------------------------------------------------------------------------
+# Cut-round detection without round headings (plans/changes/cut-rounds-no-headings)
+# ---------------------------------------------------------------------------
+
+HEADINGLESS_STATE = {
+    "free": {"selected": []},
+    "paid": {"ladder": [], "flash": [], "rungs": []},
+    "consumed": [],
+}
+
+
+def headingless_record(*body: str, state: dict | None = HEADINGLESS_STATE) -> str:
+    """A non-empty record with no valid round heading: its furniture, the snapshot line, then `body`."""
+    lines = [f"{stage2.RECORD_HEADING}demo", "", *stage2.RECORD_INTRO.splitlines()]
+    if state is not None:
+        lines.append(f"{stage2.STATE_KEY}{json.dumps(state, sort_keys=True)}")
+    return "\n".join([*lines, "", *body]) + "\n"
+
+
+def test_cut_rounds_headingless_record() -> None:
+    """Criterion 1. Planted fault: `cut_rounds` pairs zero headings with one end position.
+
+    A record with no valid round heading reports no cut round, marker included: a marker under an
+    incomplete heading without a valid round is bare content, and the empty heading list is no
+    `zip` error (bead coding-harness-jmtl).
+    """
+    cut_statement = f"{stage2.CUT_LINE} 4000 of 4001 lines"
+    assert stage2.cut_rounds(headingless_record(cut_statement)) == [], "a marker without a round was reported"
+    incomplete = "## Round 1 —"  # fails the round-heading grammar: no round name follows
+    assert stage2.cut_rounds(headingless_record(incomplete, cut_statement)) == [], "a heading-less round was reported"
+
+
+def test_cut_rounds_ignores_invalid_headings() -> None:
+    """Criterion 2. Planted fault: `cut_rounds` starts a round at an incomplete heading.
+
+    Only the shared round-heading grammar bounds a round: an incomplete heading inside round 1
+    stays its content, so its marker is round 1's, and one in the preamble belongs to no round
+    (bead coding-harness-jmtl).
+    """
+    first = "## Round 1 — codex, pi, 2026-12-01"
+    second = "## Round 2 — pi, 2026-12-01"
+    truncated_heading = "## Round 2 —"
+    cut_statement = f"{stage2.CUT_LINE} 4001 lines. A clean answer over a cut diff does not end the loop."
+    record = "\n".join(
+        [
+            first,
+            "codex reported no finding.",
+            truncated_heading,
+            cut_statement,
+            "",
+            second,
+            "pi reported no finding.",
+        ]
+    )
+    assert stage2.cut_rounds(record) == [1], "an incomplete heading ended a round or moved its marker"
+    preamble = "\n".join(["## Round 9 —", cut_statement, "", first, "codex reported no finding."])
+    assert stage2.cut_rounds(preamble) == [], "a preamble marker became a cut round"
+
+
+def test_cut_rounds_valid_headings_preserve_order() -> None:
+    """Criterion 3. Regression guard: the extraction must not drop a marked round, keep an unmarked one or reorder.
+
+    The grammar swap must not move the numbers: a record of three valid rounds returns exactly its
+    marked rounds in record order, and the empty cases stay empty (bead coding-harness-jmtl).
+    """
+    cut_statement = f"{stage2.CUT_LINE} 4001 lines. A clean answer over a cut diff does not end the loop."
+    record = "\n".join(
+        [
+            "## Round 1 — codex, pi, 2026-12-01",
+            "codex reported no finding.",
+            "",
+            "## Round 2 — pi, 2026-12-01",
+            cut_statement,
+            "",
+            "## Round 3 — codex, 2026-12-01",
+            "codex reported a row.",
+            cut_statement,
+        ]
+    )
+    assert stage2.cut_rounds(record) == [2, 3], "a marked round was dropped, an unmarked kept or the order moved"
+    assert stage2.cut_rounds(None) == [] and stage2.cut_rounds("") == [], "an empty record grew rounds"
+
+
+def test_headingless_record_uses_released_cut_history() -> None:
+    """Criterion 4. Planted fault: `round_was_cut` raises on the heading-less record, release unread.
+
+    The stop check reads a heading-less record as holding no cut round of its own and still takes
+    the released block's `Cut rounds:` line (bead coding-harness-jmtl).
+    """
+    record = headingless_record("codex reported no finding.")
+    released = "\n".join(
+        [
+            f"{stage2.RELEASE_HEADING} 2026-12-01",
+            "No loop row was reported.",
+            "Rounds run: 2",
+            "Cut rounds: 2",
+        ]
+    )
+    assert stage2.round_was_cut(record, 2, released), "a released cut round read as uncut"
+    assert not stage2.round_was_cut(record, 1, released), "an unreleased round read as cut"
+
+
+def test_headingless_released_cut_history_reaches_review_loop_stop(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A released cut round must pass the clean-stop guard even with a heading-less record."""
+    record = headingless_record("codex reported no finding.", state=loop_state())
+    world.record().parent.mkdir(parents=True, exist_ok=True)
+    world.record().write_text(record, encoding="utf-8")
+    world.write_findings(f"{stage2.RELEASE_HEADING} 2026-12-01\nRounds run: 2\nCut rounds: 2\n")
+
+    class PassedStop(Exception):
+        pass
+
+    def after_stop(_root: Path) -> None:
+        raise PassedStop
+
+    monkeypatch.setattr(stage2, "endpoint_entry", after_stop)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(stage2, "round_was_cut", lambda *_args: False)
+    try:
+        stage2.review_loop(world.root, "demo")
+    except PassedStop:
+        pass
+    except stage2.CleanStop:
+        pytest.fail("released cut round incorrectly stopped the review loop as clean")
+    else:
+        pytest.fail("review loop did not reach the step after the clean-stop guard")
+
+
+def test_headingless_record_release_has_no_rounds() -> None:
+    """Criterion 5. Planted fault: the release rendering pairs zero headings with one end position.
+
+    A release of a heading-less record reports zero rounds and carries no `Cut rounds:` line, even
+    with a cut marker in the record; a record without its snapshot line keeps the named refusal
+    (bead coding-harness-jmtl).
+    """
+    cut_statement = f"{stage2.CUT_LINE} 4000 of 4001 lines"
+    block = stage2.release_block(headingless_record(cut_statement), "")
+    assert "Rounds run: 0" in block, block
+    assert "Cut rounds:" not in block, block
+    refusal = headingless_record(cut_statement, state=None)
+    with pytest.raises(stage2.Refused, match="no Loop state line"):
+        stage2.release_block(refusal, "")
 
 
 FORGED_FINDINGS = {
@@ -35364,6 +35868,539 @@ def test_spent_ladder_review_prompt_names_exhaustion() -> None:
     assert "it runs until a round is clean:" not in text
 
 
+# ---------------------------------------------------------------------------
+# the checkpoint's stamp day (stamp-day-source, bead coding-harness-5v6t)
+# ---------------------------------------------------------------------------
+
+
+def stamp_reading(
+    utc: dt.datetime, offset: dt.timedelta = dt.timedelta(0), day: dt.date | None = None
+) -> stage2.ClockReading:
+    """One controlled checkpoint reading: the instant, its local offset and the local day it shows.
+
+    A test that builds a reading itself controls every domain the checkpoint
+    binds at once - the stamps it writes, the commit it records and the rerun
+    that judges them - so a crossing is real between two chosen instants and
+    the machine's own clock and zone cannot leak into either side of an
+    assertion.
+    """
+    return stage2.ClockReading(
+        monotonic=1000.0,
+        utc=utc,
+        local_date=day if day is not None else utc.astimezone(dt.timezone(offset)).date(),
+        local_offset=offset,
+    )
+
+
+def full_findings(root: Path) -> dict[str, str]:
+    """The ordinary full-tree frontmatter verdicts, run far enough ahead to be date-stable."""
+    far = dt.date(2026, 12, 31)
+    return {f: kind for f, kind, _ in check_frontmatter_current.findings(root, far, far)}
+
+
+def test_checkpoint_stamp_matches_recorded_commit_day(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 1. Planted fault: the committed stamp precedes the checkpoint's recorded day.
+
+    The reading is deliberately in the past: a stamp or a commit date taken
+    from a fresh clock read would show the machine's day and fail here.
+    """
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    reading = stamp_reading(dt.datetime(2026, 11, 20, 10, 0, tzinfo=dt.UTC))
+    monkeypatch.setattr(stage2, "clock_now", lambda: reading)
+    baseline = git(world.root, "rev-parse", "HEAD")
+    world.plan.write_text(
+        world.plan.read_text(encoding="utf-8").replace("updated: 2026-09-30", "updated: 2026-11-18")
+        + "\nThe body line the attempt wrote.\n",
+        encoding="utf-8",
+    )
+    stage2.checkpoint(world.root, "demo", baseline)
+    day = git(world.root, "log", "-1", "--format=%cs")
+    assert day == "2026-11-20", "the commit did not record the controlled reading's day"
+    # `%ci`, not `%cI`: Git versions differ in writing a zero offset there as `Z` or `+00:00`.
+    assert git(world.root, "log", "-1", "--format=%ci") == "2026-11-20 10:00:00 +0000"
+    assert f"updated: {day}" in git(world.root, "show", "HEAD:plans/changes/demo/plan.md"), (
+        "the committed stamp is not the checkpoint commit's own day"
+    )
+    full = full_findings(world.root)
+    assert "plans/changes/demo/plan.md" not in full, "the committed document fails the ordinary frontmatter check"
+
+
+def test_checkpoint_stamp_survives_midnight(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 2. Planted fault: a pre-midnight stamp remains stale after the post-midnight checkpoint.
+
+    Preparation and checkpoint read their own controlled instants, so the
+    crossing is real between the two however fast the machine runs.
+    """
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    writing = stamp_reading(dt.datetime(2026, 11, 20, 22, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    crossing = stamp_reading(dt.datetime(2026, 11, 20, 23, 45, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    assert writing.local_date == dt.date(2026, 11, 20) and crossing.local_date == dt.date(2026, 11, 21)
+    baseline = git(world.root, "rev-parse", "HEAD")
+    monkeypatch.setattr(stage2, "clock_now", lambda: writing)
+    world.plan.write_text(world.plan.read_text(encoding="utf-8") + "\nThe body line the attempt wrote.\n")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original_stamp = check_frontmatter_current.stamp
+        monkeypatch.setattr(
+            check_frontmatter_current, "stamp", lambda path, day: original_stamp(path, day - dt.timedelta(days=1))
+        )
+    assert stage2.prepare_derived(world.root, stage2.foreign_env({})) == []
+    assert updated_of(world.plan) == dt.date(2026, 11, 20), "preparation left the stamp on another day"
+    monkeypatch.setattr(stage2, "clock_now", lambda: crossing)
+    stage2.checkpoint(world.root, "demo", baseline)
+    day = git(world.root, "log", "-1", "--format=%cs")
+    assert day == "2026-11-21", "the commit did not record the post-midnight day"
+    committed = git(world.root, "show", "HEAD:plans/changes/demo/plan.md")
+    assert f"updated: {day}" in committed, "the checkpoint committed the pre-midnight stamp across midnight"
+    full = full_findings(world.root)
+    assert "plans/changes/demo/plan.md" not in full, "the committed document is stale after the crossing"
+
+
+def test_checkpoint_stamp_uses_commit_offset_at_half_past_midnight(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterion 3. Planted fault: 00:30 +0100 is stamped with the previous UTC day.
+
+    The reading is 23:30 UTC but 00:30 local: the commit records the +0100
+    offset, so its day is the 21st - and the stamp must say the 21st, not
+    UTC's 20th.
+    """
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    reading = stamp_reading(dt.datetime(2026, 11, 20, 23, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    assert reading.local_date == dt.date(2026, 11, 21) and reading.utc.date() == dt.date(2026, 11, 20)
+    baseline = git(world.root, "rev-parse", "HEAD")
+    writing = stamp_reading(dt.datetime(2026, 11, 20, 22, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    monkeypatch.setattr(stage2, "clock_now", lambda: writing)
+    world.plan.write_text(world.plan.read_text(encoding="utf-8") + "\nThe body line the attempt wrote.\n")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original_stamp = check_frontmatter_current.stamp
+        monkeypatch.setattr(
+            check_frontmatter_current, "stamp", lambda path, day: original_stamp(path, day - dt.timedelta(days=1))
+        )
+    assert stage2.prepare_derived(world.root, stage2.foreign_env({})) == []
+    assert updated_of(world.plan) == writing.local_date
+    monkeypatch.setattr(stage2, "clock_now", lambda: reading)
+    stage2.checkpoint(world.root, "demo", baseline)
+    committed = git(world.root, "show", "HEAD:plans/changes/demo/plan.md")
+    assert "updated: 2026-11-20" not in committed, "the stamp took the preceding UTC day"
+    assert "updated: 2026-11-21" in committed
+    assert git(world.root, "log", "-1", "--format=%cs") == "2026-11-21"
+    assert git(world.root, "log", "-1", "--format=%cI") == "2026-11-21T00:30:00+01:00", (
+        "the commit did not record the reading's own offset"
+    )
+
+
+def test_checkpoint_stamp_failure_prevents_commit(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 5. Planted fault: a failed stamp still produces a checkpoint.
+
+    A header that cannot carry one stamp - two `updated:` lines - refuses the
+    checkpoint by name: no commit follows, the tree goes back to the baseline,
+    and a caller without an attempt saves none (Q-3).
+    """
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    reading = stamp_reading(dt.datetime(2026, 11, 20, 10, 0, tzinfo=dt.UTC))
+    monkeypatch.setattr(stage2, "clock_now", lambda: reading)
+    baseline = git(world.root, "rev-parse", "HEAD")
+    before = world.plan.read_bytes()
+    broken = before.decode("utf-8").replace("updated: 2026-09-30", "updated: 2026-09-30\nupdated: 2026-11-19", 1)
+    world.plan.write_text(broken, encoding="utf-8")
+    with pytest.raises(stage2.CheckpointStampRefused) as caught:
+        stage2.checkpoint(world.root, "demo", baseline)
+    message = str(caught.value)
+    assert "plans/changes/demo/plan.md" in message and "duplicate" in message, message
+    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0", "a checkpoint followed the refusal"
+    assert world.plan.read_bytes() == before, "the refused tree stayed broken"
+    assert git(world.root, "for-each-ref", "--format=%(refname)", "refs/stage2/attempts/demo") == "", (
+        "a caller without an attempt must not save one"
+    )
+
+
+def test_checkpoint_stamp_preserves_content_and_held_paths(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 6. Planted fault: refresh changes other content or commits a protected path.
+
+    The refresh may rewrite the one `updated:` line; every other byte of the
+    document survives into the commit, and a protected document's stamp-only
+    leftover is restored before the commit, never admitted by the refresh.
+    """
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    (world.root / "provenance.yaml").write_text(
+        "paths:\n"
+        "  - {prefix: 'plans/', frontmatter: required}\n"
+        "  - {prefix: 'docs/adr/', frontmatter: required, allowed: [human-decided]}\n"
+        "excluded: []\n",
+        encoding="utf-8",
+    )
+    adr = world.root / "docs" / "adr" / "0007-held.md"
+    adr.parent.mkdir(parents=True, exist_ok=True)
+    held = "---\ntitle: ADR\nupdated: 2026-09-30\n---\n\nheld decision\n"
+    adr.write_text(held, encoding="utf-8")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "human-decided adr prefix")
+    baseline = git(world.root, "rev-parse", "HEAD")
+    reading = stamp_reading(dt.datetime(2026, 11, 20, 10, 0, tzinfo=dt.UTC))
+    monkeypatch.setattr(stage2, "clock_now", lambda: reading)
+    body = (
+        world.plan.read_text(encoding="utf-8").replace("updated: 2026-09-30", "updated: 2026-11-19")
+        + "\nThe body line the attempt wrote.\n"
+    )
+    world.plan.write_text(body, encoding="utf-8")
+    adr.write_text(held.replace("updated: 2026-09-30", "updated: 2026-11-19"), encoding="utf-8")
+    stage2.checkpoint(world.root, "demo", baseline)
+    assert git(world.root, "log", "-1", "--format=%cs") == "2026-11-20"
+    committed = git(world.root, "show", "HEAD:plans/changes/demo/plan.md")
+    assert committed == body.replace("updated: 2026-11-19", "updated: 2026-11-20").rstrip("\n"), (
+        "the refresh changed more than the one updated line"
+    )
+    assert git(world.root, "show", "HEAD:docs/adr/0007-held.md") == held.rstrip("\n"), (
+        "a held path entered the checkpoint through its stamp-only leftover"
+    )
+    assert adr.read_text(encoding="utf-8") == held, "the restore left the held document stamped"
+
+
+def test_checkpoint_check_is_scoped_to_attempt_stamps(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 7. Planted fault: an unrelated stale document makes the rerun fail.
+
+    research.md stands stale against its own commit day and the full check
+    says so; the rerun judges only the documents this attempt stamped, so the
+    checkpoint still commits.
+    """
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    research = world.root / "plans" / "changes" / "demo" / "research.md"
+    research.write_text(
+        "---\ntitle: Research\nupdated: 2026-09-01\nbead: demo-1\nclass: bounded\n---\n\n# Research\n\nseed fact\n",
+        encoding="utf-8",
+    )
+    pinned = {
+        **os.environ,
+        "GIT_AUTHOR_DATE": "2026-09-02T12:00:00+00:00",
+        "GIT_COMMITTER_DATE": "2026-09-02T12:00:00+00:00",
+    }
+    options = ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false"]
+    subprocess.run([GIT, *options, "add", "-A"], cwd=world.root, check=True, capture_output=True)
+    subprocess.run(
+        [GIT, *options, "commit", "--quiet", "-m", "stale research"],
+        cwd=world.root,
+        check=True,
+        capture_output=True,
+        env=pinned,
+    )
+    full = full_findings(world.root)
+    assert full.get("plans/changes/demo/research.md") == check_frontmatter_current.STALE, (
+        "the fixture lost its unrelated stale document"
+    )
+    baseline = git(world.root, "rev-parse", "HEAD")
+    reading = stamp_reading(dt.datetime(2026, 11, 20, 10, 0, tzinfo=dt.UTC))
+    monkeypatch.setattr(stage2, "clock_now", lambda: reading)
+    world.plan.write_text(
+        world.plan.read_text(encoding="utf-8").replace("updated: 2026-09-30", "updated: 2026-11-19")
+        + "\nThe body line the attempt wrote.\n",
+        encoding="utf-8",
+    )
+    stage2.checkpoint(world.root, "demo", baseline)
+    assert git(world.root, "log", "-1", "--format=%cs") == "2026-11-20"
+    assert "updated: 2026-11-20" in git(world.root, "show", "HEAD:plans/changes/demo/plan.md")
+    assert research.read_text(encoding="utf-8").startswith("---\ntitle: Research\nupdated: 2026-09-01\n"), (
+        "the rerun stamped the unrelated document"
+    )
+
+
+MIDNIGHT_ADR = "docs/adr/0008-midnight-record.md"
+
+
+def midnight_draft(
+    world: World, monkeypatch: pytest.MonkeyPatch, *, earlier_adr: bool, plant_registration: bool = True
+) -> dict[str, dt.date]:
+    """The draft verb with its stamps written before midnight and its checkpoint after it.
+
+    `docs/adr/` is human-decided and held. `earlier_adr` commits the ADR an earlier draft of the
+    change left, which this draft edits; without it the draft creates the ADR itself. The clock
+    shows 23:30 on the 20th from the draft's checks on and 00:45 on the 21st once their gates
+    have run. Returns what the checkpoint's rerun judged: each document and its day.
+    """
+    mapping = world.root / "provenance.yaml"
+    mapping.write_text(
+        mapping.read_text(encoding="utf-8").replace(
+            "excluded: []\n",
+            "  - {prefix: 'docs/adr/', frontmatter: required, allowed: [human-decided]}\nexcluded: []\n",
+        ),
+        encoding="utf-8",
+    )
+    draft_world(world)
+    text = "---\ntitle: ADR\nupdated: 2026-09-30\n---\n\n# ADR\n"
+    if earlier_adr:
+        (world.root / MIDNIGHT_ADR).write_text(text, encoding="utf-8")
+        git(world.root, "add", "-A")
+        git(world.root, "commit", "--quiet", "-m", "an earlier draft's ADR")
+        text += "\nEdited by this draft.\n"
+    world.script(
+        codex=[
+            codex_ok(
+                "T1",
+                "drafted",
+                plant={
+                    "plans/changes/demo/spec.md": "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n",
+                    "plans/changes/demo/plan.md": PLAN_CARD,
+                    MIDNIGHT_ADR: text,
+                },
+            )
+        ],
+        docs=[{"stdout": "green\n"}],
+    )
+    writing = stamp_reading(dt.datetime(2026, 11, 20, 22, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    crossing = stamp_reading(dt.datetime(2026, 11, 20, 23, 45, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    shown: list[stage2.ClockReading] = []
+    real_clock, real_checks, real_gates = stage2.clock_now, stage2.verify_draft, stage2.run_gates
+    real_prepare, real_scoped = stage2.prepare_derived, check_frontmatter_current.scoped_findings
+
+    def clock() -> stage2.ClockReading:
+        reading = real_clock()
+        if not shown:
+            return reading
+        pinned = shown[-1]
+        return dataclasses.replace(
+            reading, utc=pinned.utc, local_date=pinned.local_date, local_offset=pinned.local_offset
+        )
+
+    def checks(*args: Any, **kwargs: Any) -> Any:
+        shown.append(writing)
+        return real_checks(*args, **kwargs)
+
+    def gates(*args: Any, **kwargs: Any) -> Any:
+        result = real_gates(*args, **kwargs)
+        shown.append(crossing)
+        return result
+
+    def prepare(*args: Any, **kwargs: Any) -> Any:
+        result = real_prepare(*args, **kwargs)
+        if plant_registration and os.environ.get("STAGE2_PLANT_FAULT") == "1":
+            # The planted fault: the protected document's writing day is never registered.
+            stage2._ATTEMPT_STAMPS.pop(Path(MIDNIGHT_ADR), None)
+        return result
+
+    judged: dict[str, dt.date] = {}
+
+    def capture(root: Path, dates: dict[str, dt.date], *args: Any) -> Any:
+        judged.update(dates)
+        return real_scoped(root, dates, *args)
+
+    monkeypatch.setattr(stage2, "clock_now", clock)
+    monkeypatch.setattr(stage2, "verify_draft", checks)
+    monkeypatch.setattr(stage2, "run_gates", gates)
+    monkeypatch.setattr(stage2, "prepare_derived", prepare)
+    monkeypatch.setattr(check_frontmatter_current, "scoped_findings", capture)
+    assert world.run("draft") == 0, "midnight alone refused the draft checkpoint"
+    assert git(world.root, "log", "-1", "--format=%cs") == "2026-11-21", "the draft did not cross midnight"
+    return judged
+
+
+def test_draft_protected_stamp_checked_on_writing_day(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 8. Planted fault: midnight alone refuses the draft checkpoint because of that protected document.
+
+    The protected ADR of an earlier draft is stamped before midnight by this draft's preparation;
+    the rerun judges it on that writing day, so the crossing alone does not refuse the draft.
+    """
+    judged = midnight_draft(world, monkeypatch, earlier_adr=True)
+    assert judged.get(MIDNIGHT_ADR) == dt.date(2026, 11, 20), "the rerun did not judge the writing day"
+    assert "updated: 2026-11-20" in git(world.root, "show", f"HEAD:{MIDNIGHT_ADR}"), (
+        "the refresh touched a human-decided document that existed before the attempt (S-9)"
+    )
+
+
+def test_draft_new_protected_document_takes_the_commit_day(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L2-1. Planted fault: the ADR a draft creates before midnight is committed after it with the old
+    stamp, so the frontmatter check reports it stale on every later run."""
+    midnight_draft(world, monkeypatch, earlier_adr=False)
+    assert "updated: 2026-11-21" in git(world.root, "show", f"HEAD:{MIDNIGHT_ADR}"), (
+        "the created document does not carry its commit's day"
+    )
+    assert MIDNIGHT_ADR not in full_findings(world.root), "the committed ADR fails the ordinary frontmatter check"
+
+
+def test_pre_existing_protected_document_keeps_its_stamp_guard(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L2-7, criterion 2's carve-out as behaviour. Planted fault: a protected document that existed
+    before the attempt is treated as the attempt's own and restamped."""
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(stage2, "_held_at", lambda *_args: False)
+    # Only this test's own fault is planted; the registration fault of midnight_draft would hide it (L3-1).
+    midnight_draft(world, monkeypatch, earlier_adr=True, plant_registration=False)
+    assert "updated: 2026-11-20" in git(world.root, "show", f"HEAD:{MIDNIGHT_ADR}")
+
+
+def test_world_map_holds_the_fixture_documents(world: World) -> None:
+    """L2-4. Planted fault: the test world's map declares documents the old tests covered optional."""
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        mapping = world.root / "provenance.yaml"
+        mapping.write_text(
+            mapping.read_text(encoding="utf-8").replace(
+                "excluded: []\n",
+                "  - {prefix: 'plans/changes/demo/findings.md', frontmatter: optional}\nexcluded: []\n",
+            ),
+            encoding="utf-8",
+        )
+    paths, excluded = check_frontmatter_current.load_map(world.root)
+    for name in ("findings.md", "third.md", "notes.md"):
+        assert check_frontmatter_current.is_held(f"plans/changes/demo/{name}", paths, excluded), name
+    assert not check_frontmatter_current.is_held("plans/INDEX.md", paths, excluded)
+
+
+def test_verification_after_midnight_judges_the_preparation_day(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L2-2. Planted fault: the check that follows the preparation reads its own clock, so a document
+    stamped just before midnight is reported stale just after it and the attempt is lost."""
+    yesterday = dt.date.today() - dt.timedelta(days=1)
+    reading = stamp_reading(dt.datetime.combine(yesterday, dt.time(12), tzinfo=dt.UTC))
+    monkeypatch.setattr(stage2, "clock_now", lambda: reading)
+    world.plan.write_text(world.plan.read_text(encoding="utf-8") + "\nThe body line the attempt wrote.\n")
+    env = stage2.foreign_env({})
+    assert stage2.prepare_derived(world.root, env) == []
+    assert updated_of(world.plan) == yesterday
+    check = subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts" / "check_frontmatter_current.py"), "--root", str(world.root)],
+        env=env,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert check.returncode in (0, 1), check.stderr
+    assert "plans/changes/demo/plan.md" not in check.stdout, check.stdout
+
+
+def test_rerun_refuses_a_stamp_that_did_not_land_as_registered(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L2-3. Planted fault: the stamp writer puts another day into the document than the checkpoint's."""
+    monkeypatch.setattr(stage2, "clock_now", lambda: stamp_reading(dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC)))
+    baseline = git(world.root, "rev-parse", "HEAD")
+    world.plan.write_text(world.plan.read_text(encoding="utf-8") + "\nThe body line the attempt wrote.\n")
+    original = check_frontmatter_current.stamp
+    monkeypatch.setattr(
+        check_frontmatter_current, "stamp", lambda path, day: original(path, day + dt.timedelta(days=1))
+    )
+    try:
+        stage2.checkpoint(world.root, "demo", baseline)
+    except stage2.CheckpointStampRefused as error:
+        assert "plans/changes/demo/plan.md" in str(error) and "2026-11-21" in str(error), str(error)
+    else:
+        pytest.fail("a stamp of another day than the checkpoint's was committed")
+    assert git(world.root, "rev-parse", "HEAD") == baseline
+
+
+def test_checkpoint_keeps_its_typed_signature(world: World) -> None:
+    """L2-6. Planted fault: an untyped wrapper hides the parameters, or a refusal keeps the registry."""
+    parameters = inspect.signature(stage2.checkpoint).parameters
+    assert list(parameters)[:3] == ["root", "change", "baseline"], list(parameters)
+    assert "attempt_label" in parameters
+    stage2._ATTEMPT_STAMPS[Path("plans/changes/demo/plan.md")] = dt.date(2026, 11, 20)
+    (world.root / "AGENTS.md").write_text("a held edit\n", encoding="utf-8")
+    with pytest.raises(stage2.CheckpointRolledBack):
+        stage2.checkpoint(world.root, "demo", git(world.root, "rev-parse", "HEAD"))
+    assert not stage2._ATTEMPT_STAMPS
+
+
+def test_checkpoint_refusal_records_work_and_draft_attempts(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 9. Planted fault: a refusal is unsaved or still recorded as accepted.
+
+    The work attempt and the draft attempt each run into the same stamp
+    refusal - a plan header that cannot carry one stamp - and each must leave
+    a saved attempt under its local ref and a time line that says rejected.
+    """
+    broken_plan = PLAN_CARD.replace("updated: 2026-09-30", "updated: 2026-09-30\nupdated: 2026-11-19", 1)
+    spec_text = "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n"
+    # An earlier run's accepted line of the same verb and attempt number stays as it was written.
+    start = dt.datetime(2026, 11, 1, 10, 0, tzinfo=dt.UTC)
+    earlier = stage2.time_entry(
+        "implement", 1, "flash", "glm-5.3-flash", True, start, start + dt.timedelta(minutes=1), 60
+    )
+    world.plan.write_text(world.plan.read_text(encoding="utf-8") + earlier + "\n", encoding="utf-8")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "an earlier accepted attempt")
+
+    world.script(
+        claude=[{"stdout": "implemented", "plant": {"plans/changes/demo/plan.md": broken_plan}}],
+        make=[{"stdout": "green"}],
+    )
+    assert world.run("implement") == 1
+    error = capsys.readouterr().err
+    assert error.startswith("failed: ") and "plans/changes/demo/plan.md" in error and "duplicate" in error, error
+    entries = runner_entries(world.plan)
+    assert len(entries) == 2, f"the refused work attempt left {len(entries)} time lines beside the earlier one"
+    assert entries[0] == earlier, "the refusal rewrote an earlier attempt's line"
+    assert "implement · attempt 1" in entries[1] and " · rejected · " in entries[1], entries[1]
+    refs = git(world.root, "for-each-ref", "--format=%(refname)", "refs/stage2/attempts/demo").splitlines()
+    work_refs = [ref for ref in refs if "/implement-attempt-" in ref]
+    assert work_refs, "the refused work attempt was not saved"
+    for ref in work_refs:
+        assert "plans/changes/demo/plan.md" in git(world.root, "show", "-s", "--format=%B", ref)
+
+    draft_world(world)
+    world.script(
+        codex=[
+            codex_ok(
+                "T1",
+                "drafted",
+                plant={
+                    "plans/changes/demo/spec.md": spec_text,
+                    "plans/changes/demo/plan.md": broken_plan,
+                },
+            )
+        ],
+        docs=[{"stdout": "green\n"}],
+    )
+    assert world.run("draft") == 1
+    error = capsys.readouterr().err
+    assert error.startswith("failed: ") and "duplicate" in error, error
+    entries = runner_entries(world.plan)
+    assert len(entries) == 1, f"the refused draft attempt wrote {len(entries)} time lines"
+    (entry,) = entries
+    assert "draft · attempt 1" in entry and " · rejected · " in entry, entry
+    refs = git(world.root, "for-each-ref", "--format=%(refname)", "refs/stage2/attempts/demo").splitlines()
+    draft_refs = [ref for ref in refs if "/draft-attempt-" in ref]
+    assert draft_refs, "the refused draft attempt was not saved"
+    for ref in draft_refs:
+        assert "plans/changes/demo/plan.md" in git(world.root, "show", "-s", "--format=%B", ref)
+
+
+def test_checkpoint_refresh_refuses_unsafe_paths(world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Criterion 10. Planted fault: a linked, aliased or outside path is written
+    or the refusal omits its path or reason.
+
+    Every unsafe shape refuses the checkpoint by name before any write, the
+    linked target keeps its bytes, and no commit follows.
+    """
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    reading = stamp_reading(dt.datetime(2026, 11, 20, 10, 0, tzinfo=dt.UTC))
+    monkeypatch.setattr(stage2, "clock_now", lambda: reading)
+    outside = tmp_path / "outside" / "target.md"
+    outside.parent.mkdir()
+    outside.write_text("---\ntitle: target\nupdated: 2026-11-01\n---\n\noutside bytes\n", encoding="utf-8")
+    original = outside.read_bytes()
+    plan_path = world.root / "plans" / "changes" / "demo" / "plan.md"
+    baseline = git(world.root, "rev-parse", "HEAD")
+
+    plan_path.unlink()
+    plan_path.symlink_to(outside)
+    with pytest.raises(stage2.CheckpointStampRefused) as caught:
+        stage2.checkpoint(world.root, "demo", baseline)
+    message = str(caught.value)
+    assert "plans/changes/demo/plan.md" in message and "outside the worktree" in message, message
+    assert outside.read_bytes() == original, "the refresh wrote through the symlink"
+
+    plan_path.unlink()
+    os.link(outside, plan_path)
+    with pytest.raises(stage2.CheckpointStampRefused) as caught:
+        stage2.checkpoint(world.root, "demo", baseline)
+    message = str(caught.value)
+    assert "plans/changes/demo/plan.md" in message and "hard-linked" in message, message
+    assert outside.read_bytes() == original, "the refresh wrote through the hard link"
+
+    plan_path.unlink()
+    plan_path.symlink_to(world.root / "src" / "app.py")
+    with pytest.raises(stage2.CheckpointStampRefused) as caught:
+        stage2.checkpoint(world.root, "demo", baseline)
+    message = str(caught.value)
+    assert "plans/changes/demo/plan.md" in message and "aliased" in message, message
+    assert (world.root / "src" / "app.py").read_text(encoding="utf-8") == "value = 1\n", (
+        "the refresh wrote through the alias"
+    )
+    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0", "a checkpoint followed a refusal"
+
+
 def test_spent_ladder_documents_full_verification_and_review() -> None:
     """Criterion 11. Planted fault: the documented path after a consumed ladder skips the full verification or the whole-diff review."""
     text = flat((REPO_ROOT / "docs" / "WORKFLOW.md").read_text(encoding="utf-8"))
@@ -35835,3 +36872,246 @@ def test_released_earlier_unmarked_fixed_row_stops_next_step(world: World, capsy
     assert code == 2, (out, err)
     assert out == ""
     assert "fixed rows without their `Broke a test` mark (L1-1)" in err
+
+
+def test_checkpoint_consumes_attempt_registry(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    monkeypatch.setattr(stage2, "clock_now", lambda: stamp_reading(dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC)))
+    baseline = git(world.root, "rev-parse", "HEAD")
+    world.plan.write_text(world.plan.read_text() + "\nChanged.\n")
+    stage2.checkpoint(world.root, "demo", baseline)
+    assert not stage2._ATTEMPT_STAMPS
+
+
+def test_scoped_findings_names_unreadable_document(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    original = Path.read_bytes
+
+    def fail_read(path: Path) -> bytes:
+        if path == world.plan:
+            raise PermissionError("denied")
+        return original(path)
+
+    monkeypatch.setattr(Path, "read_bytes", fail_read)
+    try:
+        result = check_frontmatter_current.scoped_findings(
+            world.root, {"plans/changes/demo/plan.md": dt.date(2026, 11, 20)}
+        )
+    except PermissionError:
+        pytest.fail("an unreadable document must produce a named finding")
+    assert result == [("plans/changes/demo/plan.md", "unreadable", "denied")]
+
+
+def test_refresh_obeys_optional_map_and_tree_decision(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    (world.root / "provenance.yaml").write_text(
+        "paths:\n  - {prefix: 'plans/', frontmatter: required}\n"
+        "  - {prefix: 'plans/changes/demo/plan.md', frontmatter: required, allowed: [human-decided]}\n"
+        "  - {prefix: 'plans/INDEX.md', frontmatter: optional}\nexcluded: []\n"
+    )
+    world.plan.write_text(world.plan.read_text() + "\nChanged.\n")
+    index = world.root / "plans/INDEX.md"
+    index.write_text("generated without a header\n")
+    before = world.plan.read_bytes()
+    reading = stamp_reading(dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC))
+    assert stage2._refresh_stamps(world.root, reading, []) == []
+    assert world.plan.read_bytes() == before
+    assert index.read_text() == "generated without a header\n"
+
+
+def test_rejected_time_rewrite_drops_scope_and_refuses_missing_match(world: World) -> None:
+    start = dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC)
+    end = start + dt.timedelta(seconds=10)
+    accepted = stage2.time_entry("repair", 1, "codex", "model", True, start, end, 10)
+    scoped = stage2.time_entry("repair", 1, "codex", "model", True, start, end, 10, ["proof"])
+    rejected = stage2.time_entry("repair", 1, "codex", "model", False, start, end, 10)
+    world.plan.write_text(world.plan.read_text() + scoped + "\n")
+    assert stage2.mark_time_entry_rejected(world.plan, accepted)
+    assert rejected in world.plan.read_text().splitlines()
+    assert scoped not in world.plan.read_text()
+    with pytest.raises(stage2.CallFailed, match="cannot find the accepted"):
+        stage2.reject_checkpoint_attempt(
+            world.root, world.plan, "repair", 1, "codex", "other-model", start, end, 10, "", {}, ValueError("refused")
+        )
+
+
+def test_preparation_names_exactly_the_documents_it_stamped(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Phase-6 P6-1: the checks after preparation receive the stamp day together with the documents
+    it stamped, and an inherited list from the caller's environment never survives."""
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    world.plan.write_text(world.plan.read_text(encoding="utf-8") + "\nThe body line the attempt wrote.\n")
+    env = stage2.foreign_env({})
+    env[check_frontmatter_current.STAMPED_ENV] = '["docs/inherited.md"]'
+    assert stage2.prepare_derived(world.root, env) == []
+    assert json.loads(env[check_frontmatter_current.STAMPED_ENV]) == ["plans/changes/demo/plan.md"]
+    assert env[check_frontmatter_current.STAMP_DAY_ENV] == updated_of(world.plan).isoformat()
+
+
+@pytest.mark.parametrize(
+    ("zone", "local_day", "offset_hours"),
+    [("Pacific/Kiritimati", dt.date(2026, 11, 21), 14), ("Etc/GMT+12", dt.date(2026, 11, 19), -12)],
+)
+def test_real_clock_derives_date_and_offset_from_one_instant(
+    monkeypatch: pytest.MonkeyPatch, zone: str, local_day: dt.date, offset_hours: int
+) -> None:
+    """Phase-6 P6-2 (S-13): the real `clock_now`, not the pinned test clock, derives the local date
+    and offset from its one UTC instant in the process time zone. The instant 10:30 UTC lies on the
+    next day east of the date line and on the previous day west of it, so a clock that takes the date
+    from UTC or from another zone, or drops the offset, is caught without a switch."""
+    instant = dt.datetime(2026, 11, 20, 10, 30, tzinfo=dt.UTC)
+
+    class FixedNow(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):  # noqa: ANN001, ANN206 - the stand-in mirrors datetime.now
+            assert tz is dt.UTC, "the clock reads UTC once"
+            return instant
+
+    clock_module = SimpleNamespace(datetime=FixedNow, UTC=dt.UTC, timedelta=dt.timedelta)
+    with monkeypatch.context() as patch:
+        patch.setattr(stage2, "dt", clock_module)
+        patch.setenv("TZ", zone)
+        time.tzset()
+        try:
+            reading = stage2.clock_now()
+        finally:
+            patch.undo()
+            time.tzset()
+    assert reading.utc == instant
+    assert reading.local_date == local_day
+    assert reading.local_offset == dt.timedelta(hours=offset_hours)
+    assert reading.utc.astimezone(dt.timezone(reading.local_offset)).date() == reading.local_date
+
+
+def test_index_stamp_policy_follows_provenance(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(stage2, "_ATTEMPT_STAMPS", {})
+    (world.root / "provenance.yaml").write_text("paths:\n  - {prefix: 'plans/', frontmatter: required}\nexcluded: []\n")
+    (world.root / "plans/INDEX.md").write_text("headerless generated index\n")
+    reading = stamp_reading(dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC))
+    errors = stage2._refresh_stamps(world.root, reading, [])
+    assert any("plans/INDEX.md" in error for error in errors)
+
+
+def test_rejected_time_appends_after_retry_restore(world: World) -> None:
+    """L1-2: after a retry the plan restored to the baseline differs from the pre-call bytes, and still
+    takes the fresh rejected line beside the earlier attempt's line."""
+    start = dt.datetime(2026, 11, 20, 10, tzinfo=dt.UTC)
+    end = start + dt.timedelta(seconds=10)
+    earlier = stage2.time_entry("implement", 1, "flash", "model", False, start, end, 10)
+    pre_call = world.plan.read_text(encoding="utf-8") + earlier + "\n"
+    try:
+        stage2.reject_checkpoint_attempt(
+            world.root,
+            world.plan,
+            "implement",
+            2,
+            "flash-repair",
+            "model",
+            start,
+            end,
+            10,
+            pre_call,
+            {world.plan: pre_call.encode("utf-8")},
+            ValueError("refused"),
+        )
+    except stage2.CallFailed as error:
+        pytest.fail(f"a plan restored to its baseline must take the rejected line: {error}")
+    later = stage2.time_entry("implement", 2, "flash-repair", "model", False, start, end, 10)
+    assert runner_entries(world.plan) == [earlier, later]
+
+
+def test_protected_preparation_registration_guard(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 8, the registration link. Planted fault: `prepare_derived` stamps a protected document
+    without registering its writing day, so the checkpoint's rerun never judges it."""
+    mapping = world.root / "provenance.yaml"
+    mapping.write_text(
+        mapping.read_text(encoding="utf-8").replace(
+            "excluded: []\n",
+            "  - {prefix: 'docs/adr/', frontmatter: required, allowed: [human-decided]}\nexcluded: []\n",
+        ),
+        encoding="utf-8",
+    )
+    adr = world.root / "docs/adr/0008-test.md"
+    adr.parent.mkdir(parents=True, exist_ok=True)
+    adr.write_text("---\ntitle: ADR\nupdated: 2026-09-30\n---\n\nDecision.\n")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "protect ADR")
+    baseline = git(world.root, "rev-parse", "HEAD")
+    adr.write_text(adr.read_text() + "Edited.\n")
+    writing = stamp_reading(dt.datetime(2026, 11, 20, 22, 30, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    crossing = stamp_reading(dt.datetime(2026, 11, 20, 23, 45, tzinfo=dt.UTC), dt.timedelta(hours=1))
+    monkeypatch.setattr(stage2, "clock_now", lambda: writing)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original = check_frontmatter_current.read_updated
+        monkeypatch.setattr(check_frontmatter_current, "read_updated", lambda _text: None)
+    assert stage2.prepare_derived(world.root, stage2.foreign_env({})) == []
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(check_frontmatter_current, "read_updated", original)
+    seen = {}
+    original_scoped = check_frontmatter_current.scoped_findings
+
+    def capture(root: Path, dates: dict[str, dt.date]):
+        seen.update(dates)
+        return original_scoped(root, dates)
+
+    monkeypatch.setattr(check_frontmatter_current, "scoped_findings", capture)
+    monkeypatch.setattr(stage2, "clock_now", lambda: crossing)
+    stage2.checkpoint(world.root, "demo", baseline, keep={Path("docs/adr/0008-test.md")})
+    assert seen.get("docs/adr/0008-test.md") == writing.local_date
+
+
+def test_checkpoint_refresh_map_failure_rolls_back(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    baseline = git(world.root, "rev-parse", "HEAD")
+    app = world.root / "src/app.py"
+    before = app.read_text()
+    app.write_text("value = 2\n")
+    original = stage2._human_decided_prefixes
+    calls = 0
+
+    def prefixes(root: Path) -> list[str]:
+        nonlocal calls
+        calls += 1
+        if calls == 3:
+            raise stage2.Refused("refresh map unreadable")
+        return original(root)
+
+    monkeypatch.setattr(stage2, "_human_decided_prefixes", prefixes)
+    try:
+        stage2.checkpoint(world.root, "demo", baseline)
+    except stage2.CheckpointRolledBack as error:
+        assert "refresh map unreadable" in str(error)
+    except stage2.Refused:
+        pytest.fail("refresh map refusal escaped without rollback")
+    else:
+        pytest.fail("refresh map refusal did not stop the checkpoint")
+    assert app.read_text() == before
+    assert git(world.root, "rev-parse", "HEAD") == baseline
+
+
+@pytest.mark.parametrize(
+    "verb", ["explore", "implement", "repair", "draft", "spec-review", "review", "review-loop", "release-loop"]
+)
+def test_restore_baseline_advice_matches_verb(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, verb: str) -> None:
+    monkeypatch.setattr(stage2, "_git_output", lambda *_args: "")
+    try:
+        message = stage2.restore_baseline(tmp_path, "baseline", set(), planned=(["changed.py"], []), verb=verb)
+    except TypeError as error:
+        pytest.fail(f"restoration must select advice for {verb}: {error}")
+    assert "rerun the verb" in message
+    assert ("--stage2-off <REASON>" in message) == (verb in {"explore", "implement", "repair"})
+
+
+def test_flash_doctrine_duplicate_guard_is_absent() -> None:
+    source = Path(__file__).read_text(encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        source += "\ndef test_flash_doctrine_fallback_literals_guard(): pass\n"
+    tree = ast.parse(source)
+    names = [node.name for node in tree.body if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)]
+    assert "test_flash_doctrine_fallback_literals_guard" not in names
+    assert "test_the_doctrine_and_prompts_say_the_flash_verbs_are_live" in names
+
+
+def test_stage2_off_missing_value_avoids_argparse_wording() -> None:
+    source = inspect.getsource(test_stage2_off_requires_a_value)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        source = source.replace('"--stage2-off" in capsys', '"argument --stage2-off" in capsys')
+    assert '"argument --stage2-off"' not in source
+    assert '"--stage2-off" in capsys' in source

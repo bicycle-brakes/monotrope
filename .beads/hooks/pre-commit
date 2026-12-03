@@ -2,6 +2,18 @@
 # Route the bare `bd` below through the pinned wrapper (tools/bd). Kept outside
 # the managed section, so `bd hooks install` preserves it.
 PATH="$(git rev-parse --show-toplevel)/tools/beads/bin:$PATH"; export PATH
+# --- BEGIN STAMP STAGED v1 ---
+# Stamp the held documents this commit changes (scripts/hooks/stamp_staged.py)
+# before the tracker step. Kept outside the Beads managed section;
+# scripts/hooks/install_stamp_hook.py re-adds this block idempotently.
+_stamp_root="$(git rev-parse --show-toplevel 2>/dev/null)" || _stamp_root=""
+if command -v python3 >/dev/null 2>&1 && [ -n "$_stamp_root" ] && [ -f "$_stamp_root/scripts/hooks/stamp_staged.py" ]; then
+  python3 "$_stamp_root/scripts/hooks/stamp_staged.py" || exit 1
+else
+  echo >&2 "stamp_staged: skipped — no python3, no repository root or no scripts/hooks/stamp_staged.py; continuing without stamping"
+fi
+# --- END STAMP STAGED v1 ---
+
 # --- BEGIN BEADS INTEGRATION v1.1.2 ---
 # This section is managed by beads. Do not remove these markers.
 if command -v bd >/dev/null 2>&1; then

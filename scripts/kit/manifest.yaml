@@ -127,6 +127,12 @@ rules:
   - prefix: scripts/check_frontmatter_current.py
     rolle: mechanismus
     reason: "the check behind the gate frontmatter-current — the gate file travels, so its script does (bead coding-harness-qd7)"
+  - prefix: scripts/hooks/stamp_staged.py
+    rolle: mechanismus
+    reason: "the commit hook's stamp of staged held documents; it imports check_frontmatter_current.py, which travels (bead coding-harness-yv9i.2)"
+  - prefix: scripts/hooks/install_stamp_hook.py
+    rolle: mechanismus
+    reason: "the one writer of the stamp call line; a kit instance wires its own hook with it (bead coding-harness-yv9i.2)"
   - prefix: scripts/check_guard_test_environment.py
     rolle: mechanismus
     reason: "the guard-test-environment gate travels, so its presence-check script must travel with it"
