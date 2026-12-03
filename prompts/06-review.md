@@ -75,6 +75,14 @@ reveals two plausible readings of spec or plan is `[AMBIGUITY]` and is never
 decided locally; two places answering the same question in opposite ways are
 `[DIVERGENT]` and a `BLOCKER`, however harmless each line looks alone.
 
+One row per mechanism: group sibling places that share one failure mechanism
+into one row and name every affected place you can establish in the Where cell.
+End the finding with `Mechanism: <name>` (2-64 lowercase letters, digits and
+hyphen-separated groups). When you know a choke point, the one place whose
+correction closes all listed instances, add `; Choke point: <target>` and name
+its file in the Where cell when it lies outside the affected places. A finding
+marked `[AMBIGUITY]` needs no name.
+
 **Guard tests (ADR 0023).** Read every guard test the change adds or changes —
 every one, no sample. For each, record in your verdict the real fault it plants
 under `STAGE2_PLANT_FAULT` and whether the test catches that fault without the
