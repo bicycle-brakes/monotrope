@@ -153,3 +153,63 @@ context: |
   Architecture change: None.
 
 In the context of review-mechanism having consumed its single post-round-3 spec edit before maintainer answers Q-3..Q-5 landed in 82eb642e, facing a choice between authorizing a fourth spec-review round or re-slicing the change, we decided on Option A (authorized fourth spec-review round), to let Opus 5.5 verify 82eb642e and unblock implement directly, accepting one additional spec-review pass — 2026-12-03
+
+## Q-7 · Ambiguity S-31
+
+asked: 2026-12-03
+answer: "Reading A — maintainer answered on 2026-12-03 (AskUserQuestion): option A in both open [DECISION] blocks: ambiguity rows need no suffix, non-test and hand repairs skip the case count, names are normalized before validation, phase 6 has no retry, and returning mechanisms are printed."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the two [DECISION] blocks still open in spec.md.
+  Intention: unblock implement; round 4 was the last allowed spec review.
+  Today: criteria 3, 4, 5, 8 and 9 depend on the two open blocks.
+  Repository change: the runner behavior follows option A of both blocks.
+  Architecture change: none.
+
+In the context of two open decision blocks, facing a choice between option A and option B in both, we decided on option A, to keep criteria 4 and 8 as written, accepting that some rows and repairs are exempt — 2026-12-03
+
+## Q-8 · Ambiguity S-32
+
+asked: 2026-12-03
+answer: "Reading B — maintainer answered on 2026-12-03 (AskUserQuestion): a row whose Severity cell begins with the ambiguity mark, such as [AMBIGUITY] MAJOR, is exempt from the Mechanism: suffix."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether a combined Severity such as [AMBIGUITY] MAJOR is exempt.
+  Intention: unblock implement; round 4 was the last allowed spec review.
+  Today: the existing detection uses startswith (scripts/stage2.py:4131).
+  Repository change: scripts/stage2.py uses the same prefix test for the exemption.
+  Architecture change: none.
+
+In the context of recorded rows that combine the mark with a severity, facing a choice between an exact match and a prefix match, we decided on the prefix match, to stay consistent with the existing detection, accepting a wider exemption — 2026-12-03
+
+## Q-9 · Ambiguity S-34
+
+asked: 2026-12-03
+answer: "Reading A — maintainer answered on 2026-12-03 (AskUserQuestion): three line ranges named for one file, such as scripts/stage2.py:1104-1114, 989-993, 1067-1068, count as three places."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how many places a shorthand Where cell lists.
+  Intention: unblock implement; round 4 was the last allowed spec review.
+  Today: the existing Where parser ignores the bare ranges after a comma.
+  Repository change: scripts/stage2.py counts each range as one place.
+  Architecture change: none.
+
+In the context of reviewers using comma-separated ranges, facing a choice between counting three places or one, we decided on three, to make the multi-place check start, accepting a parser extension — 2026-12-03
+
+## Q-10 · Ambiguity S-35
+
+asked: 2026-12-03
+answer: "Reading B — maintainer answered on 2026-12-03 (AskUserQuestion): one failing case per place is required only for findings that carry a mechanism name, not for older rows without one."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the case-per-place rule covers findings without a mechanism name.
+  Intention: unblock implement; round 4 was the last allowed spec review.
+  Today: criterion 5 can be read as covering every repaired finding with two or more places.
+  Repository change: scripts/stage2.py applies the rule only to rows with a mechanism name.
+  Architecture change: none.
+
+In the context of rows taken before this change merges, facing a choice between covering all multi-place rows or only named mechanisms, we decided on named mechanisms, to keep older repairs valid, accepting that older rows need only one test — 2026-12-03
