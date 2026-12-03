@@ -73,3 +73,100 @@ Spec review commit: ced2ae94878527a027e002a68ffb6498dff11c66
 | F-17 | MINOR | SPEC | base | Terms; AC 6; AC 8; Non-goals ("The remaining obligations are tracked separately") | The first clause of RB-A2 applies to every read-only agent, but the enforcer covers five named files. A new agent described as read-only that carries `Bash` passes it. Non-goals lists future roles next to the shell-scope and deny clauses and then says the remaining obligations are tracked in `coding-harness-1ecn`. `decisions.md` (Q-1, F-13) limits that bead and the valve to shell scopes and the four deny entries. The spec does not say where the uncovered part of the first clause is tracked, so closing the valve could raise RB-A2 to level 4 with that gap still open. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-03: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1394 files, 6520 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1394 files, 6523 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/read-only-agents-no-shell/plan.md` +7 -7
+> - `scripts/ramp_valves.py` +10 -2
+> - `tests/test_agents.py` +244 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>                 handle, suffix = tag
+>                 if handle is not None:
+>                     if handle not in self.tag_handles:
+>                         raise ParserError("while parsing a node", start_mark,
+>                                 "found undefined tag handle %r" % handle,
+>                                 tag_mark)
+>                     tag = self.tag_handles[handle]+suffix
+>                 else:
+>                     tag = suffix
+>             #if tag == '!':
+>             #    raise ParserError("while parsing a node", start_mark,
+>             #            "found non-specific tag '!'", tag_mark,
+>             #            "Please check 'http://pyyaml.org/wiki/YAMLNonSpecificTag' and share your opinion.")
+>             if start_mark is None:
+>                 start_mark = end_mark = self.peek_token().start_mark
+>             event = None
+>             implicit = (tag is None or tag == '!')
+>             if indentless_sequence and self.check_token(BlockEntryToken):
+>                 end_mark = self.peek_token().end_mark
+>                 event = SequenceStartEvent(anchor, tag, implicit,
+>                         start_mark, end_mark)
+>                 self.state = self.parse_indentless_sequence_entry
+>             else:
+>                 if self.check_token(ScalarToken):
+>                     token = self.get_token()
+>                     end_mark = token.end_mark
+>                     if (token.plain and tag is None) or tag == '!':
+>                         implicit = (True, False)
+>                     elif tag is None:
+>                         implicit = (False, True)
+>                     else:
+>                         implicit = (False, False)
+>                     event = ScalarEvent(anchor, tag, implicit, token.value,
+>                             start_mark, end_mark, style=token.style)
+>                     self.state = self.states.pop()
+>                 elif self.check_token(FlowSequenceStartToken):
+>                     end_mark = self.peek_token().end_mark
+>                     event = SequenceStartEvent(anchor, tag, implicit,
+>                             start_mark, end_mark, flow_style=True)
+>                     self.state = self.parse_flow_sequence_first_entry
+>                 elif self.check_token(FlowMappingStartToken):
+>                     end_mark = self.peek_token().end_mark
+>                     event = MappingStartEvent(anchor, tag, implicit,
+>                             start_mark, end_mark, flow_style=True)
+>                     self.state = self.parse_flow_mapping_first_key
+>                 elif block and self.check_token(BlockSequenceStartToken):
+>                     end_mark = self.peek_token().start_mark
+>                     event = SequenceStartEvent(anchor, tag, implicit,
+>                             start_mark, end_mark, flow_style=False)
+>                     self.state = self.parse_block_sequence_first_entry
+>                 elif block and self.check_token(BlockMappingStartToken):
+>                     end_mark = self.peek_token().start_mark
+>                     event = MappingStartEvent(anchor, tag, implicit,
+>                             start_mark, end_mark, flow_style=False)
+>                     self.state = self.parse_block_mapping_first_key
+>                 elif anchor is not None or tag is not None:
+>                     # Empty scalars are allowed even if a tag or an anchor is
+>                     # specified.
+>                     event = ScalarEvent(anchor, tag, (implicit, False), '',
+>                             start_mark, end_mark)
+>                     self.state = self.states.pop()
+>                 else:
+>                     if block:
+>                         node = 'block'
+>                     else:
+>                         node = 'flow'
+>                     token = self.peek_token()
+> >                   raise ParserError("while parsing a %s node" % node, start_mark,
+>                             "expected the node content, but found %r" % token.id,
+>                             token.start_mark)
+> E                   yaml.parser.ParserError: while parsing a block node
+> E                   expected the node content, but found ','
+> E                     in "<unicode string>", line 2, column 8:
+> E                       tools: ,Read
+> E                              ^
+>
+> .venv/lib/python3.12/site-packages/yaml/parser.py:369: ParserError
+> =========================== short test summary info ============================
+> FAILED tests/test_agents.py::test_read_only_invalid_tools_are_rejected - yaml...
+> 1 failed, 6 passed in 0.52s
+> ```
+
+Stage-2 call, 2026-12-03: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1394 files, 6527 commits, 12 rules.

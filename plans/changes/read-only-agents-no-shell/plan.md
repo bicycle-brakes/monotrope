@@ -56,13 +56,13 @@ The pytest command includes the always-on planted-shell fixture and must pass be
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_agents.py::test_read_only_agents_have_no_bash — a baseline definition with an unlisted tool passes.
-- 2: not yet written tests/test_agents.py::test_read_only_invalid_tools_are_rejected — a missing, empty, malformed or non-string declaration passes.
-- 3: not yet written tests/test_agents.py::test_read_only_valid_tools_are_accepted — a valid string or list is rejected.
-- 4: not yet written tests/test_agents.py::test_read_only_planted_shell_is_rejected — a planted Bash is missed by the shared checker.
-- 5: not yet written tests/test_agents.py::test_read_only_valve_predicate_recognizes_enforcer — the predicate misses the existing test.
-- 6: not yet written tests/test_agents.py::test_read_only_valve_tracks_remaining_clauses — the live tuple differs.
-- 7: not yet written tests/test_agents.py::test_read_only_missing_baseline_is_rejected — a missing baseline definition passes.
+- 1: tests/test_agents.py::test_read_only_agents_have_no_bash — a baseline definition with an unlisted tool passes.
+- 2: tests/test_agents.py::test_read_only_invalid_tools_are_rejected — a missing, empty, malformed or non-string declaration passes.
+- 3: tests/test_agents.py::test_read_only_valid_tools_are_accepted — a valid string or list is rejected.
+- 4: tests/test_agents.py::test_read_only_planted_shell_is_rejected — a planted Bash is missed by the shared checker.
+- 5: tests/test_agents.py::test_read_only_valve_predicate_recognizes_enforcer — the predicate misses the existing test.
+- 6: tests/test_agents.py::test_read_only_valve_tracks_remaining_clauses — the live tuple differs.
+- 7: tests/test_agents.py::test_read_only_missing_baseline_is_rejected — a missing baseline definition passes.
 - 8: not a test — decision PR review checks the level, partial enforcer, remaining valve, patch increment and matching four-line history entry; rule-set tests check the valve and history, and pytest executes the named test. A missing or incorrect part refutes it.
 
 ## Runner route — 2026-11-28
@@ -75,3 +75,5 @@ Stage-1 route: explore · model claude-haiku-5-5 · reason: GLM through Z.ai at 
 2026-12-03 07:28:21–07:30:29 UTC, 128 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-03 19:11:06–19:13:04 UTC, 118 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-03 20:14:54–20:16:40 UTC, 106 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-03 20:49:27–21:00:56 UTC, 690 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-12-03 21:01:14–21:06:17 UTC, 303 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_agents.py`, `tests/test_findings_per_model.py`, `tests/test_gate_machinery.py`, `tests/test_ramp_valves.py`, `tests/test_regelwerk.py`, `tests/test_venv_guard.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `ramp-valves` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner
