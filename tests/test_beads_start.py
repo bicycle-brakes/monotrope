@@ -31,6 +31,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 HOOKS = REPO_ROOT / "tools" / "claude-code" / "hooks"
 HOOK = HOOKS / "beads-start.sh"
 SCAN = HOOKS / "session-scan.sh"
+TRUST = HOOKS / "tracker-trust.sh"
 
 # The script plus its import closure: the sandbox copies render through the
 # sandbox's own fake wrapper, never through this repo's tracker.
@@ -136,7 +137,7 @@ def _project(
         (scripts / script).write_bytes((REPO_ROOT / "scripts" / script).read_bytes())
     hooks_dir = klon / "tools" / "claude-code" / "hooks"
     hooks_dir.mkdir(parents=True)
-    for source in (HOOK, SCAN):
+    for source in (HOOK, SCAN, TRUST):
         (hooks_dir / source.name).write_bytes(source.read_bytes())
         (hooks_dir / source.name).chmod(0o755)
     stub = klon / "tools" / "bd"
@@ -145,6 +146,13 @@ def _project(
 
     home = tmp_path / f"home-{name}"
     (home / ".claude" / "sessions").mkdir(parents=True)
+    # The start hook now decides tracker trust first (bead coding-harness-5ane.2):
+    # these fixtures test reconciliation, so the clone's origin is trusted
+    # explicitly under an absolute configuration base of its own.
+    xdg = tmp_path / f"xdg-{name}"
+    trust = xdg / "coding-harness" / "trusted-repositories"
+    trust.parent.mkdir(parents=True, exist_ok=True)
+    trust.write_text(f"{origin}\n", encoding="utf-8")
     prime = tmp_path / f"prime-{name}.json"
     prime.write_text(PRIME_TEXT, encoding="utf-8")
     render = tmp_path / f"render-{name}.jsonl"
@@ -159,6 +167,7 @@ def _project(
         log=log,
         render=render,
         prime=prime,
+        xdg=xdg,
         push_rc=push_rc,
         refuse=refuse,
         merged=merged,
@@ -195,6 +204,7 @@ def _start(
     env.update(
         HOME=str(ns.home),
         CLAUDE_PROJECT_DIR=str(ns.klon),
+        XDG_CONFIG_HOME=str(ns.xdg),
         BEADS_STUB_LOG=str(ns.log),
         BEADS_STUB_RENDER=str(ns.render),
         BEADS_STUB_PUSH_RC=str(ns.push_rc),
