@@ -137,19 +137,39 @@ session_name() {
 # ── beads ────────────────────────────────────────────────────────────────────
 # In progress, as JSON: the status line's cache when fresh, else the tracker
 # itself (the repository's pinned wrapper when it has one), given four seconds.
-# Sets beads_state: read | unread | none.
+# Sets beads_state: read | unread | none | untrusted | unavailable.
 beads_json() {
   local root=$1 key cache out p i=0 bdc=bd
   beads_state=none
   [ -n "$root" ] && [ -d "$root/.beads" ] || return
   beads_state=unread
+  # Trust first (bead coding-harness-5ane.2): for an untrusted wrapper
+  # repository neither the beads cache nor any bd is touched — neither the
+  # repository's own wrapper nor a bd from the PATH. The helper comes from
+  # beside this script (installed: ~/.claude/hooks/), never from the
+  # repository being displayed.
+  # Without the helper's answer only a wrapper repository fails closed.
+  local tt_state=wrapperless tt_bd="" tt_list="" tt_out
+  [ -x "$root/tools/bd" ] && tt_state=unavailable
+  local script_path=$0 script_dir
+  case $script_path in */*) ;; *) script_path=$(command -v -- "$script_path") ;; esac
+  script_dir=
+  [ -n "$script_path" ] && script_dir=$(CDPATH= cd -- "$(dirname -- "$script_path")" && pwd)
+  [ -n "$script_dir" ] && tt_out=$(bash "$script_dir/tracker-trust.sh" "$root" 2>/dev/null) && eval "$tt_out"
+  if [ "$tt_state" = trusted ] && [ ! -x "$tt_bd" ]; then tt_state=unavailable; fi
+  case $tt_state in
+    untrusted) beads_state=untrusted; return ;;
+    unavailable) beads_state=unavailable; return ;;
+  esac
   key=$(printf '%s' "$root" | shasum | cut -c1-12)
   cache="${TMPDIR:-/tmp}/claude-statusline/beads-$key.json"
   if [ -s "$cache" ] && [ $(( now - $(mtime_of "$cache") )) -lt 600 ]; then
     beads_state=read; cat "$cache"; return
   fi
-  [ -x "$root/tools/bd" ] && bdc="$root/tools/bd"
-  command -v "$bdc" >/dev/null 2>&1 || return
+  case $tt_state in
+    trusted) bdc=$tt_bd ;;
+    wrapperless) command -v "$bdc" >/dev/null 2>&1 || return ;;
+  esac
   out=$(mktemp)
   "$bdc" -C "$root" list --status in_progress --brief --skip-labels --json -q > "$out" 2>/dev/null &
   p=$!
@@ -200,7 +220,13 @@ render() {
   local vertraut="" origin
   if [ -n "$top" ] && [ -s "$trust" ]; then
     origin=$(gq "$top" remote get-url origin 2>/dev/null)
-    [ -n "$origin" ] && printf '%s' "$origin" | grep -qE -f "$trust" 2>/dev/null && vertraut=1
+    # A blank (or whitespace-only) line is an empty regex — it would match
+    # every origin and hand the content of every repository to every session
+    # (bead coding-harness-5ane.2). Blank lines never match; the nonblank
+    # lines keep their extended-regex meaning unchanged.
+    if [ -n "$origin" ]; then
+      printf '%s' "$origin" | grep -qE -f <(grep -v '^[[:space:]]*$' "$trust") 2>/dev/null && vertraut=1
+    fi
   fi
 
   local hctx="" rel next title addenda
@@ -267,7 +293,7 @@ $(cat "$ndir/$npick.md")"
   fi
 
   # What is true now, measured.
-  local facts=() measured="" changes behind ahead bj bl joined
+  local facts=() measured="" changes behind ahead bj bl joined fern="" skip=""
   if [ -n "$top" ]; then
     changes=$(gq "$cwd" status --porcelain | wc -l | tr -d ' ')
     if [ "$changes" -eq 1 ]; then facts+=("1 Datei geändert, nicht committet")
@@ -297,14 +323,24 @@ $(printf '%s' "$bj" | jq -r '(.issues // . // [])[] | "- \(.title) (\(.id))"' 2>
       unread)
         facts+=("Beads nicht gelesen")
         measured="Beads: nicht gelesen (keine Antwort in 4 s) – das heißt nicht „keine in Arbeit“." ;;
+      untrusted)
+        # The skip is reported once: it stands in its own measured line below,
+        # not also in the remote summary (bead coding-harness-5ane.2).
+        skip="Beads nicht gelesen: Repository nicht vertraut"
+        measured="Beads nicht gelesen: Repository nicht vertraut" ;;
+      unavailable)
+        skip="Beads nicht gelesen: Vertrauensprüfung nicht verfügbar"
+        measured="Beads nicht gelesen: Vertrauensprüfung nicht verfügbar – kein bd wurde ausgeführt." ;;
     esac
     joined=$(printf '%s · ' "${facts[@]}"); joined=${joined% · }
+    fern=$joined
+    [ -n "$skip" ] && joined="$joined · $skip"
     visible="$visible
 Jetzt: $joined"
     [ -n "$hfile" ] && visible="$visible
 Datei: $rel"
     measured="Branch $branch, HEAD $(gq "$cwd" rev-parse --short HEAD)
-Gegen Remote (Stand des letzten Fetch): $joined
+Gegen Remote (Stand des letzten Fetch): $fern
 Geänderte Dateien (git status --short, höchstens 15):
 $(gq "$cwd" status --short | head -15)
 $measured"

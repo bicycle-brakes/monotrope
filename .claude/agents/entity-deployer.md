@@ -3,6 +3,7 @@ name: entity-deployer
 description: Bringt gebaute Entitäten über den deklarierten Deployment-Weg in die Zielumgebung; kein Deploy aus Skills oder MCP heraus.
 model: claude-sonnet-5
 tools: Read, Bash, Grep, Glob
+writes: none
 ---
 
 # entity-deployer
