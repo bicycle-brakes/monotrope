@@ -47,20 +47,20 @@ The five currently identified read-only agents retain an explicit tool list with
    *Refuted by:* The live entry names another test or deadline, or describes the already-enforced clause as still outstanding.
 7. If any of the five identified agent definition files is missing or renamed, the enforcer fails.
    *Refuted by:* The enforcer passes after one baseline file is removed.
-8. When the rule set records this change, it retains level 2, names `tests/test_agents.py::test_read_only_agents_have_no_bash` as partial enforcement and retains `Ramp:agents-tool-scopes` for the remaining obligations, with a patch version increment.
-   *Refuted by:* The rule changes level, omits the test or remaining valve, claims complete enforcement, or lacks the patch increment.
+8. When the rule set records this change, it retains level 2, names `tests/test_agents.py::test_read_only_agents_have_no_bash` as partial enforcement and retains `Ramp:agents-tool-scopes` for the remaining obligations, with a patch version increment and a matching top history entry containing all four required sync-impact lines.
+   *Refuted by:* The rule changes level, omits the test or remaining valve, claims complete enforcement, lacks the patch increment, or has a missing, mismatched or incomplete history entry.
 
 ## Non-goals
 
-Changing executor tool scopes or permissions, enforcing shell-scope declarations or the four deny categories, and automatically classifying future agent roles are outside this bounded change. The remaining obligations are tracked separately (bead `coding-harness-1ecn`). A bounded change has no design phase.
+Changing executor tool scopes or permissions, enforcing shell-scope declarations or the four deny categories, and automatically classifying future agent roles are outside this bounded change. The shell-scope and deny-list obligations are tracked separately (bead `coding-harness-1ecn`). Coverage of future read-only roles beyond the five named files must also be recorded in that follow-up before RB-A2 can be promoted to level 4; the tracker owner verifies and updates its scope. A bounded change has no design phase.
 
 ## Protected areas
 
-`docs/governance/regelwerk.md` is human-decided: the maintainer applies its proposed row edit in the same decision pull request; the implementation attempt does not edit it. Agent definitions, permission policies and generated settings are not changed.
+`docs/governance/regelwerk.md` is human-decided: the orchestrator proposes its row, version and history edits and the maintainer applies them in the same decision pull request; the implementation attempt does not edit it. Agent definitions, permission policies and generated settings are not changed.
 
 ## Definition of Done
 
-- `make verify` green before and on the final pull request head, including the maintainer's rule-set edit. The row is reviewed in the decision pull request; no new test asserts it before the maintainer edits it. Existing rule-set tests check valid references, not continued partial coverage.
+- `make verify` green before and on the final pull request head, including the maintainer's rule-set edit. The row is reviewed in the decision pull request; no new test asserts it before the maintainer edits it. The rule-set tests check the valve reference and version/history block, but do not validate the test name in a level-2 row; decision pull request review checks that name and pytest executes the named test.
 - The test and valve change accompany the maintainer's partial-enforcement rule-set edit; no ADR is changed.
 - Protected agent definitions, permission policies and generated settings remain untouched, and non-goals remain unbuilt, as shown by the pull request file list.
 - The last automated commit carries `Closes-Bead: coding-harness-5ane.22`; after the maintainer edit, the final commit or a trailing commit carries that trailer on the pull request head.
@@ -72,4 +72,4 @@ Changing executor tool scopes or permissions, enforcing shell-scope declarations
 
 [DETAIL] A strict allowlist and explicit tool declaration reject unknown or inherited capabilities; YAML lists and comma-separated strings retain the existing declaration forms.
 
-[DETAIL] An always-on fixture uses a temporary copy and the shared checker to demonstrate the planted fault without editing protected agent definitions or adding a fault switch. The existing valve is repointed to the deferred test so its rule-set reference remains valid while the partial test lands.
+[DETAIL] An always-on fixture uses a temporary copy and the shared checker to demonstrate the planted fault without editing protected agent definitions or adding a fault switch. The existing valve is repointed to the deferred test so its rule-set reference remains valid while the partial test lands. The orchestrator proposes the matching history entry; its project-instance line records that no follow-up is needed there because this test checks framework agents.
