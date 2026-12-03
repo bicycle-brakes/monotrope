@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-01
 created: 2026-12-01
 last_reviewed: 2026-12-01
-updated: 2026-12-02
+updated: 2026-12-03
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2.1
@@ -138,3 +138,18 @@ context: |
   Architecture change: none.
 
 In the context of phase-4b and phase-6 ambiguity findings that report no failure mechanism, facing a choice between checking Severity only or checking both Severity and the Finding prefix, we decided on Reading B (exempt on both positions, case-insensitive AMBIGUITY), to achieve consistency with existing ambiguity detection and prevent false phase-6 verdict rejections, accepting two recognized markers for ambiguity rows — 2026-12-02
+
+## Q-6 · Fourth spec-review round
+
+asked: 2026-12-03
+answer: "authorized — maintainer answered on 2026-12-03 (ask_question, Option A): authorize a fourth spec-review round for review-mechanism so Opus 5.5 reviews 82eb642e and implement can proceed."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: Fourth spec-review round for review-mechanism (coding-harness-har2.1).
+  Intention: Unblock implement after incorporating maintainer answers Q-3..Q-5 into spec.md (82eb642e).
+  Today: Commit a33948e5 already used the one permitted post-round-3 spec body edit before b4fdf81c/82eb642e incorporated Q-3..Q-5, so stage2.py implement refuses spec.md as stale.
+  Repository change: Record Q-6 in plans/changes/review-mechanism/decisions.md, then run spec-review round 4 and implement.
+  Architecture change: None.
+
+In the context of review-mechanism having consumed its single post-round-3 spec edit before maintainer answers Q-3..Q-5 landed in 82eb642e, facing a choice between authorizing a fourth spec-review round or re-slicing the change, we decided on Option A (authorized fourth spec-review round), to let Opus 5.5 verify 82eb642e and unblock implement directly, accepting one additional spec-review pass — 2026-12-03
