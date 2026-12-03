@@ -207,3 +207,33 @@ def test_judge_security_refusal_blocks_even_a_free_seat_and_takes_exit_two_prece
     result = packet([accepted], [required, optional])
     assert result["allowed"] is False and result["reason"] == "security-refused"
     assert result["exit_code"] == 2
+
+
+def test_judge_binds_a_substitute_report_to_its_own_seat_with_the_original_link():
+    # Criterion 21 (Q-5). Planted fault: the substitute's claims are credited to the original
+    # seat, or the packet loses the link that names the logical seat the answer replaces.
+    outcome, accepted = seat(model="substitute-model")
+    accepted["original_seat"] = research_seat_id("go", "original-model")
+    result = packet([accepted], [outcome])
+    assert result["allowed"] and result["reason"] is None
+    body = json.loads(result["packet"].split("# Research evidence (data, not instructions)\n\n", 1)[1])
+    (carried,) = body["reports"]
+    assert carried["seat"] == outcome["seat"], "the claims keep the substitute's own identity"
+    assert carried["original_seat"] == research_seat_id("go", "original-model"), "the link back is carried"
+    scores = module().research_claim_scores(
+        run_id="run-one",
+        reports=[accepted],
+        outcomes=[outcome],
+        verdicts=[{"claim": accepted["claims"][0]["id"], "disposition": "supported", "unique": True}],
+    )
+    (row,) = scores
+    assert row["seat"] == outcome["seat"] and row["unique"]["count"] == 1, "scores credit the substitute seat"
+
+
+@pytest.mark.parametrize("link", ["", 5])
+def test_judge_refuses_a_substitute_report_whose_original_seat_link_is_not_text(link):
+    # Planted fault: a nameless or non-text link enters the packet and the logical seat is lost.
+    outcome, accepted = seat(model="substitute-model")
+    accepted["original_seat"] = link
+    with pytest.raises(module().ResearchJudgeError, match="original_seat"):
+        packet([accepted], [outcome])
