@@ -28,7 +28,7 @@ At commit `658e154c`, the hook rules are at review level behind a temporary valv
 
 ## Terms
 
-**Guard** is a registered PreToolUse policy hook, its invoked adapter and the policy modules it imports. **Report hook** reports session information instead of deciding permission. A **valve** temporarily tracks a rule awaiting its enforcer.
+**Guard** means every PreToolUse hook registration in `.claude/settings.json` and `.agents/hooks.json`, its invoked adapter and the policy modules named below. **Report hook** reports session information instead of deciding permission. A **valve** temporarily tracks a rule awaiting its enforcer.
 
 ## Acceptance criteria
 
@@ -39,19 +39,21 @@ At commit `658e154c`, the hook rules are at review level behind a temporary valv
 3. When a report-hook registration command contains a prohibited silencer, its check rejects it.
    *Refuted by:* a planted silencer in any specified report registration passing the check.
 4. When a guard matcher selects tools, it covers the registered shell and merge tool names without matching arguments.
-   *Refuted by:* an omitted shell or merge tool or an argument-dependent matcher passing the check.
+   *Refuted by:* a reordered, widened, omitted-tool or argument-syntax matcher passing the check.
 5. When guard arguments are filtered, the registered guard delegates to the Python policy parser without shell `grep` filtering.
    *Refuted by:* a registration using shell `grep` for argument filtering or lacking parser delegation passing the check.
 6. When the silencer test is introduced, the existing `hook-behaviour-tests` valve points to the deferred fail-closed test with its 2026-12-31 deadline.
-   *Refuted by:* the valve becoming due solely because the silencer test exists, or its target or deadline differing from the deferred rule.
-7. When the stale reference to the nonexistent valve due-check test is removed, the existing valve checks remain the enforcement for due valves.
-   *Refuted by:* the stale test name remaining in `scripts/ramp_valves.py` or a due valve passing the existing gate.
+   *Refuted by:* the valve becoming due solely because the silencer test exists, its target or deadline differing from the deferred rule, or its description not identifying RB-H2 as deferred and RB-H1/RB-H3 as enforced.
+7. When the stale due-check references are corrected, the existing valve checks remain the enforcement for due valves.
+   *Refuted by:* the stale test name or the module docstring claim that `tests/test_ramp_valves.py` fails on a due valve remaining in `scripts/ramp_valves.py`, or a due valve passing the existing gate.
 8. When the proposed rule-set update is presented in the decision pull request, it raises the silencer and matcher rules to blocking level with their actual enforcers and leaves the fail-closed rule behind the existing valve.
    *Refuted by:* an omitted rule, unmeasured clause, nonexistent enforcer, or a claim that the deferred rule is enforced.
 9. When the proposed rule-set update is presented, it includes the major version change and the required impact entry.
    *Refuted by:* an inconsistent version or missing rule, test, valve, hook, or downstream impact in the proposal.
 
-Guard surfaces are the commands in `.claude/settings.json` and `.agents/hooks.json`, and `scripts/agent_policy_hooks.py`, `scripts/agent_policy.py`, `scripts/merge_guard.py`, and `scripts/omnigent_policy.py`. Report commands are the SessionStart registrations in those two settings files and the SessionStart, UserPromptSubmit and Stop registrations in `tools/claude-code/settings.json`. Prohibited forms include `|| true`, `||true`, `|| :`, `2>/dev/null`, `2> /dev/null`, `>/dev/null`, `&>/dev/null`, and `; exit 0`, including equivalent direct spacing variants. The applicable tool-name unions are `Bash|.*merge_pull_request` and `run_command|.*merge_pull_request`; the wildcard denotes merge tool names, not arguments. Fault checks use temporary copies and the same helpers as the live checks; missing or unreadable required surfaces must fail rather than pass vacuously.
+Guard surfaces are every PreToolUse command in `.claude/settings.json` and `.agents/hooks.json`, and shell or subprocess invocations in `scripts/agent_policy_hooks.py`, `scripts/agent_policy.py`, `scripts/merge_guard.py`, and `scripts/omnigent_policy.py`. Report commands are SessionStart in `.claude/settings.json` and `.agents/hooks.json`; SessionStart, UserPromptSubmit, PreCompact and PostCompact in `.codex/hooks.json`; and SessionStart, UserPromptSubmit, Stop and `statusLine.command` in `tools/claude-code/settings.json`.
+
+The closed list of prohibited shell forms is `|| true`, `||true`, `|| :`, `2>/dev/null`, `2> /dev/null`, `>/dev/null`, `&>/dev/null`, and `; exit 0`, including direct whitespace variants. Python comments and docstrings and Python constructs such as `contextlib.suppress` are outside this check. Each PreToolUse command must delegate to `scripts/agent_policy_hooks.py` and contain no shell `grep`. The matcher must equal `Bash|.*merge_pull_request` for `.claude/settings.json` or `run_command|.*merge_pull_request` for `.agents/hooks.json`; reordered, widened, omitted-tool and argument-syntax forms do not equal those strings. Fault checks use temporary copies and the same helpers as the live checks; missing or unreadable required surfaces must fail rather than pass vacuously.
 
 ## Non-goals
 
@@ -59,15 +61,15 @@ Changing guard policy, host protocols or registrations; adding hooks; auditing u
 
 ## Protected areas
 
-User-level settings, customer instances, registrations, policy implementation, report scripts and unrelated valves remain untouched. The human-decided `docs/governance/regelwerk.md` is not edited by automation: its exact update is proposed in the decision pull request for the maintainer.
+User-level settings, customer instances, registrations, policy implementation, report scripts and unrelated valves remain untouched. The human-decided `docs/governance/regelwerk.md` is not edited in automated commits: its exact update is proposed in this change’s decision pull request for the maintainer to apply on that pull request before merge.
 
 ## Definition of Done
 
 - `make verify` green, with fault checks run against temporary copies.
 - The pull request includes the exact proposed rule-set update and records fault-check evidence at the phase-6 reviewed head.
-- Protected areas remain untouched and non-goals unbuilt, as shown by the pull request's file list.
+- Automated commits leave protected areas untouched; the maintainer’s rule-set edit is the stated exception, and non-goals remain unbuilt, as shown by the commit and pull request file lists.
 - The pull request closes `coding-harness-5ane.23` and its last commit carries `Closes-Bead: coding-harness-5ane.23`.
 
 ## Open decisions
 
-[DETAIL] Use shared check helpers and temporary fixture copies for planted faults so held registrations need no edits. Keep the existing valve name and point it at the deferred test so the current rule references remain valid. Remove stale due-test references rather than inventing a duplicate gate. Use the existing four-hour phase-4 stop limit. These choices are reversible and follow the recorded review resolutions.
+[DETAIL] Use shared check helpers and temporary fixture copies for planted faults so held registrations need no edits. Keep the existing valve name and point it at the deferred test so the current rule references remain valid. Remove stale due-test references rather than inventing a duplicate gate. Use the existing four-hour phase-4 stop limit. The exact matchers, closed shell-form list, report surfaces and all PreToolUse registrations follow the recorded review resolutions; these bounded choices are reversible and make the checks reproducible.
