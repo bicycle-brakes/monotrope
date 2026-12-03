@@ -36347,8 +36347,10 @@ def test_checkpoint_refusal_records_work_and_draft_attempts(world: World, capsys
         make=[{"stdout": "green"}],
     )
     assert world.run("implement") == 1
+    # The preflight notice of the starting tree stands before the failure (runner-preflight-gates).
     error = capsys.readouterr().err
-    assert error.startswith("failed: ") and "plans/changes/demo/plan.md" in error and "duplicate" in error, error
+    failures = [line for line in error.splitlines() if line.startswith("failed: ")]
+    assert len(failures) == 1 and "plans/changes/demo/plan.md" in failures[0] and "duplicate" in failures[0], error
     entries = runner_entries(world.plan)
     assert len(entries) == 2, f"the refused work attempt left {len(entries)} time lines beside the earlier one"
     assert entries[0] == earlier, "the refusal rewrote an earlier attempt's line"
@@ -36375,7 +36377,8 @@ def test_checkpoint_refusal_records_work_and_draft_attempts(world: World, capsys
     )
     assert world.run("draft") == 1
     error = capsys.readouterr().err
-    assert error.startswith("failed: ") and "duplicate" in error, error
+    failures = [line for line in error.splitlines() if line.startswith("failed: ")]
+    assert len(failures) == 1 and "duplicate" in failures[0], error
     entries = runner_entries(world.plan)
     assert len(entries) == 1, f"the refused draft attempt wrote {len(entries)} time lines"
     (entry,) = entries
