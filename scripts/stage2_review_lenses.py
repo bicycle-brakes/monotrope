@@ -43,6 +43,9 @@ EXPORT_PATH = Path("docs/research/review-fewer-rounds-calibration.jsonl")
 PHASE6_STORE = "phase6.json"
 PHASE6_SCHEMA = "phase6-budget/v1"
 PHASE6_KEYS = {"rechecks_used", "night_used", "night_mechanism", "authorizations"}
+# The orchestrator's record that confirmed phase-6 rows share one defective mechanism (criterion 16).
+LINKS_STORE = "mechanism-links.json"
+LINKS_SCHEMA = "mechanism-links/v1"
 # A loop row's Where cell: the first `path:line` in it; line 0 names an absent item.
 LOCATION = re.compile(r"([^\s`:,;()\[\]|]+):(\d+)")
 # The established form of a duplicate: `rejected — duplicate of L1-2`.
@@ -126,7 +129,11 @@ def free_roster(policy: dict, reachable: set[str], seed: int, implementer_famili
 def shared_answer_problems(seats: list[dict]) -> list[str]:
     """Two seats of one lens must answer independently: identical answers are a finding, not evidence."""
     problems: list[str] = []
-    answers = [json.dumps(seat.get("rows"), sort_keys=True) for seat in seats if seat.get("status") == "done"]
+    answers = [
+        json.dumps(seat.get("rows"), sort_keys=True)
+        for seat in seats
+        if seat.get("status") == "done" and seat.get("rows")
+    ]
     if len(answers) != len(set(answers)):
         problems.append("two seats of one lens returned the same answer; the seats are not independent")
     return problems
@@ -198,30 +205,26 @@ def new_run_state(policy: dict, digest: str, revision: str, plan: dict) -> dict:
     }
 
 
-def resume_problems(state: dict, policy: dict, digest: str, revision: str) -> list[str]:
-    """A resumed run keeps its frozen policy and revision; an edited central file does not touch it."""
-    problems: list[str] = []
-    if state.get("policy_digest") != digest:
-        problems.append("the central declaration changed since this run was prepared; the run keeps its frozen policy")
-    if state.get("revision") != revision:
-        problems.append(f"the input revision changed from {state.get('revision')} to {revision} within one run")
-    if state.get("frozen_policy") != json.loads(json.dumps(policy, sort_keys=True, ensure_ascii=True)):
-        problems.append("the frozen policy no longer matches the run record")
-    return problems
+def resume_problems(lenses_run: dict, frozen_digest: str) -> list[str]:
+    """Why a resumed run may not continue on its frozen policy, or [] (criterion 6).
 
-
-def pending_seats(state: dict, kind: str) -> list[dict]:
-    """The seats of one round kind that have not completed; a resume never replays completed ones."""
-    pending: list[dict] = []
-    for lens in state["rounds"].get(kind, {}).get("lenses", {}).values():
-        for seat in lens.get("seats", []):
-            if seat.get("status") != "done":
-                pending.append(seat)
-    free = state["rounds"].get(kind, {})
-    for seat in free.get("seats", []):
-        if seat.get("status") != "done":
-            pending.append(seat)
-    return pending
+    The runner calls this on every invocation of a focused run, before any
+    stage: `frozen_digest` is the digest of the run's frozen policy copy as it
+    stands now. The central file is never read for a running run, so an edit
+    there changes nothing; a frozen copy that no longer hashes to the digest
+    pinned when the run was prepared refuses instead of running on settings
+    nobody prepared. The input revision of one round is compared where the
+    round's saved seats are resumed (`stage2._resumed_seats`).
+    """
+    pinned = lenses_run.get("policy_digest")
+    if not isinstance(pinned, str) or not pinned:
+        return ["the run pins no policy digest, so its frozen policy cannot be checked"]
+    if pinned != frozen_digest:
+        return [
+            "the run's frozen policy no longer matches the digest pinned when the run was prepared; "
+            "the run does not continue on changed settings"
+        ]
+    return []
 
 
 # ---------------------------------------------------------------------------
@@ -312,6 +315,77 @@ def union_triage(rows: list[dict]) -> list[dict]:
         )
         grouped.append({**row, "group": groups[key], "group_size": members})
     return grouped
+
+
+def source_row(
+    *,
+    ident: str | None,
+    round_number: int,
+    stage: str,
+    lens: str,
+    seat: str,
+    cells: list[str],
+    reason: str | None = None,
+) -> dict:
+    """One reviewer row as the run keeps it (criterion 7): its seat, its lens, its admission.
+
+    An admitted row carries the loop id triage decides; a row not admitted keeps
+    the reviewer's own id as `source` and its reason, and never reaches triage.
+    The mechanism triple and the group stay empty until the orchestrator groups
+    the defect (`group_defects`).
+    """
+    file, line = location_of(cells[4] if len(cells) > 4 else "")
+    return {
+        "id": ident,
+        "source": cells[0] if cells else "",
+        "round": round_number,
+        "stage": stage,
+        "lens": lens,
+        "seat": seat,
+        "severity": (cells[1] if len(cells) > 1 else "").strip().upper(),
+        "file": file,
+        "line": line,
+        "admitted": reason is None,
+        "reason": reason,
+        "provenance": None,
+        "mechanism": None,
+        "trigger": None,
+        "invariant": None,
+        "group": None,
+    }
+
+
+def group_defects(rows: list[dict], ids: list[str], mechanism: str, trigger: str, invariant: str) -> list[dict]:
+    """Record one orchestrator-assigned defect group in the run's source rows (criterion 7).
+
+    Every named id must be an admitted source row of the run: a row that was
+    not admitted never reached triage and is never grouped. A group needs the
+    same recorded mechanism, trigger and violated invariant, so a row that
+    already records a different triple is refused - a shared file or category
+    never groups. Group ids come from `union_triage` over all rows; every row,
+    admitted or not, stays in the list.
+    """
+    values = (mechanism.strip(), trigger.strip(), invariant.strip())
+    if not all(values):
+        raise ValueError("a defect group records its mechanism, its trigger and its violated invariant, each non-empty")
+    wanted = list(dict.fromkeys(item.strip() for item in ids if item.strip()))
+    if not wanted:
+        raise ValueError("a defect group names at least one row")
+    admitted = {row.get("id"): row for row in rows if row.get("admitted") and row.get("id")}
+    for ident in wanted:
+        row = admitted.get(ident)
+        if row is None:
+            raise ValueError(f"{ident} is not an admitted source row of this run; only triaged rows are grouped")
+        recorded = (row.get("mechanism"), row.get("trigger"), row.get("invariant"))
+        if any(recorded) and recorded != values:
+            raise ValueError(
+                f"{ident} already records another mechanism, trigger or invariant; a group needs the same three"
+            )
+    for ident in wanted:
+        admitted[ident].update(mechanism=values[0], trigger=values[1], invariant=values[2])
+    for row, grouped in zip(rows, union_triage(rows), strict=True):
+        row["group"] = grouped["group"]
+    return rows
 
 
 # ---------------------------------------------------------------------------
@@ -513,12 +587,14 @@ def pending_final_repairs(state: dict) -> list[dict]:
     """The repairs round 2's triage demands: at most one final repair, nothing deferred (criterion 12).
 
     A MAJOR or BLOCKER reported on the whole diff is required wherever it sits —
-    being outside the repair diff defers nothing.
+    being outside the repair diff defers nothing. A row already repaired
+    (`disposition_detail: repaired`) is no longer pending; the runner refuses
+    phase 6 while any row is (`stage2.final_repair_refusal`).
     """
     rows: list[dict] = []
     for seat in state["rounds"].get("free-round", {}).get("seats", []):
         rows.extend(row for row in seat.get("admitted", []) if row.get("disposition") == "accepted")
-    return repairs_required(rows)
+    return [row for row in repairs_required(rows) if row.get("disposition_detail") != "repaired"]
 
 
 # ---------------------------------------------------------------------------
@@ -751,17 +827,99 @@ def save_phase6_store(directory: Path, run: str, phase6: dict) -> None:
         raise
 
 
-def repair_instruction_problems(instruction: str, linked_mechanisms: set[str]) -> list[str]:
-    """Two confirmed findings of one mechanism demand a mechanism fix, not the latest case (criterion 16)."""
-    if len(linked_mechanisms) < 2:
+def repair_instruction_problems(instruction: str, mechanism: str, linked_rows: list[str]) -> list[str]:
+    """Two confirmed findings of one mechanism demand a mechanism fix, not the latest case (criterion 16).
+
+    `linked_rows` are the phase-6 rows the orchestrator recorded as sharing
+    `mechanism` (`add_link`). With two or more, the repair instruction - the
+    row's Status - must ask for a mechanism fix and name the mechanism; an
+    instruction that names only the latest case is refused.
+    """
+    if len(set(linked_rows)) < 2:
         return []
-    named = [mechanism for mechanism in linked_mechanisms if mechanism in instruction]
-    if "mechanism" not in instruction or len(named) != len(linked_mechanisms):
+    lowered = instruction.lower()
+    if "mechanism" not in lowered or mechanism.lower() not in lowered:
         return [
-            "linked findings share a defective mechanism; the repair instruction must demand a mechanism fix "
-            f"covering {', '.join(sorted(linked_mechanisms))}"
+            f"rows {', '.join(sorted(set(linked_rows)))} share the defective mechanism {mechanism}; the repair "
+            f"instruction must demand a mechanism fix naming {mechanism}, not only the latest case"
         ]
     return []
+
+
+def links_problems(data: object) -> list[str]:
+    """The schema of the mechanism-link store a program reads back (house rule 11)."""
+    if (
+        not isinstance(data, dict)
+        or set(data) != {"schema", "links"}
+        or data["schema"] != LINKS_SCHEMA
+        or not isinstance(data["links"], list)
+    ):
+        return [f"the store is not a {LINKS_SCHEMA} store"]
+    problems = []
+    for item in data["links"]:
+        if (
+            not isinstance(item, dict)
+            or set(item) != {"mechanism", "rows"}
+            or not isinstance(item["mechanism"], str)
+            or not item["mechanism"].strip()
+            or not isinstance(item["rows"], list)
+            or len(set(item["rows"])) < 2
+            or not all(isinstance(row, str) and row for row in item["rows"])
+        ):
+            problems.append("a link is not {mechanism, rows} with at least two distinct rows")
+    return problems
+
+
+def load_links(directory: Path) -> list[dict]:
+    """The recorded mechanism links beside the loop record; none when absent, ValueError when broken."""
+    path = directory / LINKS_STORE
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, UnicodeDecodeError, ValueError) as error:
+        raise ValueError(f"{path} cannot be read ({error})") from None
+    problems = links_problems(data)
+    if problems:
+        raise ValueError(f"{path}: {'; '.join(problems)}")
+    return data["links"]
+
+
+def add_link(links: list[dict], mechanism: str, rows: list[str]) -> list[dict]:
+    """Link two or more confirmed phase-6 rows to one defective mechanism; a row belongs to one mechanism."""
+    name = mechanism.strip()
+    named = list(dict.fromkeys(row.strip() for row in rows if row.strip()))
+    if not name or len(named) < 2:
+        raise ValueError("a mechanism link names its mechanism and at least two confirmed rows")
+    for item in links:
+        clash = sorted(set(item["rows"]) & set(named))
+        if clash and item["mechanism"] != name:
+            raise ValueError(f"{', '.join(clash)} already belong to the mechanism {item['mechanism']}")
+    merged = [dict(item) for item in links]
+    for item in merged:
+        if item["mechanism"] == name:
+            item["rows"] = list(dict.fromkeys([*item["rows"], *named]))
+            return merged
+    merged.append({"mechanism": name, "rows": named})
+    return merged
+
+
+def save_links(directory: Path, links: list[dict]) -> None:
+    """Write the link store whole or not at all, as the phase-6 budget store is written."""
+    data = {"schema": LINKS_SCHEMA, "links": links}
+    problems = links_problems(data)
+    if problems:
+        raise ValueError("; ".join(problems))
+    directory.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(data, indent=2, sort_keys=True) + "\n"
+    handle, temporary = tempfile.mkstemp(prefix=f".{LINKS_STORE}.", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        Path(temporary).replace(directory / LINKS_STORE)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
 
 
 # ---------------------------------------------------------------------------
@@ -1104,7 +1262,19 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", default=".", type=Path, help="repository root (default: the working directory)")
     sub = parser.add_subparsers(dest="command", required=True)
     report = sub.add_parser("report", help="print per-model and per-lens shares of a run state")
-    report.add_argument("--state", required=True, type=Path)
+    source = report.add_mutually_exclusive_group(required=True)
+    source.add_argument("--state", type=Path, help="a saved decision-shaped state file")
+    source.add_argument("--change", help="the change whose focused run wrote its rows and measurements")
+    group = sub.add_parser("group", help="record one defect group: rows with one mechanism, trigger and invariant")
+    group.add_argument("--change", required=True)
+    group.add_argument("--rows", required=True, help="comma-separated loop ids of the grouped rows")
+    group.add_argument("--mechanism", required=True)
+    group.add_argument("--trigger", required=True)
+    group.add_argument("--invariant", required=True)
+    link = sub.add_parser("link", help="record that confirmed phase-6 rows share one defective mechanism")
+    link.add_argument("--change", required=True)
+    link.add_argument("--mechanism", required=True)
+    link.add_argument("--rows", required=True, help="comma-separated ids of at least two phase-6 rows")
     authorize = sub.add_parser("authorize", help="record one maintainer re-check authorization in the run")
     authorize.add_argument("--change", required=True)
     authorize.add_argument("--id", required=True)
@@ -1122,10 +1292,32 @@ def main(argv: list[str] | None = None) -> int:
     export = sub.add_parser("export", help="export collected run evidence as JSONL")
     export.add_argument("--records", required=True, type=Path)
     args = parser.parse_args(argv)
-    if args.command == "report":
+    if args.command == "report" and args.state is not None:
         state = _load_state(args.state)
         rows = round1_accepted_rows(state)
         print(json.dumps({"accepted_rows": len(rows), "shares": model_lens_shares(rows)}, indent=2, sort_keys=True))
+        return 0
+    if args.command in ("report", "group", "link"):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import stage2  # the runner owns the record directory, its lock and its rows
+
+        try:
+            if args.command == "report":
+                print(json.dumps(stage2.focused_report(args.root.resolve(), args.change), indent=2, sort_keys=True))
+            elif args.command == "group":
+                stage2.record_defect_group(
+                    args.root.resolve(),
+                    args.change,
+                    args.rows.split(","),
+                    mechanism=args.mechanism,
+                    trigger=args.trigger,
+                    invariant=args.invariant,
+                )
+            else:
+                stage2.record_mechanism_link(args.root.resolve(), args.change, args.mechanism, args.rows.split(","))
+        except stage2.Refused as error:
+            print(f"refused: {error}", file=sys.stderr)
+            return 2
         return 0
     if args.command in ("authorize", "night"):
         sys.path.insert(0, str(Path(__file__).resolve().parent))

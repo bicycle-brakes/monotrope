@@ -17,6 +17,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
+import stage2_review_lenses as lenses  # noqa: E402
 import stage2_review_policy as policy  # noqa: E402
 
 GO_MODELS = ["deepseek-v4.1-flash", "glm-5.3-flash", "qwen3.8-flash", "minimax-m3", "kimi-k3"]
@@ -225,10 +226,17 @@ def test_changed_configuration_drives_scheduling(root: Path) -> None:
     # A text-only change gets no loop round at all.
     assert policy.seat_plan(base, "architectural", text_only=True)["rounds"] == []
 
-    # The cap and the early end are read at the same boundary.
+    # The cap and the early end change what the runner's boundaries do: the admission of a seat answer
+    # (tests/test_stage2.py::test_an_edited_finding_cap_reaches_a_fresh_run drives the runner) and the
+    # free-round decision.
     assert base["finding_cap"] == 5 and base["minor_early_end"] is True
-    assert dict(base, finding_cap=3)["finding_cap"] == 3
-    assert dict(base, minor_early_end=False)["minor_early_end"] is False
+    minors = [["N", "MINOR", "SPEC", "base", f"spec.md:{n}", "finding"] for n in range(1, 7)]
+    assert len(lenses.admit_loop_rows(minors, base["finding_cap"])[0]) == 5
+    assert len(lenses.admit_loop_rows(minors, dict(base, finding_cap=3)["finding_cap"])[0]) == 3
+    repaired_minor = {"severity": "MINOR", "disposition": "accepted", "disposition_detail": "repaired"}
+    evidence = {"rounds": {"focused": {"lenses": {"lens": {"seats": [{"admitted": [repaired_minor]}]}}}}}
+    assert lenses.free_round_due(evidence, base, "architectural") is False, "the minor-only early end did not apply"
+    assert lenses.free_round_due(evidence, dict(base, minor_early_end=False), "architectural") is True
 
     # Fewer free seats shrink the free round, and the validator demands the pool still covers them.
     smaller = dict(base, free_seats=2)

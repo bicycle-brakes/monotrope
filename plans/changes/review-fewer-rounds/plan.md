@@ -121,19 +121,27 @@ remain the only action entry points; legacy snapshots retain frozen settings und
 - 4: tests/test_stage2_review_policy.py::test_changed_configuration_drives_scheduling — changing a policy value does not affect runtime
 - 5: tests/test_stage2_review_policy.py::test_invalid_policy_blocks_before_calls — bad keys, references or live approval reach a call
 - 6: tests/test_stage2_review_lenses.py::test_resume_pins_snapshot_and_completed_seats — policy drift or restart replays a successful seat
+- 6: tests/test_stage2.py::test_a_resumed_run_keeps_its_frozen_policy — an edited declaration or a changed frozen copy reaches the running run
+- 6: tests/test_stage2_availability.py::test_prepare_loop_renews_a_focused_run_with_history — a focused run with history gets no fresh report
 - 7: tests/test_stage2_review_lenses.py::test_union_triage_preserves_rows_and_group_ids — a raw, non-admitted or triaged row or its provenance disappears
+- 7: tests/test_stage2.py::test_the_run_keeps_every_source_row_with_its_lens_and_group — the run loses a source row, its seat or lens, or groups by location
 - 8: tests/test_stage2_review_lenses.py::test_two_seat_overlap_diagnostics — incorrect f1/f2 or undefined ratio is reported as valid
 - 9: tests/test_stage2_review_lenses.py::test_shadow_round_and_repaired_minor_early_end — signal alone skips a required round or repaired minors run one
 - 10: tests/test_stage2_review_lenses.py::test_calibration_counts_only_complete_full_changes — duplicate, early-ended or bounded change enters the ten
 - 11: tests/test_stage2_review_lenses.py::test_live_trigger_and_undefined_share — undefined share triggers or a bounded change gets a second round
+- 11: tests/test_stage2.py::test_each_round_records_its_lens_for_the_free_round_decision — a clean round shifts a defect to another lens
 - 12: tests/test_stage2_review_lenses.py::test_round_two_one_final_repair — a required repair is deferred or another loop round runs
+- 12: tests/test_stage2.py::test_free_round_rows_take_their_final_repair_before_phase_six — phase 6 starts before the final repair
 - 13: tests/test_stage2_review_lenses.py::test_minor_dispositions — a logic defect is left or maintainability alone causes repair
 - 14: tests/test_check_review_formalities.py::test_markdown_errors_only_on_written_lines_block — legacy line blocks or changed line passes
 - 14: tests/test_check_review_formalities.py::test_formality_gate_uses_same_merge_base_locally_and_in_ci — hosted and local callers differ
+- 14: tests/test_check_review_formalities.py::test_the_gate_runs_on_a_real_repository — a new file's error passes locally or a missing base passes
 - 15: tests/test_stage2_review_lenses.py::test_review_budget_night_and_maintainer_authorization — an unauthorized call or replay is permitted, a second night exception runs, or a newly chosen repair is denied its check
 - 16: tests/test_stage2_review_lenses.py::test_linked_phase_six_findings_require_mechanism_instruction — linked rows yield a case-only repair prompt
+- 16: tests/test_stage2.py::test_a_linked_mechanism_refuses_a_case_only_repair — the runner starts a case-only repair of linked rows
 - 17: tests/test_stage2_review_lenses.py::test_substitution_and_complete_chunk_coverage — a failed seat is counted clean or an ineligible replacement runs
 - 18: tests/test_stage2_review_lenses.py::test_model_lens_shares_and_measurement_provenance — failed calls or challenger comparison disappear
+- 18: tests/test_stage2.py::test_the_run_writes_its_measurements_and_provenance — the run measures or labels nothing a report could read
 - 19: tests/test_stage2.py::test_focused_calls_keep_admission_and_leak_checks — a launch bypasses an existing boundary
 - 20: not a test — phase-6 review compares the named doctrine and ADR with the spec and configuration; stale guidance refutes it
 - 21: tests/test_stage2_review_lenses.py::test_weekly_cleanup_report_identifies_uncollected_rows — omitted outstanding or included fixed rows refute it
@@ -196,6 +204,10 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 
 Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
 
+## Runner route — 2026-12-04
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-11-23 15:45:43–15:48:34 UTC, 171 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -216,3 +228,6 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 2026-12-04 10:13:24–10:40:27 UTC, 1624 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-04 10:40:45–11:08:24 UTC, 1659 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-04 11:08:42–11:18:07 UTC, 566 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-04 13:07:20–13:08:41 UTC, 81 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-04 13:09:00–13:38:46 UTC, 1786 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-04 13:39:04–14:27:25 UTC, 2901 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

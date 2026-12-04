@@ -82,6 +82,16 @@ def written_lines(diff: str) -> dict[str, set[int]]:
     return written
 
 
+def new_file_lines(path: Path) -> set[int]:
+    """Every line of a file the change wrote whole: an untracked new file is all written lines."""
+    try:
+        text = path.read_bytes().decode("utf-8", errors="replace")
+    except OSError:
+        return set()
+    count = text.count("\n") + (1 if text and not text.endswith("\n") else 0)
+    return set(range(1, count + 1))
+
+
 def blocking_errors(lint_output: str, written: dict[str, set[int]]) -> list[str]:
     """The markdownlint findings that block: only on a file and line the change wrote.
 
@@ -176,6 +186,7 @@ def run(
     The two stand-ins keep the parser offline-testable.
     """
     problems: list[str] = []
+    untracked: list[str] = []
     if diff_text is None:
         resolved = resolve_base(base)
         merged = subprocess.run(merge_base_command(resolved), cwd=root, capture_output=True, text=True)
@@ -186,8 +197,19 @@ def run(
         if diffed.returncode != 0:
             problems.append(f"git diff against {resolved} failed: {diffed.stderr.strip()}")
             return problems
+        # `git diff` against a commit leaves out a file the change wrote but has not added yet; locally
+        # that is every new file before its commit, so the gate would pass its errors (criterion 14).
+        listed = subprocess.run(
+            ["git", "ls-files", "--others", "--exclude-standard", "-z"], cwd=root, capture_output=True, text=True
+        )
+        if listed.returncode != 0:
+            problems.append(f"git ls-files for the untracked files failed: {listed.stderr.strip()}")
+            return problems
+        untracked = [path for path in listed.stdout.split("\0") if path]
         diff_text = diffed.stdout
     written = written_lines(diff_text)
+    for path in untracked:
+        written[path] = new_file_lines(root / path)
     for name in [change] if change is not None else touched_changes(root, written):
         plans = root / "plans" / "changes" / name
         plan_text = (plans / "plan.md").read_text(encoding="utf-8")

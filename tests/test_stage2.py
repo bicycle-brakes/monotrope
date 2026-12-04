@@ -38077,3 +38077,332 @@ def test_a_lost_store_keeps_a_spent_authorization_spent(world: World) -> None:
     assert _phase6_exception(world, "authorize", *options) == 2, "a lost store made the spent authorization new"
     assert world.run("review", "demo", "--authorization", "a1") == 2, "a spent authorization ran again"
     assert len(world.calls("codex")) == 4
+
+
+def test_focused_loop_rejects_shared_finding_answers(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L4-7, criterion 2: the runner refuses two seats of one lens that return the same nonempty answer.
+
+    Two clean seats are no shared answer: both answer "No finding." and the
+    round completes. Planted fault: the runner never compares the seats'
+    answers, so identical rows complete the round as two independent seats.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    monkeypatch.setattr(
+        stage2,
+        "run_swarm",
+        lambda _ctx, members, _prompts, _key, **_options: {member: rows(1) for member in members},
+    )
+    assert world.run("review-loop") != 0, "identical finding answers completed the round"
+    written = world.record().read_text(encoding="utf-8") if world.record().exists() else ""
+    assert "## Round " not in written, "a round of shared answers was written"
+    monkeypatch.setattr(
+        stage2,
+        "run_swarm",
+        lambda _ctx, members, _prompts, _key, **_options: {member: "No finding." for member in members},
+    )
+    assert world.run("review-loop") == 0, "two clean seats were taken for a shared answer"
+    assert "## Round 1 " in world.record().read_text(encoding="utf-8")
+
+
+def _loop_state_of(world: World) -> dict:
+    """The run snapshot the loop record carries now."""
+    return json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
+
+
+def _minor_rows(member: str, count: int) -> str:
+    """`count` located MINOR rows whose findings name the seat, so two seats never answer alike."""
+    return "\n".join(f"| N{n} | MINOR | SPEC | base | spec.md:{n} | {member} minor {n} |" for n in range(1, count + 1))
+
+
+def test_a_resumed_run_keeps_its_frozen_policy(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L4-3, criterion 6: every later call of a focused run runs on its frozen policy, checked against its digest.
+
+    An edited central file never reaches the running run: the second lens
+    round still admits five MINORs per seat after the declaration says one.
+    Planted fault: the pinned digest is never compared on resume, so a run
+    whose frozen copy was changed after preparation continues on settings
+    nobody prepared.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    batches: list[list[str]] = []
+
+    def answered(_ctx, members, _prompts, _key, **_options):
+        batches.append(list(members))
+        return {member: _minor_rows(member, 6) for member in members}
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    decide_record(world, status="rejected — noise")
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["review_loop"]["finding_cap"] = 1
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    assert world.run("review-loop") == 0
+    second = [row for row in stage2.record_rows(world.record().read_text(encoding="utf-8")) if row[0].startswith("L2-")]
+    assert len(second) == 10, "the edited central cap reached the running run"
+    decide_record(world, status="rejected — noise")
+    text = world.record().read_text(encoding="utf-8")
+    match = stage2.STATE_LINE.search(text)
+    state = json.loads(match.group(1))
+    state["lenses_run"]["frozen_policy"]["finding_cap"] = 20
+    world.record().write_text(
+        text[: match.start(1)] + json.dumps(state, sort_keys=True) + text[match.end(1) :], encoding="utf-8"
+    )
+    called = len(batches)
+    assert world.run("review-loop") == 2, "a run whose frozen policy no longer matches its digest continued"
+    assert len(batches) == called, "a reviewer was called on a changed frozen policy"
+
+
+def test_the_run_keeps_every_source_row_with_its_lens_and_group(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L4-1, criterion 7: the runner keeps every reviewer row with its seat, lens and admission, and its group.
+
+    Each seat answers one located row and one without a line. Planted fault:
+    the round keeps only the admitted rows of its table, so the non-admitted
+    rows, the seats and the lenses are lost and no defect group can be
+    recorded - or two rows are grouped by their shared location alone.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    first_lens = stage2_review_policy.APPROVED_IDS[0]
+
+    def answered(_ctx, members, _prompts, _key, **_options):
+        return {
+            member: "\n".join(
+                [
+                    f"| A1 | MAJOR | SPEC | base | spec.md:1 | {member} replays an answered seat |",
+                    f"| A2 | MAJOR | SPEC | base | spec.md | {member} names no line |",
+                ]
+            )
+            for member in members
+        }
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    kept = _loop_state_of(world)["lenses_run"].get("rows") or []
+    assert len(kept) == 4, "the run did not keep every reviewer row"
+    admitted = [row for row in kept if row["admitted"]]
+    assert sorted(row["id"] for row in admitted) == ["L1-1", "L1-2"]
+    assert len({row["seat"] for row in admitted}) == 2, "a row lost its seat"
+    assert {row["lens"] for row in kept} == {first_lens}, "a row lost its lens"
+    rejected = [row for row in kept if not row["admitted"]]
+    assert len(rejected) == 2 and all("no file and line" in row["reason"] for row in rejected)
+    assert all(row["id"] is None and row["source"] == "A2" for row in rejected)
+
+    def group(*options: str) -> int:
+        try:
+            return stage2_review_lenses.main(["--root", str(world.root), "group", "--change", "demo", *options])
+        except SystemExit as error:
+            pytest.fail(f"no entry point records a defect group in the run: exit {error.code}")
+
+    triple = ("--mechanism", "resume replay", "--trigger", "aborted round", "--invariant", "no seat answers twice")
+    assert group("--rows", "L1-1,L1-2", *triple) == 0
+    kept = _loop_state_of(world)["lenses_run"]["rows"]
+    groups = {row["id"]: row["group"] for row in kept if row["admitted"]}
+    assert groups["L1-1"] is not None and groups["L1-1"] == groups["L1-2"]
+    assert all(row["group"] is None for row in kept if not row["admitted"]), "a non-admitted row was grouped"
+    grouped = next(row for row in kept if row["id"] == "L1-1")
+    assert (grouped["mechanism"], grouped["trigger"], grouped["invariant"]) == triple[1::2]
+    # the same location under another invariant is no member of the group; a non-admitted row never joins one
+    other = ("--mechanism", "resume replay", "--trigger", "aborted round", "--invariant", "a different invariant")
+    assert group("--rows", "L1-1", *other) == 2
+    assert group("--rows", "A2", *triple) == 2
+    assert len(_loop_state_of(world)["lenses_run"]["rows"]) == 4
+
+
+def _feature_class(world: World) -> None:
+    """Make the demo change a full change, so its focused run owes the free round."""
+    research = world.root / "plans" / "changes" / "demo" / "research.md"
+    research.write_text(
+        research.read_text(encoding="utf-8").replace("class: bounded", "class: feature"), encoding="utf-8"
+    )
+
+
+def _round_of(prompt: str) -> int:
+    """The round number the runner wrote into a reviewer's prompt."""
+    match = re.search(r"This is round (\d+);", prompt)
+    assert match is not None, "a reviewer prompt names no round"
+    return int(match.group(1))
+
+
+def test_each_round_records_its_lens_for_the_free_round_decision(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L4-14, criterion 11: each written round records its lens; a clean round shifts no row to another lens.
+
+    The first lens's round is clean and leaves no row; the second lens finds
+    one defect, repaired. Planted fault: the decision maps the released rounds
+    to lenses by position, so the second lens's defect lands on the first
+    lens and its observation.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    _feature_class(world)
+    lens_ids = list(stage2_review_policy.APPROVED_IDS)
+
+    def answered(_ctx, members, prompts, _key, **_options):
+        found = {}
+        for index, member in enumerate(members):
+            if _round_of(prompts[member]) == 2 and index == 0:
+                found[member] = f"| D1 | MAJOR | SPEC | base | spec.md:4 | {member} finds the defect |"
+            else:
+                found[member] = "No finding."
+        return found
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    for number in range(1, len(lens_ids) + 1):
+        assert world.run("review-loop") == 0
+        if number == 2:
+            decide_record(world, status=FIXED)
+    recorded = _loop_state_of(world)["lenses_run"].get("round_lens") or {}
+    assert {number: item["lens"] for number, item in recorded.items()} == {
+        str(number): lens_id for number, lens_id in enumerate(lens_ids, 1)
+    }, "a round did not record its lens"
+    assert world.run("review-loop") == 0  # the free-round decision, then the free round
+    state = _loop_state_of(world)
+    observations = state["lenses_run"].get("observations") or {}
+    assert observations.get(lens_ids[1], {}).get("S") == 1, "the second lens lost its defect"
+    assert observations.get(lens_ids[0], {}).get("S") == 0, "the clean first lens was given another lens's defect"
+    assert state["consumed"][-1] == "free-round"
+
+
+def test_the_run_writes_its_measurements_and_provenance(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """L4-10, criteria 9 and 18: the run writes its call measurements and the free round's provenance itself.
+
+    Every seat answers one row per lens round; after the focused rounds a
+    repair touches `src/app.py`. Planted fault: the run measures nothing and
+    labels nothing, so the report reads no shares, calls or origins.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    _feature_class(world)
+    lens_ids = list(stage2_review_policy.APPROVED_IDS)
+
+    def answered(_ctx, members, prompts, _key, **_options):
+        found = {}
+        for member in members:
+            number = _round_of(prompts[member])
+            if number <= len(lens_ids):
+                found[member] = f"| R1 | MAJOR | SPEC | base | spec.md:{number} | {member} lens finding |"
+            else:
+                found[member] = "\n".join(
+                    [
+                        f"| F1 | MAJOR | SPEC | base | src/app.py:1 | {member} repaired file |",
+                        f"| F2 | MAJOR | SPEC | base | spec.md:9 | {member} older file |",
+                    ]
+                )
+        return found
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    for _ in lens_ids:
+        assert world.run("review-loop") == 0
+        decide_record(world, status="rejected — noise")
+    (world.root / "src" / "app.py").write_text("value = 3\n", encoding="utf-8")
+    assert world.run("review-loop") == 0
+    lenses_run = _loop_state_of(world)["lenses_run"]
+    measured = lenses_run.get("measurements") or []
+    assert len(measured) == len(lens_ids) + 1, "a round wrote no measurements"
+    for item in measured:
+        assert item["call_count"] == len(item["calls"]) >= 2
+        assert all(call["tokens"] is None and call["outcome"] == "answered" for call in item["calls"])
+        assert any("tokens was not measured" in gap for gap in item["unmeasured"]), "an unmeasured quantity is unnamed"
+    origins = {row["file"]: row["provenance"] for row in lenses_run.get("rows") or [] if row["stage"] == "free-round"}
+    assert origins == {"src/app.py": "repair-introduced", "spec.md": "pre-existing"}
+
+    capsys.readouterr()
+    try:
+        code = stage2_review_lenses.main(["--root", str(world.root), "report", "--change", "demo"])
+    except SystemExit as error:
+        pytest.fail(f"no report reads what the run wrote: exit {error.code}")
+    assert code == 0
+    report = json.loads(capsys.readouterr().out)
+    fixed = report["shares"]["by_model"]["deepseek-v4.1-flash"]
+    assert fixed == {"share": 0.0, "accepted": 0, "triaged": len(lens_ids)}
+    assert set(lens_ids) <= set(report["shares"]["by_lens"])
+    assert all(report["shares"]["by_lens"][lens_id]["triaged"] == 2 for lens_id in lens_ids)
+    assert len(report["measurements"]) == len(measured)
+    assert sorted(report["provenance"].values()) == [
+        "pre-existing",
+        "pre-existing",
+        "repair-introduced",
+        "repair-introduced",
+    ]
+    assert set(lens_ids) <= set(report["seat1_overtake"]["lenses"])
+
+
+def test_free_round_rows_take_their_final_repair_before_phase_six(world: World, capsys) -> None:
+    """L4-9, criterion 12: phase 6 waits for the free round's one final repair; nothing required is deferred.
+
+    The free round accepted a MAJOR that is not repaired yet. Planted fault:
+    phase 6 starts anyway, so the required repair is deferred past the review.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    state = loop_state()
+    state["lenses_run"] = {
+        "run_id": "run-1",
+        "phase6": stage2_review_lenses.fresh_phase6(),
+        "round_lens": {"1": {"stage": "free-round", "lens": "free-round", "head": None, "date": "2026-12-04"}},
+    }
+    world.write_record([("L1-1", "taken — test_a", "no")], state=state)
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "the focused run's inputs")
+    world.script(codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree")])
+    capsys.readouterr()
+    assert world.run("review") == 2, "phase 6 started while a free-round MAJOR awaited its final repair"
+    assert world.calls("codex") == []
+    assert "final repair" in capsys.readouterr().err
+    text = world.record().read_text(encoding="utf-8")
+    world.record().write_text(text.replace("taken — test_a", FIXED), encoding="utf-8")
+    world.run("review")
+    assert "final repair" not in capsys.readouterr().err, "a repaired free-round row still held phase 6"
+
+
+def test_a_linked_mechanism_refuses_a_case_only_repair(world: World, capsys) -> None:
+    """L4-9, criterion 16: confirmed phase-6 rows of one recorded mechanism are repaired as a mechanism.
+
+    Planted fault: the runner records no link and checks no instruction, so
+    the repair of the second finding fixes only its latest case.
+    """
+    seed_tests(world)
+    world.write_findings(
+        VERDICT,
+        phase6_block(
+            [
+                phase6_cells("F-1", "taken — fix the latest case in spec.md:3", "resume replays a seat"),
+                phase6_cells("F-2", "taken — fix the latest case in spec.md:3", "retry replays a seat"),
+            ]
+        ),
+    )
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "phase-6 findings")
+
+    def link(*options: str) -> int:
+        try:
+            return stage2_review_lenses.main(["--root", str(world.root), "link", "--change", "demo", *options])
+        except SystemExit as error:
+            pytest.fail(f"no entry point records a shared mechanism: exit {error.code}")
+
+    assert link("--mechanism", "seat-replay", "--rows", "F-1,F-9") == 2, "an unknown row was linked"
+    assert link("--mechanism", "seat-replay", "--rows", "F-1,F-2") == 0
+    script_repair(world, [repair_step()])
+    capsys.readouterr()
+    assert world.run("repair") == 2, "a case-only repair of linked rows started"
+    assert world.calls("codex") == []
+    assert "seat-replay" in capsys.readouterr().err
+
+
+def test_an_edited_finding_cap_reaches_a_fresh_run(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L4-11, criterion 4: the declared finding cap is what the runner admits, not a constant.
+
+    Planted fault: the runner hard-codes five MINORs per seat answer.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["review_loop"]["finding_cap"] = 2
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    monkeypatch.setattr(
+        stage2,
+        "run_swarm",
+        lambda _ctx, members, _prompts, _key, **_options: {member: _minor_rows(member, 4) for member in members},
+    )
+    assert world.run("review-loop") == 0
+    text = world.record().read_text(encoding="utf-8")
+    assert len(stage2.record_rows(text)) == 4, "the declared cap of two did not reach the runner"
+    assert text.count("was not admitted (MINOR cap of 2") == 4

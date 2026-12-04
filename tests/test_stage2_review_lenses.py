@@ -139,13 +139,15 @@ def test_two_seeded_independent_seats_for_full_and_bounded() -> None:
     assert lenses.focused_roster(pol, LENS, reachable, seed=7)["draw"]["picked"] == roster["draw"]["picked"]
     second = lenses.focused_roster(pol, "tests-as-evidence", reachable, seed=8)
     assert second["draw"]["seed"] == 8
-    # a bounded change seats the same two independent reviewers: the roster does not shrink
-    bounded = lenses.focused_roster(pol, LENS, reachable, seed=7)
-    assert len(bounded["seats"]) == pol["lens_seats"] == 2
-    # two seats answering with the same rows are not independent evidence
+    # a bounded change is scheduled the same two seats per lens as a full change; the runner seats them
+    # (tests/test_stage2.py::test_focused_calls_keep_admission_and_leak_checks runs a bounded change)
+    for klass in ("bounded", "architectural"):
+        assert policy_mod.seat_plan(pol, klass, text_only=False)["rounds"][0]["seats"] == 2, klass
+    # two seats answering with the same rows are not independent evidence; two clean seats share nothing
     shared = [seat(FIXED, [row()]), seat(CHALLENGER, [row()])]
     assert lenses.shared_answer_problems(shared)
     assert lenses.shared_answer_problems([seat(FIXED, [row("a")]), seat(CHALLENGER, [row("b")])]) == []
+    assert lenses.shared_answer_problems([seat(FIXED, []), seat(CHALLENGER, [])]) == []
 
 
 # ---------------------------------------------------------------------------
@@ -154,25 +156,27 @@ def test_two_seeded_independent_seats_for_full_and_bounded() -> None:
 
 
 def test_resume_pins_snapshot_and_completed_seats() -> None:
-    """A resumed run refuses a drifted declaration or revision and never replays a completed seat."""
+    """A resumed run continues only on the frozen policy its pinned digest names.
+
+    The runner calls `resume_problems` on every invocation of a focused run
+    (tests/test_stage2.py::test_a_resumed_run_keeps_its_frozen_policy drives
+    it); the saved seats of an aborted round are resumed without replay
+    (tests/test_stage2.py::test_an_aborted_round_keeps_its_answered_seats).
+    """
     pol = mini_policy()
-    state = lenses.new_run_state(pol, DIGEST, REVISION, {"rounds": ["focused"]})
-    lens_state = {"seats": [seat(FIXED, [row("a")], status="done"), seat(CHALLENGER, status="pending")]}
-    state["rounds"]["focused"] = {"lenses": {LENS: lens_state}}
-    # completed seats survive; only the pending seat is pending
-    pending = lenses.pending_seats(state, "focused")
-    assert [item["model"] for item in pending] == [CHALLENGER]
-    # a central-file edit changes the digest, and the run keeps its frozen copy
-    edited = mini_policy(finding_cap=9)
-    new_digest = policy_mod.policy_digest(edited)
-    problems = lenses.resume_problems(state, edited, new_digest, REVISION)
+    state = lenses.new_run_state(pol, policy_mod.policy_digest(pol), REVISION, {"rounds": ["focused"]})
+    # the frozen copy hashes to the pinned digest: the run continues
+    assert lenses.resume_problems(state, policy_mod.policy_digest(state["frozen_policy"])) == []
+    # a changed frozen copy no longer matches the digest pinned at preparation
+    state["frozen_policy"]["finding_cap"] = 9
+    problems = lenses.resume_problems(state, policy_mod.policy_digest(state["frozen_policy"]))
     assert problems and "frozen policy" in problems[0]
-    assert state["frozen_policy"]["finding_cap"] == 5
-    # same policy and revision: no drift, the seat result carries over without replay
-    assert lenses.resume_problems(state, pol, DIGEST, REVISION) == []
-    # a revision change within one run is refused, not silently merged
-    drifted = lenses.resume_problems(state, pol, DIGEST, "9999999")
-    assert drifted and "revision" in drifted[0]
+    # a run without its pinned digest cannot be checked, so it does not continue
+    assert lenses.resume_problems({"frozen_policy": pol}, policy_mod.policy_digest(pol))
+    # an edited central declaration never enters: the run's frozen copy is what it was
+    fresh = lenses.new_run_state(pol, policy_mod.policy_digest(pol), REVISION, {})
+    pol["finding_cap"] = 1
+    assert fresh["frozen_policy"]["finding_cap"] == 5
 
 
 # ---------------------------------------------------------------------------
@@ -191,6 +195,25 @@ def test_union_triage_preserves_rows_and_group_ids() -> None:
     assert ids["P6-4"] != ids["P6-2"], "a different trigger must not ride the same group"
     assert ids["P6-1"] is None, "an incomplete triple stays a singleton"
     assert all(item["group_size"] == 2 for item in grouped if item["id"] in ("P6-2", "P6-3"))
+    # the run's own source rows: the orchestrator's group joins admitted rows on one recorded triple
+    # (tests/test_stage2.py::test_the_run_keeps_every_source_row_with_its_lens_and_group drives the runner)
+    cells = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:3", "finding"]
+    kept = [
+        lenses.source_row(ident="L1-1", round_number=1, stage=f"lens:{LENS}", lens=LENS, seat=FIXED, cells=cells),
+        lenses.source_row(
+            ident="L1-2", round_number=1, stage=f"lens:{LENS}", lens=LENS, seat=CHALLENGER, cells=["L1-2", *cells[1:]]
+        ),
+        lenses.source_row(
+            ident=None, round_number=1, stage=f"lens:{LENS}", lens=LENS, seat=CHALLENGER, cells=["A9"], reason="no line"
+        ),
+    ]
+    assert kept[0]["file"] == "src/app.py" and kept[0]["line"] == 3 and kept[2]["admitted"] is False
+    lenses.group_defects(kept, ["L1-1", "L1-2"], "retry", "resume", "no replay")
+    assert kept[0]["group"] == kept[1]["group"] is not None and kept[2]["group"] is None
+    with pytest.raises(ValueError, match="same three"):
+        lenses.group_defects(kept, ["L1-1"], "retry", "resume", "another invariant")
+    with pytest.raises(ValueError, match="not an admitted source row"):
+        lenses.group_defects(kept, ["A9"], "retry", "resume", "no replay")
     # non-admitted rows are retained raw with their reason; only admitted rows ever reach triage
     rows = [row("P6-9", file="", line=None), row("P6-10")]
     kept, lost = lenses.admit_rows(rows, cap=5)
@@ -343,6 +366,11 @@ def test_round_two_one_final_repair() -> None:
     taste = row("P6-32", severity="MINOR", category="taste", disposition_detail="pr-limit")
     state["rounds"]["free-round"]["seats"][0]["admitted"].append(taste)
     assert [item["id"] for item in lenses.pending_final_repairs(state)] == ["P6-30", "P6-31"]
+    # the one final repair done, nothing is pending; the runner refuses phase 6 until then
+    # (tests/test_stage2.py::test_free_round_rows_take_their_final_repair_before_phase_six)
+    for item in state["rounds"]["free-round"]["seats"][0]["admitted"]:
+        item["disposition_detail"] = "repaired"
+    assert lenses.pending_final_repairs(state) == []
 
 
 # ---------------------------------------------------------------------------
@@ -424,17 +452,29 @@ def test_review_budget_night_and_maintainer_authorization() -> None:
 
 
 def test_linked_phase_six_findings_require_mechanism_instruction() -> None:
-    """Two confirmed findings of one mechanism need a mechanism repair instruction, not the latest case."""
-    linked = {"retry-mechanism", "receipt-mechanism"}
-    assert lenses.repair_instruction_problems("fix only the latest case in src/app.py:42", linked)
+    """Two confirmed findings of one mechanism need a mechanism repair instruction, not the latest case.
+
+    The runner refuses such a repair (tests/test_stage2.py::test_a_linked_mechanism_refuses_a_case_only_repair).
+    """
+    linked = ["P6-1", "P6-2"]
+    assert lenses.repair_instruction_problems("fix only the latest case in src/app.py:42", "retry-replay", linked)
     assert (
         lenses.repair_instruction_problems(
-            "mechanism fix: close retry-mechanism and receipt-mechanism at the choke point", linked
+            "taken — mechanism fix: close retry-replay at the choke point", "retry-replay", linked
         )
         == []
     )
-    # a single linked finding imposes no mechanism wording
-    assert lenses.repair_instruction_problems("fix the latest case", {"only-mechanism"}) == []
+    # naming the word without the mechanism is still a case repair
+    assert lenses.repair_instruction_problems("mechanism fix in src/app.py:42", "retry-replay", linked)
+    # a single finding imposes no mechanism wording
+    assert lenses.repair_instruction_problems("fix the latest case", "retry-replay", ["P6-1"]) == []
+    # the link store: two distinct rows per mechanism, one mechanism per row
+    links = lenses.add_link([], "retry-replay", linked)
+    assert links == [{"mechanism": "retry-replay", "rows": linked}]
+    with pytest.raises(ValueError, match="already belong"):
+        lenses.add_link(links, "other-mechanism", ["P6-2", "P6-3"])
+    with pytest.raises(ValueError, match="at least two"):
+        lenses.add_link([], "retry-replay", ["P6-1"])
 
 
 # ---------------------------------------------------------------------------
