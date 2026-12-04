@@ -11938,7 +11938,7 @@ def where_is_test_only(cell: str, root: Path = REPO_ROOT) -> bool:
 
 # A Where token that is only a line or range and inherits the path named before it
 # (decisions.md#Q-9): `989-993`, `:989-993`, `#L989` or `#L989-L993`.
-_WHERE_RANGE_ONLY = re.compile(r"(?::|#L?)?[0-9]+(?:[-–](?:#L?)?[0-9]+)?")
+_WHERE_RANGE_ONLY = re.compile(r"(?::|#L?)?[0-9]+(?:[-–]#?L?[0-9]+)?")
 
 
 def _where_line_span(suffix: str) -> str:

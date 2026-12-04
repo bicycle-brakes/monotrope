@@ -38161,3 +38161,16 @@ def test_repair_mechanism_escaped_pipe() -> None:
 def test_a_choke_point_in_brackets_is_no_reference(finding: str, choke: str) -> None:
     """Criterion 3 (phase-6 row F-1). Planted fault: the only text after the marker is taken as a reference."""
     assert stage2.mechanism_suffix(finding) == ("alpha", choke)
+
+
+@pytest.mark.parametrize("dash", ["-", "\u2013"])
+@pytest.mark.parametrize("first", ["20", ":20", "#20", "#L20"])
+@pytest.mark.parametrize("second", ["", "30", "L30", "#L30"])
+def test_every_inherited_line_form_counts_as_a_place(world: World, first: str, second: str, dash: str) -> None:
+    """Criterion 5 (phase-6 row F-1). Planted fault: one spelling of a line or range after a comma is not counted."""
+    inherited = first + (dash + second if second else "")
+    span = "20-30" if second else "20"
+    assert stage2.where_places(f"src/app.py:10, {inherited}", world.root) == [
+        ("src/app.py", "10"),
+        ("src/app.py", span),
+    ]
