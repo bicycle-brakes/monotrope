@@ -384,3 +384,16 @@ Reviewer session: codex 01a23ef7-2b02-7f01-b5ac-da79d1d59a87 — a fresh session
 Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1407 files, 6584 commits, 12 rules.
 
 Runner restoration, 2026-12-04: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-mechanism/plan.md, plans/changes/review-mechanism/spec.md — unchanged
+
+Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1407 files, 6589 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-04
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py::mechanism_suffix, scripts/stage2.py::_MECHANISM_TAIL | A valid suffix such as `Mechanism: alpha; Choke point: (target)` is rejected: the parser treats `(target)` as a trailing reference and leaves the required choke-point target empty. The specified target grammar permits this nonempty value, so the finding should be accepted. A malformed phase-6 verdict is refused without retry. Mechanism: choke-target-parsing; Choke point: scripts/stage2.py::mechanism_suffix (criterion 3) | Codex | fixed — tests/test_stage2.py::test_a_choke_point_in_brackets_is_no_reference | yes — tests/test_stage2.py::test_a_choke_point_in_brackets_is_no_reference |
+
+Reviewed commit: af6cf05adc797e93f6c42bbeb0e0ada46bcdc493
+
+Phase 6 verdict: codex 01a23f3b-9f1a-7c11-8ab6-658c00fb781f, 2026-12-04
+Reviewer session: codex 01a23f3b-9f1a-7c11-8ab6-658c00fb781f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
