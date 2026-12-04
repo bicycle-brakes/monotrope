@@ -129,7 +129,7 @@ remain the only action entry points; legacy snapshots retain frozen settings und
 - 12: tests/test_stage2_review_lenses.py::test_round_two_one_final_repair — a required repair is deferred or another loop round runs
 - 13: tests/test_stage2_review_lenses.py::test_minor_dispositions — a logic defect is left or maintainability alone causes repair
 - 14: tests/test_check_review_formalities.py::test_markdown_errors_only_on_written_lines_block — legacy line blocks or changed line passes
-- 14: tests/test_ci.py::test_formality_gate_uses_same_merge_base_locally_and_in_ci — hosted and local callers differ
+- 14: tests/test_check_review_formalities.py::test_formality_gate_uses_same_merge_base_locally_and_in_ci — hosted and local callers differ
 - 15: tests/test_stage2_review_lenses.py::test_review_budget_night_and_maintainer_authorization — an unauthorized call or replay is permitted, a second night exception runs, or a newly chosen repair is denied its check
 - 16: tests/test_stage2_review_lenses.py::test_linked_phase_six_findings_require_mechanism_instruction — linked rows yield a case-only repair prompt
 - 17: tests/test_stage2_review_lenses.py::test_substitution_and_complete_chunk_coverage — a failed seat is counted clean or an ineligible replacement runs

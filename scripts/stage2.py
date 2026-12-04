@@ -14771,7 +14771,7 @@ def _focused_snapshot(root: Path, change: str, policy: dict) -> dict:
         if problems:
             raise Refused(f"lens {lens_id}: {'; '.join(problems)}.")
         lenses[lens_id] = {**roster, "seats": seats}
-        if not seats or any(model not in reachable for model in seats):
+        if len(seats) != policy["lens_seats"] or any(model not in reachable for model in seats):
             unreachable.append(lens_id)
     state["lens"] = lenses
     state["free_round"] = {
@@ -14835,7 +14835,6 @@ def _lens_state_for_decision(lenses_run: dict, history: dict[int, list[list[str]
     """
     ordered = lens_order(lenses_run)
     lens_rounds = _decision_rows(history, floor, ordered)
-    maintenance_lens = stage2_review_policy.APPROVED_IDS[-1]
     lenses: dict[str, dict] = {}
     for lens_id in ordered:
         seats = []
@@ -14847,8 +14846,6 @@ def _lens_state_for_decision(lenses_run: dict, history: dict[int, list[list[str]
             dimension = (item[2] if len(item) > 2 else "").strip().lower()
             known = (*stage2_review_lenses.DEFERRED_CATEGORIES, *stage2_review_lenses.REPAIR_CATEGORIES)
             category = next((name for name in known if dimension == name), None)
-            if category is None and lens_id == maintenance_lens:
-                category = "maintainability"
             rows.append(
                 {
                     "severity": (item[1] if len(item) > 1 else "MINOR").upper(),
@@ -14909,7 +14906,7 @@ def _guard_focused_run(root: Path, change: str, state: dict, history: dict[int, 
     shortfall = roster["shortfall"] or None
     if not seats:
         lenses_run["waiting_since"] = clock_now().utc.timestamp()
-        lenses_run["free_round"] = {"scheduled": True, "seats": [], "shortfall": frozen["free_seats"]}
+        lenses_run["free_round"] = {"scheduled": True, **roster}
         persist_run_state(change, state, root)
         raise Refused(
             "the free round is due but the reachable pool offers no eligible distinct family; "
@@ -14921,7 +14918,7 @@ def _guard_focused_run(root: Path, change: str, state: dict, history: dict[int, 
             "the reachable pool has no further eligible family (shortfall reported, not filled).",
             file=sys.stderr,
         )
-    lenses_run["free_round"] = {"scheduled": True, "seats": seats, "shortfall": shortfall}
+    lenses_run["free_round"] = {"scheduled": True, **roster, "shortfall": shortfall}
     persist_run_state(change, state, root)
 
 

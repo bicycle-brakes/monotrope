@@ -20,6 +20,7 @@ import argparse
 import json
 import random
 import sys
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -708,6 +709,10 @@ def main(argv: list[str] | None = None) -> int:
     authorize.add_argument("--id", required=True)
     authorize.add_argument("--mechanism", required=True)
     authorize.add_argument("--repair-revision", required=True)
+    cleanup = sub.add_parser("cleanup", help="list uncollected deferred rows for a closed ISO week")
+    cleanup.add_argument("--rows", required=True, type=Path)
+    cleanup.add_argument("--week", required=True)
+    cleanup.add_argument("--collected", default="", help="comma-separated source IDs in the cleanup bead")
     export = sub.add_parser("export", help="export collected run evidence as JSONL")
     export.add_argument("--records", required=True, type=Path)
     args = parser.parse_args(argv)
@@ -720,6 +725,17 @@ def main(argv: list[str] | None = None) -> int:
         state = _load_state(args.state)
         add_authorization(state, args.id, args.mechanism, args.repair_revision)
         args.state.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        return 0
+    if args.command == "cleanup":
+        try:
+            year, week = args.week.split("-W")
+            monday = date.fromisocalendar(int(year), int(week), 1)
+            if monday.toordinal() + 6 >= date.today().toordinal():
+                parser.error("cleanup week must be closed")
+        except ValueError:
+            parser.error("week must be a valid ISO week, YYYY-Www")
+        rows = _load_state(args.rows)
+        print(json.dumps(weekly_cleanup_report(rows, args.week, set(filter(None, args.collected.split(","))))))
         return 0
     records = [json.loads(line) for line in args.records.read_text(encoding="utf-8").splitlines() if line.strip()]
     print(export_calibration(records, args.root))

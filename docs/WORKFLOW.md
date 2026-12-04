@@ -1853,14 +1853,15 @@ revision. MINOR rows reported on the maintainability or clear-style nature
 are collected weekly by ISO merge week into one clean-up bead and its own
 pull request, with change-qualified source row ids; the orchestrator writes
 the bead, no reviewer or repair model does. A snapshot created before this
-policy keeps its frozen settings: the legacy route below continues for that
-run until it completes or the maintainer restarts it, and a central file
+policy keeps its frozen settings: the legacy route below runs at most two
+rounds before it completes or the maintainer restarts it, and a central file
 without the section keeps the legacy route for fresh runs until the
 orchestrator's bootstrap adds the section.
 
 After implementation and before phase 6, the legacy `review-loop` runs one round per
-call, and the loop runs **until a round is clean — every row of a round
-decided and none accepted (ADR 0021) — or the ladder is consumed.** Round 1 is the **free swarm**: a
+call, and the loop runs until a round is clean — every row of a round
+decided and none accepted (ADR 0021) — or the ladder is consumed, with a
+maximum of two rounds for a legacy snapshot. Round 1 is the **free swarm**: a
 forced live catalog refresh (`pi update --models` before `pi --list-models`,
 no stale cache listed) discovers the models the `opencode-go` provider offers,
 and the `free_stage` rule in `model-endpoints.yaml` — provider, id suffix,

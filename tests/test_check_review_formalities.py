@@ -152,3 +152,23 @@ def test_without_a_name_every_touched_change_is_checked(change_root: Path) -> No
     """Planted fault: the gate needs a name and cannot run as a fixed command."""
     written = {"plans/changes/gate-fixture/plan.md": {1}, "plans/changes/absent/plan.md": {1}, "docs/new.md": {1}}
     assert formalities.touched_changes(change_root, written) == ["gate-fixture"]
+
+
+def test_formality_gate_uses_same_merge_base_locally_and_in_ci() -> None:
+    """Criterion 14: the formalities gate resolves one merge base for both callers, never two.
+
+    Planted fault: a second, differing merge-base resolution (a local default of
+    `HEAD~1`, or a hosted caller passing the PR head instead of the base commit)
+    makes an untouched legacy line block locally or pass in CI.
+    """
+    source = (Path(__file__).resolve().parent.parent / "scripts" / "check_review_formalities.py").read_text(
+        encoding="utf-8"
+    )
+    assert source.count('"git", "merge-base"') == 1, "a second merge-base resolution diverges hosted from local"
+    assert formalities.resolve_base(None) == "origin/main"
+    assert formalities.resolve_base("1234567") == "1234567"
+    assert formalities.merge_base_command("origin/main") == ["git", "merge-base", "HEAD", "origin/main"]
+    assert formalities.merge_base_command(formalities.resolve_base(None)) == formalities.merge_base_command(
+        formalities.resolve_base("origin/main")
+    )
+    assert formalities.merge_base_command("1234567") == ["git", "merge-base", "HEAD", "1234567"]

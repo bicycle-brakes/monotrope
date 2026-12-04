@@ -678,3 +678,68 @@ def test_weekly_cleanup_report_identifies_uncollected_rows() -> None:
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__]))
+
+
+def test_focused_snapshot_waits_for_missing_second_seat(monkeypatch, tmp_path):
+    import stage2
+
+    p = mini_policy()
+    monkeypatch.setattr(stage2, "declared_class", lambda *_args: "bounded")
+    monkeypatch.setattr(stage2, "_changed_paths", lambda *_args: ["scripts/x.py"])
+    monkeypatch.setattr(stage2, "_implementer_families", lambda *_args: set())
+    monkeypatch.setattr(stage2, "_reachable_models", lambda *_args: {FIXED})
+    monkeypatch.setattr(stage2, "_revision", lambda *_args: REVISION)
+    saved = []
+    monkeypatch.setattr(stage2, "persist_run_state", lambda *_args: saved.append(_args[1]))
+    with pytest.raises(stage2.Refused):
+        stage2._focused_snapshot(tmp_path, "change", p)
+    assert saved[0]["lenses_run"]["waiting_since"] is not None
+
+
+def test_free_round_persists_draw_details(monkeypatch, tmp_path):
+    import stage2
+
+    p = mini_policy()
+    state = {
+        "consumed": [f"lens:{lens['id']}" for lens in p["lenses"]],
+        "lenses_run": {
+            "frozen_policy": p,
+            "plan": {"class": "feature"},
+            "lens": {lens["id"]: {} for lens in p["lenses"]},
+            "free_round": {"scheduled": None},
+        },
+    }
+    monkeypatch.setattr(stage2, "_reachable_models", lambda *_args: {CHALLENGER, OTHER, THIRD})
+    monkeypatch.setattr(stage2, "_implementer_families", lambda *_args: set())
+    monkeypatch.setattr(stage2, "persist_run_state", lambda *_args: None)
+    stage2._guard_focused_run(tmp_path, "change", state, {}, 0)
+    assert isinstance(state["lenses_run"]["free_round"]["seed"], int)
+    assert set(state["lenses_run"]["free_round"]["pool"]) == {CHALLENGER, OTHER, THIRD}
+
+
+def test_maintenance_lens_does_not_classify_unknown_minor_as_maintenance():
+    import stage2
+
+    lens = policy_mod.APPROVED_IDS[-1]
+    state = {"lens": {lens: {}}, "frozen_policy": {"lenses": [{"id": lens}]}}
+    history = {1: [["L1-1", "MINOR", "SPEC", "", "", "", "", "taken"]]}
+    evidence = stage2._lens_state_for_decision(state, history, 0)
+    item = evidence["rounds"]["focused"]["lenses"][lens]["seats"][0]["rows"][0]
+    assert lenses.minor_disposition(item) == "repair"
+
+
+def test_weekly_cleanup_cli_lists_uncollected_rows(tmp_path, capsys):
+    import json
+
+    records = tmp_path / "rows.json"
+    records.write_text(
+        json.dumps(
+            [{"source_id": "change/L1-1", "category": "maintainability", "week": "2026-W01", "status": "deferred"}]
+        )
+    )
+    try:
+        result = lenses.main(["cleanup", "--rows", str(records), "--week", "2026-W01", "--collected", ""])
+    except SystemExit as error:
+        pytest.fail(f"cleanup command must be available: {error}")
+    assert result == 0
+    assert "change/L1-1" in capsys.readouterr().out
