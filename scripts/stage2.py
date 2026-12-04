@@ -3159,6 +3159,58 @@ def bounded_review_diff(diff: str) -> tuple[str, str | None]:
     return "\n".join([*lines[:REVIEW_DIFF_MAX_LINES], f"## ({note}; the rest is not carried)"]), note
 
 
+def review_diff_chunks(diff: str) -> tuple[list[dict], list[str]]:
+    """The whole diff in bounded chunks for a focused or free-round seat, and every unit it must cover.
+
+    Nothing is cut (criterion 17 and the spec's chunk detail): each chunk holds at most
+    `REVIEW_DIFF_MAX_LINES` lines, whole files are packed together where they fit, and a file
+    longer than the bound is split into numbered pieces whose continuations name the file's
+    header. Each chunk lists the units (a file, or one piece of a split file) it carries; the
+    second half lists every unit of the diff, so `chunk_coverage_problems` can prove that a
+    seat's chunks covered the whole diff exactly once. A diff within the bound is one chunk,
+    carried unchanged.
+    """
+    lines = diff.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    bound = REVIEW_DIFF_MAX_LINES
+    sections: list[tuple[str, list[str]]] = []
+    for line in lines:
+        if line.startswith("diff --git ") or not sections:
+            path = line.rsplit(" b/", 1)[-1] if line.startswith("diff --git ") else "(preamble)"
+            sections.append((path, [line]))
+        else:
+            sections[-1][1].append(line)
+    pieces: list[tuple[str, list[str]]] = []
+    for path, body in sections:
+        if len(body) <= bound:
+            pieces.append((path, body))
+            continue
+        step = max(1, bound - 1)
+        count = -(-len(body) // step)
+        for index in range(count):
+            unit = f"{path} (piece {index + 1} of {count})"
+            piece = body[index * step : (index + 1) * step]
+            if index:
+                piece = [f"## ({unit}, continued from: {body[0]})", *piece]
+            pieces.append((unit, piece))
+    units = [unit for unit, _piece in pieces]
+    if len(lines) <= bound:
+        return [{"text": diff, "units": units}], units
+    chunks: list[dict] = []
+    current: list[str] = []
+    current_units: list[str] = []
+    for unit, piece in pieces:
+        if current and len(current) + len(piece) > bound:
+            chunks.append({"text": "\n".join(current), "units": current_units})
+            current, current_units = [], []
+        current.extend(piece)
+        current_units.append(unit)
+    if current:
+        chunks.append({"text": "\n".join(current), "units": current_units})
+    return chunks, units
+
+
 def free_diff(root: Path) -> tuple[str, str | None]:
     """The implementation diff the free swarm reviews, and what its own bounds cut from it.
 
@@ -15551,12 +15603,24 @@ def _review_round(
     free = stage["kind"] in ("free", "free-round")
     legacy_free = stage["kind"] == "free"
     cut_note: str | None = None
-    if free:
+    # A focused or free-round seat reads the whole diff: above the bound it reads it in chunks,
+    # one physical call per chunk, and the seat counts only when every chunk answered
+    # (criterion 17 and the spec's chunk detail). The legacy stages keep their cut.
+    chunked = stage["kind"] in ("focused", "free-round")
+    chunks: list[dict] = []
+    expected_units: list[str] = []
+    if chunked:
+        whole = free_input if free else change_diff(root)
+        chunks, expected_units = review_diff_chunks(whole or "")
+        diff = chunks[0]["text"]
+        cut_note = free_cut or None
+    elif free:
         diff, cut_note = bounded_review_diff(free_input)
         # The free diff's own bounds cut before the prompt's bound does; both cuts belong to the round.
         cut_note = "; ".join(note for note in (free_cut, cut_note) if note) or None
     else:
         diff, cut_note = bounded_review_diff(change_diff(root))
+    multi = len(chunks) > 1
     # The legacy free swarm carries its own static instructions; the focused
     # free round reads the whole diff with the loop's ordinary body — its focus
     # is free, so it carries no lens questions (criterion 9).
@@ -15564,10 +15628,16 @@ def _review_round(
     prompts: dict[str, str] = {}
     endpoints: dict[str, tuple[str, str, str]] = {}
 
-    def prompt_for(member: str) -> str:
+    def prompt_for(member: str, part: int = 0) -> str:
         head = f"This is round {round_number}; you are `{member}`."
         if legacy_free:
             return free_round_prompt(head, diff)
+        text = chunks[part]["text"] if chunked else diff
+        if multi:
+            head += (
+                f" The diff is read in {len(chunks)} parts; this call reads part {part + 1} of {len(chunks)}. "
+                "Report findings in this part; every other part is read by its own call."
+            )
         if stage["kind"] == "focused":
             frozen = state["lenses_run"]["frozen_policy"]
             lens = next(item for item in frozen["lenses"] if item["id"] == stage["lens"])
@@ -15580,12 +15650,12 @@ def _review_round(
                     head,
                     ANSWER_FORMAT,
                     READ_REQUEST,
-                    f"## The diff\n\n{diff}",
+                    f"## The diff\n\n{text}",
                     READ_REQUEST,
                 ]
             )
         # The request comes before the diff and again after it: a long diff would bury it.
-        return "\n\n".join([body.rstrip(), head, ANSWER_FORMAT, READ_REQUEST, f"## The diff\n\n{diff}", READ_REQUEST])
+        return "\n\n".join([body.rstrip(), head, ANSWER_FORMAT, READ_REQUEST, f"## The diff\n\n{text}", READ_REQUEST])
 
     for member in members:
         endpoints[member] = (OPENCODE, member, "max")
@@ -15630,6 +15700,14 @@ def _review_round(
         member: checked_prompt(ctx, endpoints[member], prompts[member], _free_admission(legacy_free, state))
         for member in dispatched
     }
+    # A chunked seat's every physical call is leak-checked before any call starts, like its first.
+    checked_parts: dict[tuple[str, int, str], object] = {}
+    for member in dispatched if multi else []:
+        checked_parts[(member, 0, "")] = checked[member]
+        for part in range(1, len(chunks)):
+            checked_parts[(member, part, "")] = checked_prompt(
+                ctx, endpoints[member], prompt_for(member, part), _free_admission(legacy_free, state)
+            )
     if ctx.models_store is None and isinstance(state.get("lenses_run"), dict) and dispatched:
         # A focused run pins no catalog in its snapshot: reachability is
         # evaluated per preparation, never frozen (policy contract). Each round
@@ -15692,14 +15770,88 @@ def _review_round(
         # Audit only after the final admission check allows the initial dispatch.
         if not ctx.findings.exists():
             ctx.findings.write_text(findings_header(ctx, producer_for(preflight_ep)), encoding="utf-8")
-        for member in dispatched:
+        for member in dispatched if not multi else []:
             append(ctx.findings, call_line("review-loop", endpoints[member], checked[member]))
             audited += 1
         # One deadline for the round: a replacement must live inside it, or a round could take a member
         # limit per call (R-8 of the review-swarm review).
         deadline = monotonic_now() + REVIEWER_MINUTES * 60
         answers: dict[str, str | BaseException] = dict(pre_refused)
-        if dispatched:
+
+        def run_parts(models: list[str], suffix: str = "") -> dict[str, str | BaseException]:
+            """Each seat reads every chunk in its own physical call; a seat answers only when all chunks did.
+
+            Each call is checked (once, cached) and audited immediately before it starts; a seat whose
+            chunk fails stops there and keeps that chunk's failure as its outcome, so it is never
+            counted clean. The answered chunks' rows merge into one seat answer; the coverage of every
+            seat goes to the run's `chunk_coverage` with its input revision.
+            """
+            nonlocal audited
+            admission = _free_admission(legacy_free, state)
+            alive = list(models)
+            got: dict[str, list[str]] = {model: [] for model in models}
+            outcome: dict[str, str | BaseException] = {}
+            read: dict[str, list[dict]] = {model: [] for model in models}
+            for part, chunk in enumerate(chunks):
+                texts = {model: prompt_for(model, part) + suffix for model in alive}
+                for model in list(alive):
+                    cache = (model, part, suffix)
+                    if cache not in checked_parts:
+                        try:
+                            checked_parts[cache] = checked_prompt(ctx, endpoints[model], texts[model], admission)
+                        except AdmissionRefused as refusal:
+                            outcome[model] = refusal
+                            alive.remove(model)
+                            continue
+                    append(ctx.findings, call_line("review-loop", endpoints[model], checked_parts[cache]))
+                    audited += 1
+                if not alive:
+                    break
+                label = f"part {part + 1} of {len(chunks)}"
+                answered = run_swarm(
+                    ctx, alive, {model: texts[model] for model in alive}, key, free=legacy_free, deadline=deadline
+                )
+                for model in list(alive):
+                    answer = answered[model]
+                    failed = isinstance(answer, BaseException)
+                    status = "failed" if failed else "done"
+                    read[model].append({"label": label, "files": chunk["units"], "status": status})
+                    if failed:
+                        notes.append(f"{model} failed on {label} of the diff: {answer}; the seat did not read it all")
+                        print(f"review-loop: {notes[-1]}", file=sys.stderr)
+                        outcome[model] = answer
+                        alive.remove(model)
+                    else:
+                        got[model].append(answer)
+            coverage = state["lenses_run"].setdefault("chunk_coverage", [])
+            for model in models:
+                problems = stage2_review_lenses.chunk_coverage_problems(read[model], expected_units)
+                if model not in outcome:
+                    if problems:
+                        outcome[model] = CallFailed("; ".join(problems))
+                    else:
+                        found = [answer for answer in got[model] if answer.strip() != "No finding."]
+                        outcome[model] = "\n\n".join(found) if found else "No finding."
+                coverage.append(
+                    {
+                        "round": round_number,
+                        "stage": stage["key"],
+                        "seat": model,
+                        "revision": state["lenses_run"].get("revision"),
+                        "parts": read[model],
+                        "complete": not problems and not isinstance(outcome[model], BaseException),
+                    }
+                )
+            return outcome
+
+        if multi:
+            notes.append(
+                f"The diff is read in {len(chunks)} parts of at most {REVIEW_DIFF_MAX_LINES} lines each; "
+                "a seat counts only when every part answered."
+            )
+        if dispatched and multi:
+            answers.update(run_parts(dispatched))
+        elif dispatched:
             answers.update(
                 run_swarm(
                     ctx,
@@ -15728,6 +15880,23 @@ def _review_round(
 
             if expired():
                 return
+            if multi:
+                # A chunked seat is asked again on every chunk with the same reminder: the seat still
+                # answers only when all its chunks answered.
+                notes.append(f"{member} was asked again with the format reminder: the first answer was malformed")
+                print(f"review-loop: {notes[-1]}", file=sys.stderr)
+                malformed_blocks.append(
+                    f"From {member}:\n\n{member}'s first answer, which was not in the required format:\n\n"
+                    f"{NOT_ROWS_NOTE}\n\n{quote_reviewer(first.answer.strip())}"
+                )
+                answers.update(run_parts([member], "\n\n" + FORMAT_REMINDER + "\n\n" + ANSWER_FORMAT))
+                second = answers[member]
+                if isinstance(second, MalformedAnswer):
+                    malformed_blocks.append(
+                        f"From {member}:\n\n{member}'s second answer, which was not in the required format:\n\n"
+                        f"{NOT_ROWS_NOTE}\n\n{quote_reviewer(second.answer.strip())}"
+                    )
+                return
             retry_prompt = "\n\n".join([prompts[member], FORMAT_REMINDER, ANSWER_FORMAT])
             checked_retry = checked_prompt(ctx, endpoints[member], retry_prompt, _free_admission(legacy_free, state))
             # Checking the prompt must neither claim a call nor buy extra round time.
@@ -15751,8 +15920,14 @@ def _review_round(
                 )
 
         def call_seat(model: str, prompt: str) -> None:
-            """One checked, audited call of one seat on its prompt; its answer or failure lands in `answers`."""
+            """One checked, audited call of one seat on its prompt; its answer or failure lands in `answers`.
+
+            A chunked seat reads every chunk of the same whole input instead, one call per chunk.
+            """
             nonlocal audited
+            if multi:
+                answers.update(run_parts([model]))
+                return
             checked[model] = checked_prompt(ctx, endpoints[model], prompt, _free_admission(legacy_free, state))
             append(ctx.findings, call_line("review-loop", endpoints[model], checked[model]))
             audited += 1

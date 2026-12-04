@@ -2456,6 +2456,72 @@ def test_the_free_round_reads_the_whole_diff_without_lens_questions(world: World
         assert "+class: feature" in prompt, "the free round read the implementation diff, not the whole change diff"
 
 
+def _big_change(world: World, monkeypatch: pytest.MonkeyPatch, limit: int) -> list[str]:
+    """Four untracked files whose diff exceeds a small review bound; returns their added lines."""
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    world.script(pi=[{"stdout": "No finding."}])
+    monkeypatch.setattr(stage2, "REVIEW_DIFF_MAX_LINES", limit)
+    added: list[str] = []
+    for n in range(4):
+        body = [f"value_{n}_{k} = {k}" for k in range(5)]
+        (world.root / "src" / f"big{n}.py").write_text("".join(f"{line}\n" for line in body), encoding="utf-8")
+        added.extend(f"+{line}" for line in body)
+    return added
+
+
+def test_focused_seat_reads_the_whole_diff_in_chunks(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 17 and the chunk detail: a diff above the bound is read whole, in bounded chunks.
+
+    Planted fault: the seat's prompt carries only the first `REVIEW_DIFF_MAX_LINES` lines,
+    so the later files never reach a reviewer while the round completes as reviewed.
+    """
+    limit = 6
+    added = _big_change(world, monkeypatch, limit)
+    seen: dict[str, list[str]] = {}
+
+    def answered(_ctx, members, prompts, _key, **_options):
+        for member in members:
+            seen.setdefault(member, []).append(prompts[member])
+        return {member: "No finding." for member in members}
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    assert len(seen) == 2, "the lens seats its two seats"
+    for member, prompts in seen.items():
+        assert len(prompts) > 1, f"{member} read the diff in one call over the bound"
+        joined = "\n".join(prompts)
+        missing = [line for line in added if line not in joined]
+        assert not missing, f"{member} never read {missing}"
+        for prompt in prompts:
+            shown = prompt.split("## The diff\n\n", 1)[1].split("\n\n" + stage2.READ_REQUEST, 1)[0]
+            assert len(shown.split("\n")) <= limit, "a chunk exceeds the review bound"
+    text = world.record().read_text(encoding="utf-8")
+    assert stage2.CUT_LINE not in text, "the round still records a cut diff"
+    state = json.loads(stage2.STATE_LINE.search(text).group(1))
+    coverage = state["lenses_run"]["chunk_coverage"]
+    assert {item["seat"] for item in coverage} == set(seen)
+    assert all(item["complete"] for item in coverage)
+
+
+def test_focused_seat_with_a_failed_chunk_is_not_counted(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A seat counts only when every chunk answered: a failing later chunk fails the seat and the round.
+
+    Planted fault: the round counts a seat on its first chunk alone, so a seat that never
+    read the rest of the diff completes the lens.
+    """
+    _big_change(world, monkeypatch, 6)
+
+    def answered(_ctx, members, prompts, _key, **_options):
+        return {
+            member: stage2.CallFailed("the chunk failed") if "reads part 2 of" in prompts[member] else "No finding."
+            for member in members
+        }
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 1, "a seat whose second chunk failed was counted"
+    assert not world.record().exists(), "a round was written without any seat reading the whole diff"
+
+
 def test_focused_answers_pass_the_runner_admission(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """Criteria 27 and 28 at the runner: every focused seat answer is admitted before triage.
 
