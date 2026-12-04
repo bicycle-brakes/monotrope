@@ -41,3 +41,32 @@ reason: "Bounded change whose content the maintainer set in the bead (2026-11-25
   its evidence file the same way it binds `research.md` today.
 - **[DETAIL] The census reads the sidecar through the shared reader.** A run
   counts for the day and program its evidence file names.
+
+## Orchestrator `[DETAIL]` resolutions for round-1 spec review (S-2..S-9, 2026-12-04)
+
+The BLOCKER S-1 is no detail: the redraft has to solve it, and the next spec
+review judges the solution. The digest and the reference must survive a changed
+file header and a moved change folder.
+
+- **[DETAIL] S-2 (Markdown lint):** reading B. The gate only reports and stays
+  as it is; criterion 13 is dropped.
+- **[DETAIL] S-3 (sources):** reading B. Below each fact the renderer prints the
+  evidence entries of the claims it cites; a fact that cites none or an unknown
+  one is printed and marked "no claim cited".
+- **[DETAIL] S-4 (failed slots):** reading A. Only slots that ran and failed are
+  named; a slot rescued by a correction or a substitute is not. Slots that never
+  started are given as one number, and optional free seats do not count.
+- **[DETAIL] S-5 (resume):** the sidecar a run published itself belongs to its
+  binding. An unchanged sidecar never prevents a resume; a criterion says so.
+- **[DETAIL] S-6 (marker):** the synthesis stands inside the existing
+  `research-swarm/v2` run envelope in `research.md`, so the run store and the
+  brief of a fresh run keep recognizing it.
+- **[DETAIL] S-7 (two files):** the sidecar is written first, `research.md`
+  after it. A sidecar without a reference is refused by name, never read as a
+  change without runs.
+- **[DETAIL] S-8 (envelope and day):** the sidecar keeps the whole envelope,
+  audit list and status line included. The day in its heading is the
+  publication day.
+- **[DETAIL] S-9 (model text):** run markers, record fences and evidence
+  references inside model text are made inert, as for a single explorer today;
+  criterion 1 names that exception.
