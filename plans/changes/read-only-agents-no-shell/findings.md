@@ -233,7 +233,7 @@ Stage-2 call, 2026-12-03: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-18 | MAJOR | SPEC | base | `docs/governance/regelwerk.md:6,113` | The current branch still records RB-A2 at level 2 with only `Ramp:agents-tool-scopes`; it does not name the new partial-enforcement test. The rule-set version remains 9.0.0, with no matching patch-version history entry for this change. The maintainer’s protected-file edit is therefore still needed to meet the acceptance criterion. [AC 8] | Codex | open | — |
+| F-18 | MAJOR | SPEC | base | `docs/governance/regelwerk.md:6,113` | The current branch still records RB-A2 at level 2 with only `Ramp:agents-tool-scopes`; it does not name the new partial-enforcement test. The rule-set version remains 9.0.0, with no matching patch-version history entry for this change. The maintainer’s protected-file edit is therefore still needed to meet the acceptance criterion. [AC 8] | Codex | fixed — not a test — the rule edit stands in 678606837 (allowed by the maintainer, 2026-12-04) | no — not a test |
 
 Reviewed commit: 9b44c9c92352fde643d0fa3e9a2d570125c55269
 
