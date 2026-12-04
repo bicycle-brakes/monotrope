@@ -54,6 +54,10 @@ Review findings identify a shared failure mechanism and repairs prove the listed
    *Refuted by:* any of the three instructions omits either suffix or the name grammar.
    Ambiguity rows are exempt; all other new findings require the suffix. Phase 4b uses its single format reminder and phase 6 rejects a malformed verdict without a retry (decisions.md#Q-7, decisions.md#Q-8).
 
+## Boundary
+
+Maintainer, 2026-12-04 (`decisions.md#Q-11`). The place count of criterion 5 reads these spellings of a tracked file: `path`, `path:line`, `path:start-end`, `path#Lline`, `path#Lstart-Lend`, and bare ranges after a comma. They may stand in backticks. A location in any other spelling, for example a path inside a Markdown link label, adds no place; a finding written that way may be repaired with fewer failing cases than it lists places.
+
 ## Non-goals
 
 - Redesign phase-2a spec reviews, change the six-cell answer table, or amend an architecture decision record.

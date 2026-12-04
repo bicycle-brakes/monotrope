@@ -430,8 +430,8 @@ Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/stage2.py:11948 | When a Where cell contains `[scripts/stage2.py:10](https://example.com), scripts/stage2.py:20`, the place counter discards the linked label and counts only line 20. A repair with one failing case can therefore pass for a finding that lists two tracked places. Mechanism: linked-place-omission; Choke point: where_places (criterion 5) | Codex | open | — |
-| F-2 | MINOR | SPEC | base | scripts/stage2.py:1490, scripts/stage2.py:1533 | An ambiguity row may carry a mechanism suffix even though it is exempt from requiring one. If its name matches an earlier finding, the runner reports it as a returning mechanism, although the comparison applies to non-ambiguity findings. Mechanism: ambiguity-history-match; Choke point: returning_mechanism_notices (criterion 8) | Codex | open | — |
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:11948 | When a Where cell contains `[scripts/stage2.py:10](https://example.com), scripts/stage2.py:20`, the place counter discards the linked label and counts only line 20. A repair with one failing case can therefore pass for a finding that lists two tracked places. Mechanism: linked-place-omission; Choke point: where_places (criterion 5) | Codex | rejected — named in the spec's Boundary (maintainer, 2026-12-04) | — |
+| F-2 | MINOR | SPEC | base | scripts/stage2.py:1490, scripts/stage2.py:1533 | An ambiguity row may carry a mechanism suffix even though it is exempt from requiring one. If its name matches an earlier finding, the runner reports it as a returning mechanism, although the comparison applies to non-ambiguity findings. Mechanism: ambiguity-history-match; Choke point: returning_mechanism_notices (criterion 8) | Codex | taken — criterion 8: a row whose severity starts with AMBIGUITY is never compared with earlier mechanisms; fix it in returning_mechanism_notices | — |
 
 Reviewed commit: a7550ca3901b9f4372c7f22bc5933f9fe72c92f5
 

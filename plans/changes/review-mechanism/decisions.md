@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-01
 created: 2026-12-01
 last_reviewed: 2026-12-01
-updated: 2026-12-03
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2.1
@@ -213,3 +213,18 @@ context: |
   Architecture change: none.
 
 In the context of rows taken before this change merges, facing a choice between covering all multi-place rows or only named mechanisms, we decided on named mechanisms, to keep older repairs valid, accepting that older rows need only one test — 2026-12-03
+
+## Q-11 · Boundary of the place count
+
+asked: 2026-12-04
+answer: "Only the named spellings — maintainer answered on 2026-12-04 (AskUserQuestion): the spec lists the counted spellings; anything else counts as one place."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: which spellings of a location the runner must count.
+  Intention: phase 6 cannot end while the spec promises every spelling.
+  Today: six phase-6 reviews found further spellings the runner did not count.
+  Repository change: a Boundary section in spec.md and the repair of F-2.
+  Architecture change: none.
+
+In the context of ever new spellings of a location, facing a choice between a closed list and case-by-case repairs, we decided on the closed list, to end phase 6, accepting that an unusually written finding may be repaired with too few tests — 2026-12-04
