@@ -609,15 +609,15 @@ def test_read_only_planted_shell_is_rejected(tmp_path: Path) -> None:
     is changed, and no fault switch exists for this guard.
     """
     agents_dir = REPO_ROOT / ".claude" / "agents"
-    field = re.compile(r"(?m)^tools:.*(?:\n[ \t]*-[ \t].*)*$")  # the key line and, in the list form, its entries
     for index, planted_name in enumerate(READ_ONLY_BASELINES):
-        text = (agents_dir / planted_name).read_text(encoding="utf-8")
-        as_list = field.sub("tools:\n  - Read\n  - Grep", text, count=1)
-        for form, declared in (("declared", text), ("list", as_list)):  # both supported forms (F-19)
+        _, head, body = (agents_dir / planted_name).read_text(encoding="utf-8").split("---\n", 2)
+        front = yaml.safe_load(head)
+        assert "Bash" not in str(front["tools"]), f"{planted_name}: precondition, the real definition carries no shell"
+        # Parsed and written back, so no spelling of the declaration can break the planting (F-19, F-21).
+        for form, tools in (("string", "Read, Grep, Glob, Bash"), ("list", ["Read", "Grep", "Glob", "Bash"])):
             work = _baseline_copy(tmp_path / f"planted-{index}-{form}")
-            planted = field.sub("tools: Read, Grep, Glob, Bash", declared, count=1)
-            assert planted != declared, f"{planted_name}: the copy has no tools field to plant the shell into"
-            (work / planted_name).write_text(planted, encoding="utf-8")
+            planted = yaml.safe_dump({**front, "tools": tools}, allow_unicode=True)
+            (work / planted_name).write_text(f"---\n{planted}---\n{body}", encoding="utf-8")
             expected = [f"{planted_name}: tools outside the read-only allowlist: ['Bash']"]
             assert _read_only_violations(work) == expected, (
                 f"{planted_name} ({form}): the planted shell was not reported"

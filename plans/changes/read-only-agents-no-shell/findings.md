@@ -306,3 +306,16 @@ Reviewed commit: 4a42ef0ecf32ee6f8a8837798070c69dde8f4ed5
 
 Phase 6 verdict: codex 01a24296-fd86-7a02-9cc1-a9de8c3f8d47, 2026-12-04
 Reviewer session: codex 01a24296-fd86-7a02-9cc1-a9de8c3f8d47 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1407 files, 6638 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-04
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-21 | MAJOR | SPEC | base | `tests/test_agents.py::test_read_only_planted_shell_is_rejected` | A valid block-style tool list with a comment between entries, such as `tools:\n  - Read\n  # search tools\n  - Grep`, passes the shared checker. The planted-shell fixture replaces only the lines before the comment, leaving the later list entry beneath a scalar; parsing then fails and the test suite rejects the valid definition. This is new evidence beyond F-19: its repair handles consecutive list entries but stops at a comment. [AC 3] | Codex | fixed — tests/test_agents.py::test_read_only_planted_shell_is_rejected | yes — tests/test_agents.py::test_read_only_planted_shell_is_rejected |
+
+Reviewed commit: 49c5982bdf9eebfbf1319110f26c0efeffed0354
+
+Phase 6 verdict: codex 01a242ba-10fa-7a10-8ca7-03c39abbb551, 2026-12-04
+Reviewer session: codex 01a242ba-10fa-7a10-8ca7-03c39abbb551 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
