@@ -757,6 +757,8 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/hooks-registered/plan.md`](changes/hooks-registered/plan.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
 | [`changes/hooks-registered/research.md`](changes/hooks-registered/research.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
 | [`changes/hooks-registered/spec.md`](changes/hooks-registered/spec.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
+| [`changes/implement-without-zai/decisions.md`](changes/implement-without-zai/decisions.md) | draft | none | 2026-12-04 | coding-harness-364q |
+| [`changes/implement-without-zai/research.md`](changes/implement-without-zai/research.md) | draft | none | 2026-12-04 | coding-harness-364q |
 | [`changes/ladder-next-step/decisions.md`](changes/ladder-next-step/decisions.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/findings.md`](changes/ladder-next-step/findings.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/plan.md`](changes/ladder-next-step/plan.md) | draft | none | 2026-11-24 | coding-harness-hwll |
