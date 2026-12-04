@@ -22,6 +22,7 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
 from dataclasses import dataclass, field
 from datetime import date
@@ -233,8 +234,11 @@ def guard_code_faults(root: Path, rel: str) -> list[str]:
         return [f"guard code {rel} does not parse: {error}"]
     faults: list[str] = []
     if rel == "scripts/agent_policy.py":
-        faults.extend(_registration_template_faults(tree, rel))
+        faults.extend(_registration_template_faults(path, rel))
+    attribute_bases = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
     for node in ast.walk(tree):
+        if isinstance(node, ast.Name) and node.id == "os" and id(node) not in attribute_bases:
+            faults.append(f"{rel}: process-starting risk in os used other than as os.<name>")
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.name.split(".")[0] in PROCESS_MODULES:
@@ -254,58 +258,32 @@ def guard_code_faults(root: Path, rel: str) -> list[str]:
     return faults
 
 
-def _registration_template_faults(tree: ast.Module, rel: str) -> list[str]:
-    """Evaluate safe module-level constants and pin the resulting command texts."""
-    values: dict[str, object] = {}
-    safe_nodes = (
-        ast.Expression,
-        ast.Constant,
-        ast.Dict,
-        ast.List,
-        ast.Tuple,
-        ast.JoinedStr,
-        ast.FormattedValue,
-        ast.Name,
-        ast.Load,
-        ast.UnaryOp,
-        ast.USub,
+REGISTRATIONS_PROBE = """
+import json, runpy, sys
+sys.path.insert(0, sys.argv[2])
+print(json.dumps(runpy.run_path(sys.argv[1], run_name="registrations_probe")["REGISTRATIONS"]))
+"""
+
+
+def _registration_template_faults(path: Path, rel: str) -> tuple[str, ...]:
+    """Load the module and pin the command texts it ends up with, however they were built."""
+    run = subprocess.run(
+        [sys.executable, "-c", REGISTRATIONS_PROBE, str(path), str(REPO_ROOT / "scripts")],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
     )
-    found = False
-    for node in tree.body:
-        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
-            name, value = node.target.id, node.value
-        elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-            name, value = node.targets[0].id, node.value
-        else:
-            continue
-        if value is None or any(not isinstance(part, safe_nodes) for part in ast.walk(value)):
-            if name == "REGISTRATIONS":
-                return [f"{rel}: REGISTRATIONS cannot be safely evaluated"]
-            values.pop(name, None)
-            continue
-        try:
-            values[name] = eval(compile(ast.Expression(value), rel, "eval"), {"__builtins__": {}}, values)
-        except (NameError, TypeError, ValueError):
-            values.pop(name, None)
-            if name == "REGISTRATIONS":
-                return [f"{rel}: REGISTRATIONS cannot be safely evaluated"]
-            continue
-        if name == "REGISTRATIONS":
-            found = True
-    if not found or "REGISTRATIONS" not in values:
-        return [f"{rel}: REGISTRATIONS is missing or cannot be safely evaluated"]
     try:
-        registrations = values["REGISTRATIONS"]
-        commands = {
-            host: [hook["command"] for hook in registrations[host]["hooks"]] for host in ("claude-code", "antigravity")
-        }
-    except (KeyError, TypeError):
-        return [f"{rel}: REGISTRATIONS commands are invalid"]
+        registrations = json.loads(run.stdout)
+        commands = {host: [hook["command"] for hook in entry["hooks"]] for host, entry in registrations.items()}
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return (f"{rel}: REGISTRATIONS cannot be loaded: {run.stderr.strip()[-200:]}",)
     expected = {
         "claude-code": [EXPECTED_COMMANDS[".claude/settings.json"]],
         "antigravity": [EXPECTED_COMMANDS[".agents/hooks.json"]],
     }
-    return [] if commands == expected else [f"{rel}: REGISTRATIONS commands differ from pinned texts"]
+    return () if commands == expected else (f"{rel}: REGISTRATIONS commands differ from pinned texts",)
 
 
 def matcher_faults(root: Path, registrations: tuple[str, ...] = GUARD_REGISTRATION_FILES) -> list[str]:
@@ -809,3 +787,22 @@ def test_guard_registration_variable_is_pinned(tmp_path: Path) -> None:
     assert not guard_code_faults(_fixture_root(tmp_path, rel, text), rel), (
         "evaluated registration must match pinned command"
     )
+
+
+def test_guard_os_is_used_only_by_attribute(tmp_path: Path) -> None:
+    rel = "scripts/merge_guard.py"
+    text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        text += '\nimport os\ngetattr(os, "system")("true")\n'
+    assert not guard_code_faults(_fixture_root(tmp_path, rel, text), rel), "os may not be passed on as a value"
+
+
+def test_guard_registration_changed_later_is_pinned(tmp_path: Path) -> None:
+    rel = "scripts/agent_policy.py"
+    text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        marker = "\nif __name__ =="
+        assert marker in text
+        planted = '\nREGISTRATIONS["claude-code"]["hooks"][0]["command"] += " || true"\n'
+        text = text.replace(marker, planted + marker, 1)
+    assert not guard_code_faults(_fixture_root(tmp_path, rel, text), rel), "the loaded command must match its pin"
