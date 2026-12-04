@@ -1400,7 +1400,7 @@ AMBIGUITY_MARK = "[AMBIGUITY]"
 # most one trailing parenthesized or square-bracketed reference before an optional full stop.
 _MECHANISM_TAIL = re.compile(
     r"Mechanism:\s*(?P<name>[^;|]*?)"
-    r"(?:\s*;\s*Choke point:\s*(?P<choke>[^;|]*))?"
+    r"(?:\s*;\s*Choke point:\s*(?P<choke>[^;|]*?))?"
     r"(?:\s*(?P<ref>\([^)|]*\)|\[[^]|]*\]))?"
     r"\s*[.]?\s*$"
 )
@@ -1452,14 +1452,14 @@ def mechanism_suffix(finding: str) -> tuple[str, str | None] | None:
 def mechanism_exempt(cells: list[str]) -> bool:
     """Whether a row reports no failure mechanism and needs no name: an ambiguity finding.
 
-    The Severity cell begins with the ambiguity mark or is exactly `AMBIGUITY`, or the Finding
+    The Severity cell begins with the ambiguity mark or `AMBIGUITY`, or the Finding
     cell begins with the mark after optional whitespace (decisions.md#Q-5, Q-8) - the runner's
     existing open-ambiguity detection, applied to the exemption.
     """
     severity = cells[1].strip().lower()
     finding = cells[5].lstrip().lower()
     return (
-        severity == "ambiguity"
+        severity.startswith("ambiguity")
         or severity.startswith(AMBIGUITY_MARK.lower())
         or finding.startswith(AMBIGUITY_MARK.lower())
     )

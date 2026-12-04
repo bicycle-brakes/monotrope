@@ -37662,6 +37662,18 @@ def test_an_ambiguity_row_needs_no_name() -> None:
     ), "the mark inside the finding excused a plain finding"
 
 
+def test_ambiguity_severity_prefix_needs_no_mechanism() -> None:
+    assert stage2.mechanism_problem(mechanism_cells(severity="AMBIGUITY MAJOR", finding="unclear")) is None
+
+
+@pytest.mark.parametrize("reference", ["(criterion 5)", "[criterion 5]"])
+def test_choke_target_limit_excludes_reference(reference: str) -> None:
+    target = "t" * 120
+    finding = f"Mechanism: shared; Choke point: {target} {reference}"
+    assert stage2.mechanism_suffix(finding) == ("shared", target)
+    assert stage2.mechanism_problem(mechanism_cells(finding=finding)) is None
+
+
 def test_mechanism_name_normalization() -> None:
     """Criterion 4. Planted fault: equivalent spellings normalized to different names, so a returning
     mechanism went unreported (spec, criterion 8)."""
