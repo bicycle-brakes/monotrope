@@ -3159,6 +3159,19 @@ def bounded_review_diff(diff: str) -> tuple[str, str | None]:
     return "\n".join([*lines[:REVIEW_DIFF_MAX_LINES], f"## ({note}; the rest is not carried)"]), note
 
 
+def diff_header_path(line: str) -> str | None:
+    """Decode a unified diff's old or new file header, including Git C quoting."""
+    if not line.startswith(("+++ ", "--- ")):
+        return None
+    value = line[4:]
+    if value.startswith('"'):
+        try:
+            value = ast.literal_eval(value).encode("latin-1").decode("utf-8")
+        except (ValueError, SyntaxError, UnicodeError):
+            raise ValueError(f"cannot parse diff path: {line}") from None
+    return value[2:] if value.startswith(("a/", "b/")) else None
+
+
 def review_diff_chunks(diff: str) -> tuple[list[dict], list[str]]:
     """The whole diff in bounded chunks for a focused or free-round seat, and every unit it must cover.
 
@@ -3181,6 +3194,10 @@ def review_diff_chunks(diff: str) -> tuple[list[dict], list[str]]:
             sections.append((path, [line]))
         else:
             sections[-1][1].append(line)
+            if line.startswith("+++ ") or (line.startswith("--- ") and sections[-1][0].startswith("diff --git ")):
+                path = diff_header_path(line)
+                if path is not None:
+                    sections[-1] = (path, sections[-1][1])
     pieces: list[tuple[str, list[str]]] = []
     for path, body in sections:
         if len(body) <= bound:
@@ -3272,6 +3289,14 @@ FREE_REVIEW_BODY = (
     "- a contradiction between the changed lines themselves.\n"
     "Report nothing you would need the rest of the repository to confirm."
 )
+
+
+def focused_review_requirements(policy: dict) -> str:
+    """The per-call evidence check and frozen per-seat answer cap."""
+    return (
+        f"{stage2_review_lenses.SELF_CHECK_SENTENCE}\n"
+        f"Report at most {policy['finding_cap']} MINOR rows; MAJOR and BLOCKER rows are exempt."
+    )
 
 
 def free_round_prompt(head: str, diff: str) -> str:
@@ -14926,8 +14951,10 @@ def _changed_paths(root: Path) -> list[str]:
     """Every file the change's whole diff touches, read from the diff headers."""
     paths: list[str] = []
     for line in change_diff(root).splitlines():
-        if line.startswith("+++ b/"):
-            paths.append(line[len("+++ b/") :])
+        if line.startswith(("+++ ", "--- ")):
+            path = diff_header_path(line)
+            if path is not None:
+                paths.append(path)
     return sorted(set(paths))
 
 
@@ -15060,7 +15087,8 @@ def _focused_snapshot(root: Path, change: str, policy: dict, reported: dict | No
     """
     klass = declared_class(root, change, None)
     text_only = stage2_review_lenses.text_only_change(_changed_paths(root))
-    if text_only:
+    schedule = stage2_review_policy.seat_plan(policy, klass, text_only=text_only)
+    if not schedule["rounds"]:
         raise CleanStop("a text-only change skips the focused loop and goes straight to phase 6 (criterion 30).")
     implementers = _implementer_families(root, change, policy)
     reachable = _reachable_models(root, policy)
@@ -15083,15 +15111,15 @@ def _focused_snapshot(root: Path, change: str, policy: dict, reported: dict | No
     lenses: dict[str, dict] = {}
     unreachable: list[str] = []
     substitutions: list[str] = []
-    for lens in policy["lenses"]:
-        lens_id = lens["id"]
+    for lens in schedule["rounds"][0]["lenses"]:
+        lens_id = lens["lens"]
         lenses[lens_id], notes, waiting = _seat_lens(policy, lens_id, reachable, seed, implementers)
         substitutions.extend(notes)
         if waiting:
             unreachable.append(lens_id)
     state["lens"] = lenses
     state["free_round"] = {
-        "scheduled": False if klass == "bounded" or policy["rounds"] == 1 else None,
+        "scheduled": None if any(r["kind"] == "free-round" for r in schedule["rounds"]) else False,
         "seats": [],
         "shortfall": None,
     }
@@ -16291,7 +16319,7 @@ def _review_round(
                 [
                     "You review one defect class. Answer only this lens.\n\n"
                     f"Lens: {lens['id']}\nCheck questions:\n{questions}",
-                    stage2_review_lenses.SELF_CHECK_SENTENCE,
+                    focused_review_requirements(frozen),
                     head,
                     ANSWER_FORMAT,
                     READ_REQUEST,
@@ -16300,7 +16328,20 @@ def _review_round(
                 ]
             )
         # The request comes before the diff and again after it: a long diff would bury it.
-        return "\n\n".join([body.rstrip(), head, ANSWER_FORMAT, READ_REQUEST, f"## The diff\n\n{text}", READ_REQUEST])
+        # A focused run's free round states its frozen cap; a legacy stage has no frozen policy.
+        lenses_run = state.get("lenses_run")
+        requirements = [focused_review_requirements(lenses_run["frozen_policy"])] if lenses_run else []
+        return "\n\n".join(
+            [
+                body.rstrip(),
+                *requirements,
+                head,
+                ANSWER_FORMAT,
+                READ_REQUEST,
+                f"## The diff\n\n{text}",
+                READ_REQUEST,
+            ]
+        )
 
     for member in members:
         endpoints[member] = (OPENCODE, member, "max")

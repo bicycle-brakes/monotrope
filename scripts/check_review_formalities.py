@@ -15,20 +15,19 @@ printed beside the findings, never a claimed proof (spec, formality inventory).
 from __future__ import annotations
 
 import argparse
-import ast
 import re
 import subprocess
 import sys
 from pathlib import Path
 
+import run_report
 import stage2 as runner
 import time_records
 
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(?P<start>\d+)(?:,(?P<count>\d+))? @@")
 # markdownlint-cli2 names no column for a finding that concerns a whole line.
 LINT_LINE = re.compile(r"^(?P<file>.+?):(?P<line>\d+)(?::(?P<column>\d+))? (?P<rule>\S+) (?P<message>.*)$")
-CARD_APPETITE = re.compile(r"^Appetite:\s*(\d+)", re.M)
-SPEC_APPETITE = re.compile(r"^appetite:\s*(\d+)", re.M)
+SPEC_APPETITE = re.compile(r"^appetite:\s*(\d+(?:\.\d+)?)", re.M)
 NOT_MEASURED = (
     "not measured by this gate: semantic card-scope equivalence (card scope against spec and "
     "decisions) stays the recorded follow-up; this gate does not claim to have proved it"
@@ -45,22 +44,10 @@ def written_lines(diff: str) -> dict[str, set[int]]:
     file: str | None = None
     new_line = 0
     for line in diff.splitlines():
-        if line.startswith('+++ "'):
-            try:
-                decoded = ast.literal_eval(line[4:]).encode("latin-1").decode("utf-8")
-            except (ValueError, SyntaxError, UnicodeError):
-                raise ValueError(f"cannot parse diff path: {line}") from None
-            if not decoded.startswith("b/"):
-                raise ValueError(f"cannot parse diff path: {line}")
-            file = decoded[2:]
-            written.setdefault(file, set())
-            continue
-        if line.startswith("+++ b/"):
-            file = line[len("+++ b/") :]
-            written.setdefault(file, set())
-            continue
         if line.startswith("+++ "):
-            file = None  # `/dev/null` and foreign prefixes mark no writable file
+            file = runner.diff_header_path(line)
+            if file is not None:
+                written.setdefault(file, set())
             continue
         if line.startswith(
             ("diff ", "index ", "--- ", "new file mode", "deleted file mode", "rename ", "similarity ", "Binary ")
@@ -116,12 +103,12 @@ def card_appetite_problems(plan_text: str, spec_text: str) -> list[str]:
     problem = runner.card_problem(plan_text)
     if problem is not None:
         problems.append(f"plan card: {problem}")
-    card = CARD_APPETITE.search(plan_text)
+    card = run_report.appetite_seconds(run_report.card_appetite_value(plan_text))
     spec = SPEC_APPETITE.search(spec_text)
     if card is None or spec is None:
-        problems.append("appetite: the card and the spec frontmatter must each carry a whole-number appetite")
-    elif card.group(1) != spec.group(1):
-        problems.append(f"appetite: the card says {card.group(1)} h but the spec frontmatter says {spec.group(1)} h")
+        problems.append("appetite: the card and the spec frontmatter must each carry a parseable appetite")
+    elif card != float(spec.group(1)) * 3600:
+        problems.append(f"appetite: the card says {card} seconds but the spec frontmatter says {spec.group(1)} h")
     return problems
 
 

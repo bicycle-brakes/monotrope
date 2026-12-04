@@ -2,7 +2,7 @@
 title: "Design — review-fewer-rounds"
 category: design
 created: 2026-11-10
-updated: 2026-11-24
+updated: 2026-12-04
 status: draft
 implementation_status: none
 date: 2026-11-10
@@ -20,8 +20,7 @@ tags: [design, review-loop]
 # Design — review-fewer-rounds
 
 This proposal implements the spec and the superseding answers through Q-36.
-The existing branch-local ADR 0027 still describes the older policy; the
-orchestrator must reconcile it before the decision PR is ready.
+ADR 0027 on this branch describes the policy of this change.
 
 ## Alternatives
 

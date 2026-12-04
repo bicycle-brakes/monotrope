@@ -29,6 +29,8 @@ from datetime import date
 from pathlib import Path
 from typing import Any
 
+import stage2_review_policy
+
 TEXT_ONLY_DIRS = ("scripts/", "tests/", "prompts/", "decisions/")
 SELF_CHECK_SENTENCE = "Before you answer, re-check every row against the diff and drop any finding you cannot evidence."
 SEVERITY_ORDER = {"BLOCKER": 0, "MAJOR": 1, "MINOR": 2}
@@ -110,15 +112,18 @@ def free_roster(policy: dict, reachable: set[str], seed: int, implementer_famili
     random.Random(f"free:{seed}").shuffle(order)
     seats: list[str] = []
     seen_families: set[str] = set()
-    implementer_used = False
     for model in order:
         family = policy["model_families"].get(model)
         if family is None or family in seen_families:
             continue
-        if family in implementer_families:
-            if implementer_used or policy["free_seats"] == 1:
-                continue  # a sole free reviewer sits in no implementer family (criterion 3)
-            implementer_used = True
+        candidates = [*seats, model]
+        if policy["free_seats"] == 1:
+            if stage2_review_policy.sole_seat_family_problem(policy, model, implementer_families):
+                continue
+        elif len(candidates) > 1 and stage2_review_policy.seat_family_problems(
+            policy, candidates, implementer_families
+        ):
+            continue
         seats.append(model)
         seen_families.add(family)
         if len(seats) == policy["free_seats"]:
@@ -153,11 +158,8 @@ def substitution_problems(attempts: list[dict], policy: dict, implementer_famili
         if families.get(attempt["model"]) is None:
             problems.append(f"{attempt['model']} has no declared family")
         if len(attempt.get("seated_models", [attempt["model"]])) == 1:
-            problem = None
-            family = families.get(attempt["model"])
-            if family is not None and family in implementer_families:
-                problem = f"the sole reviewer {attempt['model']} belongs to the implementer family {family}"
-            if problem:
+            problem = stage2_review_policy.sole_seat_family_problem(policy, attempt["model"], implementer_families)
+            if problem and families.get(attempt["model"]) is not None:
                 problems.append(problem)
         if attempt.get("status") == "failed":
             problems.append(f"{attempt['model']} failed on {attempt.get('lens')}; the seat is not clean")
@@ -453,38 +455,8 @@ def overlap_diagnostics(per_defect_seat_counts: list[int], seats: int | None = N
     seats: jackknife = S + 2*f1/3, Chao only when f2 > 0. One seat: no share
     and no estimator. Zero denominators stay None, never a fabricated ratio.
     """
-    if seats is not None:
-        return seat_panel(per_defect_seat_counts, seats)
-    S = len(per_defect_seat_counts)
-    f1 = sum(1 for count in per_defect_seat_counts if count == 1)
-    f2 = sum(1 for count in per_defect_seat_counts if count == 2)
-    panel: dict[str, Any] = {
-        "seats": None,
-        "S": S,
-        "f1": f1,
-        "f2": f2,
-        "singleton_share": None,
-        "jackknife": None,
-        "chao": None,
-    }
-    if S == 0:
-        panel["seats"] = 0
-        return panel
-    panel["singleton_share"] = f1 / S
-    if S == 1:
-        panel["seats"] = 1
-        panel["singleton_share"] = None  # one seat defines no overlap; the None is explicit
-        panel["jackknife"] = None
-        return panel
-    if S == 2:
-        panel["seats"] = 2
-        panel["jackknife"] = S + f1 / 2
-        return panel
-    panel["seats"] = S
-    panel["jackknife"] = S + 2 * f1 / 3
-    if f2 > 0:
-        panel["chao"] = S + f1 * f1 / (2 * f2)
-    return panel
+    inferred = len(per_defect_seat_counts) if seats is None else seats
+    return seat_panel(per_defect_seat_counts, inferred)
 
 
 def live_triggered(panel: dict, policy: dict) -> bool | None:
@@ -544,7 +516,9 @@ def free_round_due(state: dict, policy: dict, klass: str, *, text_only: bool = F
     threshold triggers exactly one free round; an undefined share never does.
     Bounded and text-only changes never get a second round.
     """
-    if text_only or klass == "bounded":
+    if not any(
+        r["kind"] == "free-round" for r in stage2_review_policy.seat_plan(policy, klass, text_only=text_only)["rounds"]
+    ):
         return False
     if minor_early_end(state, policy):
         # A full change that met the minor-only early end gets no second round,
@@ -1205,41 +1179,6 @@ def round2_provenance(row: dict, repair_files: set[str] | None) -> str:
 # ---------------------------------------------------------------------------
 # Prompts
 # ---------------------------------------------------------------------------
-
-
-def focused_prompt(lens: dict, diff: str, files: list[str] | None = None) -> str:
-    """One physical focused call's prompt: the lens questions, the evidence self-check, the answer format."""
-    questions = "\n".join(f"- {question['text']}" for question in lens["questions"])
-    return (
-        "You review one defect class. Answer only this lens.\n\n"
-        f"Lens: {lens['id']}\nCheck questions:\n{questions}\n\n"
-        f"{SELF_CHECK_SENTENCE}\n\n"
-        "Report one row per finding with columns id, severity, category, file, line, "
-        "mechanism, trigger, invariant; use line 0 and the expected path for an absent item. "
-        "Report at most five MINOR rows; MAJOR and BLOCKER rows are exempt from the cap.\n\n"
-        f"## The diff ({', '.join(files) if files else 'whole change'})\n\n{diff}"
-    )
-
-
-def free_round_prompt(diff: str, files: list[str] | None = None) -> str:
-    """One physical free-round call's prompt: the whole diff, no lens questions, the self-check."""
-    return (
-        "You review the whole change. Find what the focused lenses would miss.\n\n"
-        f"{SELF_CHECK_SENTENCE}\n\n"
-        "Report one row per finding with columns id, severity, category, file, line, "
-        "mechanism, trigger, invariant; use line 0 and the expected path for an absent item. "
-        "Report at most five MINOR rows; MAJOR and BLOCKER rows are exempt from the cap.\n\n"
-        f"## The diff ({', '.join(files) if files else 'whole change'})\n\n{diff}"
-    )
-
-
-def prompt_problems(prompts: list[str]) -> list[str]:
-    """Every physical call prompt must carry the evidence self-check (criterion 29)."""
-    return [
-        f"prompt {index} omits the self-check a reviewer must run before answering"
-        for index, prompt in enumerate(prompts)
-        if SELF_CHECK_SENTENCE not in prompt
-    ]
 
 
 # ---------------------------------------------------------------------------

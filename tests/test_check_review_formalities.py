@@ -248,3 +248,9 @@ def test_quoted_and_spaced_paths_and_unknown_lint_output_block() -> None:
     finding = "docs/ä file.md:1:1 MD013 Line length"
     assert formalities.blocking_errors(finding, written) == [finding]
     assert formalities.blocking_errors("unrecognised diagnostic", written)
+
+
+def test_card_appetite_uses_opening_card_and_shared_parser() -> None:
+    plan = "# Plan\n\n```text\nFor you: x\nDone when: x\nAppetite: Two hours\nNot now: x\nPre-mortem: x\n```\n\n## Later\nAppetite: 99 hours\n"
+    assert not formalities.card_appetite_problems(plan, "appetite: 2\n")
+    assert not formalities.card_appetite_problems(plan.replace("Two hours", "3 hours 45 minutes"), "appetite: 3.75\n")

@@ -237,7 +237,7 @@ def test_two_seat_overlap_diagnostics() -> None:
     assert panel["seats"] == 2 and panel["S"] == 2 and panel["f1"] == 1 and panel["f2"] == 1
     assert panel["singleton_share"] == pytest.approx(0.5)
     assert panel["jackknife"] == pytest.approx(2.5)
-    assert panel["chao"] is None
+    assert panel["chao"] == pytest.approx(2.5)
     # S=0: no ratio is invented
     empty = lenses.overlap_diagnostics([])
     assert empty["S"] == 0 and empty["singleton_share"] is None
@@ -676,16 +676,13 @@ def test_cap_exempts_major_and_blocker() -> None:
 
 def test_prompt_requires_self_check() -> None:
     """Focused and free-round prompts both instruct one self-check per physical call."""
-    lens = {"id": LENS, "questions": [{"text": "Does every criterion hold?", "source": "decisions.md#Q-13"}]}
-    prompts = [lenses.focused_prompt(lens, "diff text"), lenses.free_round_prompt("diff text")]
-    assert lenses.prompt_problems(prompts) == []
-    assert all(lenses.SELF_CHECK_SENTENCE in prompt for prompt in prompts)
-    assert lenses.prompt_problems(["review the diff and answer"]) == [
-        "prompt 0 omits the self-check a reviewer must run before answering"
-    ]
-    # a chunked physical call carries the same format: the lens id, the answer columns, the cap note
-    assert "spec-fidelity-and-scope" in prompts[0] and "invariant" in prompts[0] and "five MINOR" in prompts[0]
-    assert "no lens" not in prompts[1]
+    import stage2
+
+    builder = getattr(stage2, "focused_review_requirements", None)
+    assert builder is not None, "runner must build per-call requirements from its policy"
+    prompt = builder({"finding_cap": 3})
+    assert lenses.SELF_CHECK_SENTENCE in prompt
+    assert "at most 3 MINOR" in prompt
 
 
 # ---------------------------------------------------------------------------
@@ -729,10 +726,6 @@ def test_weekly_cleanup_report_identifies_uncollected_rows() -> None:
     # a logic MINOR is never a clean-up row
     logic_row = {"source_id": "d/P6-6", "category": "logic", "week": "2026-W48", "status": "deferred"}
     assert lenses.weekly_cleanup_report([logic_row], "2026-W48", set()) == []
-
-
-if __name__ == "__main__":
-    sys.exit(pytest.main([__file__]))
 
 
 def test_focused_snapshot_waits_for_missing_second_seat(monkeypatch, tmp_path):
@@ -1082,3 +1075,55 @@ def test_lens_panel_counts_only_answered_seats():
     history = {1: [["L1-1", "MAJOR", "STATE", "", "", "", "one", "taken"]]}
     panel = stage2._lens_state_for_decision(state, history, 0)["rounds"]["focused"]["lenses"][lens]["panel"]
     assert panel["singleton_share"] is None
+
+
+def test_overlap_delegates_to_seat_panel(monkeypatch) -> None:
+    expected = {"sentinel": True}
+    monkeypatch.setattr(lenses, "seat_panel", lambda _counts, _seats: expected)
+    assert lenses.overlap_diagnostics([1, 2, 1]) is expected
+
+
+def test_substitution_uses_shared_family_rule(monkeypatch) -> None:
+    pol = mini_policy()
+    monkeypatch.setattr(policy_mod, "sole_seat_family_problem", lambda *_args: "shared rule")
+    assert "shared rule" in lenses.substitution_problems([{"model": pol["seat1_model"]}], pol, set())
+
+
+def test_the_runner_owns_the_review_prompt_and_its_cap() -> None:
+    """L5-9: the prompt the runner sends states the frozen cap; no unused second prompt builder remains."""
+    import stage2
+
+    for name in ("focused_prompt", "free_round_prompt", "prompt_problems"):
+        assert not hasattr(lenses, name), f"stage2_review_lenses.{name} is a second, unused prompt owner"
+    requirements = stage2.focused_review_requirements({"finding_cap": 7})
+    assert "at most 7 MINOR" in requirements and "five" not in requirements
+
+
+def test_focused_snapshot_uses_policy_seat_plan(monkeypatch, tmp_path):
+    import stage2
+
+    pol = mini_policy()
+    monkeypatch.setattr(stage2, "declared_class", lambda *_args: "architectural")
+    monkeypatch.setattr(stage2, "_changed_paths", lambda *_args: ["scripts/x.py"])
+    monkeypatch.setattr(stage2.stage2_review_policy, "seat_plan", lambda *_args, **_kwargs: {"rounds": []})
+    try:
+        stage2._focused_snapshot(tmp_path, "example", pol)
+    except stage2.CleanStop:
+        return
+    except stage2.Refused as error:
+        pytest.fail(f"the snapshot scheduled a round seat_plan did not: {error}")
+    pytest.fail("the snapshot ignored the empty seat_plan")
+
+
+def test_diff_consumers_decode_quoted_paths(monkeypatch, tmp_path):
+    import stage2
+
+    diff = 'diff --git "a/\\303\\244 file.md" "b/\\303\\244 file.md"\n--- "a/\\303\\244 file.md"\n+++ "b/\\303\\244 file.md"\n@@ -1 +1 @@\n-old\n+new\n'
+    monkeypatch.setattr(stage2, "change_diff", lambda _root: diff)
+    assert stage2._changed_paths(tmp_path) == ["ä file.md"]
+    assert stage2.review_diff_chunks(diff)[1] == ["ä file.md"]
+    assert stage2.stage2_review_lenses.text_only_change(stage2._changed_paths(tmp_path))
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__]))

@@ -1277,3 +1277,226 @@ Stage-2 call, 2026-12-04: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-04: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1417 files, 6621 commits, 12 rules.
 
 Runner restoration, 2026-12-04: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1417 files, 6624 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1417 files, 6624 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1417 files, 6624 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1417 files, 6624 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1417 files, 6624 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1417 files, 6629 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model grok-4.7 · leak check clean over 1417 files, 6629 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model hy3 · leak check clean over 1417 files, 6629 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1417 files, 6630 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1417 files, 6630 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1417 files, 6631 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1417 files, 6632 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-04
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L5-3 — `docs/adr/0027-focused-review-with-a-shadow-period.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L5-3 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/review-fewer-rounds@d35d7797/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 6632 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/how-it-works.md` +4 -4
+> - `scripts/check_review_formalities.py` +6 -6
+> - `scripts/run_report.py` +2 -0
+> - `scripts/stage2_review_lenses.py` +12 -42
+> - `tests/test_check_review_formalities.py` +6 -0
+> - `tests/test_stage2_review_lenses.py` +19 -3
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `scripts/check_review_formalities.py`, `scripts/run_report.py`, `scripts/stage2_review_lenses.py`, `tests/test_stage2_review_lenses.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2_review_lenses.py:1085:54: ARG005 Unused lambda argument: `counts`
+>      |
+> 1083 | def test_overlap_delegates_to_seat_panel(monkeypatch) -> None:
+> 1084 |     expected = {"sentinel": True}
+> 1085 |     monkeypatch.setattr(lenses, "seat_panel", lambda counts, seats: expected)
+>      |                                                      ^^^^^^ ARG005
+> 1086 |     assert lenses.overlap_diagnostics([1, 2, 1]) is expected
+>      |
+>
+> tests/test_stage2_review_lenses.py:1085:62: ARG005 Unused lambda argument: `seats`
+>      |
+> 1083 | def test_overlap_delegates_to_seat_panel(monkeypatch) -> None:
+> 1084 |     expected = {"sentinel": True}
+> 1085 |     monkeypatch.setattr(lenses, "seat_panel", lambda counts, seats: expected)
+>      |                                                              ^^^^^ ARG005
+> 1086 |     assert lenses.overlap_diagnostics([1, 2, 1]) is expected
+>      |
+>
+> tests/test_stage2_review_lenses.py:1091:90: ARG005 Unused lambda argument: `args`
+>      |
+> 1089 | def test_substitution_uses_shared_family_rule(monkeypatch) -> None:
+> 1090 |     pol = mini_policy()
+> 1091 |     monkeypatch.setattr(lenses.stage2_review_policy, "sole_seat_family_problem", lambda *args: "shared rule")
+>      |                                                                                          ^^^^ ARG005
+> 1092 |     assert "shared rule" in lenses.substitution_problems([{"model": pol["seat1_model"]}], pol, set())
+>      |
+>
+> Found 3 errors.
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-1-20261204T191507615946Z-28a186bc.md
+> ```
+
+Stage-2 call, 2026-12-04: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1417 files, 6632 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/check_review_formalities.py` +3 -16
+> - `scripts/stage2.py` +46 -8
+> - `scripts/stage2_review_lenses.py` +3 -36
+> - `tests/test_stage2_review_lenses.py` +30 -12
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 8168 lines of this gate left out …]
+> FAILED tests/test_stage2.py::test_a_stage_retirement_over_a_lost_record_is_refused
+> FAILED tests/test_stage2.py::test_a_lost_record_after_a_failed_attempt_still_stops_the_loop
+> FAILED tests/test_stage2.py::test_a_continued_run_needs_a_verdict_after_the_last_release
+> FAILED tests/test_stage2.py::test_the_next_round_waits_for_the_repair - KeyEr...
+> FAILED tests/test_stage2.py::test_every_prompt_asks_to_read_nothing_outside
+> FAILED tests/test_stage2.py::test_the_review_loop_launches_pi_isolated - KeyE...
+> FAILED tests/test_stage2.py::test_a_rate_limited_free_round_moves_on_to_the_flash_swarm
+> FAILED tests/test_stage2.py::test_a_failed_stage_after_the_drop_names_the_drop
+> FAILED tests/test_stage2.py::test_round_three_starts_after_a_fixed_round_two_row
+> FAILED tests/test_stage2.py::test_a_model_without_the_cost_value_is_named_in_the_record_and_on_stderr
+> FAILED tests/test_stage2.py::test_a_failed_flash_member_is_replaced_by_the_cheapest_unconsumed_rung
+> FAILED tests/test_stage2.py::test_replacements_run_down_the_ladder_each_model_once
+> FAILED tests/test_stage2.py::test_an_expired_round_starts_no_replacement_and_consumes_no_stage
+> FAILED tests/test_stage2.py::test_a_spent_ladder_leaves_the_failed_member_named
+> FAILED tests/test_stage2.py::test_a_flash_swarm_that_is_not_the_three_cheapest_gets_a_notice
+> FAILED tests/test_stage2.py::test_empty_free_diff_skips_to_paid_models[review-loop]
+> FAILED tests/test_stage2.py::test_ineligible_flash_member_is_named_and_skipped[deepseek-v4.1-flash]
+> FAILED tests/test_stage2.py::test_ineligible_flash_member_is_named_and_skipped[undeclared-paid]
+> FAILED tests/test_stage2.py::test_reviewer_words_cannot_count_as_rounds[False]
+> FAILED tests/test_stage2.py::test_origin_history_check_is_limited_to_repair_targets
+> FAILED tests/test_stage2.py::test_reviewer_words_cannot_count_as_rounds[True]
+> FAILED tests/test_stage2.py::test_first_paid_rung_names_missing_cost_when_flash_is_skipped
+> FAILED tests/test_stage2.py::test_refreshed_model_definitions_reach_each_launch[review-loop-0]
+> FAILED tests/test_stage2.py::test_refreshed_model_definitions_reach_each_launch[review-loop-946684800000]
+> FAILED tests/test_stage2.py::test_refreshed_model_definitions_reach_each_launch[prepare-loop-0]
+> FAILED tests/test_stage2.py::test_refreshed_model_definitions_reach_each_launch[prepare-loop-946684800000]
+> FAILED tests/test_stage2.py::test_a_replacement_the_deadline_stopped_is_not_consumed
+> FAILED tests/test_stage2.py::test_a_replacement_admitted_after_the_deadline_is_not_started
+> FAILED tests/test_stage2.py::test_a_deadline_stop_names_the_round_limit - Key...
+> FAILED tests/test_stage2.py::test_a_free_round_over_a_cut_file_is_never_clean
+> FAILED tests/test_stage2.py::test_review_diff_4000_cut_record - KeyError: 'le...
+> FAILED tests/test_stage2.py::test_a_refused_flash_replacement_is_named_and_the_round_kept
+> FAILED tests/test_stage2.py::test_expired_rungs_count_as_consumed_for_next_step[expired]
+> FAILED tests/test_stage2.py::test_expired_rungs_count_as_consumed_for_next_step[skipped]
+> FAILED tests/test_stage2.py::test_expired_rungs_count_as_consumed_for_next_step[malformed date]
+> FAILED tests/test_stage2.py::test_expired_rungs_count_as_consumed_for_next_step[missing date]
+> FAILED tests/test_stage2.py::test_expired_rungs_count_as_consumed_for_next_step[removed]
+> FAILED tests/test_stage2.py::test_expired_rungs_count_as_consumed_for_next_step[excluded]
+> FAILED tests/test_stage2.py::test_expired_rungs_count_as_consumed_for_next_step[training]
+> FAILED tests/test_stage2.py::test_flash_eligibility_for_consumed_ladder - Key...
+> FAILED tests/test_stage2.py::test_review_loop_invalidates_previous_instruction
+> FAILED tests/test_stage2_availability.py::test_paid_review_can_start_without_a_free_candidate
+> FAILED tests/test_stage2.py::test_stage_selection_passes_over_inadmissible_rung_and_replaces_inadmissible_flash
+> FAILED tests/test_stage2_go_access.py::test_notices_are_kept_and_sanitised[False]
+> FAILED tests/test_stage2_go_access.py::test_notices_are_kept_and_sanitised[True]
+> FAILED tests/test_stage2.py::test_a_leak_refusal_for_a_replacement_stops_the_run
+> FAILED tests/test_stage2.py::test_a_flash_member_malformed_twice_is_still_replaced
+> FAILED tests/test_stage2_terms_expiry.py::test_expiry_warnings_print_before_a_refused_call[review-expired]
+> FAILED tests/test_stage2_terms_expiry.py::test_expiry_warnings_print_before_a_refused_call[review-leak]
+> FAILED tests/test_stage2_terms_expiry.py::test_expiry_warning_window_on_preparation_and_review
+> FAILED tests/test_stage2_terms_expiry.py::test_saved_admission_cannot_authorize_an_expired_call
+> FAILED tests/test_stage2_terms_expiry.py::test_paid_retries_and_replacements_recheck_expiry
+> FAILED tests/test_stage2_terms_expiry.py::test_paid_calls_recheck_expiry_after_leak_scan[retry]
+> FAILED tests/test_stage2_terms_expiry.py::test_paid_calls_recheck_expiry_after_leak_scan[replacement]
+> FAILED tests/test_stage2_terms_expiry.py::test_dispatch_time_warnings_reach_every_callers_evidence[2026-11-04-review]
+> FAILED tests/test_stage2_terms_expiry.py::test_dispatch_time_warnings_reach_every_callers_evidence[2026-10-31-review]
+> 86 failed, 7831 passed, 17 skipped, 6 warnings in 1573.97s (0:26:13)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 76622 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-2-20261204T191507615946Z-28a186bc.md
+> ````
+
+Stage-2 call, 2026-12-04: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1417 files, 6636 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/how-it-works.md` +1 -1
+> - `scripts/stage2.py` +4 -1
+> - `tests/test_stage2_review_lenses.py` +10 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L5-4: tests/test_stage2_review_lenses.py::test_focused_snapshot_uses_policy_seat_plan: the call of `tests/test_stage2_review_lenses.py::test_focused_snapshot_uses_policy_seat_plan` failed with Refused, which is neither Python's AssertionError nor pytest's own failed outcome (pytest.fail.Exception)
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-3-20261204T191507615946Z-28a186bc.md
+> ```

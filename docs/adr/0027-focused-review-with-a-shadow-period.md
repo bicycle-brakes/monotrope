@@ -102,7 +102,12 @@ the maintainer's answered experiment and avoids inventing its threshold.
    policy. New/changed files block on new lint/formality checks, stock reports
    only; existing blocking gates retain their contracts. The spec inventories
    every formality and its gate; uncovered ones get follow-up beads.
-8. The maintainer approved the first scenario-question list unchanged on
+8. Every reviewer re-checks its rows against the diff before answering. The
+   central `finding_cap` (five at the start) limits MINOR rows per answer;
+   MAJOR and BLOCKER rows are never dropped. A declaration with one round is
+   refused while the mode is shadow, because shadow collects the evidence of
+   the second round.
+9. The maintainer approved the first scenario-question list unchanged on
    2026-11-10 (Q-13). Only a phase-6 finding not covered by that list warrants an addition; it applies at once
    and is shown with its evidence in the pull request.
 
