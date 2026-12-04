@@ -3,10 +3,10 @@ title: "Regelwerk — die normativen Regeln für Agents, Hooks, Gates, Human Gat
 category: governance
 subcategory: regelwerk
 status: current
-version: 9.0.0
+version: 9.0.1
 created: 2026-08-14
 last_reviewed: 2026-09-19
-updated: 2026-12-01
+updated: 2026-12-04
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-08-14"}
@@ -110,7 +110,7 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | ID | Regel | Stufe | Erzwingender Test/Gate | Gilt in |
 |---|---|---|---|---|
 | **RB-A1** | Ein Agent berichtet nur, was er in dieser Sitzung beobachtet hat; Nicht-Beobachtetes ist `UNKNOWN`, nie `NO`; jede Behauptung trägt `evidence:`; Proxys heißen Proxys; negative Antworten sind nicht symmetrisch; vor einem „liest nichts"-Urteil folgt er den Imports; er nimmt seine eigene Arbeit nie ab (§6) | 4 | `tests/test_regelwerk.py::test_rb_a1_clause_is_present_verbatim` | P L I |
-| **RB-A2** | Read-only-Agents führen kein `Bash`, `Write` oder `Edit`; wer eine Shell hat, deklariert ihren Umfang; `permissions.deny` enthält mindestens Prod-Deploy, `bundle destroy`, Force-Push und `rm -rf` | 2 | `Ramp:agents-tool-scopes` | P L I |
+| **RB-A2** | Read-only-Agents führen kein `Bash`, `Write` oder `Edit`; wer eine Shell hat, deklariert ihren Umfang; `permissions.deny` enthält mindestens Prod-Deploy, `bundle destroy`, Force-Push und `rm -rf` | 2 | `tests/test_agents.py::test_read_only_agents_have_no_bash` · `Ramp:agents-tool-scopes` | P L I |
 | **RB-A3** | Eine selbst erklärte Verifikation ist keine: ein Verdikt gilt erst, wenn ein zweiter unabhängiger Leser oder ein Script es aus den Findings nachgerechnet hat | 2 | `Ramp:skill-outputs-transfer` | P L I |
 | **RB-A4** | Ein schreibender Agent deklariert, wohin er schreiben darf — nie in den Entscheidungs-Baum, nie in seinen eigenen Abnahmebericht —, führt einen Abschnitt „was ein Mensch prüft" und liefert ein Ergebnis, in dem `UNKNOWN` vorkommen darf | 4 | `tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write` · `Ramp:agent-report-contract` | P L I |
 | **RB-A5** | Wo ein Agent entscheidet, steht ein geschlossenes Vokabular, kein Freitext. Ein Freitextfeld lässt ihn das Ergebnis umdefinieren, statt es zu melden | 2 | `Ramp:closed-vocabulary` | P L I |
@@ -193,6 +193,13 @@ Vier Teile, einzeln referenzierbar:
 ## 7 Änderungsverlauf
 
 Append-only. Jeder Eintrag trägt die vier Pflichtzeilen aus §4.
+
+### 9.0.1 — 2026-12-04
+
+- **Geändert:** RB-A2 remains level 2; partial enforcement names `tests/test_agents.py::test_read_only_agents_have_no_bash` and retains `Ramp:agents-tool-scopes` for the remaining obligations.
+- **Tests:** `tests/test_agents.py::test_read_only_agents_have_no_bash` added for the five identified read-only agents.
+- **Agents/Hooks/Templates:** No definitions, hooks or templates change.
+- **lakeswitch-ai:** keine Nachführung nötig — Enforcer prüft Framework-Agenten unter .claude/agents/; der Test bleibt hier, bis das Kit ihn mitliefert
 
 ### 9.0.0 — 2026-12-01
 
