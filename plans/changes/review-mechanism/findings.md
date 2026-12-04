@@ -423,3 +423,17 @@ Reviewed commit: 329460196e20c287f45c722e10e9b9b8efd1758e
 
 Phase 6 verdict: codex 01a23f83-4ef9-7871-83d0-012be9525f4f, 2026-12-04
 Reviewer session: codex 01a23f83-4ef9-7871-83d0-012be9525f4f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1407 files, 6606 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-04
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:11948 | When a Where cell contains `[scripts/stage2.py:10](https://example.com), scripts/stage2.py:20`, the place counter discards the linked label and counts only line 20. A repair with one failing case can therefore pass for a finding that lists two tracked places. Mechanism: linked-place-omission; Choke point: where_places (criterion 5) | Codex | open | — |
+| F-2 | MINOR | SPEC | base | scripts/stage2.py:1490, scripts/stage2.py:1533 | An ambiguity row may carry a mechanism suffix even though it is exempt from requiring one. If its name matches an earlier finding, the runner reports it as a returning mechanism, although the comparison applies to non-ambiguity findings. Mechanism: ambiguity-history-match; Choke point: returning_mechanism_notices (criterion 8) | Codex | open | — |
+
+Reviewed commit: a7550ca3901b9f4372c7f22bc5933f9fe72c92f5
+
+Phase 6 verdict: codex 01a24053-48c7-7823-a2b9-e66a6e96c2e0, 2026-12-04
+Reviewer session: codex 01a24053-48c7-7823-a2b9-e66a6e96c2e0 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
