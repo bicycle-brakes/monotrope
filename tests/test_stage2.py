@@ -24366,8 +24366,14 @@ def test_workflow_section_4_routes_the_three_reviews() -> None:
             f"| 3 Plan | **gpt-6.1-terra** | effort {effort_reference('draft')}, drafted",
             f"| 3 Plan | **Sonnet 5.5** | effort {effort_reference('draft')}, drafted",
         ),
-        ("| 1 Explore | **Haiku 5.5** |", "| 1 Explore | **GLM 5.3 Flash** |"),
-        ("| 4 Implement | **Sonnet 5.5** |", "| 4 Implement | **GLM 5.3 Flash** |"),
+        (
+            "| 1 Explore | **Haiku 5.5** | much input, little output, no deep reasoning; through",
+            "| 1 Explore | **GLM 5.3 Flash** | much input, little output, no deep reasoning; through",
+        ),
+        (
+            "| 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through",
+            "| 4 Implement | **GLM 5.3 Flash** | a worker given a clear plan; through",
+        ),
         (
             "| `bounded` | Opus 5.5, required before the plan card | the ladder |",
             "| `bounded` | the ladder | the ladder |",
