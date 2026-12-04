@@ -1059,3 +1059,150 @@ Stage-2 call, 2026-12-04: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-04: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1417 files, 6606 commits, 12 rules.
 
 Runner restoration, 2026-12-04: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1417 files, 6614 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1417 files, 6614 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1417 files, 6614 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1417 files, 6614 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1417 files, 6614 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model hy4-preview · leak check clean over 1417 files, 6615 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1417 files, 6615 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1417 files, 6615 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1417 files, 6615 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 6615 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +2 -4
+> - `tests/test_stage2_review_lenses.py` +30 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L3-1: no fixed line
+> - L3-2: no fixed line
+> - L3-3: no fixed line
+> - L3-4: no fixed line
+> - L3-9: no fixed line
+> - L3-10: no fixed line
+> - L3-11: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-1-20261204T101306242121Z-0b2e8375.md
+> ```
+
+Stage-2 call, 2026-12-04: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1417 files, 6615 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +9 -1
+> - `tests/test_stage2.py` +22 -0
+> - `tests/test_stage2_review_lenses.py` +13 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L3-1: no fixed line
+> - L3-2: no fixed line
+> - L3-3: no fixed line
+> - L3-4: no fixed line
+> - L3-10: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-2-20261204T101306242121Z-0b2e8375.md
+> ```
+
+Stage-2 call, 2026-12-04: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1417 files, 6615 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +15 -5
+> - `scripts/stage2.py` +463 -133
+> - `scripts/stage2_availability.py` +6 -5
+> - `tests/test_stage2.py` +98 -0
+> - `tests/test_stage2_review_lenses.py` +118 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `scripts/stage2.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .................................F....                                   [100%]
+> =================================== FAILURES ===================================
+> ________________ test_an_aborted_round_keeps_its_answered_seats ________________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5006/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10b3f0f80>
+>
+>     def test_an_aborted_round_keeps_its_answered_seats(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+>         """L3-1, criterion 6: a round that aborts after a seat answered saves that answer; the resume skips it.
+>     
+>         Seat 1 answers, the challenger fails, and its retry aborts the round. Planted
+>         fault: the answer lives only in the aborted call, so the next invocation
+>         calls seat 1 again.
+>         """
+>         pin_review_policy(world.root / "model-endpoints.yaml")
+>         batches: list[list[str]] = []
+>     
+>         def answered(_ctx, members, _prompts, _key, **_options):
+>             batches.append(list(members))
+>             if len(batches) == 1:
+>                 return {
+>                     member: rows(1, "A") if member == "deepseek-v4.1-flash" else stage2.CallFailed("pi call failed")
+>                     for member in members
+>                 }
+>             if len(batches) == 2:
+>                 raise stage2.CallFailed("the connection dropped during the retry")
+>             return {member: rows(1, "B") for member in members}
+>     
+>         monkeypatch.setattr(stage2, "run_swarm", answered)
+>         world.script(pi=[{"stdout": "No finding."}])
+>         assert world.run("review-loop") != 0, "the aborted round reported success"
+>         assert "deepseek-v4.1-flash" in batches[0]
+>         called_before = len(batches)
+>         world.script(pi=[{"stdout": "No finding."}])
+>         assert world.run("review-loop") == 0
+>         resumed = [model for batch in batches[called_before:] for model in batch]
+>         assert resumed, "the resumed round called no seat"
+> >       assert "deepseek-v4.1-flash" not in resumed, "the resumed round called a seat that had answered"
+> E       AssertionError: the resumed round called a seat that had answered
+> E       assert 'deepseek-v4.1-flash' not in ['deepseek-v4.1-flash', 'mimo-v2.6-pro']
+>
+> tests/test_stage2.py:38014: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 1 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5006/popen-gw2/test_an_aborted_round_keeps_it0/state/coding-harness/stage2/demo@279ab59a/loop.md: 2 rows from 2 of 2 members
+> ----------------------------- Captured stderr call -----------------------------
+> review-loop: mimo-v2.6-pro failed: pi call failed; retried once on the same input
+> failed: the connection dropped during the retry
+> review-loop: Notice: the input changed since an earlier attempt of this round; its saved answers are discarded and every seat reads the current input.
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_an_aborted_round_keeps_its_answered_seats
+> 1 failed, 37 passed in 12.78s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-3-20261204T101306242121Z-0b2e8375.md
+> ```

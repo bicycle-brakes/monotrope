@@ -882,3 +882,163 @@ def test_weekly_cleanup_cli_lists_uncollected_rows(tmp_path, capsys):
         pytest.fail(f"cleanup command must be available: {error}")
     assert result == 0
     assert "change/L1-1" in capsys.readouterr().out
+
+
+def test_focused_stage_without_admitted_members_is_not_skipped(monkeypatch, tmp_path):
+    """L3-7, criterion 2: a lens without an admitted seat stays eligible, so it waits instead of being skipped."""
+    import stage2
+
+    monkeypatch.setattr(stage2, "model_admission_problem", lambda *_args: "unavailable")
+    stage = {"kind": "focused", "members": [FIXED], "key": "lens:one"}
+    state = {"consumed": [], "free": {}, "paid": {"rungs": []}}
+    assert stage2.stage_is_eligible(tmp_path, {}, state, stage), "an unadmitted lens was skipped on the way to phase 6"
+
+
+def test_review_checks_frozen_budget_without_central_policy(monkeypatch, tmp_path):
+    import stage2
+
+    class Context:
+        findings = tmp_path / "findings.md"
+
+    Context.findings.write_text("## Phase 6 — earlier verdict\n")
+    monkeypatch.setattr(stage2, "preflight", lambda *_args: Context())
+    monkeypatch.setattr(stage2, "read_record", lambda *_args: None)
+    monkeypatch.setattr(stage2, "origin_refusal", lambda *_args: None)
+    monkeypatch.setattr(stage2.stage2_review_policy, "load_policy", lambda *_args: None)
+    monkeypatch.setattr(stage2, "phase_prompt", lambda *_args, **_kwargs: pytest.fail("frozen budget was skipped"))
+
+    def check_budget(_root, _change, _record, _text, policy):
+        assert policy is None
+        raise stage2.Refused("frozen budget checked")
+
+    monkeypatch.setattr(stage2, "phase6_budget", check_budget)
+    with pytest.raises(stage2.Refused, match="frozen budget checked"):
+        stage2.review(tmp_path, "change")
+
+
+def test_a_waiting_run_redraws_and_is_prepared_anew(monkeypatch, tmp_path):
+    """L3-2, criteria 6 and 17: a waiting run finds its way back.
+
+    Every later call redraws a missing seat or the free roster; after the
+    five-hour stop a fresh availability report prepares the run anew, and
+    `prepare-loop` admits a focused run with history. Planted fault: nothing
+    clears the waiting state, so the run is a dead end.
+    """
+    import stage2
+
+    pol = mini_policy()
+    lens_ids = [lens["id"] for lens in pol["lenses"]]
+    monkeypatch.setattr(stage2, "_implementer_families", lambda *_args: set())
+    monkeypatch.setattr(stage2, "persist_run_state", lambda *_args: None)
+    monkeypatch.setattr(stage2, "_availability_configured", lambda *_args: False, raising=False)
+    now = stage2.clock_now().utc.timestamp()
+
+    def waiting_state(since: float) -> dict:
+        return {
+            "consumed": [],
+            "free": {},
+            "paid": {},
+            "lenses_run": {
+                "frozen_policy": pol,
+                "plan": {"class": "feature"},
+                "lens": {lens_id: {"seats": [FIXED]} for lens_id in lens_ids},
+                "free_round": {"scheduled": None, "seats": [], "shortfall": None},
+                "waiting_since": since,
+            },
+        }
+
+    # a later call draws the missing seat once a candidate is reachable
+    monkeypatch.setattr(stage2, "_reachable_models", lambda *_args: {FIXED, CHALLENGER})
+    state = waiting_state(now - 60)
+    stage2._guard_focused_run(tmp_path, "change", state, {}, 0)
+    for lens in state["lenses_run"]["lens"].values():
+        assert lens["seats"] == [FIXED, CHALLENGER], "a waiting lens never drew its missing seat"
+
+    # after the five-hour stop the refusal names the one command, and a fresh report prepares the run anew
+    state = waiting_state(now - 6 * 3600)
+    with pytest.raises(stage2.Refused, match="prepare-loop"):
+        stage2._guard_focused_run(tmp_path, "change", state, {}, 0)
+    fresh = {"checked_at": "2026-12-04T00:00:00+00:00", "reachable": [FIXED, CHALLENGER], "failed": {}}
+    try:
+        stage2._guard_focused_run(tmp_path, "change", state, {}, 0, fresh)
+    except (TypeError, stage2.Refused) as error:
+        pytest.fail(f"a fresh availability report does not prepare the stopped run anew: {error}")
+    assert state["lenses_run"]["waiting_since"] is None
+    assert all(len(lens["seats"]) == 2 for lens in state["lenses_run"]["lens"].values())
+
+    # a free round waiting for its roster draws it again on the next call
+    state = waiting_state(now - 60)
+    state["consumed"] = [f"lens:{lens_id}" for lens_id in lens_ids]
+    for lens in state["lenses_run"]["lens"].values():
+        lens["seats"] = [FIXED, CHALLENGER]
+    state["lenses_run"]["free_round"] = {"scheduled": True, "seats": [], "shortfall": None}
+    monkeypatch.setattr(stage2, "_reachable_models", lambda *_args: {CHALLENGER, OTHER, THIRD})
+    try:
+        stage2._guard_focused_run(tmp_path, "change", state, {}, 0)
+    except stage2.Refused as error:
+        pytest.fail(f"a waiting free round was not drawn again: {error}")
+    assert state["lenses_run"]["free_round"]["seats"], "the waiting free round has no roster"
+
+    # prepare-loop admits a focused run with history; a legacy run with history stays refused
+    refusal = getattr(stage2, "preparation_refusal", None)
+    if refusal is None:
+        pytest.fail("prepare-loop has no rule that admits a focused run with history")
+
+    def record(snapshot: dict) -> str:
+        return f"{stage2.RECORD_HEADING}change\n\n{stage2.RECORD_INTRO}\n{stage2.STATE_KEY}{json.dumps(snapshot)}\n"
+
+    assert refusal(record(waiting_state(now - 6 * 3600)), "") is None
+    assert refusal(record({"free": {}, "paid": {}, "consumed": []}), "") is not None
+
+
+def test_free_round_draws_only_from_a_fresh_availability_report(monkeypatch, tmp_path):
+    """L3-4, criterion 25: with the availability preparation declared, the free roster comes from a fresh report.
+
+    Planted fault: the roster is drawn from admission alone, so a model the
+    report names unreachable is seated.
+    """
+    import stage2
+
+    pol = mini_policy()
+    state = {
+        "consumed": [f"lens:{lens['id']}" for lens in pol["lenses"]],
+        "free": {},
+        "paid": {},
+        "lenses_run": {
+            "frozen_policy": pol,
+            "plan": {"class": "feature"},
+            "lens": {lens["id"]: {"seats": [FIXED, CHALLENGER]} for lens in pol["lenses"]},
+            "free_round": {"scheduled": None},
+        },
+    }
+    monkeypatch.setattr(stage2, "_reachable_models", lambda *_args: {CHALLENGER, OTHER, THIRD, KIMI})
+    monkeypatch.setattr(stage2, "_implementer_families", lambda *_args: set())
+    monkeypatch.setattr(stage2, "persist_run_state", lambda *_args: None)
+    monkeypatch.setattr(stage2, "_availability_configured", lambda *_args: True, raising=False)
+    with pytest.raises(stage2.Refused, match="prepare-loop"):
+        stage2._guard_focused_run(tmp_path, "change", state, {}, 0)
+    assert not state["lenses_run"]["free_round"].get("seats"), "the free round was seated without a fresh report"
+    fresh = {
+        "checked_at": "2026-12-04T00:00:00+00:00",
+        "reachable": [OTHER, THIRD],
+        "failed": {CHALLENGER: "410 deprecated", KIMI: "not in the live catalog"},
+    }
+    try:
+        stage2._guard_focused_run(tmp_path, "change", state, {}, 0, fresh)
+    except TypeError as error:
+        pytest.fail(f"the free round cannot read a fresh availability report: {error}")
+    seats = state["lenses_run"]["free_round"]["seats"]
+    assert seats and set(seats) <= {OTHER, THIRD}, "a model the fresh report named unreachable was seated"
+
+
+def test_lens_panel_counts_only_answered_seats():
+    import stage2
+
+    lens = "state"
+    state = {
+        "lens": {lens: {"seats": ["one", "two"], "answered_seats": ["one"]}},
+        "frozen_policy": {"lenses": [{"id": lens}]},
+    }
+    history = {1: [["L1-1", "MAJOR", "STATE", "", "", "", "one", "taken"]]}
+    panel = stage2._lens_state_for_decision(state, history, 0)["rounds"]["focused"]["lenses"][lens]["panel"]
+    assert panel["singleton_share"] is None

@@ -37957,3 +37957,123 @@ def test_missing_implementer_evidence_refuses_the_seating(world: World) -> None:
     world.plan.unlink()
     with pytest.raises(stage2.Refused):
         stage2._implementer_families(world.root, "demo", policy)
+
+
+def test_retried_chunk_coverage_keeps_standing_attempt(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    _big_change(world, monkeypatch, 6)
+    failed = set()
+
+    def answered(_ctx, members, prompts, _key, **_options):
+        result = {}
+        for member in members:
+            if member not in failed and "reads part 2 of" in prompts[member]:
+                failed.add(member)
+                result[member] = stage2.CallFailed("temporary failure")
+            else:
+                result[member] = "No finding."
+        return result
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    state = json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
+    coverage = state["lenses_run"]["chunk_coverage"]
+    assert len({(item["round"], item["stage"], item["seat"]) for item in coverage}) == len(coverage)
+    assert all(item["complete"] for item in coverage)
+
+
+def test_an_aborted_round_keeps_its_answered_seats(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L3-1, criterion 6: a round that aborts after a seat answered saves that answer; the resume skips it.
+
+    Seat 1 answers, the challenger fails, and its retry aborts the round. Planted
+    fault: the answer lives only in the aborted call, so the next invocation
+    calls seat 1 again.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    batches: list[list[str]] = []
+
+    def answered(_ctx, members, _prompts, _key, **_options):
+        batches.append(list(members))
+        if len(batches) == 1:
+            return {
+                member: rows(1, "A") if member == "deepseek-v4.1-flash" else stage2.CallFailed("pi call failed")
+                for member in members
+            }
+        if len(batches) == 2:
+            raise stage2.CallFailed("the connection dropped during the retry")
+        return {member: rows(1, "B") for member in members}
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    world.script(pi=[{"stdout": "No finding."}])
+    assert world.run("review-loop") != 0, "the aborted round reported success"
+    assert "deepseek-v4.1-flash" in batches[0]
+    called_before = len(batches)
+    world.script(pi=[{"stdout": "No finding."}])
+    assert world.run("review-loop") == 0
+    resumed = [model for batch in batches[called_before:] for model in batch]
+    assert resumed, "the resumed round called no seat"
+    assert "deepseek-v4.1-flash" not in resumed, "the resumed round called a seat that had answered"
+    text = world.record().read_text(encoding="utf-8")
+    reviewers = {row[6] for row in stage2.record_rows(text)}
+    assert "deepseek-v4.1-flash" in reviewers, "the saved answer of the completed seat is not in the round"
+    state = json.loads(stage2.STATE_LINE.search(text).group(1))
+    assert not (state["lenses_run"].get("seat_answers") or {}), "the written round left its saved seats behind"
+
+
+def test_a_crash_after_the_verdict_keeps_the_recheck_spent(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L3-3, criterion 15: a re-check is booked before its verdict is written.
+
+    The verdict is written, then the run crashes. Planted fault: the budget is
+    saved after the verdict, so the crash leaves the re-check unspent and one
+    more ordinary re-check runs.
+    """
+    _focused_phase6_world(world)
+    world.script(
+        codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree"), codex_ok("T2", rows(1)), codex_ok("T3", rows(1))]
+    )
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    original = stage2.append
+
+    def crash_after_verdict(path, text):
+        original(path, text)
+        if text.startswith("## Phase 6"):
+            raise stage2.CallFailed("the runner died after the verdict was written")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(stage2, "append", crash_after_verdict)
+        assert world.run("review") != 0
+    assert len(stage2.PHASE6_HEADING.findall(world.text())) == 2, "the crashed re-check wrote no verdict"
+    commit_review_findings(world)
+    assert world.run("review") == 2, "a crash after the verdict granted one more re-check"
+    assert len(world.calls("codex")) == 3
+
+
+def test_a_lost_store_keeps_a_spent_authorization_spent(world: World) -> None:
+    """L3-10, criterion 15: the spent authorization stands in findings.md, so a lost store cannot revive it.
+
+    Planted fault: the reconstruction of a lost store rebuilds only the counts,
+    so the spent id can be recorded again and buys one more re-check.
+    """
+    _focused_phase6_world(world)
+    world.script(
+        codex=[
+            codex_ok("T1", rows(1)),
+            codex_ok("T1", "L1-1: agree"),
+            codex_ok("T2", rows(1)),
+            codex_ok("T3", rows(1)),
+            codex_ok("T4", rows(1)),
+        ]
+    )
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    options = ("--id", "a1", "--mechanism", "retry-mechanism", "--repair-revision", "HEAD")
+    assert _phase6_exception(world, "authorize", *options) == 0
+    assert world.run("review", "demo", "--authorization", "a1") == 0
+    commit_review_findings(world)
+    assert "Phase 6 budget route: authorization a1" in world.text(), "the spent route is not in findings.md"
+    (stage2.record_dir("demo", world.root) / stage2_review_lenses.PHASE6_STORE).unlink()
+    assert _phase6_exception(world, "authorize", *options) == 2, "a lost store made the spent authorization new"
+    assert world.run("review", "demo", "--authorization", "a1") == 2, "a spent authorization ran again"
+    assert len(world.calls("codex")) == 4

@@ -1830,16 +1830,24 @@ evidence self-check, and every seat is a separate read-only call through the
 same admission, leak and credential boundaries as any paid member. A seat-1
 model admission no longer admits falls to the lens's first eligible
 substitute and is reported; a lens with no reachable candidate persists a
-waiting state that stops the run five hours after it was persisted, and a
-fresh preparation is required after that stop. At most one reviewer of an
+waiting state, and every later call draws its missing seats (or a waiting
+free round's roster) again. A round that aborts after some seats answered
+keeps their answers with the run, so its resume calls only the missing seats
+on the same input. The run stops five hours after the waiting state was
+persisted; after that stop `python3 scripts/stage2.py prepare-loop <change>`,
+its report shown in the main conversation, and then `review-loop <change>
+--availability-reported <id>` prepare it anew. At most one reviewer of an
 implementer family sits on a lens, and a sole reviewer sits in none (the
 implementers are the models the plan's `## Time used` records name with verb
 `implement`; repair models add none). A `bounded` change and a text-only
 change skip the free round entirely; a text-only change skips the loop and
 goes to phase 6. For a full change in shadow mode the runner schedules one
 free second round over the whole post-repair diff — up to three models of
-distinct families drawn fresh at round start, never the OpenAI family or the
-Codex endpoint, a family shortfall reported, never silently filled — unless
+distinct families drawn at round start from a fresh availability report
+(`prepare-loop`, then `review-loop --availability-reported <id>`, where the
+central file declares the availability preparation), never the OpenAI
+family or the Codex endpoint, a family shortfall reported, never silently
+filled — unless
 the minor-only early end applies: round 1 brought at least one accepted
 finding, all of them MINOR, and every repair-requiring MINOR (logic, state,
 tests, security, false statements) is repaired; maintainability, clear style
@@ -1847,7 +1855,9 @@ and taste MINORs defer to the weekly clean-up without blocking the early
 end. After the free round at most one final repair precedes phase 6. Phase 6
 bounds its re-checks to the configured ordinary budget (initially one); the
 budget is kept beside the loop record and survives the release of the first
-review, and a lost budget counts the re-checks `findings.md` shows as spent.
+review. A re-check is booked before its call and released when no verdict
+follows; each re-check's verdict names the budget route it spent, so a lost
+budget counts the re-checks and the authorizations `findings.md` shows as spent.
 `review --night` spends the run's single night exception on one evidenced
 repaired mechanism linked to all unresolved rows, recorded first with
 `python3 scripts/stage2_review_lenses.py night --change <change> --mechanism

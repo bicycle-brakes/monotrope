@@ -1438,11 +1438,12 @@ def prepare(root: Path, change: str, runner) -> None:
         refusal = runner.lost_record_refusal(change, root, text)
         if refusal:
             raise runner.Refused(refusal)
-    # A maintainer's restart (ADR 0021, restart amendment) is the one way a run with history is prepared again.
-    if not runner.restarted_fresh(record, text) and (
-        runner.read_state(record, text) is not None or runner.rounds_run(record, text)
-    ):
-        raise runner.Refused("this review run already has history; preparation cannot reset its snapshot or stops.")
+    # A maintainer's restart (ADR 0021, restart amendment) is the one way a legacy run with history is
+    # prepared again. A focused run takes a fresh report for its free round and after its waiting stop
+    # (criteria 17 and 25): the report feeds only reachability, never its snapshot or stops.
+    history_refusal = runner.preparation_refusal(record, text)
+    if history_refusal is not None:
+        raise runner.Refused(history_refusal)
     problem = runner.entry_problem(root, runner.OPENCODE)
     if problem:
         raise runner.Refused(problem)
