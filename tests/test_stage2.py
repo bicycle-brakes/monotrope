@@ -37931,3 +37931,29 @@ def test_lost_phase6_verdict_does_not_spend_recheck(world: World, monkeypatch: p
         assert world.run("review") != 0
     git(world.root, "checkout", "--", "src/app.py")
     assert world.run("review") == 0, "a lost verdict must not spend the re-check"
+
+
+def test_an_unreadable_run_state_never_lifts_the_recheck_limit() -> None:
+    """Criterion 15 (lens 2, HI-2). Planted fault: a broken state counts as a legacy run without a limit."""
+    intro = "# Loop record\n\n"
+    assert stage2._phase6_run(intro, "") is None, "a record without a state line predates the focused loop"
+    for broken in ("{not json", json.dumps({"consumed": [], "free": {}, "paid": {}, "lenses_run": "gone"})):
+        with pytest.raises(stage2.Refused):
+            stage2._phase6_run(f"{intro}{stage2.STATE_KEY}{broken}\n", "")
+
+
+def test_missing_implementer_evidence_refuses_the_seating(world: World) -> None:
+    """Criterion 3 (lens 2, HI-3). Planted fault: an absent ledger makes every model count as independent."""
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    policy = stage2_review_policy.load_policy(world.root)
+    assert policy is not None
+    text = world.plan.read_text(encoding="utf-8")
+    assert stage2._implementer_families(world.root, "demo", policy) == set(), (
+        "a readable ledger without implement lines"
+    )
+    world.plan.write_text(text.replace("## Time used", "## Something else"), encoding="utf-8")
+    with pytest.raises(stage2.Refused):
+        stage2._implementer_families(world.root, "demo", policy)
+    world.plan.unlink()
+    with pytest.raises(stage2.Refused):
+        stage2._implementer_families(world.root, "demo", policy)

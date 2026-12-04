@@ -5166,12 +5166,13 @@ PHASE6_HEADING = re.compile(r"^## Phase 6", re.M)
 
 def _phase6_run(record: str | None, text: str) -> dict | None:
     """The focused run phase 6 reviews: the record's `lenses_run`, else the last release's; None for a legacy run."""
-    try:
-        state = read_state(record, text)
-    except Refused:
-        return None
+    if record is not None and STATE_KEY not in record:
+        return None  # the record predates the stages; every other unreadable state refuses instead of lifting the limit
+    state = read_state(record, text)
     lenses_run = (state or {}).get("lenses_run")
-    return lenses_run if isinstance(lenses_run, dict) else None
+    if lenses_run is not None and not isinstance(lenses_run, dict):
+        raise Refused("the run's focused state is unreadable; the phase-6 re-check limit cannot be checked.")
+    return lenses_run
 
 
 def phase6_budget(
@@ -14866,11 +14867,13 @@ def _implementer_families(root: Path, change: str, policy: dict) -> set[str]:
     plan = folder_of(root, change) / "plan.md"
     try:
         text = plan.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
-        return set()
+    except (OSError, UnicodeDecodeError) as error:
+        raise Refused(
+            f"plan.md cannot be read ({error}); the seat rules need its record of the implementers."
+        ) from None
     match = time_records.TIME_HEADING.search(text)
     if match is None:
-        return set()
+        raise Refused("plan.md has no `## Time used` heading; the seat rules need its record of the implementers.")
     rest = text[match.end() :]
     following = time_records.FOLLOWING_HEADING.search(rest)
     section = rest[: following.start()] if following else rest
