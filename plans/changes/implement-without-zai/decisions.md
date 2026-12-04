@@ -79,3 +79,39 @@ In the context of the Z.ai terms that expire on 2026-12-08, facing a choice betw
 - **[DETAIL] S-13:** the label rule holds for implement and explore only; `repair` keeps its record.
 - **[DETAIL] S-14:** after a failed Sonnet call in the normal route the runner advises to start
   implement again; it no longer advises `--stage2-off`, which would start the same model.
+
+## Q-2 · Ambiguity S-15
+
+asked: 2026-12-04
+answer: "Reading A — maintainer answered on 2026-12-04 (chat): explore --stage2-off keeps its one audit line."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what explore --stage2-off records.
+  Intention: unblock implement before 2026-12-08; round 3 was the last allowed spec review.
+  Today: explore writes one audit line with route and reason in research.md.
+  Repository change: none for explore.
+  Architecture change: none.
+
+In the context of explore started with --stage2-off, facing a choice between its audit line and an extra route block, we decided on the audit line, to avoid writing a file that does not exist in phase 1, accepting two forms of record — 2026-12-04
+
+## Q-3 · Ambiguity S-16
+
+asked: 2026-12-04
+answer: "Reading A — maintainer answered on 2026-12-04 (chat): the runner always names the next step after a failed model call."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what the runner says when the Sonnet call fails.
+  Intention: unblock implement before 2026-12-08; round 3 was the last allowed spec review.
+  Today: advice is printed only when files were restored.
+  Repository change: scripts/stage2.py and its tests.
+  Architecture change: none.
+
+In the context of a failed model call, facing a choice between advice every time and only after a restore, we decided on every time, to avoid a run that ends without a next step, accepting a slightly larger change — 2026-12-04
+
+## Orchestrator `[DETAIL]` resolutions for round-3 spec review (S-17..S-19, 2026-12-04)
+
+- **[DETAIL] S-17:** the Non-goals and the pull request name all four departures.
+- **[DETAIL] S-18:** criterion 13 covers the failed Codex call as well.
+- **[DETAIL] S-19:** criterion 1 of the living spec moves with the code too.

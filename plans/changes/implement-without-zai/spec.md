@@ -47,21 +47,21 @@ The runner continues implementation and small-change exploration without the exp
    *Refuted by:* changes are accepted without a passing targeted check or the admitted full verification.
 9. When Codex implements, it may run tests in its sandbox and does not commit.
    *Refuted by:* its instructions forbid tests or allow a commit.
-10. When normal implement and small-change explore record their attempts, their route labels are `sonnet`, `codex` and `haiku` respectively, and their explicit `--stage2-off` routes use `stage-1` and write the Stage-1 route block.
+10. When normal implement and small-change explore record their attempts, their route labels are `sonnet`, `codex` and `haiku` respectively, and their explicit `--stage2-off` routes use `stage-1`; implement writes the Stage-1 route block, and explore keeps its audit line in `research.md`.
     *Refuted by:* a normal implement or small-change explore attempt is labelled `stage-1` or writes that block.
 11. When the current route documentation named in Definition of Done is read, it describes the implemented explore and implement routes consistently.
     *Refuted by:* a named current route statement prescribes the displaced Z.ai route or a different implement order.
 
 12. When both normal implement attempts fail their post-run checks, implement exits 1 without a checkpoint commit or a third attempt.
     *Refuted by:* a third attempt or checkpoint occurs, or the exit status is not 1.
-13. When the normal Sonnet implement call fails, the recovery advice tells the user to start implement again.
+13. When a normal implement model call (Sonnet or Codex) fails, the runner tells the user to start implement again, whether or not it restored files.
     *Refuted by:* the advice recommends `--stage2-off` or omits restarting implement.
 
 ## Non-goals
 
 - Changing the draft fallback, research swarm, review loop, repair routes, subscription declarations or historical run accounting.
 - Retiring Z.ai globally, changing other model terms, or implementing the parent model registry.
-- Amending ADR 0007 decision 5 and ADR 0017 decision 6; the parent registry change will reconcile their accepted route decisions. This pull request explicitly names both departures for the maintainer.
+- Amending ADR 0007 decision 5, ADR 0011 decision 2, ADR 0017 decision 6 and ADR 0020 decision 1; the parent registry change will reconcile their accepted route decisions. This pull request explicitly names all four departures for the maintainer.
 
 ## Protected areas
 
@@ -70,7 +70,7 @@ The customer instance is out of bounds. Model endpoint declarations and historic
 ## Definition of Done
 
 - `make verify` green.
-- The current route documentation in `docs/WORKFLOW.md`, `docs/how-it-works.md`, `README.md`, `AGENTS.md`, `prompts/01-explore.md`, `prompts/03-plan.md` and `prompts/04-implement.md` moves with the code, as does criterion 4 in `plans/specs/implementation-verification/spec.md`, which names Sonnet followed by one Codex attempt.
+- The current route documentation in `docs/WORKFLOW.md`, `docs/how-it-works.md`, `README.md`, `AGENTS.md`, `prompts/01-explore.md`, `prompts/03-plan.md` and `prompts/04-implement.md` moves with the code, as do criteria 1 and 4 in `plans/specs/implementation-verification/spec.md`: criterion 4 names Sonnet followed by one Codex attempt, and criterion 1 no longer names a Flash attempt.
 - The protected areas remain untouched and the non-goals unbuilt, shown by the pull request's file list.
 - The pull request closes bead `coding-harness-364q`, and its last commit carries `Closes-Bead: coding-harness-364q`.
 - The pull request states when Codex implemented work that a fresh Codex session reviews in phase 6.
