@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-30
 created: 2026-11-30
 last_reviewed: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.21
@@ -25,3 +25,36 @@ Phase-1a record for `commit-identity` (bead `coding-harness-5ane.21`).
 
 status: skipped
 reason: "Bounded enforcer the bead fully specifies, run autonomously under the bounded standing grant (2026-11-25) and the maintainer's 2026-11-25 order to build the audit-437 enforcers (bead coding-harness-5ane.1): tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers holds today and fails on a planted fault, then the ramp valve 'commit-identity' is due and rule RB-P4 is raised. No product or architectural choice is open."
+
+## The maintainer's answers of 2026-12-02
+
+Given in the conversation of 2026-12-02 and recorded in bead
+`coding-harness-5ane.21` the same day; repeated here for the redraft:
+
+1. **Window:** commits after a fixed anchor commit on `main`; CI fetches the full
+   history, a shallow clone skips with a named reason.
+2. **Paths:** the prefixes of `provenance.yaml` whose only allowed class is
+   `human-decided`, read live.
+3. **Merge commits** are not checked.
+4. **Level 4:** the check blocks.
+5. **Identities:** the roster identities of `provenance.yaml`, and
+   `stage2-runner <stage2-runner@invalid>` only with an assistant trailer.
+6. **Trailers:** `Co-Authored-By:` and `Assisted-by:` count where an assistant took
+   part. A commit made by hand under a roster identity needs none.
+
+## Orchestrator `[DETAIL]` resolutions for round-1 spec review (S-1..S-12, 2026-12-04)
+
+The answers above settle S-1 to S-6 and S-11. The BLOCKER S-8 is for the redraft:
+criterion 1 must name the window and the paths, so that a violation inside them
+is red on today's `main`.
+
+- **[DETAIL] S-7:** in the kit probe the check skips with a named reason, because
+  the anchor commit does not exist there.
+- **[DETAIL] S-9:** criteria demand both directions: a violation inside the window
+  and paths fails, one outside passes.
+- **[DETAIL] S-10:** the planted commits go through git in a temporary repository,
+  read with the same command as the real history.
+- **[DETAIL] S-12:** the gate `ramp-valves` demands the raise; the named test is not
+  recreated.
+- **[DETAIL] Anchor:** the newest commit of `origin/main` at implementation time,
+  written as a constant with its date.
