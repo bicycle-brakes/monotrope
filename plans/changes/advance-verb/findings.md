@@ -502,3 +502,28 @@ Stage-2 call, 2026-12-04: repair · attempt 2 · route codex-repair · endpoint 
 Runner restoration, 2026-12-04: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/advance-verb/design.md, plans/changes/advance-verb/plan.md, plans/changes/advance-verb/spec.md — unchanged
 
 Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1412 files, 6564 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1412 files, 6566 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +2 -0
+> - `plans/changes/advance-verb/design.md` +6 -5
+> - `scripts/lanes.py` +18 -4
+> - `tests/test_lanes.py` +36 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/advance-verb/design.md, plans/changes/advance-verb/plan.md, plans/changes/advance-verb/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_explorer_reviewer_agents.py`, `tests/test_frontmatter_current.py`, `tests/test_lanes.py`, `tests/test_leakcheck.py`, `tests/test_model_endpoints.py`, `tests/test_outcome_test.py`, `tests/test_stage2_fail_fast.py`, `tests/test_stage2_session.py`, `tests/test_stage2_swarm.py`, `tests/test_templates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L2-1: tests/test_lanes.py::test_clean_review_loop_exit_three: the setup phase of `tests/test_lanes.py::test_clean_review_loop_exit_three` ended failed; red first needs passing setup and teardown
+> - L2-6: tests/test_lanes.py::test_running_lane_job_prevents_duplicate: the setup phase of `tests/test_lanes.py::test_running_lane_job_prevents_duplicate` ended failed; red first needs passing setup and teardown
+> - L2-11: tests/test_lanes.py::test_launcher_missing_tmux_refuses_without_park: the setup phase of `tests/test_lanes.py::test_launcher_missing_tmux_refuses_without_park` ended failed; red first needs passing setup and teardown
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/advance-verb/attempt-1-20261204T002949539971Z-c5ab6653.md
+> ```
+
+Stage-2 call, 2026-12-04: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1412 files, 6566 commits, 12 rules.
+
+Runner restoration, 2026-12-04: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/advance-verb/design.md, plans/changes/advance-verb/plan.md, plans/changes/advance-verb/spec.md — unchanged

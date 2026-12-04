@@ -107,7 +107,13 @@ print(f"started {job_id}")
 
 
 def _git(*args: str, cwd: Path) -> None:
-    subprocess.run([GIT, *args], cwd=os.fspath(cwd), check=True, capture_output=True, env={**os.environ, **GIT_ENV})
+    subprocess.run(
+        [GIT, "-c", "commit.gpgsign=false", *args],
+        cwd=os.fspath(cwd),
+        check=True,
+        capture_output=True,
+        env={**os.environ, **GIT_ENV},
+    )
 
 
 def _foreign_checkout(root: Path, name: str) -> Path:
@@ -1079,3 +1085,39 @@ def test_step_uses_detached_job_and_record(monkeypatch: pytest.MonkeyPatch, tmp_
         "review",
         "alpha",
     ]
+
+
+def test_clean_review_loop_exit_three(machine: Machine) -> None:
+    worktree = machine.worktree("alpha")
+    machine.add_lane("alpha", worktree)
+    plant_instruction("alpha", worktree, "review-loop")
+    machine.plan({"alpha": [{"exit": 3}]})
+    assert lanes.main(["advance"]) == 0
+    assert machine.park_reason("alpha") is None
+    assert machine.log_changes() == ["alpha"]
+
+
+def test_running_lane_job_prevents_duplicate(machine: Machine, monkeypatch: pytest.MonkeyPatch) -> None:
+    worktree = machine.worktree("alpha")
+    machine.add_lane("alpha", worktree)
+    plant_instruction("alpha", worktree, "review")
+    record = lanes.jobs.new_record(
+        lanes.jobs.new_job_id(),
+        [sys.executable, os.fspath(worktree / "scripts/stage2.py"), "review", "alpha"],
+        os.fspath(worktree),
+        "test.log",
+    )
+    monkeypatch.setattr(lanes.jobs, "read_all", lambda: [(record["id"], record)])
+    assert lanes.main(["advance"]) == 0
+    assert machine.log_lines() == []
+    assert machine.park_reason("alpha") is None
+
+
+def test_launcher_missing_tmux_refuses_without_park(machine: Machine) -> None:
+    worktree = machine.worktree("alpha")
+    machine.add_lane("alpha", worktree)
+    plant_instruction("alpha", worktree, "review")
+    (worktree / "scripts/jobs.py").write_text('import sys\nprint("tmux missing", file=sys.stderr)\nsys.exit(2)\n')
+    assert lanes.main(["advance"]) == 1
+    assert machine.park_reason("alpha") is None
+    assert machine.log_lines() == []

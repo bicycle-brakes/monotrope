@@ -2,7 +2,7 @@
 title: "Design — advance-verb"
 category: design
 created: 2026-11-24
-updated: 2026-11-24
+updated: 2026-12-04
 status: draft
 implementation_status: none
 date: 2026-11-24
@@ -28,7 +28,7 @@ Chosen: the separate driver, as the maintainer decided in `decisions.md` Q-2; th
 
 ## Interfaces
 
-The operator invokes the local driver with an optional change. The driver reads local lane membership and the schema-validated instruction in `next.json` beside the runner record for each named worktree; it starts allowed steps as separate runner child processes in that worktree. The dependency `ladder-next-step` owns the JSON instruction contract and records a hand instruction for held rows. The runner retains its checks, locks, commits and pushes. Stops are reported on standard error; the future job launcher owns its own record.
+The operator invokes the local driver with an optional change. The driver reads local lane membership and the schema-validated instruction in `next.json` beside the runner record for each named worktree; it starts allowed steps through `python3 scripts/jobs.py start` in that worktree, waits for each job and uses its recorded exit status (decisions.md Q-27). The dependency `ladder-next-step` owns the JSON instruction contract and records a hand instruction for held rows. The runner retains its checks, locks, commits and pushes. Stops are reported on standard error; the job launcher owns its own record.
 
 ## Data model
 
@@ -53,7 +53,7 @@ At baseline `17d1e15f20c9`, the runner names a next step but does not start it; 
 
 ### Decision
 
-Propose the separate local driver. It may start only `repair`, `review`, `review-loop`, `release-loop`, `prepare-loop` and `implement` as separate runner processes from the recorded instruction. Adding another verb requires a further amendment. The runner's existing checks, locks and stops remain effective.
+Propose the separate local driver. It may start only `repair`, `review`, `review-loop`, `release-loop`, `prepare-loop` and `implement` through the detached job launcher from the recorded instruction (Q-27). Adding another verb requires a further amendment. The runner's existing checks, locks and stops remain effective.
 
 ### Consequences
 
@@ -61,14 +61,15 @@ The driver and machine-local lane state need maintenance; the runner remains the
 
 ### Validation
 
-The phase-6 review checks the amendment and retained stops; the driver tests check admission and child-process invocation.
+The phase-6 review checks the amendment and retained stops; the driver tests check admission and job-launcher invocation.
 
 ## Architecture delta
 
 ```mermaid
 flowchart LR
     operator["Person: operator"] --> driver["Component: local lane driver"]
-    driver --> runner["Component: stage-2 runner"]
+    driver --> launcher["Component: detached job launcher"]
+    launcher --> runner["Component: stage-2 runner"]
     runner --> record["Container: runner JSON next-step instruction"]
     record --> driver
 ```

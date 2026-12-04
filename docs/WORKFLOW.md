@@ -2542,6 +2542,8 @@ lies beside its record in the jobs state directory, and
 `scripts/run_report.py` shows the same records. The lane driver starts each
 watched lane's runner step through the same launcher in the lane's worktree, waits for the job to finish and uses its
 recorded exit status. The session never hand-starts a lane's runner step.
+Before starting a step, the driver checks the job records and skips a lane
+whose job is still starting or running, including after a driver interruption.
 Commands outside the runner keep the
 harness background mode.
 

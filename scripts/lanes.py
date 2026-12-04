@@ -12,9 +12,7 @@ mark; a runner refusal (exit 2) stops the lane for this call without a mark; a p
 or removed lane, a missing instruction and a used instruction are nothing to do. Exit 0 when every
 selected lane advanced or had nothing to do, 1 when any lane stopped, 2 when the call was refused.
 
-Named limit: what happens when the driver itself is terminated during a step is not settled (the
-plan's closing note) — phase 6 treats it as a limit of this change, not as a settled child-exit
-case.
+Before starting a step, the driver checks detached job records for an active job of the lane.
 
 The driver writes nothing but the lanes file, its locks and the detached jobs it starts: no
 document lifecycle field is its own write (Q-5). The subcommands `add`, `remove`, `clear` and
@@ -441,7 +439,7 @@ def start_step(worktree: Path, instruction: Instruction) -> int:
         )
         if launched.returncode != 0:
             print(f"job launch failed: {launched.stdout}{launched.stderr}", file=sys.stderr)
-            return 1
+            return 2 if launched.returncode == 2 else 1
         lines = launched.stdout.splitlines()
         ids = [line.removeprefix("started ") for line in lines if line.startswith("started ")]
         if len(ids) != 1 or not jobs.ID_RE.fullmatch(ids[0]):
@@ -505,6 +503,20 @@ def drive(change: str, worktree: Path, config: Config) -> str:
     """
     steps = 0
     counted = 0
+    for job_id, record in jobs.read_all():
+        if record is None:
+            print(f"lane {change}: job {job_id} is unreadable; stopped without starting a step.", file=sys.stderr)
+            return STOPPED
+        command = record["command"]
+        if (
+            jobs.effective_state(record) in ("starting", "running")
+            and Path(record["cwd"]).resolve() == worktree.resolve()
+            and len(command) >= 3
+            and Path(command[-3]).name == "stage2.py"
+            and command[-1] == change
+        ):
+            print(f"lane {change}: job {job_id} is already running - skipped.", file=sys.stderr)
+            return NOTHING_TO_DO
     instruction, problems = read_instruction(change, worktree)
     if problems:
         return park_and_stop(change, problems[0])
@@ -516,6 +528,8 @@ def drive(change: str, worktree: Path, config: Config) -> str:
         if refusal is not None:
             return park_and_stop(change, refusal)
         code = start_step(worktree, instruction)
+        if code == 3 and instruction.verb == "review-loop":
+            return ADVANCED
         if code == 2:
             print(
                 f"lane {change}: stopped - the runner refused {instruction.verb} {change} (exit 2);"
