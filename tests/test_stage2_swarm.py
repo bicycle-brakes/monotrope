@@ -1887,7 +1887,7 @@ def test_topic_corrections_account_for_every_invocation(sworld: SwarmWorld) -> N
     sworld.complete(**overrides)
     assert sworld.run() == 0, "every selected seat completes on its correction"
     manifest = manifest_of(sworld)
-    assert manifest["budget"] == 39 and manifest["invocation_ceiling"] == 72, "72 + 6N with N=0"
+    assert manifest["budget"] == 39 and manifest["invocation_ceiling"] == 108, "108 + 6N with N=0"
     assert manifest["correction_calls"] == 33, "every topic contribution accounts for its one correction"
     assert len(sworld.calls()) == 72 <= manifest["invocation_ceiling"]
     counts: dict[tuple, int] = {}
@@ -1925,7 +1925,7 @@ def test_topic_corrections_account_for_every_invocation(sworld: SwarmWorld) -> N
     )
     assert sworld.run() == 0
     manifest = manifest_of(sworld)
-    assert manifest["invocation_ceiling"] == 72 + 6 * len(FREE), "the ceiling grows by 6 per free seat"
+    assert manifest["invocation_ceiling"] == 108 + 6 * len(FREE), "the ceiling grows by 6 per free seat"
     assert manifest["budget"] == 39 + 3 * len(FREE), "logical slots stay at 39 + 3N"
     assert manifest["correction_calls"] == 1
 

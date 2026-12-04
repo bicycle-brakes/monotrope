@@ -730,6 +730,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/enqueue-pr-rulesets/plan.md`](changes/enqueue-pr-rulesets/plan.md) | draft | none | 2026-11-27 | coding-harness-3wtk |
 | [`changes/enqueue-pr-rulesets/research.md`](changes/enqueue-pr-rulesets/research.md) | draft | none | 2026-11-27 | coding-harness-3wtk |
 | [`changes/enqueue-pr-rulesets/spec.md`](changes/enqueue-pr-rulesets/spec.md) | draft | none | 2026-11-27 | coding-harness-3wtk |
+| [`changes/findings-no-abs-paths/decisions.md`](changes/findings-no-abs-paths/decisions.md) | draft | none | 2026-12-01 | coding-harness-vu2h |
+| [`changes/findings-no-abs-paths/findings.md`](changes/findings-no-abs-paths/findings.md) | draft | none | 2026-12-01 | coding-harness-vu2h |
+| [`changes/findings-no-abs-paths/plan.md`](changes/findings-no-abs-paths/plan.md) | draft | none | 2026-12-01 | coding-harness-vu2h |
+| [`changes/findings-no-abs-paths/research.md`](changes/findings-no-abs-paths/research.md) | draft | none | 2026-12-01 | coding-harness-vu2h |
+| [`changes/findings-no-abs-paths/spec.md`](changes/findings-no-abs-paths/spec.md) | draft | none | 2026-12-01 | coding-harness-vu2h |
 | [`changes/findings-per-model/decisions.md`](changes/findings-per-model/decisions.md) | draft | none | 2026-11-17 | coding-harness-qut1 |
 | [`changes/findings-per-model/findings.md`](changes/findings-per-model/findings.md) | draft | none | 2026-11-17 | coding-harness-qut1 |
 | [`changes/findings-per-model/plan.md`](changes/findings-per-model/plan.md) | draft | none | 2026-11-18 | coding-harness-qut1 |
@@ -791,6 +796,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/research-currency/plan.md`](changes/research-currency/plan.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
 | [`changes/research-currency/research.md`](changes/research-currency/research.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
 | [`changes/research-currency/spec.md`](changes/research-currency/spec.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
+| [`changes/research-seat-substitute/decisions.md`](changes/research-seat-substitute/decisions.md) | draft | none | 2026-12-01 | coding-harness-0ysc |
+| [`changes/research-seat-substitute/findings.md`](changes/research-seat-substitute/findings.md) | draft | none | 2026-11-28 | coding-harness-0ysc |
+| [`changes/research-seat-substitute/plan.md`](changes/research-seat-substitute/plan.md) | draft | none | 2026-12-02 | coding-harness-0ysc |
+| [`changes/research-seat-substitute/research.md`](changes/research-seat-substitute/research.md) | draft | none | 2026-11-27 | coding-harness-0ysc |
+| [`changes/research-seat-substitute/spec.md`](changes/research-seat-substitute/spec.md) | draft | none | 2026-12-02 | coding-harness-0ysc |
 | [`changes/research-swarm-resume/decisions.md`](changes/research-swarm-resume/decisions.md) | draft | none | 2026-11-26 | coding-harness-f6qj |
 | [`changes/research-swarm-resume/findings.md`](changes/research-swarm-resume/findings.md) | draft | none | 2026-11-26 | coding-harness-f6qj |
 | [`changes/research-swarm-resume/plan.md`](changes/research-swarm-resume/plan.md) | draft | none | 2026-11-26 | coding-harness-f6qj |
