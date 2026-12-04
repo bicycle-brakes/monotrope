@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-10
 created: 2026-11-10
 last_reviewed: 2026-11-10
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-3rtn
@@ -1500,3 +1500,222 @@ Stage-2 call, 2026-12-04: repair · attempt 3 · route stage-1 · endpoint claud
 > - L5-4: tests/test_stage2_review_lenses.py::test_focused_snapshot_uses_policy_seat_plan: the call of `tests/test_stage2_review_lenses.py::test_focused_snapshot_uses_policy_seat_plan` failed with Refused, which is neither Python's AssertionError nor pytest's own failed outcome (pytest.fail.Exception)
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-3-20261204T191507615946Z-28a186bc.md
 > ```
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model hy4-flash-free · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model hy3 · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model hy4-preview · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model kimi-k2.7-code · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model deepseek-v4-pro · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model glm-5.3 · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model grok-4.7 · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model qwen3.8-max · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: prepare-loop · endpoint opencode-go · model kimi-k3 · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1417 files, 6643 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1417 files, 6646 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1417 files, 6646 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1417 files, 6646 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1417 files, 6646 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1417 files, 6646 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1417 files, 6646 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1417 files, 6646 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1417 files, 6646 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1417 files, 6646 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1417 files, 6646 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-04
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L6-7 — `AGENTS.md` — runner-held path
+- L6-20 — `AGENTS.md` — runner-held path
+- L6-28 — `docs/adr/0027-focused-review-with-a-shadow-period.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L6-7, L6-20, L6-28 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/review-fewer-rounds@d35d7797/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 6648 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +11 -14
+> - `plans/changes/review-fewer-rounds/decisions.md` +4 -4
+> - `scripts/check_review_formalities.py` +9 -3
+> - `scripts/stage2_review_lenses.py` +9 -3
+> - `scripts/stage2_review_policy.py` +1 -1
+> - `tests/test_check_review_formalities.py` +17 -0
+> - `tests/test_stage2_review_lenses.py` +32 -4
+> - `tests/test_stage2_review_policy.py` +9 -2
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_check_review_formalities.py`, `tests/test_explorer_reviewer_agents.py`, `tests/test_frontmatter_current.py`, `tests/test_leakcheck.py`, `tests/test_model_endpoints.py`, `tests/test_outcome_test.py`, `tests/test_stage2_fail_fast.py`, `tests/test_stage2_review_lenses.py`, `tests/test_stage2_review_policy.py`, `tests/test_stage2_session.py`, `tests/test_stage2_swarm.py`, `tests/test_templates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ........................................................................ [  6%]
+> ........................................................................ [ 12%]
+> ........................................................................ [ 18%]
+> .................................................................F...... [ 24%]
+> ........................................................................ [ 30%]
+> ........................................................................ [ 36%]
+> ........................................................................ [ 42%]
+> ........................................................................ [ 48%]
+> ........................................................................ [ 54%]
+> ........................................................................ [ 60%]
+> ........................................................................ [ 66%]
+> ........................................................................ [ 72%]
+> ........................................................................ [ 78%]
+> ........................................................................ [ 84%]
+> ........................................................................ [ 90%]
+> ........................................................................ [ 96%]
+> .......................................                                  [100%]
+> =================================== FAILURES ===================================
+> ________________ test_every_model_in_the_routing_table_resolves ________________
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_every_model_in_the_routing_table_resolves() -> None:
+>         """The doctrine names models too, and they must resolve as well.
+>     
+>         Otherwise the rule holds for agent definitions and not for the table from
+>         which a person picks a model.
+>         """
+>         text = WORKFLOW.read_text(encoding="utf-8")
+>         tabelle = routing_models(text)
+>         assert tabelle, "no model found in the routing of docs/WORKFLOW.md (RB-G7)"
+>         # The table names display names ("Haiku 4.5"), the declaration ids.
+>         ids = zugelassene_modelle()
+>         for anzeige in tabelle:
+>             if anzeige in {"the ladder", "the swarms, then the ladder", "none (a local command)"}:
+>                 continue  # a local command has no model; ladder ids are checked in the endpoint declaration
+>             if anzeige == "the research swarm":
+>                 # No single model id: the swarm is a declared role roster. The row
+>                 # resolves only while the declaration itself is complete and every
+>                 # id it names sits on its declared endpoint.
+>                 assert swarm_block_problems(_erklaerung()) == [], (
+>                     "docs/WORKFLOW.md routes to 'the research swarm', but the declared swarm is incomplete"
+>                 )
+>                 continue
+> >           assert _loest_auf(anzeige, ids), (
+>                 f"docs/WORKFLOW.md routes to '{anzeige}', which no endpoint lists. "
+>                 f"Looked for: {' or '.join(sorted(_kandidaten(anzeige)))}"
+>             )
+> E           AssertionError: docs/WORKFLOW.md routes to 'focused lenses, then at most one free round', which no endpoint lists. Looked for: claude-focused-lenses,-then-at-most-one-free-round or focused-lenses,-then-at-most-one-free-round
+> E           assert False
+> E            +  where False = _loest_auf('focused lenses, then at most one free round', {'beam-free', 'claude-haiku-5-5', 'claude-opus-5', 'claude-opus-5-5', 'claude-sonnet-5', 'claude-sonnet-5-5', ...})
+>
+> tests/test_model_endpoints.py:300: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_model_endpoints.py::test_every_model_in_the_routing_table_resolves
+> 1 failed, 1190 passed in 510.00s (0:08:29)
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-1-20261204T215634888385Z-579b59c9.md
+> ```
+
+Stage-2 call, 2026-12-04: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1417 files, 6650 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/check_review_formalities.py` +3 -1
+> - `tests/test_check_review_formalities.py` +14 -2
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .....F........................................                           [100%]
+> =================================== FAILURES ===================================
+> ________________ test_every_model_in_the_routing_table_resolves ________________
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_every_model_in_the_routing_table_resolves() -> None:
+>         """The doctrine names models too, and they must resolve as well.
+>     
+>         Otherwise the rule holds for agent definitions and not for the table from
+>         which a person picks a model.
+>         """
+>         text = WORKFLOW.read_text(encoding="utf-8")
+>         tabelle = routing_models(text)
+>         assert tabelle, "no model found in the routing of docs/WORKFLOW.md (RB-G7)"
+>         # The table names display names ("Haiku 4.5"), the declaration ids.
+>         ids = zugelassene_modelle()
+>         for anzeige in tabelle:
+>             if anzeige in {"the ladder", "the swarms, then the ladder", "none (a local command)"}:
+>                 continue  # a local command has no model; ladder ids are checked in the endpoint declaration
+>             if anzeige == "the research swarm":
+>                 # No single model id: the swarm is a declared role roster. The row
+>                 # resolves only while the declaration itself is complete and every
+>                 # id it names sits on its declared endpoint.
+>                 assert swarm_block_problems(_erklaerung()) == [], (
+>                     "docs/WORKFLOW.md routes to 'the research swarm', but the declared swarm is incomplete"
+>                 )
+>                 continue
+> >           assert _loest_auf(anzeige, ids), (
+>                 f"docs/WORKFLOW.md routes to '{anzeige}', which no endpoint lists. "
+>                 f"Looked for: {' or '.join(sorted(_kandidaten(anzeige)))}"
+>             )
+> E           AssertionError: docs/WORKFLOW.md routes to 'focused lenses, then at most one free round', which no endpoint lists. Looked for: claude-focused-lenses,-then-at-most-one-free-round or focused-lenses,-then-at-most-one-free-round
+> E           assert False
+> E            +  where False = _loest_auf('focused lenses, then at most one free round', {'beam-free', 'claude-haiku-5-5', 'claude-opus-5', 'claude-opus-5-5', 'claude-sonnet-5', 'claude-sonnet-5-5', ...})
+>
+> tests/test_model_endpoints.py:300: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_model_endpoints.py::test_every_model_in_the_routing_table_resolves
+> 1 failed, 45 passed in 7.26s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-2-20261204T215634888385Z-579b59c9.md
+> ```
+
+Stage-2 call, 2026-12-04: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1417 files, 6650 commits, 12 rules.
+
+Runner restoration, 2026-12-04: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged

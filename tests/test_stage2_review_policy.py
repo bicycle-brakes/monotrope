@@ -98,7 +98,7 @@ def declaration() -> dict[str, Any]:
 @pytest.fixture
 def root(tmp_path: Path) -> Path:
     """A fixture repository whose central file carries a valid declaration."""
-    base = tmp_path
+    base = tmp_path / "repo"
     (base / "docs" / "research").mkdir(parents=True)
     (base / CITATION_SOURCE).write_text("# The 2026-11-08 aggregate measurement\n", encoding="utf-8")
     write_declaration(base, declaration())
@@ -392,13 +392,20 @@ def test_addition_source_and_frozen_runs(root: Path) -> None:
 def test_repository_references_cannot_escape(root: Path, tmp_path: Path) -> None:
     outside = tmp_path / "outside.md"
     outside.write_text("review_loop_approval:\n  trigger: singleton_share\n  comparison: gt\n  threshold: 0.5\n")
+    inside = root / "approval.md"
+    inside.write_text(outside.read_text())
+    # Both references name an existing file outside the repository, so a refusal is the escape rule,
+    # not a missing file (L6-2).
+    assert root.resolve() not in outside.resolve().parents
+    assert (root / "../outside.md").resolve() == outside.resolve()
+    assert outside.is_file()
     for key in ("live_decision", "calibration_report", "seat1_citation"):
         for ref in (str(outside), "../outside.md"):
             edited = declaration()
             if key == "seat1_citation":
                 edited[key] = {"source": ref, "date": "2026-11-08"}
             else:
-                edited.update(mode="live", live_decision=str(outside), calibration_report=str(outside))
+                edited.update(mode="live", live_decision="approval.md", calibration_report="approval.md")
                 edited[key] = ref
             write_declaration(root, edited)
             with pytest.raises(policy.PolicyRefused, match=key):
@@ -411,3 +418,8 @@ def test_the_shipped_review_loop_section_loads() -> None:
     shipped = policy.load_policy(root)
     assert shipped is not None, "model-endpoints.yaml carries no review_loop section"
     assert shipped["lenses"], "the shipped declaration schedules no lens"
+
+
+def test_policy_refusal_exit_code(root: Path) -> None:
+    (root / policy.ENDPOINTS_FILE).unlink()
+    assert policy.main(["--check", "--root", str(root)]) == 2

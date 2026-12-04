@@ -41,7 +41,7 @@ MIXED_DIFF = (
 
 LINT_OUTPUT = "\n".join(
     [
-        "docs/new.md:3:1 MD013 Line length [Expected: 80; Actual: 71]",
+        "docs/new.md:3:1 MD022 Headings should be surrounded by blank lines",
         "docs/old.md:10:1 MD012 Multiple consecutive blank lines [Expected: 1; Actual: 2]",
         "docs/untouched.md:2:1 MD022 Headings should be surrounded by blank lines",
     ]
@@ -85,7 +85,7 @@ def test_markdown_errors_only_on_written_lines_block() -> None:
     assert written["docs/new.md"] == {1, 2, 3}
     assert written["docs/old.md"] == {9}
     blocked = formalities.blocking_errors(LINT_OUTPUT, written)
-    assert blocked == ["docs/new.md:3:1 MD013 Line length [Expected: 80; Actual: 71]"]
+    assert blocked == ["docs/new.md:3:1 MD022 Headings should be surrounded by blank lines"]
     # deletions do not consume new-file numbering: both replacements sit on new lines 4 and 5
     assert formalities.written_lines(MIXED_DIFF)["docs/mix.md"] == {4, 5}
     # an untouched file's findings are all legacy, whatever the line
@@ -122,7 +122,7 @@ def test_run_blocks_on_written_lint_only(change_root: Path) -> None:
         "gate-fixture",
         None,
         diff_text=WRITTEN_DIFF,
-        lint_output=legacy_only + "\ndocs/new.md:3:1 MD013 Line length [Expected: 80; Actual: 71]",
+        lint_output=legacy_only + "\ndocs/new.md:3:1 MD001 Heading levels",
     )
     assert any("docs/new.md:3:1" in item for item in red)
     # a missing tool fails the gate instead of passing it
@@ -245,7 +245,7 @@ def test_quoted_and_spaced_paths_and_unknown_lint_output_block() -> None:
     diff = '+++ "b/docs/\\303\\244 file.md"\n@@ -0,0 +1 @@\n+text\n'
     written = formalities.written_lines(diff)
     assert written == {"docs/ä file.md": {1}}
-    finding = "docs/ä file.md:1:1 MD013 Line length"
+    finding = "docs/ä file.md:1:1 MD001 Heading levels"
     assert formalities.blocking_errors(finding, written) == [finding]
     assert formalities.blocking_errors("unrecognised diagnostic", written)
 
@@ -254,3 +254,32 @@ def test_card_appetite_uses_opening_card_and_shared_parser() -> None:
     plan = "# Plan\n\n```text\nFor you: x\nDone when: x\nAppetite: Two hours\nNot now: x\nPre-mortem: x\n```\n\n## Later\nAppetite: 99 hours\n"
     assert not formalities.card_appetite_problems(plan, "appetite: 2\n")
     assert not formalities.card_appetite_problems(plan.replace("Two hours", "3 hours 45 minutes"), "appetite: 3.75\n")
+
+
+def test_missing_named_artifact_is_reported(change_root: Path) -> None:
+    (change_root / "plans/changes/gate-fixture/spec.md").unlink()
+    try:
+        problems = formalities.run(change_root, "gate-fixture", None, diff_text="", lint_output="")
+    except FileNotFoundError:
+        pytest.fail("a missing spec must be reported, not raised")
+    assert any("spec.md" in problem for problem in problems)
+
+
+def test_lint_stderr_notices_do_not_block(change_root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    def fake_run(*args: object, **_kwargs: object) -> subprocess.CompletedProcess:
+        return subprocess.CompletedProcess(args, 0, stdout="", stderr="npm WARN install notice\n")
+
+    monkeypatch.setattr(formalities.subprocess, "run", fake_run)
+    assert formalities.run(change_root, None, None, diff_text=WRITTEN_DIFF) == []
+
+
+def test_markdown_excludes_change_plans_and_line_length() -> None:
+    output = "\n".join(
+        [
+            "plans/changes/example/plan.md:1 MD001 headings",
+            "docs/example.md:1 MD013 line length",
+            "docs/example.md:2 MD001 headings",
+        ]
+    )
+    written = {"plans/changes/example/plan.md": {1}, "docs/example.md": {1, 2}}
+    assert formalities.blocking_errors(output, written) == ["docs/example.md:2 MD001 headings"]

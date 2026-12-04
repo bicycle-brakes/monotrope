@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-09
 created: 2026-11-09
 last_reviewed: 2026-11-09
-updated: 2026-11-24
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-3rtn
@@ -758,6 +758,8 @@ Third and last spec review round (AGENTS.md phase 2a: the final draft after roun
 2026-11-10. Reason: the change central-config (bead coding-harness-twvx)
 drafted `docs/adr/0026-one-central-harness-configuration.md`, and this change
 waits for its skeleton (Q-4), so central-config merges first and keeps 0026.
+Correction, 2026-12-05: that draft never landed; 0026 is
+`docs/adr/0026-detached-job-launcher.md`, and this ADR keeps 0027.
 The maintainer was told at the central-config plan card. The runner's audit
 lines in `findings.md` keep the old file name as recorded.
 

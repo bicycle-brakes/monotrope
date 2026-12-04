@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-04
+updated: 2026-12-05
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -997,7 +997,9 @@ exact version `tools/pi/package.json` pins — calling OpenCode Go's
 chat-completions address, and which
 model answers a round follows the free swarm, the selected paid Flash swarm,
 then the `modelle` set ordered by `anfragen_5h` descending (ties by id;
-missing values last), the paid ladder. The maintainer put the ladder to the
+missing values last), the paid ladder — for a run started before the
+focused loop; a fresh run reviews focused lenses with two seats each, then at
+most one free round (ADR 0027, "The review loop (phase 4b)" below). The maintainer put the ladder to the
 loop alone on 2026-10-08 — after
 Codex's phase 6 found two real BLOCKERs in a change the loop had passed, as on
 every change of the night run — so GLM has left the reviewer roles.
@@ -1092,7 +1094,7 @@ admission and cost values live in `model-endpoints.yaml`.
 | 3 Plan | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 2b |
 | 2a Spec review | **Opus 5.5** | effort `xhigh`, through Claude Code and `spec-review`, read-only tools |
 | 4 Implement | **GLM 5.3 Flash** | a worker given a clear plan; through Claude Code against Z.ai and the runner, for every change |
-| 4b Review loop | **the swarms, then the ladder** | round 1: every model the `free_stage` rule selects from a forced live Pi catalog refresh of the `opencode-go` provider, in parallel, on the implementation diff alone with no tools; round 2: up to three cheapest reachable admitted paid members in parallel for availability-enabled runs (legacy declarations use `flash_swarm`); then one eligible `modelle` id per round by `anfragen_5h` descending (ties by id, missing values last) — through Pi, effort `max` (Pi clamps it to `high` for a rung that takes no `max`) |
+| 4b Review loop | **focused lenses, then at most one free round** | each reviewer call through Pi at effort `max`; fresh runs seat two independent reviewers per lens, then, when required, up to three distinct families review the whole diff; bounded changes skip the free round. Earlier snapshots retain their frozen stages and two-round cap. |
 | 4b Triage | none (a local command) | a local runner command for the orchestrator's already-made decision: it records one row's `Status` in this worktree's loop record and calls no model; a test-only `taken` is refused without `taken — not a test — <reason>`, and `Broke a test` stays the repair's proof mark |
 | Repair after 4b and 6 | **gpt-6.1-terra** | a Codex attempt in the configured `workspace-write` sandbox, effort [`CODEX_EFFORTS["repair"]`](../scripts/stage2.py); one fresh Codex attempt after a failed post-run check, and Sonnet 5.5 at effort `medium` after two failed ones; no GLM credential (`repair`, ADR 0017) |
 | 6 Review | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["review"]`](../scripts/stage2.py), through the Codex CLI and `review`, a fresh Codex session |
@@ -1351,14 +1353,11 @@ into a shell. Thirteen verbs exist:
   request, times out after 60 seconds and retries a timed-out probe once with
   a 180-second limit, preserving per-call leak/admission checks. A refusal
   gets no retry. No repository content is supplied and no review round is counted.
-- `review-loop` — one round of phase 4b, started through Pi; round 1 the
-  free swarm the `free_stage` rule selects live, round 2 the three cheapest
-  reachable admitted models for an availability-enabled run (a legacy
-  declaration uses `flash_swarm`), then one eligible ladder rung each, until a
-  round is clean or the ladder is consumed (ADR 0021). Exit 0 means a round
-  was written, or that a consumed ladder named its next step without writing
-  a round (see below); exit 2 a refusal and exit 3 a loop that finished with
-  a clean round (R-11 of the review-swarm review).
+- `review-loop` — one round of phase 4b through Pi. Fresh runs review each
+  focused lens with two independent seats, then run at most one free round
+  over the whole diff when the policy calls for it. Earlier snapshots retain
+  their frozen stages and two-round cap. Exit 0 means a round was written or
+  the next step was named; exit 2 means refusal and exit 3 a clean finish.
 - `release-loop` — the loop rows into `findings.md`, after the phase-6 verdict.
   With `--stage-failed <model> --reason <text>` it retires the stage that model
   belongs to instead: the stage is consumed, the reason and a `## Stage failed`
@@ -1367,8 +1366,9 @@ into a shell. Thirteen verbs exist:
   With `--restart --reason <text>`, and only on the maintainer's request, it
   restarts a completed loop (ADR 0021, restart amendment): one `Loop restarted:`
   line lands in `findings.md`, every earlier round stays, and the next
-  `review-loop` is a fresh run — availability preparation, free swarm, Flash
-  swarm, ladder — whose round numbers continue (bead coding-harness-0xjr).
+  `review-loop` is a fresh run — availability preparation, then the focused
+  lenses and at most one free round where the central `review_loop` section
+  stands, otherwise free swarm, Flash swarm, ladder — whose round numbers continue (bead coding-harness-0xjr).
   While another worktree of this repository holds an active record of the
   change, the plain restart refuses and names those keys: the maintainer
   supersedes them instead with `--restart --supersedes <key> --reason <text>`,
@@ -1789,10 +1789,10 @@ the report; the runner cannot inspect the conversation UI. The external
 receipt is bound to the worktree, configuration and diff and expires after
 900 seconds. Changed inputs or failed preparation invalidate it. Preparation
 adds one actual call per tested candidate and is no review-quality or billing
-measurement. Up to three cheapest reachable paid candidates dynamically fill
-the Flash swarm; the remaining reachable paid candidates form the ladder.
-Existing snapshots and legacy declarations without the rule retain the
-behavior below. A run with history cannot be reset by preparation.
+measurement. Fresh focused runs use reachable models for two seats per lens
+and, when required, a free second round over the whole diff. Earlier snapshots
+retain their frozen stages and two-round cap. A run with history cannot be
+reset by preparation.
 
 **Paid terms expire (ADR 0022, bead coding-harness-abra).** Every
 `modelle_terms` record of a paid model carries `valid_until`, a quoted ISO
@@ -1828,7 +1828,7 @@ challenger drawn per lens with a recorded seed from the reachable challenger
 pool; each lens's prompt carries only that lens's check questions and the
 evidence self-check, and every seat is a separate read-only call through the
 same admission, leak and credential boundaries as any paid member. A seat-1
-model admission no longer admits falls to the lens's first eligible
+model that admission no longer admits falls to the lens's first eligible
 substitute and is reported; a lens with no reachable candidate persists a
 waiting state, and every later call draws its missing seats (or a waiting
 free round's roster) again. A round that aborts after some seats answered
@@ -1838,8 +1838,9 @@ persisted; after that stop `python3 scripts/stage2.py prepare-loop <change>`,
 its report shown in the main conversation, and then `review-loop <change>
 --availability-reported <id>` prepare it anew. At most one reviewer of an
 implementer family sits on a lens, and a sole reviewer sits in none (the
-implementers are the models the plan's `## Time used` records name with verb
-`implement`; repair models add none). A `bounded` change and a text-only
+implementers are the models whose `implement` attempt in the plan's
+`## Time used` was accepted and so left edits in the reviewed diff; rejected
+attempts and repair models add none). A `bounded` change and a text-only
 change skip the free round entirely; a text-only change skips the loop and
 goes to phase 6. For a full change in shadow mode the runner schedules one
 free second round over the whole post-repair diff — up to three models of

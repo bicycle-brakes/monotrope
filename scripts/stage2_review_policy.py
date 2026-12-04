@@ -20,8 +20,8 @@ Usage:
 
 Exit:
     0 = the section is absent (legacy runs keep their route) or valid
-    1 = findings
-    2 = refused (unreadable file, no central endpoint file)
+    2 = refused (an invalid declaration naming its field, an unreadable or
+        missing central endpoint file) or nothing to do without --check
 """
 
 from __future__ import annotations
@@ -624,7 +624,7 @@ def main(argv: list[str] | None = None) -> int:
         policy = load_policy(args.root.resolve())
     except PolicyRefused as error:
         print(f"review-policy: refused before any call: {error}", file=sys.stderr)
-        return 1
+        return 2
     if policy is None:
         print(f"review-policy: {ENDPOINTS_FILE} declares no {SECTION} section; runs keep the legacy route.")
         return 0

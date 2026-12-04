@@ -24782,7 +24782,7 @@ STAGE2_ROUTING = {
     "2a Spec review": "Opus 5.5",
     "3 Plan": "gpt-6.1-terra",
     "4 Implement": "GLM 5.3 Flash",
-    "4b Review loop": "the swarms, then the ladder",
+    "4b Review loop": "focused lenses, then at most one free round",
     "4b Triage": "none (a local command)",
     "6 Review": "gpt-6.1-terra",
 }
@@ -25010,14 +25010,14 @@ def test_workflow_section_4_routes_the_three_reviews() -> None:
     assert routing_problems(text) == []
     assert class_table_problems(text) == []
     four = routing_rows(section(text, "## 4 · "))
-    for needle in ("free_stage", "flash_swarm", "`modelle`", "anfragen_5h", "descending"):
+    for needle in ("two independent reviewers per lens", "up to three distinct families", "bounded changes skip"):
         assert needle in four["4b Review loop"][1], needle
     assert four["2a Spec review"][0] == "Opus 5.5"
     for phase in ("2 Spec", "2b Design", "3 Plan", "6 Review"):
         assert four[phase][0] == "gpt-6.1-terra", phase
     for old, new in (
         ("| 2a Spec review | **Opus 5.5** |", "| 2a Spec review | **gpt-6.1-terra** |"),
-        ("| 4b Review loop | **the swarms, then the ladder** |", "| 4b Review loop | **GLM 5.3** |"),
+        ("| 4b Review loop | **focused lenses, then at most one free round** |", "| 4b Review loop | **GLM 5.3** |"),
         ("| 6 Review | **gpt-6.1-terra** |", "| 6 Review | **Opus 5.5** |"),
         ("| 4b Triage | none (a local command) |", "| 4b Triage | misspelled-model |"),
         (

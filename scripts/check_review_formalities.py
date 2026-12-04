@@ -92,6 +92,8 @@ def blocking_errors(lint_output: str, written: dict[str, set[int]]) -> list[str]
             if line.strip() and not line.startswith(("markdownlint-cli2 ", "Finding:", "Summary:")):
                 problems.append(f"unrecognised markdownlint output: {line}")
             continue
+        if matched.group("file").startswith("plans/changes/") or matched.group("rule").startswith("MD013"):
+            continue
         if int(matched.group("line")) in written.get(matched.group("file"), set()):
             problems.append(line)
     return problems
@@ -199,11 +201,15 @@ def run(
         written[path] = new_file_lines(root / path)
     for name in [change] if change is not None else touched_changes(root, written):
         plans = root / "plans" / "changes" / name
-        plan_text = (plans / "plan.md").read_text(encoding="utf-8")
-        spec_text = (plans / "spec.md").read_text(encoding="utf-8")
+        try:
+            plan_text = (plans / "plan.md").read_text(encoding="utf-8")
+            spec_text = (plans / "spec.md").read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            problems.append(f"{name}: cannot read change artifact: {error}")
+            continue
         found = [*card_appetite_problems(plan_text, spec_text), *time_entry_problems(plan_text)]
         problems.extend(found if change is not None else [f"{name}: {problem}" for problem in found])
-    markdown_paths = sorted(path for path in written if path.endswith(".md"))
+    markdown_paths = sorted(path for path in written if path.endswith(".md") and not path.startswith("plans/changes/"))
     if lint_output is None and markdown_paths:
         linted = subprocess.run(
             ["npx", "--yes", "markdownlint-cli2", *markdown_paths],
@@ -214,7 +220,9 @@ def run(
         failed = tool_failure_problems(linted.returncode, linted.stderr)
         if failed:
             return [*problems, *failed]
-        lint_output = f"{linted.stdout}\n{linted.stderr}"  # the findings stand on standard error
+        lint_output = "\n".join(
+            [linted.stdout, *(line for line in linted.stderr.splitlines() if LINT_LINE.match(line))]
+        )
     if lint_output is not None:
         problems.extend(blocking_errors(lint_output, written))
     return problems

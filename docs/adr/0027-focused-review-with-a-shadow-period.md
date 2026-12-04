@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-11-10
 last_reviewed: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: codex, version: "2026-11-10"}
@@ -108,7 +108,7 @@ the maintainer's answered experiment and avoids inventing its threshold.
    refused while the mode is shadow, because shadow collects the evidence of
    the second round.
 9. The maintainer approved the first scenario-question list unchanged on
-   2026-11-10 (Q-13). Only a phase-6 finding not covered by that list warrants an addition; it applies at once
+   2026-11-10 (Q-13). Only a phase-6 finding not covered by that list warrants an addition; it applies from the merge on
    and is shown with its evidence in the pull request.
 
 ## Consequences

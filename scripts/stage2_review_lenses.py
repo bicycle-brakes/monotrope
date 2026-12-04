@@ -128,6 +128,8 @@ def free_roster(policy: dict, reachable: set[str], seed: int, implementer_famili
         seen_families.add(family)
         if len(seats) == policy["free_seats"]:
             break
+    if len(seats) == 1 and stage2_review_policy.sole_seat_family_problem(policy, seats[0], implementer_families):
+        seats.clear()
     return {"seats": seats, "shortfall": max(0, policy["free_seats"] - len(seats)), "seed": seed, "pool": list(pool)}
 
 
@@ -619,7 +621,9 @@ def phase6_refusal(
         problem = night_evidence_problem(evidence)
         if problem:
             return problem
-        if revision is not None and evidence["repair_revision"] != revision:
+        if not revision:
+            return "the night exception requires the reviewed repair revision"
+        if evidence["repair_revision"] != revision:
             return (
                 f"the night evidence names repair revision {evidence['repair_revision']}, but this re-check "
                 f"would review {revision}"
@@ -631,7 +635,9 @@ def phase6_refusal(
             return f"authorization {authorization_id} is not recorded for this run"
         if record["used"]:
             return f"authorization {authorization_id} was already used; each choice is single-use"
-        if revision is not None and record["repair_revision"] != revision:
+        if not revision:
+            return "the authorization requires the reviewed repair revision"
+        if record["repair_revision"] != revision:
             return (
                 f"authorization {authorization_id} belongs to repair revision {record['repair_revision']}, "
                 f"but this re-check would review {revision}"
@@ -1054,7 +1060,7 @@ def calibration_record(record: dict) -> dict:
         panel = seat_panel([int(count) for count in counts or []], seats)
         panel["zero_findings"] = panel["S"] == 0
         # An undefined Chao value calls for re-review in that diagnostic comparison (Q-45).
-        panel["chao_calls_rereview"] = panel["chao"] is None or panel["chao"] > panel["S"]
+        panel["chao_calls_rereview"] = (panel["chao"] is None or panel["chao"] > panel["S"]) if seats == 3 else None
         lenses[lens_id] = panel
     round2_rows = []
     for row in record.get("round2") or []:

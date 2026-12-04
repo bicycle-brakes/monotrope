@@ -420,7 +420,7 @@ def test_review_budget_night_and_maintainer_authorization() -> None:
     with pytest.raises(ValueError, match="all unresolved rows"):
         lenses.record_night_evidence(state, "retry-mechanism", "abc123", ["P6-1"], ["P6-1", "P6-2"])
     lenses.record_night_evidence(state, "retry-mechanism", "abc123", ["P6-1", "P6-2"], ["P6-2", "P6-1"])
-    assert lenses.phase6_refusal(state, pol, night=True) is None
+    assert lenses.phase6_refusal(state, pol, night=True, revision="abc123") is None
     # the evidence belongs to its repair revision: another head is not that repair
     assert "repair revision" in lenses.phase6_refusal(state, pol, night=True, revision="def456")
     assert lenses.phase6_refusal(state, pol, night=True, revision="abc123") is None
@@ -428,13 +428,13 @@ def test_review_budget_night_and_maintainer_authorization() -> None:
     assert lenses.phase6_refusal(state, pol, night=True) and "once" in lenses.phase6_refusal(state, pol, night=True)
     # a maintainer authorization permits one re-check of its repair, later choices are not denied
     lenses.add_authorization(state, "m-1", "retry-mechanism", "abc123")
-    assert lenses.phase6_refusal(state, pol, authorization_id="m-1") is None
+    assert lenses.phase6_refusal(state, pol, authorization_id="m-1", revision="abc123") is None
     lenses.record_phase6_review(state, authorization_id="m-1")
     assert lenses.phase6_refusal(state, pol, authorization_id="m-1") and "single-use" in lenses.phase6_refusal(
         state, pol, authorization_id="m-1"
     )
     lenses.add_authorization(state, "m-2", "other-mechanism", "def456")
-    assert lenses.phase6_refusal(state, pol, authorization_id="m-2") is None
+    assert lenses.phase6_refusal(state, pol, authorization_id="m-2", revision="def456") is None
     # an authorization is valid for its own repair revision only, and its id is never recorded twice
     assert "repair revision" in lenses.phase6_refusal(state, pol, authorization_id="m-2", revision="abc123")
     assert lenses.phase6_refusal(state, pol, authorization_id="m-2", revision="def456") is None
@@ -578,7 +578,7 @@ def test_model_lens_shares_and_measurement_provenance() -> None:
     thin = [item for item in since_rows if item["model"] == CHALLENGER][:19]
     assert lenses.seat1_overtake(fixed_rows + thin, pol)["lenses"][LENS]["overtake"] is False
     # duplicates collapse; rows from before seat1_since do not count
-    duplicated = since_rows + [dict(since_rows[0])]
+    duplicated = since_rows + [dict(since_rows[0]) for _ in range(10)]
     assert lenses.seat1_overtake(duplicated, pol)["lenses"][LENS]["overtake"] is True
     predated = [dict(item, date="2026-11-01") for item in since_rows]
     assert lenses.seat1_overtake(predated, pol)["lenses"][LENS]["overtake"] is False
@@ -595,6 +595,11 @@ def test_free_round_initial_mixed_family_roster() -> None:
     implementers = {"glm"}
     roster = lenses.free_roster(pol, {CHALLENGER, OTHER, THIRD, KIMI}, seed=3, implementer_families=implementers)
     assert len(roster["seats"]) == 3 and roster["shortfall"] == 0
+    pol["free_pool"].append("glm-second")
+    pol["model_families"]["glm-second"] = "glm"
+    for seed in range(20):
+        drawn = lenses.free_roster(pol, set(pol["free_pool"]), seed, implementers)["seats"]
+        assert len({pol["model_families"][model] for model in drawn}) == len(drawn)
     families = [pol["model_families"][model] for model in roster["seats"]]
     assert len(families) == len(set(families)), "duplicate families are refused"
     assert "openai" not in families
@@ -1127,3 +1132,26 @@ def test_diff_consumers_decode_quoted_paths(monkeypatch, tmp_path):
 
 if __name__ == "__main__":
     sys.exit(pytest.main([__file__]))
+
+
+def test_exception_requires_reviewed_revision() -> None:
+    state = {"phase6": lenses.fresh_phase6()}
+    pol = mini_policy(phase6_rechecks=0)
+    lenses.record_night_evidence(state, "retry", "abc", ["P6-1"], ["P6-1"])
+    lenses.add_authorization(state, "a", "retry", "abc")
+    assert lenses.phase6_refusal(state, pol, night=True)
+    assert lenses.phase6_refusal(state, pol, authorization_id="a")
+    assert lenses.phase6_refusal(state, pol, night=True, revision="abc") is None
+    assert lenses.phase6_refusal(state, pol, authorization_id="a", revision="abc") is None
+
+
+def test_free_roster_shortfall_excludes_sole_implementer() -> None:
+    pol = mini_policy()
+    result = lenses.free_roster(pol, {CHALLENGER}, 3, {"glm"})
+    assert result["seats"] == []
+    assert result["shortfall"] == 3
+
+
+def test_two_seat_calibration_has_no_chao_verdict() -> None:
+    result = lenses.calibration_record({"lenses": {"x": {"seats": 2, "defect_seat_counts": []}}})
+    assert result["lenses"]["x"]["chao_calls_rereview"] is None
