@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-04
 created: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-364q
@@ -115,3 +115,9 @@ In the context of a failed model call, facing a choice between advice every time
 - **[DETAIL] S-17:** the Non-goals and the pull request name all four departures.
 - **[DETAIL] S-18:** criterion 13 covers the failed Codex call as well.
 - **[DETAIL] S-19:** criterion 1 of the living spec moves with the code too.
+
+## Correction of a detail (2026-12-05)
+
+- **[DETAIL] S-4, replaces the round-1 answer:** reading B. A stored Z.ai key is still read, only to keep
+  it out of files, records and prompts; its absence blocks nothing. The scan protects a credential that
+  stays on the machine as long as the draft fallback uses Z.ai.

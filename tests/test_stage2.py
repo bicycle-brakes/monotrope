@@ -2378,8 +2378,8 @@ def test_a_leak_before_the_first_work_call_starts_no_model(world: World, verb: s
 def test_a_missing_glm_key_does_not_refuse_the_haiku_and_sonnet_routes(
     world: World, monkeypatch: pytest.MonkeyPatch, verb: str
 ) -> None:
-    """Bead coding-harness-364q: no route of explore or implement reads the Z.ai credential."""
-    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on this route: {name}"))
+    """Bead coding-harness-364q: an absent Z.ai credential blocks neither explore nor implement."""
+    monkeypatch.setattr(stage2, "read_secret", lambda _name: None)
     Path(os.environ["CC_SECRETS"]).write_text("OTHER=1\n", encoding="utf-8")
     if verb == "implement":
         successful_implementation(world)
@@ -4037,7 +4037,7 @@ def _red_run(world: World, output: str) -> str:
         make=[{"stdout": output, "exit": 1}, {"stdout": "green\n"}],
     )
     assert world.run("implement") == 0
-    return world.calls("codex")[0]["prompt_file"]
+    return prompt_of(world.calls("codex")[0])
 
 
 def test_the_repair_prompt_names_the_gate_that_blocked_not_the_report_tail(world: World) -> None:
@@ -4342,7 +4342,7 @@ def test_a_changed_file_with_the_glm_key_is_cleaned_and_refused(world: World) ->
         claude=[
             {
                 "stdout": "implemented",
-                "plant": {"src/app.py": "credential = '@KEY@'\n"},
+                "plant": {"src/app.py": f"credential = '{KEY}'\n"},
                 "append": {"plans/changes/demo/plan.md": "2026-10-07 10:00–10:05, 5 min\n"},
             },
             {"stdout": "must not run"},
@@ -4486,7 +4486,7 @@ def failing_run(world: World, verb: str, monkeypatch: pytest.MonkeyPatch) -> tup
             code = world.run("implement", "demo", "--stage2-off", "GLM unavailable")
         name = "codex" if verb == "implement" else "claude"
     calls = world.calls(name)
-    return code, (prompt_of(calls[1]) if len(calls) > 1 else None)
+    return code, (prompt_of(calls[1]) if len(calls) > 1 else prompt_of(calls[0]) if verb == "implement" else None)
 
 
 @pytest.mark.parametrize("verb", ["draft", "implement", "implement-off", "repair"])
@@ -24951,10 +24951,10 @@ def model_line(prompt: str) -> str:
 
 
 def implement_line_problems(line: str) -> list[str]:
-    """The live Flash command, its explicit Sonnet fallback and leak stop."""
+    """The live Sonnet command, its explicit override and leak stop."""
     found = []
-    if not line.startswith("GLM 5.3 Flash —"):
-        found.append("the implement prompt does not lead with GLM 5.3 Flash")
+    if not line.startswith("Sonnet 5.5 —"):
+        found.append("the implement prompt does not lead with Sonnet 5.5")
     if "stage2.py implement <change>" not in line:
         found.append("the implement prompt does not name the live runner verb")
     if "Sonnet 5.5 at effort `medium`" not in line or "claude-sonnet-5-5" not in line:
@@ -24970,16 +24970,16 @@ def test_the_implement_prompt_names_flash_and_keeps_sonnet_5_5_at_medium() -> No
     line = model_line((PROMPTS / "04-implement.md").read_text(encoding="utf-8"))
     assert implement_line_problems(line) == []
     for planted in (
-        "GLM 5.3 Flash — Sonnet 5.5 at effort `medium` (`claude-sonnet-5-5`)",
-        "GLM 5.3 Flash — stage2.py implement <change>; Sonnet 5 at effort `medium` (`claude-sonnet-5`)",
-        "GLM 5.3 Flash — stage2.py implement <change>; Sonnet 5.5 at effort `high` (`claude-sonnet-5-5`)",
+        "Sonnet 5.5 — Sonnet 5.5 at effort `medium` (`claude-sonnet-5-5`)",
+        "Sonnet 5.5 — stage2.py implement <change>; Sonnet 5 at effort `medium` (`claude-sonnet-5`)",
+        "Sonnet 5.5 — stage2.py implement <change>; Sonnet 5.5 at effort `high` (`claude-sonnet-5-5`)",
     ):
         assert implement_line_problems(model_line(f"**Model:** {planted}\n**Input:** x\n")), planted
 
 
 def test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback() -> None:
     line = model_line((PROMPTS / "01-explore.md").read_text(encoding="utf-8").replace("**Result:**", "**Input:**", 1))
-    assert line.startswith("GLM 5.3 Flash —")
+    assert line.startswith("Haiku 5.5 —")
     for required in (
         "stage2.py explore <change>",
         "--stage2-off <REASON>",
@@ -24988,7 +24988,7 @@ def test_the_explore_prompt_names_the_live_flash_command_and_haiku_fallback() ->
         "never falls back",
     ):
         assert required in line
-    for planted in ("Haiku 5.5 — much input", "GLM 5.3 Flash — much input; Haiku 5.5 explores"):
+    for planted in ("Haiku 5.5 — much input", "Haiku 5.5 — much input; Haiku 5.5 explores"):
         bad = model_line(f"**Model:** {planted}\n**Input:** x\n")
         assert not all(
             phrase in bad for phrase in ("stage2.py explore <change>", "--stage2-off <REASON>", "Haiku 5.5 explores")
@@ -25243,8 +25243,8 @@ def test_the_prompts_name_the_ladder_and_the_limit() -> None:
     agents = flat(texts["agents"])
     for needle in ("ladder", "opencode-go", "until a clean round", "free swarm", "Flash swarm"):
         assert needle in agents, ("agents", needle)
-    for name in ("01-explore.md", "04-implement.md"):
-        assert "GLM 5.3 Flash" in (PROMPTS / name).read_text(encoding="utf-8"), name
+    for name, model in (("01-explore.md", "Haiku 5.5"), ("04-implement.md", "Sonnet 5.5")):
+        assert model in (PROMPTS / name).read_text(encoding="utf-8"), name
 
 
 def reads_problems(text: str, where: str) -> list[str]:
@@ -27181,9 +27181,7 @@ def test_work_verbs_skip_escaped_scan_parent(
         assert world.run(verb) == 0, capsys.readouterr().err + world.text()
         assert len(world.calls("claude" if verb in {"draft", "implement"} else "codex")) == 1
     diagnostic = capsys.readouterr().err
-    # The implement route reads no credential, so it runs no scan at all and prints no notice;
-    # draft and checkpoint keep theirs, and repair reports its scan outside standard error.
-    if escaped and verb not in {"repair", "implement"}:
+    if escaped and verb != "repair":
         assert "credential scan skipped src/deep/keep.txt" in diagnostic
         assert "escapes the worktree" in diagnostic
         assert "credential scan skipped src/deep/keep.txt" in world.text()
@@ -37385,7 +37383,7 @@ def test_restore_baseline_advice_matches_verb(monkeypatch: pytest.MonkeyPatch, t
     except TypeError as error:
         pytest.fail(f"restoration must select advice for {verb}: {error}")
     assert "rerun the verb" in message
-    assert ("--stage2-off <REASON>" in message) == (verb in {"explore", "implement", "repair"})
+    assert ("--stage2-off <REASON>" in message) == (verb in {"explore", "repair"})
 
 
 def test_flash_doctrine_duplicate_guard_is_absent() -> None:
@@ -37447,3 +37445,307 @@ def test_relative_state_root_does_not_replace_prose(world: World, monkeypatch: p
         stage2.neutralize_findings_paths(str(Path("state").resolve()) + "/record", world.root, roots)
         == stage2.FINDINGS_STATE_FORM + "/record"
     )
+
+
+def test_a_block_holds_no_fragment_of_the_key(world: World) -> None:
+    # Criterion 8. Planted fault: the file list or the diagnostics written unscrubbed.
+    red = "\n".join(_gate("pytest", [f"E   AssertionError: token {KEY}"], "red"))
+    world.script(
+        claude=[
+            {
+                "append": {"src/scenario-work.txt": "declared attempt work\n"},
+                "stdout": "first",
+                "plant": {f"src/k{KEY[3:15]}.txt": "named after the credential\n"},
+            },
+        ],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "fixed",
+                    "append": {
+                        "src/scenario-work.txt": "declared attempt work\n",
+                        "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+                    },
+                },
+                2,
+            ),
+        ],
+        make=[{"stdout": red, "exit": 1}, {"stdout": "green"}],
+    )
+    assert world.run("implement") == 0
+    text = world.text()
+    assert "[credential]" in text
+    assert f"src/k{KEY[3:15]}" not in text and "src/k[credential].txt" in text
+    assert not any(KEY[i : i + 8] in text for i in range(len(KEY) - 7))
+
+
+def test_a_commit_message_holds_no_fragment_of_the_key(world: World) -> None:
+    # Criterion 12. Planted fault: the format line built without `scrub`. The fragment-named file
+    # is tracked before the run: a link test for it could not carry the name's fragment in its
+    # content, and the modified tracked code keeps the admitted full fallback.
+    venv_ruff(world)
+    name = f"scripts/k{KEY[3:15]}.py"
+    (world.root / name).write_text("a=1\n", encoding="utf-8")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "a tracked target whose name holds a key fragment")
+    world.script(
+        claude=[formatted_attempt(plant={name: "a=2\n"})],
+        ruff=[{}, {"plant": {name: "a = 1\n"}}],
+        make=[{"stdout": "green\n"}],
+    )
+    assert world.run("implement") == 0
+    message = git(world.root, "log", "-1", "--format=%B")
+    assert "[credential]" in message
+    assert not any(KEY[i : i + 8] in message for i in range(len(KEY) - 7))
+
+
+def test_a_failed_call_that_wrote_the_key_saves_no_key_and_says_so(
+    world: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Bead coding-harness-znc, phase-6 F-1 and F-2. Planted faults: the scrub before the snapshot
+    # left out, so the ref holds the key; or the scrub's finding dropped, so nobody hears of the leak.
+    world.script(claude=[{"stderr": "boom", "exit": 1, "plant": {"src/half.py": f"k = '{KEY}'\n"}}])
+    assert world.run("implement") == 1
+    err = capsys.readouterr().err
+    ref = git(world.root, "for-each-ref", "--format=%(refname)", "refs/stage2/attempts/demo/")
+    saved = git(world.root, "show", f"{ref}:src/half.py")
+    assert KEY not in saved and "[credential]" in saved
+    assert "the GLM credential occurred in changed files" in err and "src/half.py" in err
+
+
+def test_a_fallback_attempt_that_writes_the_key_leaves_no_blob_with_it(world: World) -> None:
+    # Criterion 9. Planted fault: the credential scan before the second snapshot skipped on the Codex route.
+    # The first attempt writes nothing, so the no-work rule rejects it; the second attempt's
+    # key write the credential scan refuses before its checks.
+    world.script(
+        claude=[{"stdout": "one"}],
+        codex=[codex_ok("T1", "fallback", plant={"src/app.py": f"credential = '{KEY}'\n"})],
+    )
+    assert world.run("implement") == 2
+    assert KEY not in (world.root / "src/app.py").read_text(encoding="utf-8")
+    done = subprocess.run(
+        [GIT, "-C", str(world.root), "cat-file", "--batch-all-objects", "--batch"], capture_output=True
+    )
+    held = done.stdout.decode("utf-8", "replace")
+    assert not any(KEY[i : i + 8] in held for i in range(len(KEY) - 7))
+
+
+def test_a_key_fragment_in_a_changed_file_is_removed_and_refused(world: World) -> None:
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {
+                    "src/app.py": f"credential = '{KEY[4:16]}'\n",
+                    "tests/test_fix.py": FIX_TEST,
+                },
+                "append": {"plans/changes/demo/plan.md": "2026-10-07 10:00–10:05, 5 min\n"},
+            },
+            {"stdout": "must not run"},
+        ],
+        make=[{"stdout": "green\n"}],
+    )
+    before = git(world.root, "rev-parse", "HEAD")
+    assert world.run("implement") == 2
+    assert len(world.calls("claude")) == 1
+    assert git(world.root, "rev-parse", "HEAD") == before
+    source = (world.root / "src/app.py").read_text(encoding="utf-8")
+    assert source == "credential = '[credential]'\n"
+
+
+def test_a_key_in_the_gate_output_never_reaches_the_next_attempt(world: World) -> None:
+    world.script(
+        claude=[
+            {"stdout": "first", "plant": {"src/app.py": "value = 2\n", "tests/test_fix.py": FIX_TEST}},
+        ],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "repaired",
+                    "append": {
+                        "src/scenario-work.txt": "declared attempt work\n",
+                        "plans/changes/demo/plan.md": "2026-10-07 10:00–10:06, 6 min\n",
+                    },
+                },
+                2,
+            ),
+        ],
+        sh=[{"stdout": f"token {KEY} leaked\n", "exit": 1}, {"stdout": "green\n"}],
+    )
+    assert world.run("implement") == 0
+    prompt = prompt_of(world.calls("codex")[0])
+    assert KEY not in prompt and "token [credential] leaked" in prompt
+
+
+def test_a_key_the_gate_writes_under_venv_is_removed_and_refused(world: World) -> None:
+    (world.root / ".gitignore").write_text(".venv/\n", encoding="utf-8")
+    (world.root / ".venv").mkdir(exist_ok=True)
+    old = world.root / ".venv" / "old.txt"
+    old.write_text(f"mine = {KEY}\n", encoding="utf-8")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "ignore .venv")
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 2\n", "tests/test_fix.py": FIX_TEST},
+                "append": {"plans/changes/demo/plan.md": "2026-10-07 10:00–10:05, 5 min\n"},
+            },
+            {"stdout": "must not run"},
+        ],
+        sh=[{"stdout": "green\n", "plant": {".venv/gate.txt": f"token = {KEY}\n"}}, {"stdout": "green\n"}],
+    )
+    before = git(world.root, "rev-parse", "HEAD")
+    assert world.run("implement") == 2
+    assert len(world.calls("claude")) == 1
+    assert git(world.root, "rev-parse", "HEAD") == before
+    written = (world.root / ".venv" / "gate.txt").read_text(encoding="utf-8")
+    assert "[credential]" in written and KEY not in written
+    assert KEY in old.read_text(encoding="utf-8")
+
+
+def test_measuring_files_stores_no_key_the_model_wrote(world: World) -> None:
+    # Criterion 9. Planted fault: the second snapshot taken before the credential scan.
+    world.script(
+        claude=[
+            {"stdout": "implemented", "plant": {"src/app.py": f"credential = '{KEY}'\n"}},
+            {"stdout": "must not run"},
+        ],
+        make=[{"stdout": "must not run"}],
+    )
+    assert world.run("implement") == 2
+    assert world.calls("make") == []
+    done = subprocess.run(
+        [GIT, "-C", str(world.root), "cat-file", "--batch-all-objects", "--batch"], capture_output=True
+    )
+    held = done.stdout.decode("utf-8", "replace")
+    assert not any(KEY[i : i + 8] in held for i in range(len(KEY) - 7))
+
+
+def test_postverify_credential_refusal_has_no_no_work_diagnostic(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """L2-1: a credential found after verification must not masquerade as unmeasured work."""
+    real_verify = stage2.verify_attempt
+    gate_finished = False
+    real_tree = stage2.worktree_tree
+
+    def verify(*args, **kwargs):
+        nonlocal gate_finished
+        problems = real_verify(*args, **kwargs)
+        (world.root / "src/app.py").write_text(f'value = "{KEY}"\n')
+        gate_finished = True
+        return problems
+
+    def tree(*args, **kwargs):
+        assert not gate_finished, "a credential refusal must skip the final tree snapshot"
+        return real_tree(*args, **kwargs)
+
+    monkeypatch.setattr(stage2, "verify_attempt", verify)
+    monkeypatch.setattr(stage2, "worktree_tree", tree)
+    monkeypatch.setattr(stage2, "attempt_has_work", lambda *_a, **_kw: pytest.fail("unsafe work measurement"))
+    monkeypatch.setattr(stage2, "checkpoint", lambda *_a, **_kw: pytest.fail("credential rejection checkpointed"))
+    baseline = script_work(world, "implement", [work_step("implement")], [GREEN])
+    assert world.run("implement") == 2
+    error = capsys.readouterr().err
+    audit = world.text()
+    assert "credential occurred" in error
+    assert "credential occurred" in audit, "the audit must retain the credential diagnostic"
+    assert stage2.NO_WORK not in audit + error, "a credential refusal is not a no-work verdict"
+    assert KEY not in audit + error + (world.root / "src/app.py").read_text()
+    assert git(world.root, "rev-parse", "HEAD") == baseline
+    (entry,) = runner_entries(world.plan)
+    assert "rejected" in entry
+
+
+def test_runner_early_rejection_span_reaches_refusing_check(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 3. Planted fault: the span ends before the refusing scan, or the entry mislabels it."""
+    clock = FakeClock(monkeypatch, UTC_START)
+    real_scan = stage2.remove_changed_credential
+
+    def scan(*args, **kwargs):
+        clock.now += 9
+        return real_scan(*args, **kwargs)
+
+    monkeypatch.setattr(stage2, "run_work_model", clock.after(30, stage2.run_work_model))
+    monkeypatch.setattr(stage2, "remove_changed_credential", scan)
+    _script_credential_plant(world)
+    _no_checkpoint(monkeypatch)
+    assert world.run("implement") == 2
+    (entry,) = runner_entries(world.plan)
+    assert entry == (
+        f"2026-10-20 10:00:00–10:00:39 UTC, 39 s — implement · attempt 1 · route sonnet · "
+        f"model {stage2.SONNET[1]} · rejected · measured by the runner"
+    )
+
+
+def test_runner_logging_preserves_terminal_refusals(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 2. Planted fault: logging masks the refusal, starts a fallback or leaves the key behind."""
+    FakeClock(monkeypatch, UTC_START)
+    baseline = git(world.root, "rev-parse", "HEAD")
+    _script_credential_plant(world)
+    _no_checkpoint(monkeypatch)
+    assert world.run("implement") == 2
+    err = capsys.readouterr().err
+    # The refusal stands as it was, named where the caller reads it, with no fallback route after it.
+    assert "refused:" in err and "credential occurred" in err
+    assert len(world.calls("claude")) == 1
+    (entry,) = runner_entries(world.plan)
+    assert "rejected" in entry
+    assert KEY not in (world.root / "src" / "app.py").read_text(encoding="utf-8")
+    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
+
+
+def _script_credential_plant(world: World) -> None:
+    """One model step whose only fault is the runner's key, planted into a changed tracked file."""
+    world.script(
+        claude=[{"stdout": "done", "plant": {"src/app.py": f'value = "{KEY}"\n'}}],
+        make=[{"stdout": "green\n"}],
+    )
+
+
+def test_runner_logs_first_postcall_credential_refusal(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 1. Planted fault: the first scan refuses before the verdict, and the entry is lost."""
+    FakeClock(monkeypatch, UTC_START)
+    baseline = git(world.root, "rev-parse", "HEAD")
+    _script_credential_plant(world)
+    _no_checkpoint(monkeypatch)
+    assert world.run("implement") == 2
+    (entry,) = runner_entries(world.plan)
+    assert "rejected" in entry and "attempt 1 · route sonnet" in entry
+    assert len(world.calls("claude")) == 1
+    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
+    assert KEY not in (world.root / "src" / "app.py").read_text(encoding="utf-8")
+
+
+def test_runner_time_includes_postgate_credential_rejection(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """F-3: ending before the final scan mislabels a rejected attempt and loses scan time."""
+    clock = FakeClock(monkeypatch, UTC_START)
+    real_verify, real_scan = stage2.verify_attempt, stage2.remove_changed_credential
+    gate_finished = False
+
+    def verify(*args, **kwargs):
+        nonlocal gate_finished
+        problems = real_verify(*args, **kwargs)
+        clock.now += 5
+        (world.root / "src/app.py").write_text(f'value = "{KEY}"\n')
+        gate_finished = True
+        return problems
+
+    def scan(*args, **kwargs):
+        if gate_finished:
+            clock.now += 9
+        return real_scan(*args, **kwargs)
+
+    monkeypatch.setattr(stage2, "verify_attempt", verify)
+    monkeypatch.setattr(stage2, "remove_changed_credential", scan)
+    monkeypatch.setattr(stage2, "checkpoint", lambda *_a, **_kw: pytest.fail("credential rejection checkpointed"))
+    world.script(claude=[{"stdout": "done", "plant": {"src/app.py": "value = 2\n"}}], make=[{"stdout": "green\n"}])
+    assert world.run("implement") != 0
+    (entry,) = runner_entries(world.plan)
+    assert "10:00:00–10:00:14 UTC, 14 s" in entry
+    assert "rejected · measured by the runner" in entry
+    assert len(world.calls("claude")) == 1
+    assert KEY not in (world.root / "src/app.py").read_text()

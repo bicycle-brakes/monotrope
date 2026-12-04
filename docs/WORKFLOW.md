@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-04
+updated: 2026-12-05
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1092,7 +1092,7 @@ admission and cost values live in `model-endpoints.yaml`.
 | 2b Design | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 3 |
 | 3 Plan | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 2b |
 | 2a Spec review | **Opus 5.5** | effort `xhigh`, through Claude Code and `spec-review`, read-only tools |
-| 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through Claude Code and the runner, for every change, with one fresh writable Codex session at effort `medium` after a failed post-run check |
+| 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through Claude Code and the runner, for every change, with one fresh writable Codex session after a failed post-run check |
 | 4b Review loop | **the swarms, then the ladder** | round 1: every model the `free_stage` rule selects from a forced live Pi catalog refresh of the `opencode-go` provider, in parallel, on the implementation diff alone with no tools; round 2: up to three cheapest reachable admitted paid members in parallel for availability-enabled runs (legacy declarations use `flash_swarm`); then one eligible `modelle` id per round by `anfragen_5h` descending (ties by id, missing values last) — through Pi, effort `max` (Pi clamps it to `high` for a rung that takes no `max`) |
 | 4b Triage | none (a local command) | a local runner command for the orchestrator's already-made decision: it records one row's `Status` in this worktree's loop record and calls no model; a test-only `taken` is refused without `taken — not a test — <reason>`, and `Broke a test` stays the repair's proof mark |
 | Repair after 4b and 6 | **gpt-6.1-terra** | a Codex attempt in the configured `workspace-write` sandbox, effort [`CODEX_EFFORTS["repair"]`](../scripts/stage2.py); one fresh Codex attempt after a failed post-run check, and Sonnet 5.5 at effort `medium` after two failed ones; no GLM credential (`repair`, ADR 0017) |
@@ -1340,8 +1340,8 @@ into a shell. Thirteen verbs exist:
   no session kept; one retry after the configured pause, then the declared
   fallback through Pi; at most three rounds ("The spec review before the plan
   card").
-- `implement` — Sonnet 5.5, phase 4, with one fresh writable Codex session at
-  effort `medium` after a failed post-run check; `--stage2-off <REASON>` uses
+- `implement` — Sonnet 5.5, phase 4, with one fresh writable Codex session
+  after a failed post-run check; `--stage2-off <REASON>` uses
   Sonnet 5.5 at effort `medium`. On every route it first refuses, before any model
   starts, a refused class or a `bounded`, `feature` or `architectural` change
   without a current spec review free of open `[AMBIGUITY]` rows.

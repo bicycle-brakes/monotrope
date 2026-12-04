@@ -4,7 +4,7 @@ status: accepted
 implementation_status: done
 date: 2026-10-11
 last_reviewed: 2026-11-06
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-cit
@@ -165,9 +165,9 @@ make verify
 - 6: tests/test_stage2.py::test_when_every_attempt_fails_each_keeps_its_block_and_the_exit_names_findings — planted fault: the loop raises before the last block
 - 6: tests/test_stage2.py::test_a_verify_that_cannot_start_still_leaves_the_block_and_the_findings_exit_line — planted fault: a CallFailed from the verify launch escapes `implement` untouched, or becomes retry diagnostics so that further model attempts start
 - 7: tests/test_stage2.py::test_a_restore_after_a_dead_model_keeps_the_earlier_blocks — planted fault: the blocks kept where the restore reaches
-- 8: not a test — `test_a_block_holds_no_fragment_of_the_key` ended with coding-harness-364q: implement reads no Z.ai key, so there is nothing to scan for
-- 9: not a test — `test_measuring_files_stores_no_key_the_model_wrote` ended with coding-harness-364q: implement reads no Z.ai key, so there is nothing to scan for
-- 9: not a test — `test_a_fallback_attempt_that_writes_the_key_leaves_no_blob_with_it` ended with coding-harness-364q: implement reads no Z.ai key, so there is nothing to scan for
+- 8: tests/test_stage2.py::test_a_block_holds_no_fragment_of_the_key — planted fault: the file list or the diagnostics written unscrubbed
+- 9: tests/test_stage2.py::test_measuring_files_stores_no_key_the_model_wrote — planted fault: the second snapshot taken before the credential scan
+- 9: tests/test_stage2.py::test_a_fallback_attempt_that_writes_the_key_leaves_no_blob_with_it — planted fault: the credential scan before the second snapshot skipped on the Sonnet route
 - 10: tests/test_stage2.py::test_measuring_files_leaves_index_stash_and_refs_alone — planted fault: the snapshot written through the real index
 - 11: tests/test_stage2.py::test_quoted_reader_lines_count_for_no_reader — planted fault: lines prefixed after a split at `\n` only
 - 12: tests/test_stage2.py::test_a_quoted_release_heading_or_no_loop_line_moves_no_release — planted fault: today's substring checks
@@ -178,7 +178,7 @@ make verify
 - 16: tests/test_stage2.py::test_the_codex_retry_starts_with_the_failed_sonnet_attempts_diagnostics
 - 16: tests/test_stage2.py::test_stage2_off_implements_with_one_sonnet_attempt_and_records_reason
 - 16: tests/test_stage2.py::test_a_leak_between_work_attempts_stops_before_fallback
-- 16: not a test — `test_a_key_in_the_gate_output_never_reaches_the_next_attempt` ended with coding-harness-364q: implement reads no Z.ai key, so there is nothing to scan for
+- 16: tests/test_stage2.py::test_a_key_in_the_gate_output_never_reaches_the_next_attempt
 - 16: not a test — the phase-6 review checks that the pull request leaves the text of these five tests unchanged
 
 ## Not touched

@@ -13665,7 +13665,8 @@ RESTART_IMPLEMENT_ADVICE = (
 def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
     """Phase 4: Sonnet, then a fresh writable Codex session after a failed post-run check, checked and committed by the runner.
 
-    No route reads or scans for the Z.ai credential (bead coding-harness-364q):
+    No route needs the Z.ai credential (bead coding-harness-364q); a stored one is still
+    scanned for and kept out of files and records:
     the endpoints are the Claude plan and Codex, admitted by their own
     declarations, so an expired subscription or a missing key cannot stop the
     run. A failed model call stops; only a failed post-run check advances.
@@ -13683,7 +13684,8 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         raise Refused(admission.class_problem)
     if admission.review_problem is not None:
         raise Refused(admission.review_problem)
-    key = None
+    # Read only to scan for it: no route needs the Z.ai credential, and its absence blocks nothing.
+    key = read_secret("GLM_KEY") if stage2_off is None else None
     if stage2_off is None:
         routes = [
             (SONNET, None, "sonnet", None),

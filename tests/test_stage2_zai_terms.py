@@ -161,8 +161,15 @@ def test_draft_over_zai_warns_within_seven_days(
     on(monkeypatch, "2026-12-05")
     red = red_verify(OTHER_RED)["stdout"]
     world.script(
-        codex=[codex_ok("T1", "drafted"), codex_ok("T2", "again")],
-        claude=[{"stdout": "drafted the fallback"}],
+        codex=[codex_ok("T1", "drafted", plant={"plans/changes/demo/plan.md": PLAN_CARD}), codex_ok("T2", "again")],
+        claude=[
+            {
+                "stdout": "drafted the fallback",
+                "plant": {
+                    "plans/changes/demo/spec.md": "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n"
+                },
+            }
+        ],
     )
     gate_red_then_green(LocalCommands(monkeypatch), red, reds=2)
     assert world.run("draft") == 0
@@ -182,8 +189,15 @@ def test_draft_over_zai_prints_no_warning_outside_the_window(
     on(monkeypatch, "2026-11-15")
     red = red_verify(OTHER_RED)["stdout"]
     world.script(
-        codex=[codex_ok("T1", "drafted"), codex_ok("T2", "again")],
-        claude=[{"stdout": "drafted the fallback"}],
+        codex=[codex_ok("T1", "drafted", plant={"plans/changes/demo/plan.md": PLAN_CARD}), codex_ok("T2", "again")],
+        claude=[
+            {
+                "stdout": "drafted the fallback",
+                "plant": {
+                    "plans/changes/demo/spec.md": "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n"
+                },
+            }
+        ],
     )
     gate_red_then_green(LocalCommands(monkeypatch), red, reds=2)
     assert world.run("draft") == 0

@@ -1646,7 +1646,7 @@ def test_runner_records_survive_restore_of_an_untouched_findings_file(world: Wor
         claude=[
             {
                 "stdout": "implemented",
-                "plant": {"src/app.py": "credential = '@KEY@'\n"},
+                "plant": {"src/app.py": f"credential = '{KEY}'\n"},
             },
             {"stdout": "must not run"},
         ],

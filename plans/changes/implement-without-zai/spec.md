@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-364q
@@ -78,4 +78,4 @@ The customer instance is out of bounds. Model endpoint declarations and historic
 
 ## Open decisions
 
-[DETAIL] Use one fresh Codex retry after Sonnet at medium effort, matching repair; this reversible choice bounds the route. A failed model call stops; only a failed post-run check advances. Codex may run tests in its sandbox but never commits. The Z.ai key is not read or scanned on these routes; the leak check and secret rules remain. Normal route labels are `sonnet`, `codex` and `haiku`; `stage-1` is reserved for the explicit override within implement and explore; repair retains its existing record. A fresh Codex session reviews Codex implementation, and the pull request discloses it. The draft fallback remains outside this change, preserving the accepted ADR 0016 decision.
+[DETAIL] Use one fresh Codex retry after Sonnet at medium effort, matching repair; this reversible choice bounds the route. A failed model call stops; only a failed post-run check advances. Codex may run tests in its sandbox but never commits. A stored Z.ai key is read only to keep it out of files, records and prompts, and its absence blocks nothing; the leak check and secret rules remain. Normal route labels are `sonnet`, `codex` and `haiku`; `stage-1` is reserved for the explicit override within implement and explore; repair retains its existing record. A fresh Codex session reviews Codex implementation, and the pull request discloses it. The draft fallback remains outside this change, preserving the accepted ADR 0016 decision.
