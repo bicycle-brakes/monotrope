@@ -38146,3 +38146,18 @@ def test_repair_mechanism_escaped_pipe() -> None:
     assert stage2.mechanism_suffix(finding) == ("alpha", "x|y")
     assert stage2.mechanism_problem(mechanism_cells(finding=finding)) is None
     assert stage2.mechanism_suffix("issue Mechanism: alpha; Choke point: x|y") is None
+
+
+@pytest.mark.parametrize(
+    ("finding", "choke"),
+    [
+        ("body Mechanism: alpha; Choke point: (target)", "(target)"),
+        ("body Mechanism: alpha; Choke point: [target].", "[target]"),
+        ("body Mechanism: alpha; Choke point: (target) (criterion 5)", "(target)"),
+        ("body Mechanism: alpha; Choke point: plain (criterion 5)", "plain"),
+        ("body Mechanism: alpha; Choke point:", ""),
+    ],
+)
+def test_a_choke_point_in_brackets_is_no_reference(finding: str, choke: str) -> None:
+    """Criterion 3 (phase-6 row F-1). Planted fault: the only text after the marker is taken as a reference."""
+    assert stage2.mechanism_suffix(finding) == ("alpha", choke)

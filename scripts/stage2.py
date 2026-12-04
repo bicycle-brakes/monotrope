@@ -1447,6 +1447,8 @@ def mechanism_suffix(finding: str) -> tuple[str, str | None] | None:
     if match is None:
         return None
     choke = match.group("choke")
+    if choke is not None and not choke.strip() and match.group("ref"):
+        choke = match.group("ref")  # a bracketed text right after the marker is the target, not a reference
     # The marker decides, not the truthiness of the capture: a `; Choke point:` with an empty
     # target stays an empty target, so the length check refuses it (spec, criterion 3).
     return normalize_mechanism(match.group("name").replace(escaped_pipe, "|")), (
