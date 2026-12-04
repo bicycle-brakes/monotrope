@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-30
 last_reviewed: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.23
@@ -34,8 +34,8 @@ At commit `658e154c`, the hook rules are at review level behind a temporary valv
 
 1. When the current guard registration commands and guard code contain no prohibited silencers, the top-level test `test_no_guard_is_registered_with_a_silencer` passes.
    *Refuted by:* the test failing on the clean current surfaces.
-2. When a prohibited silencer is planted in any guard registration command or guard code surface, the shared check used by the named silencer test rejects it.
-   *Refuted by:* a planted `|| true`, `2>/dev/null`, or a specified spacing or suppression variant passing the check.
+2. When a prohibited silencer is planted in any guard registration command, or a guard module can start another program, the shared check used by the named silencer test rejects it.
+   *Refuted by:* a planted `|| true`, `2>/dev/null`, or a specified spacing or suppression variant in a registration passing the check; or a guard module with a process-starting import or call passing it.
 3. When a report-hook registration command contains a prohibited silencer, its check rejects it.
    *Refuted by:* a planted silencer in any specified report registration passing the check.
 4. When a guard matcher selects tools, it covers the registered shell and merge tool names without matching arguments.
@@ -51,9 +51,13 @@ At commit `658e154c`, the hook rules are at review level behind a temporary valv
 9. When the proposed rule-set update is presented, it includes the major version change and the required impact entry.
    *Refuted by:* an inconsistent version or missing rule, test, valve, hook, or downstream impact in the proposal.
 
-Guard surfaces are every PreToolUse command in `.claude/settings.json` and `.agents/hooks.json`, the `REGISTRATIONS` command strings, and arguments of subprocess or `os.system` calls in `scripts/agent_policy_hooks.py`, `scripts/agent_policy.py`, `scripts/merge_guard.py`, and `scripts/omnigent_policy.py`. Report commands are SessionStart in `.claude/settings.json` and `.agents/hooks.json`; SessionStart, UserPromptSubmit, PreCompact and PostCompact in `.codex/hooks.json`; and SessionStart, UserPromptSubmit, Stop and `statusLine.command` in `tools/claude-code/settings.json`.
+Guard surfaces are every PreToolUse command in `.claude/settings.json` and `.agents/hooks.json`, the `REGISTRATIONS` command strings, and the four guard modules `scripts/agent_policy_hooks.py`, `scripts/agent_policy.py`, `scripts/merge_guard.py`, and `scripts/omnigent_policy.py`. A guard module starts no other program: it neither imports `subprocess`, `pty` or `multiprocessing` nor uses `os.system`, `os.popen`, `os.fork`, `os.posix_spawn` or an `os.exec*` or `os.spawn*` function, under any import name. String literals of the modules are therefore not searched for silencers; the `REGISTRATIONS` command strings are. Each PreToolUse command equals the text pinned for its host in the test, so a registration changed together with its template fails as well. Report commands are SessionStart in `.claude/settings.json` and `.agents/hooks.json`; SessionStart, UserPromptSubmit, PreCompact and PostCompact in `.codex/hooks.json`; and SessionStart, UserPromptSubmit, Stop and `statusLine.command` in `tools/claude-code/settings.json`.
 
 The closed list of prohibited shell forms is `|| true`, `||true`, `|| :`, `2>/dev/null`, `2> /dev/null`, `>/dev/null`, `&>/dev/null`, and `; exit 0`, including direct whitespace variants. Python comments and docstrings and Python constructs such as `contextlib.suppress` are outside this check. Each PreToolUse command must delegate to `scripts/agent_policy_hooks.py` and contain no shell `grep`. The matcher must equal `Bash|.*merge_pull_request` for `.claude/settings.json` or `run_command|.*merge_pull_request` for `.agents/hooks.json`; reordered, widened, omitted-tool and argument-syntax forms do not equal those strings. Fault checks use temporary copies and the same helpers as the live checks; missing or unreadable required surfaces must fail rather than pass vacuously.
+
+## Boundary
+
+Maintainer, 2026-12-04 (`decisions.md#Q-3`). Report hooks may run shell scripts; their registration commands are searched for direct silencers only, so a silencer inside a quoted inner shell or assembled from parts is not found there. In guard modules, code loaded by name at run time (`importlib`, `exec`, `eval`) and programs started inside third-party libraries are not found.
 
 ## Non-goals
 

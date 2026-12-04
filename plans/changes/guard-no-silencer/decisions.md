@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-30
 created: 2026-11-30
 last_reviewed: 2026-11-30
-updated: 2026-12-03
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.23
@@ -74,3 +74,20 @@ context: |
   Architecture change: none.
 
 In the context of guard modules that hold both commands and policy patterns, facing a choice between scanning commands only or every string literal, we decided to scan commands (including REGISTRATIONS), to catch a planted silencer without rejecting policy data, accepting that other string literals are not scanned — 2026-12-03
+
+## Q-3 · Boundary of the silencer test
+
+asked: 2026-12-04
+answer: "Forbid it for guard hooks only — maintainer answered on 2026-12-04 (AskUserQuestion, then chat): guard hooks may start no other program and open no inner shell; report hooks keep the search for direct silencers."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: which silencer forms the test has to recognize.
+  Intention: phase 6 cannot end while the spec promises every form.
+  Today: three phase-6 reviews found ever new hidden forms; none of the four guard modules starts a program (measured on 2026-12-04).
+  Repository change: spec.md and tests/test_hook_behaviour.py.
+  Architecture change: none.
+
+In the context of silencers hidden in strings, facing a choice between recognizing every form and forbidding process starts, we decided to forbid them in guard hooks, to make the check a yes-or-no question, accepting that a guard that later needs a program needs a rule change first — 2026-12-04
+
+- **[DETAIL]** The registered Antigravity command picks its interpreter with `$( … )`. It stays: its exact text is pinned, so nothing can be added to it.
