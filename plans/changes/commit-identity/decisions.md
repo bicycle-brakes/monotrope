@@ -58,3 +58,25 @@ is red on today's `main`.
   recreated.
 - **[DETAIL] Anchor:** the newest commit of `origin/main` at implementation time,
   written as a constant with its date.
+
+## Orchestrator `[DETAIL]` resolutions for round-2 spec review (S-13..S-21, 2026-12-04)
+
+S-13 (BLOCKER) follows from answer 5: the trailer is "emitted by stage2.py". The
+redraft adds it to this change: every runner checkpoint writes
+`Assisted-by: <program> <model>` for the model that wrote the attempt.
+
+- **[DETAIL] S-14:** the email decides. It must belong to a roster identity; a
+  listed name with another address fails.
+- **[DETAIL] S-15:** reading A. The key counts, its value is not judged.
+- **[DETAIL] S-16:** reading A. A commit with the runner as author or committer
+  needs the trailer.
+- **[DETAIL] S-17:** a receiving repository sets its own anchor in one place; until
+  it does, the check skips with a named reason.
+- **[DETAIL] S-18:** criteria 8 and 9 are merged: an anchor that is not in the
+  history skips with a named reason. In this repository's CI a second test demands
+  that the anchor exists, so the check cannot vanish unnoticed.
+- **[DETAIL] S-19:** reading B. Reachability from the anchor decides, not dates.
+- **[DETAIL] S-20:** the remedy is moving the anchor in a decision pull request; the
+  maintainer merges it, and its body names the skipped commits.
+- **[DETAIL] S-21:** the rule row is split: the checked part goes to level 4, the rest
+  keeps its level. The maintainer decides it with the pull request.
