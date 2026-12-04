@@ -33,12 +33,12 @@ A research publication exposes its useful reconciliation without burying it in e
    *Refuted by:* An item is omitted or altered beyond making control syntax inert, or rendering calls a model.
 2. When a supported fact cites known claims, the synthesis prints each cited claim ID and its report evidence entries below the fact.
    *Refuted by:* A cited ID or evidence entry is missing or changed.
-3. If a supported fact cites no claim or an unknown claim, the synthesis prints the fact and marks it `no claim cited`.
+3. If a supported fact cites no claim, the synthesis prints the fact and marks it `no claim cited`.
    *Refuted by:* The fact is omitted or lacks the marker.
-4. When an incomplete run is published, `research.md` summarizes it on one line with status, failed slots, count of never-started slots, evidence path and digest.
+4. When an incomplete run is published, `research.md` summarizes it on one line with status, failed slots, count of not-completed slots, evidence path and digest inside the run envelope, excluding the two marker lines from the one-line count.
    *Refuted by:* The summary spans multiple lines or omits a field.
-5. When failed slots are summarized, only slots that ran and failed and were not rescued by a correction or substitute are named, excluding optional free seats.
-   *Refuted by:* A rescued, never-started or optional free slot is named, or an eligible failed slot is omitted.
+5. When failed slots are summarized, unrescued slots that ran and failed and slots refused before launch are named, with refused slots identified as `refused`, excluding optional free seats.
+   *Refuted by:* A rescued or optional free slot is named, or an eligible failed or refused slot is omitted or mislabelled.
 6. When a run is published, its complete original envelope, including unchanged fenced records, heading, audit and status line, is preserved as plain text in `research-evidence/<run>.md`.
    *Refuted by:* Any envelope content is lost or changed, compressed, or stored elsewhere.
 7. When a run is published, `research.md` references its sidecar by a path relative to the change folder and a SHA-256 digest of the complete original envelope bytes, excluding the sidecar frontmatter.
@@ -57,9 +57,9 @@ A research publication exposes its useful reconciliation without burying it in e
    *Refuted by:* A valid legacy publication loses its existing result or invalid records become valid.
 14. When an incomplete run resumes with unchanged research and its own published sidecar, the unchanged sidecar does not prevent reuse of valid prior work.
    *Refuted by:* The run repeats valid work solely because its own unchanged sidecar was published.
-15. If a bound sidecar is changed or missing, resume does not reuse the run as though its evidence were unchanged.
-   *Refuted by:* The run reuses prior work despite changed or missing bound evidence.
-16. When a synthesis is published, it remains inside the existing `research-swarm/v2` run envelope in `research.md`.
+15. If a bound sidecar envelope is changed or missing, resume does not reuse the run as though its evidence were unchanged.
+   *Refuted by:* The run reuses prior work despite changed or missing envelope bytes.
+16. When a synthesis or incomplete summary is published, it remains inside the existing `research-swarm/v2` run envelope in `research.md`.
    *Refuted by:* The run store cannot recognize the publication or a fresh run brief includes the earlier synthesis.
 17. When model text is rendered into the synthesis, embedded run markers, record fences and evidence references are made inert.
    *Refuted by:* Model text is interpreted as publication control syntax.
@@ -73,6 +73,18 @@ A research publication exposes its useful reconciliation without burying it in e
    *Refuted by:* Either path form lacks the generated attribute.
 22. When a sidecar is created, it carries the required plans registry frontmatter with provenance `ai-drafted-reviewed`.
    *Refuted by:* The registry rejects its header or the provenance value differs.
+23. When a supported fact cites an unknown claim, the synthesis names that claim as unknown while retaining evidence for any known cited claims.
+   *Refuted by:* An unknown ID is not identified, known evidence is lost, or a mixed citation is labelled `no claim cited`.
+24. When an incomplete run is summarized, cancelled and never-started slots are counted as not completed, excluding optional free seats.
+   *Refuted by:* Either outcome is omitted from the count or an optional free seat is counted.
+25. When a sidecar publication changes the plans registry, the runner regenerates `plans/INDEX.md` as part of publication.
+   *Refuted by:* The registry check reports a stale index immediately after publication.
+26. When a run resumes, changes to generated `plans/INDEX.md` or sidecar frontmatter alone do not prevent reuse of valid prior work.
+   *Refuted by:* Regenerating the index or restamping a header alone causes valid work to be repeated.
+27. When the runner next starts for a change after an interrupted publication left an unreferenced sidecar, it reports and removes the orphan and republishes from the run store.
+   *Refuted by:* The orphan permanently blocks recovery, disappears without a report, or its stored run cannot be republished.
+28. When provenance checks inspect research evidence and synthesis envelopes, the existing exemption for undated journal citations inside run envelopes applies to both.
+   *Refuted by:* A previously exempt citation in either location causes the provenance check to fail.
 
 ## Non-goals
 
@@ -93,4 +105,4 @@ Customer material is out of bounds. Maintainer-reserved policy files are unchang
 
 ## Open decisions
 
-[DETAIL] The synthesis groups items by their reconciliation category and preserves their source order: this is readable and can be revised without changing the contract. The digest covers the envelope without frontmatter and paths are relative to the change folder so stamping and archiving preserve evidence identity. The phase-4 appetite is eight hours including repairs; neither input prescribes one.
+[DETAIL] The synthesis groups items by their reconciliation category and preserves their source order: this is readable and can be revised without changing the contract. The digest covers the envelope without frontmatter and paths are relative to the change folder so stamping and archiving preserve evidence identity. The phase-4 appetite is eight hours including repairs; neither input prescribes one. Round-2 details follow the recorded resolutions in `decisions.md`: the summary remains inside its envelope; mixed citations retain known evidence; refused and cancelled slots are distinguished; the generated index and frontmatter do not invalidate resume; orphan recovery uses the run store; and the citation exemption follows the records.

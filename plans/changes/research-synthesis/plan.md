@@ -30,8 +30,8 @@ This bounded change has no design phase. No `templates/plan.md` exists in this w
 
 ## Files and steps
 
-1. Add `scripts/research_records.py` as the single strict reader of inline envelopes and referenced sidecars; validate change-relative path confinement, the digest of envelope bytes excluding frontmatter, run identity, orphan and duplicate sidecars, and record structure, retaining legacy parsing semantics. Change `scripts/check_research_handoff.py`, `scripts/research_census.py`, `scripts/stage2.py` and `scripts/stage2_research_run.py` to use it, including resume-brief envelope removal and census ordering by publication position.
-2. Change `scripts/stage2_research_run.py` to write the complete original envelope into a registry-compliant sidecar before publishing its relative reference and envelope digest inside the research run envelope; render the reconciliation, cited claim evidence and derived open inventory without another model call, make model control syntax inert, or render one incomplete status line with eligible failures and never-started count. Bind the run’s own evidence and research to resume, preserving reuse when unchanged and rejecting changed or missing evidence. Change `scripts/stage2_research_store.py` and `scripts/stage2_research_snapshot.py` as needed to persist and validate that binding, including chained resumes and failed publication recovery.
+1. Add `scripts/research_records.py` as the single strict reader of inline envelopes and referenced sidecars; validate change-relative path confinement, the digest of envelope bytes excluding frontmatter, run identity, orphan and duplicate sidecars, and record structure, retaining legacy parsing semantics. Change `scripts/check_research_handoff.py`, `scripts/research_census.py`, `scripts/stage2.py` and `scripts/stage2_research_run.py` to use it, including resume-brief envelope removal and census ordering by publication position; update `tests/test_provenance.py` so the existing journal-citation exemption covers sidecar records and synthesis envelopes.
+2. Change `scripts/stage2_research_run.py` to write the complete original envelope into a registry-compliant sidecar before publishing its relative reference and envelope digest inside the research run envelope; render the reconciliation, cited claim evidence and derived open inventory without another model call, make model control syntax inert, or render one incomplete status line with eligible failures, refused slots and the count of cancelled and never-started slots inside the publication envelope. Name unknown claim IDs while preserving known claim evidence. Bind the run’s own evidence and research to resume, preserving reuse when unchanged and rejecting changed or missing evidence. Change `scripts/stage2_research_store.py` and `scripts/stage2_research_snapshot.py` as needed to persist and validate that binding, including chained resumes; ignore generated `plans/INDEX.md` and sidecar frontmatter in the binding. At the next start, report and remove orphan sidecars and republish their stored runs; regenerate `plans/INDEX.md` as part of publication.
 3. Change `scripts/stage2.py` to exclude evidence paths from paid diffs before truncation, leaving leak scanning intact. Add `.gitattributes` for generated active and archived sidecars; leave Markdown lint unchanged.
 4. Add `tests/test_research_synthesis.py` for the ledger cases and update `tests/test_research_handoff.py`, `tests/test_explore_provenance.py`, `tests/test_stage2_research_store.py`, `tests/test_stage2_swarm.py` and `tests/test_ci.py` for reader, publication, resume integration. Update the ledger as tests land.
 5. After the accepted implementation, the orchestrator updates held `prompts/01-explore.md` to describe the publication and evidence reader; the orchestrator also updates `docs/WORKFLOW.md` to match. The implementation attempt does not edit the held prompt. Update this plan's ledger and time used.
@@ -42,7 +42,7 @@ This bounded change has no design phase. No `templates/plan.md` exists in this w
 - 2: not yet written tests/test_research_synthesis.py::test_claim_sources — A cited ID or evidence entry is missing or changed.
 - 3: not yet written tests/test_research_synthesis.py::test_uncited_facts — The fact is omitted or lacks the marker.
 - 4: not yet written tests/test_research_synthesis.py::test_incomplete_summary — The summary spans multiple lines or omits a field.
-- 5: not yet written tests/test_research_synthesis.py::test_failed_slots — A rescued, never-started or optional free slot is named, or an eligible failed slot is omitted.
+- 5: not yet written tests/test_research_synthesis.py::test_failed_slots — A rescued or optional free slot is named, or an eligible failure or refusal is omitted or mislabelled.
 - 6: not yet written tests/test_research_synthesis.py::test_sidecar_envelope — Any envelope content is lost or changed, compressed, or stored elsewhere.
 - 7: not yet written tests/test_research_synthesis.py::test_relative_reference_digest — The reference is missing, resolves differently after the folder moves, or its digest does not match the envelope bytes.
 - 8: not yet written tests/test_research_synthesis.py::test_archive_and_stamp — A header update or folder move makes an unchanged envelope fail validation.
@@ -52,7 +52,7 @@ This bounded change has no design phase. No `templates/plan.md` exists in this w
 - 12: not yet written tests/test_research_synthesis.py::test_publication_order — A reference becomes visible before its sidecar.
 - 13: not yet written tests/test_research_synthesis.py::test_legacy_inline — A valid legacy publication loses its existing result or invalid records become valid.
 - 14: not yet written tests/test_research_synthesis.py::test_resume_unchanged — The run repeats valid work solely because its own unchanged sidecar was published.
-- 15: not yet written tests/test_research_synthesis.py::test_resume_changed — The run reuses prior work despite changed or missing bound evidence.
+- 15: not yet written tests/test_research_synthesis.py::test_resume_changed — The run reuses prior work despite changed or missing envelope bytes.
 - 16: not yet written tests/test_research_synthesis.py::test_synthesis_envelope — The run store cannot recognize the publication or a fresh run brief includes the earlier synthesis.
 - 17: not yet written tests/test_research_synthesis.py::test_inert_model_text — Model text is interpreted as publication control syntax.
 - 18: not yet written tests/test_research_synthesis.py::test_census_attribution — The census misses the publication or reports a different program or day.
@@ -61,10 +61,17 @@ This bounded change has no design phase. No `templates/plan.md` exists in this w
 - 21: not yet written tests/test_research_synthesis.py::test_generated_attribute — Either path form lacks the generated attribute.
 - 22: not yet written tests/test_research_synthesis.py::test_sidecar_header — The registry rejects its header or the provenance value differs.
 
+- 23: not yet written tests/test_research_synthesis.py::test_mixed_claim_citations — An unknown ID is not named or known evidence is lost.
+- 24: not yet written tests/test_research_synthesis.py::test_not_completed_slots — Cancelled or never-started slots are omitted or optional seats counted.
+- 25: not yet written tests/test_research_synthesis.py::test_publication_regenerates_index — Publication leaves the registry index stale.
+- 26: not yet written tests/test_research_synthesis.py::test_resume_after_index_and_header_updates — Index regeneration or restamping alone repeats valid work.
+- 27: not yet written tests/test_research_synthesis.py::test_orphan_recovery_from_store — A failed publication leaves a permanent orphan or recovery is silent.
+- 28: not yet written tests/test_research_synthesis.py::test_journal_citation_exemption — An exempt citation in a sidecar or synthesis fails provenance validation.
+
 ## Verification and boundaries
 
 ```bash
-.venv/bin/python -m pytest tests/test_research_synthesis.py tests/test_research_handoff.py tests/test_explore_provenance.py tests/test_stage2_research_store.py tests/test_stage2_swarm.py tests/test_ci.py -q
+.venv/bin/python -m pytest tests/test_research_synthesis.py tests/test_research_handoff.py tests/test_explore_provenance.py tests/test_stage2_research_store.py tests/test_stage2_swarm.py tests/test_ci.py tests/test_provenance.py -q
 python3 scripts/jobs.py start -- make verify
 ```
 
@@ -74,3 +81,4 @@ Do not migrate old research or change model policy, `provenance.yaml`, `decision
 
 2026-12-04 02:20:39–02:24:11 UTC, 212 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-04 02:31:05–02:34:10 UTC, 185 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-04 02:40:00–02:43:03 UTC, 183 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
