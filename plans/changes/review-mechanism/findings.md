@@ -397,3 +397,16 @@ Reviewed commit: af6cf05adc797e93f6c42bbeb0e0ada46bcdc493
 
 Phase 6 verdict: codex 01a23f3b-9f1a-7c11-8ab6-658c00fb781f, 2026-12-04
 Reviewer session: codex 01a23f3b-9f1a-7c11-8ab6-658c00fb781f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1407 files, 6591 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-04
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py `_WHERE_RANGE_ONLY`, `where_places` | When Where lists `scripts/stage2.py:10, #L20-L30`, the runner counts only the first place. It can therefore accept one failing test case for a repair that lists two places. The comma-separated range should inherit the preceding path and count as a second place. Mechanism: inherited-range-omission; Choke point: `_WHERE_RANGE_ONLY` (criterion 5) | Codex | fixed — tests/test_stage2.py::test_every_inherited_line_form_counts_as_a_place | yes — tests/test_stage2.py::test_every_inherited_line_form_counts_as_a_place |
+
+Reviewed commit: b182a447c3b6c918fd200f200651c66640733a23
+
+Phase 6 verdict: codex 01a23f5f-622c-7e92-8051-1ccdcd6d015a, 2026-12-04
+Reviewer session: codex 01a23f5f-622c-7e92-8051-1ccdcd6d015a — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
