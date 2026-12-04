@@ -247,7 +247,7 @@ workflow.
   your machine: OpenAI Codex (drafts, repairs, final review), GLM through Z.ai
   (exploring small changes, implementing) and OpenCode Go (the review swarms,
   through the pinned Pi agent). For `explore`, `implement` and `repair`,
-  `--stage2-off [REASON]` runs the verb on Anthropic models instead and
+  `--stage2-off <REASON>` runs the verb on Anthropic models instead and
   records why; the other runner verbs have no such route.
 - **Local Stage-2 paths:** The repository tracks no credentials. Stage-2 calls
   read keys from `~/.config/cc-routing/secrets.env` and the leak-check denylist

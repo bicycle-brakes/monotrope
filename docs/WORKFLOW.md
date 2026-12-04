@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-11-26
+updated: 2026-12-02
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -535,7 +535,7 @@ What this does not do:
 | Decisions | `scripts/check_adr_answers.py`, `scripts/harness.py`, `.github/PULL_REQUEST_TEMPLATE/decision.md` | the gate `adr-answers`; `decide adr` records the maintainer's ADR answers; the decision pull request's block |
 | Interview | `scripts/check_interview_minimums.py` | the gate `interview-minimums`: counts counted interview records per class at the spec gate and in verify, sees ADR paths in every diff state, compares per context — first parent on the main line (a `main` checkout or the hosted main-line run), else the merge base; a detached HEAD at `origin/main` is not measured and exits 3 — attributes an ADR edit to the change that claims it under `adr_files` (ADR 0014) — subject after the adoption day of `decisions/adoption.yaml`, here 2026-10-08 |
 | Question context | `scripts/check_question_context.py` | the gate `question-context`: every `status: answered` record recorded on or after the adoption day keeps the context that was shown with it in its own `context` field — presence only, in live and archived `decisions.md`, with or without a spec; the cut-off is each answer's own recording day, read from the one em-dash date (`— YYYY-MM-DD`) that ends its decision statement (a closing parenthetical remark may follow); the adoption day itself is subject, older answers stay exempt, unreadable evidence exits 3 (ADR 0018) |
-| Criterion tests | `scripts/check_criterion_ledger.py` | the gate `criterion-ledger`: every test a plan's `## Criterion ledger` names is defined, every criterion of the spec has an entry, a not-yet-written entry stands only while the change is live; ledgers stay held after archiving, and archived plans dated before 2026-10-11 without one are exempt (ADR 0013); moving that cut-off date is a governance act — a decision pull request, never a drive-by edit of the gate |
+| Criterion tests | `scripts/check_criterion_ledger.py` | the gate `criterion-ledger`: every test a plan's `## Criterion ledger` names is defined, every criterion of the spec has an entry, a not-yet-written entry stands only while the change is live; ledgers stay held after archiving, and archived plans without one are exempt only when dated before the adoption day this repository records for the gate — the `criterion-ledger` entry of `decisions/adoption.yaml`, here 2026-10-29 (ADR 0013, ADR 0014); moving that cut-off date is a governance act — a decision pull request, never a drive-by edit of the gate |
 
 ### Verification runs through git and CI, not through the harness
 
@@ -1061,7 +1061,7 @@ routing table. The class is therefore needed before the spec exists: explore
 takes the class from the explicit `--class` argument and the headers of
 `research.md` and `spec.md`, wherever stated. All available declarations must
 agree; missing, invalid or disagreeing declarations refuse before any model
-call. For explore, `--stage2-off [REASON]` keeps the Stage-1 route and
+call. For explore, `--stage2-off <REASON>` keeps the Stage-1 route and
 skips class derivation and class/neighbour header checks. Passing `--class`
 beside `--stage2-off` is refused with exit 2 before any call; the class has
 no effect on that route.
@@ -1111,12 +1111,12 @@ The runner's line and every span an interactive session logs itself
 (`python3 scripts/harness.py time-log <change> …`, route `orchestrator`)
 come from one shared writer, `scripts/time_records.py`, whose seconds are the
 explicitly measured duration; an interactive session never writes a runner
-attempt's line and never logs an interval the runner is measuring. An explicit `--stage2-off [REASON]` uses
+attempt's line and never logs an interval the runner is measuring. An explicit `--stage2-off <REASON>` uses
 §3's Haiku 5.5 or Sonnet 5.5 route and records why. A leak refusal always stops
 the call; it never selects the fallback.
 If the model process itself fails, the runner restores the worktree to the
 baseline commit (every path except the change's `findings.md`), says what it
-undid and exits 1; the next step is `implement <change> --stage2-off`.
+undid and exits 1; the next step is `implement <change> --stage2-off <REASON>`.
 An `implement` or `repair` attempt must also have done work: its model call
 changed at least one Git-visible thing beyond the runner's own records — the
 change's `findings.md` and the body of the plan's `## Time used` section, both
@@ -1229,9 +1229,13 @@ validation) gets at most one correction call from the same frozen seat, in a
 second batch after every first topic call has ended; the correction carries
 the rejected answer and the rejection reason as data, stays inside the seat's
 remaining original topic allowance, the run deadline and the judge reserve,
-and a second rejection ends the seat. With those calls a run is at most
-`72 + 6N` sequential-by-queue invocations (ADR 0020, point 9, amended
-2026-11-10); a run without a rejected report stays at `39 + 3N`. The Go models ride the pinned Pi, at most four per provider at a
+and a second rejection ends the seat. With those calls and at most one logged substitute per failed required seat
+(up to 3 finder and 33 required topic substitutes, each with a fresh role
+allowance bounded by the run deadline minus the judge reserve, never corrected
+and never applied to best-effort free seats), a run is at most
+`108 + 6N` sequential-by-queue invocations (ADR 0020, point 9, amended
+2026-11-10 and 2026-12-02, bead `coding-harness-0ysc`); a run without a
+rejected report or seat swap stays at `39 + 3N`. The Go models ride the pinned Pi, at most four per provider at a
 time, required slots before free ones; the Opus calls ride official Claude
 Code without tools. Online contexts expose only public search and page
 retrieval, and the topic sentence is mechanically filtered; no repository
@@ -1318,7 +1322,7 @@ into a shell. Thirteen verbs exist:
   class is read wherever stated in `--class` and the headers of `research.md`
   and `spec.md`; missing, invalid or disagreeing declarations refuse before any
   model call; a swarm run needs `--availability-reported <id>` from
-  `prepare-explore`; `--stage2-off [REASON]` uses Haiku 5.5 and skips class derivation
+  `prepare-explore`; `--stage2-off <REASON>` uses Haiku 5.5 and skips class derivation
   and class/neighbour header checks; combining it with `--class` is refused
   with exit 2 before any call. The runner states
   the explorer's role and read-only tools in the prompt, and an answer that
@@ -1333,12 +1337,12 @@ into a shell. Thirteen verbs exist:
   no session kept; one retry after the configured pause, then the declared
   fallback through Pi; at most three rounds ("The spec review before the plan
   card").
-- `implement` — GLM 5.3 Flash, phase 4; `--stage2-off [REASON]` uses Sonnet
+- `implement` — GLM 5.3 Flash, phase 4; `--stage2-off <REASON>` uses Sonnet
   5.5 at effort `medium`. On every route it first refuses, before any model
   starts, a refused class or a `bounded`, `feature` or `architectural` change
   without a current spec review free of open `[AMBIGUITY]` rows.
 - `repair` — Codex, every taken finding of the loop record, the released
-  blocks and the phase-6 tables in one call; `--stage2-off [REASON]` uses
+  blocks and the phase-6 tables in one call; `--stage2-off <REASON>` uses
   Sonnet 5.5 at effort `medium` ("Repairing taken findings" below).
 - `prepare-loop` — actual tool-free reachability probes for an availability-enabled
   fresh run, a timestamped report and an external input-bound receipt; report
@@ -1605,7 +1609,7 @@ Codex attempt with the first one's diagnostics, then `glm-5.3` with both — a
 failed call is put back and moves along the same chain, a failed post-run
 check leaves its tree and its quoted block, and three failures exit 1. The
 GLM key is read only when the GLM attempt is due, and a draft takes no
-`--stage2-off`: where Stage 2 is off, Opus 5.5 drafts as §3 says, by hand.
+`--stage2-off <REASON>`: where Stage 2 is off, Opus 5.5 drafts as §3 says, by hand.
 
 A drafted change runs in this order:
 
@@ -1644,7 +1648,7 @@ A `bounded`, `feature` or `architectural` change reaches its plan card, and
 `implement`, only with a current spec review; a `spike` stands outside this
 rule (bead coding-harness-ttic). The rule is enforced where it costs: the
 `implement` verb refuses before any model starts, on every route,
-`--stage2-off` included, and a change implemented earlier faces it again on
+`--stage2-off <REASON>` included, and a change implemented earlier faces it again on
 its next `implement`.
 
 - **What counts.** Only a block the runner wrote: an Opus 5.5 block, or a
@@ -2225,7 +2229,7 @@ its place, makes the one checkpoint commit `fix(<change>): repair taken findings
 the loop record after it. The attempts are Codex, one fresh Codex attempt
 with the first one's diagnostics, and Sonnet 5.5 at effort `medium`, the last
 only after two failed post-run checks; a failed call stops the run without a
-fallback and `--stage2-off [REASON]` runs Sonnet 5.5 alone and records why. A
+fallback and `--stage2-off <REASON>` runs Sonnet 5.5 alone and records why. A
 leak-check BLOCK stops without a fallback, and a Codex call that moves HEAD
 stops the run unrewritten. Every attempt's complete answer is kept as
 protected local evidence below the worktree's own git directory (git's
@@ -2353,6 +2357,54 @@ each learned on the night of 2026-10-29/30:
   check never runs to override it. The draft runs its document check only
   ("The draft (phases 2, 2b and 3)").
 
+### The commit hook stamps held documents
+
+Since 2026-12-01 (bead coding-harness-yv9i.2) the tracked pre-commit hook
+`.beads/hooks/pre-commit` — the hook Git runs through `core.hooksPath` — calls
+`scripts/hooks/stamp_staged.py` before the Beads tracker step, so a stale
+`updated:` can no longer survive a commit that changes the document.
+
+- **What is stamped:** every staged held document the commit changes —
+  additions, modifications and type changes, moves and copies without rename
+  detection, and during a merge only blobs that differ from both parents —
+  whose `updated:` is missing, older than the host's local date, or later
+  than tomorrow UTC. The classification and the stamp are the currency gate's
+  own, imported from `scripts/check_frontmatter_current.py`, and the held
+  paths come from the staged `provenance.yaml`, never the working copy.
+- **What refuses the commit:** a staged held document without frontmatter,
+  with duplicate `updated:` lines, with an unreadable date or content that is
+  not valid UTF-8 — the diagnostic on standard error names the path, the
+  reason and the applicable fix, and the tracker step never runs for a
+  refused commit. A failure after measurement (a failed object or index
+  write, an index lock) refuses the commit and restores both indexes and all
+  working files.
+- **What passes with a warning:** when the measurement itself cannot run — a
+  shallow clone, an empty held set, unreadable or malformed staged
+  provenance, no HEAD yet, a missing `python3` or PyYAML, a `python3` too old
+  to load the currency gate (before 3.11), a missing stamping script — the
+  commit goes through unstamped and the reason is printed on standard error.
+- **Partial staging:** the commit carries the stamped staged content and
+  never unstaged edits. The working copy is updated to the stamped content
+  only when it matched the staged content before stamping; otherwise it is
+  left unchanged and one notice names the path on standard error.
+- **Commit modes:** for `commit -a`, `-i` and `--only` the hook stamps the
+  index Git is committing (`GIT_INDEX_FILE`) and then brings the real index
+  and the matching working copies to the same stamped blob, so no staged
+  change survives that would undo the stamp; an abort after stamping keeps
+  the stamped index.
+- **Installation:** the call line is committed in the tracked hook, outside
+  the Beads managed section. `scripts/hooks/install_stamp_hook.py` re-adds it
+  idempotently; `tools/bd` runs it after `bootstrap` and `hooks install`
+  (regeneration included), and
+  `tests/test_commit_hook_stamp.py::test_tracked_hook_calls_the_stamp` fails
+  `make verify` when the tracked hook lacks the line.
+- **Limits:** a commit made with hooks disabled (`--no-verify`, hookless
+  commands) is outside the hook's reach; an amend with no staged diff after
+  midnight can leave a document stale, which the gate reports; a host whose
+  local timezone differs from the committer offset can stamp a date the gate
+  reports stale. A kit copy carries both scripts
+  (`scripts/kit/manifest.yaml`) and wires its own hook.
+
 ### Night runs
 
 A night run works its queue alone and sequentially; two standing rules
@@ -2361,7 +2413,7 @@ day session would ask:
 
 1. **Codex at capacity:** wait four minutes and retry once. If the retry
    fails too, Sonnet 5.5 takes that one step — a repair through
-   `stage2.py repair <change> --stage2-off "<reason>"`, a phase-6 review or
+   `stage2.py repair <change> --stage2-off "<REASON>"`, a phase-6 review or
    re-check through a read-only Sonnet 5.5 sub-agent whose rows the
    orchestrator records unchanged, in the runner's form: the block ends
    with `Reviewed commit: <full sha of the reviewed head>` and, when no row
