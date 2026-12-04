@@ -801,6 +801,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/research-swarm-resume/plan.md`](changes/research-swarm-resume/plan.md) | draft | none | 2026-11-26 | coding-harness-f6qj |
 | [`changes/research-swarm-resume/research.md`](changes/research-swarm-resume/research.md) | draft | none | 2026-11-26 | coding-harness-f6qj |
 | [`changes/research-swarm-resume/spec.md`](changes/research-swarm-resume/spec.md) | draft | none | 2026-11-26 | coding-harness-f6qj |
+| [`changes/research-synthesis/decisions.md`](changes/research-synthesis/decisions.md) | draft | none | 2026-12-04 | coding-harness-0yui |
 | [`changes/research-synthesis/research.md`](changes/research-synthesis/research.md) | draft | none | 2026-12-03 | coding-harness-0yui |
 | [`changes/restore-keeps-runner-entries/decisions.md`](changes/restore-keeps-runner-entries/decisions.md) | draft | none | 2026-11-28 | coding-harness-7awf |
 | [`changes/restore-keeps-runner-entries/findings.md`](changes/restore-keeps-runner-entries/findings.md) | draft | none | 2026-11-28 | coding-harness-7awf |
