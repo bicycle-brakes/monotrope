@@ -609,14 +609,19 @@ def test_read_only_planted_shell_is_rejected(tmp_path: Path) -> None:
     is changed, and no fault switch exists for this guard.
     """
     agents_dir = REPO_ROOT / ".claude" / "agents"
+    field = re.compile(r"(?m)^tools:.*(?:\n[ \t]*-[ \t].*)*$")  # the key line and, in the list form, its entries
     for index, planted_name in enumerate(READ_ONLY_BASELINES):
-        work = _baseline_copy(tmp_path / f"planted-{index}")
         text = (agents_dir / planted_name).read_text(encoding="utf-8")
-        planted = re.sub(r"(?m)^tools:.*$", "tools: Read, Grep, Glob, Bash", text, count=1)
-        assert planted != text, f"{planted_name}: the copy has no tools line to plant the shell into"
-        (work / planted_name).write_text(planted, encoding="utf-8")
-        expected = [f"{planted_name}: tools outside the read-only allowlist: ['Bash']"]
-        assert _read_only_violations(work) == expected, f"{planted_name}: the planted shell was not reported"
+        as_list = field.sub("tools:\n  - Read\n  - Grep", text, count=1)
+        for form, declared in (("declared", text), ("list", as_list)):  # both supported forms (F-19)
+            work = _baseline_copy(tmp_path / f"planted-{index}-{form}")
+            planted = field.sub("tools: Read, Grep, Glob, Bash", declared, count=1)
+            assert planted != declared, f"{planted_name}: the copy has no tools field to plant the shell into"
+            (work / planted_name).write_text(planted, encoding="utf-8")
+            expected = [f"{planted_name}: tools outside the read-only allowlist: ['Bash']"]
+            assert _read_only_violations(work) == expected, (
+                f"{planted_name} ({form}): the planted shell was not reported"
+            )
 
 
 def test_read_only_missing_baseline_is_rejected(tmp_path: Path) -> None:

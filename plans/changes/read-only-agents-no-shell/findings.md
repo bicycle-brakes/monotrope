@@ -292,3 +292,17 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-03: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1400 files, 6540 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1407 files, 6633 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-04
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-19 | MAJOR | SPEC | base | `tests/test_agents.py::test_read_only_planted_shell_is_rejected` | If an identified agent declares valid tools as a block-style YAML list, the enforcer accepts it, but the planted-shell test replaces only the `tools:` line and leaves the list entries beneath the replacement scalar. The resulting YAML is invalid, so the test fails on a valid declaration. Both supported declaration forms must pass. [AC 3] | Codex | fixed — tests/test_agents.py::test_read_only_planted_shell_is_rejected | yes — tests/test_agents.py::test_read_only_planted_shell_is_rejected |
+| F-20 | MAJOR | SPEC | base | `git log`, head `4a42ef0ec` | The maintainer’s rule-set edit is commit `678606837`, but the commits after it, including the current head, do not carry `Closes-Bead: coding-harness-5ane.22`. The required closing trailer therefore does not follow the maintainer’s edit on the pull request head. [Definition of Done] | Codex | fixed — not a test — the last commit on the branch carries the Closes-Bead trailer | no — not a test |
+
+Reviewed commit: 4a42ef0ecf32ee6f8a8837798070c69dde8f4ed5
+
+Phase 6 verdict: codex 01a24296-fd86-7a02-9cc1-a9de8c3f8d47, 2026-12-04
+Reviewer session: codex 01a24296-fd86-7a02-9cc1-a9de8c3f8d47 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
