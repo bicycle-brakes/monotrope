@@ -275,8 +275,8 @@ Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MAJOR | SPEC | fix-r5 | tests/test_hook_behaviour.py::guard_code_faults | A guard module containing `from os import *` followed by `system("command")` passes the process-start check. The call starts another program, but the scanner does not resolve names introduced by a wildcard import. [Criterion 2] | Codex | taken — guard test — structural: a closed allowlist instead of a list of forbidden names. Guard modules import os only as `import os`, use only the os attributes they use today, and have no wildcard import; every other process-starting form is a fault | — |
-| P6-2 | MAJOR | SPEC | base | tests/test_hook_behaviour.py::guard_code_faults | A `REGISTRATIONS` command stored in a variable, such as `cmd = "python3 hook.py \|\| true"` followed by `"command": cmd`, passes the template scan. The scanner examines literals inside the dictionary value but does not follow the variable to the prohibited silencer. [Criterion 2] | Codex | taken — guard test — structural: compare the evaluated REGISTRATIONS commands at run time with the pinned texts instead of scanning the source of the dictionary | — |
+| P6-1 | MAJOR | SPEC | fix-r5 | tests/test_hook_behaviour.py::guard_code_faults | A guard module containing `from os import *` followed by `system("command")` passes the process-start check. The call starts another program, but the scanner does not resolve names introduced by a wildcard import. [Criterion 2] | Codex | fixed — guard test — tests/test_hook_behaviour.py::test_guard_wildcard_os_import_is_rejected | — |
+| P6-2 | MAJOR | SPEC | base | tests/test_hook_behaviour.py::guard_code_faults | A `REGISTRATIONS` command stored in a variable, such as `cmd = "python3 hook.py \|\| true"` followed by `"command": cmd`, passes the template scan. The scanner examines literals inside the dictionary value but does not follow the variable to the prohibited silencer. [Criterion 2] | Codex | fixed — guard test — tests/test_hook_behaviour.py::test_guard_registration_variable_is_pinned | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -297,3 +297,7 @@ Reviewed commit: d810c3f62135dee98be0d1587d8285d08ef74353
 
 Phase 6 verdict: codex 01a2427e-7cca-79f1-ac9b-9f84a64a3d0d, 2026-12-04
 Reviewer session: codex 01a2427e-7cca-79f1-ac9b-9f84a64a3d0d — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1408 files, 6633 commits, 12 rules.
+
+Runner restoration, 2026-12-04: repair · attempt 1 · route codex — lifecycle fields: plans/changes/guard-no-silencer/plan.md, plans/changes/guard-no-silencer/spec.md — unchanged

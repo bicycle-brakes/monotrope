@@ -109,10 +109,7 @@ EXPECTED_COMMANDS = {
     ),
 }
 PROCESS_MODULES = {"subprocess", "pty", "multiprocessing"}
-
-
-def _process_os_name(name: str) -> bool:
-    return name in {"system", "popen", "fork", "posix_spawn"} or name.startswith(("exec", "spawn"))
+ALLOWED_OS_ATTRIBUTES = {"environ", "fdopen", "access", "X_OK"}
 
 
 DEFERRED_ENFORCER = (
@@ -236,55 +233,79 @@ def guard_code_faults(root: Path, rel: str) -> list[str]:
         return [f"guard code {rel} does not parse: {error}"]
     faults: list[str] = []
     if rel == "scripts/agent_policy.py":
-        registrations = next(
-            (
-                node.value
-                for node in tree.body
-                if isinstance(node, ast.AnnAssign)
-                and isinstance(node.target, ast.Name)
-                and node.target.id == "REGISTRATIONS"
-            ),
-            None,
-        )
-        if registrations is None:
-            faults.append(f"{rel}: REGISTRATIONS is missing")
-        else:
-            for node in ast.walk(registrations):
-                if isinstance(node, ast.Dict):
-                    for key, value in zip(node.keys, node.values, strict=True):
-                        if isinstance(key, ast.Constant) and key.value == "command":
-                            for part in ast.walk(value):
-                                if isinstance(part, ast.Constant) and isinstance(part.value, str):
-                                    faults.extend(_silencer_faults(f"{rel} (REGISTRATIONS)", part.value))
-    os_aliases = {"os"}
-    direct_calls: set[str] = set()
+        faults.extend(_registration_template_faults(tree, rel))
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 if alias.name.split(".")[0] in PROCESS_MODULES:
                     faults.append(f"{rel}: process-starting import {alias.name}")
-                if alias.name == "os":
-                    os_aliases.add(alias.asname or alias.name)
+                if alias.name == "os" and alias.asname is not None:
+                    faults.append(f"{rel}: process-starting risk in aliased os import")
         elif isinstance(node, ast.ImportFrom):
-            if node.module and node.module.split(".")[0] in PROCESS_MODULES:
-                faults.append(f"{rel}: process-starting import {node.module}")
-            if node.module == "os":
-                for alias in node.names:
-                    if _process_os_name(alias.name):
-                        direct_calls.add(alias.asname or alias.name)
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            func = node.func
-            if (
-                isinstance(func, ast.Attribute)
-                and isinstance(func.value, ast.Name)
-                and func.value.id in os_aliases
-                and _process_os_name(func.attr)
-                or isinstance(func, ast.Name)
-                and func.id in direct_calls
-            ):
-                faults.append(f"{rel}: process-starting call {ast.unparse(func)}")
+            if node.module and node.module.split(".")[0] in PROCESS_MODULES | {"os"}:
+                faults.append(f"{rel}: process-starting risk in import from {node.module}")
+        elif (
+            isinstance(node, ast.Attribute)
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "os"
+            and node.attr not in ALLOWED_OS_ATTRIBUTES
+        ):
+            faults.append(f"{rel}: process-starting risk in os.{node.attr}")
     return faults
+
+
+def _registration_template_faults(tree: ast.Module, rel: str) -> list[str]:
+    """Evaluate safe module-level constants and pin the resulting command texts."""
+    values: dict[str, object] = {}
+    safe_nodes = (
+        ast.Expression,
+        ast.Constant,
+        ast.Dict,
+        ast.List,
+        ast.Tuple,
+        ast.JoinedStr,
+        ast.FormattedValue,
+        ast.Name,
+        ast.Load,
+        ast.UnaryOp,
+        ast.USub,
+    )
+    found = False
+    for node in tree.body:
+        if isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+            name, value = node.target.id, node.value
+        elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+            name, value = node.targets[0].id, node.value
+        else:
+            continue
+        if value is None or any(not isinstance(part, safe_nodes) for part in ast.walk(value)):
+            if name == "REGISTRATIONS":
+                return [f"{rel}: REGISTRATIONS cannot be safely evaluated"]
+            values.pop(name, None)
+            continue
+        try:
+            values[name] = eval(compile(ast.Expression(value), rel, "eval"), {"__builtins__": {}}, values)
+        except (NameError, TypeError, ValueError):
+            values.pop(name, None)
+            if name == "REGISTRATIONS":
+                return [f"{rel}: REGISTRATIONS cannot be safely evaluated"]
+            continue
+        if name == "REGISTRATIONS":
+            found = True
+    if not found or "REGISTRATIONS" not in values:
+        return [f"{rel}: REGISTRATIONS is missing or cannot be safely evaluated"]
+    try:
+        registrations = values["REGISTRATIONS"]
+        commands = {
+            host: [hook["command"] for hook in registrations[host]["hooks"]] for host in ("claude-code", "antigravity")
+        }
+    except (KeyError, TypeError):
+        return [f"{rel}: REGISTRATIONS commands are invalid"]
+    expected = {
+        "claude-code": [EXPECTED_COMMANDS[".claude/settings.json"]],
+        "antigravity": [EXPECTED_COMMANDS[".agents/hooks.json"]],
+    }
+    return [] if commands == expected else [f"{rel}: REGISTRATIONS commands differ from pinned texts"]
 
 
 def matcher_faults(root: Path, registrations: tuple[str, ...] = GUARD_REGISTRATION_FILES) -> list[str]:
@@ -764,3 +785,27 @@ def test_guard_command_is_pinned_independently_of_template(tmp_path: Path, monke
         monkeypatch.setitem(REGISTRATIONS["claude-code"]["hooks"][0], "command", command)
     root = _fixture_root(tmp_path, rel, json.dumps(data))
     assert not delegation_faults(root, (rel,)), "registration must equal the independently pinned command"
+
+
+def test_guard_wildcard_os_import_is_rejected(tmp_path: Path) -> None:
+    rel = "scripts/merge_guard.py"
+    text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        text += '\nfrom os import *\nsystem("command")\n'
+    assert not guard_code_faults(_fixture_root(tmp_path, rel, text), rel), "wildcard os import is forbidden"
+
+
+def test_guard_registration_variable_is_pinned(tmp_path: Path) -> None:
+    rel = "scripts/agent_policy.py"
+    text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        text = text.replace(
+            "REGISTRATIONS: dict[str, dict] = {",
+            'cmd = "python3 hook.py || true"\nREGISTRATIONS: dict[str, dict] = {',
+            1,
+        )
+        text = text.replace("f'python3 \"$CLAUDE_PROJECT_DIR/scripts/{HOOK_SCRIPT}\" claude-code'", "cmd", 1)
+        assert '"command": cmd' in text
+    assert not guard_code_faults(_fixture_root(tmp_path, rel, text), rel), (
+        "evaluated registration must match pinned command"
+    )
