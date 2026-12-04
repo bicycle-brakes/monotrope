@@ -57,8 +57,8 @@ A research publication exposes its useful reconciliation without burying it in e
    *Refuted by:* A valid legacy publication loses its existing result or invalid records become valid.
 14. When an incomplete run resumes with unchanged research and its own published sidecar, the unchanged sidecar does not prevent reuse of valid prior work.
    *Refuted by:* The run repeats valid work solely because its own unchanged sidecar was published.
-15. If a bound sidecar envelope is changed or missing, resume does not reuse the run as though its evidence were unchanged.
-   *Refuted by:* The run reuses prior work despite changed or missing envelope bytes.
+15. If a referenced sidecar is changed or missing when the runner starts, it stops before any model call and names the file; resume never reuses the run as though its evidence were unchanged.
+   *Refuted by:* The run calls a model, or reuses prior work, despite changed or missing envelope bytes.
 16. When a synthesis or incomplete summary is published, it remains inside the existing `research-swarm/v2` run envelope in `research.md`.
    *Refuted by:* The run store cannot recognize the publication or a fresh run brief includes the earlier synthesis.
 17. When model text is rendered into the synthesis, embedded run markers, record fences and evidence references are made inert.
@@ -81,8 +81,8 @@ A research publication exposes its useful reconciliation without burying it in e
    *Refuted by:* The registry check reports a stale index immediately after publication.
 26. When a run resumes, changes to generated `plans/INDEX.md` or sidecar frontmatter alone do not prevent reuse of valid prior work.
    *Refuted by:* Regenerating the index or restamping a header alone causes valid work to be repeated.
-27. When the runner next starts for a change after an interrupted publication left an unreferenced sidecar, it reports and removes the orphan and republishes from the run store.
-   *Refuted by:* The orphan permanently blocks recovery, disappears without a report, or its stored run cannot be republished.
+27. When the runner next starts for a change after an interrupted publication left an unreferenced sidecar, it adds the missing reference to `research.md`, reports this and deletes nothing.
+   *Refuted by:* The orphan permanently blocks recovery, the sidecar is deleted, or the reference returns without a report.
 28. When provenance checks inspect research evidence and synthesis envelopes, the existing exemption for undated journal citations inside run envelopes applies to both.
    *Refuted by:* A previously exempt citation in either location causes the provenance check to fail.
 

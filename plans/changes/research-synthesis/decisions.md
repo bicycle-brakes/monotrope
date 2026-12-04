@@ -90,3 +90,36 @@ file header and a moved change folder.
 - **[DETAIL] S-16 (slot outcomes):** a refused slot is named with the word
   "refused"; a cancelled slot is counted with those that never started, as "not
   completed".
+
+## Q-1 · Ambiguity S-17
+
+asked: 2026-12-04
+answer: "Reading A — maintainer answered on 2026-12-04 (AskUserQuestion): the runner adds the missing reference and deletes nothing."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: an evidence file exists, its reference in research.md is missing.
+  Intention: unblock implement; round 3 was the last allowed spec review.
+  Today: everything stands in one file, so the case does not exist.
+  Repository change: criterion 27 of spec.md.
+  Architecture change: none.
+
+In the context of an evidence file without its reference, facing a choice between restoring the reference and starting again, we decided to restore it, to lose no evidence, accepting that a reference deleted on purpose comes back — 2026-12-04
+
+## Q-2 · Ambiguity S-20
+
+asked: 2026-12-04
+answer: "Reading A — maintainer answered on 2026-12-04 (AskUserQuestion): the runner stops before any model call and names the file."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: a referenced evidence file is missing or changed.
+  Intention: unblock implement; round 3 was the last allowed spec review.
+  Today: everything stands in one file, so the case does not exist.
+  Repository change: criterion 15 of spec.md.
+  Architecture change: none.
+
+In the context of a missing or changed evidence file, facing a choice between stopping and starting again, we decided to stop, to avoid paying for every model call twice, accepting that a person restores the file — 2026-12-04
+
+- **[DETAIL] S-18:** settled by Q-1. The sidecar is never removed, so a bound sidecar is not missing after an interrupted publication.
+- **[DETAIL] S-19:** settled by Q-1. A sidecar without a stored run gets its reference back as well.

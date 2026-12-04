@@ -65,7 +65,7 @@ This bounded change has no design phase. No `templates/plan.md` exists in this w
 - 24: not yet written tests/test_research_synthesis.py::test_not_completed_slots — Cancelled or never-started slots are omitted or optional seats counted.
 - 25: not yet written tests/test_research_synthesis.py::test_publication_regenerates_index — Publication leaves the registry index stale.
 - 26: not yet written tests/test_research_synthesis.py::test_resume_after_index_and_header_updates — Index regeneration or restamping alone repeats valid work.
-- 27: not yet written tests/test_research_synthesis.py::test_orphan_recovery_from_store — A failed publication leaves a permanent orphan or recovery is silent.
+- 27: not yet written tests/test_research_synthesis.py::test_orphan_reference_is_restored — A failed publication leaves a permanent orphan or recovery is silent.
 - 28: not yet written tests/test_research_synthesis.py::test_journal_citation_exemption — An exempt citation in a sidecar or synthesis fails provenance validation.
 
 ## Verification and boundaries
