@@ -633,6 +633,8 @@ def pin_the_ladder(target: Path) -> None:
     break when it changes, so they run on this order and these terms.
     """
     data = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
+    # The worlds run the legacy route; a test of the focused loop adds its own policy (`pin_review_policy`).
+    data.pop("review_loop", None)
     entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
     # This fixture exercises legacy declarations and frozen run histories.
     # Availability-enabled fresh runs have their own integration suite.
