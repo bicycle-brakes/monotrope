@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-02
+updated: 2026-12-04
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1816,7 +1816,49 @@ recorded, and otherwise a record expires `gelesen` plus 30 calendar days.
 Migrated 2026-10-26 on that rule; both DeepSeek readings carry the
 documented 2026-10-25 source re-read and expire 2026-10-31.
 
-After implementation and before phase 6, `review-loop` runs one round per
+**The focused loop is what a fresh run does when the central declaration
+stands** (bead coding-harness-3rtn, ADR 0027). The `review_loop` section of
+`model-endpoints.yaml` is the one authority for the lenses, the seat counts,
+the round count, the finding cap, the minor-only early end, the phase-6
+re-check budget and the shadow/live mode; the runner validates it before any
+call and refuses, naming the field, when a value is unknown, duplicated,
+out of range or contradictory. One round per call still holds. Round 1 seats
+each of the five approved lenses twice: the fixed DeepSeek Flash seat and one
+challenger drawn per lens with a recorded seed from the reachable challenger
+pool; each lens's prompt carries only that lens's check questions and the
+evidence self-check, and every seat is a separate read-only call through the
+same admission, leak and credential boundaries as any paid member. A seat-1
+model admission no longer admits falls to the lens's first eligible
+substitute and is reported; a lens with no reachable candidate persists a
+waiting state that stops the run five hours after it was persisted, and a
+fresh preparation is required after that stop. At most one reviewer of an
+implementer family sits on a lens, and a sole reviewer sits in none (the
+implementers are the models the plan's `## Time used` records name with verb
+`implement`; repair models add none). A `bounded` change and a text-only
+change skip the free round entirely; a text-only change skips the loop and
+goes to phase 6. For a full change in shadow mode the runner schedules one
+free second round over the whole post-repair diff — up to three models of
+distinct families drawn fresh at round start, never the OpenAI family or the
+Codex endpoint, a family shortfall reported, never silently filled — unless
+the minor-only early end applies: round 1 brought at least one accepted
+finding, all of them MINOR, and every repair-requiring MINOR (logic, state,
+tests, security, false statements) is repaired; maintainability, clear style
+and taste MINORs defer to the weekly clean-up without blocking the early
+end. After the free round at most one final repair precedes phase 6. Phase 6
+bounds its re-checks to the configured ordinary budget (initially one);
+`review --night` spends the run's single night exception on one evidenced
+repaired mechanism linked to all unresolved rows, and `review --authorization
+<id>` spends a recorded maintainer choice, single-use, on its repair
+revision. MINOR rows reported on the maintainability or clear-style nature
+are collected weekly by ISO merge week into one clean-up bead and its own
+pull request, with change-qualified source row ids; the orchestrator writes
+the bead, no reviewer or repair model does. A snapshot created before this
+policy keeps its frozen settings: the legacy route below continues for that
+run until it completes or the maintainer restarts it, and a central file
+without the section keeps the legacy route for fresh runs until the
+orchestrator's bootstrap adds the section.
+
+After implementation and before phase 6, the legacy `review-loop` runs one round per
 call, and the loop runs **until a round is clean — every row of a round
 decided and none accepted (ADR 0021) — or the ladder is consumed.** Round 1 is the **free swarm**: a
 forced live catalog refresh (`pi update --models` before `pi --list-models`,

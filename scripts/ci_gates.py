@@ -329,6 +329,22 @@ OHNE_AUFRUFER: dict[str, str] = {
         "jedes Gate als eigenen Schritt; der Runner haelt selbst keine "
         "Kommandos, er fragt ci_gates.py"
     ),
+    "stage2_review_policy.py": (
+        "Library and `--check` validator of the central `review_loop` declaration in "
+        "model-endpoints.yaml; scripts/stage2.py loads its policy through it and "
+        "tests/test_stage2_review_policy.py runs it; its registration as a blocking document "
+        "gate follows with the review-fewer-rounds orchestrator bootstrap"
+    ),
+    "stage2_review_lenses.py": (
+        "Library of scripts/stage2.py — run evidence, diagnostics, budgets and reports of the "
+        "focused review loop; tests/test_stage2_review_lenses.py runs it against plain dicts and "
+        "small files; the orchestrator calls its report, authorize and export verbs by hand"
+    ),
+    "check_review_formalities.py": (
+        "Changed-line formalities gate of review-fewer-rounds; its registration in "
+        "decisions/gates.yaml follows with that change's orchestrator bootstrap, until then it has "
+        "no gate step; tests/test_check_review_formalities.py runs its parser offline"
+    ),
 }
 
 # Scripts ohne Test — mit dem Grund. Die Sperrklinke darf schrumpfen, nie

@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-10
 last_reviewed: 2026-11-10
-updated: 2026-11-24
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-3rtn
@@ -115,37 +115,37 @@ remain the only action entry points; legacy snapshots retain frozen settings und
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2_review_policy.py::test_initial_and_added_questions_have_sources — an unapproved initial list or unsourced addition is admitted
-- 2: not yet written tests/test_stage2_review_lenses.py::test_two_seeded_independent_seats_for_full_and_bounded — wrong roster, unrecorded draw or shared answers passes
-- 3: not yet written tests/test_stage2_review_policy.py::test_family_limit_and_unknown_family — two self-family seats or unknown family passes
-- 4: not yet written tests/test_stage2_review_policy.py::test_changed_configuration_drives_scheduling — changing a policy value does not affect runtime
-- 5: not yet written tests/test_stage2_review_policy.py::test_invalid_policy_blocks_before_calls — bad keys, references or live approval reach a call
-- 6: not yet written tests/test_stage2_review_lenses.py::test_resume_pins_snapshot_and_completed_seats — policy drift or restart replays a successful seat
-- 7: not yet written tests/test_stage2_review_lenses.py::test_union_triage_preserves_rows_and_group_ids — a raw, non-admitted or triaged row or its provenance disappears
-- 8: not yet written tests/test_stage2_review_lenses.py::test_two_seat_overlap_diagnostics — incorrect f1/f2 or undefined ratio is reported as valid
-- 9: not yet written tests/test_stage2_review_lenses.py::test_shadow_round_and_repaired_minor_early_end — signal alone skips a required round or repaired minors run one
-- 10: not yet written tests/test_stage2_review_lenses.py::test_calibration_counts_only_complete_full_changes — duplicate, early-ended or bounded change enters the ten
-- 11: not yet written tests/test_stage2_review_lenses.py::test_live_trigger_and_undefined_share — undefined share triggers or a bounded change gets a second round
-- 12: not yet written tests/test_stage2_review_lenses.py::test_round_two_one_final_repair — a required repair is deferred or another loop round runs
-- 13: not yet written tests/test_stage2_review_lenses.py::test_minor_dispositions — a logic defect is left or maintainability alone causes repair
-- 14: not yet written tests/test_check_review_formalities.py::test_markdown_errors_only_on_written_lines_block — legacy line blocks or changed line passes
-- 14: not yet written tests/test_ci.py::test_formality_gate_uses_same_merge_base_locally_and_in_ci — hosted and local callers differ
-- 15: not yet written tests/test_stage2_review_lenses.py::test_review_budget_night_and_maintainer_authorization — an unauthorized call or replay is permitted, a second night exception runs, or a newly chosen repair is denied its check
-- 16: not yet written tests/test_stage2_review_lenses.py::test_linked_phase_six_findings_require_mechanism_instruction — linked rows yield a case-only repair prompt
-- 17: not yet written tests/test_stage2_review_lenses.py::test_substitution_and_complete_chunk_coverage — a failed seat is counted clean or an ineligible replacement runs
-- 18: not yet written tests/test_stage2_review_lenses.py::test_model_lens_shares_and_measurement_provenance — failed calls or challenger comparison disappear
-- 19: not yet written tests/test_stage2.py::test_focused_calls_keep_admission_and_leak_checks — a launch bypasses an existing boundary
+- 1: tests/test_stage2_review_policy.py::test_initial_and_added_questions_have_sources — an unapproved initial list or unsourced addition is admitted
+- 2: tests/test_stage2_review_lenses.py::test_two_seeded_independent_seats_for_full_and_bounded — wrong roster, unrecorded draw or shared answers passes
+- 3: tests/test_stage2_review_policy.py::test_family_limit_and_unknown_family — two self-family seats or unknown family passes
+- 4: tests/test_stage2_review_policy.py::test_changed_configuration_drives_scheduling — changing a policy value does not affect runtime
+- 5: tests/test_stage2_review_policy.py::test_invalid_policy_blocks_before_calls — bad keys, references or live approval reach a call
+- 6: tests/test_stage2_review_lenses.py::test_resume_pins_snapshot_and_completed_seats — policy drift or restart replays a successful seat
+- 7: tests/test_stage2_review_lenses.py::test_union_triage_preserves_rows_and_group_ids — a raw, non-admitted or triaged row or its provenance disappears
+- 8: tests/test_stage2_review_lenses.py::test_two_seat_overlap_diagnostics — incorrect f1/f2 or undefined ratio is reported as valid
+- 9: tests/test_stage2_review_lenses.py::test_shadow_round_and_repaired_minor_early_end — signal alone skips a required round or repaired minors run one
+- 10: tests/test_stage2_review_lenses.py::test_calibration_counts_only_complete_full_changes — duplicate, early-ended or bounded change enters the ten
+- 11: tests/test_stage2_review_lenses.py::test_live_trigger_and_undefined_share — undefined share triggers or a bounded change gets a second round
+- 12: tests/test_stage2_review_lenses.py::test_round_two_one_final_repair — a required repair is deferred or another loop round runs
+- 13: tests/test_stage2_review_lenses.py::test_minor_dispositions — a logic defect is left or maintainability alone causes repair
+- 14: tests/test_check_review_formalities.py::test_markdown_errors_only_on_written_lines_block — legacy line blocks or changed line passes
+- 14: tests/test_ci.py::test_formality_gate_uses_same_merge_base_locally_and_in_ci — hosted and local callers differ
+- 15: tests/test_stage2_review_lenses.py::test_review_budget_night_and_maintainer_authorization — an unauthorized call or replay is permitted, a second night exception runs, or a newly chosen repair is denied its check
+- 16: tests/test_stage2_review_lenses.py::test_linked_phase_six_findings_require_mechanism_instruction — linked rows yield a case-only repair prompt
+- 17: tests/test_stage2_review_lenses.py::test_substitution_and_complete_chunk_coverage — a failed seat is counted clean or an ineligible replacement runs
+- 18: tests/test_stage2_review_lenses.py::test_model_lens_shares_and_measurement_provenance — failed calls or challenger comparison disappear
+- 19: tests/test_stage2.py::test_focused_calls_keep_admission_and_leak_checks — a launch bypasses an existing boundary
 - 20: not a test — phase-6 review compares the named doctrine and ADR with the spec and configuration; stale guidance refutes it
-- 21: not yet written tests/test_stage2_review_lenses.py::test_weekly_cleanup_report_identifies_uncollected_rows — omitted outstanding or included fixed rows refute it
+- 21: tests/test_stage2_review_lenses.py::test_weekly_cleanup_report_identifies_uncollected_rows — omitted outstanding or included fixed rows refute it
 - 22: not a test — phase-6 review compares Q-1 formalities with the inventory, gate contracts and follow-up bead; a missing check or follow-up refutes it
-- 23: not yet written tests/test_stage2_review_policy.py::test_addition_source_and_frozen_runs — unsourced additions or changes to a frozen run pass
-- 24: not yet written tests/test_stage2_review_policy.py::test_interim_policy_single_source — a second authoritative policy or mandatory skeleton is accepted
-- 25: not yet written tests/test_stage2_review_lenses.py::test_free_round_initial_mixed_family_roster — wrong roster or shared outputs passes
-- 26: not yet written tests/test_stage2_review_lenses.py::test_bounded_change_skips_free_round — a bounded change receives a second loop round
-- 27: not yet written tests/test_stage2_review_lenses.py::test_findings_require_file_and_line — a locationless row enters triage or disappears from the report
-- 28: not yet written tests/test_stage2_review_lenses.py::test_cap_exempts_major_and_blocker — an excess MINOR passes or an excess MAJOR is dropped
-- 29: not yet written tests/test_stage2_review_lenses.py::test_prompt_requires_self_check — a physical call omits the evidence self-check
-- 30: not yet written tests/test_stage2_review_lenses.py::test_text_only_skips_loop — a text-only change calls a loop reviewer
+- 23: tests/test_stage2_review_policy.py::test_addition_source_and_frozen_runs — unsourced additions or changes to a frozen run pass
+- 24: tests/test_stage2_review_policy.py::test_interim_policy_single_source — a second authoritative policy or mandatory skeleton is accepted
+- 25: tests/test_stage2_review_lenses.py::test_free_round_initial_mixed_family_roster — wrong roster or shared outputs passes
+- 26: tests/test_stage2_review_lenses.py::test_bounded_change_skips_free_round — a bounded change receives a second loop round
+- 27: tests/test_stage2_review_lenses.py::test_findings_require_file_and_line — a locationless row enters triage or disappears from the report
+- 28: tests/test_stage2_review_lenses.py::test_cap_exempts_major_and_blocker — an excess MINOR passes or an excess MAJOR is dropped
+- 29: tests/test_stage2_review_lenses.py::test_prompt_requires_self_check — a physical call omits the evidence self-check
+- 30: tests/test_stage2_review_lenses.py::test_text_only_skips_loop — a text-only change calls a loop reviewer
 
 ## Verification
 
@@ -180,6 +180,10 @@ Explore fallback: 2026-11-09 attempt 1 used Stage 1, endpoint
 last two runs had report-format failures (research.md; follow-up
 `coding-harness-1ga5`). No complete `research-swarm/v2` run is recorded.
 
+## Runner route — 2026-12-04
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
+
 ## Time used
 
 2026-11-23 15:45:43–15:48:34 UTC, 171 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -188,3 +192,6 @@ last two runs had report-format failures (research.md; follow-up
 2026-11-23 16:29:48–16:33:17 UTC, 210 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-24 13:38:31–13:41:22 UTC, 171 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-24 14:34:08–14:37:13 UTC, 185 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-03 22:28:14–23:09:38 UTC, 2484 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-12-03 23:10:20–23:30:22 UTC, 1202 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
+2026-12-03 23:30:39–23:32:11 UTC, 92 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

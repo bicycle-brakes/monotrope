@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-10
 created: 2026-11-10
 last_reviewed: 2026-11-10
-updated: 2026-11-24
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-3rtn
@@ -364,3 +364,291 @@ Spec review commit: e3df59e2e6d8bce3daaa97385b74c44baecbbfd4
 | S4-11 | [AMBIGUITY] | SPEC | spec | spec.md:222-227, 534-539 | Criterion 21 assigns deferred rows to a closed ISO week, but `findings.md` rows have no date column and the spec names no date source. Reading A: a row belongs to the week it was triaged. Rows from a change still on its branch then belong to a closed week, and a clean-up PR would have to fix code that is not yet on main. Reading B: a row belongs to the week its change merges. Rows from an unmerged or abandoned change are then never collected. Row IDs such as `L1-2` also repeat across changes, so "source row IDs" need a change qualifier the spec does not name. The refuting case "an uncollected deferred source row omitted from the report" differs between the readings. | Opus | in spec — decided by the maintainer, decisions.md Q-44 (2026-11-24) | — |
 
 Stage-2 call, 2026-11-24: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1201 files, 5640 commits, 12 rules.
+
+Stage-2 call, 2026-12-03: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1402 files, 6549 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +44 -2
+> - `docs/how-it-works.md` +18 -3
+> - `docs/research/review-fewer-rounds-calibration.md` +79 -0
+> - `plans/changes/review-fewer-rounds/plan.md` +30 -30
+> - `plans/changes/review-fewer-rounds/spec.md` +5 -5
+> - `scripts/check_review_formalities.py` +208 -0
+> - `scripts/ci_gates.py` +16 -0
+> - `scripts/stage2.py` +527 -39
+> - `scripts/stage2_review_lenses.py` +722 -0
+> - `scripts/stage2_review_policy.py` +622 -0
+> - `tests/test_check_review_formalities.py` +136 -0
+> - `tests/test_ci.py` +20 -0
+> - `tests/test_stage2.py` +106 -0
+> - `tests/test_stage2_review_lenses.py` +665 -0
+> - `tests/test_stage2_review_policy.py` +379 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/check_review_formalities.py`, `scripts/stage2.py`, `scripts/stage2_review_lenses.py`, `scripts/stage2_review_policy.py`, `tests/test_check_review_formalities.py`, `tests/test_stage2_review_lenses.py`, `tests/test_stage2_review_policy.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> scripts/stage2.py:14566:12: F821 Undefined name `secrets`
+>       |
+> 14564 |     implementers = _implementer_families(root, change, policy)
+> 14565 |     reachable = _reachable_models(root, policy)
+> 14566 |     seed = secrets.randbits(32)
+>       |            ^^^^^^^ F821
+> 14567 |     state = stage2_review_lenses.new_run_state(
+> 14568 |         policy,
+>       |
+>
+> scripts/stage2.py:14758:9: F821 Undefined name `secrets`
+>       |
+> 14756 |         frozen,
+> 14757 |         _reachable_models(root, frozen),
+> 14758 |         secrets.randbits(32),
+>       |         ^^^^^^^ F821
+> 14759 |         _implementer_families(root, change, frozen),
+> 14760 |     )
+>       |
+>
+> scripts/stage2_review_lenses.py:113:28: C416 Unnecessary set comprehension (rewrite using `set()`)
+>     |
+> 111 |     problems: list[str] = []
+> 112 |     answers = [json.dumps(seat.get("rows"), sort_keys=True) for seat in seats if seat.get("status") == "done"]
+> 113 |     if len(answers) != len({answer for answer in answers}):
+>     |                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ C416
+> 114 |         problems.append("two seats of one lens returned the same answer; the seats are not independent")
+> 115 |     return problems
+>     |
+>     = help: Rewrite using `set()`
+>
+> scripts/stage2_review_policy.py:367:16: UP038 Use `X | Y` in `isinstance` call instead of `(X, Y)`
+>     |
+> 365 |                 )
+> 366 |         threshold = approval.get("threshold")
+> 367 |         if not isinstance(threshold, (int, float)) or isinstance(threshold, bool):
+>     |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ UP038
+> 368 |             problems.append(f"live_decision: review_loop_approval.threshold is {threshold!r}, not a number")
+> 369 |         elif policy.get("threshold") != threshold:
+>     |
+>     = help: Convert to `X | Y`
+>
+> scripts/stage2_review_policy.py:418:12: UP038 Use `X | Y` in `isinstance` call instead of `(X, Y)`
+>     |
+> 416 |             problems.append(f"{key}: must be one of {', '.join(allowed)}, got {policy[key]!r}")
+> 417 |     threshold = policy["threshold"]
+> 418 |     if not isinstance(threshold, (int, float)) or isinstance(threshold, bool) or not 0 <= threshold <= 1:
+>     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ UP038
+> 419 |         problems.append(f"threshold: must be a number in [0, 1], got {threshold!r}")
+> 420 |     for key in NULLABLE_KEYS:
+>     |
+>     = help: Convert to `X | Y`
+>
+> scripts/stage2_review_policy.py:502:5: SIM102 Use a single `if` statement instead of nested `if` statements
+>     |
+> 500 |               if not path.exists():
+> 501 |                   problems.append(f"seat1_citation.source: {source} does not resolve to a repository file")
+> 502 | /     if since and isinstance(citation, dict) and isinstance(citation.get("date"), str):
+> 503 | |         if citation["date"] > since:
+>     | |____________________________________^ SIM102
+> 504 |               problems.append(
+> 505 |                   f"seat1_citation.date {citation['date']} is after seat1_since {since}; "
+>     |
+>     = help: Combine `if` statements using `and`
+>
+> Found 6 errors.
+> No fixes available (4 hidden fixes can be enabled with the `--unsafe-fixes` option).
+> ```
+
+Stage-2 call, 2026-12-04: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1409 files, 6555 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/review-fewer-rounds/plan.md` +29 -29
+> - `scripts/stage2.py` +27 -11
+> - `scripts/stage2_review_lenses.py` +13 -3
+> - `scripts/stage2_review_policy.py` +12 -8
+> - `tests/test_check_review_formalities.py` +5 -3
+> - `tests/test_stage2.py` +49 -1
+> - `tests/test_stage2_review_lenses.py` +12 -2
+> - `tests/test_stage2_review_policy.py` +3 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/stage2_review_policy.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>         pin_review_policy(world.root / "model-endpoints.yaml")
+>         first_lens = stage2_review_policy.APPROVED_IDS[0]
+>         (world.root / "src" / "leak.txt").write_text(LEAK, encoding="utf-8")
+>         assert world.run("review-loop") == 2
+>         assert world.reviews("pi") == [], "a reviewer call started despite the leak"
+>         assert not world.record().exists(), "a refused snapshot wrote a record"
+>         (world.root / "src" / "leak.txt").unlink()
+>         world.script(
+>             pi=[
+>                 {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+>                 {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+>                 {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+>             ]
+>         )
+> >       assert world.run("review-loop") == 0
+> E       AssertionError: assert 2 == 0
+> E        +  where 2 = run('review-loop')
+> E        +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4869/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:2382: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> BLOCK (2):
+>   - src/leak.txt:1 - rule 'planted' matches (length 15)
+>       The matched text is not shown. Open the place, remove or replace the value, run the check again.
+>   - prompt text prompt:167 - rule 'planted' matches (length 15)
+>       The matched text is not shown. Open the place, remove or replace the value, run the check again.
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> refused: the leak check is not clean; the call does not start.
+> refused: no refreshed provider definitions accompany the reviewer call for deepseek-v4.1-flash; its destination cannot be assessed and the call does not start.
+> _______ test_the_free_round_reads_the_whole_diff_without_lens_questions ________
+> [gw2] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/review-fewer-rounds/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4869/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+>
+>     def test_the_free_round_reads_the_whole_diff_without_lens_questions(world: World) -> None:
+>         """The free second round reads the whole post-repair diff and carries no lens prompt (criteria 9, 25).
+>     
+>         The class flip makes a plans/ hunk part of the change diff; the legacy
+>         implementation-only free diff filters that file out, so its presence in a
+>         free-round prompt is the whole-diff evidence. The reachable pool offers two
+>         distinct families, so the round seats two models and reports the shortfall
+>         instead of filling it.
+>         """
+>         pin_review_policy(world.root / "model-endpoints.yaml")
+>         research = world.root / "plans" / "changes" / "demo" / "research.md"
+>         research.write_text(
+>             research.read_text(encoding="utf-8").replace("class: bounded", "class: feature"), encoding="utf-8"
+>         )
+>     
+>         def seat_steps() -> list[dict]:
+>             return [
+>                 {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+>                 {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+>                 {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+>             ]
+>     
+>         for _ in stage2_review_policy.APPROVED_IDS:
+>             world.script(pi=seat_steps())
+> >           assert world.run("review-loop") == 0
+> E           AssertionError: assert 2 == 0
+> E            +  where 2 = run('review-loop')
+> E            +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4869/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:2436: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> refused: no refreshed provider definitions accompany the reviewer call for mimo-v2.6-pro; its destination cannot be assessed and the call does not start.
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_review_policy.py::test_addition_source_and_frozen_runs
+> FAILED tests/test_stage2.py::test_focused_calls_keep_admission_and_leak_checks
+> FAILED tests/test_stage2.py::test_the_free_round_reads_the_whole_diff_without_lens_questions
+> 3 failed, 39 passed in 8.91s
+> ```
+
+Stage-2 call, 2026-12-04: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1409 files, 6556 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +6 -0
+> - `tests/test_stage2_review_policy.py` +4 -4
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> _______ test_the_free_round_reads_the_whole_diff_without_lens_questions ________
+> [gw2] darwin -- Python 3.12.15 /Users/mikypiky/coding-harness/.claude/worktrees/review-fewer-rounds/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4872/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+>
+>     def test_the_free_round_reads_the_whole_diff_without_lens_questions(world: World) -> None:
+>         """The free second round reads the whole post-repair diff and carries no lens prompt (criteria 9, 25).
+>     
+>         The class flip makes a plans/ hunk part of the change diff; the legacy
+>         implementation-only free diff filters that file out, so its presence in a
+>         free-round prompt is the whole-diff evidence. The reachable pool offers two
+>         distinct families, so the round seats two models and reports the shortfall
+>         instead of filling it.
+>         """
+>         pin_review_policy(world.root / "model-endpoints.yaml")
+>         research = world.root / "plans" / "changes" / "demo" / "research.md"
+>         research.write_text(
+>             research.read_text(encoding="utf-8").replace("class: bounded", "class: feature"), encoding="utf-8"
+>         )
+>     
+>         def seat_steps() -> list[dict]:
+>             return [
+>                 {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+>                 {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+>                 {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+>             ]
+>     
+>         for _ in stage2_review_policy.APPROVED_IDS:
+>             world.script(pi=seat_steps())
+>             assert world.run("review-loop") == 0
+>             decide_record(world, status="rejected — noise")
+>         world.script(pi=seat_steps())
+>         assert world.run("review-loop") == 0
+>         state = json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
+> >       assert [key for key in state["consumed"] if key.startswith("lens:")] == [
+>             f"lens:{lens_id}" for lens_id in stage2_review_policy.APPROVED_IDS
+>         ]
+> E       AssertionError: assert ['lens:spec-f...-as-evidence'] == ['lens:spec-f...ntainability']
+> E         
+> E         At index 2 diff: 'lens:maintainability' != 'lens:state-retry-and-abort'
+> E         Use -v to get more diff
+>
+> tests/test_stage2.py:2441: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 1 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4872/popen-gw2/test_the_free_round_reads_the_0/state/coding-harness/stage2/demo@9c83428d/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 2 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4872/popen-gw2/test_the_free_round_reads_the_0/state/coding-harness/stage2/demo@9c83428d/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 3 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4872/popen-gw2/test_the_free_round_reads_the_0/state/coding-harness/stage2/demo@9c83428d/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 4 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4872/popen-gw2/test_the_free_round_reads_the_0/state/coding-harness/stage2/demo@9c83428d/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 5 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4872/popen-gw2/test_the_free_round_reads_the_0/state/coding-harness/stage2/demo@9c83428d/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 6 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4872/popen-gw2/test_the_free_round_reads_the_0/state/coding-harness/stage2/demo@9c83428d/loop.md: 2 rows from 2 of 2 members
+> ----------------------------- Captured stderr call -----------------------------
+> review-loop: the free round seats 2 of 3 distinct families; the reachable pool has no further eligible family (shortfall reported, not filled).
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_focused_calls_keep_admission_and_leak_checks
+> FAILED tests/test_stage2.py::test_the_free_round_reads_the_whole_diff_without_lens_questions
+> 2 failed, 40 passed in 12.42s
+> ```

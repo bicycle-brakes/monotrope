@@ -80,6 +80,8 @@ def test_bead_records_unreadable_export_returns_none(
 import runner_clock_guard  # noqa: E402
 import stage2  # noqa: E402
 import stage2_go  # noqa: E402
+import stage2_review_lenses  # noqa: E402
+import stage2_review_policy  # noqa: E402
 import stage2_runs  # noqa: E402
 import time_records  # noqa: E402
 import verify_duration  # noqa: E402
@@ -656,6 +658,55 @@ def pin_the_ladder(target: Path) -> None:
     zai["modelle_terms"] = {
         model: {"gelesen": "2026-11-15", "valid_until": "2099-01-01", "quelle": "test world"}
         for model in zai["modelle"]
+    }
+    target.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+
+
+def pin_review_policy(target: Path) -> None:
+    """Add a valid `review_loop` section to a test world's central file.
+
+    The world's ladder is every pool: DeepSeek Flash holds the fixed seat, the
+    MiMo models challenge and substitute in declared order. The citation names
+    a repository file this helper writes, so the reference resolves; each
+    model's family is its id's first segment.
+    """
+    data = yaml.safe_load(target.read_text(encoding="utf-8"))
+    entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+    models = list(entry["modelle"])
+    citation = target.parent / "docs" / "research" / "2026-11-08-lens-seat-measurement.md"
+    citation.parent.mkdir(parents=True, exist_ok=True)
+    citation.write_text("# The 2026-11-08 aggregate lens measurement\n", encoding="utf-8")
+    data["review_loop"] = {
+        "lenses": [
+            {
+                "id": lens_id,
+                "questions": [{"text": text, "source": "decisions.md#Q-13"} for text in texts],
+                "substitutes": list(models[1:]),
+            }
+            for lens_id, texts in stage2_review_policy.APPROVED_LENSES
+        ],
+        "model_families": {model: model.split("-")[0] for model in models},
+        "lens_seats": 2,
+        "rounds": 2,
+        "free_seats": 3,
+        "seat1_model": models[0],
+        "seat1_since": "2026-11-08",
+        "seat1_citation": {"source": "docs/research/2026-11-08-lens-seat-measurement.md", "date": "2026-11-08"},
+        "challenger_pool": list(models[1:]),
+        "free_pool": list(models),
+        # The declared order is fewest `anfragen_5h` first (most expensive
+        # first): the world's cost falls along its ladder, so this is the
+        # ladder reversed. The validator refuses any other order.
+        "free_substitutes": list(reversed(models)),
+        "finding_cap": 5,
+        "minor_early_end": True,
+        "mode": "shadow",
+        "live_decision": None,
+        "calibration_report": None,
+        "trigger": "singleton_share",
+        "comparison": "gt",
+        "threshold": 0.5,
+        "phase6_rechecks": 1,
     }
     target.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
 
@@ -2298,6 +2349,109 @@ def test_each_call_runs_its_own_leak_check(world: World) -> None:
     world.script(codex=[codex_ok("T1", rows(1), plant={"leak.txt": LEAK}), codex_ok("T1", "L1-1: agree")])
     assert world.run("review") == 2
     assert len(world.calls("codex")) == 1, "the mark call started on the first call's check"
+
+
+def called_models(calls: list[dict]) -> list[str]:
+    """The model id each stand-in reviewer call asked for, in call order."""
+    return [call["argv"][call["argv"].index("--model") + 1].split("/")[-1] for call in calls]
+
+
+def test_focused_calls_keep_admission_and_leak_checks(world: World) -> None:
+    """The focused loop draws its two seats per lens and keeps every standing boundary (criterion 19).
+
+    A planted leak refuses the whole round before any reviewer starts; with the
+    tree clean, the round calls the fixed seat and its drawn challenger, never
+    a third model, and every prompt is a lens prompt with the evidence
+    self-check; a challenger whose terms expired is passed over instead of
+    called, and the lens runs on the fixed seat alone.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    first_lens = stage2_review_policy.APPROVED_IDS[0]
+    (world.root / "src" / "leak.txt").write_text(LEAK, encoding="utf-8")
+    assert world.run("review-loop") == 2
+    assert world.reviews("pi") == [], "a reviewer call started despite the leak"
+    assert not world.record().exists(), "a refused snapshot wrote a record"
+    (world.root / "src" / "leak.txt").unlink()
+    world.script(
+        pi=[
+            {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+            {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+            {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+        ]
+    )
+    assert world.run("review-loop") == 0
+    calls = world.reviews("pi")
+    assert len(calls) == 2, "the lens seats exactly the fixed model and one challenger"
+    models_called = called_models(calls)
+    assert "deepseek-v4.1-flash" in models_called
+    assert set(models_called) <= {"deepseek-v4.1-flash", "mimo-v2.6-flash", "mimo-v2.6-pro"}
+    for call in calls:
+        prompt = prompt_of(call)
+        assert f"Lens: {first_lens}" in prompt, "the seat answered a role-only prompt"
+        assert "Check questions:" in prompt
+        assert stage2_review_lenses.SELF_CHECK_SENTENCE in prompt
+    state = json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
+    assert state["consumed"] == [f"lens:{first_lens}"]
+    assert state["lenses_run"]["free_round"]["scheduled"] is False, "a bounded change scheduled a free round"
+    # A challenger whose terms expired is never called: the lens runs on seat 1 alone.
+    decide_record(world, status="rejected — noise")
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+    for model in ("mimo-v2.6-flash", "mimo-v2.6-pro"):
+        entry["modelle_terms"][model]["valid_until"] = "2000-01-01"
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    world.script(pi=[{"model": "deepseek-v4.1-flash", "stdout": rows(1)}])
+    assert world.run("review-loop") == 0
+    fresh = world.reviews("pi")[len(calls) :]
+    assert called_models(fresh) == ["deepseek-v4.1-flash"], "an expired challenger was called"
+    state = json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
+    assert len(state["consumed"]) == 2 and state["consumed"][1].startswith("lens:")
+
+
+def test_the_free_round_reads_the_whole_diff_without_lens_questions(world: World) -> None:
+    """The free second round reads the whole post-repair diff and carries no lens prompt (criteria 9, 25).
+
+    The class flip makes a plans/ hunk part of the change diff; the legacy
+    implementation-only free diff filters that file out, so its presence in a
+    free-round prompt is the whole-diff evidence. The reachable pool offers two
+    distinct families, so the round seats two models and reports the shortfall
+    instead of filling it.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    research = world.root / "plans" / "changes" / "demo" / "research.md"
+    research.write_text(
+        research.read_text(encoding="utf-8").replace("class: bounded", "class: feature"), encoding="utf-8"
+    )
+
+    def seat_steps() -> list[dict]:
+        return [
+            {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+            {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+            {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+        ]
+
+    for _ in stage2_review_policy.APPROVED_IDS:
+        world.script(pi=seat_steps())
+        assert world.run("review-loop") == 0
+        decide_record(world, status="rejected — noise")
+    world.script(pi=seat_steps())
+    assert world.run("review-loop") == 0
+    state = json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
+    assert [key for key in state["consumed"] if key.startswith("lens:")] == [
+        f"lens:{lens_id}" for lens_id in stage2_review_policy.APPROVED_IDS
+    ]
+    assert state["consumed"][-1] == "free-round"
+    free = world.reviews("pi")[-2:]
+    assert len(free) == 2, "two distinct families seat the free round; the shortfall is reported, not filled"
+    body = (world.root / "prompts" / "04b-review-loop.md").read_text(encoding="utf-8")
+    body_lines = [line for line in body.splitlines() if line.strip()]
+    middle = body_lines[len(body_lines) // 2]
+    for call in free:
+        prompt = prompt_of(call)
+        assert "Lens:" not in prompt and "Check questions:" not in prompt, "round 2 asked lens questions"
+        assert middle in prompt, "the free round's prompt lost the loop's ordinary body"
+        assert "+class: feature" in prompt, "the free round read the implementation diff, not the whole change diff"
 
 
 REVIEW_VERBS = ("spec-review", "review-loop", "review", "probe")

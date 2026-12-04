@@ -4,7 +4,7 @@ category: architecture
 status: proposed
 created: 2026-10-16
 last_reviewed: 2026-11-24
-updated: 2026-11-24
+updated: 2026-12-04
 owner: framework-architect
 provenance: ai-drafted-reviewed
 produced_by: {kind: llm-session, name: claude-code, version: "2026-10-16"}
@@ -99,8 +99,23 @@ The review loop (phase 4b) and the research of larger changes (phase 1) use swar
 
 ### Review swarm
 
-The loop runs in **review stages** until a **clean round**: every row is
-decided and none is accepted.
+A fresh run under the central
+`review_loop` declaration in `model-endpoints.yaml` runs the **focused
+loop**: each of the five approved lenses is reviewed by two seats
+(the fixed DeepSeek Flash seat and a seeded drawn challenger), each prompt
+asks only that lens's check questions, and an eligible full change then gets
+one free second round over the whole diff by up to three distinct-family
+models — unless round 1 found only repair-repaired MINORs (the minor-only
+early end). A `bounded` change and a text-only change skip the free round;
+text-only skips the loop entirely. Phase 6 bounds its re-checks: one ordinary
+re-check, plus the run's single night exception or a single-use maintainer
+authorization. The focused route, its budget and the weekly clean-up
+collection of style MINORs are specified in
+[ADR 0027](adr/0027-focused-review-with-a-shadow-period.md); the legacy
+stages below stay for runs whose snapshot predates the policy.
+
+A legacy run goes through **review stages** until a **clean round**: every
+row is decided and none is accepted.
 
 | Review stage | Who reviews | Input | Cost |
 | --- | --- | --- | --- |

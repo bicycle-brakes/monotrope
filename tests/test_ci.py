@@ -4709,3 +4709,23 @@ def test_research_handoff_blocks_local_and_hosted_verification() -> None:
     ci = ci_gates.generate_ci()
     assert "id: research-handoff" in ci and "python3 scripts/check_research_handoff.py" in ci
     assert (REPO_ROOT / "scripts" / "check_research_handoff.py").is_file()
+
+
+def test_formality_gate_uses_same_merge_base_locally_and_in_ci() -> None:
+    """Criterion 14: the formalities gate resolves one merge base for both callers, never two.
+
+    Planted fault: a second, differing merge-base resolution (a local default of
+    `HEAD~1`, or a hosted caller passing the PR head instead of the base commit)
+    makes an untouched legacy line block locally or pass in CI.
+    """
+    import check_review_formalities as formalities
+
+    source = (REPO_ROOT / "scripts" / "check_review_formalities.py").read_text(encoding="utf-8")
+    assert source.count('"git", "merge-base"') == 1, "a second merge-base resolution diverges hosted from local"
+    assert formalities.resolve_base(None) == "origin/main"
+    assert formalities.resolve_base("1234567") == "1234567"
+    assert formalities.merge_base_command("origin/main") == ["git", "merge-base", "HEAD", "origin/main"]
+    assert formalities.merge_base_command(formalities.resolve_base(None)) == formalities.merge_base_command(
+        formalities.resolve_base("origin/main")
+    )
+    assert formalities.merge_base_command("1234567") == ["git", "merge-base", "HEAD", "1234567"]

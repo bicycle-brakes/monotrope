@@ -1,0 +1,680 @@
+"""Focused-loop run evidence: every mechanism is driven offline against its fault.
+
+No model is called. Each test plants the fault its ledger row names — a shared
+answer, a replayed seat, an invented ratio, a deferred MAJOR, a wrong roster —
+and asserts the mechanism refuses it.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+
+import stage2_review_lenses as lenses  # noqa: E402
+import stage2_review_policy as policy_mod  # noqa: E402
+
+FIXED = "deepseek-v4.1-flash"
+CHALLENGER = "glm-5.3-flash"
+OTHER = "qwen3.8-flash"
+THIRD = "minimax-m3"
+KIMI = "kimi-k3"
+LENS = "spec-fidelity-and-scope"
+DIGEST = "sha256:abc"
+REVISION = "0ebe2095c2"
+
+
+def mini_policy(**changes: object) -> dict:
+    """A valid-looking policy fragment; only the fields the mechanisms read are present."""
+    base: dict = {
+        "seat1_model": FIXED,
+        "seat1_since": "2026-11-08",
+        "challenger_pool": [CHALLENGER, OTHER, THIRD],
+        "free_pool": [CHALLENGER, OTHER, THIRD, KIMI],
+        "free_substitutes": [KIMI, THIRD, OTHER],
+        "free_seats": 3,
+        "lens_seats": 2,
+        "finding_cap": 5,
+        "minor_early_end": True,
+        "mode": "shadow",
+        "trigger": "singleton_share",
+        "comparison": "gt",
+        "threshold": 0.5,
+        "phase6_rechecks": 1,
+        "rounds": 2,
+        "model_families": {
+            FIXED: "deepseek",
+            CHALLENGER: "glm",
+            OTHER: "qwen",
+            THIRD: "minimax",
+            KIMI: "kimi",
+            "gpt-6.1-terra": "openai",
+        },
+        "lenses": [
+            {
+                "id": LENS,
+                "questions": [{"text": "Does every criterion hold?", "source": "decisions.md#Q-13"}],
+                "substitutes": [CHALLENGER, OTHER, THIRD],
+            },
+            {
+                "id": "tests-as-evidence",
+                "questions": [{"text": "Does each criterion have evidence?", "source": "decisions.md#Q-13"}],
+                "substitutes": [CHALLENGER, OTHER, THIRD],
+            },
+        ],
+    }
+    base.update(changes)
+    return base
+
+
+def seat(model: str, rows: list[dict] | None = None, status: str = "done", admitted: list[dict] | None = None) -> dict:
+    """One seat result as the run state stores it."""
+    return {
+        "model": model,
+        "status": status,
+        "rows": rows if rows is not None else [],
+        "admitted": admitted or rows or [],
+    }
+
+
+def row(
+    sid: str = "P6-1",
+    severity: str = "MAJOR",
+    file: str = "src/app.py",
+    line: int | None = 1,
+    mechanism: str = "retry",
+    trigger: str = "resume",
+    invariant: str = "no replay",
+    lens: str = LENS,
+    model: str = CHALLENGER,
+    disposition: str = "accepted",
+    category: str = "logic",
+    **extra: object,
+) -> dict:
+    """One finding row with the recorded mechanism triple."""
+    base: dict = {
+        "id": sid,
+        "severity": severity,
+        "file": file,
+        "line": line,
+        "mechanism": mechanism,
+        "trigger": trigger,
+        "invariant": invariant,
+        "lens": lens,
+        "model": model,
+        "disposition": disposition,
+        "category": category,
+    }
+    base.update(extra)
+    return base
+
+
+def focused_state(lens_seats: list[dict]) -> dict:
+    """A run state whose focused round holds one lens with the given seats."""
+    return {
+        "rounds": {"focused": {"lenses": {LENS: {"seats": lens_seats}}}, "free-round": {}},
+        "phase6": {"rechecks_used": 0, "night_used": False, "night_mechanism": None, "authorizations": []},
+    }
+
+
+# ---------------------------------------------------------------------------
+# Criterion 2 — two seeded independent seats, full and bounded alike
+# ---------------------------------------------------------------------------
+
+
+def test_two_seeded_independent_seats_for_full_and_bounded() -> None:
+    """The roster is the fixed seat plus a recorded seeded draw; shared answers are a finding."""
+    pol = mini_policy()
+    reachable = {CHALLENGER, OTHER, THIRD}
+    roster = lenses.focused_roster(pol, LENS, reachable, seed=7)
+    assert roster["seats"][0] == FIXED and len(roster["seats"]) == 2
+    assert roster["draw"]["seed"] == 7
+    assert roster["draw"]["picked"] in roster["draw"]["pool"] == [CHALLENGER, OTHER, THIRD]
+    assert roster["draw"]["picked"] not in [FIXED]
+    # the same seed recomputes the same draw; a second lens draws independently with its own seed
+    assert lenses.focused_roster(pol, LENS, reachable, seed=7)["draw"]["picked"] == roster["draw"]["picked"]
+    second = lenses.focused_roster(pol, "tests-as-evidence", reachable, seed=8)
+    assert second["draw"]["seed"] == 8
+    # a bounded change seats the same two independent reviewers: the roster does not shrink
+    bounded = lenses.focused_roster(pol, LENS, reachable, seed=7)
+    assert len(bounded["seats"]) == pol["lens_seats"] == 2
+    # two seats answering with the same rows are not independent evidence
+    shared = [seat(FIXED, [row()]), seat(CHALLENGER, [row()])]
+    assert lenses.shared_answer_problems(shared)
+    assert lenses.shared_answer_problems([seat(FIXED, [row("a")]), seat(CHALLENGER, [row("b")])]) == []
+
+
+# ---------------------------------------------------------------------------
+# Criterion 6 — the frozen run state pins policy, revision and completed seats
+# ---------------------------------------------------------------------------
+
+
+def test_resume_pins_snapshot_and_completed_seats() -> None:
+    """A resumed run refuses a drifted declaration or revision and never replays a completed seat."""
+    pol = mini_policy()
+    state = lenses.new_run_state(pol, DIGEST, REVISION, {"rounds": ["focused"]})
+    lens_state = {"seats": [seat(FIXED, [row("a")], status="done"), seat(CHALLENGER, status="pending")]}
+    state["rounds"]["focused"] = {"lenses": {LENS: lens_state}}
+    # completed seats survive; only the pending seat is pending
+    pending = lenses.pending_seats(state, "focused")
+    assert [item["model"] for item in pending] == [CHALLENGER]
+    # a central-file edit changes the digest, and the run keeps its frozen copy
+    edited = mini_policy(finding_cap=9)
+    new_digest = policy_mod.policy_digest(edited)
+    problems = lenses.resume_problems(state, edited, new_digest, REVISION)
+    assert problems and "frozen policy" in problems[0]
+    assert state["frozen_policy"]["finding_cap"] == 5
+    # same policy and revision: no drift, the seat result carries over without replay
+    assert lenses.resume_problems(state, pol, DIGEST, REVISION) == []
+    # a revision change within one run is refused, not silently merged
+    drifted = lenses.resume_problems(state, pol, DIGEST, "9999999")
+    assert drifted and "revision" in drifted[0]
+
+
+# ---------------------------------------------------------------------------
+# Criterion 7 — union triage preserves rows and groups only true triples
+# ---------------------------------------------------------------------------
+
+
+def test_union_triage_preserves_rows_and_group_ids() -> None:
+    """Raw, non-admitted and triaged rows all survive; groups need mechanism, trigger and invariant."""
+    admitted = [row("P6-1", mechanism=None, trigger=None, invariant=None), row("P6-2")]
+    same = row("P6-3")
+    other_trigger = row("P6-4", trigger="abort")
+    grouped = lenses.union_triage([*admitted, same, other_trigger])
+    ids = {item["id"]: item["group"] for item in grouped}
+    assert ids["P6-2"] == ids["P6-3"] and ids["P6-2"] is not None
+    assert ids["P6-4"] != ids["P6-2"], "a different trigger must not ride the same group"
+    assert ids["P6-1"] is None, "an incomplete triple stays a singleton"
+    assert all(item["group_size"] == 2 for item in grouped if item["id"] in ("P6-2", "P6-3"))
+    # non-admitted rows are retained raw with their reason; only admitted rows ever reach triage
+    rows = [row("P6-9", file="", line=None), row("P6-10")]
+    kept, lost = lenses.admit_rows(rows, cap=5)
+    assert lost and lost[0]["not_admitted_because"]
+    assert len(kept) == 1 and len(kept) + len(lost) == len(rows)
+    # a round-2 defect carries its origin: pre-existing, repair-introduced, or unknown
+    repair_files = {"src/repair.py"}
+    assert lenses.round2_provenance(row("P6-20", file="src/app.py"), repair_files) == "pre-existing"
+    assert lenses.round2_provenance(row("P6-21", file="src/repair.py"), repair_files) == "repair-introduced"
+    assert lenses.round2_provenance(row("P6-22"), None) == "unknown"
+
+
+# ---------------------------------------------------------------------------
+# Criterion 8 — the estimator panel never invents a ratio
+# ---------------------------------------------------------------------------
+
+
+def test_two_seat_overlap_diagnostics() -> None:
+    """Two seats: S=f1+f2, share=f1/S, jackknife=S+f1/2, no Chao; zeros stay None, never fabricated."""
+    panel = lenses.overlap_diagnostics([1, 2])
+    assert panel["seats"] == 2 and panel["S"] == 2 and panel["f1"] == 1 and panel["f2"] == 1
+    assert panel["singleton_share"] == pytest.approx(0.5)
+    assert panel["jackknife"] == pytest.approx(2.5)
+    assert panel["chao"] is None
+    # S=0: no ratio is invented
+    empty = lenses.overlap_diagnostics([])
+    assert empty["S"] == 0 and empty["singleton_share"] is None
+    # one seat: no share and no estimator at all
+    single = lenses.overlap_diagnostics([1])
+    assert single["seats"] == 1 and single["singleton_share"] is None and single["jackknife"] is None
+    # both seats agree on nothing: share 1.0 is real, not a bug
+    assert lenses.overlap_diagnostics([1, 1])["singleton_share"] == pytest.approx(1.0)
+    # three seats: jackknife S+2f1/3, Chao only when f2>0
+    three = lenses.overlap_diagnostics([1, 1, 2])
+    assert three["seats"] == 3 and three["jackknife"] == pytest.approx(3 + 4 / 3)
+    assert three["chao"] == pytest.approx(3 + 4 / 2)
+    assert lenses.overlap_diagnostics([1, 1, 1])["chao"] is None
+
+
+# ---------------------------------------------------------------------------
+# Criterion 9 — shadow runs the free round; only the repaired-minor end skips it
+# ---------------------------------------------------------------------------
+
+
+def test_shadow_round_and_repaired_minor_early_end() -> None:
+    """A low singleton share alone never skips the round; the minor-only early end needs every repair."""
+    pol = mini_policy()
+    # a lens signal never skips the shadow round: accepted MAJOR rows, share low
+    state = focused_state([seat(FIXED, [row()]), seat(CHALLENGER, [])])
+    assert lenses.free_round_due(state, pol, "architectural") is True
+    # the early end: exactly one accepted finding, MINOR, repair-category, repaired
+    minor = row("P6-5", severity="MINOR", category="logic", disposition_detail="repaired")
+    early = focused_state([seat(FIXED, [minor]), seat(CHALLENGER, [])])
+    assert lenses.free_round_due(early, pol, "architectural") is False
+    # the same MINOR left unrepaired keeps the round due
+    open_minor = row("P6-5", severity="MINOR", category="logic", disposition_detail="open")
+    assert lenses.free_round_due(focused_state([seat(FIXED, [open_minor])]), pol, "architectural") is True
+    # a MAJOR anywhere among the findings voids the early end
+    mixed = focused_state([seat(FIXED, [minor, row()]), seat(CHALLENGER, [])])
+    assert lenses.free_round_due(mixed, pol, "architectural") is True
+    # no findings at all: the round runs (zero findings are weak evidence)
+    assert lenses.free_round_due(focused_state([seat(FIXED, []), seat(CHALLENGER, [])]), pol, "architectural") is True
+    # the exception is configurable off
+    assert lenses.free_round_due(early, mini_policy(minor_early_end=False), "architectural") is True
+    # a deferred clean-up MINOR does not block the early end; a repair-category one does
+    deferred = row("P6-6", severity="MINOR", category="clear-style", disposition_detail="deferred — clean-up")
+    assert lenses.free_round_due(focused_state([seat(FIXED, [minor, deferred])]), pol, "architectural") is False
+    # a persisted run state (`lens`, not `rounds`) reads back the same rows; a
+    # drawn roster seat, which names its model only, contributes none
+    persisted = {"lens": {LENS: {"seats": [FIXED, seat(CHALLENGER, [minor])]}}, "rounds": {}}
+    assert lenses.round1_accepted_rows(persisted) == [minor]
+
+
+# ---------------------------------------------------------------------------
+# Criterion 10 — the calibration report counts complete full changes only
+# ---------------------------------------------------------------------------
+
+
+def test_calibration_counts_only_complete_full_changes() -> None:
+    """Bounded, text-only, incomplete, early-ended, stopped and duplicate changes stay out."""
+    records = [
+        {"name": "full-complete", "klass": "architectural", "complete": True},
+        {"name": "bounded", "klass": "bounded", "complete": True},
+        {"name": "text-only", "klass": "feature", "complete": True, "text_only": True},
+        {"name": "incomplete", "klass": "feature", "complete": False},
+        {"name": "early", "klass": "feature", "complete": True, "early_ended": True},
+        {"name": "stopped", "klass": "feature", "complete": True, "stopped": True},
+        {"name": "full-complete", "klass": "architectural", "complete": True},
+    ]
+    report = lenses.calibration_candidates(records)
+    assert report["eligible"] == ["full-complete"]
+    assert report["count"] == 1
+    assert report["excluded"]["bounded"] == ["bounded"]
+    assert report["excluded"]["text-only"] == ["text-only"]
+    assert report["excluded"]["incomplete"] == ["incomplete"]
+    assert report["excluded"]["early"] == ["early-ended"]
+    assert report["excluded"]["stopped"] == ["stopped"]
+    assert report["excluded"]["full-complete"] == ["duplicate"]
+
+
+# ---------------------------------------------------------------------------
+# Criterion 11 — live triggers on a defined share above the threshold, one round
+# ---------------------------------------------------------------------------
+
+
+def test_live_trigger_and_undefined_share() -> None:
+    """An undefined share never triggers; a defined share compares per the approved comparison."""
+    pol = mini_policy(mode="live")
+    triggered = focused_state([seat(FIXED, [row("a")]), seat(CHALLENGER, [row("b")])])
+    state = focused_state([seat(FIXED, [row("a")]), seat(CHALLENGER, [])])
+    # fabricate the panels explicitly: 1.0 triggers, 0.4 does not (gt), 0.5 does under ge
+    triggered["rounds"]["focused"]["lenses"][LENS]["panel"] = lenses.overlap_diagnostics([1, 1])
+    state["rounds"]["focused"]["lenses"][LENS]["panel"] = {"seats": 2, "S": 2, "f1": 1, "f2": 1, "singleton_share": 0.4}
+    assert lenses.free_round_due(triggered, pol, "architectural") is True
+    assert lenses.free_round_due(state, pol, "architectural") is False
+    ge = mini_policy(mode="live", comparison="ge")
+    assert lenses.free_round_due(state, ge, "architectural") is False
+    state["rounds"]["focused"]["lenses"][LENS]["panel"]["singleton_share"] = 0.5
+    assert lenses.free_round_due(state, ge, "architectural") is True
+    # an undefined share (S=0 or one seat) is weak evidence, never a trigger
+    undefined = focused_state([seat(FIXED, [])])
+    undefined["rounds"]["focused"]["lenses"][LENS]["panel"] = lenses.overlap_diagnostics([])
+    assert lenses.free_round_due(undefined, pol, "architectural") is False
+    missing = focused_state([seat(FIXED, [])])
+    missing["rounds"]["focused"]["lenses"][LENS]["panel"] = lenses.overlap_diagnostics([1])
+    assert lenses.free_round_due(missing, pol, "architectural") is False
+    # live never schedules the round for bounded or text-only changes either
+    assert lenses.free_round_due(triggered, pol, "bounded") is False
+    assert lenses.free_round_due(triggered, pol, "architectural", text_only=True) is False
+
+
+# ---------------------------------------------------------------------------
+# Criterion 12 — one final repair after round 2, no third loop round
+# ---------------------------------------------------------------------------
+
+
+def test_round_two_one_final_repair() -> None:
+    """Round-2 findings demand one repair; a MAJOR outside the diff is not deferred; no third round."""
+    pol = mini_policy()
+    plan = policy_mod.seat_plan(pol, "architectural", text_only=False)
+    assert [stage["kind"] for stage in plan["rounds"]] == ["focused", "free-round"], "no third round is scheduled"
+    outside = row("P6-30", severity="MAJOR", file="docs/elsewhere.md")
+    inside = row("P6-31", severity="MINOR", category="logic", disposition_detail="open")
+    state = {"rounds": {"free-round": {"seats": [seat(CHALLENGER, [outside, inside])]}}}
+    pending = lenses.pending_final_repairs(state)
+    assert [item["id"] for item in pending] == ["P6-30", "P6-31"], "a required repair is never deferred"
+    # after the one repair the plan holds nothing further: the kinds stay two
+    assert len(plan["rounds"]) == 2
+    # taste and clean-up minors of round 2 ride the PR limit or the week, not a repair
+    taste = row("P6-32", severity="MINOR", category="taste", disposition_detail="pr-limit")
+    state["rounds"]["free-round"]["seats"][0]["admitted"].append(taste)
+    assert [item["id"] for item in lenses.pending_final_repairs(state)] == ["P6-30", "P6-31"]
+
+
+# ---------------------------------------------------------------------------
+# Criterion 13 — MINOR disposition follows the defect's nature
+# ---------------------------------------------------------------------------
+
+
+def test_minor_dispositions() -> None:
+    """Logic, state, tests, security and false statements repair; style goes weekly; taste is a PR limit."""
+    for category in ("logic", "state", "tests", "security", "false-statement", "anything-else"):
+        assert lenses.minor_disposition(row(category=category)) == "repair", category
+    assert lenses.minor_disposition(row(category="maintainability")) == "weekly-clean-up"
+    assert lenses.minor_disposition(row(category="clear-style")) == "weekly-clean-up"
+    assert lenses.minor_disposition(row(category="taste")) == "pr-limit"
+    # a logic MINOR reported under the maintainability lens still requires repair
+    logic_on_maint_lens = row("P6-40", severity="MINOR", category="logic", lens="maintainability")
+    assert "P6-40" in [item["id"] for item in lenses.repairs_required([logic_on_maint_lens])]
+    # maintainability alone never causes a repair
+    style_only = row("P6-41", severity="MINOR", category="maintainability")
+    assert lenses.repairs_required([style_only]) == []
+    # MAJOR and BLOCKER always repair, whatever their category
+    assert [item["id"] for item in lenses.repairs_required([row("P6-42", severity="BLOCKER", category="taste")])] == [
+        "P6-42"
+    ]
+
+
+# ---------------------------------------------------------------------------
+# Criterion 15 — the bounded phase-6 budget, night and maintainer exceptions
+# ---------------------------------------------------------------------------
+
+
+def test_review_budget_night_and_maintainer_authorization() -> None:
+    """The ordinary budget refuses, the night exception runs once, each authorization is single-use."""
+    pol = mini_policy(phase6_rechecks=1)
+    state = lenses.new_run_state(pol, DIGEST, REVISION, {})
+    assert lenses.phase6_refusal(state, pol) is None
+    lenses.record_phase6_review(state)
+    spent = lenses.phase6_refusal(state, pol)
+    assert spent and "budget" in spent
+    # the night exception needs one evidenced repaired mechanism, and runs once
+    refusal = lenses.phase6_refusal(state, pol, night=True)
+    assert refusal and "mechanism" in refusal
+    state["phase6"]["night_mechanism"] = "retry-mechanism"
+    assert lenses.phase6_refusal(state, pol, night=True) is None
+    lenses.record_phase6_review(state, night=True)
+    assert lenses.phase6_refusal(state, pol, night=True) and "once" in lenses.phase6_refusal(state, pol, night=True)
+    # a maintainer authorization permits one re-check of its repair, later choices are not denied
+    lenses.add_authorization(state, "m-1", "retry-mechanism", "abc123")
+    assert lenses.phase6_refusal(state, pol, authorization_id="m-1") is None
+    lenses.record_phase6_review(state, authorization_id="m-1")
+    assert lenses.phase6_refusal(state, pol, authorization_id="m-1") and "single-use" in lenses.phase6_refusal(
+        state, pol, authorization_id="m-1"
+    )
+    lenses.add_authorization(state, "m-2", "other-mechanism", "def456")
+    assert lenses.phase6_refusal(state, pol, authorization_id="m-2") is None
+    # an unknown authorization is not a route around the budget
+    assert lenses.phase6_refusal(state, pol, authorization_id="m-9") and "not recorded" in lenses.phase6_refusal(
+        state, pol, authorization_id="m-9"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Criterion 16 — linked findings demand a mechanism fix
+# ---------------------------------------------------------------------------
+
+
+def test_linked_phase_six_findings_require_mechanism_instruction() -> None:
+    """Two confirmed findings of one mechanism need a mechanism repair instruction, not the latest case."""
+    linked = {"retry-mechanism", "receipt-mechanism"}
+    assert lenses.repair_instruction_problems("fix only the latest case in src/app.py:42", linked)
+    assert (
+        lenses.repair_instruction_problems(
+            "mechanism fix: close retry-mechanism and receipt-mechanism at the choke point", linked
+        )
+        == []
+    )
+    # a single linked finding imposes no mechanism wording
+    assert lenses.repair_instruction_problems("fix the latest case", {"only-mechanism"}) == []
+
+
+# ---------------------------------------------------------------------------
+# Criterion 17 — retries, declared substitutions and complete chunk coverage
+# ---------------------------------------------------------------------------
+
+
+def test_substitution_and_complete_chunk_coverage() -> None:
+    """A failed seat is never clean; replacements are declared and family-eligible; chunks cover all."""
+    pol = mini_policy()
+    attempts = [
+        {"model": OTHER, "replaces": CHALLENGER, "lens": LENS, "status": "done", "seated_models": [FIXED, OTHER]},
+        {
+            "model": "undeclared-model",
+            "replaces": CHALLENGER,
+            "lens": LENS,
+            "status": "done",
+            "seated_models": [FIXED, "undeclared-model"],
+        },
+    ]
+    problems = lenses.substitution_problems(attempts, pol, set())
+    assert any("not a declared substitute" in item for item in problems)
+    assert any("no declared family" in item for item in problems)
+    failed = [{"model": OTHER, "replaces": None, "lens": LENS, "status": "failed", "seated_models": [FIXED, OTHER]}]
+    assert any("not clean" in item for item in lenses.substitution_problems(failed, pol, set()))
+    sole = [{"model": FIXED, "replaces": None, "lens": LENS, "status": "done", "seated_models": [FIXED]}]
+    assert any("implementer family" in item for item in lenses.substitution_problems(sole, pol, {"deepseek"}))
+    # chunk coverage: every file once, every chunk done
+    files = ["src/a.py", "src/b.py", "src/c.py"]
+    chunks = [
+        {"label": "c1", "files": ["src/a.py", "src/b.py"], "status": "done"},
+        {"label": "c2", "files": ["src/c.py"], "status": "done"},
+    ]
+    assert lenses.chunk_coverage_problems(chunks, files) == []
+    incomplete = [chunks[0], {"label": "c2", "files": ["src/c.py"], "status": "failed"}]
+    assert any("incomplete" in item for item in lenses.chunk_coverage_problems(incomplete, files))
+    assert any("miss files" in item for item in lenses.chunk_coverage_problems(chunks[:1], files))
+    doubled = [chunks[0], {"label": "c2", "files": ["src/a.py"], "status": "done"}]
+    assert any("twice" in item for item in lenses.chunk_coverage_problems(doubled, ["src/a.py", "src/b.py"]))
+    # the waiting state stops the run five hours after it was persisted
+    waiting = {"waiting_since": 1000.0}
+    assert lenses.waiting_stop_due(waiting, 1000.0 + lenses.WAITING_STOP_SECONDS) is True
+    assert lenses.waiting_stop_due(waiting, 1000.0 + lenses.WAITING_STOP_SECONDS - 1) is False
+
+
+# ---------------------------------------------------------------------------
+# Criterion 18 — per-model and per-lens shares with honest provenance
+# ---------------------------------------------------------------------------
+
+
+def test_model_lens_shares_and_measurement_provenance() -> None:
+    """Shares are accepted over triaged with counts; absent measures are named; dedup gates the overtake."""
+    rows = [
+        row("a", model=CHALLENGER, disposition="accepted"),
+        row("b", model=CHALLENGER, disposition="rejected"),
+        row("c", model=FIXED, disposition="accepted"),
+        row("d", model=FIXED, disposition="rejected", lens="maintainability"),
+    ]
+    shares = lenses.model_lens_shares(rows)
+    assert shares["by_model"][CHALLENGER] == {"share": pytest.approx(0.5), "accepted": 1, "triaged": 2}
+    assert shares["by_lens"][LENS]["triaged"] == 3
+    # a model with no triaged rows reports None, never a fabricated ratio
+    # (an undecided row is not triaged: it counts in no share)
+    assert lenses.model_lens_shares([row("e", model=OTHER, disposition="undecided")])["by_model"][OTHER] == {
+        "share": None,
+        "accepted": 0,
+        "triaged": 0,
+    }
+    assert lenses.measurement_problems({"tokens": None, "duration": 12}) == [
+        "tokens was not measured; the run records the gap instead of a guess"
+    ]
+    # the fixed-seat overtake: dedup by run and source row, both models need 20 triaged rows
+    pol = mini_policy()
+    since_rows = []
+    for index in range(20):
+        since_rows.append(
+            {
+                "run": "r1",
+                "source_row": f"f{index}",
+                "model": FIXED,
+                "lens": LENS,
+                "date": "2026-11-09",
+                "disposition": "accepted" if index < 10 else "rejected",
+            }
+        )
+        since_rows.append(
+            {
+                "run": "r2",
+                "source_row": f"c{index}",
+                "model": CHALLENGER,
+                "lens": LENS,
+                "date": "2026-11-09",
+                "disposition": "accepted" if index < 12 else "rejected",
+            }
+        )
+    overtake = lenses.seat1_overtake(since_rows, pol)
+    assert overtake["lenses"][LENS]["overtake"] is True
+    assert overtake["lenses"][LENS]["model"] == CHALLENGER
+    # a challenger below 20 triaged rows never flags, whatever its share
+    fixed_rows = [item for item in since_rows if item["model"] == FIXED]
+    thin = [item for item in since_rows if item["model"] == CHALLENGER][:19]
+    assert lenses.seat1_overtake(fixed_rows + thin, pol)["lenses"][LENS]["overtake"] is False
+    # duplicates collapse; rows from before seat1_since do not count
+    duplicated = since_rows + [dict(since_rows[0])]
+    assert lenses.seat1_overtake(duplicated, pol)["lenses"][LENS]["overtake"] is True
+    predated = [dict(item, date="2026-11-01") for item in since_rows]
+    assert lenses.seat1_overtake(predated, pol)["lenses"][LENS]["overtake"] is False
+
+
+# ---------------------------------------------------------------------------
+# Criterion 25 — the free roster: distinct families, mixed, shortfall reported
+# ---------------------------------------------------------------------------
+
+
+def test_free_round_initial_mixed_family_roster() -> None:
+    """Up to three distinct families, at most one implementer member; shortfalls are reported, not filled."""
+    pol = mini_policy()
+    implementers = {"glm"}
+    roster = lenses.free_roster(pol, {CHALLENGER, OTHER, THIRD, KIMI}, seed=3, implementer_families=implementers)
+    assert len(roster["seats"]) == 3 and roster["shortfall"] == 0
+    families = [pol["model_families"][model] for model in roster["seats"]]
+    assert len(families) == len(set(families)), "duplicate families are refused"
+    assert "openai" not in families
+    assert sum(1 for family in families if family in implementers) <= 1
+    assert roster["seed"] == 3 and roster["pool"]
+    # a reachable pool smaller than free_seats reports the shortfall instead of filling it
+    short = lenses.free_roster(pol, {OTHER}, seed=3, implementer_families=implementers)
+    assert len(short["seats"]) == 1 and short["shortfall"] == 2
+    # one seat never sits on an implementer family
+    lone = mini_policy(free_seats=1, free_pool=[CHALLENGER])
+    empty = lenses.free_roster(lone, {CHALLENGER}, seed=3, implementer_families={"glm"})
+    assert empty["seats"] == [] and empty["shortfall"] == 1
+
+
+# ---------------------------------------------------------------------------
+# Criterion 26 — a bounded change never gets a second loop round
+# ---------------------------------------------------------------------------
+
+
+def test_bounded_change_skips_free_round() -> None:
+    """Whatever the signals, a bounded change's plan holds the focused round only."""
+    pol = mini_policy()
+    state = focused_state([seat(FIXED, [row()]), seat(CHALLENGER, [row("b")])])
+    assert lenses.free_round_due(state, pol, "bounded") is False
+    assert lenses.free_round_due(state, mini_policy(mode="live"), "bounded") is False
+    plan = policy_mod.seat_plan(pol, "bounded", text_only=False)
+    assert [stage["kind"] for stage in plan["rounds"]] == ["focused"]
+
+
+# ---------------------------------------------------------------------------
+# Criterion 27 — findings need a file and a line; line 0 names an absent item
+# ---------------------------------------------------------------------------
+
+
+def test_findings_require_file_and_line() -> None:
+    """A locationless row is not admitted but stays in the report; line 0 with a path is a location."""
+    rows = [
+        row("P6-50", file="", line=None),
+        row("P6-51", file="src/app.py", line=None),
+        row("P6-52", file="src/absent.py", line=0),
+        row("P6-53"),
+    ]
+    admitted, rejected = lenses.admit_rows(rows, cap=5)
+    assert [item["id"] for item in admitted] == ["P6-52", "P6-53"]
+    assert [item["id"] for item in rejected] == ["P6-50", "P6-51"]
+    assert all("no file and line" in item["not_admitted_because"] for item in rejected)
+    # every raw row survives in the answer structure
+    assert len(admitted) + len(rejected) == len(rows)
+    # the shares build only on admitted rows: two admitted, one triaged per lens here
+    assert lenses.model_lens_shares(admitted)["by_lens"][LENS]["triaged"] == 2
+    # a locationless BLOCKER is reported as not admitted, not escalated
+    blocker = row("P6-54", severity="BLOCKER", file="", line=None)
+    _, rejected_blocker = lenses.admit_rows([blocker], cap=5)
+    assert rejected_blocker and rejected_blocker[0]["not_admitted_because"]
+
+
+# ---------------------------------------------------------------------------
+# Criterion 28 — the MINOR cap; MAJOR and BLOCKER exempt
+# ---------------------------------------------------------------------------
+
+
+def test_cap_exempts_major_and_blocker() -> None:
+    """A sixth MINOR is not admitted; a sixth MAJOR is never dropped for the cap."""
+    minors = [row(f"m{index}", severity="MINOR") for index in range(6)]
+    admitted, rejected = lenses.admit_rows(minors, cap=5)
+    assert len(admitted) == 5 and len(rejected) == 1
+    assert "cap" in rejected[0]["not_admitted_because"]
+    majors = [row(f"M{index}", severity="MAJOR") for index in range(6)]
+    admitted_majors, rejected_majors = lenses.admit_rows(majors, cap=1)
+    assert len(admitted_majors) == 6 and rejected_majors == []
+    blockers = [row(f"B{index}", severity="BLOCKER") for index in range(3)]
+    assert len(lenses.admit_rows(blockers, cap=1)[0]) == 3
+
+
+# ---------------------------------------------------------------------------
+# Criterion 29 — every physical call prompt carries the evidence self-check
+# ---------------------------------------------------------------------------
+
+
+def test_prompt_requires_self_check() -> None:
+    """Focused and free-round prompts both instruct one self-check per physical call."""
+    lens = {"id": LENS, "questions": [{"text": "Does every criterion hold?", "source": "decisions.md#Q-13"}]}
+    prompts = [lenses.focused_prompt(lens, "diff text"), lenses.free_round_prompt("diff text")]
+    assert lenses.prompt_problems(prompts) == []
+    assert all(lenses.SELF_CHECK_SENTENCE in prompt for prompt in prompts)
+    assert lenses.prompt_problems(["review the diff and answer"]) == [
+        "prompt 0 omits the self-check a reviewer must run before answering"
+    ]
+    # a chunked physical call carries the same format: the lens id, the answer columns, the cap note
+    assert "spec-fidelity-and-scope" in prompts[0] and "invariant" in prompts[0] and "five MINOR" in prompts[0]
+    assert "no lens" not in prompts[1]
+
+
+# ---------------------------------------------------------------------------
+# Criterion 30 — a text-only change skips phase 4b entirely
+# ---------------------------------------------------------------------------
+
+
+def test_text_only_skips_loop() -> None:
+    """Markdown-only diffs skip the loop; any code or excluded-directory file makes it a code change."""
+    assert lenses.text_only_change(["docs/note.md", "plans/changes/x/plan.md"]) is True
+    assert lenses.text_only_change(["scripts/tool.py"]) is False
+    assert lenses.text_only_change(["docs/note.md", "tests/test_x.py"]) is False
+    assert lenses.text_only_change(["prompts/04b-review-loop.md"]) is False
+    assert lenses.text_only_change(["decisions/gates.yaml"]) is False
+    assert lenses.text_only_change([]) is False
+    pol = mini_policy(mode="live")
+    state = focused_state([seat(FIXED, [row("a")]), seat(CHALLENGER, [])])
+    state["rounds"]["focused"]["lenses"][LENS]["panel"] = lenses.overlap_diagnostics([1, 2])
+    assert lenses.free_round_due(state, pol, "architectural", text_only=True) is False
+    assert policy_mod.seat_plan(pol, "architectural", text_only=True)["rounds"] == []
+
+
+# ---------------------------------------------------------------------------
+# Criterion 21 — the weekly clean-up report names uncollected deferred rows
+# ---------------------------------------------------------------------------
+
+
+def test_weekly_cleanup_report_identifies_uncollected_rows() -> None:
+    """Outstanding deferred style rows are named; fixed, tasted and other-week rows stay out."""
+    rows = [
+        {"source_id": "change-a/P6-1", "category": "clear-style", "week": "2026-W48", "status": "deferred"},
+        {"source_id": "change-a/P6-2", "category": "maintainability", "week": "2026-W48", "status": "deferred"},
+        {"source_id": "change-b/P6-3", "category": "clear-style", "week": "2026-W48", "status": "fixed"},
+        {"source_id": "change-b/P6-4", "category": "taste", "week": "2026-W48", "status": "deferred"},
+        {"source_id": "change-c/P6-5", "category": "clear-style", "week": "2026-W49", "status": "deferred"},
+    ]
+    report = lenses.weekly_cleanup_report(rows, "2026-W48", set())
+    assert report == ["change-a/P6-1", "change-a/P6-2"]
+    # a row named in the week's clean-up bead is collected, not outstanding
+    assert lenses.weekly_cleanup_report(rows, "2026-W48", {"change-a/P6-1"}) == ["change-a/P6-2"]
+    # a logic MINOR is never a clean-up row
+    logic_row = {"source_id": "d/P6-6", "category": "logic", "week": "2026-W48", "status": "deferred"}
+    assert lenses.weekly_cleanup_report([logic_row], "2026-W48", set()) == []
+
+
+if __name__ == "__main__":
+    sys.exit(pytest.main([__file__]))
