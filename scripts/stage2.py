@@ -11977,7 +11977,8 @@ def where_places(cell: str, root: Path, change: str | None = None) -> list[tuple
         while len(token) >= 2 and token[0] in wrappers and token[-1] == wrappers[token[0]]:
             token = token[1:-1]
         if token not in tracking.exact:
-            token = token.strip(_WHERE_TRAILING)
+            # Punctuation comes off the end; at the start only an unmatched wrapper does, so `.github/` keeps its dot.
+            token = token.rstrip(_WHERE_TRAILING).lstrip("\"'`<([{*")
         if not token or _WHERE_URL.match(token):
             continue
         if inherited and _WHERE_RANGE_ONLY.fullmatch(token):

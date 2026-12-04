@@ -38174,3 +38174,21 @@ def test_every_inherited_line_form_counts_as_a_place(world: World, first: str, s
         ("src/app.py", "10"),
         ("src/app.py", span),
     ]
+
+
+def test_a_path_with_a_leading_dot_counts_as_a_place(world: World) -> None:
+    """Criterion 5 (phase-6 row F-1). Planted fault: the leading dot is stripped before the path is resolved."""
+    workflow = world.root / ".github" / "workflows" / "ci.yml"
+    workflow.parent.mkdir(parents=True, exist_ok=True)
+    workflow.write_text("on: push\n", encoding="utf-8")
+    git(world.root, "add", "-A", "-f")
+    git(world.root, "commit", "--quiet", "-m", "a tracked dot path")
+    expected = [(".github/workflows/ci.yml", "10"), (".github/workflows/ci.yml", "20")]
+    for cell in (
+        ".github/workflows/ci.yml:10, 20",
+        "`.github/workflows/ci.yml:10`, 20",
+        "(.github/workflows/ci.yml:10, 20)",
+    ):
+        assert stage2.where_places(cell, world.root) == expected, cell
+    for cell in ("./src/app.py:10, 20", "src/app.py:10, 20."):
+        assert stage2.where_places(cell, world.root) == [("src/app.py", "10"), ("src/app.py", "20")], cell
