@@ -268,3 +268,32 @@ Reviewer session: codex 01a23e73-3102-7e21-aa42-da36d7c31b02 — a fresh session
 Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1408 files, 6620 commits, 12 rules.
 
 Runner restoration, 2026-12-04: repair · attempt 1 · route codex — lifecycle fields: plans/changes/guard-no-silencer/plan.md, plans/changes/guard-no-silencer/spec.md — unchanged
+
+Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1408 files, 6632 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-04
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | fix-r5 | tests/test_hook_behaviour.py::guard_code_faults | A guard module containing `from os import *` followed by `system("command")` passes the process-start check. The call starts another program, but the scanner does not resolve names introduced by a wildcard import. [Criterion 2] | Codex | taken — guard test — structural: a closed allowlist instead of a list of forbidden names. Guard modules import os only as `import os`, use only the os attributes they use today, and have no wildcard import; every other process-starting form is a fault | — |
+| P6-2 | MAJOR | SPEC | base | tests/test_hook_behaviour.py::guard_code_faults | A `REGISTRATIONS` command stored in a variable, such as `cmd = "python3 hook.py \|\| true"` followed by `"command": cmd`, passes the template scan. The scanner examines literals inside the dictionary value but does not follow the variable to the prohibited silencer. [Criterion 2] | Codex | taken — guard test — structural: compare the evaluated REGISTRATIONS commands at run time with the pinned texts instead of scanning the source of the dictionary | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_hook_behaviour.py::test_registration_template_silencers_are_detected — fault: adds `|| true` to a registration template — catches without switch: yes, if the template itself contains the fault.
+> Guard evidence: tests/test_hook_behaviour.py::test_adapter_name_alone_is_not_delegation — fault: replaces the guard command with an `echo` of the adapter path — catches without switch: yes, if the registration contains that command.
+> Guard evidence: tests/test_hook_behaviour.py::test_every_guard_group_has_matcher — fault: adds a guard group without a matcher — catches without switch: yes, if the registration contains that group.
+> Guard evidence: tests/test_hook_behaviour.py::test_imported_subprocess_call_is_scanned — fault: adds an aliased `subprocess.run` import and call — catches without switch: yes, if the guard module contains that import.
+> Guard evidence: tests/test_hook_behaviour.py::test_quoted_separator_is_not_delegation — fault: replaces the guard command with an `echo` containing a quoted adapter invocation — catches without switch: yes, if the registration contains that command.
+> Guard evidence: tests/test_hook_behaviour.py::test_dev_null_prefix_is_real_file — fault: redirects output to `/dev/null` instead of `/dev/null.log` — catches without switch: no; the test constructs its own suffix and selects `/dev/null.log` without the switch.
+> Guard evidence: tests/test_hook_behaviour.py::test_alias_process_guard_fault — fault: adds an aliased `subprocess` import and call — catches without switch: no; the test constructs a clean synthetic module without the switch.
+> Guard evidence: tests/test_hook_behaviour.py::test_exact_delegation_guard_fault — fault: prefixes the guard command with `false &&`, preventing adapter execution — catches without switch: yes, if the registration contains that command.
+> Guard evidence: tests/test_hook_behaviour.py::test_shell_token_guard_fault — fault: changes `|| true-helper` to the prohibited `|| true` — catches without switch: no; the test constructs the clean command without the switch.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_process_starts_are_forbidden — fault: adds each of five process-starting imports or calls, including aliased imports and `os` calls — catches without switch: no; the test constructs a clean synthetic module without the switch.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_ordinary_strings_are_not_commands — fault: adds a `subprocess` import alongside an ordinary string containing `|| true` — catches without switch: yes, if the guard module contains that import.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_command_is_pinned_independently_of_template — fault: changes both the registration and its template to an `echo` of the adapter path — catches without switch: yes, if the registration itself contains that command.
+
+Reviewed commit: d810c3f62135dee98be0d1587d8285d08ef74353
+
+Phase 6 verdict: codex 01a2427e-7cca-79f1-ac9b-9f84a64a3d0d, 2026-12-04
+Reviewer session: codex 01a2427e-7cca-79f1-ac9b-9f84a64a3d0d — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
