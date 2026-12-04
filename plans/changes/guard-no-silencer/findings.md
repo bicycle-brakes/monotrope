@@ -244,9 +244,9 @@ Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
 | P6-1 | MAJOR | SPEC | base | tests/test_hook_behaviour.py::_silencer_faults | A report registration such as `bash -c 'command \|\| true'` passes the silencer check because the quoted shell program becomes one token and is never inspected. The inner shell suppresses the command’s failure, so this prohibited form must be rejected. [Criterion 3] | Codex | rejected — named in the spec's Boundary (maintainer, 2026-12-04) | — |
-| P6-2 | MAJOR | SPEC | base | tests/test_hook_behaviour.py::guard_code_faults | A guard subprocess call whose command is assembled as `"command \|\| " + "true"` passes the check: each string fragment is scanned separately, although their combined argument contains the prohibited silencer. [Criterion 2] | Codex | taken — guard test — guard modules may start no program; any process-starting import or call is a fault | — |
-| P6-3 | MAJOR | SPEC | fix-r4 | tests/test_hook_behaviour.py::guard_code_faults | In a guard module that imports subprocess, an unrelated ordinary string such as `message = "example: command \|\| true"` is rejected even though it is not an argument to a subprocess or `os.system` call. The check scans every non-docstring literal in that module, exceeding the specified guard-code surfaces. [Criterion 1] | Codex | taken — guard test — string literals of guard modules are no longer searched | — |
-| P6-4 | MAJOR | SPEC | fix-r4 | tests/test_hook_behaviour.py::delegation_faults | If both a registration and its `REGISTRATIONS` template are changed to `echo scripts/agent_policy_hooks.py`, the delegation check accepts their equality even though neither invokes the policy parser. Every guard command must actually delegate to the adapter. [Criterion 5] | Codex | taken — guard test — each PreToolUse command equals a text pinned in the test, not the template | — |
+| P6-2 | MAJOR | SPEC | base | tests/test_hook_behaviour.py::guard_code_faults | A guard subprocess call whose command is assembled as `"command \|\| " + "true"` passes the check: each string fragment is scanned separately, although their combined argument contains the prohibited silencer. [Criterion 2] | Codex | fixed — guard test — tests/test_hook_behaviour.py::test_guard_process_starts_are_forbidden | — |
+| P6-3 | MAJOR | SPEC | fix-r4 | tests/test_hook_behaviour.py::guard_code_faults | In a guard module that imports subprocess, an unrelated ordinary string such as `message = "example: command \|\| true"` is rejected even though it is not an argument to a subprocess or `os.system` call. The check scans every non-docstring literal in that module, exceeding the specified guard-code surfaces. [Criterion 1] | Codex | fixed — guard test — tests/test_hook_behaviour.py::test_guard_ordinary_strings_are_not_commands | — |
+| P6-4 | MAJOR | SPEC | fix-r4 | tests/test_hook_behaviour.py::delegation_faults | If both a registration and its `REGISTRATIONS` template are changed to `echo scripts/agent_policy_hooks.py`, the delegation check accepts their equality even though neither invokes the policy parser. Every guard command must actually delegate to the adapter. [Criterion 5] | Codex | fixed — guard test — tests/test_hook_behaviour.py::test_guard_command_is_pinned_independently_of_template | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -264,3 +264,7 @@ Reviewed commit: 86acd9af420a056b8b801e77b73b6f1d956a5243
 
 Phase 6 verdict: codex 01a23e73-3102-7e21-aa42-da36d7c31b02, 2026-12-04
 Reviewer session: codex 01a23e73-3102-7e21-aa42-da36d7c31b02 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1408 files, 6620 commits, 12 rules.
+
+Runner restoration, 2026-12-04: repair · attempt 1 · route codex — lifecycle fields: plans/changes/guard-no-silencer/plan.md, plans/changes/guard-no-silencer/spec.md — unchanged

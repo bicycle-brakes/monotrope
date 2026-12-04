@@ -101,13 +101,19 @@ SILENCER_PLANTINGS: tuple[str, ...] = (
 )
 GREP_FILTER = re.compile(r"\bgrep\b")
 
-# The subprocess and os spellings whose string arguments are guard
-# invocations. Comments, docstrings and constructs such as
-# `contextlib.suppress` are outside the check: they are never arguments of
-# these calls. The adapter's own `run()` helper is a bare name with
-# non-literal arguments, so it is never scanned either.
-_SUBPROCESS_CALLS = {"run", "call", "check_call", "check_output", "getoutput", "Popen"}
-_OS_CALLS = {"system", "popen"}
+EXPECTED_COMMANDS = {
+    ".claude/settings.json": 'python3 "$CLAUDE_PROJECT_DIR/scripts/agent_policy_hooks.py" claude-code',
+    ".agents/hooks.json": (
+        "cd .. && ${HARNESS_PYTHON:-$( [ -x .venv/bin/python ] && printf .venv/bin/python "
+        "|| printf python3 )} scripts/agent_policy_hooks.py antigravity"
+    ),
+}
+PROCESS_MODULES = {"subprocess", "pty", "multiprocessing"}
+
+
+def _process_os_name(name: str) -> bool:
+    return name in {"system", "popen", "fork", "posix_spawn"} or name.startswith(("exec", "spawn"))
+
 
 DEFERRED_ENFORCER = (
     "tests/test_hook_behaviour.py::test_guards_fail_closed_with_exit_2_on_missing_interpreter_or_unreadable_input"
@@ -216,7 +222,7 @@ def registration_silencer_faults(root: Path, rel: str, events: tuple[str, ...]) 
 
 
 def guard_code_faults(root: Path, rel: str) -> list[str]:
-    """Prohibited silencers in the shell and subprocess invocations of one guard script."""
+    """Reject process-starting imports and calls, and silenced registration templates."""
     path = root / rel
     if not path.is_file():
         return [f"guard code {rel} is missing"]
@@ -250,33 +256,34 @@ def guard_code_faults(root: Path, rel: str) -> list[str]:
                             for part in ast.walk(value):
                                 if isinstance(part, ast.Constant) and isinstance(part.value, str):
                                     faults.extend(_silencer_faults(f"{rel} (REGISTRATIONS)", part.value))
-    uses_process = any(
-        isinstance(node, ast.Import)
-        and any(alias.name == "subprocess" for alias in node.names)
-        or isinstance(node, ast.ImportFrom)
-        and node.module == "subprocess"
-        or isinstance(node, ast.Call)
-        and (
-            isinstance(node.func, ast.Attribute)
-            and node.func.attr in _OS_CALLS
-            or isinstance(node.func, ast.Name)
-            and node.func.id in _OS_CALLS
-        )
-        for node in ast.walk(tree)
-    )
-    if uses_process:
-        docstrings = {
-            id(node.body[0].value)
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Module | ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef)
-            and node.body
-            and isinstance(node.body[0], ast.Expr)
-            and isinstance(node.body[0].value, ast.Constant)
-            and isinstance(node.body[0].value.value, str)
-        }
-        for node in ast.walk(tree):
-            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in docstrings:
-                faults.extend(_silencer_faults(f"{rel} (invocation)", node.value))
+    os_aliases = {"os"}
+    direct_calls: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if alias.name.split(".")[0] in PROCESS_MODULES:
+                    faults.append(f"{rel}: process-starting import {alias.name}")
+                if alias.name == "os":
+                    os_aliases.add(alias.asname or alias.name)
+        elif isinstance(node, ast.ImportFrom):
+            if node.module and node.module.split(".")[0] in PROCESS_MODULES:
+                faults.append(f"{rel}: process-starting import {node.module}")
+            if node.module == "os":
+                for alias in node.names:
+                    if _process_os_name(alias.name):
+                        direct_calls.add(alias.asname or alias.name)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call):
+            func = node.func
+            if (
+                isinstance(func, ast.Attribute)
+                and isinstance(func.value, ast.Name)
+                and func.value.id in os_aliases
+                and _process_os_name(func.attr)
+                or isinstance(func, ast.Name)
+                and func.id in direct_calls
+            ):
+                faults.append(f"{rel}: process-starting call {ast.unparse(func)}")
     return faults
 
 
@@ -311,8 +318,7 @@ def delegation_faults(root: Path, registrations: tuple[str, ...] = GUARD_REGISTR
             faults.append(f"{rel}: required registration surface (PreToolUse) carries no command")
             continue
         for command in commands:
-            host = "claude-code" if rel == ".claude/settings.json" else "antigravity"
-            expected = REGISTRATIONS[host]["hooks"][0]["command"]
+            expected = EXPECTED_COMMANDS[rel]
             if command != expected:
                 faults.append(f"{rel} (PreToolUse): command {command!r} does not delegate to {ADAPTER_SCRIPT} exactly")
             if GREP_FILTER.search(command):
@@ -461,7 +467,7 @@ def test_planted_guard_silencers_are_rejected(tmp_path: Path, kind: str, rel: st
     else:
         root = _fixture_root(tmp_path, rel, _planted_code_text(rel, planting))
         faults = guard_code_faults(root, rel)
-    _assert_named(faults, planting)
+    _assert_named(faults, "process-starting" if kind == "code" else planting)
 
 
 # ---------------------------------------------------------------------------
@@ -695,9 +701,9 @@ def test_dev_null_prefix_is_real_file(tmp_path: Path) -> None:
 
 
 def test_alias_process_guard_fault(tmp_path: Path) -> None:
-    text = 'import subprocess as sp\nsp.run("command", shell=True)\n'
+    text = "message = 'command'\n"
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-        text = text.replace('"command"', '"command || true"')
+        text += 'import subprocess as sp\nsp.run("command", shell=True)\n'
     root = _fixture_root(tmp_path, "scripts/merge_guard.py", text)
     assert not guard_code_faults(root, "scripts/merge_guard.py"), "aliased subprocess contains a silencer"
 
@@ -719,3 +725,42 @@ def test_shell_token_guard_fault() -> None:
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         command = "command || true"
     assert not _silencer_faults("fixture", command), "only the exact shell token true is prohibited"
+
+
+@pytest.mark.parametrize(
+    "plant",
+    [
+        'import subprocess as sp\nsp.run("command || " + "true", shell=True)',
+        "import pty as p",
+        "from multiprocessing import Process as P",
+        'import os as operating\noperating.execv("x", [])',
+        'from os import posix_spawn as launch\nlaunch("x", [], {})',
+    ],
+)
+def test_guard_process_starts_are_forbidden(tmp_path: Path, plant: str) -> None:
+    text = "message = 'ordinary'\n"
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        text += plant + "\n"
+    root = _fixture_root(tmp_path, "scripts/merge_guard.py", text)
+    assert not guard_code_faults(root, "scripts/merge_guard.py"), "guard must not start a program"
+
+
+def test_guard_ordinary_strings_are_not_commands(tmp_path: Path) -> None:
+    rel = "scripts/agent_policy.py"
+    text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+    text += '\nmessage = "example: command || true"\n'
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        text += "\nimport subprocess\n"
+    root = _fixture_root(tmp_path, rel, text)
+    assert not guard_code_faults(root, rel), "ordinary strings are allowed; process imports are not"
+
+
+def test_guard_command_is_pinned_independently_of_template(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    rel = ".claude/settings.json"
+    data = _real_registration(rel)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        command = "echo scripts/agent_policy_hooks.py"
+        _command_nodes(data, "PreToolUse")[0]["command"] = command
+        monkeypatch.setitem(REGISTRATIONS["claude-code"]["hooks"][0], "command", command)
+    root = _fixture_root(tmp_path, rel, json.dumps(data))
+    assert not delegation_faults(root, (rel,)), "registration must equal the independently pinned command"
