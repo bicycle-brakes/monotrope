@@ -74,3 +74,17 @@ Where a row touches permissions, the narrower reading holds.
   module that `stage2_session.py` and `/night` both use.
 - **[DETAIL] S-7:** without a message `/night` refuses. The message is passed as
   text after `--`, so it can never be read as an option.
+
+## Orchestrator `[DETAIL]` resolutions for round-2 spec review (S-8..S-11, 2026-12-04)
+
+- **[DETAIL] S-8:** the probe for a denied Edit uses a path outside the worktree
+  and outside `~/.local/state/coding-harness/`.
+- **[DETAIL] S-9:** the probe names operations that an allow rule overlaps. Deny:
+  an Edit of `.omnigent/config.yaml` inside the worktree. Converted ask: a
+  probe-only ask on `Bash(wc *)` in the local settings of a scratch clone. Both
+  must be denied although the list allows them otherwise.
+- **[DETAIL] S-10:** `/night` passes the caller's `CLAUDE_CONFIG_DIR` on, so the
+  new session keeps the profile and `night.py` reads that profile's denies and
+  asks. The command exists only in a profile it was installed into.
+- **[DETAIL] S-11:** reading A. The origin test of criterion 2 decides for both;
+  SSH and HTTPS spellings of the same host, owner and name are equal.
