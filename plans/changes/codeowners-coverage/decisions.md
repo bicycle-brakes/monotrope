@@ -57,3 +57,12 @@ Given in the conversation of 2026-12-02 and recorded in bead
 - **[DETAIL] S-10:** this is a decision pull request. The maintainer applies the
   edit of `docs/governance/regelwerk.md`; the pull request carries it as a tested
   patch.
+
+## Orchestrator `[DETAIL]` resolutions for round-2 spec review (S-11, S-13, 2026-12-04)
+
+- **[DETAIL] S-11:** reading A. Any later pattern that matches a file below a
+  decision path and names another owner fails the check.
+- **[DETAIL] S-13:** an empty set of decision paths fails the check.
+
+S-12 is open for the maintainer: who commits the edit of the rule set (bead
+`coding-harness-5ane.25`, notes of 2026-12-04).
