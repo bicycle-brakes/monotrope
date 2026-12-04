@@ -35,9 +35,6 @@ Review findings identify a shared failure mechanism and repairs prove the listed
 
 1. When a phase-4b or phase-6 reviewer reports a finding, the free, paid and phase-6 instructions require one row per mechanism and every affected place the reviewer can establish in Where.
    *Refuted by:* a free, paid or phase-6 prompt omits grouping or the available places.
-9. When a free, paid or phase-6 reviewer reports a finding subject to the mechanism requirement, the instructions require the final `Mechanism: <name>` suffix and describe its grammar and the optional `; Choke point: <target>` suffix.
-   *Refuted by:* any of the three instructions omits either suffix or the name grammar.
-   Ambiguity rows are exempt; all other new findings require the suffix. Phase 4b uses its single format reminder and phase 6 rejects a malformed verdict without a retry (decisions.md#Q-7, decisions.md#Q-8).
 2. When a reviewer knows a choke point, the instructions require its identification and its file in Where if outside the affected places.
    *Refuted by:* a prompt permits an out-of-scope choke-point file to be named only in Finding, or a free reviewer must infer a point outside the diff.
 3. When a new finding other than an ambiguity row contains a mechanism name, the runner accepts a normalized name of 2–64 lowercase letters, digits and hyphen-separated groups, in the final `Mechanism:` suffix, optionally followed by `; Choke point: <target>` and at most one trailing parenthesized or square-bracketed reference, such as `(criteria 3 and 5)`, `[criterion 5]` or `(non-goal 2)`. The optional target has 1–120 characters without a semicolon or raw pipe; an earlier quoted `Mechanism:` label does not replace the final suffix.
@@ -53,6 +50,9 @@ Review findings identify a shared failure mechanism and repairs prove the listed
    *Refuted by:* a historical row becomes unreadable, or the phase-2a prompt requests a mechanism or refuses an answer without one.
 8. When a new non-ambiguity finding repeats a normalized mechanism in an earlier round of the same change, the runner compares earlier phase-6 blocks and released loop blocks in `findings.md` and earlier rounds in the current loop record, and reports `returning mechanism: <slug> (first seen in <ID>)` using the earliest recorded finding in document or round order.
    *Refuted by:* a match in any one of the three sources is ignored, a different name matches, or a later ID is reported.
+9. When a free, paid or phase-6 reviewer reports a finding subject to the mechanism requirement, the instructions require the final `Mechanism: <name>` suffix and describe its grammar and the optional `; Choke point: <target>` suffix.
+   *Refuted by:* any of the three instructions omits either suffix or the name grammar.
+   Ambiguity rows are exempt; all other new findings require the suffix. Phase 4b uses its single format reminder and phase 6 rejects a malformed verdict without a retry (decisions.md#Q-7, decisions.md#Q-8).
 
 ## Non-goals
 
