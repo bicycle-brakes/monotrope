@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-24
 created: 2026-11-24
 last_reviewed: 2026-11-24
-updated: 2026-12-03
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-z40g
@@ -473,3 +473,30 @@ Stage-2 call, 2026-12-03: review-loop · endpoint opencode-go · model deepseek-
 Stage-2 call, 2026-12-03: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1399 files, 6500 commits, 12 rules.
 
 Stage-2 call, 2026-12-03: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1399 files, 6500 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1412 files, 6560 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +9 -10
+> - `docs/orchestration.md` +5 -4
+> - `plans/changes/advance-verb/plan.md` +1 -1
+> - `scripts/lanes.py` +38 -16
+> - `tests/test_lanes.py` +56 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/advance-verb/design.md, plans/changes/advance-verb/plan.md, plans/changes/advance-verb/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_explorer_reviewer_agents.py`, `tests/test_findings_per_model.py`, `tests/test_frontmatter_current.py`, `tests/test_lanes.py`, `tests/test_leakcheck.py`, `tests/test_model_endpoints.py`, `tests/test_outcome_test.py`, `tests/test_stage2_fail_fast.py`, `tests/test_stage2_session.py`, `tests/test_stage2_swarm.py`, `tests/test_templates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1; a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: gate `frontmatter-current` (block) exited 1
+> plans/changes/advance-verb/decisions.md: stale — updated 2026-11-24 is older than its last change 2026-12-03 (bf63ee0b6)
+> plans/changes/advance-verb/spec.md: stale — updated 2026-11-24 is older than its last change 2026-12-03 (bf63ee0b6)
+> fix: python3 scripts/check_frontmatter_current.py --stamp
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/advance-verb/attempt-1-20261203T235654307736Z-815c3918.md
+> ```
+
+Stage-2 call, 2026-12-04: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1412 files, 6562 commits, 12 rules.
+
+Runner restoration, 2026-12-04: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/advance-verb/design.md, plans/changes/advance-verb/plan.md, plans/changes/advance-verb/spec.md — unchanged

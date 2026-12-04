@@ -22,7 +22,8 @@ night names how many. The limits are the machine's memory,
 the local verification slots (two since the two-slot change, `HARNESS_VERIFY_SLOTS`;
 one before) and the maintainer's attention, not the
 number of lanes. This page describes how this repository runs it as of
-2026-11-24 (`a5b117f8`). Much of it is still kept by hand.
+2026-11-24 (`a5b117f8`), with the lane driver update from this change.
+Much of it is still kept by hand.
 
 ## What a lane is
 
@@ -31,9 +32,9 @@ number of lanes. This page describes how this repository runs it as of
   The queues are written down before a run starts. The night plan of
   2026-10-28 is an example ([night plan](research/2026-10-28-night-run-plan.md)).
 - **One session orchestrates all of them.** It is the only tracker writer. It
-  starts the runner's verbs, decides review rows, writes the record and
-  commits. Models do the explore, draft, implement, repair and review work
-  through `scripts/stage2.py`.
+  decides review rows, writes the record and commits. `scripts/lanes.py advance`
+  starts the runner's lane steps through the detached job launcher. Models do
+  the explore, draft, implement, repair and review work through `scripts/stage2.py`.
 - **Disjoint files.** Only one lane changes a given hot file (for example
   the runner, `scripts/stage2.py`). Two lanes never touch the same one.
 

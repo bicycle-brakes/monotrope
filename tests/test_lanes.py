@@ -85,6 +85,27 @@ sys.exit(0)
 '''
 
 
+FAKE_JOB_SOURCE = r"""
+import os
+import pathlib
+import subprocess
+import sys
+import time
+sys.path.insert(0, os.environ["LANES_REAL_SCRIPTS"])
+import jobs
+command = sys.argv[3:]
+job_id = jobs.new_job_id()
+record = jobs.new_record(job_id, command, os.getcwd(), "fake.log")
+result = subprocess.run(command, check=False)
+record["state"] = "finished"
+record["exit"] = f"signal {-result.returncode}" if result.returncode < 0 else str(result.returncode)
+record["ended_at"] = record["started_at"]
+record["ended_epoch"] = time.time()
+jobs.write_record(jobs.state_dir() / f"{job_id}.json", record)
+print(f"started {job_id}")
+"""
+
+
 def _git(*args: str, cwd: Path) -> None:
     subprocess.run([GIT, *args], cwd=os.fspath(cwd), check=True, capture_output=True, env={**os.environ, **GIT_ENV})
 
@@ -169,6 +190,7 @@ class Machine:
         scripts = path / "scripts"
         scripts.mkdir(exist_ok=True)
         (scripts / "stage2.py").write_text(FAKE_RUNNER_SOURCE, encoding="utf-8")
+        (scripts / "jobs.py").write_text(FAKE_JOB_SOURCE, encoding="utf-8")
         return path
 
     def add_lane(self, change: str, worktree: Path) -> None:
@@ -210,6 +232,7 @@ def machine(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Machine:
     plan_path = tmp_path / "plan.json"
     plan_path.write_text("{}", encoding="utf-8")
     monkeypatch.setenv("XDG_STATE_HOME", os.fspath(state))
+    monkeypatch.setenv("LANES_REAL_SCRIPTS", os.fspath(REAL_ROOT / "scripts"))
     monkeypatch.setenv("LANES_FAKE_LOG", os.fspath(log))
     monkeypatch.setenv("LANES_FAKE_PLAN", os.fspath(plan_path))
     repo = tmp_path / "driver-checkout"
@@ -1023,3 +1046,36 @@ def test_add_and_state_refusals(machine: Machine, capsys: pytest.CaptureFixture[
     assert lanes.main(["hold", "alpha", "   "]) == 2
     assert machine.lanes_file() == before
     assert capsys.readouterr().err.count("refused:") == 8
+
+
+def test_step_uses_detached_job_and_record(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Criterion 7: wait for the launched job and use its recorded exit, not the launcher's."""
+    import jobs
+
+    calls = []
+    job_id = "20261204T120000Z-abcdef"
+    states = iter(["running", "finished"])
+
+    def launch(argv, **kwargs):
+        calls.append((argv, kwargs))
+        return subprocess.CompletedProcess(argv, 0, stdout=f"started {job_id}\n", stderr="")
+
+    def read(_path):
+        return {"state": next(states), "exit": "2"}
+
+    monkeypatch.setattr(lanes.subprocess, "run", launch)
+    monkeypatch.setattr(jobs, "read_record", read)
+    monkeypatch.setattr(jobs, "effective_state", lambda record: record["state"])
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    instruction = lanes.Instruction(change="alpha", verb="review", row_ids=[], content=b"")
+    assert lanes.start_step(tmp_path, instruction) == 2
+    assert calls[0][0] == [
+        sys.executable,
+        os.fspath(tmp_path / "scripts/jobs.py"),
+        "start",
+        "--",
+        sys.executable,
+        os.fspath(tmp_path / "scripts/stage2.py"),
+        "review",
+        "alpha",
+    ]

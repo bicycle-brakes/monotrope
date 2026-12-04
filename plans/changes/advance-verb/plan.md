@@ -2,7 +2,7 @@
 title: "Plan — advance-verb"
 category: plan
 created: 2026-11-24
-updated: 2026-12-02
+updated: 2026-12-04
 status: draft
 implementation_status: none
 date: 2026-11-24
@@ -35,7 +35,7 @@ Starts unless you say stop.
 3. Create `lane-driver.yaml` as the central configuration: `allowed` initially `[repair, review, review-loop, release-loop, prepare-loop, implement]`, `counted` initially `[implement, repair, review]`, `per_lane_limit` initially `2`, and `all_steps_limit` initially `6`. Validate the verify-bearing limit as an integer in 1–5 and the all-step limit as an integer in 1–20; validate both verb lists before running. The verify-bearing limit defaults to two if absent; absent or malformed lists, unknown runner verbs, or a counted list outside the allow list refuse the call. Return 0 when all selected lanes advance or have nothing to do, 1 when any lane stops, and 2 for a refused call.
 4. Create `tests/test_lanes.py` with isolated state, distinct worktrees and a fake runner; exercise the ledger and verify no unexpected invocation occurs. Preserve the runner's admission, locks, commits and push behavior.
 5. Orchestrator only: the amendment of `docs/adr/0021-review-swarms-until-clean.md` (the proposal in `design.md`, all existing stops retained) was carried by the orchestrator on this branch on 2026-11-24 (decisions.md Q-26); no new ADR exists. The implement attempt must not touch held paths, ADR 0021 included.
-6. Change `docs/WORKFLOW.md` to replace the per-run free-text lanes file and hand-start routine with `python3 scripts/lanes.py advance`, using the one machine-local file shared by concurrent runs under the locks; add each lane when work starts and remove its entry before its worktree. Run `make verify`. Do not change the next-step producer, runner verb registries, thirteen-verb prose or its pinned tests; do not introduce external triggers or a lifecycle writer.
+6. Change `docs/WORKFLOW.md` to replace the per-run free-text lanes file and hand-start routine with `python3 scripts/lanes.py advance`, using the one machine-local file shared by concurrent runs under the locks; add each lane when work starts and remove its entry before its worktree. Run `make verify`. The behavior-preserving split in `scripts/next_step.py` shares its schema engine without changing the next-step producer. Do not change the producer’s behavior, runner verb registries, thirteen-verb prose or its pinned tests; do not introduce external triggers or a lifecycle writer.
 
 The review did not settle what happens when the driver itself is terminated during a step; phase 6 must treat this as a named limit, not as a settled child-exit case.
 
@@ -96,3 +96,5 @@ Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-ru
 2026-12-02 19:36:56–20:16:15 UTC, 2359 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
 2026-12-02 20:16:31–20:24:06 UTC, 454 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
 2026-12-02 20:24:21–20:44:06 UTC, 1185 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-03 23:57:27–2026-12-04 00:07:05 UTC, 577 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-04 00:07:31–00:19:44 UTC, 734 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_explorer_reviewer_agents.py`, `tests/test_findings_per_model.py`, `tests/test_frontmatter_current.py`, `tests/test_lanes.py`, `tests/test_leakcheck.py`, `tests/test_model_endpoints.py`, `tests/test_outcome_test.py`, `tests/test_stage2_fail_fast.py`, `tests/test_stage2_session.py`, `tests/test_stage2_swarm.py`, `tests/test_templates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner

@@ -3,8 +3,7 @@
 `python3 scripts/lanes.py advance` works the machine-local lanes file
 (`${XDG_STATE_HOME:-~/.local/state}/coding-harness/lanes.json`) lane by lane, in file order: it
 reads the schema-validated next-step instruction (`next.json` beside the runner's loop record,
-change `ladder-next-step`) and starts the named step as a child process of the lane worktree's own
-`scripts/stage2.py`. The driver never decides the next step; the runner stays the one decider (ADR
+change `ladder-next-step`) and starts the lane worktree's own `scripts/stage2.py` through the detached job launcher. The driver never decides the next step; the runner stays the one decider (ADR
 0021's lane-driver amendment, effective with the merge of this change).
 
 Its stops, decided in the change's `decisions.md`: a failed or signalled step, a hand step, an
@@ -17,7 +16,7 @@ Named limit: what happens when the driver itself is terminated during a step is 
 plan's closing note) — phase 6 treats it as a limit of this change, not as a settled child-exit
 case.
 
-The driver writes nothing but the lanes file, its locks and the child processes it starts: no
+The driver writes nothing but the lanes file, its locks and the detached jobs it starts: no
 document lifecycle field is its own write (Q-5). The subcommands `add`, `remove`, `clear` and
 `hold` are the sole writers of operator changes, under the same locks as `advance` (Q-22); the
 file is never edited by hand.
@@ -35,6 +34,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -44,6 +44,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import jobs  # noqa: E402
 import next_step  # noqa: E402
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -428,19 +429,40 @@ def step_failure_reason(code: int) -> str:
 
 
 def start_step(worktree: Path, instruction: Instruction) -> int:
-    """Run the lane worktree's own runner as a child process and return its exit code.
-
-    Each step gets its own verify admission, its own locks and its own stops (Q-10); the runner
-    takes its repository root from its own file path, so the step acts on the lane's checkout
-    (Q-15, criterion 4). The child's output passes through; the driver adds nothing to it.
-    """
-    runner = worktree / "scripts" / "stage2.py"
-    completed = subprocess.run(
-        [sys.executable, os.fspath(runner), instruction.verb, instruction.change],
-        cwd=os.fspath(worktree),
-        check=False,
-    )
-    return completed.returncode
+    """Launch the lane's runner as a detached job and wait for its recorded outcome."""
+    command = [sys.executable, os.fspath(worktree / "scripts" / "stage2.py"), instruction.verb, instruction.change]
+    try:
+        launched = subprocess.run(
+            [sys.executable, os.fspath(worktree / "scripts" / "jobs.py"), "start", "--", *command],
+            cwd=os.fspath(worktree),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if launched.returncode != 0:
+            print(f"job launch failed: {launched.stdout}{launched.stderr}", file=sys.stderr)
+            return 1
+        lines = launched.stdout.splitlines()
+        ids = [line.removeprefix("started ") for line in lines if line.startswith("started ")]
+        if len(ids) != 1 or not jobs.ID_RE.fullmatch(ids[0]):
+            print("job launcher returned no valid job id", file=sys.stderr)
+            return 1
+        path = jobs.state_dir() / f"{ids[0]}.json"
+        while True:
+            record = jobs.read_record(path)
+            state = jobs.effective_state(record)
+            if state == "finished":
+                outcome = record["exit"]
+                if isinstance(outcome, str) and outcome.startswith("signal "):
+                    return -int(outcome.removeprefix("signal "))
+                return int(outcome)
+            if state not in ("starting", "running"):
+                print(f"job {ids[0]} is {state}", file=sys.stderr)
+                return 1
+            time.sleep(0.1)
+    except (OSError, jobs.JobError, ValueError, TypeError) as error:
+        print(f"job launch or record failed: {error}", file=sys.stderr)
+        return 1
 
 
 # --- the lane's turn -------------------------------------------------------------------

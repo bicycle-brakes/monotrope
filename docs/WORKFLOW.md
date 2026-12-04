@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-02
+updated: 2026-12-04
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -2508,8 +2508,8 @@ lane work with `python3 scripts/lanes.py advance`: the driver reads the
 runner's recorded next-step instruction for each listed lane in file
 order, starts it in the lane's own worktree under the verb bounds of ADR
 0021's lane-driver amendment and the central limits of `lane-driver.yaml`,
-parks a lane that stops with its reason until `clear` lifts the mark, and
-reports every stop and skip with its reason on standard error. These files
+parks a lane on failure, a hand instruction or invalid input until `clear`
+lifts the mark; a runner refusal stops without a park mark. It reports every stop and skip with its reason on standard error. These files
 are session state: never a replacement tracker and never a committed task
 list.
 
@@ -2532,18 +2532,17 @@ introduced for this. The wake is time-based: it returns even when every
 lane looks busy, and lane idleness alone triggers nothing.
 
 **Detached runner jobs (ADR 0026).** Every runner verb and every bare
-`make verify` a night-run session starts itself begins through
+`make verify` in a night run begins through
 `python3 scripts/jobs.py start -- <command>`, which runs it in its own
 window of the dedicated tmux server `coding-harness`, so the job outlives
 the orchestrating session. At each wake the session reads a job's
 completion with `python3 scripts/jobs.py list`: `running`, `finished` with
 its exit status or `signal N`, `lost`, or `failed to start`; the job's log
 lies beside its record in the jobs state directory, and
-`scripts/run_report.py` shows the same records. Since the lane driver
-landed (bead coding-harness-z40g), the runner steps of the watched lanes
-are the driver's own child processes inside `python3 scripts/lanes.py
-advance`: the wake supervises between advance calls, and the session never
-hand-starts a lane's runner step. Commands outside the runner keep the
+`scripts/run_report.py` shows the same records. The lane driver starts each
+watched lane's runner step through the same launcher in the lane's worktree, waits for the job to finish and uses its
+recorded exit status. The session never hand-starts a lane's runner step.
+Commands outside the runner keep the
 harness background mode.
 
 At each wake the session works one fixed order: rearm once for 30 minutes
@@ -2559,8 +2558,8 @@ into the handover record; and append exactly one UTC summary line to
 `lane-watch.log` covering every watched lane's observed state and action
 plus the next due time (or `run ended: <reason>` at teardown), logging a
 lane it could not check — for instance because another concurrent run held
-its lock, which advance skips as nothing to do — as `unknown` rather than
-healthy. A park or hold mark is a record of a stop, not an obstacle: the
+its lock, which advance reports on standard error and skips as nothing to
+do — as `unknown` rather than healthy. A park or hold mark is a record of a stop, not an obstacle: the
 session never clears one to get a lane running again; the mark names its
 reason until the orchestrator clears it.
 
