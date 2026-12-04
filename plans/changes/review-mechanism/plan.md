@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-01
 last_reviewed: 2026-12-02
-updated: 2026-12-03
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2.1
@@ -75,3 +75,5 @@ Wait for the detached verification job to finish and inspect its exit before pha
 2026-12-02 15:05:05–15:06:57 UTC, 112 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-03 20:54:24–21:31:33 UTC, 2229 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
 2026-12-03 21:31:50–22:14:07 UTC, 2537 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
+2026-12-03 22:54:48–23:32:25 UTC, 2257 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-03 23:32:41–2026-12-04 00:19:42 UTC, 2821 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-03
+updated: 2026-12-04
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -2323,7 +2323,7 @@ inherits the path before it, and tests, the change folder's plans, untracked
 paths and directory grants are no places. Rows without a mechanism name,
 `not a test` rows and hand repairs keep their own routes.
 
-
+### When the same mechanism returns
 
 On 2026-10-27 three runner pull requests (#228, #250, #258) took 14 phase-6
 rounds: each re-check found the next case of a mechanism already repaired

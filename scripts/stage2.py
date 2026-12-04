@@ -1409,7 +1409,7 @@ def normalize_mechanism(raw: str) -> str:
     trailing punctuation stripped, letters lowercased, and every run of whitespace, underscores or
     hyphens collapsed to one hyphen."""
     text = raw.strip().strip("`").strip()
-    text = text.rstrip(".;,").strip().lower()
+    text = re.sub(r"[^\w\s]+$", "", text).rstrip("_").strip().lower()
     return re.sub(r"[\s_-]+", "-", text).strip("-")
 
 
@@ -1431,6 +1431,9 @@ def mechanism_suffix(finding: str) -> tuple[str, str | None] | None:
     `;` or `|`; at most one trailing parenthesized or square-bracketed reference follows the
     suffix, and one trailing full stop is dropped.
     """
+    final_span = re.search(r"`(Mechanism:[^`]+)`\s*[.]?\s*$", finding)
+    if final_span:
+        finding = finding[: final_span.start()] + final_span.group(1) + finding[final_span.end() :]
     masked = _QUOTED_SPAN.sub(lambda match: " " * len(match.group(0)), finding)
     start = masked.rfind("Mechanism:")
     if start < 0:
@@ -11316,11 +11319,13 @@ def fixed_status(ident: str, rest: str) -> str:
         problem = _anchors_problem(ref)
         if problem is not None:
             return f"{ident}: {problem}"
-        return "fixed — guard test — " + ", ".join(part.strip() for part in ref.split(",") if part.strip())
+        return "fixed — guard test — " + ", ".join(
+            dict.fromkeys(part.strip() for part in ref.split(",") if part.strip())
+        )
     problem = _anchors_problem(body)
     if problem is not None:
         return f"{ident}: {problem}"
-    return "fixed — " + ", ".join(part.strip() for part in body.split(",") if part.strip())
+    return "fixed — " + ", ".join(dict.fromkeys(part.strip() for part in body.split(",") if part.strip()))
 
 
 def status_anchors(fix: str) -> list[str]:
@@ -11333,7 +11338,7 @@ def status_anchors(fix: str) -> list[str]:
         return []
     for prefix in ("fixed — guard test — ", "fixed — "):
         if fix.startswith(prefix):
-            return [part.strip() for part in fix[len(prefix) :].split(",") if part.strip()]
+            return list(dict.fromkeys(part.strip() for part in fix[len(prefix) :].split(",") if part.strip()))
     return []
 
 
@@ -11845,6 +11850,7 @@ def where_places(cell: str, root: Path, change: str | None = None) -> list[tuple
         suffix = suffix_match.group(0) if suffix_match else ""
         path = _where_token_path(token[: -len(suffix)] if suffix else token, root, tracking)
         if not path or path not in tracking.exact:
+            previous = ""
             continue  # untracked paths and directory grants are no places (decisions.md#Q-4)
         if path == "tests" or path.startswith("tests/") or (folder and path.startswith(folder)):
             continue
@@ -15282,6 +15288,7 @@ def _review_round(
         # pre-round findings and record only (spec, criterion 8); the round text stays as it was.
         for notice in returning_mechanism_notices(numbered, findings_text, record):
             print(f"review-loop: {notice}")
+            notes.append(notice)
         if cut_note:
             statements.append(
                 f"{CUT_LINE} {cut_note}. A clean answer over a cut diff does not end the loop; the rest of "

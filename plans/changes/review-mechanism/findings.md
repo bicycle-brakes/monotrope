@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-01
 created: 2026-12-01
 last_reviewed: 2026-12-01
-updated: 2026-12-03
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2.1
@@ -248,3 +248,36 @@ Stage-2 call, 2026-12-03: review-loop · endpoint opencode-go · model deepseek-
 Stage-2 call, 2026-12-03: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1400 files, 6547 commits, 12 rules.
 
 Stage-2 call, 2026-12-03: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1400 files, 6547 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-03
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L1-3 — `prompts/04b-review-loop.md`, `prompts/06-review.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L1-3 in the loop record `/Users/mikypiky/.local/state/coding-harness/stage2/review-mechanism@3e59ac7c/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-03: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1400 files, 6551 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +1 -1
+> - `plans/changes/review-mechanism/spec.md` +10 -43
+> - `scripts/stage2.py` +11 -4
+> - `tests/test_stage2.py` +23 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-mechanism/plan.md, plans/changes/review-mechanism/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L1-4: the anchors' runs show 1 distinct failing case(s), but the Where cell lists 2 places; every place needs its own failing case on the baseline or planted run
+> - the attempt's protected answer is saved at /Users/mikypiky/coding-harness/.git/worktrees/review-mechanism/stage2/attempts/review-mechanism/attempt-1-20261203T225429736668Z-e2e5fb8c.md
+> ```
+
+Stage-2 call, 2026-12-04: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1400 files, 6556 commits, 12 rules.
+
+Runner restoration, 2026-12-04: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/review-mechanism/plan.md, plans/changes/review-mechanism/spec.md — unchanged

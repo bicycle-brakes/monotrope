@@ -37683,3 +37683,27 @@ def test_mechanism_review_prompts_describe_suffix(world: World, capsys: pytest.C
         in capsys.readouterr().err
     )
     assert re.search(r"^## Rejected phase-6 answer — Codex, \d{4}-\d{2}-\d{2}$", world.text(), re.M)
+
+
+@pytest.mark.parametrize("finding", ["issue `Mechanism: Repair_Scope`", "issue Mechanism: Repair_Scope!"])
+def test_repair_suffix_normalization(finding: str) -> None:
+    assert stage2.mechanism_suffix(finding) == ("repair-scope", None)
+
+
+@pytest.mark.parametrize("mechanism", ["shared-mechanism", "another-mechanism"])
+def test_repair_return_notice_persists(world: World, mechanism: str) -> None:
+    write_cells_record(world, [record_cells("L1-1", FIXED, finding=f"first Mechanism: {mechanism}")])
+    world.script(pi=[{"stdout": f"| A1 | MAJOR | SPEC | criterion 1 | spec.md:1 | again Mechanism: {mechanism} |"}])
+    assert world.run("review-loop") == 0
+    assert f"returning mechanism: {mechanism} (first seen in L1-1)" in world.record().read_text(encoding="utf-8")
+
+
+def test_repair_duplicate_anchors_once() -> None:
+    anchor = "tests/test_a.py::test_a"
+    status = stage2.fixed_status("L1-1", f"fixed — {anchor}, {anchor}")
+    assert status == f"fixed — {anchor}"
+    assert stage2.status_anchors(f"fixed — {anchor}, {anchor}") == [anchor]
+
+
+def test_repair_where_prose_numeric_span(world: World) -> None:
+    assert stage2.where_places("src/app.py:1, observed 2026-12-01 and 12-01", world.root) == [("src/app.py", "1")]

@@ -815,7 +815,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/review-mechanism/findings.md`](changes/review-mechanism/findings.md) | draft | none | 2026-12-01 | coding-harness-har2.1 |
 | [`changes/review-mechanism/plan.md`](changes/review-mechanism/plan.md) | draft | none | 2026-12-02 | coding-harness-har2.1 |
 | [`changes/review-mechanism/research.md`](changes/review-mechanism/research.md) | draft | none | 2026-12-01 | coding-harness-har2.1 |
-| [`changes/review-mechanism/spec.md`](changes/review-mechanism/spec.md) | draft | none | 2026-12-02 | coding-harness-har2.1 |
+| [`changes/review-mechanism/spec.md`](changes/review-mechanism/spec.md) | draft | none | 2026-12-03 | coding-harness-har2.1 |
 | [`changes/slow-test-fixes/decisions.md`](changes/slow-test-fixes/decisions.md) | draft | none | 2026-11-25 | coding-harness-bxxt.16 |
 | [`changes/slow-test-fixes/findings.md`](changes/slow-test-fixes/findings.md) | draft | none | 2026-11-25 | coding-harness-bxxt.16 |
 | [`changes/slow-test-fixes/plan.md`](changes/slow-test-fixes/plan.md) | draft | none | 2026-11-25 | coding-harness-bxxt.16 |
