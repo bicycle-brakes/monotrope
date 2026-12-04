@@ -41,3 +41,24 @@ In the context of the Z.ai terms that expire on 2026-12-08, facing a choice betw
 - **[DETAIL]** The question also proposed that small-change exploration moves to Haiku and the last
   draft fallback to Opus. The answer changed only the order for implement, so both are kept as
   proposed.
+
+## Orchestrator `[DETAIL]` resolutions for round-1 spec review (S-1..S-7, 2026-12-04)
+
+- **[DETAIL] S-1:** reading B. A failed model call stops as today; only a failed post-run
+  check moves on to Codex. Whether a refused or failing route goes on to the next one is an
+  open question of bead `coding-harness-wq1m` and is not answered here.
+- **[DETAIL] S-2:** the reviewers stay as they are. Codex reviews a change Codex implemented in a
+  fresh session, as ADR 0017 accepts for repairs. The pull request body names this, so the
+  maintainer sees it. The draft fallback is out of scope (S-6), so the first half falls away.
+- **[DETAIL] S-3:** criterion 8 covers the files in the Definition of Done plus `README.md`. The
+  remark in `model-endpoints.yaml` stays, because that file is protected; it is named in the bead
+  notes of `coding-harness-wq1m`.
+- **[DETAIL] S-4:** reading A. No key is read, so the key scan goes away as in `repair`. Criterion 7
+  names the checks that remain: the leak check, the secret rules and the targeted tests.
+- **[DETAIL] S-5:** a Codex implement attempt follows `repair`'s rule: it may run tests in its
+  sandbox and never commits.
+- **[DETAIL] S-6:** criterion 6 is removed. ADR 0016 rejected an Opus draft fallback, and the
+  maintainer's answer named only implement. After 2026-12-08 the draft stops after two failed
+  Codex attempts; the change to the last fallback belongs to `coding-harness-wq1m`.
+- **[DETAIL] S-7:** the normal routes are labelled `sonnet`, `codex` and `haiku`. The label `stage-1`
+  stays for `--stage2-off`, which alone writes the "Stage-1 route" block.
