@@ -37766,7 +37766,7 @@ def test_repair_proof_counts_where_places(world: World) -> None:
         ("src/app.py", "2-7"),
     ]
     assert stage2.where_places("src/app.py:9, 989-993", world.root) == [("src/app.py", "9"), ("src/app.py", "989-993")]
-    assert stage2.where_places("src/app.py:1, 42", world.root) == [("src/app.py", "1")]
+    assert stage2.where_places("src/app.py:1, 42", world.root) == [("src/app.py", "1"), ("src/app.py", "42")]
     assert stage2.where_places(TWO_PLACES + ", tests/test_seed.py", world.root) == [
         ("src/app.py", "1"),
         ("src/other.py", "1"),
@@ -38127,3 +38127,22 @@ def test_relative_state_root_does_not_replace_prose(world: World, monkeypatch: p
         stage2.neutralize_findings_paths(str(Path("state").resolve()) + "/record", world.root, roots)
         == stage2.FINDINGS_STATE_FORM + "/record"
     )
+
+
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        ("src/app.py:10, 20", [("src/app.py", "10"), ("src/app.py", "20")]),
+        ("src/app.py:10, tests/test_seed.py:5, 20-30", [("src/app.py", "10")]),
+    ],
+)
+def test_repair_inherited_places_follow_current_path(world: World, cell: str, expected: list) -> None:
+    mechanism_repair_world(world, TWO_PLACES, MECH_FINDING)
+    assert stage2.where_places(cell, world.root) == expected
+
+
+def test_repair_mechanism_escaped_pipe() -> None:
+    finding = r"issue Mechanism: alpha; Choke point: x\|y"
+    assert stage2.mechanism_suffix(finding) == ("alpha", "x|y")
+    assert stage2.mechanism_problem(mechanism_cells(finding=finding)) is None
+    assert stage2.mechanism_suffix("issue Mechanism: alpha; Choke point: x|y") is None

@@ -1433,6 +1433,9 @@ def mechanism_suffix(finding: str) -> tuple[str, str | None] | None:
     `;` or `|`; at most one trailing parenthesized or square-bracketed reference follows the
     suffix, and one trailing full stop is dropped.
     """
+    # Preserve the distinction between escaped cell content and a raw table delimiter.
+    escaped_pipe = "\ue000"
+    finding = finding.replace(r"\|", escaped_pipe)
     final_span = re.search(r"`(Mechanism:[^`]+)`\s*[.]?\s*$", finding)
     if final_span:
         finding = finding[: final_span.start()] + final_span.group(1) + finding[final_span.end() :]
@@ -1446,7 +1449,9 @@ def mechanism_suffix(finding: str) -> tuple[str, str | None] | None:
     choke = match.group("choke")
     # The marker decides, not the truthiness of the capture: a `; Choke point:` with an empty
     # target stays an empty target, so the length check refuses it (spec, criterion 3).
-    return normalize_mechanism(match.group("name")), choke.strip() if choke is not None else None
+    return normalize_mechanism(match.group("name").replace(escaped_pipe, "|")), (
+        choke.strip().replace(escaped_pipe, "|") if choke is not None else None
+    )
 
 
 def mechanism_exempt(cells: list[str]) -> bool:
@@ -11957,7 +11962,15 @@ def where_places(cell: str, root: Path, change: str | None = None) -> list[tuple
     places: list[tuple[str, str]] = []
     previous = ""
     cell = re.sub(r"\[[^\]]*\]\(([^)]+)\)", r" \1 ", cell)
-    for token in _WHERE_TOKEN_SPLIT.split(cell):
+    after_comma = False
+    for token in re.split(r"(,)|[\s;]+|\\\|", cell):
+        if token is None or not token:
+            continue
+        if token == ",":
+            after_comma = True
+            continue
+        inherited = after_comma
+        after_comma = False
         wrappers = {"`": "`", "*": "*", "_": "_", '"': '"', "'": "'", "(": ")", "<": ">"}
         while len(token) >= 2 and token[0] in wrappers and token[-1] == wrappers[token[0]]:
             token = token[1:-1]
@@ -11965,8 +11978,8 @@ def where_places(cell: str, root: Path, change: str | None = None) -> list[tuple
             token = token.strip(_WHERE_TRAILING)
         if not token or _WHERE_URL.match(token):
             continue
-        if _WHERE_RANGE_ONLY.fullmatch(token) and ("-" in token or "–" in token or token[0] in ":#"):
-            if previous:
+        if inherited and _WHERE_RANGE_ONLY.fullmatch(token):
+            if previous and not (previous.startswith("tests/") or (folder and previous.startswith(folder))):
                 places.append((previous, _where_line_span(token)))
             continue
         suffix_match = _WHERE_LOCATION.search(token)
@@ -11975,9 +11988,9 @@ def where_places(cell: str, root: Path, change: str | None = None) -> list[tuple
         if not path or path not in tracking.exact:
             previous = ""
             continue  # untracked paths and directory grants are no places (decisions.md#Q-4)
+        previous = path
         if path == "tests" or path.startswith("tests/") or (folder and path.startswith(folder)):
             continue
-        previous = path
         places.append((path, _where_line_span(suffix) if suffix else ""))
     # A bare path yields when a line-specific entry names the same file; identical places count once.
     line_paths = {path for path, span in places if span}

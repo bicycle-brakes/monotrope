@@ -366,3 +366,21 @@ Stage-2 call, 2026-12-04: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1407 files, 6570 commits, 12 rules.
 
 Runner restoration, 2026-12-04: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-mechanism/plan.md, plans/changes/review-mechanism/spec.md — unchanged
+
+Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1407 files, 6584 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-04
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py | For `scripts/stage2.py:10, 20`, the runner counts only line 10, so a single failing case can satisfy a repair that lists two distinct places. Conversely, for `scripts/stage2.py:10, tests/test_stage2.py:5, 20-30`, it assigns the test’s range to the production file and demands an extra failing case. The inherited location must follow the preceding path, including when that path is excluded from the count. Mechanism: inherited-place-parsing; Choke point: where_places | Codex | fixed — tests/test_stage2.py::test_repair_inherited_places_follow_current_path | — |
+| F-2 | MAJOR | SPEC | base | scripts/stage2.py | A valid finding ending in `Mechanism: alpha; Choke point: x\|y` is rejected because the parser treats the escaped pipe as a raw pipe. The target grammar excludes raw pipes, while the review table requires pipes inside cells to be escaped. Mechanism: escaped-pipe-rejection; Choke point: mechanism_suffix | Codex | fixed — tests/test_stage2.py::test_repair_mechanism_escaped_pipe | — |
+
+Reviewed commit: 16894f03f5bf36907761fce966d28993f377eaa1
+
+Phase 6 verdict: codex 01a23ef7-2b02-7f01-b5ac-da79d1d59a87, 2026-12-04
+Reviewer session: codex 01a23ef7-2b02-7f01-b5ac-da79d1d59a87 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1407 files, 6584 commits, 12 rules.
+
+Runner restoration, 2026-12-04: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-mechanism/plan.md, plans/changes/review-mechanism/spec.md — unchanged
