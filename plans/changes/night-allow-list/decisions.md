@@ -52,3 +52,25 @@ With the maintainer's checkout written as `<repo>`:
   `wc *`, `set -o pipefail*`
 - `Read`, `Write` and `Edit` on `~/.local/state/coding-harness/**`; `Read` on
   `~/.claude/**`; `Edit` and `Write` on `/<repo>/**`
+
+## Orchestrator `[DETAIL]` resolutions for round-1 spec review (S-1..S-7, 2026-12-04)
+
+Where a row touches permissions, the narrower reading holds.
+
+- **[DETAIL] S-1:** reading B. `/night` works in a checkout of this repository;
+  elsewhere it says so and opens nothing.
+- **[DETAIL] S-2:** reading B. The Edit and Write rules are written only when the
+  worktree's `origin` is the one the fragment names; any other Git worktree gets
+  none.
+- **[DETAIL] S-3:** reading A. The message is the first prompt of an interactive
+  session, and the window stays open.
+- **[DETAIL] S-4:** reading A. Only the person can invoke `/night`: model
+  invocation is switched off in its front matter, and a test holds that.
+- **[DETAIL] S-5:** the live probe names its operations and their expected
+  outcomes: an Edit inside the repository succeeds; an Edit outside it, a sourced
+  deny and a converted ask are denied. Another outcome fails the definition of
+  done. The probe needs the maintainer's machine and is run with their consent.
+- **[DETAIL] S-6:** the AppleScript dispatch moves unchanged into one shared
+  module that `stage2_session.py` and `/night` both use.
+- **[DETAIL] S-7:** without a message `/night` refuses. The message is passed as
+  text after `--`, so it can never be read as an option.
