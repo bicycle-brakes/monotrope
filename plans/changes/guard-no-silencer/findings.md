@@ -236,3 +236,31 @@ Reviewer session: codex 01a23e44-31a9-7173-9a4f-07d28001cf4b — a fresh session
 Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1402 files, 6556 commits, 12 rules.
 
 Runner restoration, 2026-12-04: repair · attempt 1 · route codex — lifecycle fields: plans/changes/guard-no-silencer/plan.md, plans/changes/guard-no-silencer/spec.md — unchanged
+
+Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1408 files, 6564 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-04
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | implementation | tests/test_hook_behaviour.py::_silencer_faults | A report registration such as `bash -c 'command \|\| true'` passes the silencer check because the quoted shell program becomes one token and is never inspected. The inner shell suppresses the command’s failure, so this prohibited form must be rejected. [Criterion 3] | Codex | open | — |
+| P6-2 | MAJOR | SPEC | implementation | tests/test_hook_behaviour.py::guard_code_faults | A guard subprocess call whose command is assembled as `"command \|\| " + "true"` passes the check: each string fragment is scanned separately, although their combined argument contains the prohibited silencer. [Criterion 2] | Codex | open | — |
+| P6-3 | MAJOR | SPEC | implementation | tests/test_hook_behaviour.py::guard_code_faults | In a guard module that imports subprocess, an unrelated ordinary string such as `message = "example: command \|\| true"` is rejected even though it is not an argument to a subprocess or `os.system` call. The check scans every non-docstring literal in that module, exceeding the specified guard-code surfaces. [Criterion 1] | Codex | open | — |
+| P6-4 | MAJOR | SPEC | implementation | tests/test_hook_behaviour.py::delegation_faults | If both a registration and its `REGISTRATIONS` template are changed to `echo scripts/agent_policy_hooks.py`, the delegation check accepts their equality even though neither invokes the policy parser. Every guard command must actually delegate to the adapter. [Criterion 5] | Codex | open | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_hook_behaviour.py::test_registration_template_silencers_are_detected — fault: a registration template gains `|| true` — catches without switch: yes, if the same fault is present in the input.
+> Guard evidence: tests/test_hook_behaviour.py::test_adapter_name_alone_is_not_delegation — fault: the guard command echoes the adapter path instead of invoking it — catches without switch: yes, if the same faulty command is supplied.
+> Guard evidence: tests/test_hook_behaviour.py::test_every_guard_group_has_matcher — fault: a PreToolUse group is added without a matcher — catches without switch: yes, if the same group is present.
+> Guard evidence: tests/test_hook_behaviour.py::test_imported_subprocess_call_is_scanned — fault: an aliased imported subprocess call runs a command containing `|| true` — catches without switch: yes, if the same call is present.
+> Guard evidence: tests/test_hook_behaviour.py::test_quoted_separator_is_not_delegation — fault: the adapter invocation appears only inside quoted text passed to `echo` — catches without switch: yes, if the same faulty command is supplied.
+> Guard evidence: tests/test_hook_behaviour.py::test_dev_null_prefix_is_real_file — fault: the command redirects output to `/dev/null` rather than `/dev/null.log` — catches without switch: yes, if the same redirection is supplied.
+> Guard evidence: tests/test_hook_behaviour.py::test_alias_process_guard_fault — fault: an aliased subprocess call contains `|| true` — catches without switch: yes, if the same faulty command is present.
+> Guard evidence: tests/test_hook_behaviour.py::test_exact_delegation_guard_fault — fault: `false &&` prevents the registered adapter command from running — catches without switch: yes, if the same faulty command is supplied.
+> Guard evidence: tests/test_hook_behaviour.py::test_shell_token_guard_fault — fault: `|| true-helper` is replaced by the suppressing shell form `|| true` — catches without switch: yes, if the same faulty command is supplied.
+
+Reviewed commit: 86acd9af420a056b8b801e77b73b6f1d956a5243
+
+Phase 6 verdict: codex 01a23e73-3102-7e21-aa42-da36d7c31b02, 2026-12-04
+Reviewer session: codex 01a23e73-3102-7e21-aa42-da36d7c31b02 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
