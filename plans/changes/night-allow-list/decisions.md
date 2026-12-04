@@ -88,3 +88,35 @@ Where a row touches permissions, the narrower reading holds.
   asks. The command exists only in a profile it was installed into.
 - **[DETAIL] S-11:** reading A. The origin test of criterion 2 decides for both;
   SSH and HTTPS spellings of the same host, owner and name are equal.
+
+## Q-1 · Ambiguity S-12
+
+asked: 2026-12-04
+answer: "Reading A — maintainer answered on 2026-12-04 (AskUserQuestion): the live test runs in one scratch clone."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: where the live test of the night allow list runs.
+  Intention: unblock implement; round 3 was the last allowed spec review.
+  Today: no such test exists.
+  Repository change: criteria 14 to 17 of spec.md.
+  Architecture change: none.
+
+In the context of the live test, facing a choice between one scratch clone and the maintainer’s worktree, we decided on the clone, to leave the worktree untouched, accepting that it is created and deleted — 2026-12-04
+
+## Q-2 · Ambiguity S-13
+
+asked: 2026-12-04
+answer: "Reading A — maintainer answered on 2026-12-04 (chat): /night takes the launcher of the calling profile; it must also work in other repositories and later from other harnesses."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: which launcher /night runs when several Claude profiles exist.
+  Intention: unblock implement; round 3 was the last allowed spec review.
+  Today: one hand-kept launcher in ~/.claude.
+  Repository change: criterion 6 and the term matching checkout in spec.md.
+  Architecture change: none.
+
+In the context of several Claude profiles, facing a choice between the calling profile and ~/.claude, we decided on the calling profile, to keep its rules, accepting that the launcher is installed in each profile — 2026-12-04
+
+- **[DETAIL]** Other repositories: the fragment lists the repositories it covers. Other harnesses come with the common launcher (bead `coding-harness-a6ns.5`).

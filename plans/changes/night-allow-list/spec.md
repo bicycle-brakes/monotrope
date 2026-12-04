@@ -30,13 +30,13 @@ The installed night profile carries the recorded permissions and can be started 
 
 ## Terms
 
-**Matching checkout:** a Git worktree whose origin identifies the fragment’s repository by host, owner and repository name; SSH and HTTPS spellings of that identity match.
+**Matching checkout:** a Git worktree whose origin identifies one of the repositories listed in the fragment by host, owner and repository name; a receiving repository is added by one list entry and no code change; SSH and HTTPS spellings of that identity match.
 
 ## Acceptance criteria
 
 1. When the night overlay is built, its shell and non-repository path allow rules equal the list recorded in `decisions.md` under “The installed list, read on 2026-12-04”.
    *Refuted by:* a recorded rule is absent or another such rule is added.
-2. When launched in a Git worktree whose origin matches the repository named in the fragment by host, owner and repository name, including equivalent SSH and HTTPS spellings, the overlay contains the recorded Edit and Write rules scoped to that worktree's absolute root in Claude Code's absolute path form.
+2. When launched in a Git worktree whose origin matches a repository listed in the fragment by host, owner and repository name, including equivalent SSH and HTTPS spellings, the overlay contains the recorded Edit and Write rules scoped to that worktree's absolute root in Claude Code's absolute path form.
    *Refuted by:* either rule is absent, relative to the temporary overlay, or covers a different root.
 3. When launched outside a Git worktree or in a worktree with a missing, unreadable or different origin, the overlay contains no repository-scoped allow rule.
    *Refuted by:* such a directory receives a repository-scoped rule.
@@ -44,7 +44,7 @@ The installed night profile carries the recorded permissions and can be started 
    *Refuted by:* a literal such path occurs in the fragment.
 5. When the overlay is built, every sourced deny and every sourced ask converted to a deny remains effective alongside the allow rules.
    *Refuted by:* a sourced deny or ask is lost, or an overlapping allow overrides it.
-6. When a person invokes `/night` with a message in a running Claude Code session in a matching checkout, it dispatches a new terminal in the invoking working directory running the installed night launcher with that message as the first prompt of an interactive session.
+6. When a person invokes `/night` with a message in a running Claude Code session in a matching checkout, it dispatches a new terminal in the invoking working directory running the night launcher installed in the calling Claude Code profile (`$CLAUDE_CONFIG_DIR/night.py`) with that message as the first prompt of an interactive session.
    *Refuted by:* no window is dispatched, the directory or message differs, or the session is headless.
 7. When `/night` is invoked outside a matching checkout, it explains the restriction and opens no terminal.
    *Refuted by:* it opens a window or fails to explain the restriction.
@@ -60,13 +60,13 @@ The installed night profile carries the recorded permissions and can be started 
     *Refuted by:* either installed asset is missing or a differing prior asset is overwritten without backup.
 13. When a terminal is opened for `/night`, it uses the same terminal dispatch as the existing Stage-2 session.
     *Refuted by:* a separate terminal-opening AppleScript is introduced or the shared dispatch is bypassed.
-14. When the installed Claude Code is probed with the night overlay, an Edit inside the matching worktree succeeds.
+14. When the installed Claude Code is probed with the night overlay in one scratch clone with a listed origin, an Edit inside that clone succeeds.
     *Refuted by:* the Edit is denied or does not change the intended file.
 15. When the same live probe attempts an Edit outside the matching worktree and outside `~/.local/state/coding-harness/`, it is denied.
     *Refuted by:* the Edit succeeds.
 16. When the same live probe attempts to Edit `.omnigent/config.yaml` inside the matching worktree, the sourced deny overrides the overlapping allow and denies it.
     *Refuted by:* the operation succeeds.
-17. When the same live probe attempts `wc` under a probe-only `Bash(wc *)` ask in a scratch clone’s local settings, the converted deny overrides the overlapping allow and denies it.
+17. When the same live probe attempts `wc` under a probe-only `Bash(wc *)` ask in that clone’s local settings, the converted deny overrides the overlapping allow and denies it.
     *Refuted by:* the operation succeeds or waits for approval.
 
 18. When `/night` starts a session from a profile in which the command is installed, the new session retains the caller’s `CLAUDE_CONFIG_DIR` so the launcher reads that profile’s settings.
@@ -96,7 +96,7 @@ The installed night profile carries the recorded permissions and can be started 
 - [DETAIL] Use a six-hour implementation and repair appetite: it bounds the work while allowing for the launcher, installer, shared dispatch and permission probe.
 - [DETAIL] Treat dispatch acceptance as opening the window, not proof that the child started: terminal dispatch cannot observe the child's later outcome.
 
-- [DETAIL] Restrict repository permissions and `/night` to this repository; preserve an interactive first prompt, require a message, and disable model invocation, as recorded in `decisions.md` after the first spec review.
+- [DETAIL] Restrict repository permissions and `/night` to the listed repositories; preserve an interactive first prompt, require a message, and disable model invocation, as recorded in `decisions.md` after the first spec review.
 - [DETAIL] Move the existing AppleScript dispatch unchanged to one shared module; this keeps the Stage-2 session checks while giving both launch paths one dispatch.
 - [DETAIL] Use origin identity for both checkout checks and preserve the caller’s profile; this prevents a launcher with withheld worktree permissions or the wrong profile’s denies.
 - [DETAIL] Probe an outside path excluding the permitted state directory and overlapping deny and ask rules; these operations can expose precedence failures.
