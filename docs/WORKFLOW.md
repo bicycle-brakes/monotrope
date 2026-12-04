@@ -1845,11 +1845,17 @@ finding, all of them MINOR, and every repair-requiring MINOR (logic, state,
 tests, security, false statements) is repaired; maintainability, clear style
 and taste MINORs defer to the weekly clean-up without blocking the early
 end. After the free round at most one final repair precedes phase 6. Phase 6
-bounds its re-checks to the configured ordinary budget (initially one);
+bounds its re-checks to the configured ordinary budget (initially one); the
+budget is kept beside the loop record and survives the release of the first
+review, and a lost budget counts the re-checks `findings.md` shows as spent.
 `review --night` spends the run's single night exception on one evidenced
-repaired mechanism linked to all unresolved rows, and `review --authorization
-<id>` spends a recorded maintainer choice, single-use, on its repair
-revision. MINOR rows reported on the maintainability or clear-style nature
+repaired mechanism linked to all unresolved rows, recorded first with
+`python3 scripts/stage2_review_lenses.py night --change <change> --mechanism
+<id> --repair-revision <commit> --rows <ids>`; `review --authorization <id>`
+spends a maintainer choice recorded with `python3
+scripts/stage2_review_lenses.py authorize --change <change> --id <id>
+--mechanism <id> --repair-revision <commit>`, single-use and valid only while
+the reviewed head is that repair revision. MINOR rows reported on the maintainability or clear-style nature
 are collected weekly by ISO merge week into one clean-up bead and its own
 pull request, with change-qualified source row ids; the orchestrator writes
 the bead, no reviewer or repair model does. A snapshot created before this

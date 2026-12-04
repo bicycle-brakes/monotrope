@@ -338,7 +338,7 @@ OHNE_AUFRUFER: dict[str, str] = {
     "stage2_review_lenses.py": (
         "Library of scripts/stage2.py — run evidence, diagnostics, budgets and reports of the "
         "focused review loop; tests/test_stage2_review_lenses.py runs it against plain dicts and "
-        "small files; the orchestrator calls its report, authorize and export verbs by hand"
+        "small files; the orchestrator calls its report, authorize, night and export verbs by hand"
     ),
     "check_review_formalities.py": (
         "Changed-line formalities gate of review-fewer-rounds; its registration in "

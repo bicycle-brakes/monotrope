@@ -2456,6 +2456,171 @@ def test_the_free_round_reads_the_whole_diff_without_lens_questions(world: World
         assert "+class: feature" in prompt, "the free round read the implementation diff, not the whole change diff"
 
 
+def test_focused_answers_pass_the_runner_admission(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criteria 27 and 28 at the runner: every focused seat answer is admitted before triage.
+
+    Each seat answers six MINOR rows and one MAJOR without a line. Planted
+    fault: the round writes every parsed row, so the sixth MINOR and the
+    locationless MAJOR reach triage. The rows not admitted stay reported.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    world.script(pi=[{"stdout": "No finding."}])
+
+    def answer(member: str) -> str:
+        minors = [f"| N{n} | MINOR | SPEC | base | spec.md:{n} | {member} minor {n} |" for n in range(1, 7)]
+        return "\n".join([*minors, f"| N9 | MAJOR | SPEC | base | spec.md | {member} names no line |"])
+
+    def answered(_ctx, members, _prompts, _key, **_options):
+        return {member: answer(member) for member in members}
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    text = world.record().read_text(encoding="utf-8")
+    loop_rows = stage2.record_rows(text)
+    assert len(loop_rows) == 10, "a sixth MINOR or a locationless row reached triage"
+    assert all(row[1] == "MINOR" and "spec.md:" in row[4] for row in loop_rows)
+    assert text.count("was not admitted (MINOR cap of 5") == 2, "an excess MINOR left the report"
+    assert text.count("was not admitted (no file and line") == 2, "a locationless row left the report"
+
+
+def test_a_failed_focused_seat_is_retried_then_substituted(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 17: a failed seat is called once more, then its first eligible substitute takes the seat.
+
+    Seat 1 fails on every call. Planted fault: the round completes on the
+    surviving challenger alone, with neither the retry nor the substitute.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    world.script(pi=[{"stdout": "No finding."}])
+    batches: list[list[str]] = []
+
+    def answered(_ctx, members, _prompts, _key, **_options):
+        batches.append(list(members))
+        return {
+            member: (
+                stage2.CallFailed("pi call failed: exit 1 (Model is unavailable)")
+                if member == "deepseek-v4.1-flash"
+                else rows(1, member[-3:].upper())
+            )
+            for member in members
+        }
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    assert batches[0][0] == "deepseek-v4.1-flash" and len(batches[0]) == 2
+    substitute = ({"mimo-v2.6-flash", "mimo-v2.6-pro"} - {batches[0][1]}).pop()
+    assert batches[1:] == [["deepseek-v4.1-flash"], [substitute]], "the failed seat was neither retried nor substituted"
+    text = world.record().read_text(encoding="utf-8")
+    failure = "deepseek-v4.1-flash failed: pi call failed: exit 1 (Model is unavailable)"
+    assert f"{failure}; retried once on the same input" in text
+    assert f"{failure}; replaced by {substitute}" in text
+    state = json.loads(stage2.STATE_LINE.search(text).group(1))
+    (attempt,) = state["lenses_run"]["attempts"]
+    assert attempt["retried"] is True and attempt["substitute"] == substitute and attempt["outcome"] == "substituted"
+
+
+def _focused_phase6_world(world: World) -> None:
+    """A focused run's record with one taken row, its inputs committed; its first review releases it."""
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    state = loop_state()
+    state["lenses_run"] = {"run_id": "run-1", "phase6": stage2_review_lenses.fresh_phase6()}
+    world.write_record([("L1-1", "taken — test_a", "no")], state=state)
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "the focused run's inputs")
+
+
+def _phase6_exception(world: World, verb: str, *options: str) -> int:
+    """Record a phase-6 exception through the lenses entry point; an unknown verb fails the test."""
+    try:
+        return stage2_review_lenses.main(["--root", str(world.root), verb, "--change", "demo", *options])
+    except SystemExit as error:
+        pytest.fail(f"the `{verb}` exception cannot be recorded in the run: exit {error.code}")
+
+
+def test_phase6_recheck_budget_survives_the_release(world: World) -> None:
+    """Criterion 15: the first review releases the loop record; the re-check budget holds after it.
+
+    Planted fault: the budget lives only in the record's Loop state line, so
+    every review after the release runs unlimited. A lost store never resets it.
+    """
+    _focused_phase6_world(world)
+    world.script(
+        codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree"), codex_ok("T2", rows(1)), codex_ok("T3", rows(1))]
+    )
+    assert world.run("review") == 0
+    assert not world.record().exists(), "the first review did not release the record"
+    commit_review_findings(world)
+    assert world.run("review") == 0, "the one ordinary re-check was refused"
+    commit_review_findings(world)
+    assert world.run("review") == 2, "a re-check beyond the ordinary budget ran after the release"
+    assert len(world.calls("codex")) == 3
+    (stage2.record_dir("demo", world.root) / stage2_review_lenses.PHASE6_STORE).unlink()
+    assert world.run("review") == 2, "losing the budget store reset the budget"
+    assert len(world.calls("codex")) == 3
+
+
+def test_night_exception_records_its_mechanism_and_runs_once(world: World) -> None:
+    """Criterion 15: the night exception runs once, on recorded evidence linking every unresolved row.
+
+    Planted fault: no entry point records the evidence, so `review --night`
+    can never be spent - or runs without it.
+    """
+    _focused_phase6_world(world)
+    world.script(
+        codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree"), codex_ok("T2", rows(1)), codex_ok("T3", rows(1))]
+    )
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    assert world.run("review", "demo", "--night") == 2, "the night exception ran without recorded evidence"
+    night = ("--mechanism", "retry-mechanism", "--repair-revision", "HEAD", "--rows")
+    assert _phase6_exception(world, "night", *night, "X9") == 2, "evidence missing an unresolved row was recorded"
+    assert _phase6_exception(world, "night", *night, "X1") == 0
+    assert world.run("review", "demo", "--night") == 0, "the recorded night exception was refused"
+    commit_review_findings(world)
+    assert _phase6_exception(world, "night", *night, "X1") == 2, "a spent night exception took new evidence"
+    assert world.run("review", "demo", "--night") == 2, "a second night exception ran"
+    assert len(world.calls("codex")) == 4
+
+
+def test_authorization_is_saved_in_the_run_and_bound_to_its_revision(world: World) -> None:
+    """Criterion 15: a maintainer authorization lands in the run's saved state and buys one re-check of its repair.
+
+    Planted fault: the authorization goes to a file `review` never reads, and
+    the recorded repair revision is not compared with the reviewed head.
+    """
+    _focused_phase6_world(world)
+    world.script(
+        codex=[
+            codex_ok("T1", rows(1)),
+            codex_ok("T1", "L1-1: agree"),
+            codex_ok("T2", rows(1)),
+            codex_ok("T3", rows(1)),
+            codex_ok("T4", rows(1)),
+        ]
+    )
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    commit_review_findings(world)
+
+    def authorize(ident: str, revision: str) -> int:
+        options = ("--id", ident, "--mechanism", "retry-mechanism", "--repair-revision", revision)
+        return _phase6_exception(world, "authorize", *options)
+
+    assert world.run("review", "demo", "--authorization", "a1") == 2, "an unrecorded authorization ran"
+    assert authorize("a1", "HEAD") == 0
+    assert authorize("a1", "HEAD") == 2, "an authorization id was recorded twice"
+    assert world.run("review", "demo", "--authorization", "a1") == 0, "the recorded authorization was refused"
+    commit_review_findings(world)
+    assert world.run("review", "demo", "--authorization", "a1") == 2, "a spent authorization was replayed"
+    assert authorize("a2", "HEAD~1") == 0
+    assert world.run("review", "demo", "--authorization", "a2") == 2, "an authorization ran on another revision"
+    assert authorize("a3", "HEAD") == 0
+    assert world.run("review", "demo", "--authorization", "a3") == 0, "a newly chosen repair was denied its re-check"
+    assert len(world.calls("codex")) == 5
+
+
 REVIEW_VERBS = ("spec-review", "review-loop", "review", "probe")
 
 

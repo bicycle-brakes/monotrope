@@ -17,9 +17,14 @@ function here calls a model.
 from __future__ import annotations
 
 import argparse
+import copy
+import hashlib
 import json
+import os
 import random
+import re
 import sys
+import tempfile
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -32,6 +37,17 @@ DEFERRED_CATEGORIES = {"maintainability": "weekly-clean-up", "clear-style": "wee
 WAITING_STOP_SECONDS = 5 * 60 * 60
 OVERTAKE_MIN_ROWS = 20
 EXPORT_PATH = Path("docs/research/review-fewer-rounds-calibration.jsonl")
+# The phase-6 budget lives beside the loop record and outlives its release: the
+# first review releases `loop.md`, and every later re-check still reads the
+# run's spent budget, night evidence and authorizations from here (criterion 15).
+PHASE6_STORE = "phase6.json"
+PHASE6_SCHEMA = "phase6-budget/v1"
+PHASE6_KEYS = {"rechecks_used", "night_used", "night_mechanism", "authorizations"}
+# A loop row's Where cell: the first `path:line` in it; line 0 names an absent item.
+LOCATION = re.compile(r"([^\s`:,;()\[\]|]+):(\d+)")
+# The established form of a duplicate: `rejected — duplicate of L1-2`.
+DUPLICATE_STATUS = re.compile(r"^rejected\s*[—–-]+\s*duplicate of\s+([A-Za-z0-9]+-\d+)", re.I)
+ROUND2_ORIGINS = ("pre-existing", "repair-introduced", "unknown")
 
 
 def text_only_change(paths: list[str]) -> bool:
@@ -246,6 +262,35 @@ def admit_rows(rows: list[dict], cap: int) -> tuple[list[dict], list[dict]]:
     return admitted, rejected
 
 
+def location_of(where: str) -> tuple[str | None, int | None]:
+    """The file and line a loop row's Where cell names: its first `path:line`, or (None, None)."""
+    match = LOCATION.search(where or "")
+    if match is None:
+        return None, None
+    return match.group(1), int(match.group(2))
+
+
+def admit_loop_rows(rows: list[list[str]], cap: int) -> tuple[list[list[str]], list[tuple[list[str], str]]]:
+    """The runner's admission of one seat answer's parsed rows (criteria 27 and 28).
+
+    `rows` are the six-cell rows the runner parsed (ID, Severity, Dimension,
+    Origin, Where, Finding). The location comes from the Where cell; the cap
+    and the severity order are `admit_rows`'s. Admitted rows come back in
+    severity order and go to triage; every other row comes back with its
+    reason, for the round's report, never for triage.
+    """
+    shaped = []
+    for index, row in enumerate(rows):
+        file, line = location_of(row[4] if len(row) > 4 else "")
+        severity = (row[1] if len(row) > 1 else "").strip().upper()
+        shaped.append({"severity": severity, "file": file, "line": line, "index": index})
+    admitted, rejected = admit_rows(shaped, cap)
+    return (
+        [rows[item["index"]] for item in admitted],
+        [(rows[item["index"]], item["not_admitted_because"]) for item in rejected],
+    )
+
+
 def union_triage(rows: list[dict]) -> list[dict]:
     """Group admitted rows by (mechanism, trigger, invariant); rows without the triple stay singletons.
 
@@ -274,14 +319,68 @@ def union_triage(rows: list[dict]) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
-def overlap_diagnostics(per_defect_seat_counts: list[int]) -> dict:
-    """The estimator panel of one lens for its actual seat count (criterion 8).
+def seat_panel(per_defect_seat_counts: list[int], seats: int) -> dict:
+    """The estimator panel of one lens for the number of seats that actually served it (criterion 8).
 
+    Two seats: share = f1/S, jackknife = S + f1/2; three seats: jackknife =
+    S + 2*f1/3; Chao S + f1*f1/(2*f2) only when f2 > 0. One seat defines no
+    overlap: no share and no estimator. S = 0 defines no share. Every
+    undefined value stays None, never a fabricated ratio.
+    """
+    counts = [min(int(count), seats) for count in per_defect_seat_counts if int(count) > 0] if seats > 0 else []
+    S = len(counts)
+    f1 = sum(1 for count in counts if count == 1)
+    f2 = sum(1 for count in counts if count == 2)
+    panel: dict[str, Any] = {
+        "seats": seats,
+        "S": S,
+        "f1": f1,
+        "f2": f2,
+        "singleton_share": None,
+        "jackknife": None,
+        "chao": None,
+    }
+    if seats < 2:
+        return panel
+    panel["jackknife"] = S + f1 / 2 if seats == 2 else S + 2 * f1 / 3
+    if S > 0:
+        panel["singleton_share"] = f1 / S
+    if f2 > 0:
+        panel["chao"] = S + f1 * f1 / (2 * f2)
+    return panel
+
+
+def lens_panel(rows: list[dict], seats: int) -> dict:
+    """One lens's panel from its triaged loop rows: {id, reviewer, status} each.
+
+    A taken or fixed row is one accepted defect found by its reviewer; a row
+    rejected as `duplicate of <id>` of that defect adds its own reviewer to
+    the defect, so two seats on one defect count once each, never twice.
+    """
+    found: dict[str, set[str]] = {}
+    for row in rows:
+        status = (row.get("status") or "").strip().lower()
+        if status.startswith(("taken", "fixed")):
+            found.setdefault(str(row.get("id")), set()).add(str(row.get("reviewer") or ""))
+    for row in rows:
+        match = DUPLICATE_STATUS.match((row.get("status") or "").strip())
+        if match and match.group(1) in found:
+            found[match.group(1)].add(str(row.get("reviewer") or ""))
+    return seat_panel([len(reviewers) for reviewers in found.values()], seats)
+
+
+def overlap_diagnostics(per_defect_seat_counts: list[int], seats: int | None = None) -> dict:
+    """The estimator panel of one lens (criterion 8).
+
+    With `seats`, the panel is `seat_panel`'s for that many serving seats.
+    Without it, the seat count is read from the defect list, as before:
     `per_defect_seat_counts[i]` is how many seats found accepted defect `i`.
     Two seats: S = f1 + f2, share = f1/S, jackknife = S + f1/2, no Chao. Three
     seats: jackknife = S + 2*f1/3, Chao only when f2 > 0. One seat: no share
     and no estimator. Zero denominators stay None, never a fabricated ratio.
     """
+    if seats is not None:
+        return seat_panel(per_defect_seat_counts, seats)
     S = len(per_defect_seat_counts)
     f1 = sum(1 for count in per_defect_seat_counts if count == 1)
     f2 = sum(1 for count in per_defect_seat_counts if count == 2)
@@ -347,6 +446,20 @@ def round1_accepted_rows(state: dict) -> list[dict]:
     return rows
 
 
+def minor_early_end(state: dict, policy: dict) -> bool:
+    """Whether the minor-only early end applies: enabled, at least one accepted finding, all MINOR,
+    and every MINOR that requires repair under criterion 13 repaired; clean-up and taste deferrals
+    do not block it (criterion 9)."""
+    if not policy["minor_early_end"]:
+        return False
+    accepted = round1_accepted_rows(state)
+    if not accepted or any(row["severity"] != "MINOR" for row in accepted):
+        return False
+    return not any(
+        minor_disposition(row) == "repair" and row.get("disposition_detail") != "repaired" for row in accepted
+    )
+
+
 def free_round_due(state: dict, policy: dict, klass: str, *, text_only: bool = False) -> bool:
     """Whether the free second round runs (criteria 9, 11, 26, 30).
 
@@ -359,19 +472,12 @@ def free_round_due(state: dict, policy: dict, klass: str, *, text_only: bool = F
     """
     if text_only or klass == "bounded":
         return False
+    if minor_early_end(state, policy):
+        # A full change that met the minor-only early end gets no second round,
+        # in shadow and in live mode alike (criteria 9 and 11).
+        return False
     if policy["mode"] == "shadow":
-        accepted = round1_accepted_rows(state)
-        if not policy["minor_early_end"]:
-            return True
-        if not accepted:
-            return True
-        if any(row["severity"] != "MINOR" for row in accepted):
-            return True
-        # every MINOR *requiring repair* under criterion 13 must be repaired;
-        # clean-up and taste deferrals do not block the early end
-        return any(
-            minor_disposition(row) == "repair" and row.get("disposition_detail") != "repaired" for row in accepted
-        )
+        return True
     for lens in state["rounds"].get("focused", {}).get("lenses", {}).values():
         panel = lens.get("panel")
         if panel is None or panel.get("seats") is None:
@@ -420,8 +526,29 @@ def pending_final_repairs(state: dict) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
+def night_evidence_problem(evidence: object) -> str | None:
+    """Why the recorded night evidence is no evidence: one mechanism, its repair revision, its linked rows."""
+    if (
+        not isinstance(evidence, dict)
+        or not isinstance(evidence.get("mechanism"), str)
+        or not evidence["mechanism"].strip()
+        or not isinstance(evidence.get("repair_revision"), str)
+        or not evidence["repair_revision"].strip()
+        or not isinstance(evidence.get("rows"), list)
+        or not evidence["rows"]
+        or not all(isinstance(item, str) and item for item in evidence["rows"])
+    ):
+        return "the night exception needs one evidenced repaired mechanism linked to all unresolved rows"
+    return None
+
+
 def phase6_refusal(
-    state: dict, policy: dict, *, night: bool = False, authorization_id: str | None = None
+    state: dict,
+    policy: dict,
+    *,
+    night: bool = False,
+    authorization_id: str | None = None,
+    revision: str | None = None,
 ) -> str | None:
     """Why phase 6 may not run another re-check, or None when it may (criterion 15).
 
@@ -429,7 +556,8 @@ def phase6_refusal(
     re-check in total and needs one evidenced repaired mechanism linked to all
     unresolved rows. Each maintainer authorization is single-use and belongs to
     one repair revision; a newly chosen repair is never denied because an
-    earlier authorization was spent.
+    earlier authorization was spent. `revision` is the commit the re-check
+    would review: an exception recorded for another revision does not run.
     """
     phase6 = state["phase6"]
     if phase6["rechecks_used"] < policy["phase6_rechecks"]:
@@ -437,8 +565,15 @@ def phase6_refusal(
     if night:
         if phase6["night_used"]:
             return "the night exception already ran once for this run"
-        if not phase6.get("night_mechanism"):
-            return "the night exception needs one evidenced repaired mechanism linked to all unresolved rows"
+        evidence = phase6.get("night_mechanism")
+        problem = night_evidence_problem(evidence)
+        if problem:
+            return problem
+        if revision is not None and evidence["repair_revision"] != revision:
+            return (
+                f"the night evidence names repair revision {evidence['repair_revision']}, but this re-check "
+                f"would review {revision}"
+            )
         return None
     if authorization_id is not None:
         record = next((item for item in phase6["authorizations"] if item["id"] == authorization_id), None)
@@ -446,6 +581,11 @@ def phase6_refusal(
             return f"authorization {authorization_id} is not recorded for this run"
         if record["used"]:
             return f"authorization {authorization_id} was already used; each choice is single-use"
+        if revision is not None and record["repair_revision"] != revision:
+            return (
+                f"authorization {authorization_id} belongs to repair revision {record['repair_revision']}, "
+                f"but this re-check would review {revision}"
+            )
         return None
     return (
         f"the ordinary re-check budget of {policy['phase6_rechecks']} is spent; "
@@ -467,10 +607,148 @@ def record_phase6_review(state: dict, *, night: bool = False, authorization_id: 
 
 
 def add_authorization(state: dict, authorization_id: str, mechanism: str, repair_revision: str) -> None:
-    """One explicit maintainer choice permits exactly one re-check of its repair revision."""
+    """One explicit maintainer choice permits exactly one re-check of its repair revision.
+
+    An id already recorded is refused: recording it again would replay a spent choice.
+    """
+    if not authorization_id.strip() or not mechanism.strip() or not repair_revision.strip():
+        raise ValueError("an authorization needs its id, its mechanism and its repair revision")
+    if any(item["id"] == authorization_id for item in state["phase6"]["authorizations"]):
+        raise ValueError(f"authorization {authorization_id} is recorded already; a new choice takes a new id")
     state["phase6"]["authorizations"].append(
         {"id": authorization_id, "mechanism": mechanism, "repair_revision": repair_revision, "used": False}
     )
+
+
+def record_night_evidence(
+    state: dict, mechanism: str, repair_revision: str, rows: list[str], unresolved: list[str]
+) -> None:
+    """Record the night exception's evidence: one repaired mechanism linked to every unresolved row.
+
+    `unresolved` are the open rows of the last phase-6 verdict; the named rows
+    must be exactly those. A spent night exception takes no new evidence.
+    """
+    phase6 = state["phase6"]
+    if phase6["night_used"]:
+        raise ValueError("the night exception already ran once for this run")
+    if not mechanism.strip() or not repair_revision.strip():
+        raise ValueError("the night evidence needs its mechanism and its repair revision")
+    named = sorted(dict.fromkeys(item.strip() for item in rows if item.strip()))
+    open_rows = sorted(dict.fromkeys(unresolved))
+    if not open_rows:
+        raise ValueError("the last phase-6 verdict holds no unresolved row; the night exception has nothing to check")
+    if named != open_rows:
+        raise ValueError(
+            "the night exception links one mechanism to all unresolved rows: named "
+            f"{', '.join(named) or 'none'}, unresolved {', '.join(open_rows)}"
+        )
+    phase6["night_mechanism"] = {"mechanism": mechanism, "repair_revision": repair_revision, "rows": named}
+
+
+def fresh_phase6() -> dict:
+    """An unspent phase-6 budget."""
+    return {"rechecks_used": 0, "night_used": False, "night_mechanism": None, "authorizations": []}
+
+
+def phase6_problems(phase6: object) -> list[str]:
+    """The schema of the phase-6 budget a program reads back (house rule 11)."""
+    if not isinstance(phase6, dict):
+        return ["the phase-6 budget is not a mapping"]
+    problems = []
+    if set(phase6) != PHASE6_KEYS:
+        problems.append(f"the phase-6 budget holds the keys {sorted(phase6)}, not {sorted(PHASE6_KEYS)}")
+        return problems
+    if not isinstance(phase6["rechecks_used"], int) or isinstance(phase6["rechecks_used"], bool):
+        problems.append("rechecks_used is not an integer")
+    elif phase6["rechecks_used"] < 0:
+        problems.append("rechecks_used is negative")
+    if not isinstance(phase6["night_used"], bool):
+        problems.append("night_used is not a boolean")
+    if phase6["night_mechanism"] is not None and night_evidence_problem(phase6["night_mechanism"]):
+        problems.append("night_mechanism is neither null nor one mechanism with its revision and rows")
+    authorizations = phase6["authorizations"]
+    if not isinstance(authorizations, list):
+        problems.append("authorizations is not a list")
+    else:
+        ids = []
+        for item in authorizations:
+            if (
+                not isinstance(item, dict)
+                or set(item) != {"id", "mechanism", "repair_revision", "used"}
+                or not all(isinstance(item[key], str) and item[key] for key in ("id", "mechanism", "repair_revision"))
+                or not isinstance(item["used"], bool)
+            ):
+                problems.append("an authorization is not {id, mechanism, repair_revision, used}")
+                continue
+            ids.append(item["id"])
+        if len(ids) != len(set(ids)):
+            problems.append("an authorization id is recorded twice")
+    return problems
+
+
+def run_identity(lenses_run: dict) -> str:
+    """The focused run a phase-6 budget belongs to: its recorded run id, else a digest of its draws."""
+    run_id = lenses_run.get("run_id")
+    if isinstance(run_id, str) and run_id:
+        return run_id
+    draws = {
+        lens_id: (lens.get("draw") or {}).get("seed") if isinstance(lens, dict) else None
+        for lens_id, lens in sorted((lenses_run.get("lens") or {}).items())
+    }
+    basis = {"policy_digest": lenses_run.get("policy_digest"), "revision": lenses_run.get("revision"), "draws": draws}
+    return "sha256:" + hashlib.sha256(json.dumps(basis, sort_keys=True).encode("utf-8")).hexdigest()
+
+
+def seeded_phase6(lenses_run: dict) -> dict:
+    """The run's own phase-6 budget as its Loop state carries it, or an unspent one."""
+    phase6 = lenses_run.get("phase6")
+    if phase6_problems(phase6):
+        return fresh_phase6()
+    return copy.deepcopy(phase6)
+
+
+def load_phase6_store(directory: Path) -> dict | None:
+    """The phase-6 budget store beside the loop record, or None when there is none; a broken one raises ValueError."""
+    path = directory / PHASE6_STORE
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeDecodeError) as error:
+        raise ValueError(f"{path} cannot be read ({error})") from None
+    try:
+        data = json.loads(text)
+    except ValueError as error:
+        raise ValueError(f"{path} is not JSON ({error})") from None
+    if (
+        not isinstance(data, dict)
+        or set(data) != {"schema", "run", "phase6"}
+        or data["schema"] != PHASE6_SCHEMA
+        or not isinstance(data["run"], str)
+        or not data["run"]
+    ):
+        raise ValueError(f"{path} is not a {PHASE6_SCHEMA} store")
+    problems = phase6_problems(data["phase6"])
+    if problems:
+        raise ValueError(f"{path}: {'; '.join(problems)}")
+    return data
+
+
+def save_phase6_store(directory: Path, run: str, phase6: dict) -> None:
+    """Write the store whole or not at all: a temporary file beside it, then an atomic rename."""
+    problems = phase6_problems(phase6)
+    if problems:
+        raise ValueError("; ".join(problems))
+    directory.mkdir(parents=True, exist_ok=True)
+    text = json.dumps({"schema": PHASE6_SCHEMA, "run": run, "phase6": phase6}, indent=2, sort_keys=True) + "\n"
+    handle, temporary = tempfile.mkstemp(prefix=f".{PHASE6_STORE}.", suffix=".tmp", dir=directory)
+    try:
+        with os.fdopen(handle, "w", encoding="utf-8") as stream:
+            stream.write(text)
+        Path(temporary).replace(directory / PHASE6_STORE)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
 
 
 def repair_instruction_problems(instruction: str, linked_mechanisms: set[str]) -> list[str]:
@@ -627,12 +905,130 @@ def calibration_candidates(records: list[dict]) -> dict:
     return {"eligible": eligible, "excluded": excluded, "count": len(eligible)}
 
 
+def calibration_record(record: dict) -> dict:
+    """One eligible change's export line: identity, per-lens figures, round-2 provenance, measurements.
+
+    `record["lenses"]` maps a lens id to {seats, defect_seat_counts}; the
+    figures are computed here, never copied from the input. `round2` lists the
+    accepted free-round defects as {id, severity, provenance}; a provenance
+    outside the three known values stays explicit as `unknown`. Shares and
+    measurements the run did not record are named `not measured`.
+    """
+    lenses: dict[str, dict] = {}
+    for lens_id, lens in sorted((record.get("lenses") or {}).items()):
+        seats = lens.get("seats") if isinstance(lens, dict) else None
+        seats = seats if isinstance(seats, int) and not isinstance(seats, bool) and seats > 0 else 0
+        counts = lens.get("defect_seat_counts") if isinstance(lens, dict) else None
+        panel = seat_panel([int(count) for count in counts or []], seats)
+        panel["zero_findings"] = panel["S"] == 0
+        # An undefined Chao value calls for re-review in that diagnostic comparison (Q-45).
+        panel["chao_calls_rereview"] = panel["chao"] is None or panel["chao"] > panel["S"]
+        lenses[lens_id] = panel
+    round2_rows = []
+    for row in record.get("round2") or []:
+        origin = row.get("provenance") if row.get("provenance") in ROUND2_ORIGINS else "unknown"
+        severity = str(row.get("severity") or "").upper()
+        round2_rows.append({"id": row.get("id"), "severity": severity, "provenance": origin})
+    return {
+        "kind": "change",
+        "name": record.get("name"),
+        "class": record.get("klass"),
+        "mode": record.get("mode", "shadow"),
+        "policy_digest": record.get("policy_digest"),
+        "lenses": lenses,
+        "round2": {
+            **{origin: sum(1 for row in round2_rows if row["provenance"] == origin) for origin in ROUND2_ORIGINS},
+            "rows": round2_rows,
+        },
+        "shares": record.get("shares", "not measured"),
+        "measurements": record.get("measurements", "not measured"),
+    }
+
+
+def _serious_round2(change: dict, origin: str) -> bool:
+    """Whether an exported change holds an accepted MAJOR or BLOCKER of that origin in round 2."""
+    return any(
+        row["severity"] in ("MAJOR", "BLOCKER") and row["provenance"] == origin for row in change["round2"]["rows"]
+    )
+
+
+def calibration_summary(exported: list[dict], excluded: dict[str, list[str]]) -> dict:
+    """The evidence the maintainer reads: threshold sensitivity, misses and exclusions; it decides nothing.
+
+    For each candidate threshold - every observed distinct singleton share - a
+    change would stop when no lens's defined share lies above it (an
+    undefined share calls for nothing). Of those, the summary counts the
+    changes with an accepted pre-existing MAJOR/BLOCKER in round 2, and
+    separately those with such a defect of unknown origin.
+    """
+    shares = sorted(
+        {
+            lens["singleton_share"]
+            for change in exported
+            for lens in change["lenses"].values()
+            if lens["singleton_share"] is not None
+        }
+    )
+    thresholds = []
+    for threshold in shares:
+        stopping = [
+            change
+            for change in exported
+            if not any(
+                lens["singleton_share"] is not None and lens["singleton_share"] > threshold
+                for lens in change["lenses"].values()
+            )
+        ]
+        thresholds.append(
+            {
+                "threshold": threshold,
+                "comparison": "gt",
+                "would_stop": len(stopping),
+                "would_stop_with_pre_existing_major_miss": sum(
+                    1 for change in stopping if _serious_round2(change, "pre-existing")
+                ),
+                "would_stop_with_unknown_origin_major": sum(
+                    1 for change in stopping if _serious_round2(change, "unknown")
+                ),
+            }
+        )
+    zero = [
+        f"{change['name']}/{lens_id}"
+        for change in exported
+        for lens_id, lens in change["lenses"].items()
+        if lens["zero_findings"]
+    ]
+    return {
+        "kind": "summary",
+        "eligible": len(exported),
+        "excluded": dict(sorted(excluded.items(), key=lambda item: str(item[0]))),
+        "zero_finding_lenses": sorted(zero),
+        "thresholds": thresholds,
+        "decision": "none; the maintainer decides any live threshold through the central configuration",
+    }
+
+
 def export_calibration(records: list[dict], root: Path) -> Path:
-    """Idempotent JSONL export of collected run evidence; the file is rewritten from the records."""
+    """Idempotent JSONL export: one line per eligible complete shadow change, then the summary (criterion 10).
+
+    The eligibility filter is `calibration_candidates`; every excluded case is
+    named with its reasons in the summary, never silently dropped. The file is
+    rewritten from the records, so the same evidence writes the same bytes.
+    """
+    candidates = calibration_candidates(records)
+    eligible = set(candidates["eligible"])
+    chosen: dict[str, dict] = {}
+    for record in records:
+        name = record.get("name")
+        if name in eligible and name not in chosen:
+            chosen[name] = calibration_record(record)
+    exported = [chosen[name] for name in sorted(chosen)]
+    lines = [*exported, calibration_summary(exported, candidates["excluded"])]
     path = root / EXPORT_PATH
     path.parent.mkdir(parents=True, exist_ok=True)
-    lines = [json.dumps(record, sort_keys=True, ensure_ascii=True) for record in records]
-    path.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
+    path.write_text(
+        "".join(f"{json.dumps(line, sort_keys=True, ensure_ascii=True)}\n" for line in lines), encoding="utf-8"
+    )
     return path
 
 
@@ -698,17 +1094,27 @@ def _load_state(path: Path) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`report` prints shares and diagnostics, `authorize` records one maintainer choice, `export` writes JSONL."""
+    """`report` prints shares, `authorize` and `night` record a phase-6 exception, `export` writes JSONL.
+
+    `authorize` and `night` write into the change's saved phase-6 run state
+    through the runner (`stage2.record_phase6_exception`), under the record's
+    lock: the state `review --authorization` and `review --night` read.
+    """
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
     parser.add_argument("--root", default=".", type=Path, help="repository root (default: the working directory)")
     sub = parser.add_subparsers(dest="command", required=True)
     report = sub.add_parser("report", help="print per-model and per-lens shares of a run state")
     report.add_argument("--state", required=True, type=Path)
-    authorize = sub.add_parser("authorize", help="record one maintainer re-check authorization")
-    authorize.add_argument("--state", required=True, type=Path)
+    authorize = sub.add_parser("authorize", help="record one maintainer re-check authorization in the run")
+    authorize.add_argument("--change", required=True)
     authorize.add_argument("--id", required=True)
     authorize.add_argument("--mechanism", required=True)
     authorize.add_argument("--repair-revision", required=True)
+    night = sub.add_parser("night", help="record the night exception's one repaired mechanism in the run")
+    night.add_argument("--change", required=True)
+    night.add_argument("--mechanism", required=True)
+    night.add_argument("--repair-revision", required=True)
+    night.add_argument("--rows", required=True, help="comma-separated ids of every unresolved phase-6 row")
     cleanup = sub.add_parser("cleanup", help="list uncollected deferred rows for a closed ISO week")
     cleanup.add_argument("--rows", required=True, type=Path)
     cleanup.add_argument("--week", required=True)
@@ -721,10 +1127,22 @@ def main(argv: list[str] | None = None) -> int:
         rows = round1_accepted_rows(state)
         print(json.dumps({"accepted_rows": len(rows), "shares": model_lens_shares(rows)}, indent=2, sort_keys=True))
         return 0
-    if args.command == "authorize":
-        state = _load_state(args.state)
-        add_authorization(state, args.id, args.mechanism, args.repair_revision)
-        args.state.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    if args.command in ("authorize", "night"):
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import stage2  # the runner owns the record directory and its lock
+
+        try:
+            stage2.record_phase6_exception(
+                args.root.resolve(),
+                args.change,
+                mechanism=args.mechanism,
+                repair_revision=args.repair_revision,
+                authorization_id=args.id if args.command == "authorize" else None,
+                rows=None if args.command == "authorize" else args.rows.split(","),
+            )
+        except stage2.Refused as error:
+            print(f"refused: {error}", file=sys.stderr)
+            return 2
         return 0
     if args.command == "cleanup":
         try:

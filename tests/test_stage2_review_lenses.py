@@ -7,6 +7,7 @@ and asserts the mechanism refuses it.
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -384,8 +385,17 @@ def test_review_budget_night_and_maintainer_authorization() -> None:
     # the night exception needs one evidenced repaired mechanism, and runs once
     refusal = lenses.phase6_refusal(state, pol, night=True)
     assert refusal and "mechanism" in refusal
+    # a bare mechanism name is no evidence; the recorded mechanism must link every unresolved row
     state["phase6"]["night_mechanism"] = "retry-mechanism"
+    assert "mechanism" in lenses.phase6_refusal(state, pol, night=True)
+    state["phase6"]["night_mechanism"] = None
+    with pytest.raises(ValueError, match="all unresolved rows"):
+        lenses.record_night_evidence(state, "retry-mechanism", "abc123", ["P6-1"], ["P6-1", "P6-2"])
+    lenses.record_night_evidence(state, "retry-mechanism", "abc123", ["P6-1", "P6-2"], ["P6-2", "P6-1"])
     assert lenses.phase6_refusal(state, pol, night=True) is None
+    # the evidence belongs to its repair revision: another head is not that repair
+    assert "repair revision" in lenses.phase6_refusal(state, pol, night=True, revision="def456")
+    assert lenses.phase6_refusal(state, pol, night=True, revision="abc123") is None
     lenses.record_phase6_review(state, night=True)
     assert lenses.phase6_refusal(state, pol, night=True) and "once" in lenses.phase6_refusal(state, pol, night=True)
     # a maintainer authorization permits one re-check of its repair, later choices are not denied
@@ -397,6 +407,11 @@ def test_review_budget_night_and_maintainer_authorization() -> None:
     )
     lenses.add_authorization(state, "m-2", "other-mechanism", "def456")
     assert lenses.phase6_refusal(state, pol, authorization_id="m-2") is None
+    # an authorization is valid for its own repair revision only, and its id is never recorded twice
+    assert "repair revision" in lenses.phase6_refusal(state, pol, authorization_id="m-2", revision="abc123")
+    assert lenses.phase6_refusal(state, pol, authorization_id="m-2", revision="def456") is None
+    with pytest.raises(ValueError, match="recorded already"):
+        lenses.add_authorization(state, "m-1", "retry-mechanism", "abc123")
     # an unknown authorization is not a route around the budget
     assert lenses.phase6_refusal(state, pol, authorization_id="m-9") and "not recorded" in lenses.phase6_refusal(
         state, pol, authorization_id="m-9"
@@ -728,9 +743,133 @@ def test_maintenance_lens_does_not_classify_unknown_minor_as_maintenance():
     assert lenses.minor_disposition(item) == "repair"
 
 
-def test_weekly_cleanup_cli_lists_uncollected_rows(tmp_path, capsys):
-    import json
+def test_live_mode_schedules_the_free_round_from_recorded_lens_evidence(monkeypatch, tmp_path):
+    """Criterion 11 at the runner's decision: the live mode reads each lens's panel from its recorded rows.
 
+    Planted fault: the evidence the decision reads carries no panel, so an
+    approved live policy never schedules the free round.
+    """
+    import stage2
+
+    pol = mini_policy(mode="live")
+    first, second = (lens["id"] for lens in pol["lenses"])
+
+    def run_state(klass: str = "feature") -> dict:
+        return {
+            "consumed": [f"lens:{first}", f"lens:{second}"],
+            "lenses_run": {
+                "frozen_policy": pol,
+                "plan": {"class": klass},
+                "lens": {first: {"seats": [FIXED, CHALLENGER]}, second: {"seats": [FIXED, OTHER]}},
+                "free_round": {"scheduled": None},
+            },
+        }
+
+    def loop_row(ident: str, reviewer: str, status: str) -> list[str]:
+        return [ident, "MAJOR", "logic", "base", "src/app.py:1", "finding", reviewer, status, "no"]
+
+    monkeypatch.setattr(stage2, "_reachable_models", lambda *_args: {CHALLENGER, OTHER, THIRD})
+    monkeypatch.setattr(stage2, "_implementer_families", lambda *_args: set())
+    monkeypatch.setattr(stage2, "persist_run_state", lambda *_args: None)
+    # each seat found a defect of its own: share 1.0 lies above 0.5, one free round is due
+    singletons = {1: [loop_row("L1-1", FIXED, "taken — a"), loop_row("L1-2", CHALLENGER, "fixed — b")], 2: []}
+    state = run_state()
+    stage2._guard_focused_run(tmp_path, "change", state, singletons, 0)
+    assert state["lenses_run"]["free_round"]["scheduled"] is True, "a triggered live lens scheduled no free round"
+    assert state["lenses_run"]["free_round"]["seats"]
+    # both seats found the same defect (a recorded duplicate): share 0, no free round
+    shared = {
+        1: [loop_row("L1-1", FIXED, "taken — a"), loop_row("L1-2", CHALLENGER, "rejected — duplicate of L1-1")],
+        2: [],
+    }
+    state = run_state()
+    stage2._guard_focused_run(tmp_path, "change", state, shared, 0)
+    assert state["lenses_run"]["free_round"]["scheduled"] is False
+    # no accepted defect leaves the share undefined, which never triggers
+    state = run_state()
+    stage2._guard_focused_run(tmp_path, "change", state, {1: [], 2: []}, 0)
+    assert state["lenses_run"]["free_round"]["scheduled"] is False
+    # a bounded change gets no free round, whatever its panel says
+    state = run_state("bounded")
+    stage2._guard_focused_run(tmp_path, "change", state, singletons, 0)
+    assert state["lenses_run"]["free_round"]["scheduled"] is False
+
+
+def test_calibration_export_filters_names_exclusions_and_summarises(tmp_path):
+    """Criterion 10's export: eligible changes only, figures computed per lens, exclusions named, a summary.
+
+    Planted fault: the export writes the caller's records verbatim - a bounded
+    change enters, nothing is computed and no summary follows.
+    """
+    records = [
+        {
+            "name": "full-a",
+            "klass": "architectural",
+            "complete": True,
+            "mode": "shadow",
+            "policy_digest": DIGEST,
+            "lenses": {
+                LENS: {"seats": 2, "defect_seat_counts": [1, 1, 2]},
+                "tests-as-evidence": {"seats": 2, "defect_seat_counts": []},
+            },
+            "round2": [
+                {"id": "L2-1", "severity": "MAJOR", "provenance": "pre-existing"},
+                {"id": "L2-2", "severity": "MINOR", "provenance": "repair-introduced"},
+            ],
+        },
+        {"name": "bounded-b", "klass": "bounded", "complete": True, "lenses": {LENS: {"seats": 2}}},
+        {"name": "early-c", "klass": "feature", "complete": True, "early_ended": True},
+    ]
+    path = lenses.export_calibration(records, tmp_path)
+    first = path.read_bytes()
+    lines = [json.loads(line) for line in first.decode("utf-8").splitlines()]
+    assert [line.get("kind") for line in lines] == ["change", "summary"], "the export is not filtered and summarised"
+    change, summary = lines
+    assert change["name"] == "full-a" and change["class"] == "architectural" and change["policy_digest"] == DIGEST
+    panel = change["lenses"][LENS]
+    assert (panel["seats"], panel["S"], panel["f1"], panel["f2"]) == (2, 3, 2, 1)
+    assert panel["singleton_share"] == pytest.approx(2 / 3)
+    assert panel["jackknife"] == pytest.approx(4.0)
+    assert panel["chao"] == pytest.approx(5.0)
+    empty = change["lenses"]["tests-as-evidence"]
+    assert empty["S"] == 0 and empty["singleton_share"] is None and empty["zero_findings"] is True
+    assert change["round2"]["pre-existing"] == 1 and change["round2"]["repair-introduced"] == 1
+    assert change["measurements"] == "not measured"
+    assert summary["excluded"] == {"bounded-b": ["bounded"], "early-c": ["early-ended"]}
+    assert summary["zero_finding_lenses"] == ["full-a/tests-as-evidence"]
+    (threshold,) = summary["thresholds"]
+    assert threshold["threshold"] == pytest.approx(2 / 3)
+    assert threshold["would_stop"] == 1 and threshold["would_stop_with_pre_existing_major_miss"] == 1
+    # the same evidence writes the same bytes
+    assert lenses.export_calibration(records, tmp_path).read_bytes() == first
+
+
+def test_focused_snapshot_draws_only_reported_reachable_models(monkeypatch, tmp_path):
+    """Criterion 2, Q-30: a model the availability report named unreachable is never drawn or seated."""
+    import stage2
+
+    pol = mini_policy()
+    monkeypatch.setattr(stage2, "declared_class", lambda *_args: "feature")
+    monkeypatch.setattr(stage2, "_changed_paths", lambda *_args: ["scripts/x.py"])
+    monkeypatch.setattr(stage2, "_implementer_families", lambda *_args: set())
+    monkeypatch.setattr(stage2, "_reachable_models", lambda *_args: {FIXED, CHALLENGER, OTHER, THIRD, KIMI})
+    monkeypatch.setattr(stage2, "_revision", lambda *_args: REVISION)
+    reported = {
+        "checked_at": "2026-12-04T00:00:00+00:00",
+        "reachable": [OTHER, FIXED],
+        "failed": {CHALLENGER: "unreachable", THIRD: "unreachable"},
+    }
+    try:
+        state = stage2._focused_snapshot(tmp_path, "change", pol, reported)
+    except TypeError as error:
+        pytest.fail(f"the focused snapshot cannot read the availability report: {error}")
+    for lens in state["lenses_run"]["lens"].values():
+        assert set(lens["seats"]) == {FIXED, OTHER}, "a model the report named unreachable was seated"
+        assert lens["draw"]["pool"] == [OTHER]
+    assert state["lenses_run"]["availability"]["reachable"] == [FIXED, OTHER]
+
+
+def test_weekly_cleanup_cli_lists_uncollected_rows(tmp_path, capsys):
     records = tmp_path / "rows.json"
     records.write_text(
         json.dumps(
