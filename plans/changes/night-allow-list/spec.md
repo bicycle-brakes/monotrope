@@ -30,24 +30,40 @@ The installed night profile carries the recorded permissions and can be started 
 
 ## Acceptance criteria
 
-1. When the night overlay is built, its allow rules contain exactly the shell and non-repository path rules recorded in `decisions.md` under “The installed list, read on 2026-12-04”.
-   *Refuted by:* a recorded rule is absent or another shell or non-repository path rule is added.
-2. When launched inside a Git worktree, the overlay contains the recorded Edit and Write rules scoped to that worktree's absolute root in Claude Code's absolute path form.
+1. When the night overlay is built, its shell and non-repository path allow rules equal the list recorded in `decisions.md` under “The installed list, read on 2026-12-04”.
+   *Refuted by:* a recorded rule is absent or another such rule is added.
+2. When launched in a Git worktree whose origin is the repository named in the fragment, the overlay contains the recorded Edit and Write rules scoped to that worktree's absolute root in Claude Code's absolute path form.
    *Refuted by:* either rule is absent, relative to the temporary overlay, or covers a different root.
-3. When launched outside a Git worktree, the overlay contains no repository-scoped allow rule.
-   *Refuted by:* the current non-Git directory or another path receives a repository-scoped rule.
+3. When launched outside a Git worktree or in a worktree with a missing, unreadable or different origin, the overlay contains no repository-scoped allow rule.
+   *Refuted by:* such a directory receives a repository-scoped rule.
 4. While the fragment is stored in the repository, it contains no maintainer-specific home or checkout path.
    *Refuted by:* a literal such path occurs in the fragment.
 5. When the overlay is built, every sourced deny and every sourced ask converted to a deny remains effective alongside the allow rules.
    *Refuted by:* a sourced deny or ask is lost, or an overlapping allow overrides it.
-6. When `/night` is invoked in a running Claude Code session, it opens a new terminal in the invoking working directory running the installed night launcher with the supplied start message.
-   *Refuted by:* no window is dispatched, the launcher receives a different message, or the working directory differs.
-7. When a terminal dispatch fails, `/night` reports the failure to the invoking session.
-   *Refuted by:* a failed dispatch is reported as successful or silently ignored.
-8. When the kit is installed, the `/night` command and the night fragment are installed and differing existing files are backed up.
-   *Refuted by:* either installed asset is missing or a differing prior asset is overwritten without backup.
-9. When a terminal is opened for `/night`, it uses the existing shared terminal dispatch rather than a second AppleScript implementation.
-   *Refuted by:* a separate terminal-opening AppleScript is introduced or the existing dispatch is bypassed.
+6. When a person invokes `/night` with a message in a running Claude Code session in a checkout of this repository, it dispatches a new terminal in the invoking working directory running the installed night launcher with that message as the first prompt of an interactive session.
+   *Refuted by:* no window is dispatched, the directory or message differs, or the session is headless.
+7. When `/night` is invoked outside a checkout of this repository, it explains the restriction and opens no terminal.
+   *Refuted by:* it opens a window or fails to explain the restriction.
+8. When `/night` is invoked without a message, it refuses and opens no terminal.
+   *Refuted by:* a window opens or the invocation is accepted.
+9. When a start message begins with a hyphen, it reaches the interactive session as prompt text rather than an option.
+   *Refuted by:* the launcher or Claude Code interprets it as an option or refuses it as a profile flag.
+10. While `/night` is installed, model invocation is disabled.
+    *Refuted by:* its front matter allows the model to invoke it.
+11. When terminal dispatch fails, `/night` reports the failure to the invoking session.
+    *Refuted by:* a failed dispatch is reported as successful or silently ignored.
+12. When the kit is installed, the `/night` command and the night fragment are installed and differing existing files are backed up.
+    *Refuted by:* either installed asset is missing or a differing prior asset is overwritten without backup.
+13. When a terminal is opened for `/night`, it uses the same terminal dispatch as the existing Stage-2 session.
+    *Refuted by:* a separate terminal-opening AppleScript is introduced or the shared dispatch is bypassed.
+14. When the installed Claude Code is probed with the night overlay, an Edit inside the matching worktree succeeds.
+    *Refuted by:* the Edit is denied or does not change the intended file.
+15. When the same live probe attempts an Edit outside the matching worktree, it is denied.
+    *Refuted by:* the Edit succeeds.
+16. When the same live probe attempts an operation covered by a sourced deny, it is denied.
+    *Refuted by:* the operation succeeds.
+17. When the same live probe attempts an operation covered by a sourced ask, it is denied.
+    *Refuted by:* the operation succeeds or waits for approval.
 
 ## Non-goals
 
@@ -66,9 +82,12 @@ The installed night profile carries the recorded permissions and can be started 
 - Documentation updated in `tools/claude-code/README.md` and `docs/WORKFLOW.md`; no ADR changes.
 - Protected areas and non-goals checked against the pull request's file list.
 - The pull request closes `coding-harness-oswk` and its last commit carries `Closes-Bead: coding-harness-oswk`.
-- Special runs: a local Claude Code permission probe of the installed version, with version, date, worktree and results recorded in the pull request; do not claim a live match from mocked tests alone.
+- Special run: with the maintainer’s consent, run the live probe in criteria 14–17 on their machine; record the Claude Code version, date, worktree, operations and outcomes in the pull request. Any unexpected outcome fails this definition of done.
 
 ## Open decisions
 
 - [DETAIL] Use a six-hour implementation and repair appetite: it bounds the work while allowing for the launcher, installer, shared dispatch and permission probe.
 - [DETAIL] Treat dispatch acceptance as opening the window, not proof that the child started: terminal dispatch cannot observe the child's later outcome.
+
+- [DETAIL] Restrict repository permissions and `/night` to this repository; preserve an interactive first prompt, require a message, and disable model invocation, as recorded in `decisions.md` after the first spec review.
+- [DETAIL] Move the existing AppleScript dispatch unchanged to one shared module; this keeps the Stage-2 session checks while giving both launch paths one dispatch.
