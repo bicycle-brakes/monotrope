@@ -27,7 +27,7 @@ At commit `a32d815e` the commit identity rule is review-only; its ramp becomes d
 
 ## Terms
 
-**In scope:** non-merge commits reachable from HEAD but not from the fixed anchor, which touch a path under a prefix whose only allowed class in the current `provenance.yaml` is `human-decided`. The anchor is the newest `origin/main` commit at implementation time, recorded with its date; it is excluded from the window.
+**In scope:** non-merge commits reachable from HEAD but not from the fixed anchor, which touch a path under a prefix whose only allowed class in the current `provenance.yaml` is `human-decided`. The proposed anchor is the newest `origin/main` commit at implementation time, recorded with its date; it is excluded from the window. The treatment of a commit on an older unmerged branch remains an open decision.
 
 ## Acceptance criteria
 
@@ -41,20 +41,29 @@ At commit `a32d815e` the commit identity rule is review-only; its ramp becomes d
    *Refuted by:* such a commit fails solely because it lacks an assistant trailer.
 5. When an in-scope runner commit has an assistant trailer with either accepted key, the identity and attribution check accepts it.
    *Refuted by:* a runner commit with an accepted assistant trailer is rejected for its identity or attribution.
-6. When a commit is before or at the anchor, outside the decision paths, or a merge commit, the check does not reject it for identity or attribution.
+6. When a commit is reachable from the anchor, outside the decision paths, or a merge commit, the check does not reject it for identity or attribution.
    *Refuted by:* a planted violation in any of these excluded cases fails the check.
 7. When the repository is shallow, the test skips with a named reason.
    *Refuted by:* a shallow checkout silently passes or fails as though its history were complete.
-8. When the anchor is absent in the kit probe, the test skips with a named reason.
-   *Refuted by:* the kit probe fails or silently passes without reporting the missing anchor.
-9. When complete history outside the kit probe cannot resolve the anchor or cannot be read, the test fails with a diagnostic.
-   *Refuted by:* a missing anchor or history-reading error in a full ordinary checkout is treated as a pass or skip.
-10. When the enforcer is installed, the rule set names it at blocking level 4.
-    *Refuted by:* the rule names another level or no existing enforcer.
+8. When the configured anchor is absent from the history, the history check skips with a named reason.
+   *Refuted by:* a kit probe or receiving repository without that anchor fails or passes silently.
+9. When history cannot be read, the check fails with a diagnostic.
+   *Refuted by:* a history-reading error is treated as a pass or skip.
+10. When the enforcer is installed, the rule set names its enforced scope at blocking level 4 and retains the remaining rule at its existing level.
+    *Refuted by:* the rule claims the unchecked scope is blocked, names another level for the checked scope, or names no existing enforcer.
 11. When the rule is raised, the commit-identity ramp is removed from the registered valves.
     *Refuted by:* the raised rule or valve list still holds that ramp.
 12. When planted-fault evidence is run, the commits are created in a temporary Git repository and read through the same history and trailer path as the live test.
     *Refuted by:* the evidence only tests invented records or bypasses the live reader.
+
+13. When the runner writes an attempt checkpoint, it includes an `Assisted-by: <program> <model>` trailer naming the program and model that wrote the attempt.
+    *Refuted by:* a checkpoint omits or misidentifies that trailer.
+14. When this repository runs its CI checks, a separate check requires its configured anchor to exist.
+    *Refuted by:* CI passes when that anchor cannot be resolved.
+15. When a receiving repository configures the check, it can set its own anchor in one place.
+    *Refuted by:* its anchor requires editing multiple independent definitions.
+16. When an anchor is moved to remedy a persistent historical violation, the decision pull request names the commits excluded by that move.
+    *Refuted by:* the anchor moves without a decision pull request naming the excluded commits.
 
 ## Non-goals
 
@@ -77,7 +86,7 @@ The sibling ownership ramp and its reserved test remain untouched because they c
 
 ## Open decisions
 
-[DETAIL] The fixed anchor excludes its own commit; this preserves a stable, non-sliding boundary. The kit probe skips when it lacks the anchor; other complete checkouts fail when the anchor or history cannot be read, so an unreadable history cannot masquerade as a pass. Faults use real temporary Git repositories, and the existing ramp gate holds closure; these choices are reversible within this change.
+[DETAIL] The fixed anchor excludes its own commit; this preserves a stable, non-sliding boundary. A missing anchor skips with a reason, including in the kit probe; this repository’s CI separately checks that its anchor exists. A history-reading error fails. Faults use real temporary Git repositories, and the existing ramp gate holds closure; these choices are reversible within this change.
 
 [DECISION] Which identity fields and observable assistance evidence determine rejection?
 
@@ -97,3 +106,6 @@ What is lost: Die zweite Option würde abweichende technische Committer zulassen
 Downside you accept: Bei Option 1 können abweichende technische Committer blockiert werden und andere nicht gekennzeichnete Assistenzbeiträge bleiben unerkannt; bei Option 2 bleiben zusätzlich falsche Committer-Identitäten unerkannt.
 
 Welche Option und welchen genannten Nachteil akzeptierst du?
+
+
+Additional review ambiguities remain open: S-14 asks how roster names and email addresses match; S-15 asks whether a trailer value must identify an assistant; S-16 asks when a mixed runner/person author and committer requires a trailer; S-19 asks whether an older branch outside the anchor’s ancestry is included. The orchestrator’s proposed resolutions in `decisions.md` are not maintainer answers. These questions must be answered before the criteria can be final.
