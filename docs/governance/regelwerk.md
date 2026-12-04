@@ -3,10 +3,10 @@ title: "Regelwerk — die normativen Regeln für Agents, Hooks, Gates, Human Gat
 category: governance
 subcategory: regelwerk
 status: current
-version: 9.0.0
+version: 10.0.0
 created: 2026-08-14
 last_reviewed: 2026-09-19
-updated: 2026-12-01
+updated: 2026-12-04
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-08-14"}
@@ -120,9 +120,9 @@ neue Regel · PATCH = Wortlaut oder Testname.
 
 | ID | Regel | Stufe | Erzwingender Test/Gate | Gilt in |
 |---|---|---|---|---|
-| **RB-H1** | Auf einer Guard-Registrierung oder in ihrem Script steht weder `\|\| true` noch `2>/dev/null`; Report-Hooks werden nicht stummgeschaltet | 2 | `Ramp:hook-behaviour-tests` | P L I |
+| **RB-H1** | Auf einer Guard-Registrierung steht weder `\|\| true` noch `2>/dev/null`, und ein Guard-Script startet kein anderes Programm; Report-Hooks werden nicht stummgeschaltet | 4 | `tests/test_hook_behaviour.py::test_no_guard_is_registered_with_a_silencer` | P L I |
 | **RB-H2** | Ein Guard fällt geschlossen aus: fehlender Interpreter oder unlesbare Eingabe → Exit 2 mit Begründung auf stderr | 2 | `Ramp:hook-behaviour-tests` | P L I |
-| **RB-H3** | Der Matcher ist ein Tool-Name; Argumente filtert ein Parser, nie `grep` in der Shell | 2 | `Ramp:hook-behaviour-tests` | P L I |
+| **RB-H3** | Der Matcher ist ein Tool-Name; Argumente filtert ein Parser, nie `grep` in der Shell | 4 | `tests/test_hook_behaviour.py::test_guard_matchers_cover_tools_without_arguments` | P L I |
 | **RB-H4** | Jedes Hook-Script ist registriert und jede Registrierung zeigt auf ein lauffähiges Script — bidirektional, auch in Vorlage und Skelett | 4 | `tests/test_hooks_registered.py::test_every_hook_script_here_is_registered` | P L I |
 
 ### G — Gates (Maschine)
@@ -193,6 +193,20 @@ Vier Teile, einzeln referenzierbar:
 ## 7 Änderungsverlauf
 
 Append-only. Jeder Eintrag trägt die vier Pflichtzeilen aus §4.
+
+### 10.0.0 — 2026-12-04
+
+**RB-H1** and **RB-H3** move from level 2 to 4. RB-H1 now forbids a guard script
+to start another program (maintainer, 2026-12-04), because a silencer inside such
+a call can be written in too many ways to search for. **RB-H2** stays at level 2
+behind its valve.
+
+MAJOR, because the meaning of RB-H1 and the promise of enforcement change.
+
+- **Geändert:** RB-H1, RB-H3 — level 2 → 4; RB-H1 reworded. RB-H2 unchanged. No id changed, none removed
+- **Tests:** `tests/test_hook_behaviour.py` added; the valve `hook-behaviour-tests` now waits for the RB-H2 test only
+- **Agents/Hooks/Templates:** no hook, agent or template changes; all four guard modules already hold
+- **lakeswitch-ai:** LakeSwitch checks its own guard registrations; the test stays `bestand` and does not travel with the kit
 
 ### 9.0.0 — 2026-12-01
 

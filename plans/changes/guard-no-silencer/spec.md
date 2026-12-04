@@ -65,13 +65,13 @@ Changing guard policy, host protocols or registrations; adding hooks; auditing u
 
 ## Protected areas
 
-User-level settings, customer instances, registrations, policy implementation, report scripts and unrelated valves remain untouched. The human-decided `docs/governance/regelwerk.md` is not edited in automated commits: its exact update is proposed in this change’s decision pull request for the maintainer to apply on that pull request before merge.
+User-level settings, customer instances, registrations, policy implementation, report scripts and unrelated valves remain untouched. The human-decided `docs/governance/regelwerk.md` is not edited in automated commits: the maintainer allowed the planned update on this branch on 2026-12-04 and decides it with the merge.
 
 ## Definition of Done
 
 - `make verify` green, with fault checks run against temporary copies.
 - The pull request includes the exact proposed rule-set update and records fault-check evidence at the phase-6 reviewed head.
-- Automated commits leave protected areas untouched; the maintainer’s rule-set edit is the stated exception, and non-goals remain unbuilt, as shown by the commit and pull request file lists.
+- Automated commits leave protected areas untouched; the rule-set edit the maintainer allowed on 2026-12-04 is the stated exception, and non-goals remain unbuilt, as shown by the commit and pull request file lists.
 - The pull request closes `coding-harness-5ane.23` and its last commit carries `Closes-Bead: coding-harness-5ane.23`.
 
 ## Open decisions

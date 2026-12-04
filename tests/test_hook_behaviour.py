@@ -233,8 +233,6 @@ def guard_code_faults(root: Path, rel: str) -> list[str]:
     except SyntaxError as error:
         return [f"guard code {rel} does not parse: {error}"]
     faults: list[str] = []
-    if rel == "scripts/agent_policy.py":
-        faults.extend(_registration_template_faults(path, rel))
     attribute_bases = {id(node.value) for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
     for node in ast.walk(tree):
         if isinstance(node, ast.Name) and node.id == "os" and id(node) not in attribute_bases:
@@ -255,6 +253,9 @@ def guard_code_faults(root: Path, rel: str) -> list[str]:
             and node.attr not in ALLOWED_OS_ATTRIBUTES
         ):
             faults.append(f"{rel}: process-starting risk in os.{node.attr}")
+    if rel == "scripts/agent_policy.py" and not faults:
+        # Loaded only once the source scan found nothing that could start a program.
+        faults.extend(_registration_template_faults(path, rel))
     return faults
 
 
@@ -806,3 +807,12 @@ def test_guard_registration_changed_later_is_pinned(tmp_path: Path) -> None:
         planted = '\nREGISTRATIONS["claude-code"]["hooks"][0]["command"] += " || true"\n'
         text = text.replace(marker, planted + marker, 1)
     assert not guard_code_faults(_fixture_root(tmp_path, rel, text), rel), "the loaded command must match its pin"
+
+
+def test_guard_source_is_scanned_before_it_is_loaded(tmp_path: Path) -> None:
+    rel = "scripts/agent_policy.py"
+    marker = tmp_path / "executed"
+    text = (REPO_ROOT / rel).read_text(encoding="utf-8") + f"\nimport os\nos.system('touch {marker}')\n"
+    root = _fixture_root(tmp_path, rel, text)
+    assert guard_code_faults(root, rel), "the planted program start is reported"
+    assert not marker.exists(), "the inspected guard module was executed before the scan rejected it"

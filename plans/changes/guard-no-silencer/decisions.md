@@ -91,3 +91,4 @@ context: |
 In the context of silencers hidden in strings, facing a choice between recognizing every form and forbidding process starts, we decided to forbid them in guard hooks, to make the check a yes-or-no question, accepting that a guard that later needs a program needs a rule change first — 2026-12-04
 
 - **[DETAIL]** The registered Antigravity command picks its interpreter with `$( … )`. It stays: its exact text is pinned, so nothing can be added to it.
+- **[DETAIL]** The maintainer allowed the orchestrator on 2026-12-04 to commit the planned rule-set edit on this branch. The wording of RB-H1 follows Q-3; the merge stays the maintainer's decision.
