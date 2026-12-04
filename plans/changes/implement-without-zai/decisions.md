@@ -62,3 +62,20 @@ In the context of the Z.ai terms that expire on 2026-12-08, facing a choice betw
   Codex attempts; the change to the last fallback belongs to `coding-harness-wq1m`.
 - **[DETAIL] S-7:** the normal routes are labelled `sonnet`, `codex` and `haiku`. The label `stage-1`
   stays for `--stage2-off`, which alone writes the "Stage-1 route" block.
+
+## Orchestrator `[DETAIL]` resolutions for round-2 spec review (S-8..S-14, 2026-12-04)
+
+- **[DETAIL] S-8:** reading B. `prompts/02-spec.md` and `prompts/02b-design.md` stay untouched and leave
+  the Definition of Done.
+- **[DETAIL] S-9:** no ADR file changes here. The maintainer's answer Q-1 departs from ADR 0007
+  decision 5 and ADR 0017 decision 6; their text follows with the registry ADR of bead
+  `coding-harness-wq1m`. The pull request body names both clauses, and the maintainer merges it.
+- **[DETAIL] S-10:** the living spec `plans/specs/implementation-verification/spec.md` moves with the code:
+  its criterion 4 names Sonnet, then one Codex attempt.
+- **[DETAIL] S-11:** a criterion is added: after two failed post-run checks implement ends with exit 1
+  and no checkpoint commit; there is no third attempt.
+- **[DETAIL] S-12:** the targeted check stays as it is today, including the full `make verify` when the
+  coverage is unsafe. The refuting case names work accepted with neither.
+- **[DETAIL] S-13:** the label rule holds for implement and explore only; `repair` keeps its record.
+- **[DETAIL] S-14:** after a failed Sonnet call in the normal route the runner advises to start
+  implement again; it no longer advises `--stage2-off`, which would start the same model.
