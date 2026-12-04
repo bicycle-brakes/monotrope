@@ -4,7 +4,7 @@ status: accepted
 implementation_status: done
 date: 2026-10-12
 last_reviewed: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-52r
@@ -197,7 +197,7 @@ make verify
 - 9: tests/test_stage2.py::test_a_passing_attempt_that_was_formatted_leaves_only_its_audit_line — planted fault: the format line appended to findings.md for every attempt
 - 10: tests/test_stage2.py::test_a_ruff_failure_leaves_the_verdict_to_make_verify — planted fault: a non-zero ruff exit turned into a problem of the attempt
 - 11: tests/test_stage2.py::test_a_ruff_that_cannot_start_is_reported_as_not_run — planted fault: the ruff launch's `CallFailed` propagates like make's
-- 12: tests/test_stage2.py::test_a_commit_message_holds_no_fragment_of_the_key — planted fault: the format line built without `scrub`
+- 12: not a test — `test_a_commit_message_holds_no_fragment_of_the_key` ended with coding-harness-364q: implement reads no Z.ai key, so there is nothing to scan for
 
 ## Not touched
 

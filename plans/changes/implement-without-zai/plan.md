@@ -39,23 +39,30 @@ Do not touch `model-endpoints.yaml`, `scripts/stage2_runs.py`, historical ADRs, 
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_implement_starts_with_sonnet — another first model fails.
-- 2: not yet written tests/test_stage2.py::test_implement_postcheck_retries_with_fresh_codex — wrong model or resumed session fails.
-- 3: not yet written tests/test_stage2.py::test_implement_call_failure_stops — a fallback after a failed call fails.
-- 4: not yet written tests/test_stage2.py::test_implement_ignores_expired_zai_and_missing_key — a Z.ai check blocks either call.
-- 5: not yet written tests/test_stage2.py::test_implement_stage2_off_stays_single_sonnet — an extra call or missing plan reason fails.
-- 6: not yet written tests/test_stage2.py::test_small_explore_uses_haiku_without_zai — wrong endpoint or Z.ai dependency fails.
-- 7: not yet written tests/test_stage2.py::test_new_routes_keep_admission_and_checks — an unchecked call or missing attempt record fails.
-- 8: not yet written tests/test_stage2.py::test_implement_routes_use_targeted_postchecks_for_new_models — acceptance without a passing targeted check or the admitted full verification fails.
-- 9: not yet written tests/test_stage2.py::test_codex_implement_prompt_allows_tests_but_forbids_commits — incorrect instructions fail.
-- 10: not yet written tests/test_stage2.py::test_new_route_labels_and_stage1_reason — an incorrect label or normal Stage-1 block fails.
+- 1: tests/test_stage2.py::test_implement_starts_with_sonnet — another first model fails.
+- 2: tests/test_stage2.py::test_implement_postcheck_retries_with_fresh_codex — wrong model or resumed session fails.
+- 3: tests/test_stage2.py::test_implement_call_failure_stops — a fallback after a failed call fails.
+- 4: tests/test_stage2.py::test_implement_ignores_expired_zai_and_missing_key — a Z.ai check blocks either call.
+- 5: tests/test_stage2.py::test_implement_stage2_off_stays_single_sonnet — an extra call or missing plan reason fails.
+- 6: tests/test_stage2.py::test_small_explore_uses_haiku_without_zai — wrong endpoint or Z.ai dependency fails.
+- 7: tests/test_stage2.py::test_new_routes_keep_admission_and_checks — an unchecked call or missing attempt record fails.
+- 8: tests/test_stage2.py::test_implement_routes_use_targeted_postchecks_for_new_models — acceptance without a passing targeted check or the admitted full verification fails.
+- 9: tests/test_stage2.py::test_codex_implement_prompt_allows_tests_but_forbids_commits — incorrect instructions fail.
+- 10: tests/test_stage2.py::test_new_route_labels_and_stage1_reason — an incorrect label or normal Stage-1 block fails.
 - 11: not a test — phase-6 review compares the named current documentation with the implemented routes.
 
-- 12: not yet written tests/test_stage2.py::test_implement_exhausted_postchecks_stop_without_checkpoint — a third attempt, checkpoint or successful exit fails.
-- 13: not yet written tests/test_stage2.py::test_failed_sonnet_call_advises_restart — advice to use the override or missing restart advice fails.
+- 12: tests/test_stage2.py::test_implement_exhausted_postchecks_stop_without_checkpoint — a third attempt, checkpoint or successful exit fails.
+- 13: tests/test_stage2.py::test_failed_sonnet_call_advises_restart — advice to use the override or missing restart advice fails.
+
+## Runner route — 2026-12-04
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
 
 ## Time used
 
 2026-12-04 18:52:15–18:54:01 UTC, 106 s — draft · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-04 18:57:59–19:00:22 UTC, 143 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-04 19:05:20–19:07:37 UTC, 138 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-04 19:49:19–21:20:18 UTC, 5459 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-12-04 21:20:42–21:42:21 UTC, 1299 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
+2026-12-04 21:42:46–21:45:07 UTC, 141 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

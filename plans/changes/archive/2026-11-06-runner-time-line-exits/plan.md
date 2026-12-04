@@ -4,7 +4,7 @@ status: accepted
 implementation_status: done
 date: 2026-10-23
 last_reviewed: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-9wp
@@ -73,15 +73,15 @@ Starts unless you say stop.
 
 ## Criterion ledger
 
-- 1: tests/test_stage2.py::test_runner_logs_first_postcall_credential_refusal — the first scan raises before the entry
+- 1: not a test — `test_runner_logs_first_postcall_credential_refusal` ended with coding-harness-364q: implement reads no Z.ai key, so there is nothing to scan for
 - 1: tests/test_stage2.py::test_runner_logs_verify_refusal — verify_attempt raises Refused before the entry
-- 1: tests/test_stage2.py::test_runner_time_includes_postgate_credential_rejection — the late scan omits or duplicates the rejected entry
+- 1: not a test — `test_runner_time_includes_postgate_credential_rejection` ended with coding-harness-364q: implement reads no Z.ai key, so there is nothing to scan for
 - 1: tests/test_stage2.py::test_runner_logs_unstartable_verify_once — cannot_start omits or duplicates the entry
 - 1: tests/test_stage2.py::test_runner_logs_completed_call_head_failure — unreadable or moved HEAD skips logging
 - 1: tests/test_stage2.py::test_runner_logs_postcall_diagnostic_refusal — diagnostic protection raises outside the boundary
 - 1: tests/test_stage2.py::test_runner_logs_each_completed_attempt_once — normal verdicts omit or duplicate an entry
-- 2: tests/test_stage2.py::test_runner_logging_preserves_terminal_refusals — logging masks refusal, starts fallback/checkpoint or leaves a leaked key
-- 3: tests/test_stage2.py::test_runner_early_rejection_span_reaches_refusing_check — endpoint precedes refusal or its identity/result is wrong
+- 2: not a test — `test_runner_logging_preserves_terminal_refusals` ended with coding-harness-364q: implement reads no Z.ai key, so there is nothing to scan for
+- 3: not a test — `test_runner_early_rejection_span_reaches_refusing_check` ended with coding-harness-364q: implement reads no Z.ai key, so there is nothing to scan for
 - 3: tests/test_stage2.py::test_runner_time_entry_identifies_attempt_and_midnight_span — fields or monotonic duration change
 - 3: tests/test_stage2.py::test_runner_span_includes_model_and_postchecks — checkpoint time enters the span
 - 4: tests/test_stage2.py::test_runner_keeps_rejected_time_across_input_restore — retry loses earlier time

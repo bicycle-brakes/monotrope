@@ -4,7 +4,7 @@ status: accepted
 implementation_status: done
 date: 2026-10-16
 last_reviewed: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-8hr
@@ -108,7 +108,7 @@ add a validator in this change; the runner owns the full verification gate.
 - 6: tests/test_stage2.py::test_secret_rules_outside_diagnostics_still_block_retry — a secret in a non-test file or history is cleaned or bypasses the next scan
 - 6: tests/test_stage2.py::test_each_call_runs_its_own_leak_check — a later call skips its scan
 - 6: tests/test_stage2.py::test_a_leak_between_work_attempts_stops_before_fallback — a refusal falls through to another model
-- 7: tests/test_stage2.py::test_a_key_in_the_gate_output_never_reaches_the_next_attempt — credential scrubbing regresses
+- 7: not a test — `test_a_key_in_the_gate_output_never_reaches_the_next_attempt` ended with coding-harness-364q: implement reads no Z.ai key, so there is nothing to scan for
 - 7: tests/test_stage2.py::test_a_failed_stage2_off_attempt_leaves_its_block_without_reading_the_key — diagnostic handling reads an unneeded routing key
 - 7: tests/test_stage2.py::test_credentials_are_scrubbed_before_diagnostic_rules — a denylist rule refuses a known credential or changes its credential marker
 

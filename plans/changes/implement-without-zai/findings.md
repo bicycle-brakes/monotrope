@@ -90,3 +90,157 @@ Spec review commit: 7f7daf9df97d4575f584f834bf0ec9ed2954984a
 | S-17 | MAJOR | SPEC | base | spec.md, Non-goals, third bullet ("ADR 0007 decision 5 and ADR 0017 decision 6 ... explicitly names both departures") | The list of departures from accepted ADRs is incomplete. ADR 0020 decision 1 sends bounded and spike exploration to GLM Flash (docs/adr/0020-phase-1-research-swarm.md:94-96), which AC6 replaces with Haiku. ADR 0011 decision 2 says "explore and implement stay on GLM 5.3 Flash" (docs/adr/0011-stage-2-reviews-through-opencode-go.md:102-104). Both ADRs are accepted. A pull request that follows the spec would tell the maintainer about two departures and leave out these two, although the maintainer's merge is what accepts them. | Opus | open | — |
 | S-18 | MINOR | SPEC | base | spec.md, AC3 and AC13 | The spec does not say what the runner advises when the second attempt's Codex call fails. AC13 covers only the Sonnet call. The shared message would still say "rerun the verb or add --stage2-off <REASON>" (scripts/stage2.py:7570-7573). `--stage2-off` would then start only Sonnet, whose work had just failed its post-run check. The builder must decide whether that advice stays, and what docs/WORKFLOW.md:1117-1119 gives as the next step after a failed model process. | Opus | open | — |
 | S-19 | MINOR | SPEC | base | spec.md, Definition of Done, second bullet (living spec `plans/specs/implementation-verification/spec.md`) | Only criterion 4 of the living spec is named to move with the code. Its criterion 1 also describes the displaced route: "A first Flash attempt that creates findings.md passes" (plans/specs/implementation-verification/spec.md:28). After this change no Flash attempt exists in implement, so criterion 1 would describe a case that cannot occur and contradict the updated criterion 4. AC11 cannot go red on it, because only criterion 4 is named. | Opus | open | — |
+
+Stage-2 call, 2026-12-04: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1407 files, 6636 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +26 -22
+> - `docs/how-it-works.md` +2 -2
+> - `plans/changes/implement-without-zai/plan.md` +12 -12
+> - `plans/specs/implementation-verification/spec.md` +4 -4
+> - `scripts/stage2.py` +78 -41
+> - `tests/test_stage2.py` +673 -743
+> - `tests/test_stage2_fail_fast.py` +14 -8
+> - `tests/test_stage2_zai_terms.py` +38 -51
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_stage2.py`, `tests/test_stage2_fail_fast.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2.py:33354:9: F841 Local variable `again` is assigned to but never used
+>       |
+> 33352 |     else:
+> 33353 |         commands.outcomes["pytest"] = lambda _command: RED_PYTEST if len(commands.of("pytest")) == 2 else None
+> 33354 |         again = {**COVERED_IMPLEMENT, "plant": {**COVERED_IMPLEMENT["plant"], "src/app.py": "value = 2\n# retried\n"}}
+>       |         ^^^^^ F841
+> 33355 |         world.script(
+> 33356 |             claude=[dict(COVERED_IMPLEMENT)],
+>       |
+>       = help: Remove assignment to unused variable `again`
+>
+> Found 1 error.
+> No fixes available (1 hidden fix can be enabled with the `--unsafe-fixes` option).
+> ```
+
+Stage-2 call, 2026-12-04: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1407 files, 6646 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/implement-without-zai/plan.md` +12 -12
+> - `tests/test_stage2.py` +31 -32
+> - `tests/test_stage2_fail_fast.py` +31 -40
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2.py:33353:9: F841 Local variable `again` is assigned to but never used
+>       |
+> 33351 |     else:
+> 33352 |         commands.outcomes["pytest"] = lambda _command: RED_PYTEST if len(commands.of("pytest")) == 2 else None
+> 33353 |         again = {**COVERED_IMPLEMENT, "plant": {**COVERED_IMPLEMENT["plant"], "src/app.py": "value = 2\n# retried\n"}}
+>       |         ^^^^^ F841
+> 33354 |         world.script(
+> 33355 |             claude=[dict(COVERED_IMPLEMENT)],
+>       |
+>       = help: Remove assignment to unused variable `again`
+>
+> Found 1 error.
+> No fixes available (1 hidden fix can be enabled with the `--unsafe-fixes` option).
+> ```
+
+Stage-2 call, 2026-12-04: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1407 files, 6648 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_stage2.py` +0 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>         second commits. Each of the two attempts' records stands once and the forged edit is gone. Under
+>         `STAGE2_PLANT_FAULT` a record appended again, as a restore does, is silently dropped.
+>         """
+>         scan_records_planted(monkeypatch, SKIPPED_RECORD)
+>         if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+>             real_append = stage2.append
+>             appended: set[str] = set()
+>     
+>             def lossy_append(path: Path, text: str) -> None:
+>                 if SKIPPED_RECORD in text:
+>                     if text in appended:
+>                         return
+>                     appended.add(text)
+>                 real_append(path, text)
+>     
+>             monkeypatch.setattr(stage2, "append", lossy_append)
+>         real_verify = stage2.verify_attempt
+>         removed: list[Path] = []
+>     
+>         def verify_then_remove_folder(*args, **kwargs):
+>             problems = real_verify(*args, **kwargs)
+>             if not removed:
+>                 shutil.rmtree(world.plan.parent)
+>                 removed.append(world.plan.parent)
+>             return problems
+>     
+>         monkeypatch.setattr(stage2, "verify_attempt", verify_then_remove_folder)
+>         world.script(
+>             claude=[
+>                 {
+>                     "stdout": "implemented",
+>                     "plant": {"src/app.py": "value = 2\n"},
+>                     "append": {"plans/changes/demo/findings.md": FORGED},
+>                 }
+>             ],
+>             codex=[codex_step({"stdout": "implemented", "plant": {"src/app.py": "value = 3\n"}}, 2)],
+>             make=[{"stdout": "green\n"}] * 2,
+>         )
+>         assert world.run("implement") == 0
+>         assert removed, "the change folder was never removed"
+>         committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
+> >       assert committed.count(SKIPPED_RECORD) == 2, "a restore lost an attempt's record or wrote it twice"
+> E       AssertionError: a restore lost an attempt's record or wrote it twice
+> E       assert 0 == 2
+> E        +  where 0 = <built-in method count of str object at 0x79521e1c00>('credential scan skipped scratch/x: its parent is planted; contents were not inspected')
+> E        +    where <built-in method count of str object at 0x79521e1c00> = '---\ntitle: Findings\nupdated: 2026-12-04\nbead: demo-1\n---\n\n# Findings — demo\n\nStage-2 call, 2026-11-19: spec-r...del gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 34 files, 3 commits, 1 rules.'.count
+>
+> tests/test_stage2_fail_fast.py:1708: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> implement: verified and committed · route codex · attempt 2
+> ----------------------------- Captured stderr call -----------------------------
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_a_committed_broken_renderer_bounds_the_attempts_and_checkpoints_never
+> FAILED tests/test_stage2.py::test_a_blocking_gates_standard_error_reaches_the_repair_prompt
+> FAILED tests/test_stage2.py::test_a_postcheck_failure_gets_one_fresh_codex_attempt_with_its_diagnostic
+> FAILED tests/test_stage2.py::test_a_time_heading_deleted_mid_run_becomes_a_repair_diagnostic
+> FAILED tests/test_stage2.py::test_a_long_standard_error_is_cut_with_a_marker
+> FAILED tests/test_stage2.py::test_failed_sonnet_call_advises_restart[True] - ...
+> FAILED tests/test_stage2.py::test_runner_early_refusal_stops_on_self_linked_parent
+> FAILED tests/test_stage2.py::test_implement_postcheck_retries_with_fresh_codex
+> FAILED tests/test_stage2.py::test_runner_preserves_precall_time_on_final_verdict[True]
+> FAILED tests/test_stage2.py::test_runner_preserves_precall_time_on_final_verdict[False]
+> FAILED tests/test_stage2.py::test_verify_failure_is_bounded_in_the_repair_prompt
+> FAILED tests/test_stage2.py::test_the_codex_retry_starts_with_the_failed_sonnet_attempts_diagnostics
+> FAILED tests/test_stage2.py::test_the_repair_prompt_names_the_gate_that_blocked_not_the_report_tail
+> FAILED tests/test_stage2.py::test_workflow_section_4_routes_the_three_reviews
+> FAILED tests/test_stage2_fail_fast.py::test_cheap_failures_reach_findings_and_next_route_safely
+> FAILED tests/test_stage2_fail_fast.py::test_runner_record_is_not_duplicated_within_one_attempt
+> FAILED tests/test_stage2_zai_terms.py::test_draft_over_zai_prints_no_warning_outside_the_window
+> FAILED tests/test_stage2_zai_terms.py::test_draft_over_zai_warns_within_seven_days
+> FAILED tests/test_stage2_fail_fast.py::test_parent_gone_batch_preserves_runner_records
+> 19 failed, 146 passed in 113.94s (0:01:53)
+> ```

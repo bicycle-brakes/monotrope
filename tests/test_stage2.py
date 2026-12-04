@@ -2334,12 +2334,12 @@ def test_an_endpoint_the_declaration_does_not_clear_refuses(world: World, verb: 
 @pytest.mark.parametrize(
     ("verb", "options", "endpoint"),
     [
-        ("explore", (), "glm-coding-plan"),
-        ("implement", (), "glm-coding-plan"),
+        ("explore", (), "claude-code-plan"),
+        ("implement", (), "claude-code-plan"),
         ("explore", ("--stage2-off", "r"), "claude-code-plan"),
         ("implement", ("--stage2-off", "r"), "claude-code-plan"),
     ],
-    ids=["explore-flash", "implement-flash", "explore-stage1", "implement-stage1"],
+    ids=["explore-haiku", "implement-sonnet", "explore-stage1", "implement-stage1"],
 )
 @pytest.mark.parametrize("fault", ["missing", "no-model", "no-framework", "no-residency"])
 def test_a_broken_declaration_stops_the_work_verbs_before_any_model(
@@ -2375,11 +2375,18 @@ def test_a_leak_before_the_first_work_call_starts_no_model(world: World, verb: s
 
 
 @pytest.mark.parametrize("verb", ["explore", "implement"])
-def test_a_missing_glm_key_refuses_the_flash_route(world: World, verb: str) -> None:
+def test_a_missing_glm_key_does_not_refuse_the_haiku_and_sonnet_routes(
+    world: World, monkeypatch: pytest.MonkeyPatch, verb: str
+) -> None:
+    """Bead coding-harness-364q: no route of explore or implement reads the Z.ai credential."""
+    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on this route: {name}"))
     Path(os.environ["CC_SECRETS"]).write_text("OTHER=1\n", encoding="utf-8")
-    world.script(claude=[{"stdout": "must not run"}])
-    assert world.run(verb) == 2
-    assert world.calls() == []
+    if verb == "implement":
+        successful_implementation(world)
+    else:
+        world.script(claude=[{"stdout": "Fact from `src/app.py` and its symbol `value`."}])
+    assert world.run(verb) == 0
+    assert world.calls("claude"), f"the {verb} call never started without a key"
 
 
 def test_the_foreign_environment_is_the_runners(world: World) -> None:
@@ -2400,10 +2407,11 @@ def test_the_foreign_environment_is_the_runners(world: World) -> None:
     assert all(value != KEY for value in loop.values()), "an OpenCode Go call carries the GLM key"
     assert not [n for n in loop if n.startswith(("ANTHROPIC_", "CLAUDE_"))], "a Pi call carries a Claude variable"
     assert loop["HOME"] != os.environ["HOME"] and "PI_CODING_AGENT_DIR" in loop
-    assert explorer["ANTHROPIC_BASE_URL"] == stage2.GLM_BASE_URL
-    assert explorer["ANTHROPIC_AUTH_TOKEN"] == KEY
-    assert "CLAUDE_CODE_DISABLE_UNKNOWN_MODEL_WINDOW_ENFORCEMENT" not in explorer, "GLM's environment is main's"
-    assert all(value != OKEY for value in explorer.values()), "a GLM call carries the OpenCode Go key"
+    # The explorer rides the Claude plan like the spec review: no Z.ai base, no credential variable
+    # (bead coding-harness-364q).
+    assert not [n for n in explorer if n.startswith(("ANTHROPIC_", "CLAUDE_"))], "the explorer carries a Z.ai variable"
+    assert all(value != KEY for value in explorer.values()), "an explorer call carries the GLM key"
+    assert all(value != OKEY for value in explorer.values()), "a Claude call carries the OpenCode Go key"
     credentials = [n for n in loop if n.endswith(("_KEY", "_TOKEN", "_SECRET"))]
     assert credentials == ["OPENCODE_API_KEY"]
 
@@ -2652,30 +2660,29 @@ def successful_implementation(world: World, *, stdout: str = "implemented") -> N
     )
 
 
-def test_explore_uses_flash_read_only_and_appends_research(world: World) -> None:
+def test_explore_uses_haiku_read_only_and_appends_research(world: World) -> None:
     before = world.research.read_text(encoding="utf-8")
     world.script(claude=[{"stdout": "Fact from `src/app.py` and its symbol `value`."}])
     assert world.run("explore") == 0
     call = world.calls("claude")[0]
     argv, prompt = call["argv"], call["prompt_file"]
-    assert argv[argv.index("--model") + 1] == "glm-5.3-flash"
-    assert argv[argv.index("--effort") + 1] == "max"
+    assert argv[argv.index("--model") + 1] == "claude-haiku-5-5"
+    assert "--effort" not in argv
     assert set(argv[argv.index("--tools") + 1].split(",")) == {"Read", "Grep", "Glob"}
     assert "--restricted" in argv and "--safe-mode" in argv and "--strict-mcp-config" in argv
     assert "--add-dir" not in argv and call["cwd"] == str(world.root)
     assert argv[argv.index("--permission-mode") + 1] == "dontAsk"
-    assert call["env"]["ANTHROPIC_BASE_URL"] == stage2.GLM_BASE_URL
-    assert call["env"]["ANTHROPIC_MODEL"] == "glm-5.3-flash"
-    # Bead coding-harness-6th. Planted fault: the GLM start names no window, so Claude Code warns
-    # that it does not know the model and guesses one.
-    assert call["env"]["CLAUDE_CODE_MAX_CONTEXT_TOKENS"] == "200000"
+    # The Haiku route rides the Claude plan: no Z.ai base, no credential, no GLM context window
+    # variable (bead coding-harness-364q).
+    assert "ANTHROPIC_BASE_URL" not in call["env"] and "ANTHROPIC_AUTH_TOKEN" not in call["env"]
+    assert "ANTHROPIC_MODEL" not in call["env"] and "CLAUDE_CODE_MAX_CONTEXT_TOKENS" not in call["env"]
     assert (REPO_ROOT / "prompts" / "01-explore.md").read_text(encoding="utf-8").rstrip() in prompt
     assert "Stay inside the repository." in prompt and stage2.ANSWER_FORMAT not in prompt
     text = world.research.read_text(encoding="utf-8")
     assert "seed fact" in before and "seed fact" in text
     assert "## Runner exploration" in text and "Fact from `src/app.py`" in text
-    assert "attempt 1 · route flash" in text and "model glm-5.3-flash" in text
-    assert "attempt 1 · route flash" not in world.findings.read_text(encoding="utf-8"), (
+    assert "attempt 1 · route haiku" in text and "model claude-haiku-5-5" in text
+    assert "attempt 1 · route haiku" not in world.findings.read_text(encoding="utf-8"), (
         "the exploration wrote findings, not research"
     )
 
@@ -2736,7 +2743,8 @@ def test_explore_publishes_truthful_research_provenance(world: World, off: bool)
         "kind": "llm-session",
         "name": "claude-code",
         "version": str(dt.date.today()),
-        "model": "claude-haiku-5-5" if off else "glm-5.3-flash",
+        # Both routes explore on Haiku now (bead coding-harness-364q): the reason differs, not the model.
+        "model": "claude-haiku-5-5",
     }
     assert "review: {status: pending, approved_by: null, approved_at: null}" in header
     assert "class: bounded" in header and "bead: demo-1" in header, "unrelated header fields were touched"
@@ -3044,14 +3052,6 @@ def test_the_class_argument_belongs_to_explore_alone(world: World, verb: str) ->
     assert world.calls() == []
 
 
-def test_explore_scrubs_the_flash_credential_from_its_answer(world: World) -> None:
-    world.script(claude=[{"stdout": "the credential was @KEY@ in src/app.py"}])
-    assert world.run("explore") == 0
-    text = world.research.read_text(encoding="utf-8")
-    assert "[credential]" in text
-    assert not any(KEY[i : i + 8] in text for i in range(len(KEY) - 7))
-
-
 def test_an_empty_explore_answer_fails_without_an_answer_block(world: World) -> None:
     world.script(claude=[{"stdout": ""}, {"stdout": "must not run"}])
     assert world.run("explore") == 1
@@ -3059,12 +3059,12 @@ def test_an_empty_explore_answer_fails_without_an_answer_block(world: World) -> 
     assert "## Runner exploration" not in world.research.read_text(encoding="utf-8")
 
 
-def test_implement_flash_has_file_tools_and_the_complete_contract(world: World) -> None:
+def test_implement_sonnet_has_file_tools_and_the_complete_contract(world: World) -> None:
     successful_implementation(world)
     assert world.run("implement") == 0
     call = world.calls("claude")[0]
     argv, prompt = call["argv"], call["prompt_file"]
-    assert argv[argv.index("--model") + 1] == "glm-5.3-flash"
+    assert argv[argv.index("--model") + 1] == "claude-sonnet-5-5"
     assert set(argv[argv.index("--tools") + 1].split(",")) == {"Read", "Grep", "Glob", "Edit", "Write"}
     assert "Bash" not in argv[argv.index("--tools") + 1]
     assert "--restricted" in argv and "--safe-mode" in argv and "--strict-mcp-config" in argv
@@ -3153,13 +3153,18 @@ def test_each_retry_prepares_before_verify_and_keeps_real_failure_diagnostics(
                     "plans/changes/demo/plan.md": "measured first attempt\n",
                 },
             },
-            {
-                "stdout": "repair",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "measured repair\n",
+        ],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "repair",
+                    "append": {
+                        "src/scenario-work.txt": "declared attempt work\n",
+                        "plans/changes/demo/plan.md": "measured repair\n",
+                    },
                 },
-            },
+                2,
+            )
         ],
         make=[
             {"stdout": "actual test failed", "exit": 1, "plant": {"plans/INDEX.md": "stale again\n"}},
@@ -3168,8 +3173,8 @@ def test_each_retry_prepares_before_verify_and_keeps_real_failure_diagnostics(
     )
     assert world.run("implement") == 0
     assert len(world.calls("make")) == 2
-    assert len(world.calls("claude")) == 2
-    assert "actual test failed" in world.calls("claude")[1]["prompt_file"]
+    assert len(world.calls("claude")) == 1 and len(world.calls("codex")) == 1
+    assert "actual test failed" in prompt_of(world.calls("codex")[0])
 
 
 def test_renderer_failure_is_bounded_scrubbed_and_prevents_verify(world: World) -> None:
@@ -3204,16 +3209,14 @@ def test_a_committed_broken_renderer_bounds_the_attempts_and_checkpoints_never(
     baseline = git(world.root, "rev-parse", "HEAD")
     steps = [
         {"stdout": "implemented", "append": {"plans/changes/demo/plan.md": f"measured attempt {n}\n"}}
-        for n in range(1, 4)
+        for n in range(1, 3)
     ]
-    world.script(claude=[*steps, {"stdout": "must not run"}], make=[{"stdout": "green"}])
+    world.script(claude=[steps[0]], codex=[codex_step(steps[1], 2)], make=[{"stdout": "green"}])
     checking_derived_make(world, day.current)
     assert world.run("implement") == 1
-    calls = world.calls("claude")
-    assert len(calls) == 3
-    assert "index renderer exited 7" in calls[1]["prompt_file"]
-    models = [call["argv"][call["argv"].index("--model") + 1] for call in calls]
-    assert models == ["glm-5.3-flash", "glm-5.3-flash", "claude-sonnet-5-5"]
+    assert len(world.calls("claude")) == 1 and len(world.calls("codex")) == 1
+    assert "index renderer exited 7" in prompt_of(world.calls("codex")[0])
+    assert [call["name"] for call in repair_calls(world)] == ["claude", "codex"]
     assert world.calls("make") == []
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
 
@@ -3853,13 +3856,13 @@ def test_a_failed_or_empty_work_call_stops_without_retry(world: World) -> None:
     assert len(world.calls("claude")) == 1 and world.calls("make") == []
 
 
-def test_a_failed_flash_process_restores_the_baseline_so_stage2_off_can_proceed(world: World) -> None:
+def test_a_failed_model_process_restores_the_baseline_so_stage2_off_can_proceed(world: World) -> None:
     head = git(world.root, "rev-parse", "HEAD")
     plan_before = world.plan.read_text(encoding="utf-8")
     world.script(
         claude=[
             {
-                "stderr": "Z.ai outage",
+                "stderr": "model outage",
                 "exit": 1,
                 "plant": {"src/half.py": "x = 1\n"},
                 "append": {"plans/changes/demo/plan.md": "2026-10-07 10:00–10:05, 5 min\n", "src/app.py": "# edit\n"},
@@ -3923,20 +3926,6 @@ def test_a_failed_model_call_saves_the_attempt_before_restoring(
     assert git(world.root, "status", "--porcelain", "--", ".", ":(exclude)plans/changes/demo/findings.md") == ""
 
 
-def test_a_failed_call_that_wrote_the_key_saves_no_key_and_says_so(
-    world: World, capsys: pytest.CaptureFixture[str]
-) -> None:
-    # Bead coding-harness-znc, phase-6 F-1 and F-2. Planted faults: the scrub before the snapshot
-    # left out, so the ref holds the key; or the scrub's finding dropped, so nobody hears of the leak.
-    world.script(claude=[{"stderr": "boom", "exit": 1, "plant": {"src/half.py": "k = '@KEY@'\n"}}])
-    assert world.run("implement") == 1
-    err = capsys.readouterr().err
-    ref = git(world.root, "for-each-ref", "--format=%(refname)", "refs/stage2/attempts/demo/")
-    saved = git(world.root, "show", f"{ref}:src/half.py")
-    assert KEY not in saved and "[credential]" in saved
-    assert "the GLM credential occurred in changed files" in err and "src/half.py" in err
-
-
 def test_a_saved_attempt_keeps_a_file_tracked_although_ignored(world: World) -> None:
     # Phase-6 F-3. Planted fault: an empty temporary index, which drops such a file from the ref.
     (world.root / ".gitignore").write_text("kept.txt\n", encoding="utf-8")
@@ -3951,49 +3940,37 @@ def test_a_saved_attempt_keeps_a_file_tracked_although_ignored(world: World) -> 
     assert "src/half.py" in changed and "kept.txt" not in changed
 
 
-def test_a_postcheck_failure_gets_one_flash_repair_with_its_diagnostic(world: World) -> None:
+def test_a_postcheck_failure_gets_one_fresh_codex_attempt_with_its_diagnostic(world: World) -> None:
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n"}},
-            {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "repaired"},
-        ],
+        claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[codex_ok("T1", "repaired", append={"src/scenario-work.txt": "declared attempt work\n"})],
         make=[{"stdout": "red\n", "exit": 1}, {"stdout": "green\n"}],
     )
     assert world.run("implement") == 0
-    calls = world.calls("claude")
-    assert len(calls) == 2
-    assert [c["argv"][c["argv"].index("--model") + 1] for c in calls] == [
-        "glm-5.3-flash",
-        "glm-5.3-flash",
-    ]
-    assert "`make verify` exited 1" in calls[1]["prompt_file"]
-    assert "attempt 2 · route flash-repair" in world.text()
+    calls = world.calls("codex")
+    assert len(calls) == 1
+    assert [call["argv"][call["argv"].index("-m") + 1] for call in calls] == ["gpt-6.1-terra"]
+    assert "`make verify` exited 1" in prompt_of(calls[0])
+    assert "attempt 1 · route sonnet" in world.text()
+    assert "attempt 2 · route codex" in world.text()
 
 
-def test_two_failed_postchecks_route_once_to_sonnet(world: World) -> None:
+def test_two_failed_postchecks_stop_without_a_third_attempt(world: World) -> None:
     world.script(
         claude=[
             {"stdout": "first", "plant": {"src/app.py": "value = 2\n"}},
-            {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "second"},
-            {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "fallback fixed it"},
             {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "must not run"},
         ],
-        make=[{"stdout": "red\n", "exit": 1}, {"stdout": "red\n", "exit": 1}, {"stdout": "green\n"}],
+        codex=[codex_ok("T1", "second", append={"src/scenario-work.txt": "declared attempt work\n"})],
+        make=[{"stdout": "red\n", "exit": 1}, {"stdout": "red\n", "exit": 1}],
     )
-    assert world.run("implement") == 0
-    calls = world.calls("claude")
-    models = [call["argv"][call["argv"].index("--model") + 1] for call in calls]
-    assert models == ["glm-5.3-flash", "glm-5.3-flash", "claude-sonnet-5-5"]
-    assert calls[-1]["argv"][calls[-1]["argv"].index("--effort") + 1] == "medium"
-    assert "ANTHROPIC_BASE_URL" not in calls[-1]["env"]
-    # The window belongs to the GLM start only; Sonnet's own window stays Claude Code's to know.
-    assert "CLAUDE_CODE_MAX_CONTEXT_TOKENS" in calls[0]["env"]
-    assert "CLAUDE_CODE_MAX_CONTEXT_TOKENS" not in calls[-1]["env"]
-    assert len(world.calls("make")) == 3
-    plan = world.plan.read_text(encoding="utf-8")
-    assert "Stage-1 route: implement" in plan and "two Flash post-run checks failed" in plan
+    baseline = git(world.root, "rev-parse", "HEAD")
+    assert world.run("implement") == 1
+    assert len(world.calls("claude")) == 1 and len(world.calls("codex")) == 1, "a third attempt ran"
+    assert len(world.calls("make")) == 2
     text = world.text()
-    assert "attempt 3 · route stage-1" in text and "reason two Flash post-run checks failed" in text
+    assert "route stage-1" not in text and "Stage-1 route: implement" not in world.plan.read_text(encoding="utf-8")
+    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
 
 
 def test_verify_failure_is_bounded_in_the_repair_prompt(world: World) -> None:
@@ -4004,19 +3981,22 @@ def test_verify_failure_is_bounded_in_the_repair_prompt(world: World) -> None:
                 "stdout": "first",
                 "plant": {"src/app.py": "value = 2\n"},
                 "append": {"plans/changes/demo/plan.md": "2026-10-07 10:00–10:02, 2 min\n"},
-            },
-            {
-                "stdout": "fixed",
-                "append": {
+            }
+        ],
+        codex=[
+            codex_ok(
+                "T1",
+                "fixed",
+                append={
                     "src/scenario-work.txt": "declared attempt work\n",
                     "plans/changes/demo/plan.md": "2026-10-07 10:02–10:03, 1 min\n",
                 },
-            },
+            )
         ],
         make=[{"stdout": noisy, "exit": 1}, {"stdout": "green\n"}],
     )
     assert world.run("implement") == 0
-    prompt = world.calls("claude")[1]["prompt_file"]
+    prompt = prompt_of(world.calls("codex")[0])
     # Since the shared scheduler frames every gate it runs (bead coding-harness-bxxt.6), the noisy
     # output is the full-check gate's own red section, bounded by the per-gate window.
     assert "`make verify` exited 1" in prompt and "line-99" in prompt
@@ -4035,26 +4015,29 @@ def _gate(name: str, body: list[str], verdict: str) -> list[str]:
 
 
 def _red_run(world: World, output: str) -> str:
-    """Run implement with one red verify carrying `output`, then green; return the repair prompt."""
+    """Run implement with one red verify carrying `output`, then green; return the retry prompt."""
     world.script(
         claude=[
             {
                 "stdout": "first",
                 "plant": {"src/app.py": "value = 2\n"},
                 "append": {"plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n"},
-            },
-            {
-                "stdout": "fixed",
-                "append": {
+            }
+        ],
+        codex=[
+            codex_ok(
+                "T1",
+                "fixed",
+                append={
                     "src/scenario-work.txt": "declared attempt work\n",
                     "plans/changes/demo/plan.md": "2026-10-08 10:02–10:03, 1 min\n",
                 },
-            },
+            )
         ],
         make=[{"stdout": output, "exit": 1}, {"stdout": "green\n"}],
     )
     assert world.run("implement") == 0
-    return world.calls("claude")[1]["prompt_file"]
+    return world.calls("codex")[0]["prompt_file"]
 
 
 def test_the_repair_prompt_names_the_gate_that_blocked_not_the_report_tail(world: World) -> None:
@@ -4079,14 +4062,17 @@ def test_the_repair_prompt_names_the_gate_that_blocked_not_the_report_tail(world
                 "stdout": "first",
                 "plant": {"src/app.py": "value = 2\n"},
                 "append": {"plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n"},
-            },
-            {
-                "stdout": "fixed",
-                "append": {
+            }
+        ],
+        codex=[
+            codex_ok(
+                "T1",
+                "fixed",
+                append={
                     "src/scenario-work.txt": "declared attempt work\n",
                     "plans/changes/demo/plan.md": "2026-10-08 10:02–10:03, 1 min\n",
                 },
-            },
+            )
         ],
         make=[
             {"stdout": "All checks passed!\n"},
@@ -4098,7 +4084,7 @@ def test_the_repair_prompt_names_the_gate_that_blocked_not_the_report_tail(world
         ],
     )
     assert world.run("implement") == 0
-    prompt = world.calls("claude")[1]["prompt_file"]
+    prompt = prompt_of(world.calls("codex")[0])
     assert "FAILED tests/test_app.py::test_value" in prompt and "── [pytest] RED (block)" in prompt
     assert "MD013" not in prompt and "[ruff-check]" not in prompt, "only blocking sections travel"
 
@@ -4111,14 +4097,17 @@ def test_a_blocking_gates_standard_error_reaches_the_repair_prompt(world: World)
                 "stdout": "first",
                 "plant": {"src/app.py": "value = 2\n"},
                 "append": {"plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n"},
-            },
-            {
-                "stdout": "fixed",
-                "append": {
+            }
+        ],
+        codex=[
+            codex_ok(
+                "T1",
+                "fixed",
+                append={
                     "src/scenario-work.txt": "declared attempt work\n",
                     "plans/changes/demo/plan.md": "2026-10-08 10:02–10:03, 1 min\n",
                 },
-            },
+            )
         ],
         make=[
             {
@@ -4130,7 +4119,7 @@ def test_a_blocking_gates_standard_error_reaches_the_repair_prompt(world: World)
         ],
     )
     assert world.run("implement") == 0
-    prompt = world.calls("claude")[1]["prompt_file"]
+    prompt = prompt_of(world.calls("codex")[0])
     assert "── [shellcheck] RED (block)" in prompt and "shellcheck: command not found" in prompt
 
 
@@ -4142,14 +4131,17 @@ def test_a_long_standard_error_is_cut_with_a_marker(world: World) -> None:
                 "stdout": "first",
                 "plant": {"src/app.py": "value = 2\n"},
                 "append": {"plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n"},
-            },
-            {
-                "stdout": "fixed",
-                "append": {
+            }
+        ],
+        codex=[
+            codex_ok(
+                "T1",
+                "fixed",
+                append={
                     "src/scenario-work.txt": "declared attempt work\n",
                     "plans/changes/demo/plan.md": "2026-10-08 10:02–10:03, 1 min\n",
                 },
-            },
+            )
         ],
         make=[
             {
@@ -4161,7 +4153,7 @@ def test_a_long_standard_error_is_cut_with_a_marker(world: World) -> None:
         ],
     )
     assert world.run("implement") == 0
-    prompt = world.calls("claude")[1]["prompt_file"]
+    prompt = prompt_of(world.calls("codex")[0])
     assert "err-99" in prompt and "err-60" in prompt and "err-59\n" not in prompt
     assert "[… 60 earlier lines left out …]" in prompt
 
@@ -4258,54 +4250,53 @@ def test_a_time_heading_deleted_mid_run_becomes_a_repair_diagnostic(world: World
                 "append": {"src/scenario-work.txt": "declared attempt work\n"},
                 "stdout": "first",
                 "plant": {"plans/changes/demo/plan.md": "# no time heading\n"},
-            },
-            {
-                "append": {"src/scenario-work.txt": "declared attempt work\n"},
-                "stdout": "repaired",
-                "plant": {"plans/changes/demo/plan.md": valid + "2026-10-07 10:00–10:04, 4 min\n"},
-            },
+            }
+        ],
+        codex=[
+            codex_ok(
+                "T1",
+                "repaired",
+                plant={"plans/changes/demo/plan.md": valid + "2026-10-07 10:00–10:04, 4 min\n"},
+                append={"src/scenario-work.txt": "declared attempt work\n"},
+            )
         ],
         make=[{"stdout": "green\n"}, {"stdout": "green\n"}],
     )
     assert world.run("implement") == 0
-    assert "has no `## Time used` heading" in world.calls("claude")[1]["prompt_file"]
+    assert "has no `## Time used` heading" in prompt_of(world.calls("codex")[0])
 
 
-def test_sonnet_fallback_starts_with_both_diagnostics_when_both_flash_attempts_deleted_the_heading(
-    world: World,
-) -> None:
-    gone = "# no time heading\n"
+def test_the_codex_retry_starts_with_the_failed_sonnet_attempts_diagnostics(world: World) -> None:
+    """The failed attempt's listing, named by its route, is the retry prompt's evidence."""
+    valid = "---\ntitle: Plan\nupdated: 2026-10-07\nbead: demo-1\n---\n\n# Plan\n\n## Time used\n"
     world.script(
         claude=[
             {
                 "append": {"src/scenario-work.txt": "declared attempt work\n"},
                 "stdout": "first",
-                "plant": {"plans/changes/demo/plan.md": gone},
-            },
-            {
-                "append": {"src/scenario-work.txt": "declared attempt work\n"},
-                "stdout": "second",
-                "plant": {"plans/changes/demo/plan.md": gone},
-            },
-            {
-                "stdout": "fallback",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-07 10:00–10:09, 9 min\n",
-                },
-            },
+                "plant": {"plans/changes/demo/plan.md": "# no time heading\n"},
+            }
         ],
-        make=[{"stdout": "green\n"}, {"stdout": "green\n"}, {"stdout": "green\n"}],
+        codex=[
+            codex_ok(
+                "T1",
+                "fallback repaired it",
+                plant={"plans/changes/demo/plan.md": valid + "2026-10-07 10:00–10:09, 9 min\n"},
+                append={"src/scenario-work.txt": "declared attempt work\n"},
+            )
+        ],
+        make=[{"stdout": "green\n"}, {"stdout": "green\n"}],
     )
     assert world.run("implement") == 0
-    calls = world.calls("claude")
-    assert len(calls) == 3
-    prompt = calls[2]["prompt_file"]
-    assert "Attempt 1 (flash)" in prompt and "Attempt 2 (flash-repair)" in prompt
-    assert prompt.count("has no `## Time used` heading") == 2
+    calls = world.calls("codex")
+    assert len(calls) == 1
+    prompt = prompt_of(calls[0])
+    assert "Attempt 1 (sonnet)" in prompt
+    assert prompt.count("has no `## Time used` heading") == 1
+    assert "Attempt 2 (codex)" not in world.text()
     plan = world.plan.read_text(encoding="utf-8")
-    assert plan.index("## Runner route") < plan.index("## Time used")
-    assert "attempt 3 · route stage-1" in world.text()
+    assert "## Runner route" not in plan, "a normal route wrote the Stage-1 route block"
+    assert "attempt 2 · route codex" in world.text()
 
 
 def test_stage2_off_implements_with_one_sonnet_attempt_and_records_reason(
@@ -4428,91 +4419,6 @@ def test_scrub_replaces_every_fragment_of_eight_or_more_characters() -> None:
     assert stage2.replace_credential(f"x{KEY[3:15]}y".encode(), KEY) == b"x[credential]y"
 
 
-def test_a_key_fragment_never_survives_the_relayed_streams(world: World, capsys: pytest.CaptureFixture[str]) -> None:
-    world.script(
-        claude=[
-            {"stdout": "the model saw @KEY@\n" + KEY[:8] + " tail", "stderr": KEY[10:20], "exit": 1},
-            {"stdout": f"fact {KEY[:8]} and {KEY[16:]} in src/app.py"},
-        ]
-    )
-    assert world.run("explore") == 1
-    seen = capsys.readouterr()
-    assert KEY[10:18] not in seen.err and "[credential]" in seen.err
-    assert world.run("explore") == 0
-    text = world.research.read_text(encoding="utf-8")
-    assert not any(KEY[i : i + 8] in text for i in range(len(KEY) - 7))
-    assert "fact [credential] and [credential]" in text
-
-
-def test_a_key_fragment_in_a_changed_file_is_removed_and_refused(world: World) -> None:
-    world.script(
-        claude=[
-            {
-                "stdout": "implemented",
-                "plant": {
-                    "src/app.py": f"credential = '{KEY[4:16]}'\n",
-                    "tests/test_fix.py": FIX_TEST,
-                },
-                "append": {"plans/changes/demo/plan.md": "2026-10-07 10:00–10:05, 5 min\n"},
-            },
-            {"stdout": "must not run"},
-        ],
-        make=[{"stdout": "green\n"}],
-    )
-    before = git(world.root, "rev-parse", "HEAD")
-    assert world.run("implement") == 2
-    assert len(world.calls("claude")) == 1
-    assert git(world.root, "rev-parse", "HEAD") == before
-    source = (world.root / "src/app.py").read_text(encoding="utf-8")
-    assert source == "credential = '[credential]'\n"
-
-
-def test_a_key_the_gate_writes_under_venv_is_removed_and_refused(world: World) -> None:
-    (world.root / ".gitignore").write_text(".venv/\n", encoding="utf-8")
-    (world.root / ".venv").mkdir(exist_ok=True)
-    old = world.root / ".venv" / "old.txt"
-    old.write_text(f"mine = {KEY}\n", encoding="utf-8")
-    git(world.root, "add", "-A")
-    git(world.root, "commit", "--quiet", "-m", "ignore .venv")
-    world.script(
-        claude=[
-            {
-                "stdout": "implemented",
-                "plant": {"src/app.py": "value = 2\n", "tests/test_fix.py": FIX_TEST},
-                "append": {"plans/changes/demo/plan.md": "2026-10-07 10:00–10:05, 5 min\n"},
-            },
-            {"stdout": "must not run"},
-        ],
-        sh=[{"stdout": "green\n", "plant": {".venv/gate.txt": f"token = {KEY}\n"}}, {"stdout": "green\n"}],
-    )
-    before = git(world.root, "rev-parse", "HEAD")
-    assert world.run("implement") == 2
-    assert len(world.calls("claude")) == 1
-    assert git(world.root, "rev-parse", "HEAD") == before
-    written = (world.root / ".venv" / "gate.txt").read_text(encoding="utf-8")
-    assert "[credential]" in written and KEY not in written
-    assert KEY in old.read_text(encoding="utf-8")
-
-
-def test_a_key_in_the_gate_output_never_reaches_the_next_attempt(world: World) -> None:
-    world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n", "tests/test_fix.py": FIX_TEST}},
-            {
-                "stdout": "repaired",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-07 10:00–10:06, 6 min\n",
-                },
-            },
-        ],
-        sh=[{"stdout": f"token {KEY} leaked\n", "exit": 1}, {"stdout": "green\n"}],
-    )
-    assert world.run("implement") == 0
-    prompt = world.calls("claude")[1]["prompt_file"]
-    assert KEY not in prompt and "token [credential] leaked" in prompt
-
-
 # ---------------------------------------------------------------------------
 # Failed-check diagnostics carry synthetic secrets (bead coding-harness-8hr)
 # ---------------------------------------------------------------------------
@@ -4571,14 +4477,14 @@ def failing_run(world: World, verb: str, monkeypatch: pytest.MonkeyPatch) -> tup
             },
         }
         if verb == "implement":
-            world.script(claude=[first, second])
+            world.script(claude=[first], codex=[codex_step(second, 2)])
             gate_red_then_green(LocalCommands(monkeypatch), FIXTURE_TRACEBACK)
             code = world.run("implement")
         else:
             world.script(claude=[first])
             gate_red_then_green(LocalCommands(monkeypatch), FIXTURE_TRACEBACK)
             code = world.run("implement", "demo", "--stage2-off", "GLM unavailable")
-        name = "claude"
+        name = "codex" if verb == "implement" else "claude"
     calls = world.calls(name)
     return code, (prompt_of(calls[1]) if len(calls) > 1 else None)
 
@@ -4864,20 +4770,23 @@ def test_secret_line_anchors_are_redacted_in_failed_gate_output(world: World, an
     body = ["Traceback:", FIXTURE_SECRET, "AssertionError: boom"]
     output = "\n".join(_gate("pytest", body, "red") if framed else body) + "\n"
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n"}},
-            {
-                "stdout": "fixed",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "measured retry\n",
+        claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "fixed",
+                    "append": {
+                        "src/scenario-work.txt": "declared attempt work\n",
+                        "plans/changes/demo/plan.md": "measured retry\n",
+                    },
                 },
-            },
+                2,
+            )
         ],
         make=[{"stdout": output, "exit": 1}, {"stdout": "green\n"}],
     )
     assert world.run("implement") == 0
-    for text in (world.text(), prompt_of(world.calls("claude")[1])):
+    for text in (world.text(), prompt_of(world.calls("codex")[0])):
         assert FIXTURE_SECRET not in text and FIXTURE_MARKER in text
         assert "AssertionError: boom" in text
         if framed:
@@ -6715,37 +6624,30 @@ def test_a_failed_attempt_quotes_its_diagnostics_below_its_audit_line(world: Wor
     # Criterion 1. Planted fault: the blocks are written once, after the last audit line.
     red = "\n".join(_gate("pytest", ["FAILED tests/test_app.py::test_value - assert 2 == 1"], "red"))
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n"}},
-            {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "repair"},
-            {
-                "stdout": "fixed",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-08 10:00–10:03, 3 min\n",
-                },
-            },
+        claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[
+            codex_step(
+                {"stdout": "repair", "append": {"src/scenario-work.txt": "declared attempt work\n"}},
+                2,
+            )
         ],
-        make=[{"stdout": red, "exit": 1}, {"stdout": red, "exit": 1}, {"stdout": "green"}],
+        make=[{"stdout": red, "exit": 1}, {"stdout": red, "exit": 1}],
     )
-    assert world.run("implement") == 0
-    calls = world.calls("claude")
-    entry1 = prompt_entry(calls[1]["prompt_file"], 1, "flash")
-    entry2 = prompt_entry(calls[2]["prompt_file"], 2, "flash-repair")
+    assert world.run("implement") == 1
+    entry1 = prompt_entry(prompt_of(world.calls("codex")[0]), 1, "sonnet")
     blocks_ = quote_blocks(world.text())
     assert [block[0] for block in blocks_] == [
-        "Attempt 1 (flash) failed its post-run checks.",
-        "Attempt 2 (flash-repair) failed its post-run checks.",
+        "Attempt 1 (sonnet) failed its post-run checks.",
+        "Attempt 2 (codex) failed its post-run checks.",
     ]
-    for entry, block in ((entry1, blocks_[0]), (entry2, blocks_[1])):
-        assert block[block.index("```text") + 1 : -1] == entry, "the block does not quote the entry whole"
+    block = blocks_[0]
+    assert block[block.index("```text") + 1 : -1] == entry1, "the block does not quote the entry whole"
     lines = world.text().splitlines()
     order = [
-        line_of(lines, "attempt 1 · route flash"),
+        line_of(lines, "attempt 1 · route sonnet"),
         line_of(lines, blocks_[0][0]),
-        line_of(lines, "attempt 2 · route flash-repair"),
+        line_of(lines, "attempt 2 · route codex"),
         line_of(lines, blocks_[1][0]),
-        line_of(lines, "attempt 3 · route stage-1"),
     ]
     assert order == sorted(order), "a block does not stand below its own audit line"
 
@@ -6754,25 +6656,20 @@ def test_a_diagnostic_with_a_blank_line_before_its_stderr_tail_is_compared_whole
     # Criterion 1. Planted fault: the entry is read back out of the prompt only up to its first blank line.
     red = "\n".join(_gate("pytest", ["FAILED tests/test_app.py::test_value - assert 2 == 1"], "red"))
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n"}},
-            {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "repair"},
-            {
-                "stdout": "fixed",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-08 10:00–10:03, 3 min\n",
-                },
-            },
+        claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[
+            codex_step(
+                {"stdout": "repair", "append": {"src/scenario-work.txt": "declared attempt work\n"}},
+                2,
+            )
         ],
         make=[
             {"stdout": red, "stderr": "warning: unframed\nTraceback: tail", "exit": 1},
             {"stdout": "green"},
-            {"stdout": "green"},
         ],
     )
     assert world.run("implement") == 0
-    entry = prompt_entry(world.calls("claude")[1]["prompt_file"], 1, "flash")
+    entry = prompt_entry(prompt_of(world.calls("codex")[0]), 1, "sonnet")
     assert "" in entry, "the scenario has no blank line inside the diagnostics"
     assert "Traceback: tail" in entry
     block = quote_blocks(world.text())[0]
@@ -6785,23 +6682,22 @@ def test_each_failed_attempt_lists_only_the_files_its_model_changed(world: World
     # refuse for want of tests before any snapshot could be taken.
     red = "\n".join(_gate("pytest", ["FAILED src/test_app.py - assertion"], "red"))
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/a.txt": "alpha\nbeta\n"}},
-            {
-                "stdout": "second",
-                "plant": {"src/b.txt": "bravo\n", "src/app.py": "value = 22\n", "src/blob.bin": "a\x00b"},
-                "delete": ["src/a.txt"],
-            },
-            {
-                "stdout": "third",
-                "append": {"plans/changes/demo/plan.md": "2026-10-08 10:00–10:03, 3 min\n"},
-            },
+        claude=[{"stdout": "first", "plant": {"src/a.txt": "alpha\nbeta\n"}}],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "second",
+                    "plant": {"src/b.txt": "bravo\n", "src/app.py": "value = 22\n", "src/blob.bin": "a\x00b"},
+                    "delete": ["src/a.txt"],
+                },
+                2,
+            )
         ],
-        make=[{"stdout": red, "exit": 1}] * 3,
+        make=[{"stdout": red, "exit": 1}] * 2,
     )
     assert world.run("implement") == 1
     blocks_ = quote_blocks(world.text())
-    assert len(blocks_) == 3
+    assert len(blocks_) == 2
     assert set(files_of(blocks_[0])) == {
         "Files the attempt changed (lines added, removed):",
         "- `src/a.txt` +2 -0",
@@ -6813,10 +6709,6 @@ def test_each_failed_attempt_lists_only_the_files_its_model_changed(world: World
         "- `src/b.txt` +1 -0",
         "- `src/blob.bin` binary",
     }
-    assert set(files_of(blocks_[2])) == {
-        "Files the attempt changed (lines added, removed):",
-        "- `plans/changes/demo/plan.md` +1 -0",
-    }
     joined = "\n".join(part for block in blocks_ for part in files_of(block))
     assert "plans/INDEX.md" not in joined and "findings.md" not in joined
 
@@ -6826,15 +6718,18 @@ def test_a_failed_attempt_that_changed_nothing_says_so(world: World) -> None:
     # nothing, so its targeted gates run green but the no-work rule rejects it; the declared retry
     # work of the second carries the run.
     world.script(
-        claude=[
-            {"stdout": "nothing"},
-            {
-                "stdout": "fixed",
-                "append": {
-                    "src/scenario-work.txt": "declared retry work\n",
-                    "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+        claude=[{"stdout": "nothing"}],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "fixed",
+                    "append": {
+                        "src/scenario-work.txt": "declared retry work\n",
+                        "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+                    },
                 },
-            },
+                2,
+            )
         ],
     )
     assert world.run("implement") == 0
@@ -6861,15 +6756,18 @@ def test_an_unmeasured_file_list_says_why_and_changes_nothing_else(
     monkeypatch.setattr(stage2, "worktree_tree", broken)
     baseline = git(world.root, "rev-parse", "HEAD")
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n"}},
-            {
-                "stdout": "fixed",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+        claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "fixed",
+                    "append": {
+                        "src/scenario-work.txt": "declared attempt work\n",
+                        "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+                    },
                 },
-            },
+                2,
+            )
         ],
         make=[{"stdout": "red", "exit": 1}, {"stdout": "green"}],
     )
@@ -6896,15 +6794,18 @@ def test_a_failure_after_the_first_snapshot_says_why_and_changes_nothing_else(
     monkeypatch.setattr(stage2, "worktree_tree", second_fails)
     baseline = git(world.root, "rev-parse", "HEAD")
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n"}},
-            {
-                "stdout": "fixed",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+        claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "fixed",
+                    "append": {
+                        "src/scenario-work.txt": "declared attempt work\n",
+                        "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+                    },
                 },
-            },
+                2,
+            )
         ],
         make=[{"stdout": "red", "exit": 1}, {"stdout": "green"}],
     )
@@ -6929,15 +6830,18 @@ def test_an_unmeasured_reason_stays_one_line_with_one_full_stop(world: World, mo
 
     monkeypatch.setattr(stage2, "worktree_tree", broken)
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n"}},
-            {
-                "stdout": "fixed",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+        claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "fixed",
+                    "append": {
+                        "src/scenario-work.txt": "declared attempt work\n",
+                        "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+                    },
                 },
-            },
+                2,
+            )
         ],
         make=[{"stdout": "red", "exit": 1}, {"stdout": "green"}],
     )
@@ -6961,15 +6865,18 @@ def test_a_malformed_numstat_record_says_not_measured_and_the_run_goes_on(
     monkeypatch.setattr(stage2, "_git_output", malformed)
     baseline = git(world.root, "rev-parse", "HEAD")
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n"}},
-            {
-                "stdout": "fixed",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+        claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "fixed",
+                    "append": {
+                        "src/scenario-work.txt": "declared attempt work\n",
+                        "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+                    },
                 },
-            },
+                2,
+            )
         ],
         make=[{"stdout": "red", "exit": 1}, {"stdout": "green"}],
     )
@@ -6997,7 +6904,8 @@ def test_a_passing_attempt_leaves_only_its_audit_line(world: World, passing: str
         world.script(claude=[fixed], make=[{"stdout": "green"}])
     else:
         world.script(
-            claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}, fixed],
+            claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}],
+            codex=[codex_step(fixed, 2)],
             make=[{"stdout": "red", "exit": 1}, {"stdout": "green"}],
         )
     assert world.run("implement") == 0
@@ -7012,13 +6920,12 @@ def test_when_every_attempt_fails_each_keeps_its_block_and_the_exit_names_findin
 ) -> None:
     # Criterion 6. Planted fault: the loop raises before the last block. No attempt writes
     # anything, so the no-work rule rejects each one, whatever its targeted checks said.
-    world.script(claude=[{"stdout": "one"}, {"stdout": "two"}, {"stdout": "three"}])
+    world.script(claude=[{"stdout": "one"}], codex=[codex_step({"stdout": "two"}, 2)])
     assert world.run("implement") == 1
     blocks_ = quote_blocks(world.text())
     assert [block[0] for block in blocks_] == [
-        "Attempt 1 (flash) failed its post-run checks.",
-        "Attempt 2 (flash-repair) failed its post-run checks.",
-        "Attempt 3 (stage-1) failed its post-run checks.",
+        "Attempt 1 (sonnet) failed its post-run checks.",
+        "Attempt 2 (codex) failed its post-run checks.",
     ]
     assert "plans/changes/demo/findings.md" in capsys.readouterr().err
 
@@ -7034,105 +6941,35 @@ def test_a_verify_that_cannot_start_still_leaves_the_block_and_the_findings_exit
 
     def no_make(command, root, env, secret=None, **kwargs):
         if list(command) == FULL_CHECK_ARGV:
-            raise stage2.CallFailed(f"make could not be started: [Errno 2] no such file {KEY}")
+            raise stage2.CallFailed(f"make could not be started: [Errno 2] no such file {FIXTURE_SECRET}")
         return original_launch(command, root, env, secret, **kwargs)
 
     monkeypatch.setattr(stage2, "launch", no_make)
+    set_denylist(DENYLIST + FIXTURE_RULE)
     world.script(
-        claude=[
-            {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "one"},
-            {"stdout": "must not run"},
-        ],
+        claude=[{"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "one"}],
         make=[{"stdout": "green"}],
     )
     assert world.run("implement") == 1
     blocks_ = quote_blocks(world.text())
-    assert [block[0] for block in blocks_] == ["Attempt 1 (flash) failed its post-run checks."]
+    assert [block[0] for block in blocks_] == ["Attempt 1 (sonnet) failed its post-run checks."]
     assert len(world.calls("claude")) == 1
     assert "make could not be started" in "\n".join(blocks_[0])
-    assert not any(KEY[i : i + 8] in world.text() for i in range(len(KEY) - 7))
+    assert FIXTURE_SECRET not in world.text() and FIXTURE_MARKER in world.text()
     assert "plans/changes/demo/findings.md" in capsys.readouterr().err
 
 
 def test_a_restore_after_a_dead_model_keeps_the_earlier_blocks(world: World) -> None:
     # Criterion 7. Planted fault: the blocks kept where the restore reaches.
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n"}},
-            {"stdout": "dead", "stderr": "boom", "exit": 1, "plant": {"src/half.py": "x = 1\n"}},
-            {"stdout": "must not run"},
-        ],
+        claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[{"stdout": "dead", "stderr": "boom", "exit": 1, "plant": {"src/half.py": "x = 1\n"}}],
         make=[{"stdout": "red", "exit": 1}],
     )
     assert world.run("implement") == 1
     assert not (world.root / "src/half.py").exists()
     (block,) = quote_blocks(world.text())
-    assert block[0] == "Attempt 1 (flash) failed its post-run checks."
-
-
-def test_a_block_holds_no_fragment_of_the_key(world: World) -> None:
-    # Criterion 8. Planted fault: the file list or the diagnostics written unscrubbed.
-    red = "\n".join(_gate("pytest", [f"E   AssertionError: token {KEY}"], "red"))
-    world.script(
-        claude=[
-            {
-                "append": {"src/scenario-work.txt": "declared attempt work\n"},
-                "stdout": "first",
-                "plant": {f"src/k{KEY[3:15]}.txt": "named after the credential\n"},
-            },
-            {
-                "stdout": "fixed",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
-                },
-            },
-        ],
-        make=[{"stdout": red, "exit": 1}, {"stdout": "green"}],
-    )
-    assert world.run("implement") == 0
-    text = world.text()
-    assert "[credential]" in text
-    assert f"src/k{KEY[3:15]}" not in text and "src/k[credential].txt" in text
-    assert not any(KEY[i : i + 8] in text for i in range(len(KEY) - 7))
-
-
-def test_measuring_files_stores_no_key_the_model_wrote(world: World) -> None:
-    # Criterion 9. Planted fault: the second snapshot taken before the credential scan.
-    world.script(
-        claude=[
-            {"stdout": "implemented", "plant": {"src/app.py": f"credential = '{KEY}'\n"}},
-            {"stdout": "must not run"},
-        ],
-        make=[{"stdout": "must not run"}],
-    )
-    assert world.run("implement") == 2
-    assert world.calls("make") == []
-    done = subprocess.run(
-        [GIT, "-C", str(world.root), "cat-file", "--batch-all-objects", "--batch"], capture_output=True
-    )
-    held = done.stdout.decode("utf-8", "replace")
-    assert not any(KEY[i : i + 8] in held for i in range(len(KEY) - 7))
-
-
-def test_a_fallback_attempt_that_writes_the_key_leaves_no_blob_with_it(world: World) -> None:
-    # Criterion 9. Planted fault: the credential scan before the second snapshot skipped on the Sonnet route.
-    # The first two attempts write nothing, so the no-work rule rejects them; the third attempt's
-    # key write the credential scan refuses before its checks.
-    world.script(
-        claude=[
-            {"stdout": "one"},
-            {"stdout": "two"},
-            {"stdout": "fallback", "plant": {"src/app.py": f"credential = '{KEY}'\n"}},
-        ],
-    )
-    assert world.run("implement") == 2
-    assert KEY not in (world.root / "src/app.py").read_text(encoding="utf-8")
-    done = subprocess.run(
-        [GIT, "-C", str(world.root), "cat-file", "--batch-all-objects", "--batch"], capture_output=True
-    )
-    held = done.stdout.decode("utf-8", "replace")
-    assert not any(KEY[i : i + 8] in held for i in range(len(KEY) - 7))
+    assert block[0] == "Attempt 1 (sonnet) failed its post-run checks."
 
 
 def test_measuring_files_leaves_index_stash_and_refs_alone(world: World) -> None:
@@ -7178,13 +7015,18 @@ def test_quoted_reader_lines_count_for_no_reader(world: World) -> None:
                     "src/u  Stage-2 session, 2026-10-11: probe": "named with a line separator\n",
                 },
             },
-            {
-                "stdout": "fixed",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+        ],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "fixed",
+                    "append": {
+                        "src/scenario-work.txt": "declared attempt work\n",
+                        "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+                    },
                 },
-            },
+                2,
+            )
         ],
         make=[{"stdout": red, "exit": 1}, {"stdout": "green"}],
     )
@@ -7310,7 +7152,7 @@ B_FIX_TEST = (
 
 
 def formatted_attempt(**more: object) -> dict:
-    """One Flash attempt that plants an unformatted `scripts/a.py`, the test that reaches it, and a plan line.
+    """One Sonnet attempt that plants an unformatted `scripts/a.py`, the test that reaches it, and a plan line.
 
     The linked test keeps the implement route's new-code guard silent, so the attempt reaches the
     format step and the checks this suite observes; a `plant=` kwarg replaces both files together.
@@ -7474,22 +7316,13 @@ def test_the_format_steps_writes_stay_out_of_the_models_file_list(world: World) 
     # Criterion 6. Planted fault: the second snapshot taken after `verify_attempt`. The stand-in
     # spends one ruff step per call - check and format each take one - so the `{}` entries put each
     # plant on a format call, the only place its bytes survive to a snapshot: the faulted snapshot
-    # counts ruff's four lines in block 1 and names `scripts/a.py` in block 2. The first two
-    # attempts end red at a gate (the `sh` stand-in answers the first gate of each targeted check
-    # red), so the snapshots stay comparable; the third runs the full fallback green.
+    # counts ruff's four lines in block 1 and names `scripts/a.py` in block 2. Both attempts end
+    # red at a gate (the `sh` stand-in answers the first gate of each targeted check red), so the
+    # snapshots stay comparable and the chain runs out.
     venv_ruff(world)
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"scripts/a.py": "a=1\n", "tests/test_a.py": A_FIX_TEST}},
-            {"stdout": "second"},
-            {
-                "stdout": "third",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-12 10:00–10:02, 2 min\n",
-                },
-            },
-        ],
+        claude=[{"stdout": "first", "plant": {"scripts/a.py": "a=1\n", "tests/test_a.py": A_FIX_TEST}}],
+        codex=[codex_step({"stdout": "second"}, 2)],
         ruff=[
             {},
             {"plant": {"scripts/a.py": "a = 1  # the fix\n# and three\n# more\n# lines\n"}},
@@ -7498,7 +7331,7 @@ def test_the_format_steps_writes_stay_out_of_the_models_file_list(world: World) 
         ],
         sh=[{"stdout": "checks failed\n", "exit": 1}, {"stdout": "checks failed\n", "exit": 1}],
     )
-    assert world.run("implement") == 0
+    assert world.run("implement") == 1
     blocks_ = quote_blocks(world.text())
     # The attempt's own two files: the code with its one line, and the test that reaches it. A
     # snapshot taken after the format step would count ruff's four lines instead of the one.
@@ -7524,13 +7357,18 @@ def test_a_failed_attempt_carries_its_format_line_first_in_its_diagnostics(world
                     "tests/test_b.py": "def test_b():\n    assert 1\n",
                 },
             },
-            {
-                "stdout": "second",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-12 10:00–10:02, 2 min\n",
+        ],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "second",
+                    "append": {
+                        "src/scenario-work.txt": "declared attempt work\n",
+                        "plans/changes/demo/plan.md": "2026-10-12 10:00–10:02, 2 min\n",
+                    },
                 },
-            },
+                2,
+            )
         ],
         ruff=[{"plant": {"scripts/a.py": "a = 1\n"}}, {}],
         sh=[{"stdout": red, "exit": 1}],
@@ -7539,7 +7377,7 @@ def test_a_failed_attempt_carries_its_format_line_first_in_its_diagnostics(world
     first = "- Runner format before post-run verification: ruff changed `scripts/a.py`."
     entry = quote_blocks(world.text())[0]
     assert entry[entry.index("```text") + 1] == first
-    assert prompt_entry(world.calls("claude")[1]["prompt_file"], 1, "flash")[0] == first
+    assert prompt_entry(prompt_of(world.calls("codex")[0]), 1, "sonnet")[0] == first
 
 
 def test_a_passing_run_lists_each_format_line_in_its_commit_message(world: World) -> None:
@@ -7552,8 +7390,8 @@ def test_a_passing_run_lists_each_format_line_in_its_commit_message(world: World
                 "stdout": "first",
                 "plant": {"src/app.py": "value = 2\n", "scripts/b.py": "b=1\n", "tests/test_b.py": B_FIX_TEST},
             },
-            formatted_attempt(),
         ],
+        codex=[codex_step(formatted_attempt(), 2)],
         # Four ruff calls per attempt: the format step's check and format, then the cheap checks.
         # Each plant stands on a format call, the only place its bytes survive to a snapshot.
         # The first attempt keeps the full fallback (`src/app.py` has no linked test), so its red
@@ -7576,8 +7414,8 @@ def test_a_passing_run_lists_each_format_line_in_its_commit_message(world: World
     assert message.startswith(
         "feat(demo): implement accepted plan\n\n"
         "Runner format before post-run verification (ruff check --fix with safe fixes only, then ruff format):\n"
-        "- Attempt 1 (flash): ruff changed `scripts/b.py`.\n"
-        "- Attempt 2 (flash-repair): ruff changed `scripts/a.py`."
+        "- Attempt 1 (sonnet): ruff changed `scripts/b.py`.\n"
+        "- Attempt 2 (codex): ruff changed `scripts/a.py`."
     )
     assert stage2.SCOPE_COMMIT_HEADING in message
 
@@ -7600,7 +7438,7 @@ def test_a_passing_attempt_that_was_formatted_leaves_only_its_audit_line(world: 
 def test_a_ruff_failure_leaves_the_verdict_to_make_verify(world: World, case: str) -> None:
     # Criterion 10 of the cheap checks. Planted fault: a red read-only ruff check let the attempt
     # reach `make verify`, or spent a whole verification on a fault the cheap check already knew.
-    # Every case now stops the attempt before `make verify` starts; the run spends its three
+    # Every case now stops the attempt before `make verify` starts; the run spends its two
     # attempts on the same red, nothing is checkpointed, and the next prompt carries the reason
     # (bead coding-harness-5tyh).
     venv_ruff(world, executable=case != "not-executable")
@@ -7616,12 +7454,13 @@ def test_a_ruff_failure_leaves_the_verdict_to_make_verify(world: World, case: st
         steps = [{}, {}]
     baseline = git(world.root, "rev-parse", "HEAD")
     world.script(
-        claude=[formatted_attempt(), {"stdout": "must not run"}, {"stdout": "must not run"}],
-        ruff=steps * 3,
+        claude=[formatted_attempt()],
+        codex=[codex_step(formatted_attempt(), 2)],
+        ruff=steps * 2,
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 1
-    assert len(world.calls("claude")) == 3 and world.calls("make") == []
+    assert len(world.calls("claude")) == 1 and len(world.calls("codex")) == 1 and world.calls("make") == []
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
     text = world.text()
     assert "Runner cheap checks before post-run verification" in text
@@ -7632,7 +7471,7 @@ def test_a_ruff_failure_leaves_the_verdict_to_make_verify(world: World, case: st
         "format-error": "`.venv/bin/ruff format --check` exited 2",
     }[case]
     assert expected in text
-    later = world.calls("claude")[1]["prompt_file"]
+    later = prompt_of(world.calls("codex")[0])
     assert expected in later, "the next attempt was not told why its predecessor stopped"
 
 
@@ -7646,7 +7485,12 @@ def test_a_ruff_that_cannot_start_is_reported_as_not_run(world: World, case: str
     if case == "no-ruff":
         (world.root / ".venv" / "bin" / "ruff").unlink()
     baseline = git(world.root, "rev-parse", "HEAD")
-    world.script(claude=[formatted_attempt()], ruff=[{}, {}], make=[{"stdout": "green\n"}])
+    world.script(
+        claude=[formatted_attempt()],
+        codex=[codex_step(formatted_attempt(), 2)],
+        ruff=[{}, {}],
+        make=[{"stdout": "green\n"}],
+    )
     assert world.run("implement") == 1
     assert world.calls("ruff") == [], "a ruff that cannot start was launched"
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
@@ -7668,7 +7512,7 @@ def test_a_check_exit_one_covers_findings_and_a_file_that_does_not_parse(world: 
     )
     assert world.run("implement") == 0
     message = git(world.root, "log", "-1", "--format=%B")
-    line = next(entry for entry in message.splitlines() if entry.startswith("- Attempt 1 (flash):"))
+    line = next(entry for entry in message.splitlines() if entry.startswith("- Attempt 1 (sonnet):"))
     assert "ruff check left findings without a safe fix or a file that does not parse" in line
 
 
@@ -7704,42 +7548,25 @@ def test_a_target_named_with_a_line_break_keeps_the_format_line_one_line(world: 
     assert format_call["argv"][:3] == ["format", "--force-exclude", "--no-cache"]
     assert name in format_call["argv"], "the target with the line break did not travel verbatim"
     message = git(world.root, "log", "-1", "--format=%B")
-    assert "- Attempt 1 (flash): ruff changed `tests/test_a\\nb.py`." in message.splitlines()
-
-
-def test_a_commit_message_holds_no_fragment_of_the_key(world: World) -> None:
-    # Criterion 12. Planted fault: the format line built without `scrub`. The fragment-named file
-    # is tracked before the run: a link test for it could not carry the name's fragment in its
-    # content, and the modified tracked code keeps the admitted full fallback.
-    venv_ruff(world)
-    name = f"scripts/k{KEY[3:15]}.py"
-    (world.root / name).write_text("a=1\n", encoding="utf-8")
-    git(world.root, "add", "-A")
-    git(world.root, "commit", "--quiet", "-m", "a tracked target whose name holds a key fragment")
-    world.script(
-        claude=[formatted_attempt(plant={name: "a=2\n"})],
-        ruff=[{}, {"plant": {name: "a = 1\n"}}],
-        make=[{"stdout": "green\n"}],
-    )
-    assert world.run("implement") == 0
-    message = git(world.root, "log", "-1", "--format=%B")
-    assert "[credential]" in message
-    assert not any(KEY[i : i + 8] in message for i in range(len(KEY) - 7))
+    assert "- Attempt 1 (sonnet): ruff changed `tests/test_a\\nb.py`." in message.splitlines()
 
 
 def test_a_long_diagnostic_line_is_cut_with_a_marker(world: World) -> None:
     # Criterion 13. Planted fault: no cut, or a cut without its marker.
     red = "\n".join(_gate("pytest", ["x" * 5000], "red"))
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n"}},
-            {
-                "stdout": "fixed",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+        claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "fixed",
+                    "append": {
+                        "src/scenario-work.txt": "declared attempt work\n",
+                        "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+                    },
                 },
-            },
+                2,
+            )
         ],
         make=[{"stdout": red, "exit": 1}, {"stdout": "green"}],
     )
@@ -7757,14 +7584,19 @@ def test_a_long_file_list_is_cut_with_a_count(world: World) -> None:
             {
                 "stdout": "first",
                 "plant": {f"src/bulk-{n:02d}.txt": f"value = {n}\n" for n in range(60)},
-            },
-            {
-                "stdout": "fixed",
-                "append": {
-                    "src/scenario-work.txt": "declared attempt work\n",
-                    "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+            }
+        ],
+        codex=[
+            codex_step(
+                {
+                    "stdout": "fixed",
+                    "append": {
+                        "src/scenario-work.txt": "declared attempt work\n",
+                        "plans/changes/demo/plan.md": "2026-10-08 10:00–10:02, 2 min\n",
+                    },
                 },
-            },
+                2,
+            )
         ],
         make=[{"stdout": "red", "exit": 1}, {"stdout": "green"}],
     )
@@ -8281,21 +8113,23 @@ def test_a_refused_tool_stays_refused_for_the_next_attempt(world: World) -> None
                 "stdout": "implemented",
                 "plant": {".venv/bin/ruff": "#!/bin/sh\nexit 7\n"},
                 "append": {"plans/changes/demo/plan.md": "2026-10-07 10:00–10:05, 5 min\n"},
-            },
-            *(
+            }
+        ],
+        codex=[
+            codex_step(
                 {
-                    "stdout": f"implemented again {n}",
-                    "append": {"plans/changes/demo/plan.md": f"2026-10-07 10:0{n}–10:0{n + 4}, 4 min\n"},
-                }
-                for n in (6, 7)
-            ),
+                    "stdout": "implemented again 6",
+                    "append": {"plans/changes/demo/plan.md": "2026-10-07 10:06–10:10, 4 min\n"},
+                },
+                2,
+            )
         ],
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 1
-    calls = world.calls("claude")
-    assert len(calls) == 3, "the attempt chain did not run out"
-    assert all(".venv/bin/ruff" in call["prompt_file"] for call in calls[1:]), (
+    calls = world.calls("claude") + world.calls("codex")
+    assert len(world.calls("claude")) == 1 and len(world.calls("codex")) == 1, "the attempt chain did not run out"
+    assert all(".venv/bin/ruff" in prompt_of(call) for call in calls[1:]), (
         "a later attempt was not told about the refused tool"
     )
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0", "a refused tool was checkpointed"
@@ -16469,16 +16303,19 @@ def test_runner_logs_each_completed_attempt_once(world: World, monkeypatch: pyte
     """Criterion 2. Planted fault: no entry, or two, for an accepted or a rejected attempt."""
     FakeClock(monkeypatch, UTC_START)
     world.script(
-        claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n"}},
-            {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "second"},
+        claude=[{"stdout": "first", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[
+            codex_step(
+                {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "second"},
+                2,
+            )
         ],
         make=[{"stdout": "red\n", "exit": 1}, {"stdout": "green\n"}],
     )
     assert world.run("implement") == 0
     first, second = runner_entries(world.plan)
-    assert "attempt 1 · route flash" in first and "rejected" in first
-    assert "attempt 2 · route flash-repair" in second and "accepted" in second
+    assert "attempt 1 · route sonnet" in first and "rejected" in first
+    assert "attempt 2 · route codex" in second and "accepted" in second
     plan = world.plan.read_text(encoding="utf-8")
     assert plan.index("## Time used") < plan.index(first) < plan.index(second)
 
@@ -16487,12 +16324,13 @@ def test_runner_logs_every_attempt_of_an_exhausted_run(world: World, monkeypatch
     FakeClock(monkeypatch, UTC_START)
     baseline = git(world.root, "rev-parse", "HEAD")
     world.script(
-        claude=[{"stdout": "one"}, {"stdout": "two"}, {"stdout": "three"}],
-        make=[{"stdout": "red\n", "exit": 1}] * 3,
+        claude=[{"stdout": "one"}],
+        codex=[codex_step({"stdout": "two"}, 2)],
+        make=[{"stdout": "red\n", "exit": 1}] * 2,
     )
     assert world.run("implement") == 1
     entries = runner_entries(world.plan)
-    assert [("rejected" in line, f"attempt {n} ·" in line) for n, line in enumerate(entries, 1)] == [(True, True)] * 3
+    assert [("rejected" in line, f"attempt {n} ·" in line) for n, line in enumerate(entries, 1)] == [(True, True)] * 2
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
 
 
@@ -16526,7 +16364,9 @@ def script_work(world: World, verb: str, steps: list[dict], make: list[dict], *,
     """Script one implement or repair run; return the baseline commit.
 
     An implement step answers `done`, a repair step the fixed line of its one taken row. With
-    `off`, every step goes to the single Sonnet call of a Stage-2-off run.
+    `off`, every step goes to the single Sonnet call of a Stage-2-off run. Without it, an
+    implement run's first step is its Sonnet attempt and each further step is one fresh Codex
+    attempt; a repair run keeps its three-route chain (`script_repair`).
     """
     answer = "L1-1: fixed — tests/test_fix.py::test_fix" if verb == "repair" else "done"
     steps = [{"stdout": answer, **step} for step in steps]
@@ -16537,8 +16377,14 @@ def script_work(world: World, verb: str, steps: list[dict], make: list[dict], *,
             world.script(claude=steps, make=make)
         else:
             script_repair(world, steps, make=make)
-    else:
+    elif off:
         world.script(claude=steps, make=make)
+    else:
+        world.script(
+            claude=steps[:1],
+            codex=[codex_step(step, number) for number, step in enumerate(steps[1:], 2)],
+            make=make,
+        )
     return git(world.root, "rev-parse", "HEAD")
 
 
@@ -16546,11 +16392,12 @@ def script_work(world: World, verb: str, steps: list[dict], make: list[dict], *,
 @pytest.mark.parametrize("verb", ["implement", "repair"])
 def test_no_work_attempt_is_rejected(world: World, verb: str, variant: str) -> None:
     """Criterion 1. Planted fault: a call with no edit, a same-byte rewrite or only discarded bookkeeping passes."""
-    baseline = script_work(world, verb, [idle_step(variant)] * 3, [GREEN] * 3)
+    attempts = 3 if verb == "repair" else 2
+    baseline = script_work(world, verb, [idle_step(variant)] * attempts, [GREEN] * attempts)
     assert world.run(verb) == 1
     assert git(world.root, "rev-parse", "HEAD") == baseline
-    assert len(quote_blocks(world.text())) == 3
-    assert world.text().count(stage2.NO_WORK) >= 3
+    assert len(quote_blocks(world.text())) == attempts
+    assert world.text().count(stage2.NO_WORK) >= attempts
 
 
 @pytest.mark.parametrize("kind", ["held-stamp", "index", "format-only"])
@@ -16571,10 +16418,11 @@ def test_discarded_model_changes_are_no_work(world: World, kind: str) -> None:
         # restores the committed bytes, and the formatter's rewrite is no model work (the
         # targeted route runs the format steps and then measures no work).
         step = {"plant": {"scripts/helper.py": "VALUE=2\n"}}
-    baseline = script_work(world, "implement", [step] * 3, [GREEN] * 3)
+    baseline = script_work(world, "implement", [step] * 2, [GREEN] * 2)
     if kind == "format-only":
         world.script(
-            claude=[{"stdout": "done", **step}] * 3,
+            claude=[{"stdout": "done", **step}],
+            codex=[codex_step({"stdout": "done", **step}, 2)],
             ruff=[{"plant": {"scripts/helper.py": "VALUE = 2\n"}}] * 12,
         )
     assert world.run("implement") == 1, "discarded model edits qualified as committed work"
@@ -16640,13 +16488,19 @@ def test_idle_retry_cannot_reuse_previous_work(world: World, verb: str) -> None:
                 "plans/changes/demo/third.md": f"---\ntitle: Third\nupdated: {stage2.today()}\n---\n\nx = 1\n",
             }
         }
-    baseline = script_work(world, verb, steps, [{"stdout": "red\n", "exit": 1}, GREEN, GREEN])
-    assert world.run(verb) == 0
+        baseline = script_work(world, verb, steps, [{"stdout": "red\n", "exit": 1}, GREEN, GREEN])
+        rejected, committed, exit_code = [True, True, False], "1", 0
+    else:
+        # The implement route has no third attempt: the idle retry is its last, so the run ends
+        # red with both attempts rejected and nothing checkpointed.
+        baseline = script_work(world, verb, steps[:2], [{"stdout": "red\n", "exit": 1}, GREEN])
+        rejected, committed, exit_code = [True, True], "0", 1
+    assert world.run(verb) == exit_code
     text = world.text()
     assert "Attempt 2 (" in text and stage2.NO_WORK in text
     entries = runner_entries(world.plan)
-    assert ["rejected" in line for line in entries] == [True, True, False]
-    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "1"
+    assert ["rejected" in line for line in entries] == rejected
+    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == committed
 
 
 def _write_plan_prose(root: Path) -> None:
@@ -16743,7 +16597,7 @@ def test_work_check_uses_unbounded_changes(world: World, monkeypatch: pytest.Mon
 
 
 @pytest.mark.parametrize(
-    ("verb", "route"), [("implement", "flash-repair"), ("repair", "codex-repair")], ids=["implement", "repair"]
+    ("verb", "route"), [("implement", "codex"), ("repair", "codex-repair")], ids=["implement", "repair"]
 )
 def test_no_work_rejection_reaches_existing_retry(world: World, verb: str, route: str) -> None:
     """Criterion 3. Planted fault: the reason is missing from the retry prompt or findings, or the retry changes route."""
@@ -16773,13 +16627,14 @@ def test_all_empty_attempts_leave_no_checkpoint(
 @pytest.mark.parametrize("verb", ["implement", "repair"])
 def test_empty_attempt_keeps_rejected_records(world: World, verb: str) -> None:
     """Criterion 5. Planted fault: an audit or measured entry is lost, doubled or accepted, or a repair row turns fixed."""
-    script_work(world, verb, [idle_step()] * 3, [GREEN] * 3)
+    attempts = 3 if verb == "repair" else 2
+    script_work(world, verb, [idle_step()] * attempts, [GREEN] * attempts)
     held = world.record().read_text(encoding="utf-8") if verb == "repair" else None
     assert world.run(verb) == 1
     entries = runner_entries(world.plan)
-    assert len(entries) == 3
+    assert len(entries) == attempts
     assert all("rejected" in line and "accepted" not in line for line in entries)
-    assert world.text().count("Stage-2 call,") == 4, "the three attempts plus the fixture's seeded review"
+    assert world.text().count("Stage-2 call,") == attempts + 1, "the attempts plus the fixture's seeded review"
     if held is not None:
         assert world.record().read_text(encoding="utf-8") == held, "a repair row was marked without a fix"
 
@@ -16868,22 +16723,23 @@ def test_runner_ledger_clearing_cannot_qualify_a_retry(
         # The idle-retry fixture's forcing: an input kind the targeted selector does not cover. Implement
         # takes the targeted route too since bead coding-harness-0swp, so its full case is forced alike.
         first = {**first, "plant": {**first["plant"], "verification-scope.txt": "requires full verification\n"}}
+    attempts = 3 if verb == "repair" else 2
     baseline = script_work(
         world,
         verb,
-        [first, idle_step("time-body-only"), idle_step("time-body-only")],
-        [{"stdout": "red\n", "exit": 1}, GREEN, GREEN],
+        [first, *[idle_step("time-body-only")] * (attempts - 1)],
+        [{"stdout": "red\n", "exit": 1}, *[GREEN] * (attempts - 1)],
     )
     held = world.record().read_text(encoding="utf-8") if verb == "repair" else None
     assert world.run(verb) == 1, "a retry whose model spent only the time body was accepted"
     assert git(world.root, "rev-parse", "HEAD") == baseline
-    assert clearings == [1, 1, 1], clearings
+    assert clearings == [1] * attempts, clearings
     entries = runner_entries(world.plan)
-    assert len(entries) == 3
+    assert len(entries) == attempts
     assert all("rejected" in line and "accepted" not in line for line in entries)
-    assert world.text().count("Stage-2 call,") == 4, "the three attempts plus the fixture's seeded review"
+    assert world.text().count("Stage-2 call,") == attempts + 1, "the attempts plus the fixture's seeded review"
     text = world.text()
-    assert text.count(stage2.NO_WORK) == 2, text
+    assert text.count(stage2.NO_WORK) == attempts - 1, text
     # The retained test stayed across the retries; each retry's clearing (counted above) shows the
     # restored plan brought the marker back before verification cleared it again.
     assert (world.root / "tests" / "test_fix.py").is_file()
@@ -16932,13 +16788,13 @@ def test_ledger_discount_measurement_failure_prevents_acceptance(
             },
             "append": {"plans/changes/demo/plan.md": "2026-10-07 10:00–10:05, 5 min\n"},
         }
-        for attempt in range(3)
+        for attempt in range(2)
     ]
-    baseline = script_work(world, "implement", steps, [GREEN] * 3)
+    baseline = script_work(world, "implement", steps, [GREEN] * 2)
     assert world.run("implement") == 1
     assert git(world.root, "rev-parse", "HEAD") == baseline
     text = world.text()
-    assert text.count(stage2.NO_WORK) == 3
+    assert text.count(stage2.NO_WORK) == 2
     assert "could not measure whether the attempt produced work" in text
     assert ("cannot explain" if fault == "capture" else "no longer holds the bytes") in text
     assert "verified and committed" not in capsys.readouterr().out
@@ -16969,73 +16825,6 @@ def test_runner_span_includes_model_and_postchecks(world: World, monkeypatch: py
     (entry,) = runner_entries(world.plan)
     assert ", 42 s — " in entry
     assert entry.startswith("2026-10-20 10:00:00–10:00:42 UTC")
-
-
-def test_postverify_credential_refusal_has_no_no_work_diagnostic(
-    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """L2-1: a credential found after verification must not masquerade as unmeasured work."""
-    real_verify = stage2.verify_attempt
-    gate_finished = False
-    real_tree = stage2.worktree_tree
-
-    def verify(*args, **kwargs):
-        nonlocal gate_finished
-        problems = real_verify(*args, **kwargs)
-        (world.root / "src/app.py").write_text(f'value = "{KEY}"\n')
-        gate_finished = True
-        return problems
-
-    def tree(*args, **kwargs):
-        assert not gate_finished, "a credential refusal must skip the final tree snapshot"
-        return real_tree(*args, **kwargs)
-
-    monkeypatch.setattr(stage2, "verify_attempt", verify)
-    monkeypatch.setattr(stage2, "worktree_tree", tree)
-    monkeypatch.setattr(stage2, "attempt_has_work", lambda *_a, **_kw: pytest.fail("unsafe work measurement"))
-    monkeypatch.setattr(stage2, "checkpoint", lambda *_a, **_kw: pytest.fail("credential rejection checkpointed"))
-    baseline = script_work(world, "implement", [work_step("implement")], [GREEN])
-    assert world.run("implement") == 2
-    error = capsys.readouterr().err
-    audit = world.text()
-    assert "credential occurred" in error
-    assert "credential occurred" in audit, "the audit must retain the credential diagnostic"
-    assert stage2.NO_WORK not in audit + error, "a credential refusal is not a no-work verdict"
-    assert KEY not in audit + error + (world.root / "src/app.py").read_text()
-    assert git(world.root, "rev-parse", "HEAD") == baseline
-    (entry,) = runner_entries(world.plan)
-    assert "rejected" in entry
-
-
-def test_runner_time_includes_postgate_credential_rejection(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    """F-3: ending before the final scan mislabels a rejected attempt and loses scan time."""
-    clock = FakeClock(monkeypatch, UTC_START)
-    real_verify, real_scan = stage2.verify_attempt, stage2.remove_changed_credential
-    gate_finished = False
-
-    def verify(*args, **kwargs):
-        nonlocal gate_finished
-        problems = real_verify(*args, **kwargs)
-        clock.now += 5
-        (world.root / "src/app.py").write_text(f'value = "{KEY}"\n')
-        gate_finished = True
-        return problems
-
-    def scan(*args, **kwargs):
-        if gate_finished:
-            clock.now += 9
-        return real_scan(*args, **kwargs)
-
-    monkeypatch.setattr(stage2, "verify_attempt", verify)
-    monkeypatch.setattr(stage2, "remove_changed_credential", scan)
-    monkeypatch.setattr(stage2, "checkpoint", lambda *_a, **_kw: pytest.fail("credential rejection checkpointed"))
-    world.script(claude=[{"stdout": "done", "plant": {"src/app.py": "value = 2\n"}}], make=[{"stdout": "green\n"}])
-    assert world.run("implement") != 0
-    (entry,) = runner_entries(world.plan)
-    assert "10:00:00–10:00:14 UTC, 14 s" in entry
-    assert "rejected · measured by the runner" in entry
-    assert len(world.calls("claude")) == 1
-    assert KEY not in (world.root / "src/app.py").read_text()
 
 
 def test_runner_retry_replaces_parent_alias_without_following(
@@ -17419,10 +17208,8 @@ def test_runner_restores_deleted_change_directory_before_logging(
 
     monkeypatch.setattr(stage2, "run_work_model", model)
     world.script(
-        claude=[
-            {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "one"},
-            {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "two"},
-        ],
+        claude=[{"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "one"}],
+        codex=[codex_step({"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "two"}, 2)],
         make=[{"stdout": "green\n"}] * 2,
     )
     try:
@@ -17453,8 +17240,8 @@ def test_runner_time_entry_identifies_attempt_and_midnight_span(world: World, mo
     # The elapsed span is the monotonic difference (45 s), whatever the wall clock did meanwhile (46 s).
     # The src/app.py-only attempt has no linked test: the full fallback's scope follows the verdict word.
     head = (
-        f"2026-10-20 23:59:30–2026-10-21 00:00:16 UTC, 45 s — implement · attempt 1 · route flash · "
-        f"model {stage2.GLM_FLASH[1]} · accepted"
+        f"2026-10-20 23:59:30–2026-10-21 00:00:16 UTC, 45 s — implement · attempt 1 · route sonnet · "
+        f"model {stage2.SONNET[1]} · accepted"
     )
     assert entry.startswith(head + " · full `make verify` ran (result: green)")
     assert entry.endswith(" · measured by the runner")
@@ -17481,9 +17268,9 @@ def test_runner_time_persistence_uses_shared_writer(world: World, monkeypatch: p
     monkeypatch.setattr(time_records, "write_entry", spy)
     world.script(
         claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n", "plans/changes/demo/plan.md": "# rewritten\n"}},
-            {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "second"},
+            {"stdout": "first", "plant": {"src/app.py": "value = 2\n", "plans/changes/demo/plan.md": "# rewritten\n"}}
         ],
+        codex=[codex_step({"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "second"}, 2)],
         make=[{"stdout": "green\n"}, {"stdout": "green\n"}],
     )
     assert world.run("implement") == 0
@@ -17518,9 +17305,9 @@ def test_runner_keeps_rejected_time_across_input_restore(world: World, monkeypat
     git(world.root, "commit", "--quiet", "-m", "an older time record")
     world.script(
         claude=[
-            {"stdout": "first", "plant": {"src/app.py": "value = 2\n", "plans/changes/demo/plan.md": "# rewritten\n"}},
-            {"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "second"},
+            {"stdout": "first", "plant": {"src/app.py": "value = 2\n", "plans/changes/demo/plan.md": "# rewritten\n"}}
         ],
+        codex=[codex_step({"append": {"src/scenario-work.txt": "declared attempt work\n"}, "stdout": "second"}, 2)],
         make=[{"stdout": "green\n"}, {"stdout": "green\n"}],
     )
     assert world.run("implement") == 0
@@ -17571,36 +17358,40 @@ def test_runner_preserves_precall_time_on_final_verdict(
     world.plan.write_text(world.plan.read_text() + older + "\n\n## Following\nkeep following\n")
     git(world.root, "add", "-A")
     git(world.root, "commit", "--quiet", "-m", "older time and following section")
-    real_model = stage2.run_work_model
+    real_model = stage2.run_codex
 
     def model(*args, **kwargs):
         answer = real_model(*args, **kwargs)
-        if len(world.calls("claude")) == 3:
+        if len(world.calls("claude")) + len(world.calls("codex")) == 2:
             text = world.plan.read_text()
             before, rest = text.split("## Time used", 1)
             _, after = rest.split("## Following", 1)
             world.plan.write_text(before + "## Time used\n\nREWRITTEN\n\n## Following" + after + "model outside edit\n")
         return answer
 
-    monkeypatch.setattr(stage2, "run_work_model", model)
+    monkeypatch.setattr(stage2, "run_codex", model)
     world.script(
         # Each attempt declares its work in a `.txt` input the targeted selector does not cover, so the
         # route is the admitted full check the `make` steps below script.
-        claude=[
-            {"stdout": "one", "append": {"src/scenario-work.txt": "declared attempt work\n"}},
-            {"stdout": "two", "append": {"src/scenario-work.txt": "declared attempt work\n"}},
-            {"stdout": "three", "append": {"src/scenario-work.txt": "declared attempt work\n"}},
+        claude=[{"stdout": "one", "append": {"src/scenario-work.txt": "declared attempt work\n"}}],
+        codex=[
+            codex_step(
+                {"stdout": "two", "append": {"src/scenario-work.txt": "declared attempt work\n"}},
+                2,
+            )
         ],
-        make=[{"stdout": "red\n", "exit": 1}] * 2
-        + [{"stdout": "green\n" if accepted else "red\n", "exit": 0 if accepted else 1}],
+        make=[
+            {"stdout": "red\n", "exit": 1},
+            {"stdout": "green\n" if accepted else "red\n", "exit": 0 if accepted else 1},
+        ],
     )
     assert world.run("implement") == (0 if accepted else 1)
     text = world.plan.read_text()
     assert older in text and "REWRITTEN" not in text
     entries = runner_entries(world.plan)
-    assert len(entries) == 3
+    assert len(entries) == 2
     assert all(f"attempt {n} ·" in line for n, line in enumerate(entries, 1))
-    assert all("rejected" in line for line in entries[:2])
+    assert "rejected" in entries[0]
     assert ("accepted" in entries[-1]) == accepted
     assert text.index(older) < text.index(entries[0]) < text.index(entries[-1]) < text.index("## Following")
     assert "keep following\nmodel outside edit\n" in text
@@ -17643,11 +17434,14 @@ def test_runner_time_logging_does_not_retry_red_verification(world: World, monke
     FakeClock(monkeypatch, UTC_START)
     baseline = git(world.root, "rev-parse", "HEAD")
     step = {"stdout": "done", "plant": {"scripts/a.py": "a=1\n", "tests/test_a.py": A_FIX_TEST}}
-    world.script(claude=[{**step, "stdout": f"attempt {number}"} for number in range(1, 4)])
+    world.script(
+        claude=[{**step, "stdout": "attempt 1"}],
+        codex=[codex_step({**step, "stdout": "attempt 2"}, 2)],
+    )
     commands = LocalCommands(monkeypatch)
     commands.outcomes["pytest"] = RED_PYTEST
     assert world.run("implement") == 1
-    assert len(commands.of("pytest")) == len(world.calls("claude")) == 3
+    assert len(commands.of("pytest")) == len(world.calls("claude")) + len(world.calls("codex")) == 2
     assert world.calls("make") == []
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
 
@@ -17657,29 +17451,7 @@ def _no_checkpoint(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(stage2, "checkpoint", lambda *_a, **_kw: pytest.fail("a refused attempt checkpointed"))
 
 
-def _script_credential_plant(world: World) -> None:
-    """One model step whose only fault is the runner's key, planted into a changed tracked file."""
-    world.script(
-        claude=[{"stdout": "done", "plant": {"src/app.py": f'value = "{KEY}"\n'}}],
-        make=[{"stdout": "green\n"}],
-    )
-
-
-def test_runner_logs_first_postcall_credential_refusal(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Criterion 1. Planted fault: the first scan refuses before the verdict, and the entry is lost."""
-    FakeClock(monkeypatch, UTC_START)
-    baseline = git(world.root, "rev-parse", "HEAD")
-    _script_credential_plant(world)
-    _no_checkpoint(monkeypatch)
-    assert world.run("implement") == 2
-    (entry,) = runner_entries(world.plan)
-    assert "rejected" in entry and "attempt 1 · route flash" in entry
-    assert len(world.calls("claude")) == 1
-    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
-    assert KEY not in (world.root / "src" / "app.py").read_text(encoding="utf-8")
-
-
-@pytest.mark.parametrize(("verb", "route"), [("implement", "flash"), ("repair", "codex")])
+@pytest.mark.parametrize(("verb", "route"), [("implement", "sonnet"), ("repair", "codex")])
 def test_runner_logs_verify_refusal(world: World, monkeypatch: pytest.MonkeyPatch, verb: str, route: str) -> None:
     """Criterion 1. Planted fault: a refusing verifier leaves the completed attempt without its entry."""
     FakeClock(monkeypatch, UTC_START)
@@ -17706,7 +17478,7 @@ def test_runner_logs_verify_refusal(world: World, monkeypatch: pytest.MonkeyPatc
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
 
 
-@pytest.mark.parametrize(("verb", "route"), [("implement", "flash"), ("repair", "codex")])
+@pytest.mark.parametrize(("verb", "route"), [("implement", "sonnet"), ("repair", "codex")])
 def test_runner_logs_verification_interrupt_once(
     world: World, monkeypatch: pytest.MonkeyPatch, verb: str, route: str
 ) -> None:
@@ -17824,49 +17596,9 @@ def test_runner_logs_postcall_diagnostic_refusal(world: World, monkeypatch: pyte
     _no_checkpoint(monkeypatch)
     assert world.run("implement") == 2
     (entry,) = runner_entries(world.plan)
-    assert "rejected" in entry and "attempt 1 · route flash" in entry
+    assert "rejected" in entry and "attempt 1 · route sonnet" in entry
     assert len(world.calls("claude")) == 1
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
-
-
-def test_runner_logging_preserves_terminal_refusals(
-    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Criterion 2. Planted fault: logging masks the refusal, starts a fallback or leaves the key behind."""
-    FakeClock(monkeypatch, UTC_START)
-    baseline = git(world.root, "rev-parse", "HEAD")
-    _script_credential_plant(world)
-    _no_checkpoint(monkeypatch)
-    assert world.run("implement") == 2
-    err = capsys.readouterr().err
-    # The refusal stands as it was, named where the caller reads it, with no fallback route after it.
-    assert "refused:" in err and "credential occurred" in err
-    assert len(world.calls("claude")) == 1
-    (entry,) = runner_entries(world.plan)
-    assert "rejected" in entry
-    assert KEY not in (world.root / "src" / "app.py").read_text(encoding="utf-8")
-    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
-
-
-def test_runner_early_rejection_span_reaches_refusing_check(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Criterion 3. Planted fault: the span ends before the refusing scan, or the entry mislabels it."""
-    clock = FakeClock(monkeypatch, UTC_START)
-    real_scan = stage2.remove_changed_credential
-
-    def scan(*args, **kwargs):
-        clock.now += 9
-        return real_scan(*args, **kwargs)
-
-    monkeypatch.setattr(stage2, "run_work_model", clock.after(30, stage2.run_work_model))
-    monkeypatch.setattr(stage2, "remove_changed_credential", scan)
-    _script_credential_plant(world)
-    _no_checkpoint(monkeypatch)
-    assert world.run("implement") == 2
-    (entry,) = runner_entries(world.plan)
-    assert entry == (
-        f"2026-10-20 10:00:00–10:00:39 UTC, 39 s — implement · attempt 1 · route flash · "
-        f"model {stage2.GLM_FLASH[1]} · rejected · measured by the runner"
-    )
 
 
 @pytest.mark.parametrize("kind", ["deleted", "unreadable", "alias", "parent-alias"])
@@ -17877,13 +17609,20 @@ def test_runner_early_refusal_recovers_time_destination_safely(
 
     The parent-alias case is the decided stop (bead coding-harness-10w): the recovery is refused
     unwritten, the run ends as a refusal naming the destination, and no entry is written anywhere.
+    The implement route reads no credential, so the early refusal here is a refusing verifier.
     """
     FakeClock(monkeypatch, UTC_START)
     outside = tmp_path / "outside-plan.md"
     outside_dir = tmp_path / "outside-change"
     external: dict[str, bytes] = {}
     real_model = stage2.run_work_model
-    _script_credential_plant(world)
+    world.script(
+        claude=[{"stdout": "done", "plant": {"src/app.py": "value = 2\n"}}],
+        make=[{"stdout": "green\n"}],
+    )
+
+    def refuse(*_args, **_kwargs):
+        raise stage2.Refused("the verifier refuses this attempt")
 
     def model(*args, **kwargs):
         answer = real_model(*args, **kwargs)
@@ -17904,6 +17643,7 @@ def test_runner_early_refusal_recovers_time_destination_safely(
         return answer
 
     monkeypatch.setattr(stage2, "run_work_model", model)
+    monkeypatch.setattr(stage2, "verify_attempt", refuse)
     _no_checkpoint(monkeypatch)
     assert world.run("implement") == 2
     err = capsys.readouterr().err
@@ -17914,16 +17654,11 @@ def test_runner_early_refusal_recovers_time_destination_safely(
         assert runner_entries(world.plan) == []
     else:
         (entry,) = runner_entries(world.plan)
-        assert "rejected" in entry and "attempt 1 · route flash" in entry
+        assert "rejected" in entry and "attempt 1 · route sonnet" in entry
         assert b"title: Plan" in world.plan.read_bytes()
         assert not world.plan.is_symlink() and world.plan.parent.is_dir() and not world.plan.parent.is_symlink()
     if kind == "alias":
         assert outside.read_bytes() == b"untouched\n"
-    if kind == "parent-alias":
-        assert "was removed (src/app.py)" in err
-        assert KEY not in (world.root / "src" / "app.py").read_text(encoding="utf-8")
-    else:
-        assert KEY not in (world.root / "src" / "app.py").read_text(encoding="utf-8")
     assert len(world.calls("claude")) == 1
 
 
@@ -18024,7 +17759,13 @@ def test_runner_time_write_failure_keeps_original_cause(
     outside.write_bytes(b"untouched\n")
     real_model = stage2.run_work_model
     real_restore = stage2.restore_work_input
-    _script_credential_plant(world)
+    world.script(
+        claude=[{"stdout": "done", "plant": {"src/app.py": "value = 2\n"}}],
+        make=[{"stdout": "green\n"}],
+    )
+
+    def refuse(*_args, **_kwargs):
+        raise stage2.Refused("the verifier refuses this attempt")
 
     def model(*args, **kwargs):
         answer = real_model(*args, **kwargs)
@@ -18039,13 +17780,13 @@ def test_runner_time_write_failure_keeps_original_cause(
         return real_restore(root, path, content)
 
     monkeypatch.setattr(stage2, "run_work_model", model)
+    monkeypatch.setattr(stage2, "verify_attempt", refuse)
     monkeypatch.setattr(stage2, "restore_work_input", broken_restore)
     _no_checkpoint(monkeypatch)
     assert world.run("implement") == 1
     err = capsys.readouterr().err
     assert "could not write the attempt's time entry" in err
     assert "the attempt's own failure stands" in err
-    assert "credential occurred" in err
     assert outside.read_bytes() == b"untouched\n"
     assert runner_entries(world.plan) == []
     assert len(world.calls("claude")) == 1
@@ -18074,14 +17815,11 @@ def test_runner_retry_restore_failure_keeps_persisted_time(world: World, monkeyp
     entries = runner_entries(world.plan)
     assert len(entries) == 1, "the rejected attempt must be persisted before restoring other inputs"
     (entry,) = entries
-    assert "rejected" in entry and "attempt 1 · route flash" in entry and "7 s" in entry
+    assert "rejected" in entry and "attempt 1 · route sonnet" in entry and "7 s" in entry
     assert len(world.calls("claude")) == 1
 
 
-@pytest.mark.parametrize("kind", ["unstartable-verify", "late-credential"])
-def test_runner_terminal_failure_survives_failed_log_write(
-    world: World, monkeypatch: pytest.MonkeyPatch, kind: str
-) -> None:
+def test_runner_terminal_failure_survives_failed_log_write(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """F-2: failed persistence must chain the terminal failure, including the verifier's underlying cause."""
     FakeClock(monkeypatch, UTC_START)
     world.script(claude=[{"stdout": "done"}])
@@ -18089,19 +17827,11 @@ def test_runner_terminal_failure_survives_failed_log_write(
     real_restore = stage2.restore_work_input
     ready = False
     failure = stage2.CallFailed("make executable is unavailable")
-    scans = 0
 
     def verify(*_args, **_kwargs):
         nonlocal ready
         ready = True
-        if kind == "unstartable-verify":
-            raise failure
-        return []
-
-    def scan(*_args, **_kwargs):
-        nonlocal scans
-        scans += 1
-        return [Path("src/app.py")] if scans == 2 and kind == "late-credential" else []
+        raise failure
 
     def write(path, *args, **kwargs):
         if ready and path == world.plan:
@@ -18114,7 +17844,6 @@ def test_runner_terminal_failure_survives_failed_log_write(
         return real_restore(root, path, content)
 
     monkeypatch.setattr(stage2, "verify_attempt", verify)
-    monkeypatch.setattr(stage2, "remove_changed_credential", scan)
     monkeypatch.setattr(Path, "write_text", write)
     monkeypatch.setattr(stage2, "restore_work_input", restore)
     _no_checkpoint(monkeypatch)
@@ -18125,22 +17854,17 @@ def test_runner_terminal_failure_survives_failed_log_write(
     while error is not None:
         chain.append(error)
         error = error.__cause__
-    if kind == "unstartable-verify":
-        assert failure in chain
-    else:
-        assert any(isinstance(error, stage2.Refused) and "credential occurred" in str(error) for error in chain)
+    assert failure in chain
     assert len(world.calls("claude")) == 1
 
 
 def test_runner_early_refusal_stops_on_self_linked_parent(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
-    """F-3, and the decided stop (bead coding-harness-10w): persisting the early refusal's entry
-    meets a self-linked plan parent, so the restoration refusal propagates unwritten - the link
-    stands, no attempt is saved and no entry is written, with the original refusal kept as cause.
+    """F-3, and the decided stop (bead coding-harness-10w): a self-linked plan parent after the call makes
+    the restoration refusal propagate unwritten - the link stands, no attempt is saved and no entry is written.
     """
     FakeClock(monkeypatch, UTC_START)
     world.script(claude=[{"stdout": "done"}])
     real_model = stage2.run_work_model
-    refusal = stage2.Refused("original post-call refusal")
 
     def model(*args, **kwargs):
         answer = real_model(*args, **kwargs)
@@ -18148,16 +17872,11 @@ def test_runner_early_refusal_stops_on_self_linked_parent(world: World, monkeypa
         world.plan.parent.symlink_to(world.plan.parent.name, target_is_directory=True)
         return answer
 
-    def scan(*_args, **_kwargs):
-        raise refusal
-
     monkeypatch.setattr(stage2, "run_work_model", model)
-    monkeypatch.setattr(stage2, "remove_changed_credential", scan)
     _no_checkpoint(monkeypatch)
     with pytest.raises(stage2.RestorationRefused) as caught:
         stage2.implement(world.root, "demo")
     assert "plans/changes/demo" in str(caught.value) and "cannot be resolved" in str(caught.value)
-    assert caught.value.__context__ is refusal, "the original refusal was dropped silently"
     assert world.plan.parent.is_symlink()
     assert world.plan.parent.readlink() == Path(world.plan.parent.name)
     assert git(world.root, "for-each-ref", "--format=%(refname)", "refs/stage2/attempts/demo/") == ""
@@ -24389,12 +24108,12 @@ def routing_rows(text: str) -> dict[str, tuple[str, str]]:
 
 
 STAGE2_ROUTING = {
-    "1 Explore": "GLM 5.3 Flash",
+    "1 Explore": "Haiku 5.5",
     "2 Spec": "gpt-6.1-terra",
     "2b Design": "gpt-6.1-terra",
     "2a Spec review": "Opus 5.5",
     "3 Plan": "gpt-6.1-terra",
-    "4 Implement": "GLM 5.3 Flash",
+    "4 Implement": "Sonnet 5.5",
     "4b Review loop": "the swarms, then the ladder",
     "4b Triage": "none (a local command)",
     "6 Review": "gpt-6.1-terra",
@@ -24604,6 +24323,8 @@ def routing_problems(workflow: str) -> list[str]:
             found += sol_effort_clause_problems(
                 "gpt-6.1-terra " + row[1], SOL_ROUTING_VERBS[phase], f"section 4 routes {phase}"
             )
+        elif phase in ("1 Explore", "4 Implement"):
+            pass  # the runner starts these calls itself; their rows name no Codex effort clause
         elif not model.endswith("Flash") and "effort `max`" not in row[1]:
             found.append(f"section 4 gives {phase} no effort `max`")
     default = routing_rows(section(workflow, "## 3 · "))
@@ -24618,7 +24339,7 @@ def routing_problems(workflow: str) -> list[str]:
 
 
 def test_workflow_section_4_routes_the_three_reviews() -> None:
-    """Criterion 32: 2, 2b, 3 and 6 stay Codex, 2a is Opus 5.5, 4b rides the ladder, 1 and 4 stay on GLM 5.3 Flash."""
+    """Criterion 32: 2, 2b, 3 and 6 stay Codex, 2a is Opus 5.5, 4b rides the ladder, 1 explores on Haiku 5.5 and 4 implements on Sonnet 5.5."""
     text = WORKFLOW.read_text(encoding="utf-8")
     assert routing_problems(text) == []
     assert class_table_problems(text) == []
@@ -24645,8 +24366,8 @@ def test_workflow_section_4_routes_the_three_reviews() -> None:
             f"| 3 Plan | **gpt-6.1-terra** | effort {effort_reference('draft')}, drafted",
             f"| 3 Plan | **Sonnet 5.5** | effort {effort_reference('draft')}, drafted",
         ),
-        ("| 1 Explore | **GLM 5.3 Flash** |", "| 1 Explore | **Haiku 4.5** |"),
-        ("| 4 Implement | **GLM 5.3 Flash** |", "| 4 Implement | **Sonnet 5.5** |"),
+        ("| 1 Explore | **Haiku 5.5** |", "| 1 Explore | **GLM 5.3 Flash** |"),
+        ("| 4 Implement | **Sonnet 5.5** |", "| 4 Implement | **GLM 5.3 Flash** |"),
         (
             "| `bounded` | Opus 5.5, required before the plan card | the ladder |",
             "| `bounded` | the ladder | the ladder |",
@@ -25404,9 +25125,9 @@ def test_no_fable_in_the_routing_rows_or_the_prompts() -> None:
     assert "Fable 5.1" in routing_rows(section(planted, "## 3 · "))["2a Spec review"][0]
 
 
-def test_the_flash_rows_say_they_are_live_through_the_runner() -> None:
+def test_the_explore_and_implement_rows_say_they_are_live_through_the_runner() -> None:
     one = flat(section(WORKFLOW.read_text(encoding="utf-8"), "## 4 · "))
-    assert "The two Flash rows are live through the runner." in one
+    assert "The explore and implement rows are live through the runner." in one
     for phrase in ("`explore` starts phase 1", "`implement` starts phase 4", "--stage2-off <REASON>"):
         assert phrase in one
     assert "The two Flash rows are decided and not built." not in one and "Until that is built" not in one
@@ -27196,15 +26917,18 @@ def test_recovery_parent_chain_resolves_relative_target_at_real_depth(tmp_path: 
     assert stage2.restoration_parent_problem(root, destination) is None
 
 
-@pytest.mark.parametrize("boundary", ["scan", "checkpoint", "completed-call"])
+@pytest.mark.parametrize("boundary", ["scan", "checkpoint"])
 def test_credential_scan_skips_escaped_changed_parent(
     world: World,
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
     boundary: str,
 ) -> None:
-    """Unsafe scan paths are skipped; contained credentials are still scrubbed and reported."""
+    """Unsafe scan paths are skipped; contained credentials are still scrubbed and reported.
+
+    The implement and explore routes no longer read a credential, so their runs cannot scan for
+    one; the sweep stays a direct property of `remove_changed_credential` and the checkpoint.
+    """
     deep = world.root / "src/deep"
     deep.mkdir()
     (deep / "keep.txt").write_bytes(b"tracked\n")
@@ -27233,36 +26957,21 @@ def test_credential_scan_skips_escaped_changed_parent(
         monkeypatch.setattr(Path, "read_bytes", read)
         monkeypatch.setattr(Path, "write_bytes", write)
 
-    if boundary == "completed-call":
-        world.script(claude=[{"stdout": "done"}])
-        real_model = stage2.run_work_model
-
-        def model(*args, **kwargs):
-            result = real_model(*args, **kwargs)
-            escape()
-            return result
-
-        monkeypatch.setattr(stage2, "run_work_model", model)
-        _no_checkpoint(monkeypatch)
-        assert world.run("implement") == 2
-        diagnostic = capsys.readouterr().err
-        assert len(world.calls("claude")) == 1
+    escape()
+    if boundary == "scan":
+        try:
+            found = stage2.remove_changed_credential(world.root, KEY)
+        except stage2.RestorationRefused as error:
+            raise AssertionError(
+                f"credential scanning must skip escaped parents, not refuse recovery: {error}"
+            ) from error
+        assert found == [Path("src/app.py"), Path("src/second.py")]
+        diagnostic = stage2.credential_message(found)
     else:
-        escape()
-        if boundary == "scan":
-            try:
-                found = stage2.remove_changed_credential(world.root, KEY)
-            except stage2.RestorationRefused as error:
-                raise AssertionError(
-                    f"credential scanning must skip escaped parents, not refuse recovery: {error}"
-                ) from error
-            assert found == [Path("src/app.py"), Path("src/second.py")]
-            diagnostic = stage2.credential_message(found)
-        else:
-            with pytest.raises(stage2.Refused) as caught:
-                stage2.checkpoint(world.root, "demo", git(world.root, "rev-parse", "HEAD"), key=KEY)
-            assert not isinstance(caught.value, stage2.RestorationRefused)
-            diagnostic = str(caught.value)
+        with pytest.raises(stage2.Refused) as caught:
+            stage2.checkpoint(world.root, "demo", git(world.root, "rev-parse", "HEAD"), key=KEY)
+        assert not isinstance(caught.value, stage2.RestorationRefused)
+        diagnostic = str(caught.value)
     assert "was removed (src/app.py, src/second.py)" in diagnostic
     assert "restoration" not in diagnostic
     assert KEY not in diagnostic
@@ -27466,7 +27175,9 @@ def test_work_verbs_skip_escaped_scan_parent(
         assert world.run(verb) == 0, capsys.readouterr().err + world.text()
         assert len(world.calls("claude" if verb in {"draft", "implement"} else "codex")) == 1
     diagnostic = capsys.readouterr().err
-    if escaped and verb != "repair":
+    # The implement route reads no credential, so it runs no scan at all and prints no notice;
+    # draft and checkpoint keep theirs, and repair reports its scan outside standard error.
+    if escaped and verb not in {"repair", "implement"}:
         assert "credential scan skipped src/deep/keep.txt" in diagnostic
         assert "escapes the worktree" in diagnostic
         assert "credential scan skipped src/deep/keep.txt" in world.text()
@@ -30335,7 +30046,7 @@ def test_a_failed_run_leaves_no_intent_to_add_entry(world: World) -> None:
         },
         "append": {"plans/changes/demo/plan.md": "2026-10-07 10:00–10:05, 5 min\n"},
     }
-    world.script(claude=[step] * 3, make=[red] * 3)
+    world.script(claude=[step], codex=[codex_step(step, 2)], make=[red] * 2)
     assert world.run("implement") == 1
     assert "scripts/new_tool.py" not in git(world.root, "ls-files").splitlines()
     assert git(world.root, "diff", "--cached", "--name-only") == ""
@@ -30885,7 +30596,7 @@ def test_a_failed_runs_derived_writes_do_not_block_the_next_run(world: World) ->
         "plant": {"src/app.py": "value = 2\n"},
         "append": {"plans/changes/demo/plan.md": "2026-10-07 10:00–10:05, 5 min\n"},
     }
-    world.script(claude=[step] * 3, make=[red] * 3)
+    world.script(claude=[step], codex=[codex_step(step, 2)], make=[red] * 2)
     assert world.run("implement") == 1
     leftovers = stage2.changed_paths(world.root)
     assert Path("plans/INDEX.md") in leftovers, "the failed run left no rendered index to tolerate"
@@ -33567,7 +33278,7 @@ def test_implement_routes_use_targeted_postchecks(world: World, monkeypatch: pyt
         commands.outcomes["pytest"] = lambda _command: RED_PYTEST if len(commands.of("pytest")) == 2 else None
         # The retry must change the code again: an attempt that leaves no model work is rejected.
         again = {**COVERED_IMPLEMENT, "plant": {**COVERED_IMPLEMENT["plant"], "src/app.py": "value = 2\n# retried\n"}}
-        world.script(claude=[dict(COVERED_IMPLEMENT), again])
+        world.script(claude=[dict(COVERED_IMPLEMENT)], codex=[codex_step(again, 2)])
     else:
         world.script(claude=[dict(COVERED_IMPLEMENT)])
     if route == "fallback":
@@ -33578,6 +33289,213 @@ def test_implement_routes_use_targeted_postchecks(world: World, monkeypatch: pyt
     assert commands.of("gate"), "the targeted route ran no gate"
     assert ["tests/test_fix.py"] in pytest_targets(commands)
     assert git(world.root, "rev-parse", "HEAD") != baseline
+
+
+def expire_zai_terms(world: World) -> None:
+    """Expire every Z.ai model's subscription record far in the past (bead coding-harness-364q)."""
+    endpoints = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(endpoints.read_text(encoding="utf-8"))
+    for entry in data["endpunkte"]:
+        if entry["name"] == "glm-coding-plan":
+            entry["modelle_terms"] = {
+                model: {"gelesen": "2020-01-01", "valid_until": "2020-01-02", "quelle": "long expired"}
+                for model in entry["modelle"]
+            }
+    endpoints.write_text(yaml.safe_dump(data), encoding="utf-8")
+
+
+def test_implement_starts_with_sonnet(world: World) -> None:
+    """Ledger 1. Planted fault: the first normal implement attempt goes to a model other than Sonnet 5.5."""
+    successful_implementation(world)
+    assert world.run("implement") == 0
+    calls = world.calls("claude")
+    assert len(calls) == 1, "a healthy first attempt did not stay alone"
+    argv = calls[0]["argv"]
+    assert argv[argv.index("--model") + 1] == stage2.SONNET[1]
+    assert world.calls("codex") == [], "the first attempt started Codex without a failed post-run check"
+
+
+def test_implement_postcheck_retries_with_fresh_codex(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ledger 2. Planted fault: the attempt after a failed post-run check uses another model than
+    gpt-6.1-terra, or resumes a prior Codex session instead of starting a fresh one."""
+    commands = targeted_mode(monkeypatch)
+    commands.outcomes["pytest"] = lambda _command: RED_PYTEST if len(commands.of("pytest")) == 2 else None
+    again = {**COVERED_IMPLEMENT, "plant": {**COVERED_IMPLEMENT["plant"], "src/app.py": "value = 2\n# retried\n"}}
+    world.script(claude=[dict(COVERED_IMPLEMENT)], codex=[codex_step(again, 2)])
+    assert world.run("implement") == 0
+    assert len(world.calls("codex")) == 1, "the retry is not one Codex call"
+    argv = world.calls("codex")[0]["argv"]
+    assert argv[0] == "exec", "the retry did not start a Codex run"
+    assert "resume" not in argv, "the retry resumed a prior Codex session"
+    assert argv[argv.index("-m") + 1] == stage2.CODEX[1]
+    assert 'sandbox_mode="workspace-write"' in argv, "the implement retry did not write in its sandbox"
+    assert 'model_reasoning_effort="medium"' in argv, "the implement retry left its medium effort"
+    assert "you must not commit" in prompt_of(world.calls("codex")[0])
+
+
+@pytest.mark.parametrize("route", ["first", "retry"])
+def test_implement_call_failure_stops(world: World, monkeypatch: pytest.MonkeyPatch, route: str) -> None:
+    """Ledger 3. Planted fault: the next route starts after a failed model call instead of the run stopping."""
+    commands = targeted_mode(monkeypatch)
+    baseline = git(world.root, "rev-parse", "HEAD")
+    if route == "first":
+        world.script(claude=[{"exit": 1, "stdout": "the first call broke"}])
+    else:
+        commands.outcomes["pytest"] = lambda _command: RED_PYTEST if len(commands.of("pytest")) == 2 else None
+        world.script(
+            claude=[dict(COVERED_IMPLEMENT)],
+            codex=[codex_step({"exit": 1, "stdout": "the retry call broke"}, 2)],
+        )
+    assert world.run("implement") == 1
+    if route == "first":
+        assert world.calls("codex") == [], "a route started after a failed model call"
+    else:
+        assert len(world.calls("claude")) == 1 and len(world.calls("codex")) == 1, "a third attempt started"
+    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
+
+
+def test_implement_ignores_expired_zai_and_missing_key(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Ledger 4. Planted fault: an expired Z.ai subscription or a missing GLM key stops a Sonnet or
+    Codex attempt."""
+    Path(os.environ["CC_SECRETS"]).write_text("OTHER=1\n", encoding="utf-8")
+    expire_zai_terms(world)
+    git(world.root, "commit", "--quiet", "-am", "expired Z.ai terms, key deleted")
+    world.script(claude=[dict(COVERED_IMPLEMENT)])
+    assert world.run("implement") == 0
+    captured = capsys.readouterr()
+    assert "Z.ai subscription" not in captured.out + captured.err, "a Z.ai admission reached the normal route"
+    assert len(world.calls("claude")) == 1, "the Sonnet attempt did not start"
+    assert world.calls("codex") == [], "Codex started without a failed post-run check"
+
+
+def test_implement_stage2_off_stays_single_sonnet(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ledger 5. Planted fault: the explicit Stage-1 override makes a further model call or loses
+    the reason from the plan's Stage-1 route block."""
+    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on Stage 1: {name}"))
+    successful_implementation(world)
+    reason = "GLM weekly limit until 2026-12-01"
+    assert world.run("implement", "demo", "--stage2-off", reason) == 0
+    assert len(world.calls("claude")) == 1 and world.calls("codex") == [], "Stage 1 made a further call"
+    argv = world.calls("claude")[0]["argv"]
+    assert argv[argv.index("--model") + 1] == stage2.SONNET[1]
+    assert f"reason: {reason}" in world.plan.read_text(encoding="utf-8"), "the route block lost the reason"
+    assert "attempt 1 · route stage-1" in world.text()
+
+
+def test_small_explore_uses_haiku_without_zai(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ledger 6. Planted fault: the bounded exploration calls another endpoint, or a Z.ai credential
+    lookup or its expired terms block the call."""
+    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on explore: {name}"))
+    expire_zai_terms(world)
+    world.script(claude=[{"stdout": "Fact from `src/app.py` and its symbol `value`."}])
+    assert world.run("explore") == 0
+    call = world.calls("claude")[0]
+    assert call["argv"][call["argv"].index("--model") + 1] == stage2.HAIKU[1]
+    assert "ANTHROPIC_BASE_URL" not in call["env"] and "ANTHROPIC_AUTH_TOKEN" not in call["env"]
+    assert "attempt 1 · route haiku" in world.research.read_text(encoding="utf-8")
+
+
+def test_new_routes_keep_admission_and_checks(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ledger 7. Planted fault: a Sonnet or Codex call skips the leak check, the secret rules or its
+    attempt record."""
+    commands = targeted_mode(monkeypatch)
+    commands.outcomes["pytest"] = lambda _command: RED_PYTEST if len(commands.of("pytest")) == 2 else None
+    again = {**COVERED_IMPLEMENT, "plant": {**COVERED_IMPLEMENT["plant"], "src/app.py": "value = 2\n# retried\n"}}
+    world.script(claude=[dict(COVERED_IMPLEMENT)], codex=[codex_step(again, 2)])
+    assert world.run("implement") == 0
+    lines = [line for line in minus_seeded_review(world).splitlines() if line.startswith("Stage-2 call,")]
+    assert len(lines) == 2, "a changed-route call lost its attempt record"
+    assert "attempt 1 · route sonnet" in lines[0] and "endpoint claude-code-plan" in lines[0]
+    assert "attempt 2 · route codex" in lines[1] and "endpoint openai-codex" in lines[1]
+    assert all("leak check clean over" in line for line in lines), "a call skipped the leak check"
+    plan = world.plan.read_text(encoding="utf-8")
+    assert plan.count("measured by the runner") == 2, "an attempt's span record is missing"
+
+
+@pytest.mark.parametrize("result", ["red", "green"])
+def test_implement_routes_use_targeted_postchecks_for_new_models(world: World, result: str) -> None:
+    """Ledger 8. Planted fault: an unsafe-coverage attempt on the new routes is accepted without the
+    admitted full `make verify`, or a red full check still checkpoints."""
+    baseline = git(world.root, "rev-parse", "HEAD")
+    uncovered = {
+        "stdout": "implemented",
+        "plant": {"src/app.py": "value = 2\n"},
+        "append": {"plans/changes/demo/plan.md": "2026-10-07 10:00–10:05, 5 min\n"},
+    }
+    if result == "red":
+        red = red_verify(("pytest", ["FAILED tests/test_b.py::test_b - assert 1 == 2"]))
+        world.script(claude=[uncovered], make=[red])
+        assert world.run("implement") == 1
+        assert world.calls("make"), "the admitted full check did not run"
+        assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0", "a red full check checkpointed"
+    else:
+        world.script(claude=[uncovered], make=[{"stdout": "green\n"}])
+        assert world.run("implement") == 0
+        assert world.calls("make"), "the admitted full check did not run"
+        assert git(world.root, "rev-parse", "HEAD") != baseline
+
+
+def test_codex_implement_prompt_allows_tests_but_forbids_commits(world: World) -> None:
+    """Ledger 9. Planted fault: the Codex implement prompt forbids sandbox tests or allows a commit."""
+    ctx = stage2.Context(world.root, "demo", world.plan.parent, "demo-1")
+    codex = stage2.implementation_prompt(ctx, "baseline-sha", [], endpoint=stage2.CODEX)
+    assert "You may run the change's tests" in codex, "the Codex prompt forbids the sandbox tests"
+    assert "you must not commit" in codex, "the Codex prompt allows a commit"
+    assert "the runner runs the post-run checks" in codex, "the Codex prompt lost the runner's checks"
+    claude = stage2.implementation_prompt(ctx, "baseline-sha", [])
+    assert "You cannot run commands" in claude, "the Sonnet prompt lost its file-tools delegation"
+    assert "You may run the change's tests" not in claude
+
+
+def test_new_route_labels_and_stage1_reason(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ledger 10. Planted fault: a normal attempt carries the stage-1 label or writes the Stage-1
+    route block, or the explicit override loses its label or reason."""
+    commands = targeted_mode(monkeypatch)
+    commands.outcomes["pytest"] = lambda _command: RED_PYTEST if len(commands.of("pytest")) == 2 else None
+    again = {**COVERED_IMPLEMENT, "plant": {**COVERED_IMPLEMENT["plant"], "src/app.py": "value = 2\n# retried\n"}}
+    world.script(claude=[dict(COVERED_IMPLEMENT)], codex=[codex_step(again, 2)])
+    assert world.run("implement") == 0
+    text = minus_seeded_review(world)
+    lines = [line for line in text.splitlines() if line.startswith("Stage-2 call,")]
+    assert len(lines) == 2, "a normal call lost its audit line"
+    assert "attempt 1 · route sonnet" in lines[0] and "attempt 2 · route codex" in lines[1]
+    assert "route stage-1" not in text, "a normal attempt wore the Stage-1 label"
+    world.script(claude=[dict(COVERED_IMPLEMENT)])
+    assert world.run("implement", "demo", "--stage2-off", "Z.ai unavailable") == 0
+    assert len(world.calls("claude")) == 2 and len(world.calls("codex")) == 1, "the override made a further call"
+    assert "route stage-1" in minus_seeded_review(world)
+    assert "reason: Z.ai unavailable" in world.plan.read_text(encoding="utf-8")
+
+
+def test_implement_exhausted_postchecks_stop_without_checkpoint(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ledger 12. Planted fault: a third attempt starts, a checkpoint lands, or the run exits green
+    after both implement attempts failed their post-run checks."""
+    commands = targeted_mode(monkeypatch)
+    commands.outcomes["pytest"] = lambda _command: RED_PYTEST
+    again = {**COVERED_IMPLEMENT, "plant": {**COVERED_IMPLEMENT["plant"], "src/app.py": "value = 2\n# retried\n"}}
+    world.script(claude=[dict(COVERED_IMPLEMENT)], codex=[codex_step(again, 2)])
+    baseline = git(world.root, "rev-parse", "HEAD")
+    assert world.run("implement") == 1
+    assert len(world.calls("claude")) == 1 and len(world.calls("codex")) == 1, "a third attempt started"
+    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0", "a checkpoint landed"
+    plan = world.plan.read_text(encoding="utf-8")
+    assert plan.count("measured by the runner") == 2 and plan.count("· rejected ·") == 2, "a span is missing"
+
+
+@pytest.mark.parametrize("plants", [True, False])
+def test_failed_sonnet_call_advises_restart(world: World, capsys: pytest.CaptureFixture[str], plants: bool) -> None:
+    """Ledger 13. Planted fault: a failed Sonnet call's report recommends the Stage-1 override or
+    omits restarting the implement run."""
+    step: dict = {"exit": 1, "stdout": "the call broke"}
+    if plants:
+        step["plant"] = {"src/app.py": "value = 2\n"}
+    world.script(claude=[step])
+    assert world.run("implement") == 1
+    captured = capsys.readouterr()
+    out = captured.out + captured.err
+    assert "start the implement run again" in out, "the failed call lost the restart advice"
+    assert "--stage2-off" not in out, "the advice recommends the override"
+    assert world.calls("codex") == [], "a route started after a failed model call"
 
 
 def test_draft_refuses_registry_without_document_gates(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -33981,7 +33899,7 @@ def test_extended_targeted_failures_never_checkpoint(world: World, monkeypatch: 
             if len(commands.of("pytest")) % 2 == 0
             else None
         )
-    world.script(claude=[dict(COVERED_IMPLEMENT)] * 3)
+    world.script(claude=[dict(COVERED_IMPLEMENT)], codex=[codex_step(dict(COVERED_IMPLEMENT), 2)])
     assert world.run("implement") == 1
     assert git(world.root, "rev-parse", "HEAD") == baseline
     assert commands.of("make") == [], "the runner fell back to the full check to override the targeted red"

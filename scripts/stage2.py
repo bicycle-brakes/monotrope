@@ -8,8 +8,10 @@ is clean - a
 discovered free-model swarm first, the declared Flash swarm next, then one
 declared paid model per round (ADR 0021); Codex drafts the spec, the design
 and the plan (2, 2b and 3; GLM 5.3 after two failed Codex attempts) and
-reviews the change (6); Opus 5.5 reviews the spec (2a); GLM 5.3 Flash
-implements (phase 4) and explores (phase 1) a `bounded` change or a `spike`,
+reviews the change (6); Opus 5.5 reviews the spec (2a); Sonnet 5.5 implements
+(phase 4, a fresh writable Codex session after a failed post-run check) and
+Haiku 5.5 explores (phase 1) a `bounded` change or a `spike` without a Z.ai
+credential (bead coding-harness-364q),
 while a `feature` or `architectural` change explores through the research
 swarm (ADR 0020 draft: a finder trio maps the sources; three repository
 seats cover topics 1–8, three online seats plus selected Go free models
@@ -18,11 +20,11 @@ A declaration in `model-endpoints.yaml` stops nothing; this runner stands
 between the rule and the call.
 
     python3 scripts/stage2.py prepare-explore <change> # report seat and free-model availability before phase 1
-    python3 scripts/stage2.py explore      <change>   # the swarm or GLM Flash by class, phase 1
+    python3 scripts/stage2.py explore      <change>   # the swarm or Haiku by class, phase 1
     python3 scripts/stage2.py draft        <change>   # Codex, phases 2, 2b and 3; GLM 5.3 after two failed attempts
     python3 scripts/stage2.py spec-review  <change>   # Opus 5.5, phase 2a
     python3 scripts/stage2.py --spec-review-inventory # which changes lack a current spec review (the morning inventory)
-    python3 scripts/stage2.py implement    <change>   # GLM Flash, phase 4
+    python3 scripts/stage2.py implement    <change>   # Sonnet 5.5, then Codex after a failed check, phase 4
     python3 scripts/stage2.py repair       <change>   # Codex, the taken findings; Sonnet 5.5 after two failed checks
     python3 scripts/stage2.py prepare-loop <change>   # availability report before a fresh phase-4b run
     python3 scripts/stage2.py review-loop  <change>   # one round, until clean or a consumed ladder names the next step
@@ -234,7 +236,7 @@ SONNET = ("claude-code-plan", "claude-sonnet-5-5", "medium")
 # entry, retries included: the `codex-repair` route label names a retry of draft and repair and
 # picks no policy of its own. `CODEX` keeps its endpoint identity with an empty effort slot;
 # `run_codex` takes the effort from the caller's verb instead.
-CODEX_EFFORTS = {"draft": "high", "repair": "medium", "review": "high"}
+CODEX_EFFORTS = {"draft": "high", "repair": "medium", "review": "high", "implement": "medium"}
 CODEX = ("openai-codex", "gpt-6.1-terra", None)
 # Opus 5.5, the spec review (2a) since ADR 0016: the strongest review on the repository's highest-demand effort.
 OPUS = ("claude-code-plan", "claude-opus-5-5", "xhigh")
@@ -2263,8 +2265,10 @@ def subscription_terms_warnings(root: Path, endpoint: str, model: str) -> list[s
     """Print and retain the expiry notice of one subscription endpoint's model; empty for every other endpoint.
 
     The Go routes print theirs at `dispatch_go`; this is the notice of the Z.ai
-    routes (explore, implement, the draft fallback), shown before each call.
-    An unreadable declaration warns nothing here - the declaration check refuses it.
+    route left (the draft fallback), shown before each call. Explore and
+    implement no longer run on the subscription, so expired terms print and
+    refuse nothing there (bead coding-harness-364q). An unreadable declaration
+    warns nothing here - the declaration check refuses it.
     """
     if endpoint not in SUBSCRIPTION_TERMS_ENDPOINTS:
         return []
@@ -3262,14 +3266,15 @@ def run_codex(
 ) -> tuple[str, str]:
     """One Codex call, first or resumed, pinned the same way. Returns (answer, thread id).
 
-    A review reads in the CLI's `read-only` sandbox; a draft writes in
-    `workspace-write`, and the runner puts back what lands outside the change
-    folder. No call takes a bypass flag (spec, criterion 1). The reasoning
-    effort is the caller verb's entry of `CODEX_EFFORTS`, passed explicitly on
-    every argv, a resumed call included; that a resumed thread actually runs at
-    that effort inside Codex is not asserted (bead coding-harness-yzk, Q-6).
-    Only the verbs `CODEX_EFFORTS` names (draft, repair, review) may carry a
-    Codex route; any other verb stops with a `KeyError` before the call.
+    A review reads in the CLI's `read-only` sandbox; a draft or an implement
+    attempt writes in `workspace-write`, and the runner puts back what lands
+    outside the change folder. No call takes a bypass flag (spec, criterion 1).
+    The reasoning effort is the caller verb's entry of `CODEX_EFFORTS`, passed
+    explicitly on every argv, a resumed call included; that a resumed thread
+    actually runs at that effort inside Codex is not asserted (bead
+    coding-harness-yzk, Q-6). Only the verbs `CODEX_EFFORTS` names (draft,
+    repair, review, implement) may carry a Codex route; any other verb stops
+    with a `KeyError` before the call.
     """
     _, model, _ = CODEX
     effort = CODEX_EFFORTS[verb]
@@ -6702,7 +6707,7 @@ def change_diff(root: Path) -> str:
 
 
 # ---------------------------------------------------------------------------
-# GLM Flash work phases
+# Claude Code work phases (the runner's explore and implement routes)
 # ---------------------------------------------------------------------------
 
 
@@ -7568,7 +7573,7 @@ def restore_baseline(
     ignored = f"ignored paths removed: {', '.join(removed)}" if removed else ""
     inner = "; ".join(part for part in (undone, ignored) if part)
     advice = "rerun the verb"
-    if verb in {"explore", "implement", "repair"}:
+    if verb in {"explore", "repair"}:  # for implement the override would start the same model again (criterion 13)
         advice += " or add --stage2-off <REASON>"
     return f"the runner restored the worktree to {baseline[:12]} ({inner}); {advice}."
 
@@ -12131,8 +12136,9 @@ def explore(
     klass: str | None = None,
     availability_reported: str | None = None,
 ) -> None:
-    """Phase 1: the swarm for a feature or architectural change, GLM Flash for a bounded
-    change or a spike, or the explicit Haiku fallback - the answer lands in research.md."""
+    """Phase 1: the swarm for a feature or architectural change, Haiku for a bounded
+    change or a spike without a Z.ai credential, or the explicit Stage-1 Haiku
+    override - the answer lands in research.md (bead coding-harness-364q)."""
     if stage2_off is None:
         klass = declared_class(root, change, klass)
         if klass in SWARM_CLASSES:
@@ -12147,7 +12153,7 @@ def explore(
             return
         if availability_reported is not None:
             raise Refused(f"--availability-reported belongs to a swarm class; this change is {klass}.")
-        endpoint = GLM_FLASH
+        endpoint = HAIKU
     else:
         if availability_reported is not None or klass is not None:
             raise Refused("--stage2-off explores without a class or a selection receipt.")
@@ -12155,12 +12161,8 @@ def explore(
         # and only the reason is carried for the later plan (spec, criterion 20).
         endpoint = HAIKU
     ctx = preflight(root, change, endpoint, bead_file="research.md")
-    key = None
-    route = "stage-1" if stage2_off is not None else "flash"
-    if stage2_off is None:
-        key = read_secret("GLM_KEY")
-        if key is None:
-            raise Refused(f"GLM_KEY is not in the secrets file {secrets_path()}.")
+    key = None  # No route here reads or scans for the Z.ai credential; admission is the declaration check.
+    route = "stage-1" if stage2_off is not None else "haiku"
     extra = (
         f"{EXPLORER_ROLE} "
         "Report repository facts with source paths as prose ready to append to `research.md`. "
@@ -12200,15 +12202,37 @@ def quote_research_records(text: str) -> str:
 
 
 def implementation_prompt(
-    ctx: Context, baseline: str, diagnostics: list[str], inputs: dict[Path, bytes] | None = None
+    ctx: Context,
+    baseline: str,
+    diagnostics: list[str],
+    inputs: dict[Path, bytes] | None = None,
+    endpoint: tuple[str, str, str | None] | None = None,
 ) -> str:
-    """The accepted inputs, the must-run checks and the bounded evidence from earlier attempts."""
+    """The accepted inputs, the must-run checks and the bounded evidence from earlier attempts.
+
+    The tool boundary follows the route: a Codex attempt runs inside the CLI's
+    workspace-write sandbox and may run the change's tests there, but it never
+    commits - the runner checks and commits (bead coding-harness-364q). The
+    Claude Code routes keep file tools only and run no command at all.
+    """
     spec = prompt_input(ctx.folder / "spec.md", inputs)
     plan = prompt_input(ctx.plan, inputs)
+    if endpoint == CODEX:
+        boundary = (
+            "Implement only the accepted plan inside your sandbox. You may run the change's tests there to "
+            "check your work, but you must not commit: the runner runs the post-run checks, stages the "
+            "result and creates the checkpoint commit. "
+            "Write no entry under `## Time used` in plan.md: the runner measures this attempt and writes "
+            "its span itself."
+        )
+    else:
+        boundary = (
+            "Implement only the accepted plan with the available file tools. You cannot run commands. "
+            "Write no entry under `## Time used` in plan.md: the runner measures this attempt and writes "
+            "its span itself. The runner runs `make verify`, stages the result and creates the checkpoint commit."
+        )
     extra = [
-        "Implement only the accepted plan with the available file tools. You cannot run commands. "
-        "Write no entry under `## Time used` in plan.md: the runner measures this attempt and writes "
-        "its span itself. The runner runs `make verify`, stages the result and creates the checkpoint commit.",
+        boundary,
         # The references come from the accepted plan's cached snapshot, so a rejected attempt's own
         # plan edits never change the list on a retry (spec, criterion 7).
         "## Must-run checks before handback\n\n"
@@ -12690,6 +12714,7 @@ def run_attempts(
     new_file_guard: bool = False,  # implement: new production code without a reachable test refuses the attempt
     protect_lifecycle: bool = False,  # repair: the change's lifecycle fields go back before any check reads them
     repair_scope: frozenset[str] | None = None,  # repair: new files outside this frozen scope refuse the checkpoint
+    call_failure_advice: str | None = None,  # implement: what the caller should do after a failed model call
 ) -> None:
     """The attempt loop the work verbs share: call, measure, check, commit - or leave the diagnostics.
 
@@ -13083,6 +13108,8 @@ def run_attempts(
                     persist_lifecycle_report([*lifecycle_report, *broken])
                 leaked = f"; {credential_message(exposed)}" if exposed else ""
                 ended = f"{error}; {saved}; {restored}{leaked}"
+                if call_failure_advice:
+                    ended += f"; {call_failure_advice}"
                 for line in [*lifecycle_report, *broken]:
                     ended += f"; {LIFECYCLE_LABEL}: {line}"
                 if retain_answer and evidence is not None:
@@ -13629,10 +13656,21 @@ def run_attempts(
     raise CallFailed(closing)
 
 
+RESTART_IMPLEMENT_ADVICE = (
+    "the model call failed before any work was checked; start the implement run again - "
+    "the next run begins at its first route"
+)
+
+
 def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
-    """Phase 4: Flash, one Flash repair and Sonnet fallback, checked and committed by the runner."""
-    first = SONNET if stage2_off is not None else GLM_FLASH
-    ctx = preflight(root, change, first, required=("plan.md",))
+    """Phase 4: Sonnet, then a fresh writable Codex session after a failed post-run check, checked and committed by the runner.
+
+    No route reads or scans for the Z.ai credential (bead coding-harness-364q):
+    the endpoints are the Claude plan and Codex, admitted by their own
+    declarations, so an expired subscription or a missing key cannot stop the
+    run. A failed model call stops; only a failed post-run check advances.
+    """
+    ctx = preflight(root, change, SONNET, required=("plan.md",))
     allowed = {ctx.findings.relative_to(root)}
     refuse_preexisting(root, allowed)
     baseline = _git_output(root, "rev-parse", "HEAD").strip()
@@ -13645,17 +13683,13 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         raise Refused(admission.class_problem)
     if admission.review_problem is not None:
         raise Refused(admission.review_problem)
+    key = None
     if stage2_off is None:
-        key = read_secret("GLM_KEY")
-        if key is None:
-            raise Refused(f"GLM_KEY is not in the secrets file {secrets_path()}.")
         routes = [
-            (GLM_FLASH, key, "flash", None),
-            (GLM_FLASH, key, "flash-repair", "first Flash post-run check failed"),
-            (SONNET, None, "stage-1", "two Flash post-run checks failed"),
+            (SONNET, None, "sonnet", None),
+            (CODEX, None, "codex", "first implement post-run check failed"),
         ]
     else:
-        key = None
         routes = [(SONNET, None, "stage-1", stage2_off)]
     standing: dict[str, str] = {}
 
@@ -13676,7 +13710,7 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         ctx,
         "implement",
         routes,
-        lambda diagnostics, _endpoint, inputs: implementation_prompt(ctx, baseline, diagnostics, inputs),
+        lambda diagnostics, endpoint, inputs: implementation_prompt(ctx, baseline, diagnostics, inputs, endpoint),
         baseline,
         key,
         ignored_before,
@@ -13693,6 +13727,9 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         # code without a reachable test refuses before any test runs or a fallback is admitted.
         verify_mode="targeted",
         new_file_guard=True,
+        # A normal route's model call failed: the run stops, and the caller starts implement again
+        # (spec, criterion 13). The explicit Stage-1 override keeps its bare failure message.
+        call_failure_advice=RESTART_IMPLEMENT_ADVICE if stage2_off is None else None,
     )
 
 
