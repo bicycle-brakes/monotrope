@@ -379,3 +379,19 @@ def test_addition_source_and_frozen_runs(root: Path) -> None:
     write_declaration(root, unsourced)
     with pytest.raises(policy.PolicyRefused, match="phase-6 finding"):
         policy.load_policy(root)
+
+
+def test_repository_references_cannot_escape(root: Path, tmp_path: Path) -> None:
+    outside = tmp_path / "outside.md"
+    outside.write_text("review_loop_approval:\n  trigger: singleton_share\n  comparison: gt\n  threshold: 0.5\n")
+    for key in ("live_decision", "calibration_report", "seat1_citation"):
+        for ref in (str(outside), "../outside.md"):
+            edited = declaration()
+            if key == "seat1_citation":
+                edited[key] = {"source": ref, "date": "2026-11-08"}
+            else:
+                edited.update(mode="live", live_decision=str(outside), calibration_report=str(outside))
+                edited[key] = ref
+            write_declaration(root, edited)
+            with pytest.raises(policy.PolicyRefused, match=key):
+                policy.load_policy(root)

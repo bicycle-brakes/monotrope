@@ -5332,21 +5332,6 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
     if rows is None:
         append(ctx.findings, rejected_review_block(answer, thread))
         raise CallFailed("malformed finding output: expected six-cell findings or exactly 'No finding.'")
-    if budget is not None:
-        # The route is consumed only once a review actually parsed it; a failed
-        # or malformed call burns nothing (criterion 15). The first review spends
-        # nothing and writes the store, so the release that follows cannot reset it.
-        run, phase6, ordinary = budget
-        if recheck:
-            ordinary_left = phase6["rechecks_used"] < ordinary
-            if ordinary_left and (night or authorization is not None):
-                print("review: the ordinary re-check budget covers this re-check; the exception stays unspent")
-            stage2_review_lenses.record_phase6_review(
-                {"phase6": phase6},
-                night=night and not ordinary_left,
-                authorization_id=None if ordinary_left else authorization,
-            )
-        save_phase6_budget(root, change, run, phase6, record, text)
     # A valid verdict detected as German gets one replacement on its own thread before anything is
     # recorded or released (bead coding-harness-tscc).
     first_thread = thread
@@ -5388,6 +5373,21 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
     if reasons:
         block += f"\nReviewer session: codex {thread} — a fresh session reviewed: {'; '.join(reasons)}"
     append(ctx.findings, block)
+    if budget is not None:
+        # The route is consumed only once a review actually parsed it; a failed
+        # or malformed call burns nothing (criterion 15). The first review spends
+        # nothing and writes the store, so the release that follows cannot reset it.
+        run, phase6, ordinary = budget
+        if recheck:
+            ordinary_left = phase6["rechecks_used"] < ordinary
+            if ordinary_left and (night or authorization is not None):
+                print("review: the ordinary re-check budget covers this re-check; the exception stays unspent")
+            stage2_review_lenses.record_phase6_review(
+                {"phase6": phase6},
+                night=night and not ordinary_left,
+                authorization_id=None if ordinary_left else authorization,
+            )
+        save_phase6_budget(root, change, run, phase6, record, text)
     print(f"review: verdict appended to {ctx.findings.relative_to(root)}; session codex {thread}")
 
     released = release(root, change)

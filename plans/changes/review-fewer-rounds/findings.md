@@ -969,3 +969,61 @@ Stage-2 call, 2026-12-04: repair · attempt 3 · route stage-1 · endpoint claud
 > No fixes available (2 hidden fixes can be enabled with the `--unsafe-fixes` option).
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-3-20261204T034246829195Z-7c35a2a9.md
 > ```
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1417 files, 6589 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model hy3 · leak check clean over 1417 files, 6589 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model hy3 · leak check clean over 1417 files, 6589 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model glm-5.3 · leak check clean over 1417 files, 6589 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model hy4-preview · leak check clean over 1417 files, 6589 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model grok-4.7 · leak check clean over 1417 files, 6589 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: review-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1417 files, 6591 commits, 12 rules.
+
+Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 6591 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/check_review_formalities.py` +14 -1
+> - `scripts/stage2.py` +15 -15
+> - `scripts/stage2_review_policy.py` +15 -4
+> - `tests/test_check_review_formalities.py` +9 -0
+> - `tests/test_stage2.py` +21 -0
+> - `tests/test_stage2_review_policy.py` +16 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L2-1: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-1-20261204T041156979967Z-c49fe192.md
+> ```
+
+Stage-2 call, 2026-12-04: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1417 files, 6593 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-2-20261204T041156979967Z-c49fe192.md
+> ```
+
+Stage-2 call, 2026-12-04: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1417 files, 6601 commits, 12 rules.
+
+Runner restoration, 2026-12-04: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+
+Stage-2 call, 2026-12-04: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 6604 commits, 12 rules.
+
+Runner restoration, 2026-12-04: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged

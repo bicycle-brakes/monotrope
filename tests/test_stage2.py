@@ -37844,3 +37844,24 @@ def test_relative_state_root_does_not_replace_prose(world: World, monkeypatch: p
         stage2.neutralize_findings_paths(str(Path("state").resolve()) + "/record", world.root, roots)
         == stage2.FINDINGS_STATE_FORM + "/record"
     )
+
+
+def test_lost_phase6_verdict_does_not_spend_recheck(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    _focused_phase6_world(world)
+    world.script(
+        codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree"), codex_ok("T2", rows(1)), codex_ok("T3", rows(1))]
+    )
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    original = stage2.run_codex
+
+    def change_tree(*args, **kwargs):
+        answer = original(*args, **kwargs)
+        (world.root / "src" / "app.py").write_text("changed during review\n")
+        return answer
+
+    with monkeypatch.context() as patch:
+        patch.setattr(stage2, "run_codex", change_tree)
+        assert world.run("review") != 0
+    git(world.root, "checkout", "--", "src/app.py")
+    assert world.run("review") == 0, "a lost verdict must not spend the re-check"

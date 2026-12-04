@@ -15,6 +15,7 @@ printed beside the findings, never a claimed proof (spec, formality inventory).
 from __future__ import annotations
 
 import argparse
+import ast
 import re
 import subprocess
 import sys
@@ -25,7 +26,7 @@ import time_records
 
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(?P<start>\d+)(?:,(?P<count>\d+))? @@")
 # markdownlint-cli2 names no column for a finding that concerns a whole line.
-LINT_LINE = re.compile(r"^(?P<file>[^:\s]+):(?P<line>\d+)(?::(?P<column>\d+))? (?P<rule>\S+) (?P<message>.*)$")
+LINT_LINE = re.compile(r"^(?P<file>.+?):(?P<line>\d+)(?::(?P<column>\d+))? (?P<rule>\S+) (?P<message>.*)$")
 CARD_APPETITE = re.compile(r"^Appetite:\s*(\d+)", re.M)
 SPEC_APPETITE = re.compile(r"^appetite:\s*(\d+)", re.M)
 NOT_MEASURED = (
@@ -44,6 +45,16 @@ def written_lines(diff: str) -> dict[str, set[int]]:
     file: str | None = None
     new_line = 0
     for line in diff.splitlines():
+        if line.startswith('+++ "'):
+            try:
+                decoded = ast.literal_eval(line[4:]).encode("latin-1").decode("utf-8")
+            except (ValueError, SyntaxError, UnicodeError):
+                raise ValueError(f"cannot parse diff path: {line}") from None
+            if not decoded.startswith("b/"):
+                raise ValueError(f"cannot parse diff path: {line}")
+            file = decoded[2:]
+            written.setdefault(file, set())
+            continue
         if line.startswith("+++ b/"):
             file = line[len("+++ b/") :]
             written.setdefault(file, set())
@@ -81,6 +92,8 @@ def blocking_errors(lint_output: str, written: dict[str, set[int]]) -> list[str]
     for line in lint_output.splitlines():
         matched = LINT_LINE.match(line)
         if matched is None:
+            if line.strip() and not line.startswith(("markdownlint-cli2 ", "Finding:", "Summary:")):
+                problems.append(f"unrecognised markdownlint output: {line}")
             continue
         if int(matched.group("line")) in written.get(matched.group("file"), set()):
             problems.append(line)

@@ -326,6 +326,16 @@ def _lens_problems(policy: dict, root: Path, problems: list[str]) -> None:
         )
 
 
+def _repository_file(root: Path, reference: str) -> Path | None:
+    """Resolve a reference without allowing absolute paths or symlink escapes."""
+    relative = Path(reference.split("#", 1)[0])
+    if relative.is_absolute():
+        return None
+    base = root.resolve()
+    path = (base / relative).resolve()
+    return path if path.is_relative_to(base) and path.is_file() else None
+
+
 def _live_problems(policy: dict, root: Path, problems: list[str]) -> None:
     if policy["mode"] != "live":
         return
@@ -335,11 +345,13 @@ def _live_problems(policy: dict, root: Path, problems: list[str]) -> None:
         problems.append("live_decision: live mode requires a repository reference to a dated maintainer decision")
     if not isinstance(report, str) or not report.strip():
         problems.append("calibration_report: live mode requires a repository reference to a calibration report")
-    if isinstance(report, str) and report.strip() and not (root / report).exists():
+    if isinstance(report, str) and report.strip() and _repository_file(root, report) is None:
         problems.append(f"calibration_report: {report} does not resolve to a repository file")
     if isinstance(decision, str) and decision.strip():
-        path = root / decision
+        path = _repository_file(root, decision)
         try:
+            if path is None:
+                raise OSError("outside repository or missing")
             text = path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError):
             problems.append(f"live_decision: {decision} does not resolve to a repository file")
@@ -496,8 +508,7 @@ def validate_policy(policy: dict, root: Path) -> list[str]:
         if not isinstance(source, str) or not source.strip():
             problems.append("seat1_citation.source: must name the measured source")
         else:
-            path = root / source.split("#", 1)[0]
-            if not path.exists():
+            if _repository_file(root, source) is None:
                 problems.append(f"seat1_citation.source: {source} does not resolve to a repository file")
     if since and isinstance(citation, dict) and isinstance(citation.get("date"), str) and citation["date"] > since:
         problems.append(

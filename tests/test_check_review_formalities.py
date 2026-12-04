@@ -172,3 +172,12 @@ def test_formality_gate_uses_same_merge_base_locally_and_in_ci() -> None:
         formalities.resolve_base("origin/main")
     )
     assert formalities.merge_base_command("1234567") == ["git", "merge-base", "HEAD", "1234567"]
+
+
+def test_quoted_and_spaced_paths_and_unknown_lint_output_block() -> None:
+    diff = '+++ "b/docs/\\303\\244 file.md"\n@@ -0,0 +1 @@\n+text\n'
+    written = formalities.written_lines(diff)
+    assert written == {"docs/ä file.md": {1}}
+    finding = "docs/ä file.md:1:1 MD013 Line length"
+    assert formalities.blocking_errors(finding, written) == [finding]
+    assert formalities.blocking_errors("unrecognised diagnostic", written)
