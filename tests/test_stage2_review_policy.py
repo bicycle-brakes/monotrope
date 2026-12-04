@@ -1,7 +1,7 @@
 """The one validated `review_loop` declaration: refuse before any call, drive scheduling by value.
 
-Offline tests over fixture endpoint files: no model is called, no real
-`model-endpoints.yaml` is read. Every test drives the policy boundary —
+Offline tests over fixture endpoint files: no model is called; only the last test
+reads the real `model-endpoints.yaml`. Every test drives the policy boundary —
 `load_policy` for the refusals, `seat_plan` and the family helpers for the
 scheduling a changed value must change.
 """
@@ -403,3 +403,11 @@ def test_repository_references_cannot_escape(root: Path, tmp_path: Path) -> None
             write_declaration(root, edited)
             with pytest.raises(policy.PolicyRefused, match=key):
                 policy.load_policy(root)
+
+
+def test_the_shipped_review_loop_section_loads() -> None:
+    """Criterion 4 (lens 4, L4-4). Planted fault: an unknown key or a model without a family in the shipped file."""
+    root = Path(__file__).resolve().parent.parent
+    shipped = policy.load_policy(root)
+    assert shipped is not None, "model-endpoints.yaml carries no review_loop section"
+    assert shipped["lenses"], "the shipped declaration schedules no lens"
