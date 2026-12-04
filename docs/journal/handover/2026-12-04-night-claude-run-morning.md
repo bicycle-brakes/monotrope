@@ -169,3 +169,21 @@ Unmerged branches that gained rows this night, as the difference to `origin/main
 | | qwen3.8-flash | +4 | +4 | 0 | 0 |
 
 `feat/review-fewer-rounds` has released no rows yet.
+
+## Addendum 2026-12-04 14:10 CET: end of run 2026-12-03-a
+
+The run reached its target end. This addendum was written ten minutes late.
+
+- **`coding-harness-har2.1`** (findings name their mechanism) is parked since 10:16 after
+  six phase-6 reviews; `make verify` green on `a7550ca39`. Question: which spellings of a
+  location the runner must count. Recommended: the spec names them.
+- **`coding-harness-5ane.21`** (real identity on decision commits) is parked after
+  spec-review round 3. It needs answers to S-23, S-24 and S-25 and to number 4 above.
+- **`coding-harness-3rtn`** (fewer review rounds): lenses 1 to 3 of 5 are repaired
+  (`2ef28a40a`, pushed). Lens 4 found nine helper functions that only tests call, so
+  several criteria looked met without taking effect. Nine rows are taken; the repair had
+  not started at 14:05, because two rows still lacked a decision. After it: lens 5,
+  phase 6, decision pull request.
+- **Pull requests:** #493, #500 and #501 are open and were green at 14:05.
+- The maintainer asked for a new night run until Saturday, 2026-12-05, 14:00 CET. It is
+  run `2026-12-04-a`.
