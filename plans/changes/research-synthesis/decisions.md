@@ -70,3 +70,23 @@ file header and a moved change folder.
 - **[DETAIL] S-9 (model text):** run markers, record fences and evidence
   references inside model text are made inert, as for a single explorer today;
   criterion 1 names that exception.
+
+## Orchestrator `[DETAIL]` resolutions for round-2 spec review (S-10..S-16, 2026-12-04)
+
+- **[DETAIL] S-10 (one line):** the one summary line of an incomplete run stands
+  inside the run envelope; the two marker lines do not count as summary lines.
+- **[DETAIL] S-11 (mixed citations):** evidence of the known claims is printed and
+  each unknown claim id is named as unknown. "no claim cited" appears only when a
+  fact cites no claim at all.
+- **[DETAIL] S-12 (index):** the runner regenerates `plans/INDEX.md` in the same
+  publication, and the resume binding ignores that generated file.
+- **[DETAIL] S-13 (interrupted publication):** the records still stand in the run
+  store. At its next start for the change, the runner removes a sidecar that no
+  envelope references, says so, and publishes again from the store.
+- **[DETAIL] S-14 (journal citations):** the exemption of `tests/test_provenance.py`
+  moves with the records: it covers evidence sidecars and the synthesis envelope.
+- **[DETAIL] S-15 (header changes):** digest and resume binding cover the content
+  below the front matter; a restamped header is no change.
+- **[DETAIL] S-16 (slot outcomes):** a refused slot is named with the word
+  "refused"; a cancelled slot is counted with those that never started, as "not
+  completed".
