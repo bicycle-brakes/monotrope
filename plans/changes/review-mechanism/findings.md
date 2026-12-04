@@ -410,3 +410,16 @@ Reviewed commit: b182a447c3b6c918fd200f200651c66640733a23
 
 Phase 6 verdict: codex 01a23f5f-622c-7e92-8051-1ccdcd6d015a, 2026-12-04
 Reviewer session: codex 01a23f5f-622c-7e92-8051-1ccdcd6d015a — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1407 files, 6601 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-04
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:11980 | A Where cell listing `.github/workflows/ci.yml:10, 20` names two distinct ranges in a tracked file, but the place counter returns none: it strips the leading dot before resolving the path. The same happens to `./`-prefixed paths. A repair can therefore be accepted with fewer failing cases than listed places. Mechanism: leading-dot-stripping; Choke point: where_places | Codex | fixed — tests/test_stage2.py::test_a_path_with_a_leading_dot_counts_as_a_place | yes — tests/test_stage2.py::test_a_path_with_a_leading_dot_counts_as_a_place |
+
+Reviewed commit: 329460196e20c287f45c722e10e9b9b8efd1758e
+
+Phase 6 verdict: codex 01a23f83-4ef9-7871-83d0-012be9525f4f, 2026-12-04
+Reviewer session: codex 01a23f83-4ef9-7871-83d0-012be9525f4f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
