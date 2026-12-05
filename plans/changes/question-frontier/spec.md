@@ -43,7 +43,7 @@ The rules below apply to every question an agent puts to a person, across phases
 3. When frontier candidates would bring the same number of questions onto the frontier, the protocol requires choosing the one blocking more lanes (changes), then the one first recorded in a bead note or `asked:` if still tied; an unrecorded question ranks after recorded ones.
    *Refuted by:* The protocol omits or contradicts either tie-break or its measure.
    *Basis:* decisions.md#Q-1; round-1 detail S-6.
-4. When a question is presented, the protocol requires wording it so that yes or Ja accepts the recommendation and its shown downside, equally with ok.
+4. When a question other than the ADR question is presented, the protocol requires wording it so that yes or Ja accepts the recommendation and its shown downside, equally with ok.
    *Refuted by:* Yes, Ja or ok leaves the recommendation or its shown downside unsettled, or yes replaces ok.
    *Basis:* decisions.md#Q-1; round-1 detail S-4.
 5. When a question is presented, the protocol requires naming the recommendation and up to two real alternatives, explicitly saying when only one real alternative exists without inventing another.
@@ -69,6 +69,10 @@ The rules below apply to every question an agent puts to a person, across phases
     *Refuted by:* The protocol permits the prerequisite to wait for the decision block.
     *Basis:* decisions.md#Q-1; round-2 detail S-12.
 
+12. When the ADR question is asked, the protocol retains its literal yes/no meaning and records the answer exactly as stated.
+    *Refuted by:* The protocol makes yes accept a recommendation of no ADR, or changes the literal recording of the answer.
+    *Basis:* decisions.md#Q-1; round-2 detail S-10.
+
 ## Non-goals
 
 - Amend ADR 0018, automate judgments about prerequisites or relative unblocking, or check the semantic quality of individual questions.
@@ -89,19 +93,3 @@ ADR 0018 stays unchanged as stated in the maintainer's answer. The existing ques
 ## Open decisions
 
 [DETAIL] Use two hours as the phase-4 appetite: the change is limited to protocol text and checks, and the limit can be revised.
-
-
-[DECISION] The ADR question's literal answer
-
-Thema: Die Ja-oder-Nein-Frage, ob eine Architekturentscheidung schriftlich festgehalten wird.
-Absicht: Eine kurze Antwort soll eindeutig bleiben und korrekt dokumentiert werden.
-Heute: Die Antwort Ja oder Nein wird für diese Frage wörtlich gespeichert.
-Repository-Änderung: Das Frageprotokoll legt fest, was Ja bei einer empfohlenen Antwort bedeutet.
-Architektur-Änderung: Keine; es geht um die Bedeutung der Antwort, nicht um eine neue Systemkomponente.
-
-Ziel in einem Satz: Die Antwort auf die Architekturfrage soll eindeutig und richtig festgehalten werden.
-Optionen: (1) Ja übernimmt die Empfehlung, auch wenn sie gegen einen Architekturentscheid lautet; die Aufzeichnung muss dann die gewählte Bedeutung wiedergeben. Nachteil: Ja kann als Nein zur eigentlichen Architekturfrage verstanden werden. (2) Die Architekturfrage behält ihre wörtliche Ja-oder-Nein-Bedeutung. Nachteil: Ja übernimmt nicht immer die Empfehlung.
-Empfehlung: Option 2, weil die bestehende Aufzeichnung die Antwort wörtlich übernimmt.
-Wenn du „ok“ sagst: Die Architekturfrage behält ihre wörtliche Bedeutung; andere Fragen folgen der vereinbarten Ja-Regel.
-Was verloren geht: Eine einheitliche Bedeutung von Ja als Zustimmung zur Empfehlung bei jeder Frage.
-Welchen Nachteil akzeptierst du: die mögliche Umdeutung von Ja bei Option 1 oder die Ausnahme von der Ja-Regel bei Option 2?
