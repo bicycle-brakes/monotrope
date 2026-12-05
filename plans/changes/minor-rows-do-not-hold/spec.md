@@ -29,38 +29,38 @@ From the second spec-review round, an orchestrator can settle small review rows 
 
 ## Terms
 
-**Detail answer:** one line `[DETAIL] S-<n>: <answer and reason>` in Open decisions, naming exactly one row ID that occurs exactly once in the newest qualifying review block; text after the colon must be nonempty, but its content is not judged.
+**Detail line:** a line beginning `[DETAIL]` added in a readable Open decisions section after the newest qualifying review, whether or not it is eligible. An eligible detail answer is one such line in the form `[DETAIL] <row id>: <answer and reason>`, naming exactly one row ID occurring exactly once in that review block; the text after the colon must be nonempty, but its content is not judged. Row IDs are those assigned by the reviewer, including IDs such as `R-1`.
 
-**Open decisions section:** the section starting at the line `## Open decisions` and ending at the next line beginning `## ` outside a fenced block, or at end of file; a missing, duplicated or fenced heading makes the section unreadable.
+**Open decisions section:** the section starting at the line `## Open decisions` and ending at the next line beginning `## ` outside a fenced block, or at end of file; only unfenced headings count; zero or multiple unfenced headings make the section unreadable.
 
 ## Acceptance criteria
 
-1. When the newest qualifying review is a full Opus review in round two or later and every body change since it consists only of eligible detail answers and blank lines in Open decisions, the review remains current for implementation admission.
+1. When the newest qualifying review is an Opus review, including an Opus re-check of a fallback, in round two or later and at least one eligible detail answer has been added and every body change since it consists only of eligible detail answers and blank lines in Open decisions, the review remains current for implementation admission.
    *Refuted by:* a round-two detail-only edit or two separate detail-only commits after round three make admission refuse a stale review.
 2. When the exception in criterion 1 applies and an open ambiguity row has a matching detail answer, that row does not independently hold implementation admission.
-   *Refuted by:* the matching row still holds admission, or a detail answer releases it when another body change prevents the exception.
-3. When a detail answer is added and any version since the review also changes another part of the spec body, implementation refuses the review as stale, including through the final-draft route.
+   *Refuted by:* the matching row still holds admission, or an answer already present when the newest review ran releases a newly raised row with the same ID.
+3. When a detail line is added and any version since the review also changes another part of the spec body, implementation refuses the review as stale, including through the final-draft route.
    *Refuted by:* a round-three detail answer accompanied by an edited criterion is admitted, whether in one edit or separate edits in either order.
-4. When a detail answer does not uniquely name one row whose Severity cell is `MINOR` or `[AMBIGUITY]` in the newest qualifying review, it does not qualify for the exception.
+4. When a detail answer does not uniquely name one row whose Severity cell is exactly `MINOR` or `[AMBIGUITY]` in the newest qualifying review, it does not qualify for the exception.
    *Refuted by:* a missing, duplicated, multiple, unrelated, MAJOR or BLOCKER row reference qualifies, even if the Finding cell starts with `[AMBIGUITY]`.
 5. When the reviewed body or either Open decisions section cannot be established reliably, the exception does not admit implementation.
-   *Refuted by:* a missing, duplicated or fenced heading, or an unavailable reviewed body, is treated as a match.
+   *Refuted by:* a missing or duplicated unfenced heading or an unavailable reviewed body is treated as a match, or a fenced example alongside one real heading makes it unreadable. When the section is unreadable, the existing rules, including the final-draft route, decide admission.
 6. When fewer than two review rounds have run, detail answers do not qualify for the exception.
    *Refuted by:* a first-round detail-only edit is treated as current under the exception.
 7. When an ambiguity has no matching eligible detail answer, the existing ambiguity admission rules remain in force.
    *Refuted by:* an unanswered open ambiguity is admitted solely because the second round has run.
-8. When no detail answer is added since the review, the existing final-draft rule after round three remains available.
+8. When no detail line is added since the review, the existing final-draft rule after round three remains available.
    *Refuted by:* an otherwise eligible final draft without a detail answer is refused solely because this exception exists.
 9. When a fallback review is the newest qualifying review, the existing fallback and Opus re-check rules remain in force without the exception.
-   *Refuted by:* a detail-only edit to a fallback review qualifies under the exception or changes its existing re-check treatment.
+   *Refuted by:* a detail-only edit to a fallback review qualifies under the exception or changes its existing re-check treatment; an Opus re-check itself is excluded from the exception.
 10. When the exception applies, the reviewed Open decisions lines remain unchanged and in order, except that `None open.` may be removed when the first detail answer is added.
     *Refuted by:* an existing substantive line is removed or changed, or replacing the placeholder with the first answer is refused.
 11. The repository instructions, workflow and spec-review prompt describe the exception and the continuing rules for other edits and unresolved rows.
-    *Refuted by:* the workflow directs the night-run answer to `decisions.md`, or the workflow or prompt still says that only the maintainer settles every ambiguity.
+    *Refuted by:* the workflow directs a night-run MINOR or `[AMBIGUITY]` answer to `decisions.md`, the workflow or prompt says only the maintainer settles every ambiguity, or `AGENTS.md` lacks a sentence describing the exception or contradicts admission. Night-run MAJOR answers retain the existing `decisions.md` route, redraft and review.
 
 ## Non-goals
 
-Changing review qualification, model routing, the number of rounds, the existing final-draft allowance for drafts without detail answers, or maintainer authority over substantive decisions and fourth rounds is out of scope.
+Changing review qualification, model routing, the number of rounds, the existing final-draft allowance for drafts without detail answers, or maintainer authority over substantive decisions and fourth rounds is out of scope. An open MAJOR or BLOCKER row neither prevents the exception nor refuses admission beyond the existing rules; severity decides eligibility only.
 
 ## Protected areas
 
@@ -80,4 +80,8 @@ Tracker data, ADRs, review-loop rules for phase 4b, and unrelated changes remain
 
 [DETAIL] A detail answer releases an ambiguity only when the exception applies; edits accompanying any detail answer do not use the final-draft route, while drafts without detail answers keep that route (round-one review S-1–S-4).
 
-[DETAIL] Eligibility uses the Severity cell and excludes fallback reviews, preserving the existing re-check and severity rules (round-one review S-9–S-10).
+[DETAIL] Eligibility uses the exact Severity cell and excludes fallback blocks, while an Opus re-check is an Opus review; this preserves the existing severity and re-check rules (round-two review S-1, S-5–S-6).
+
+[DETAIL] Only lines added after the newest review can answer its rows; any added `[DETAIL]` line triggers the other-edit restriction even when ineligible, and unreadable sections leave admission to existing rules (round-two review S-2–S-4).
+
+[DETAIL] Fenced headings are ignored, reviewer-assigned row IDs are accepted, and night-run MAJOR answers keep their existing route; these choices preserve the existing review format and substantive review process (round-two review S-7–S-9).
