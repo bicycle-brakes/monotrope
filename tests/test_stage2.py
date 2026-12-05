@@ -33388,6 +33388,25 @@ def test_implement_call_failure_stops(world: World, monkeypatch: pytest.MonkeyPa
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
 
 
+@pytest.mark.parametrize("retry", [False, True])
+def test_implement_failure_scrubs_stored_key(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], retry: bool
+) -> None:
+    """A failing implement model must not print any fragment of the stored Z.ai key."""
+    failure = {"exit": 1, "stderr": f"failure with {KEY}"}
+    if retry:
+        commands = targeted_mode(monkeypatch)
+        commands.outcomes["pytest"] = lambda _command: RED_PYTEST if len(commands.of("pytest")) == 2 else None
+        world.script(claude=[dict(COVERED_IMPLEMENT)], codex=[codex_step(failure, 2)])
+    else:
+        world.script(claude=[failure])
+    assert world.run("implement") == 1
+    output = capsys.readouterr()
+    text = output.out + output.err
+    assert "[credential]" in text
+    assert not any(KEY[i : i + 8] in text for i in range(len(KEY) - 7)), "stored key leaked in diagnostics"
+
+
 def test_implement_ignores_expired_zai_and_missing_key(world: World, capsys: pytest.CaptureFixture[str]) -> None:
     """Ledger 4. Planted fault: an expired Z.ai subscription or a missing GLM key stops a Sonnet or
     Codex attempt."""

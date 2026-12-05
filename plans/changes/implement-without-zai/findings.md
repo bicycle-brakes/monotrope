@@ -537,9 +537,13 @@ Stage-2 call, 2026-12-05: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F6-1 | MAJOR | SPEC | fix-r1 | scripts/stage2.py:13064 | If a stored Z.ai key appears in the standard error of a failing Sonnet or Codex implement call, the runner prints it without redaction. The runner reads the key for protection, but passes no key to the Sonnet call and no secret to the Codex failure handler. [Criterion 7] | Codex | taken — criterion 7: a stored Z.ai key is scrubbed from the standard error of a failing Sonnet or Codex implement call, as from files and records | — |
+| F6-1 | MAJOR | SPEC | fix-r1 | scripts/stage2.py:13064 | If a stored Z.ai key appears in the standard error of a failing Sonnet or Codex implement call, the runner prints it without redaction. The runner reads the key for protection, but passes no key to the Sonnet call and no secret to the Codex failure handler. [Criterion 7] | Codex | fixed — tests/test_stage2.py::test_implement_failure_scrubs_stored_key | — |
 
 Reviewed commit: 41483452894342ad039d78e1e452cc98e5fc9d31
 
 Phase 6 verdict: codex 01a24452-44fb-7e13-b202-8220bc7c61ce, 2026-12-05
 Reviewer session: codex 01a24452-44fb-7e13-b202-8220bc7c61ce — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-05: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6678 commits, 12 rules.
+
+Runner restoration, 2026-12-05: repair · attempt 1 · route codex — lifecycle fields: plans/changes/implement-without-zai/plan.md, plans/changes/implement-without-zai/spec.md — unchanged

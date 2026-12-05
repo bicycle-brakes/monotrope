@@ -3262,7 +3262,13 @@ def thread_id(stdout: str) -> str | None:
 
 
 def run_codex(
-    ctx: Context, prompt: str, resume: str | None = None, writable: bool = False, *, verb: str
+    ctx: Context,
+    prompt: str,
+    resume: str | None = None,
+    writable: bool = False,
+    *,
+    verb: str,
+    secret: str | None = None,
 ) -> tuple[str, str]:
     """One Codex call, first or resumed, pinned the same way. Returns (answer, thread id).
 
@@ -3299,16 +3305,16 @@ def run_codex(
             str(answer_file),
             prompt,
         ]
-        done = launch(command, ctx.root, foreign_env({}))
+        done = launch(command, ctx.root, foreign_env({}), secret)
         thread = thread_id(done.stdout or "")
         if done.returncode != 0:
-            raise failed_with_answer_file(fail("codex", done, f"exit {done.returncode}"), answer_file)
+            raise failed_with_answer_file(fail("codex", done, f"exit {done.returncode}", secret), answer_file)
         if thread is None:
-            raise failed_with_answer_file(fail("codex", done, "no thread.started event"), answer_file)
+            raise failed_with_answer_file(fail("codex", done, "no thread.started event", secret), answer_file)
         try:
             answer = answer_file.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as error:
-            raise fail("codex", done, "no answer file") from error
+            raise fail("codex", done, "no answer file", secret) from error
     return answer, thread
 
 
@@ -13057,7 +13063,10 @@ def run_attempts(
             try:
                 if endpoint == CODEX:
                     # A fresh writing Codex call, never resumed; its thread is not kept (ADR 0017).
-                    answer, _ = run_codex(ctx, prompt, writable=True, verb=verb)
+                    if verb == "implement":
+                        answer, _ = run_codex(ctx, prompt, writable=True, verb=verb, secret=key)
+                    else:
+                        answer, _ = run_codex(ctx, prompt, writable=True, verb=verb)
                     if not answer.strip():
                         raise CallFailed("codex: the answer is empty")
                 else:
@@ -13787,7 +13796,7 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
     key = read_secret("GLM_KEY") if stage2_off is None else None
     if stage2_off is None:
         routes = [
-            (SONNET, None, "sonnet", None),
+            (SONNET, key, "sonnet", None),
             (CODEX, None, "codex", "first implement post-run check failed"),
         ]
     else:
