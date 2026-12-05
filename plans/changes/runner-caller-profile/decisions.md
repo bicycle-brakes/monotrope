@@ -35,3 +35,10 @@ context: |
   Architecture change: none.
 
 In the context of runner calls that ignore the caller's profile, facing a choice between passing the profile through and naming the limit in the refusal, we decided to pass it through, to keep the calls on the caller's account, accepting that the session and the runner share one limit — 2026-12-04
+
+## Orchestrator `[DETAIL]` resolutions for round-1 spec review (S-1..S-4, 2026-12-05)
+
+- **[DETAIL] S-1:** the test world sets `CLAUDE_CONFIG_DIR` to a profile inside its temporary home, so no test reads or writes the profile of the session running the suite; a test shows the fake `claude` receives that value and never the real one.
+- **[DETAIL] S-2:** reading A. Every Claude Code call the runner starts passes the profile through, the explicit `--stage2-off` routes included.
+- **[DETAIL] S-3:** a relative `CLAUDE_CONFIG_DIR` is made absolute against the runner's working directory once at the start; an empty value counts as unset.
+- **[DETAIL] S-4:** the availability receipt records the profile; `explore` refuses a receipt made under another profile.
