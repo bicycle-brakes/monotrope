@@ -35,3 +35,13 @@ context: |
   Architecture change: none.
 
 In the context of an interview gate without a minimum for architectural changes, facing a choice between five only with an own ADR and five always, we decided on five always, to make architectural changes rest on at least as many answers as features, accepting more questions for changes that reuse an existing ADR — 2026-12-04
+
+## Orchestrator `[DETAIL]` resolutions for round-1 spec review (S-1..S-5, 2026-12-05)
+
+The change is `class: bounded`; the orchestrator settles these rows under WORKFLOW §4.
+
+- **[DETAIL] S-1:** neither reading as written. A missing entry means the architectural minimum is not adopted in that repository: architectural changes keep today's rule, and the output names that. An entry that is present but invalid makes the run "cannot measure" (exit 3). Other classes keep their verdict in both cases, so kit repositories without the entry lose nothing.
+- **[DETAIL] S-2:** criterion 1 reads: when an architectural change dated on or after the day has fewer than five counted answers, the gate reports a finding.
+- **[DETAIL] S-3:** the texts state the minimum of five and that it applies to architectural changes dated on or after their own adoption day; they do not repeat the day itself, which only the adoption record holds. Criterion 8 is refuted as well when a text leaves the prospective scope out.
+- **[DETAIL] S-4:** the key is `interview-minimums-architectural` in `decisions/adoption.yaml`. Where it is earlier than the gate's own day, the later of the two applies.
+- **[DETAIL] S-5:** for an architectural change dated after the gate's day but before the architectural day, the gate prints an exemption line that names the architectural day, in the form of today's exemption line.
