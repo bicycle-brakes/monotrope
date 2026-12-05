@@ -50,3 +50,17 @@ The change is `class: bounded`; the orchestrator settles these rows under WORKFL
 - **[DETAIL] S-9:** reading B. Only rows whose Severity cell is `MINOR` or `[AMBIGUITY]` are eligible; a MAJOR or BLOCKER row holds as today, whatever its Finding text starts with.
 - **[DETAIL] S-10:** the exception applies only when the newest qualifying review is a full Opus review; a fallback block keeps today's rules, including its Opus re-check.
 - **[DETAIL] S-11:** the change also rewrites the night-run sentence in `docs/WORKFLOW.md` on non-BLOCKER answers and §4 step 4, and `prompts/02a-spec-review.md` names the exception; the Definition of Done lists the prompt. Criterion 9 is refuted as well when either document still says that only the maintainer settles every `[AMBIGUITY]` row.
+
+## Orchestrator `[DETAIL]` resolutions for round-2 spec review (S-1..S-11, 2026-12-05)
+
+- **[DETAIL] S-1:** reading B. Severity only decides eligibility; an open MAJOR or BLOCKER row neither stops the exception nor refuses implement beyond today's rules (Non-goals: review qualification unchanged).
+- **[DETAIL] S-2:** a detail answer counts only when its line was added after the newest qualifying review; lines that review already read are not answers to it.
+- **[DETAIL] S-3:** in criteria 3 and 8, "a detail answer is added" means any added line in Open decisions that begins with `[DETAIL]`, eligible or not. A criterion edit together with such a line is refused.
+- **[DETAIL] S-4:** reading A. An unreadable section only takes the exception out of play; the existing rules, the final-draft route included, then decide.
+- **[DETAIL] S-5:** reading A. The Severity cell must be exactly `MINOR` or `[AMBIGUITY]`; `[AMBIGUITY] BLOCKER` and similar cells hold as today.
+- **[DETAIL] S-6:** reading A. The Opus re-check of a fallback is an Opus review; once it is the newest block, the exception applies to it. Only a fallback block itself is excluded.
+- **[DETAIL] S-7:** in a night run, answers to MINOR and `[AMBIGUITY]` rows go into the spec's Open decisions as detail answers; answers to MAJOR rows keep today's route (a `[DETAIL]` in `decisions.md`, a redraft and a new review).
+- **[DETAIL] S-8:** reading B. Only unfenced `## Open decisions` lines count; the section is unreadable when there is none or more than one.
+- **[DETAIL] S-9:** a detail answer names the row by the ID the review gave it: `[DETAIL] <row id>: <answer and reason>`; the form `S-<n>` is not required.
+- **[DETAIL] S-10:** the second refuting case of criterion 2 is dropped; when another body change prevents the exception, the refusal names the stale review, as today.
+- **[DETAIL] S-11:** criterion 11 is also refuted when `AGENTS.md` carries no sentence about the exception or contradicts it. The orchestrator writes that sentence (maintainer, 2026-12-04).
