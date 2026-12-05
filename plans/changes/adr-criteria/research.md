@@ -100,3 +100,19 @@ Candidate set, derived from where the question lives today — this names the ca
 ---
 
 **Explorer's note:** the to-do list in the topic block (read the five pages, apply the criteria sets to the 26 ADRs, index for the rest, kit fit, one question to the maintainer) stays as written — items 1–4 need either the online seats or the maintainer's answer, and item 5 is explicitly reserved for after this research.
+
+## The five pages, read (orchestrator, 2026-12-05)
+
+The topic's summaries came from search results. On 2026-12-05 the orchestrator read the five pages themselves through a fetch agent (all five answered HTTP 200), and corrects the summaries here.
+
+| Source | When a decision gets an ADR | Quote |
+|---|---|---|
+| Microsoft Well-Architected, "Maintain an architecture decision record (ADR)", dated 2026-04-10 | only choices that affect structure, key quality attributes, or are hard to reverse; start at workload onset, append-only, supersede instead of edit | "Only include choices that affect the system's structure, key quality attributes, or are difficult to reverse." |
+| Nygard, "Documenting Architecture Decisions", Cognitect, 2011-11-15 | "architecturally significant" decisions: structure, non-functional characteristics, dependencies, interfaces, construction techniques | "One ADR describes one significant decision for a specific project." |
+| Pureur and Bittner, "Has Your Architectural Decision Record Lost Its Purpose?", InfoQ, 2023-10-25 | architectural means costly to reverse and shaping the solution; significant is not the same as architectural; a separate Significant Decision Record for the rest, not an "Any Decision Record" | "Just because something is time-consuming to change does not make it architectural." |
+| Blake, "When Should I Write an Architecture Decision Record", Spotify Engineering, 2020-04-14 | whenever a decision of significant impact is made, each team defining significance; the diagram caption answers "Almost always!" | "An ADR should be written whenever a decision of significant impact is made." |
+| Athuraliya, "Architecture Decision Records: Templates & Review Workflow", Creately, updated 2026-07-24 | a meaningful effect that is hard to revisit casually; skip it when local, cheap to reverse and clear from the code; a six-months test | "If the person changing this decision in six months would need to know the original constraints and rejected options, write an ADR." |
+
+Correction of the topic: the summaries match the pages. The Spotify page's "almost always" is its diagram caption, and its rule names significant impact, defined per team. The Creately URL loads with a trailing slash.
+
+What the sources share: hard or costly to reverse appears in four of five (Microsoft, InfoQ, Creately; Nygard through "construction techniques" and interfaces). Only Spotify leans toward writing one almost always. None names Matt Pocock's third test ("surprising without context") in those words, but Creately's six-months test asks the same thing.
