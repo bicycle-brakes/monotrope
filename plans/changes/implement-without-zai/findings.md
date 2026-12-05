@@ -547,3 +547,20 @@ Reviewer session: codex 01a24452-44fb-7e13-b202-8220bc7c61ce — a fresh session
 Stage-2 call, 2026-12-05: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6678 commits, 12 rules.
 
 Runner restoration, 2026-12-05: repair · attempt 1 · route codex — lifecycle fields: plans/changes/implement-without-zai/plan.md, plans/changes/implement-without-zai/spec.md — unchanged
+
+Stage-2 call, 2026-12-05: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6688 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-05
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F6-1 | MINOR | SPEC | base | scripts/stage2.py:13137 | If the Codex implement attempt moves HEAD and its model call fails, the runner reports the moved HEAD but omits the instruction to start implement again. The restart advice is only added in the later failed-call branch. [Criterion 13] | Codex | rejected — a moved HEAD stops for a person (ADR 0017): history is not rewritten, so starting implement again would be wrong advice there | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2_fail_fast.py::test_parent_gone_batch_preserves_runner_records — fault: a patched append operation silently drops a scan record when restoration appends it again — catches without switch: yes; the test checks that both attempts’ scan records survive restoration.
+
+Reviewed commit: 8902ea51be5498c700795a0a94b432911e97c7ee
+
+Phase 6 verdict: codex 01a24496-5bac-7773-a4da-bea71e05ce41, 2026-12-05
+Reviewer session: codex 01a24496-5bac-7773-a4da-bea71e05ce41 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
