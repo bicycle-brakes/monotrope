@@ -736,10 +736,21 @@ class Outcome:
     notes: list[str] = field(default_factory=list)
 
 
+def _orphans(text: str, folder: Path, label: str) -> list[str]:
+    """The unreferenced sidecars of one change; an unlistable evidence directory is unmeasured."""
+    try:
+        return research_records.orphan_sidecars(text, folder)
+    except research_records.EvidenceProblem as error:
+        raise CannotMeasure(f"{label}: {error}") from error
+
+
 def check_change(folder: Path, label: str) -> Outcome:
     out = Outcome()
     research = folder / "research.md"
     if not research.is_file():
+        orphans = _orphans("", folder, label)
+        if orphans:
+            raise CannotMeasure(f"{label}: evidence sidecar {orphans[0]} has no reference in research.md")
         out.notes.append(f"{label}: exempt - no research.md, so no v2 evidence")
         return out
     try:
@@ -748,7 +759,7 @@ def check_change(folder: Path, label: str) -> Outcome:
         raise CannotMeasure(f"{label}: research.md cannot be read ({error})") from error
     # A sidecar no reference names is refused evidence (criterion 11): an interrupted publication or a
     # deleted reference never silently drops out of the measurement, not even on a legacy page.
-    orphans = research_records.orphan_sidecars(research_text, folder)
+    orphans = _orphans(research_text, folder, label)
     if orphans:
         raise CannotMeasure(f"{label}: evidence sidecar {orphans[0]} has no reference in research.md")
     try:

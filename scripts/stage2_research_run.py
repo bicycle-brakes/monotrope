@@ -468,7 +468,7 @@ def failed_slot_names(slots: list[dict]) -> list[str]:
         name = row.get("substitutes") or row["slot_id"]
         if outcome == "refused":
             names.append(f"{name} refused")
-        elif outcome == "failed":
+        elif outcome in {"failed", "timed-out", "invalid-report"}:
             names.append(f"{name} failed")
     return sorted(names)
 
@@ -494,8 +494,7 @@ def not_completed_count(slots: list[dict]) -> int:
 def status_line(run_id: str, status: str, slots: list[dict] | None = None) -> str:
     """The publication's status line; an incomplete run's summary stays on this one line (criterion 4).
 
-    The one line carries the status, the failed slot names and the count of not-completed required
-    slots; the evidence path and digest travel in the envelope's own reference line beside it.
+    The public envelope adds its evidence path and digest to this line.
     """
     if status.startswith("complete"):
         return f"run {run_id} status: {status}."
@@ -678,6 +677,7 @@ class Run:
         self.state = None
         self.store: Store | None = None
         self.locked = False
+        self.restored_complete: list[str] = []
         self.store_failure: str | None = None
         self.unstored: set[str] = set()
         self.run_id: str | None = None
@@ -775,6 +775,10 @@ class Run:
             raise runner.CallFailed(f"the research state store is unusable ({error})") from error
         self.locked = True
         self.recover_orphans()
+        if self.restored_complete:
+            # The interrupted publication of a complete run is back in research.md: the run is
+            # published, and a fresh run would repeat every call (the resume refuses a published run).
+            return
         # The runner's appends stamp `updated:`; stamping before the freeze keeps the frozen prefix intact.
         runner.stamp_updated(self.ctx.research)
         try:
@@ -863,33 +867,120 @@ class Run:
     def recover_orphans(self) -> None:
         """Restore what an interrupted publication left unreferenced, before anything is frozen (criterion 27).
 
-        For every sidecar file no reference in research.md names, the stored run's exact reference
-        bytes are appended to research.md again - reported, deleting nothing - so the publication is
-        measured again instead of blocking the change for good. A sidecar with no stored run to
-        recover from is named and left in place; unusable reference lines stop the run, they are
-        never guessed at.
+        The store first settles a staging an earlier process left behind, so a run killed between
+        clearing the store and publishing is found again (the clearing moved it aside). Then, for
+        every sidecar file no reference in research.md names, the missing reference returns -
+        reported, deleting nothing (decisions S-18, S-19 and Q-1):
+
+        - research.md still holds the run's envelope (only its reference line was lost): the
+          reference line is put back into that envelope, so the run id never appears twice;
+        - otherwise the stored run's exact publication bytes are appended when the store still
+          holds them for the sidecar's current digest, so a resume keeps its reuse;
+        - otherwise a minimal envelope is rebuilt from the sidecar itself - heading, reference with
+          the digest computed from the sidecar's envelope bytes, and the sidecar's own status line.
+
+        A sidecar that cannot be read as one envelope of its own run is named and left in place;
+        the handoff gate then refuses it with its own reason. An unreadable research.md or evidence
+        directory stops the run, never read as "no orphan".
         """
         assert self.store is not None and self.ctx is not None
-        try:
-            text = self.ctx.research.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            return  # an unreadable research.md is refused by the freeze and the verification below
-        try:
-            research_records.reference_lines(text)
-        except research_records.EvidenceProblem as error:
-            raise self.runner.CallFailed(f"the research evidence references are unusable ({error}).") from error
+        text = self.research_text()
+        self.store.recover_staged(text)
         folder = self.root / self.folder_rel
-        for path in research_records.orphan_sidecars(text, folder):
-            stored = self.stored_reference(path)
-            if stored is None:
-                print(f"swarm: evidence sidecar {path} has no reference and no stored run to restore it from")
+        try:
+            orphans = research_records.orphan_sidecars(text, folder)
+        except research_records.EvidenceProblem as error:
+            raise self.runner.CallFailed(f"{error}; no model call starts.") from error
+        stored_states = {run["run_id"]: run.get("state") for run in self.store.runs()}
+        for path in orphans:
+            restored = self.restored_research(self.research_text(), folder, path)
+            if restored is None:
                 continue
-            self.runner.write_atomic(self.ctx.research, self.ctx.research.read_bytes() + stored)
+            self.runner.write_atomic(self.ctx.research, restored)
             self.runner.stamp_updated(self.ctx.research)
             print(f"swarm: restored the missing reference to {path} in research.md; nothing was deleted")
+            # Only a run the store itself holds as complete is done: the resume would refuse it as published
+            # and start every call again. A run re-marked incomplete after a failed publication stays resumable.
+            if stored_states.get(Path(path).stem) == "complete" and self.sidecar_complete(folder / path):
+                self.restored_complete.append(Path(path).stem)
 
-    def stored_reference(self, path: str) -> bytes | None:
-        """The newest stored run's exact reference append bytes for one sidecar path, if any.
+    def sidecar_complete(self, path: Path) -> bool:
+        """Whether a restored sidecar records a complete run: its publication is then done, not resumable."""
+        try:
+            body = research_records.envelope_bytes(path.read_bytes()).decode("utf-8")
+        except (OSError, UnicodeDecodeError, research_records.EvidenceProblem):
+            return False
+        return re.search(rf"(?m)^run {re.escape(path.stem)} status: complete\b", body) is not None
+
+    def research_text(self) -> str:
+        """research.md's exact text, line endings kept; an unreadable file stops the run before any call."""
+        try:
+            return self.ctx.research.read_bytes().decode("utf-8")
+        except (OSError, UnicodeDecodeError) as error:
+            raise self.runner.CallFailed(
+                f"research.md cannot be read for evidence recovery ({error}); no model call starts."
+            ) from error
+
+    def restored_research(self, text: str, folder: Path, path: str) -> bytes | None:
+        """research.md's bytes with the missing reference to one orphan sidecar back, or None (criterion 27).
+
+        A stored publication is restored as the publication would have written it: when research.md
+        still holds the original bytes (the process died before the write), the stored prepared
+        prefix replaces them, so the resume binding accepts the restored file exactly.
+        """
+        run_id = Path(path).stem
+        try:
+            body = research_records.envelope_bytes((folder / path).read_bytes())
+            sub = research_records.parse_envelopes(body.decode("utf-8"), path)
+        except (OSError, UnicodeDecodeError, research_records.EvidenceProblem) as error:
+            print(f"swarm: evidence sidecar {path} cannot be read to restore its reference ({error}); left in place")
+            return None
+        if len(sub) != 1 or sub[0].run_id != run_id or research_records.reference_lines(sub[0].text):
+            print(f"swarm: evidence sidecar {path} does not hold one envelope of run {run_id}; left in place")
+            return None
+        digest = hashlib.sha256(body).hexdigest()
+        line = research_records.reference_line(path, digest)
+        try:
+            envelopes = research_records.parse_envelopes(text, self.research_rel)
+        except research_records.EvidenceProblem as error:
+            raise self.runner.CallFailed(f"{error}; no model call starts.") from error
+        own = [envelope for envelope in envelopes if envelope.run_id == run_id]
+        if own:
+            envelope = own[0]
+            if envelope.blocks:
+                print(f"swarm: run {run_id} is published inline beside its sidecar {path}; left in place")
+                return None
+            opening = envelope.start + len(research_records.lines(envelope.text)[0])
+            ending = re.match(r"\r\n|\r|\n", text[opening:])
+            newline = ending.group(0) if ending else "\n"
+            return (text[:opening] + newline + newline + line + text[opening:]).encode("utf-8")
+        current = text.encode("utf-8")
+        stored = self.stored_reference(path)
+        if stored is not None and stored[0] == digest:
+            _digest, append, binding = stored
+            try:
+                publication = stored_publication(binding)
+            except ResearchSnapshotError:
+                publication = None
+            unpublished = _sha256(_without_updated(current)) == binding.get("research_normalised_sha256")
+            prefix = publication[0] if publication is not None and unpublished else current
+            return prefix + append
+        # No stored run explains the sidecar (S-19): a minimal envelope is rebuilt from the sidecar itself.
+        heading = re.search(r"(?m)^## Research swarm — [^\r\n]*(?=[\r\n]|\Z)", sub[0].text)
+        status = re.findall(rf"(?m)^run {run_id} status: [^\r\n]*(?=[\r\n]|\Z)", sub[0].text)
+        parts = [
+            f"<!-- research-swarm/v2 run {run_id} -->",
+            *([heading.group(0)] if heading else []),
+            line,
+            *(status[-1:]),
+            "<!-- /research-swarm/v2 -->",
+        ]
+        separator = "" if text.endswith(("\n", "\r")) else "\n"
+        addition = separator + "\n" + "\n\n".join(parts) + "\n"
+        return current + addition.encode("utf-8")
+
+    def stored_reference(self, path: str) -> tuple[str, bytes, dict] | None:
+        """The newest stored run's envelope digest, exact append bytes and binding for one sidecar path, if any.
 
         ``path`` is change-relative, as the reference names it; the stored record keeps the
         repository-relative path, so both are compared in that one form.
@@ -902,7 +993,7 @@ class Run:
             except ResearchSnapshotError:
                 continue
             if record is not None and record[0] == wanted:
-                return record[2]
+                return record[1], record[2], run["binding"]
         return None
 
     def verify_evidence(self) -> None:
@@ -915,12 +1006,8 @@ class Run:
             text = self.research_bytes.decode("utf-8")
         except UnicodeDecodeError as error:
             raise self.runner.CallFailed(f"research.md is not UTF-8 ({error}); no model call starts.") from error
-        try:
-            refs = research_records.reference_lines(text)
-        except research_records.EvidenceProblem as error:
-            raise self.runner.CallFailed(f"the research evidence references are unusable ({error}).") from error
         folder = self.root / self.folder_rel
-        for ref in refs:
+        for ref in research_records.reference_lines(text):
             target = folder / ref.path
             if not target.is_file():
                 raise self.runner.CallFailed(
@@ -2865,9 +2952,10 @@ class Run:
         resume.
 
         A failed binding, sidecar or clearing write (F-20, criterion 57) does not lose the record:
-        without a sidecar the record publishes once, inline, with the status rewritten to incomplete
-        and the reason ``state-store-unwritable``; ``self.store_failure`` carries the status the run
-        must end with. With ``clear`` the stored runs are moved aside after the binding write and
+        the status is rewritten to incomplete with the reason of the part that failed - the evidence
+        sidecar by name, the state store as ``state-store-unwritable`` - and without a sidecar the
+        record publishes once, inline; ``self.store_failure`` carries the status the run must end
+        with. No sidecar is ever deleted (criterion 27). With ``clear`` the stored runs are moved aside after the binding write and
         before the publication (F-30): a failure to do so ends the run incomplete with the same
         reason, in the record itself. They are deleted once the publication succeeded, and restored
         when it raised (F-28), so a failed publication keeps every result reusable.
@@ -2892,60 +2980,96 @@ class Run:
             )
             self.store.set_append(self.run_id, self.with_origin(binding))
 
+        def fail(reason: str) -> None:
+            nonlocal status
+            status = f"{status}; {reason}" if status.startswith("incomplete") else f"incomplete - {reason}"
+            self.store_failure = status
+
         text = self.compose(status)
-        slim: str | None = None
+        evidence: tuple[str, str] | None = None
+        try:
+            evidence = self.write_evidence(text)
+        except OSError as error:
+            # The evidence file failed, not the state store (L1-22): the reason names the sidecar. With
+            # no sidecar there is no reference: the record publishes inline, the form every reader has
+            # always measured, so nothing is lost and the change stays measurable.
+            fail(f"the evidence sidecar could not be written ({error})")
+            text = self.compose(status)
+        slim = text if evidence is None else self.compose_public(status, evidence)
         staging = None
         bound = False
         try:
-            evidence = self.write_evidence(text)
-            slim = self.compose_public(status, evidence)
             bind(slim, evidence)
             bound = True
             if clear:
                 staging = self.store.stage_clear()
         except (ResearchSnapshotError, StoreWriteError, OSError) as error:
-            failure = f"the research state store failed ({STOP_REASON}: {error})"
-            status = f"{status}; {failure}" if status.startswith("incomplete") else f"incomplete - {failure}"
-            self.store_failure = status
+            fail(f"the research state store failed ({STOP_REASON}: {error})")
             text = self.compose(status)  # the record still lands, and now says why it is incomplete
-            slim = None
-            if bound:
-                # The binding names the bytes actually appended (deep review RS-1-1): the stored one
-                # carried the tail of the text composed before the failure, so the next run would
-                # find "binding changed" and reuse nothing. A recomposed envelope changes the sidecar
-                # digest too, so sidecar and binding are rewritten together.
-                with contextlib.suppress(ResearchSnapshotError, StoreWriteError, OSError):
-                    evidence = self.write_evidence(text)
-                    slim = self.compose_public(status, evidence)
-                    bind(slim, evidence)
-            if slim is None:
-                # No sidecar, no reference: the record publishes inline, the form every reader has
-                # always measured, so nothing is lost and the change stays measurable. A sidecar this
-                # call already wrote would be an orphan beside the inline record, so it is withdrawn.
+            if evidence is None:
                 slim = text
-                self.withdraw_evidence()
                 with contextlib.suppress(ResearchSnapshotError, StoreWriteError):
                     bind(slim, None)
+            else:
+                slim = self.recompose(status, text, evidence, bound, bind)
         try:
             self.runner.publish_research(self.ctx.research, prepared, slim)
         except BaseException:
+            # The sidecar stays (criterion 27, S-18, Q-1): the next start restores its reference.
             self.store.restore_clear(staging)
-            # The publication failed in this process, so nothing references the sidecar it wrote:
-            # withdrawing it keeps the stored results reusable exactly as before the sidecar existed
-            # (F-28). Only a process killed between the two writes leaves an orphan (criterion 27).
-            self.withdraw_evidence()
             raise
         if staging is not None:
             self.store.commit_clear()
-        self.regenerate_index()
+        try:
+            self.regenerate_index()
+        except Exception as error:  # the publication landed; any index fault is reported, never raised
+            # research.md and the sidecar are published and the store is settled: the run keeps its
+            # outcome, and the stale index is named instead of turning a published run into a failed one.
+            print(
+                f"swarm: run {self.run_id} is published, but plans/INDEX.md could not be regenerated "
+                f"({type(error).__name__}: {error}); regenerate the plans index before committing",
+                file=sys.stderr,
+            )
         return f"run {self.run_id} status: {status}."
+
+    def recompose(self, status: str, text: str, evidence: tuple[str, str], bound: bool, bind) -> str:
+        """The slim publication after a store failure, keeping the stored binding and the disk in step (L1-17).
+
+        The binding names the bytes actually appended (deep review RS-1-1), so a recomposed envelope
+        is bound first and its sidecar written only once the binding holds it. When the rebinding
+        fails, the sidecar keeps the bytes the stored binding records, and the slim publication
+        references that sidecar with the recomposed status line. When the sidecar rewrite fails after
+        a successful rebinding, the earlier binding is restored, best effort, for the same reason.
+        """
+        first = evidence
+        envelope = text.rstrip().encode("utf-8") + b"\n"
+        fresh = (evidence[0], hashlib.sha256(envelope).hexdigest())
+        slim = self.compose_public(status, fresh)
+        try:
+            bind(slim, fresh)
+        except (ResearchSnapshotError, StoreWriteError, OSError):
+            if not bound:
+                # Nothing of this publication is stored: the sidecar may carry the recomposed record.
+                with contextlib.suppress(OSError):
+                    self.write_evidence(text)
+                    return slim
+            return self.compose_public(status, first)
+        try:
+            self.write_evidence(text)
+        except OSError:
+            stale = self.compose_public(status, first)
+            with contextlib.suppress(ResearchSnapshotError, StoreWriteError, OSError):
+                bind(stale, first)
+            return stale
+        return slim
 
     def write_evidence(self, text: str) -> tuple[str, str]:
         """Write the complete original envelope as the run's sidecar, before any reference exists.
 
         The sidecar carries the registry-compliant frontmatter of a draft evidence record stamped
         with the publication day (criterion 22); its body is the envelope bytes exactly, whose
-        digest the reference and the binding record (criteria 6 and 7).
+        digest the reference and the binding record (criteria 6 and 7). The runner never deletes a
+        sidecar: one a failed publication left unreferenced gets its reference back at the next start.
         """
         assert self.run_id is not None and self.ctx is not None
         envelope = text.rstrip().encode("utf-8") + b"\n"
@@ -2957,25 +3081,6 @@ class Run:
         )
         self.runner.write_atomic(directory / f"{self.run_id}.md", front.encode("utf-8") + envelope)
         return research_records.sidecar_rel(self.change, self.run_id), digest
-
-    def withdraw_evidence(self) -> None:
-        """Remove this run's own sidecar when this call wrote it and no reference to it became visible.
-
-        Only the failing publication call itself withdraws, and only while research.md names no
-        reference to the sidecar: a reference that did land keeps its evidence, and an unreadable
-        research.md keeps it too, because whether the reference landed is then unknown. The next
-        start never deletes a sidecar; it restores the missing reference instead (criterion 27).
-        """
-        assert self.run_id is not None and self.ctx is not None
-        own = f"{research_records.EVIDENCE_DIR}/{self.run_id}.md"
-        try:
-            text = self.ctx.research.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            return
-        if own in research_records.referenced_paths(text):
-            return
-        with contextlib.suppress(OSError):
-            (self.root / research_records.sidecar_rel(self.change, self.run_id)).unlink(missing_ok=True)
 
     def slot_rows(self) -> list[dict]:
         """The manifest's slot rows, as the one-line summary and the record itself read them."""
@@ -2998,7 +3103,10 @@ class Run:
         if status.startswith("complete") and self.judge is not None:
             synthesis = render_synthesis(self.judge["reconciliation"], self.reports, self.inventory(), self.run_id)
             parts.append("### Synthesis\n\n" + synthesis)
-        parts.append(status_line(self.run_id, status, self.slot_rows()))
+        summary = status_line(self.run_id, status, self.slot_rows())
+        if not status.startswith("complete"):
+            summary += f" · evidence: {research_records.EVIDENCE_DIR}/{Path(evidence[0]).name} · sha256 {evidence[1]}"
+        parts.append(summary)
         parts.append("<!-- /research-swarm/v2 -->")
         return "\n\n".join(parts)
 
@@ -3096,6 +3204,13 @@ def run(root: Path, change: str, runner, klass: str, selection: dict) -> None:
     current = Run(root, change, runner, klass, selection)
     try:
         current.open()
+        if current.restored_complete:
+            print(
+                "swarm: the interrupted publication of run "
+                + ", ".join(current.restored_complete)
+                + " is restored complete; no model call starts."
+            )
+            return
         stop: Stop | None = None
         try:
             current.stages()

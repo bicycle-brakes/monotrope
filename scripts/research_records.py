@@ -33,7 +33,9 @@ _FENCE_ANY = re.compile(r"^ {0,3}(`{3,}|~{3,})")
 # The evidence reference stands at column 0 inside its run envelope, so rendered
 # model text (every line of it a list item or an indented continuation) cannot
 # forge one.
-REFERENCE = re.compile(r"(?m)^evidence: (research-evidence/([0-9a-f]{32})\.md) · sha256 ([0-9a-f]{64})[ \t]*$")
+REFERENCE = re.compile(
+    r"(?:\A|(?<=[\r\n]))evidence: (research-evidence/([0-9a-f]{32})\.md) · sha256 ([0-9a-f]{64})[ \t]*(?=[\r\n]|\Z)"
+)
 EVIDENCE_ACTIVE = re.compile(r"\Aplans/changes/(?!archive/)[^/]+/research-evidence/([0-9a-f]{32})\.md\Z")
 EVIDENCE_ARCHIVE = re.compile(
     r"\Aplans/changes/archive/[0-9]{4}-[0-9]{2}-[0-9]{2}-[^/]+/research-evidence/([0-9a-f]{32})\.md\Z"
@@ -262,7 +264,11 @@ def read_sidecar(envelope: Envelope, folder: Path, label: str) -> Publication:
     if hashlib.sha256(body).hexdigest() != ref.digest:
         raise EvidenceProblem(f"{label}: {ref.path} does not match the digest its reference records")
     sub_label = f"{label} evidence {ref.path}"
-    subs = parse_envelopes(body.decode("utf-8", errors="replace"), sub_label)
+    try:
+        decoded = body.decode("utf-8")
+    except UnicodeDecodeError as error:
+        raise EvidenceProblem(f"{sub_label}: evidence is not UTF-8") from error
+    subs = parse_envelopes(decoded, sub_label)
     if len(subs) != 1:
         raise EvidenceProblem(f"{sub_label}: holds {len(subs)} run envelopes, exactly one expected")
     sub = subs[0]
@@ -282,14 +288,17 @@ def orphan_sidecars(text: str, folder: Path) -> list[str]:
     """Sidecar files under the change's evidence directory that no reference line names, sorted.
 
     A sidecar without a reference - left by an interrupted publication, or whose reference was
-    deleted - is refused evidence, never silently ignored.
+    deleted - is refused evidence, never silently ignored. A missing evidence directory holds no
+    sidecar; one that exists but cannot be listed is a refused measurement, never "no orphan".
     """
     named = referenced_paths(text)
     directory = folder / EVIDENCE_DIR
     try:
         files = sorted(path.name for path in directory.iterdir() if path.is_file() and path.name.endswith(".md"))
-    except OSError:
+    except FileNotFoundError:
         return []
+    except OSError as error:
+        raise EvidenceProblem(f"the evidence directory {EVIDENCE_DIR} cannot be listed ({error})") from error
     return [f"{EVIDENCE_DIR}/{name}" for name in files if f"{EVIDENCE_DIR}/{name}" not in named]
 
 

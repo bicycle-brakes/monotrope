@@ -29,27 +29,34 @@ PROGRAMS = {"claude-code", "codex", "pi", "stage2-research-swarm"}
 GATE = "research-census"
 PENDING = {"status": "pending", "approved_by": None, "approved_at": None}
 SINGLE_PUBLICATION = re.compile(r"(?m)^## Runner exploration — (\d{4}-\d{2}-\d{2})[ \t]*\r?\n\s*\S")
-SWARM_PUBLICATION = re.compile(
-    r"(?ms)^<!-- research-swarm/v2 run [0-9a-f]+ -->\r?\n.+?^<!-- /research-swarm/v2 -->[ \t]*\r?$"
-)
 SWARM_DAY = re.compile(r"(?m)^## Research swarm — (\d{4}-\d{2}-\d{2})[ \t]*\r?$")
 
 
-def publication_evidence(body: str) -> tuple[str | None, str | None]:
+def publication_evidence(body: str, folder: Path | None = None) -> tuple[str | None, str | None]:
     """Return the latest visible runner publication's program and date, not quoted examples.
 
     The swarm publications are found by the shared reader's structural walk over the visible text,
     so the positions it reads are the envelopes every other consumer reads, slim publications with
     an evidence sidecar included, each attributed to the producing program and the publication day
-    its envelope heading names (criterion 18). A text the walk refuses keeps the marker-regex
-    fallback, because the census measures publication metadata, not record structure.
+    its envelope heading names (criterion 18). Evidence the shared reader refuses is never
+    attributed: a text the walk refuses raises ``ValueError``, and so, given the change ``folder``,
+    does a referenced sidecar the reader refuses or an orphaned one - the census and the handoff
+    gate never disagree about the same publication.
     """
     visible = stage2.research_visible_text(body)
     singles = list(SINGLE_PUBLICATION.finditer(visible))
     try:
-        swarms = [(envelope.start, envelope.text) for envelope in research_records.parse_envelopes(visible, "census")]
-    except research_records.EvidenceProblem:
-        swarms = [(matched.start(), matched.group()) for matched in SWARM_PUBLICATION.finditer(visible)]
+        envelopes = research_records.parse_envelopes(visible, "census")
+        if folder is not None:
+            for envelope in envelopes:
+                if research_records.reference_lines(envelope.text):
+                    research_records.read_sidecar(envelope, folder, "census")
+            orphans = research_records.orphan_sidecars(visible, folder)
+            if orphans:
+                raise research_records.EvidenceProblem(f"evidence sidecar {orphans[0]} has no reference")
+    except research_records.EvidenceProblem as error:
+        raise ValueError(f"the research publication is refused by the evidence reader ({error})") from error
+    swarms = [(envelope.start, envelope.text) for envelope in envelopes]
     if swarms and (not singles or swarms[-1][0] > singles[-1].start()):
         return "stage2-research-swarm", max(SWARM_DAY.findall(swarms[-1][1]), default=None)
     if not singles:
@@ -215,7 +222,7 @@ def _file_findings(path: Path, relative: str, text_findings: list[str]) -> None:
         return
     body = text[frontmatter.end() :]
     try:
-        program, publication_day = publication_evidence(body)
+        program, publication_day = publication_evidence(body, path.parent if path.name == "research.md" else None)
     except ValueError as error:
         text_findings.append(f"{relative}: {error}")
         program, publication_day = None, None

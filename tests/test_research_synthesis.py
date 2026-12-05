@@ -10,12 +10,16 @@ publication form do not exist there), so every test is red there first.
 
 from __future__ import annotations
 
+import ast
+import contextlib
 import hashlib
+import inspect
 import json
 import re
 import shutil
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 import pytest
@@ -31,6 +35,8 @@ import research_census  # noqa: E402
 import research_records  # noqa: E402
 import stage2  # noqa: E402
 import stage2_research_run  # noqa: E402
+import stage2_research_snapshot  # noqa: E402
+import stage2_research_store  # noqa: E402
 import test_stage2_swarm  # noqa: E402
 from test_provenance import _file_matches  # noqa: E402
 from test_research_handoff import run_text  # noqa: E402
@@ -190,6 +196,7 @@ def test_incomplete_summary(sworld: SwarmWorld) -> None:
     refs = research_records.reference_lines(envelope.text)
     assert len(refs) == 1 and refs[0].run_id == envelope.run_id
     assert refs[0].path == f"research-evidence/{envelope.run_id}.md"
+    assert refs[0].path in line and refs[0].digest in line
     assert re.fullmatch(r"[0-9a-f]{64}", refs[0].digest), "the digest sits inside the run envelope"
 
 
@@ -705,3 +712,263 @@ def test_journal_citation_exemption(tmp_path: Path, monkeypatch: pytest.MonkeyPa
     plain = tmp_path / "notes.md"
     plain.write_text(envelope, encoding="utf-8")
     assert len(_file_matches(plain, envelope)) == 1, "the same envelope outside a change's research is not exempt"
+
+
+def test_repair_failed_outcomes() -> None:
+    slots = [
+        {"slot_id": name, "required": True, "outcome": outcome, "started": True}
+        for name, outcome in (("timeout", "timed-out"), ("invalid", "invalid-report"))
+    ]
+    assert stage2_research_run.failed_slot_names(slots) == ["invalid failed", "timeout failed"]
+
+
+def test_repair_reference_line_endings() -> None:
+    line = research_records.reference_line(f"research-evidence/{RUN}.md", "a" * 64)
+    for ending in ("\n", "\r\n", "\r"):
+        assert len(research_records.reference_lines(line + ending)) == 1
+
+
+def test_repair_sidecar_invalid_utf8(tmp_path: Path) -> None:
+    folder, _ = write_publication(tmp_path, RUN)
+    body = run_text(RUN).encode() + b"\xff"
+    front = research_records.sidecar_frontmatter("Evidence", "demo-1", DAY, "stage2-research-swarm")
+    (folder / research_records.EVIDENCE_DIR / f"{RUN}.md").write_bytes(front.encode() + body)
+    import hashlib
+
+    slim = slim_text(RUN, hashlib.sha256(body).hexdigest())
+    envelope = research_records.parse_envelopes(slim, "test")[0]
+    with pytest.raises(research_records.EvidenceProblem, match="UTF-8"):
+        research_records.read_sidecar(envelope, folder, "test")
+
+
+def test_repair_sidecars_preserve_bytes() -> None:
+    rules = (REPO_ROOT / ".gitattributes").read_text().splitlines()
+    for path in ("plans/changes/*/research-evidence/*.md", "plans/changes/archive/*/research-evidence/*.md"):
+        assert any(line.startswith(path + " ") and "-text" in line.split() for line in rules)
+
+
+def test_repair_orphan_without_research(tmp_path: Path) -> None:
+    folder, _ = write_publication(tmp_path, RUN)
+    (folder / "research.md").unlink(missing_ok=True)
+    with pytest.raises(gate.CannotMeasure, match=RUN):
+        gate.check_change(folder, "test")
+
+
+def demo_folder(world: SwarmWorld) -> Path:
+    return world.root / "plans" / "changes" / "demo"
+
+
+def test_repair_interrupted_complete_publication_is_recovered(
+    sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # L1-1. Planted fault: recovery looks for the stored run before the store settles the staging an
+    # interrupted complete publication left, so the sidecar stays an orphan for good.
+    class Killed(BaseException):
+        pass
+
+    def killed(*_args: object, **_kwargs: object) -> None:
+        raise Killed
+
+    with monkeypatch.context() as patch:
+        patch.setattr(stage2, "publish_research", killed)
+        # A killed process never restores the staging it made; only the in-process failure path does.
+        patch.setattr(stage2_research_store.Store, "restore_clear", lambda _self, _staging: None)
+        sworld.complete()
+        with contextlib.suppress(Killed):
+            sworld.run()
+    sidecars = sorted(evidence_dir(sworld).glob("*.md"))
+    assert len(sidecars) == 1, "the sidecar was written before the kill"
+    first_run = sidecars[0].stem
+    staged = [p for p in store_dir(sworld).iterdir() if p.name.startswith(stage2_research_store.DISCARD_PREFIX)]
+    assert staged, "the clearing moved the complete run aside before the kill"
+    capsys.readouterr()
+    sworld.complete()
+    (sworld.bin / "calls.jsonl").unlink()
+    assert sworld.run() == 0
+    out = capsys.readouterr().out
+    assert f"restored the missing reference to research-evidence/{first_run}.md" in out, out[-2000:]
+    research = sworld.research.read_text(encoding="utf-8")
+    own = [e for e in research_records.parse_envelopes(research, "t") if e.run_id == first_run]
+    assert own and "### Synthesis" in own[0].text, "the stored complete publication returned, not a stub"
+    assert research_records.orphan_sidecars(research, demo_folder(sworld)) == []
+
+
+def test_repair_reference_rebuilt_from_sidecar(sworld: SwarmWorld, capsys: pytest.CaptureFixture[str]) -> None:
+    # L1-2, L1-7, L1-13. Planted fault: a sidecar no stored run explains is only reported and left
+    # unreferenced, or a lost reference line comes back as a second envelope of the same run.
+    sworld.complete()
+    assert sworld.run() == 0
+    assert [p for p in store_dir(sworld).iterdir() if p.name != ".lock"] == [], "the store was cleared"
+    research = sworld.research.read_text(encoding="utf-8")
+    first = research_records.parse_envelopes(research, "t")[0]
+    ref = research_records.reference_lines(first.text)[0]
+    line = research_records.reference_line(ref.path, ref.digest)
+    # (b) only the reference line is lost; the run's envelope stays.
+    sworld.research.write_text(research.replace(line + "\n\n", "", 1), encoding="utf-8")
+    assert research_records.reference_lines(sworld.research.read_text(encoding="utf-8")) == []
+    capsys.readouterr()
+    sworld.complete()
+    (sworld.bin / "calls.jsonl").unlink()
+    assert sworld.run() == 0
+    out = capsys.readouterr().out
+    assert f"restored the missing reference to {ref.path}" in out, out[-2000:]
+    text = sworld.research.read_text(encoding="utf-8")
+    folder = demo_folder(sworld)
+    ids = [run.run_id for run in gate.parse_text(text, "t", folder=folder)]
+    assert len(ids) == len(set(ids)) == 2 and first.run_id in ids, "the run id stands once"
+    assert research_records.orphan_sidecars(text, folder) == []
+    # (a) every envelope is lost and the store holds no run: the references are rebuilt from the sidecars.
+    sworld.research.write_text(stage2_research_run.BLOCK.sub("", text), encoding="utf-8")
+    capsys.readouterr()
+    sworld.complete()
+    (sworld.bin / "calls.jsonl").unlink()
+    assert sworld.run() == 0
+    out = capsys.readouterr().out
+    for run_id in ids:
+        assert f"restored the missing reference to research-evidence/{run_id}.md" in out, out[-2000:]
+    again = sworld.research.read_text(encoding="utf-8")
+    assert research_records.orphan_sidecars(again, folder) == []
+    measured = [run.run_id for run in gate.parse_text(again, "t", folder=folder)]
+    assert set(ids) <= set(measured) and len(measured) == len(set(measured))
+    assert all(path.is_file() for path in evidence_dir(sworld).glob("*.md")), "recovery deletes nothing"
+
+
+def test_repair_reference_reader_has_no_dead_guard() -> None:
+    # L1-10. Planted fault: a caller guards reference_lines against an EvidenceProblem it never raises.
+    assert research_records.reference_lines("evidence: nonsense\r\n\x00 · sha256 zz") == []
+    for method in (stage2_research_run.Run.recover_orphans, stage2_research_run.Run.verify_evidence):
+        tree = ast.parse(textwrap.dedent(inspect.getsource(method)))
+        for node in ast.walk(tree):
+            if not isinstance(node, ast.Try):
+                continue
+            called = {
+                call.func.attr
+                for statement in node.body
+                for call in ast.walk(statement)
+                if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
+            }
+            assert "reference_lines" not in called, f"{method.__name__} guards reference_lines, which never raises"
+
+
+def test_repair_index_failure_is_reported(
+    sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # L1-11, L1-14. Planted fault: an index failure after publication escapes, so a published complete
+    # run is treated as failed and the stale index goes unreported.
+    def broken(_root: object = None) -> str:
+        raise RuntimeError("registry unreadable")
+
+    monkeypatch.setattr(plans_registry, "render_index", broken)
+    sworld.complete()
+    try:
+        code = sworld.run()
+    except RuntimeError as error:
+        pytest.fail(f"an index failure after the publication escaped the run: {error}")
+    assert code == 0, "the published complete run keeps its outcome"
+    err = capsys.readouterr().err
+    assert "plans/INDEX.md could not be regenerated" in err and "registry unreadable" in err, err[-2000:]
+    assert "### Synthesis" in sworld.research.read_text(encoding="utf-8")
+    assert [p for p in store_dir(sworld).iterdir() if p.name != ".lock"] == [], "the store was settled"
+
+
+def test_repair_plan_names_the_changed_tests() -> None:
+    # L1-12. Planted fault: the plan's verification command names test files the change never touched and
+    # omits the ones that exercise the evidence sidecar.
+    plan = (REPO_ROOT / "plans" / "changes" / "research-synthesis" / "plan.md").read_text(encoding="utf-8")
+    command = next(line for line in plan.splitlines() if "-m pytest" in line)
+    named = set(re.findall(r"tests/test_[a-z0-9_]+\.py", command))
+    marker = re.compile(r"research_records|research-evidence|evidence sidecar")
+    touching = {
+        f"tests/{path.name}"
+        for path in (REPO_ROOT / "tests").glob("test_*.py")
+        if marker.search(path.read_text(encoding="utf-8"))
+    }
+    assert touching <= named, f"not in the verification command: {sorted(touching - named)}"
+    assert named <= touching, f"named but not exercising the change: {sorted(named - touching)}"
+    step = next(line for line in plan.splitlines() if line.startswith("4. "))
+    assert set(re.findall(r"tests/test_[a-z0-9_]+\.py", step)) == named
+
+
+def test_repair_failed_rebinding_keeps_store_and_disk_in_step(
+    sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # L1-17. Planted fault: after the clearing fails, the sidecar is rewritten although the rebinding failed,
+    # so the stored evidence record and the sidecar on disk name different digests.
+    real = stage2_research_store.Store.set_append
+    bound: list[dict] = []
+
+    def second_fails(self: object, run_id: str, binding: dict) -> None:
+        if binding.get("evidence"):
+            if bound:
+                raise stage2_research_store.StoreWriteError("disk full")
+            bound.append(binding)
+        real(self, run_id, binding)
+
+    def broken_clear(_self: object) -> None:
+        raise stage2_research_store.StoreWriteError("cannot clear the state store: EIO")
+
+    monkeypatch.setattr(stage2_research_store.Store, "set_append", second_fails)
+    monkeypatch.setattr(stage2_research_store.Store, "stage_clear", broken_clear)
+    sworld.complete()
+    assert sworld.run() == 1
+    assert len(bound) == 1, "the first binding held"
+    path, digest, _append = stage2_research_snapshot.stored_evidence(bound[0])
+    on_disk = research_records.envelope_digest((sworld.root / path).read_bytes())
+    assert on_disk == digest, "the sidecar on disk keeps the bytes the stored binding records"
+    research = sworld.research.read_text(encoding="utf-8")
+    assert research_records.reference_lines(research)[0].digest == digest
+    assert "state-store-unwritable" in published_status_line(research)
+
+
+def test_repair_unlistable_evidence_directory(tmp_path: Path) -> None:
+    # L1-19. Planted fault: an evidence directory that cannot be listed reads as "no orphan".
+    folder = tmp_path / "demo"
+    folder.mkdir()
+    (folder / "research.md").write_text(SEED, encoding="utf-8")
+    (folder / research_records.EVIDENCE_DIR).write_text("not a directory", encoding="utf-8")
+    try:
+        found = research_records.orphan_sidecars(SEED, folder)
+    except research_records.EvidenceProblem as error:
+        assert "cannot be listed" in str(error)
+    else:
+        pytest.fail(f"an unlistable evidence directory read as {found}")
+    with pytest.raises(gate.CannotMeasure, match="cannot be listed"):
+        gate.check_change(folder, "t")
+
+
+def test_repair_census_refuses_what_the_reader_refuses(tmp_path: Path) -> None:
+    # L1-21. Planted fault: the census falls back to its own marker regex and attributes a publication
+    # the shared reader refuses.
+    nested = "\n".join(
+        [
+            f"<!-- research-swarm/v2 run {RUN} -->",
+            f"## Research swarm — {DAY}",
+            f"<!-- research-swarm/v2 run {OTHER_RUN} -->",
+            "<!-- /research-swarm/v2 -->",
+            "",
+        ]
+    )
+    try:
+        attributed = research_census.publication_evidence(nested)
+    except ValueError as error:
+        assert "evidence reader" in str(error)
+    else:
+        pytest.fail(f"the census attributed a publication the reader refuses: {attributed}")
+    folder, slim = write_publication(tmp_path, RUN)
+    sidecar = folder / research_records.EVIDENCE_DIR / f"{RUN}.md"
+    sidecar.write_bytes(sidecar.read_bytes() + b"x")
+    with pytest.raises(ValueError, match="digest"):
+        research_census.publication_evidence(slim, folder)
+
+
+def test_repair_evidence_write_failure_is_named(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    # L1-22. Planted fault: a failed sidecar write is published under the state store's unwritable reason.
+    def broken(_self: object, _text: str) -> tuple[str, str]:
+        raise OSError("evidence disk full")
+
+    monkeypatch.setattr(stage2_research_run.Run, "write_evidence", broken)
+    sworld.complete()
+    assert sworld.run() == 1
+    line = published_status_line(sworld.research.read_text(encoding="utf-8"))
+    assert "the evidence sidecar could not be written (evidence disk full)" in line, line
+    assert "state-store-unwritable" not in line, line
