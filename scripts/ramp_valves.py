@@ -235,7 +235,7 @@ REGEL_VENTILE: dict[str, tuple[str, str, str]] = {
     # coding-harness-5ane.21). The entry below keeps the ramp registered for the
     # unchecked remainder (spec criterion 11), enforcer still to write.
     "commit-identity": (
-        "RB-P4 remainder: real identity and assistant trailers on commits outside the decision paths",
+        "RB-P6: real identity and assistant trailers on commits outside the decision paths",
         "tests/test_repo_settings.py::test_commits_outside_decision_paths_carry_a_real_identity",
         "2026-12-31",
     ),

@@ -1614,7 +1614,7 @@ def rule_split_findings(text: str, enforcers: str) -> list[str]:
     rows = [
         [cell.strip() for cell in line.strip().strip("|").split("|")]
         for line in text.splitlines()
-        if line.lstrip().startswith("| **RB-P4")
+        if line.lstrip().startswith(("| **RB-P4", "| **RB-P6"))
     ]
     checked = [row for row in rows if ENFORCER_TEST in " ".join(row)]
     if not checked:
@@ -1632,7 +1632,7 @@ def rule_split_findings(text: str, enforcers: str) -> list[str]:
     remainder = [row for row in rows if row not in checked]
     keepers = [row for row in remainder if any("Ramp:commit-identity" in cell for cell in row)]
     if not keepers:
-        findings.append("no remaining RB-P4 row keeps the ramp registered for the unchecked scope (criterion 11)")
+        findings.append("no remaining row (RB-P6) keeps the ramp registered for the unchecked scope (criterion 11)")
     elif not any(len(row) > 2 and row[2] == "2" for row in keepers):
         findings.append("the row keeping the ramp is not the remainder at the rule's existing level 2 (criterion 11)")
     return findings
@@ -2049,7 +2049,7 @@ def test_commit_identity_rule_names_blocking_enforcer() -> None:
             (
                 "| **RB-P4** | Commits | 2 | "
                 "`tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |",
-                "| **RB-P4** | Commits outside | 2 | `Ramp:commit-identity` | P L I |",
+                "| **RB-P6** | Commits outside | 2 | `Ramp:commit-identity` | P L I |",
             ),
             ["blocks at level 2"],
             id="checked-scope-stays-unraised",
@@ -2060,14 +2060,14 @@ def test_commit_identity_rule_names_blocking_enforcer() -> None:
                 "`tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` "
                 "`Ramp:commit-identity` | P L I |",
             ),
-            ["still points at the ramp", "no remaining RB-P4 row"],
+            ["still points at the ramp", "no remaining row (RB-P6)"],
             id="checked-scope-keeps-the-ramp",
         ),
         pytest.param(
             (
                 "| **RB-P4** | Commits on decision paths | 4 | "
                 "`tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |",
-                "| **RB-P4** | Commits outside | 5 | `Ramp:commit-identity` | P L I |",
+                "| **RB-P6** | Commits outside | 5 | `Ramp:commit-identity` | P L I |",
             ),
             ["not the remainder at the rule's existing level 2"],
             id="remainder-leaves-its-level",
@@ -2088,7 +2088,7 @@ def test_the_rule_split_check_names_a_missing_enforcer() -> None:
     landed = (
         "| **RB-P4** | Commits on decision paths | 4 | "
         "`tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |",
-        "| **RB-P4** | Commits outside | 2 | `Ramp:commit-identity` | P L I |",
+        "| **RB-P6** | Commits outside | 2 | `Ramp:commit-identity` | P L I |",
     )
     findings = rule_split_findings("\n".join(landed), "")
     assert any("the named enforcer does not exist" in finding for finding in findings), findings
@@ -2099,7 +2099,7 @@ def test_the_rule_split_check_accepts_the_landed_shape() -> None:
     landed = (
         "| **RB-P4** | Commits on decision paths | 4 | "
         "`tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |",
-        "| **RB-P4** | Commits outside | 2 | `Ramp:commit-identity` | P L I |",
+        "| **RB-P6** | Commits outside | 2 | `Ramp:commit-identity` | P L I |",
     )
     enforcers = f"def {ENFORCER_TEST}() -> None:\n    pass\n"
     assert rule_split_findings("\n".join(landed), enforcers) == []

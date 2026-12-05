@@ -3,10 +3,10 @@ title: "Regelwerk — die normativen Regeln für Agents, Hooks, Gates, Human Gat
 category: governance
 subcategory: regelwerk
 status: current
-version: 9.0.0
+version: 10.0.0
 created: 2026-08-14
 last_reviewed: 2026-09-19
-updated: 2026-12-01
+updated: 2026-12-05
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-08-14"}
@@ -157,7 +157,8 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | **RB-P1** | Jedes Artefakt nennt seine Klasse und die Hand, die es erzeugt hat; abgenommene Klassen nennen zusätzlich, wer abgenommen hat und wann; maschinell gerenderte nennen ihren Generator und die Prüfsumme ihrer Eingaben | 2 | `Ramp:provenance-validators` | P L I |
 | **RB-P2** | Klasse und Verzeichnis entsprechen einander eins zu eins, und die Karte steht neben dem Prüfer, nicht in ihm. Jede aktive Ebene hat einen Eintrag | 2 | `Ramp:provenance-validators` | P L I |
 | **RB-P3** | Generierte Blöcke tragen ihre Marker samt Eingabe-Prüfsumme, die CI rendert neu und vergleicht; außerhalb steht keine handgetippte Bestandszahl. **Was gegen einen Fehler schützen soll, wird bei jedem Lauf erzeugt und geprüft — oder gar nicht geführt** | 2 | `ci.yml#export-identity` · `Ramp:kit-transfer` | P L I |
-| **RB-P4** | Commits tragen eine echte Identität und, wo ein Assistent beigetragen hat, den entsprechenden Trailer. Auf Entscheidungs-Pfaden lehnt die CI Verstöße ab | 2 | `Ramp:commit-identity` | P L I |
+| **RB-P4** | Commits auf Entscheidungs-Pfaden tragen eine echte Identität aus der Rollenliste und, wo der Runner oder ein Assistent beigetragen hat, den entsprechenden Trailer; die CI lehnt Verstöße ab | 4 | `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |
+| **RB-P6** | Alle übrigen Commits tragen eine echte Identität und, wo ein Assistent beigetragen hat, den entsprechenden Trailer | 2 | `Ramp:commit-identity` | P L I |
 | **RB-P5** | Der Verlauf ist append-only und wird nie ohne sein Datum zitiert. Ein Befundblock ist unveränderlich; Widerspruch kommt darunter, nie hinein | 4 | `tests/test_feedback_channel.py`::test_handover_records_are_immutable · `tests/test_provenance.py`::test_journal_is_never_cited_without_a_date | P L I |
 
 ### S — Struktur
@@ -193,6 +194,20 @@ Vier Teile, einzeln referenzierbar:
 ## 7 Änderungsverlauf
 
 Append-only. Jeder Eintrag trägt die vier Pflichtzeilen aus §4.
+
+### 10.0.0 — 2026-12-05
+
+**RB-P4** is narrowed to commits on decision paths and moves from level 2 to 4: a new test
+reads the history after a fixed anchor and rejects an identity outside the
+roster or a runner commit without an assistant trailer. The new **RB-P6** keeps
+all other commits at level 2 behind the ramp `commit-identity`.
+
+MAJOR, because the meaning of RB-P4 changes.
+
+- **Geändert:** RB-P4 — narrowed to decision paths, level 2 → 4; RB-P6 added for the remainder at level 2. No id removed
+- **Tests:** `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` added; the ramp `commit-identity` now covers the remainder only
+- **Agents/Hooks/Templates:** the runner's checkpoint commits carry one `Assisted-by` trailer per model; the anchor stands in `decisions/adoption.yaml`, set by the maintainer
+- **lakeswitch-ai:** LakeSwitch sets its own anchor in its `decisions/adoption.yaml`; until then the check skips with a named reason
 
 ### 9.0.0 — 2026-12-01
 
