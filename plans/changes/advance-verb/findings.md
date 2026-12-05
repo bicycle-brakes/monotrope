@@ -534,8 +534,8 @@ Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/lanes.py:614 | The `add`, `remove`, `clear` and `hold` commands take only the file lock, not the lane lock held by `advance`. For example, `hold` can return successfully while `advance` is running a step; after that step finishes, `advance` can start another step without rereading the new hold mark. Operator changes must use the same locks as `advance`. [Criterion 29] | Codex | taken — criterion 29: add, remove, clear and hold take the lane lock that advance holds, so a hold during a step takes effect before the next one; a test must be red first | — |
-| F-2 | MAJOR | SPEC | base | scripts/lanes.py:193 | If an existing `lanes.json` contains invalid UTF-8 bytes, `read_text` raises `UnicodeDecodeError`, which is not caught by the read-error handler. The command terminates with a traceback and exit 1 instead of refusing the malformed file with exit 2. [Criteria 3 and 17] | Codex | taken — criteria 3 and 17: an existing lanes.json with invalid UTF-8 is refused with exit 2; a test must be red first | — |
+| F-1 | MAJOR | SPEC | base | scripts/lanes.py:614 | The `add`, `remove`, `clear` and `hold` commands take only the file lock, not the lane lock held by `advance`. For example, `hold` can return successfully while `advance` is running a step; after that step finishes, `advance` can start another step without rereading the new hold mark. Operator changes must use the same locks as `advance`. [Criterion 29] | Codex | fixed — tests/test_lanes.py::test_operator_waits_for_lane_lock | yes — tests/test_lanes.py::test_operator_waits_for_lane_lock |
+| F-2 | MAJOR | SPEC | base | scripts/lanes.py:193 | If an existing `lanes.json` contains invalid UTF-8 bytes, `read_text` raises `UnicodeDecodeError`, which is not caught by the read-error handler. The command terminates with a traceback and exit 1 instead of refusing the malformed file with exit 2. [Criteria 3 and 17] | Codex | fixed — tests/test_lanes.py::test_invalid_utf8_file_refused | yes — tests/test_lanes.py::test_invalid_utf8_file_refused |
 | F-3 | [AMBIGUITY] MAJOR | SPEC | base | scripts/next_step_schema.json:11; tests/test_lanes.py:447 | The spec names `implement`, `prepare-loop` and `release-loop` among the six allowed steps, but also requires the driver to validate instructions against the existing next-step contract. That contract permits only `review`, `repair`, `review-loop` and `hand`, so an instruction naming any of those three allowed steps is rejected before it can run. The acceptance test exercises only the other three allowed verbs. It is unclear whether the contract must be extended or those steps are intentionally unreachable. [Criteria 5 and 8] | Codex | taken — criterion 8 (Q-28): next_step_schema.json permits all six steps, and the runner writes implement, prepare-loop and release-loop where its own message names them; a test per verb must be red first | — |
 
 Reviewed commit: 62fae821dd5f689a94ff83173f7aaf0a56bcfa34
@@ -597,3 +597,48 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-04: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1412 files, 6570 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1419 files, 6668 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/advance-verb/design.md, plans/changes/advance-verb/plan.md, plans/changes/advance-verb/spec.md — unchanged
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/advance-verb/attempt-1-20261205T020541153648Z-4b729dd4.md
+> ```
+
+Stage-2 call, 2026-12-05: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1419 files, 6669 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/advance-verb/design.md, plans/changes/advance-verb/plan.md, plans/changes/advance-verb/spec.md — unchanged
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/advance-verb/attempt-2-20261205T020541153648Z-4b729dd4.md
+> ```
+
+Stage-2 call, 2026-12-05: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1419 files, 6670 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/lanes.py` +29 -11
+> - `tests/test_lanes.py` +57 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/advance-verb/design.md, plans/changes/advance-verb/plan.md, plans/changes/advance-verb/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_lanes.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - F-3: the line is neither `<ID>: fixed — tests/<path>::<function>`, `<ID>: fixed — guard test — tests/<path>::<function>` nor `<ID>: fixed — not a test — <reason>`
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/advance-verb/attempt-3-20261205T020541153648Z-4b729dd4.md
+> ```

@@ -900,6 +900,63 @@ def test_state_subcommands_lock(machine: Machine) -> None:
     assert sorted(entry["change"] for entry in machine.lanes_file()) == ["alpha", "beta", "delta", "gamma"]
 
 
+@pytest.mark.parametrize("mode", ["add", "remove", "clear", "hold"])
+def test_operator_waits_for_lane_lock(machine: Machine, mode: str) -> None:
+    """Criterion 29 (finding F-1): an operator write takes the lane lock `advance` holds for its
+    turn, so it lands only after the running turn ends, never between two of its steps."""
+    alpha = machine.worktree("alpha")
+    if mode != "add":
+        machine.add_lane("alpha", alpha)
+    if mode == "clear":
+        assert lanes.main(["hold", "alpha", "to be cleared"]) == 0
+    argv = {
+        "add": ["add", "alpha", os.fspath(alpha)],
+        "remove": ["remove", "alpha"],
+        "clear": ["clear", "alpha"],
+        "hold": ["hold", "alpha", "held during a step"],
+    }[mode]
+    before = lanes.lanes_path().read_bytes() if lanes.lanes_path().exists() else None
+    lock = lanes.lane_lock_path("alpha")
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(lock, os.O_CREAT | os.O_RDWR)
+    outcome: dict[str, int] = {}
+    worker = threading.Thread(target=lambda: outcome.update(code=lanes.main(argv)))
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        worker.start()
+        time.sleep(0.5)
+        assert worker.is_alive(), f"{mode} wrote the lanes file while the lane's lock was held"
+        after = lanes.lanes_path().read_bytes() if lanes.lanes_path().exists() else None
+        assert after == before, f"{mode} changed the lanes file while the lane's lock was held"
+    finally:
+        os.close(descriptor)
+        worker.join(timeout=10.0)
+    assert not worker.is_alive()
+    assert outcome["code"] == 0
+    changes = [entry["change"] for entry in machine.lanes_file()]
+    if mode == "add":
+        assert changes == ["alpha"]
+    elif mode == "remove":
+        assert changes == []
+    elif mode == "clear":
+        assert machine.park_reason("alpha") is None
+    else:
+        assert machine.park_reason("alpha") == "held during a step"
+
+
+def test_invalid_utf8_file_refused(machine: Machine, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criteria 3 and 17 (finding F-2): a lanes file that is not UTF-8 is refused with exit 2."""
+    lanes.lanes_path().parent.mkdir(parents=True, exist_ok=True)
+    lanes.lanes_path().write_bytes(b'[{"change": "alpha", "worktree": "/tmp/\xff\xfe"}]')
+    try:
+        code = lanes.main(["advance"])
+    except UnicodeDecodeError as error:
+        pytest.fail(f"a non-UTF-8 lanes file must be refused with exit 2, not raise: {error}")
+    assert code == 2
+    assert capsys.readouterr().err.startswith("refused:")
+    assert machine.log_lines() == []
+
+
 # --- criteria 31 to 33: the all-step limit -----------------------------------------------
 
 

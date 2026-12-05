@@ -150,23 +150,39 @@ def holding_file_lock() -> Iterator[None]:
 
 
 @contextlib.contextmanager
-def holding_lane(change: str) -> Iterator[bool]:
-    """Try the lane's lock without blocking; yield whether it was won (spec criterion 24; Q-17).
+def holding_lane(change: str, *, block: bool = False) -> Iterator[bool]:
+    """Take the lane's lock; yield whether it was won (spec criteria 24 and 29; Q-17).
 
-    A descriptor dies with its process, so a crashed call leaves no lock behind to break the next.
+    `advance` tries without blocking and skips a contended lane. The operator subcommands block:
+    they wait until a running lane turn ends, so a hold or a removal can never land between two
+    steps of one turn that would not reread it (finding F-1). A descriptor dies with its process,
+    so a crashed call leaves no lock behind to break the next.
     """
     path = lane_lock_path(change)
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor = os.open(path, os.O_CREAT | os.O_RDWR)
     try:
-        try:
-            fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        if block:
+            fcntl.flock(descriptor, fcntl.LOCK_EX)
             won = True
-        except OSError:
-            won = False  # another advance call works the lane
+        else:
+            try:
+                fcntl.flock(descriptor, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                won = True
+            except OSError:
+                won = False  # another advance call works the lane
         yield won
     finally:
         os.close(descriptor)
+
+
+def update_lane(change: str, change_to: Callable[[list[dict]], list[dict]]) -> list[dict]:
+    """An operator write of one lane: under the lane's lock first, then the file lock (spec criterion 29).
+
+    The order is `advance`'s own (lane lock, then file lock for each write), so the two never deadlock.
+    """
+    with holding_lane(change, block=True):
+        return update_entries(change_to)
 
 
 def load_schema() -> dict:
@@ -197,6 +213,8 @@ def read_entries() -> list[dict]:
         return []
     except OSError as error:
         raise Refused(f"{path} cannot be read ({error}).") from error
+    except UnicodeDecodeError as error:
+        raise Refused(f"{path} is not valid UTF-8 ({error}).") from error
     try:
         entries = json.loads(text)
     except ValueError as error:
@@ -627,7 +645,7 @@ def add_command(change: str, worktree: Path) -> int:
             raise Refused(f"{change} is already listed in {lanes_path()}.")
         return [*entries, {"change": change, "worktree": os.fspath(worktree)}]
 
-    update_entries(insert)
+    update_lane(change, insert)
     print(f"lane {change}: added ({worktree}).")
     return 0
 
@@ -641,7 +659,7 @@ def remove_command(change: str) -> int:
             raise Refused(f"{change} is not listed in {lanes_path()}.")
         return [entry for entry in entries if entry["change"] != change]
 
-    update_entries(drop)
+    update_lane(change, drop)
     print(f"lane {change}: removed.")
     return 0
 
@@ -663,7 +681,7 @@ def clear_command(change: str) -> int:
             raise Refused(f"{change} is not listed in {lanes_path()}.")
         return cleared
 
-    update_entries(unmark)
+    update_lane(change, unmark)
     print(f"lane {change}: clear.")
     return 0
 
@@ -684,7 +702,7 @@ def hold_command(change: str, reason: str) -> int:
             raise Refused(f"{change} is not listed in {lanes_path()}.")
         return entries
 
-    update_entries(mark)
+    update_lane(change, mark)
     print(f"lane {change}: held ({reason.strip()}).")
     return 0
 
