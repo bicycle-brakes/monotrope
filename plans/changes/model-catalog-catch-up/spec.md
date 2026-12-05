@@ -29,24 +29,24 @@ Bring the OpenCode Go model declarations and probe description into line with me
 
 ## Acceptance criteria
 
-1. When the OpenCode Go models `glm-5.3`, `grok-4.7`, `qwen3.8-max`, `kimi-k3`, `deepseek-v4-pro`, `gpt-6-luna` and `gpt-5.6-luna` are assessed, dated evidence identifies the provider, model and result for each, using the 2026-12-05 prepare-loop jobs `20261205T060144Z-be26a0` and `20261205T061649Z-014d81` for the first four and one measurement before 2026-12-15 for each remaining model.
-   *Refuted by:* a named model lacks attributable evidence or an outstanding measurement is taken after the deadline.
-2. When one of those models returns HTTP 403 with text containing `Model access is disabled`, its OpenCode Go model and terms declarations are removed.
-   *Refuted by:* a model with that result remains in either declaration.
-3. When one of those models answers or returns any result other than that specified 403, it is retained on that evidence.
-   *Refuted by:* a timeout, 410 `ModelDeprecated`, or another inconclusive result causes removal.
-4. While `glm-5.2`, `mimo-v2.5` and `mimo-v2.5-pro` remain declared, their existing unreachable marks are retained and refreshed if evidence warrants it.
-   *Refuted by:* one is removed or its unreachable mark is lost.
-5. When a model is removed, OpenCode Go selection declarations and present-tense explanatory text no longer present it as selectable.
-   *Refuted by:* a removed model remains selectable or present-tense text describes it as available.
-6. When the 2026-12-05 live catalog's `longcat-2.5` spellings are assessed, both `free_stage` and `online_free` exclude every such spelling, including `longcat-2.5-free` and `longcat-2.5-preview-free`.
-   *Refuted by:* either rule admits a matching catalog ID or either named spelling.
-7. When an OpenCode Go model among `glm-5.3-flash`, `qwen3.8-flash`, `gpt-6-luna`, `claude-haiku-5-5` and `minimax-m3` remains declared, its source is re-read and its record carries the reading date and a validity end after 2026-12-14.
+1. When the recorded OpenCode Go availability results are assessed, `research.md` contains dated, provider-specific evidence for `glm-5.3`, `grok-4.7`, `qwen3.8-max`, `kimi-k3`, `deepseek-v4-pro`, `hy3`, `hy4-preview`, `hy4-flash-free` and `kimi-k2.7-code`.
+   *Refuted by:* a named model lacks an attributable result in the 2026-12-05 measurement record.
+2. When one of those models returned HTTP 403 containing `Model access is disabled` or HTTP 400 stating it is not included in OpenCode Go, its OpenCode Go model and terms declarations are removed.
+   *Refuted by:* a model with either recorded result remains in either declaration.
+3. When an assessed model returns any other result, its existing declarations and marks remain unchanged on that evidence.
+   *Refuted by:* a timeout, 410 `ModelDeprecated`, or another inconclusive result causes removal or a record change.
+4. While `glm-5.2`, `mimo-v2.5` and `mimo-v2.5-pro` remain declared, their existing unreachable marks remain unchanged.
+   *Refuted by:* one is removed or its mark is changed or lost.
+5. When a model is removed, OpenCode Go selection declarations and undated present-tense explanatory text no longer present it as selectable.
+   *Refuted by:* a removed model remains selectable or undated present-tense text describes it as available.
+6. When the live catalog can be read on the implementation day, both `free_stage` and `online_free` exclude every catalog ID beginning `longcat-2.5`, and the dated catalog IDs are recorded in `research.md`.
+   *Refuted by:* an ID with that prefix is omitted from the dated record or admitted by either rule.
+7. While the catalog cannot be read, both free rules exclude `longcat-2.5-free` and `longcat-2.5-preview-free`, and the missing catalog read is named as a limit.
+   *Refuted by:* either rule admits a known spelling or the gap is not named.
+8. When an OpenCode Go model among `glm-5.3-flash`, `qwen3.8-flash`, `gpt-6-luna`, `claude-haiku-5-5` and `minimax-m3` remains declared, its source is re-read and its record carries the reading date and a validity end after 2026-12-14.
    *Refuted by:* a retained model lacks a sourced re-reading, reading date, or end date after 2026-12-14.
-8. When a terms re-reading finds longer retention, training use, or a model absent from the source, the old record is kept and implementation stops for the maintainer.
+9. When a terms re-reading finds longer retention, training use, or a model absent from the source, the old record is kept and implementation stops for the maintainer.
    *Refuted by:* the changed terms are accepted or the model is dropped without the maintainer's decision.
-9. When a model is removed, its terms need not be re-read for this change.
-   *Refuted by:* completion requires renewing terms for a removed model.
 10. When the compatibility probe records calls in findings, its docstring describes that recording.
     *Refuted by:* the docstring claims no record is written or omits the findings record.
 
@@ -54,6 +54,7 @@ Bring the OpenCode Go model declarations and probe description into line with me
 
 - Enabling provider access, changing selection architecture or applying OpenCode Go results to Z.ai.
 - Re-reading other models' terms, including the lapsed `longcat-2.0` record; the other 2026-12-14 expiries are separate follow-up work.
+- Re-measuring the skipped `gpt-6-luna` and `gpt-5.6-luna`; their dated skips stay in place as a named limit.
 - Changing probe recording behaviour or rewriting dated measurement history and quoted sources.
 
 ## Protected areas
@@ -68,4 +69,4 @@ Customer data and customer-instance content remain outside this framework change
 
 ## Open decisions
 
-None open. The reversible interpretations of the review findings and their reasons are recorded in `decisions.md`, round 1; the existing decision to keep the three marked models remains in force.
+None open. The reversible interpretations of the review findings and their reasons are recorded in `decisions.md`, rounds 1 and 2; the existing decision to keep the three marked models remains in force.
