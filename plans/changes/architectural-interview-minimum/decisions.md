@@ -45,3 +45,10 @@ The change is `class: bounded`; the orchestrator settles these rows under WORKFL
 - **[DETAIL] S-3:** the texts state the minimum of five and that it applies to architectural changes dated on or after their own adoption day; they do not repeat the day itself, which only the adoption record holds. Criterion 8 is refuted as well when a text leaves the prospective scope out.
 - **[DETAIL] S-4:** the key is `interview-minimums-architectural` in `decisions/adoption.yaml`. Where it is earlier than the gate's own day, the later of the two applies.
 - **[DETAIL] S-5:** for an architectural change dated after the gate's day but before the architectural day, the gate prints an exemption line that names the architectural day, in the form of today's exemption line.
+
+## Orchestrator `[DETAIL]` resolutions for round-2 spec review (S-6..S-9, 2026-12-05)
+
+- **[DETAIL] S-6:** reading B, the gate's existing rule. A change is subject only when it is dated after the effective day, as `check_interview_minimums.py` and ADR 0014 already count; criterion 1 says "after", not "on or after".
+- **[DETAIL] S-7:** reading A. Only a text that makes the five answers depend on an ADR refutes criterion 9; the class definition, that an architectural change comes with its ADR, stays.
+- **[DETAIL] S-8:** the proposed AGENTS.md cell keeps every existing entry and reads: "the class minimums met — feature ≥ 3 · architectural ≥ 5 from its adoption day · ADR change ≥ 5 (feature with ADR: 5 total) · spike 3 topics or reasoned skip · bounded 1 or reasoned skip — gate `interview-minimums`". Criterion 10 compares against this text.
+- **[DETAIL] S-9:** the "not adopted" line appears only on runs that measure at least one architectural change dated after the gate's day, on the success line and beside findings alike.
