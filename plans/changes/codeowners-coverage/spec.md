@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-29
 last_reviewed: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.25
@@ -70,7 +70,7 @@ The provenance map and branch protection settings remain unchanged; they define 
 - `make verify` green.
 - The coverage check, owners file, rule set and kit guidance move together in the pull request.
 - Protected areas remain untouched and non-goals unbuilt, as shown by the pull request's file list.
-- This is a decision pull request: `decide(governance):` title, `decision` label and decision template; the maintainer applies the rule-set edit and decides its merge.
+- This is a decision pull request: `decide(governance):` title, `decision` label and decision template; the orchestrator commits exactly the planned rule-set edit on the branch (maintainer, 2026-12-04), and the maintainer decides it with the merge.
 - The pull request closes `coding-harness-5ane.25`; its last commit carries `Closes-Bead: coding-harness-5ane.25`.
 - Special runs: none.
 

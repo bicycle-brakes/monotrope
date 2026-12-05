@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-29
 last_reviewed: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.25
@@ -33,7 +33,7 @@ A bounded change has no design phase or ADR.
 1. In `tests/test_repo_settings.py`, add the named module-level coverage enforcer and isolated planted-fault tests. Read strict human-decided prefixes and non-null role handles from local `provenance.yaml`; choose the first CODEOWNERS file in GitHub's order, accept equivalent root-anchored own patterns, multiple owners and trailing comments, and check last-match overrides. Exercise directory descendants as well as file paths and do not call the GitHub API.
 2. In `scripts/kit/probe.py`, write a probe-specific roster and owners file with a different handle, and require the enforcer to have actually passed, including rejecting a skip or exemption. In `tests/test_kit.py`, test these inputs and the skip and exemption faults. Keep `.github/CODEOWNERS` as repository-specific content; `scripts/kit/manifest.yaml` needs no owners-file exception.
 3. In `scripts/ramp_valves.py`, close the `codeowners-here` valve with a dated comment. After the accepted implementation attempt, the orchestrator creates held `.github/CODEOWNERS` with an own entry for each reserved prefix and the local roster handle, and updates held `templates/repo-settings.md` with instance-specific owners-file and roster guidance. The attempt must not edit held paths.
-4. The maintainer applies the held `docs/governance/regelwerk.md` edit: raise RB-M7 to level 4, name the enforcer, retain its applicability, and update version and all four history lines, including the travelling template and lakeswitch's existing boundary. Land it with the valve closure. The orchestrator prepares the decision pull request and tests the combined patch; the maintainer decides its merge.
+4. The orchestrator commits the held `docs/governance/regelwerk.md` edit on this branch after the implement attempt is accepted (maintainer, 2026-12-04, decisions.md Q-1): raise RB-M7 to level 4, name the enforcer, retain its applicability, and update version and all four history lines, including the travelling template and lakeswitch's existing boundary. Land it with the valve closure. The orchestrator prepares the decision pull request and tests the combined patch; the maintainer decides its merge.
 5. Update the ledger as tests are written. The runner records evidence in `plans/changes/codeowners-coverage/findings.md`; regenerate `plans/INDEX.md` if required. No file is deleted. Do not edit `provenance.yaml` or `decisions/gates.yaml`, change approval requirements, or add a separate due-valve test.
 
 ## Verification

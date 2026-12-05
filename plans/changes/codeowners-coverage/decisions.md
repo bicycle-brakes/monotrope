@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-29
 created: 2026-11-29
 last_reviewed: 2026-11-29
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.25
@@ -66,3 +66,18 @@ Given in the conversation of 2026-12-02 and recorded in bead
 
 S-12 is open for the maintainer: who commits the edit of the rule set (bead
 `coding-harness-5ane.25`, notes of 2026-12-04).
+
+## Q-1 · Ambiguity S-12
+
+asked: 2026-12-04
+answer: "Reading A — maintainer answered on 2026-12-04 (AskUserQuestion, then chat): the orchestrator commits exactly the planned rule-set edit on the decision branch; the merge stays the maintainer's decision."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: who writes the rule edit in docs/governance/regelwerk.md on a decision branch.
+  Intention: rule row, valve and test change in one tree, so make verify can be green before the merge.
+  Today: the file is reserved for the maintainer; the plan said the maintainer applies a tested patch.
+  Repository change: the rule row of RB-M7, its version and history entry, on this branch.
+  Architecture change: none.
+
+In the context of a rule edit that must stand in the same tree as its test, facing a choice between the orchestrator committing it and the maintainer applying a patch, we decided on the orchestrator committing exactly the planned edit, to keep the change unblocked, accepting that a model writes into the rule set before the merge — 2026-12-04
