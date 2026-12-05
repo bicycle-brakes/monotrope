@@ -1719,3 +1719,241 @@ Stage-2 call, 2026-12-04: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-04: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1417 files, 6650 commits, 12 rules.
 
 Runner restoration, 2026-12-04: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+
+Stage-2 call, 2026-12-05: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 6652 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +18 -3
+> - `tests/test_stage2_review_lenses.py` +23 -0
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 91 lines of this gate left out …]
+> ........................................................................ [ 80%]
+> ........................................................................ [ 81%]
+> ........................................................................ [ 82%]
+> ........................................................................ [ 83%]
+> ........................................................................ [ 84%]
+> ........................................................................ [ 85%]
+> ........................................................................ [ 86%]
+> ........................................................................ [ 87%]
+> ........................................................................ [ 87%]
+> ........................................................................ [ 88%]
+> ........................................................................ [ 89%]
+> ........................................................................ [ 90%]
+> ........................................................................ [ 91%]
+> ........................................................................ [ 92%]
+> ........................................................................ [ 93%]
+> ........................................................................ [ 94%]
+> ........................................................................ [ 95%]
+> ........................................................................ [ 96%]
+> ........................................................................ [ 96%]
+> ........................................................................ [ 97%]
+> ........................................................................ [ 98%]
+> ........................................................................ [ 99%]
+> ........................                                                 [100%]
+> =================================== FAILURES ===================================
+> ________________ test_spent_ladder_workflow_describes_exit_zero ________________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_spent_ladder_workflow_describes_exit_zero() -> None:
+>         """Criterion 9. Planted fault: the workflow says exit 0 always means a round was written."""
+>         text = flat((REPO_ROOT / "docs" / "WORKFLOW.md").read_text(encoding="utf-8"))
+> >       assert (
+>             "Exit 0 means a round was written, or that a consumed ladder named its next step without writing a round"
+>             in text
+>         )
+> E       assert 'Exit 0 means a round was written, or that a consumed ladder named its next step without writing a round' in '--- title: "Workflow and model routing — phases and stages" category: governance status: current created: 2026-09-05 ...nd files despite good naming, add an LSP MCP server — and only when that is not enough, think about a semantic index. '
+>
+> tests/test_stage2.py:36607: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=76827) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:29479: DeprecationWarning: This process (pid=76796) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_spent_ladder_workflow_describes_exit_zero
+> 1 failed, 7926 passed, 17 skipped, 6 warnings in 1261.39s (0:21:01)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 76743 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-1-20261204T234634237016Z-944f37ba.md
+> ````
+
+Stage-2 call, 2026-12-05: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1417 files, 6655 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +11 -0
+> - `tests/test_stage2_review_lenses.py` +27 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ..................................F.......                               [100%]
+> =================================== FAILURES ===================================
+> ________________ test_spent_ladder_workflow_describes_exit_zero ________________
+> [gw4] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_spent_ladder_workflow_describes_exit_zero() -> None:
+>         """Criterion 9. Planted fault: the workflow says exit 0 always means a round was written."""
+>         text = flat((REPO_ROOT / "docs" / "WORKFLOW.md").read_text(encoding="utf-8"))
+> >       assert (
+>             "Exit 0 means a round was written, or that a consumed ladder named its next step without writing a round"
+>             in text
+>         )
+> E       assert 'Exit 0 means a round was written, or that a consumed ladder named its next step without writing a round' in '--- title: "Workflow and model routing — phases and stages" category: governance status: current created: 2026-09-05 ...nd files despite good naming, add an LSP MCP server — and only when that is not enough, think about a semantic index. '
+>
+> tests/test_stage2.py:36607: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_spent_ladder_workflow_describes_exit_zero
+> 1 failed, 41 passed in 10.70s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-2-20261204T234634237016Z-944f37ba.md
+> ```
+
+Stage-2 call, 2026-12-05: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1417 files, 6655 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +3 -2
+> - `scripts/stage2.py` +48 -13
+> - `scripts/stage2_review_lenses.py` +54 -10
+> - `tests/test_stage2.py` +19 -1
+> - `tests/test_stage2_review_lenses.py` +95 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `scripts/stage2_review_lenses.py`; ruff check left findings without a safe fix or a file that does not parse; ruff format exited 2.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2.py:37980:6: SyntaxError: Simple statements must be separated by newlines or semicolons
+>       |
+> 37978 |     assert stage2._implementer_families(world.root, "demo", policy) == {families[second]}, (
+> 37979 |         "only the accepted implement attempt left edits in the reviewed diff"
+> 37980 |     )world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+>       |      ^
+> 37981 |     _big_change(world, monkeypatch, 6)
+> 37982 |     failed = set()
+>       |
+>
+> tests/test_stage2.py:37980:18: SyntaxError: Expected a statement
+>       |
+> 37978 |     assert stage2._implementer_families(world.root, "demo", policy) == {families[second]}, (
+> 37979 |         "only the accepted implement attempt left edits in the reviewed diff"
+> 37980 |     )world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+>       |                  ^
+> 37981 |     _big_change(world, monkeypatch, 6)
+> 37982 |     failed = set()
+>       |
+>
+> tests/test_stage2.py:37980:51: SyntaxError: Expected a statement
+>       |
+> 37978 |     assert stage2._implementer_families(world.root, "demo", policy) == {families[second]}, (
+> 37979 |         "only the accepted implement attempt left edits in the reviewed diff"
+> 37980 |     )world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+>       |                                                   ^
+> 37981 |     _big_change(world, monkeypatch, 6)
+> 37982 |     failed = set()
+>       |
+>
+> tests/test_stage2.py:37980:53: SyntaxError: Expected a statement
+>       |
+> 37978 |     assert stage2._implementer_families(world.root, "demo", policy) == {families[second]}, (
+> 37979 |         "only the accepted implement attempt left edits in the reviewed diff"
+> 37980 |     )world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+>       |                                                     ^
+> 37981 |     _big_change(world, monkeypatch, 6)
+> 37982 |     failed = set()
+>       |
+>
+> tests/test_stage2.py:37980:56: SyntaxError: Invalid annotated assignment target
+>       |
+> 37978 |     assert stage2._implementer_families(world.root, "demo", policy) == {families[second]}, (
+> 37979 |         "only the accepted implement attempt left edits in the reviewed diff"
+> 37980 |     )world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+>       |                                                        ^
+> 37981 |     _big_change(world, monkeypatch, 6)
+> 37982 |     failed = set()
+>       |
+>
+> tests/test_stage2.py:37980:61: SyntaxError: Expected an expression
+>       |
+> 37978 |     assert stage2._implementer_families(world.root, "demo", policy) == {families[second]}, (
+> 37979 |         "only the accepted implement attempt left edits in the reviewed diff"
+> 37980 |     )world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+>       |                                                             ^
+> 37981 |     _big_change(world, monkeypatch, 6)
+> 37982 |     failed = set()
+>       |
+>
+> Found 6 errors.
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-3-20261204T234634237016Z-944f37ba.md
+> ```

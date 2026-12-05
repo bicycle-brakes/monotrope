@@ -3294,9 +3294,18 @@ FREE_REVIEW_BODY = (
 def focused_review_requirements(policy: dict) -> str:
     """The per-call evidence check and frozen per-seat answer cap."""
     return (
+        "Every row is in English. No customer name, schema, entity or figure appears in a row. "
+        "Each finding explains what is wrong and where without the spec beside it. "
+        "Use dimensions SPEC and MAINT and severities BLOCKER, MAJOR and MINOR.\n"
         f"{stage2_review_lenses.SELF_CHECK_SENTENCE}\n"
         f"Report at most {policy['finding_cap']} MINOR rows; MAJOR and BLOCKER rows are exempt."
     )
+
+
+def focused_free_review_body(body: str) -> str:
+    """Use reviewer rules without the legacy free swarm's source-only input rule."""
+    reviewer = body.split("## For the reviewer", 1)[-1].split("## For the orchestrator", 1)[0]
+    return reviewer + "\nRead the whole change diff supplied below, including non-source files."
 
 
 def free_round_prompt(head: str, diff: str) -> str:
@@ -14975,11 +14984,13 @@ def _input_revision(diff: str, change: str) -> str:
 
 
 def _implementer_families(root: Path, change: str, policy: dict) -> set[str]:
-    """The families of every model a phase-4 implement attempt left in the plan's time ledger.
+    """The families of every model whose phase-4 implement attempt left edits in the reviewed diff.
 
-    Only verb `implement` entries count; repair models do not widen the
-    restriction (Q-38). An implementer whose family is undeclared refuses: an
-    unknown implementer family makes the seat rules uncheckable (spec, [DETAIL]).
+    Only verb `implement` entries count, and only accepted ones: the runner
+    restores the baseline after a rejected attempt, so its edits never reach
+    the reviewed diff (Q-38). Repair models do not widen the restriction. An
+    implementer whose family is undeclared refuses: an unknown implementer
+    family makes the seat rules uncheckable (spec, [DETAIL]).
     """
     plan = folder_of(root, change) / "plan.md"
     try:
@@ -14997,7 +15008,7 @@ def _implementer_families(root: Path, change: str, policy: dict) -> set[str]:
     families: set[str] = set()
     for line in section.splitlines():
         record = time_records.parse_entry(line)
-        if record is None or record.verb != "implement":
+        if record is None or record.verb != "implement" or record.result != "accepted":
             continue
         family = stage2_review_policy.family_of(policy, record.model)
         if family is None:
@@ -15043,11 +15054,22 @@ def _seat_lens(
             break
         seats.append(candidate)
     if seats and seats[0] == policy["seat1_model"] and policy["seat1_model"] not in reachable:
-        replacement = next((model for model in roster["substitutes"] if eligible(model)), None)
+        replacement = next(
+            (
+                model
+                for model in roster["substitutes"]
+                if eligible(model)
+                and (
+                    len(seats) == 1
+                    or not stage2_review_policy.seat_family_problems(policy, [model, *seats[1:]], implementers)
+                )
+            ),
+            None,
+        )
         if replacement is not None:
             substitutions.append(f"{lens_id}: seat 1 {policy['seat1_model']} replaced by {replacement}")
             seats = [replacement, *[model for model in seats[1:] if model != replacement]]
-    if len(seats) == 1 and seats:
+    if policy["lens_seats"] == 1 and len(seats) == 1:
         problem = stage2_review_policy.sole_seat_family_problem(policy, seats[0], implementers)
         if problem is not None:
             replacement = next(
@@ -15062,7 +15084,15 @@ def _seat_lens(
             if replacement is not None:
                 substitutions.append(f"{lens_id}: sole seat {seats[0]} replaced by {replacement} (family rule)")
                 seats = [replacement]
-    problems = stage2_review_policy.seat_family_problems(policy, seats, implementers)
+            else:
+                # Absent an eligible substitute the run waits (policy contract), never refuses outright.
+                substitutions.append(f"{lens_id}: sole seat {seats[0]} unseated, no eligible substitute (family rule)")
+                seats = []
+    problems = (
+        stage2_review_policy.seat_family_problems(policy, seats, implementers)
+        if len(seats) > 1 or policy["lens_seats"] == 1
+        else []
+    )
     if problems:
         raise Refused(f"lens {lens_id}: {'; '.join(problems)}.")
     waiting = len(seats) != policy["lens_seats"] or any(model not in reachable for model in seats)
@@ -15195,24 +15225,53 @@ def _decision_rows(
     return lens_rounds
 
 
+def _status_category(status: str) -> str | None:
+    """The defect category the orchestrator's Status names first, or None when it names none.
+
+    The orchestrator classifies a MINOR by its nature when it triages it
+    (criterion 13); a status such as `taken — logic: …` or `deferred — clean-up
+    — clear style` carries that classification.
+    """
+    normal = status.replace("clear style", "clear-style").replace("false statement", "false-statement")
+    known = (*stage2_review_lenses.DEFERRED_CATEGORIES, *stage2_review_lenses.REPAIR_CATEGORIES)
+    found: list[tuple[int, str]] = []
+    for name in known:
+        match = re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", normal)
+        if match is not None:
+            found.append((match.start(), name))
+    return min(found)[1] if found else None
+
+
 def _decision_row(item: list[str]) -> dict | None:
     """One triaged loop row as the focused decisions read it, or None when it is not accepted.
 
     A taken row counts as accepted and open, a fixed one as accepted and
-    repaired. A row without a readable category keeps the conservative repair
-    path (criteria 9 and 13).
+    repaired, a deferred one (`deferred — clean-up`) as accepted and deferred.
+    The category comes from what the loop record really holds (criterion 13):
+    the orchestrator's classification in the Status cell first, then the
+    answer format's Dimension, where `MAINT` reads as maintainability. A
+    `SPEC` row without a classification keeps the conservative repair path
+    (criteria 9 and 13).
     """
     status = (item[7] if len(item) > 7 else "").strip().lower()
-    if not status.startswith(("taken", "fixed")):
+    if not status.startswith(("taken", "fixed", "deferred")):
         return None
-    dimension = (item[2] if len(item) > 2 else "").strip().lower()
-    known = (*stage2_review_lenses.DEFERRED_CATEGORIES, *stage2_review_lenses.REPAIR_CATEGORIES)
+    dimension = (item[2] if len(item) > 2 else "").strip().upper()
+    category = _status_category(status)
+    if category is None and (dimension == "MAINT" or status.startswith("deferred")):
+        category = "maintainability"
+    if status.startswith("fixed"):
+        detail = "repaired"
+    elif status.startswith("deferred"):
+        detail = "deferred"
+    else:
+        detail = "open"
     return {
         "id": item[0],
         "severity": (item[1] if len(item) > 1 else "MINOR").upper(),
         "disposition": "accepted",
-        "disposition_detail": "repaired" if status.startswith("fixed") else "open",
-        "category": next((name for name in known if dimension == name), None),
+        "disposition_detail": detail,
+        "category": category,
     }
 
 
@@ -15354,7 +15413,7 @@ def focused_report(root: Path, change: str) -> dict:
             continue
         status = statuses.get(source["id"], "").strip()
         lowered = status.lower()
-        if lowered.startswith(("taken", "fixed")):
+        if lowered.startswith(("taken", "fixed", "deferred")):
             disposition = "accepted"
             owners.setdefault(source.get("group") or source["id"], set()).add(source["seat"])
         elif lowered.startswith("rejected"):
@@ -16275,6 +16334,8 @@ def _review_round(
     # free round reads the whole diff with the loop's ordinary body — its focus
     # is free, so it carries no lens questions (criterion 9).
     body = "" if legacy_free else (root / "prompts" / "04b-review-loop.md").read_text(encoding="utf-8")
+    if stage["kind"] == "free-round" and state.get("lenses_run"):
+        body = focused_free_review_body(body)
     prompts: dict[str, str] = {}
     endpoints: dict[str, tuple[str, str, str]] = {}
     calls_measured: list[dict] = []

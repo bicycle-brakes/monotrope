@@ -1356,8 +1356,9 @@ into a shell. Thirteen verbs exist:
 - `review-loop` — one round of phase 4b through Pi. Fresh runs review each
   focused lens with two independent seats, then run at most one free round
   over the whole diff when the policy calls for it. Earlier snapshots retain
-  their frozen stages and two-round cap. Exit 0 means a round was written or
-  the next step was named; exit 2 means refusal and exit 3 a clean finish.
+  their frozen stages and two-round cap. Exit 0 means a round was written, or
+  that a consumed ladder named its next step without writing a round; exit 2
+  means refusal and exit 3 a clean finish.
 - `release-loop` — the loop rows into `findings.md`, after the phase-6 verdict.
   With `--stage-failed <model> --reason <text>` it retires the stage that model
   belongs to instead: the stage is consumed, the reason and a `## Stage failed`

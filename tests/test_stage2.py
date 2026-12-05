@@ -2447,12 +2447,13 @@ def test_the_free_round_reads_the_whole_diff_without_lens_questions(world: World
     free = world.reviews("pi")[-2:]
     assert len(free) == 2, "two distinct families seat the free round; the shortfall is reported, not filled"
     body = (world.root / "prompts" / "04b-review-loop.md").read_text(encoding="utf-8")
-    body_lines = [line for line in body.splitlines() if line.strip()]
+    reviewer = body.split("## For the reviewer", 1)[1].split("## For the orchestrator", 1)[0]
+    body_lines = [line for line in reviewer.splitlines() if line.strip()]
     middle = body_lines[len(body_lines) // 2]
     for call in free:
         prompt = prompt_of(call)
         assert "Lens:" not in prompt and "Check questions:" not in prompt, "round 2 asked lens questions"
-        assert middle in prompt, "the free round's prompt lost the loop's ordinary body"
+        assert middle in prompt, "the free round's prompt lost the rules for the reviewer"
         assert "+class: feature" in prompt, "the free round read the implementation diff, not the whole change diff"
 
 
@@ -37957,6 +37958,27 @@ def test_missing_implementer_evidence_refuses_the_seating(world: World) -> None:
     world.plan.unlink()
     with pytest.raises(stage2.Refused):
         stage2._implementer_families(world.root, "demo", policy)
+
+
+def test_only_an_implement_attempt_that_left_edits_restricts_the_seats(world: World) -> None:
+    """Row L6-31 (Q-38). Planted fault: a rejected implement attempt, its edits restored, bars its family."""
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    policy = stage2_review_policy.load_policy(world.root)
+    assert policy is not None
+    families = policy["model_families"]
+    first = next(iter(families))
+    second = next(model for model in families if families[model] != families[first])
+    start = dt.datetime(2026, 12, 3, 22, 0, 0, tzinfo=dt.UTC)
+    end = start + dt.timedelta(seconds=60)
+    rejected = time_records.format_entry(start, end, 60, "implement", 1, "flash", first, "rejected")
+    accepted = time_records.format_entry(start, end, 60, "implement", 2, "stage-1", second, "accepted")
+    text = world.plan.read_text(encoding="utf-8")
+    assert "## Time used" in text
+    entries = f"## Time used\n\n{rejected}\n{accepted}\n"
+    world.plan.write_text(text.replace("## Time used", entries, 1), encoding="utf-8")
+    assert stage2._implementer_families(world.root, "demo", policy) == {families[second]}, (
+        "only the accepted implement attempt left edits in the reviewed diff"
+    )
 
 
 def test_retried_chunk_coverage_keeps_standing_attempt(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

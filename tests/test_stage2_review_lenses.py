@@ -572,7 +572,7 @@ def test_model_lens_shares_and_measurement_provenance() -> None:
         )
     overtake = lenses.seat1_overtake(since_rows, pol)
     assert overtake["lenses"][LENS]["overtake"] is True
-    assert overtake["lenses"][LENS]["model"] == CHALLENGER
+    assert [item["model"] for item in overtake["lenses"][LENS]["overtakes"]] == [CHALLENGER]
     # a challenger below 20 triaged rows never flags, whatever its share
     fixed_rows = [item for item in since_rows if item["model"] == FIXED]
     thin = [item for item in since_rows if item["model"] == CHALLENGER][:19]
@@ -1155,3 +1155,147 @@ def test_free_roster_shortfall_excludes_sole_implementer() -> None:
 def test_two_seat_calibration_has_no_chao_verdict() -> None:
     result = lenses.calibration_record({"lenses": {"x": {"seats": 2, "defect_seat_counts": []}}})
     assert result["lenses"]["x"]["chao_calls_rereview"] is None
+
+
+def test_incomplete_two_seat_lens_waits_without_sole_family_rule():
+    import stage2
+
+    try:
+        roster, _, waiting = stage2._seat_lens(mini_policy(), LENS, {FIXED}, 1, {"deepseek"})
+    except stage2.Refused as error:
+        pytest.fail(f"An incomplete two-seat lens must wait: {error}")
+    assert waiting and roster["seats"] == [FIXED]
+
+
+def test_seat1_substitution_skips_challenger_family_conflict():
+    import stage2
+
+    pol = mini_policy(challenger_pool=[CHALLENGER])
+    pol["model_families"][OTHER] = "glm"
+    pol["lenses"][0]["substitutes"] = [OTHER, THIRD, CHALLENGER]
+    try:
+        roster, _, waiting = stage2._seat_lens(pol, LENS, {CHALLENGER, OTHER, THIRD}, 1, {"glm"})
+    except stage2.Refused as error:
+        pytest.fail(f"An ineligible substitute must be skipped: {error}")
+    assert not waiting and roster["seats"] == [THIRD, CHALLENGER]
+
+
+def test_focused_free_body_includes_whole_diff_without_legacy_scope():
+    import stage2
+
+    body = "A free round is confined to source code.\n## For the reviewer\nUse SPEC and MAINT.\n## For the orchestrator\nStop."
+    assert hasattr(stage2, "focused_free_review_body"), "focused free reviews need their own scope"
+    prompt = stage2.focused_free_review_body(body)
+    assert "whole change diff" in prompt and "non-source files" in prompt
+    assert "confined to source" not in prompt and "Use SPEC and MAINT" in prompt
+
+
+def test_focused_requirements_define_review_rules():
+    import stage2
+
+    prompt = stage2.focused_review_requirements({"finding_cap": 5})
+    for requirement in (
+        "English",
+        "No customer name",
+        "without the spec",
+        "SPEC",
+        "MAINT",
+        "BLOCKER",
+        "MAJOR",
+        "MINOR",
+    ):
+        assert requirement in prompt
+
+
+def test_a_sole_seat_without_an_outside_family_substitute_waits():
+    """Row L6-11, criterion 3. Planted fault: a sole seat with no eligible substitute refuses the whole run."""
+    import stage2
+
+    pol = mini_policy(lens_seats=1)
+    implementers = {"deepseek", "glm", "qwen", "minimax"}
+    try:
+        roster, notes, waiting = stage2._seat_lens(pol, LENS, {FIXED, CHALLENGER}, 1, implementers)
+    except stage2.Refused as error:
+        pytest.fail(f"A sole seat without an eligible substitute must wait, not refuse: {error}")
+    assert waiting and roster["seats"] == []
+    assert any("no eligible substitute" in note for note in notes)
+
+
+def test_a_minor_row_takes_its_category_from_the_loop_record():
+    """Row L6-13, criterion 13. Planted fault: the category is read only as a word the Dimension never holds."""
+    import stage2
+
+    def loop_row(dimension: str, status: str) -> list[str]:
+        return ["L1-1", "MINOR", dimension, "implement", "src/app.py:1", "finding", CHALLENGER, status, ""]
+
+    maint = stage2._decision_row(loop_row("MAINT", "taken — clean-up"))
+    assert maint is not None and lenses.minor_disposition(maint) == "weekly-clean-up"
+    assert lenses.repairs_required([maint]) == [], "a maintainability MINOR alone must not require a repair"
+    # the orchestrator's classification by nature wins over the reviewer's label
+    logic = stage2._decision_row(loop_row("MAINT", "taken — logic: the retry replays"))
+    assert logic is not None and lenses.minor_disposition(logic) == "repair"
+    style = stage2._decision_row(loop_row("SPEC", "taken — clear style"))
+    assert style is not None and lenses.minor_disposition(style) == "weekly-clean-up"
+    deferred = stage2._decision_row(loop_row("SPEC", "deferred — clean-up"))
+    assert deferred is not None and deferred["disposition"] == "accepted"
+    assert lenses.minor_disposition(deferred) == "weekly-clean-up"
+    # an unclassified SPEC MINOR keeps the conservative repair path
+    spec = stage2._decision_row(loop_row("SPEC", "taken — the criterion fails"))
+    assert spec is not None and lenses.minor_disposition(spec) == "repair"
+
+
+def test_every_overtake_of_seat_one_is_reported_in_one_shape():
+    """Row L6-18, criterion 18. Planted fault: a second overtaking challenger is dropped; shapes differ."""
+    pol = mini_policy()
+    rows = []
+    for model, accepted in ((FIXED, 10), (CHALLENGER, 12), (OTHER, 14)):
+        for index in range(20):
+            rows.append(
+                {
+                    "run": "r1",
+                    "source_row": f"{model}-{index}",
+                    "model": model,
+                    "lens": LENS,
+                    "date": "2026-11-09",
+                    "disposition": "accepted" if index < accepted else "rejected",
+                }
+            )
+    entry = lenses.seat1_overtake(rows, pol)["lenses"][LENS]
+    assert entry["overtake"] is True
+    assert [item.get("model") for item in entry.get("overtakes", [])] == [CHALLENGER, OTHER]
+    quiet = lenses.seat1_overtake([item for item in rows if item["model"] == FIXED], pol)["lenses"][LENS]
+    assert quiet["overtake"] is False and quiet.get("overtakes") == []
+    assert set(quiet) == set(entry), "an entry without an overtake has the same shape as one with"
+
+
+def test_report_state_reads_model_and_lens_over_triaged_rows(tmp_path, capsys):
+    """Row L6-25, criterion 18. Planted fault: the report reads accepted rows only, without model or lens."""
+    state = {
+        "rounds": {
+            "focused": {
+                "lenses": {
+                    LENS: {
+                        "seats": [
+                            {
+                                "model": FIXED,
+                                "admitted": [
+                                    {"id": "a", "severity": "MAJOR", "disposition": "accepted"},
+                                    {"id": "b", "severity": "MINOR", "disposition": "rejected"},
+                                ],
+                            }
+                        ]
+                    }
+                }
+            }
+        }
+    }
+    path = tmp_path / "state.json"
+    path.write_text(json.dumps(state), encoding="utf-8")
+    assert lenses.main(["report", "--state", str(path)]) == 0
+    shares = json.loads(capsys.readouterr().out)["shares"]
+    assert shares["by_model"].get(FIXED) == {"share": 0.5, "accepted": 1, "triaged": 2}
+    assert shares["by_lens"].get(LENS) == {"share": 0.5, "accepted": 1, "triaged": 2}
+    # a runner's persisted state keeps no dispositions: it is refused, never reported empty
+    runner = tmp_path / "runner.json"
+    runner.write_text(json.dumps({"lens": {LENS: {"seats": [FIXED, CHALLENGER]}}}), encoding="utf-8")
+    assert lenses.main(["report", "--state", str(runner)]) == 2

@@ -930,6 +930,31 @@ def model_lens_shares(rows: list[dict]) -> dict:
     return shares
 
 
+def state_share_rows(state: dict) -> list[dict] | None:
+    """Every triaged row of a decision-shaped state's focused round, with its model and lens (criterion 18).
+
+    The model is the row's own, else its seat's; the lens is the row's own
+    (its primary lens), else the lens that seated it. Accepted and rejected
+    rows both stay, so the share's denominator is the triaged rows, never the
+    accepted ones alone. None when the state holds no focused answer rows —
+    a runner-persisted state keeps its rows' dispositions in the loop record,
+    so its shares are read with `report --change`, never guessed here.
+    """
+    focused = (state.get("rounds") or {}).get("focused")
+    if not isinstance(focused, dict) or not isinstance(focused.get("lenses"), dict):
+        return None
+    rows: list[dict] = []
+    for lens_id, lens in focused["lenses"].items():
+        for seat in (lens or {}).get("seats", []):
+            if not isinstance(seat, dict):
+                continue
+            for row in seat.get("admitted", []):
+                if not isinstance(row, dict):
+                    continue
+                rows.append({**row, "model": row.get("model") or seat.get("model"), "lens": row.get("lens") or lens_id})
+    return rows
+
+
 def measurement_problems(measures: dict) -> list[str]:
     """Availability is recorded, not invented: absent token or time measures are named."""
     problems = []
@@ -969,17 +994,26 @@ def seat1_overtake(rows: list[dict], policy: dict) -> dict:
             counters.setdefault(row["model"], {"accepted": 0, "triaged": 0})
             counters[row["model"]]["triaged"] += 1
             counters[row["model"]]["accepted"] += row["disposition"] == "accepted"
-        entry: dict[str, Any] = {"overtake": False}
         fixed_count = counters.get(fixed)
+        fixed_share = (
+            fixed_count["accepted"] / fixed_count["triaged"]
+            if fixed_count and fixed_count["triaged"] >= OVERTAKE_MIN_ROWS
+            else None
+        )
+        overtakes: list[dict[str, Any]] = []
         for model, count in sorted(counters.items()):
-            if model == fixed:
+            if model == fixed or fixed_share is None or count["triaged"] < OVERTAKE_MIN_ROWS:
                 continue
-            if fixed_count and fixed_count["triaged"] >= OVERTAKE_MIN_ROWS and count["triaged"] >= OVERTAKE_MIN_ROWS:
-                fixed_share = fixed_count["accepted"] / fixed_count["triaged"]
-                share = count["accepted"] / count["triaged"]
-                if share > fixed_share:
-                    entry = {"overtake": True, "lens": lens, "model": model, "share": share, "fixed_share": fixed_share}
-        report["lenses"][lens] = entry
+            share = count["accepted"] / count["triaged"]
+            if share > fixed_share:
+                overtakes.append({"model": model, "share": share})
+        # One shape whatever the outcome: every overtaking challenger is listed (none when empty).
+        report["lenses"][lens] = {
+            "overtake": bool(overtakes),
+            "lens": lens,
+            "fixed_share": fixed_share,
+            "overtakes": overtakes,
+        }
     return report
 
 
@@ -1239,8 +1273,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command == "report" and args.state is not None:
         state = _load_state(args.state)
-        rows = round1_accepted_rows(state)
-        print(json.dumps({"accepted_rows": len(rows), "shares": model_lens_shares(rows)}, indent=2, sort_keys=True))
+        rows = state_share_rows(state)
+        if rows is None:
+            print(
+                "refused: the state holds no focused answer rows; a runner's run state keeps their dispositions "
+                "in the loop record - use `report --change <change>`.",
+                file=sys.stderr,
+            )
+            return 2
+        accepted = [row for row in rows if row.get("disposition") == "accepted"]
+        print(json.dumps({"accepted_rows": len(accepted), "shares": model_lens_shares(rows)}, indent=2, sort_keys=True))
         return 0
     if args.command in ("report", "group", "link"):
         sys.path.insert(0, str(Path(__file__).resolve().parent))
