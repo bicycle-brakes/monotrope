@@ -29,28 +29,32 @@ Bring the OpenCode Go model declarations and probe description into line with me
 
 ## Acceptance criteria
 
-1. When the declared OpenCode Go models `glm-5.3`, `grok-4.7`, `qwen3.8-max`, `kimi-k3`, `glm-5.2` and `deepseek-v4-pro` are re-measured, the evidence identifies the provider, model, date and result for each.
-   *Refuted by:* a named model lacks an attributable fresh result.
-2. When one of those models still returns access disabled, its OpenCode Go model and terms declarations are removed.
-   *Refuted by:* a freshly confirmed disabled model remains in either declaration.
-3. When one of those models answers or returns a failure other than confirmed disabled access, it is not removed on the basis of that failure.
-   *Refuted by:* a timeout or other inconclusive failure is treated as disabled access.
-4. When `mimo-v2.5` or `mimo-v2.5-pro` is confirmed deprecated by a fresh OpenCode Go measurement, its model and terms declarations are removed.
-   *Refuted by:* a freshly confirmed deprecated model remains declared.
-5. When a model is removed, references in OpenCode Go selection declarations and associated explanatory text do not continue to present it as selectable.
-   *Refuted by:* a removed model remains selectable through a list or is described as available.
-6. When the current live catalog is checked, the evidence identifies the longcat IDs it contains and whether each matching excluded ID is denied by the free rule.
-   *Refuted by:* the evidence omits a matching longcat ID or an excluded matching ID is admitted.
-7. When a model among `longcat-2.0`, `glm-5.3-flash`, `qwen3.8-flash`, `gpt-6-luna`, `claude-haiku-5-5` and `minimax-m3` remains declared, its terms reading is valid at verification or is re-read and recorded from its source.
-   *Refuted by:* a retained model has expired terms at verification without a newly recorded reading.
-8. When the compatibility probe records calls in findings, its docstring describes that recording.
-   *Refuted by:* the docstring still claims no record is written or omits the findings record.
+1. When the OpenCode Go models `glm-5.3`, `grok-4.7`, `qwen3.8-max`, `kimi-k3`, `deepseek-v4-pro`, `gpt-6-luna` and `gpt-5.6-luna` are assessed, dated evidence identifies the provider, model and result for each, using the 2026-12-05 prepare-loop jobs `20261205T060144Z-be26a0` and `20261205T061649Z-014d81` for the first four and one measurement before 2026-12-15 for each remaining model.
+   *Refuted by:* a named model lacks attributable evidence or an outstanding measurement is taken after the deadline.
+2. When one of those models returns HTTP 403 with text containing `Model access is disabled`, its OpenCode Go model and terms declarations are removed.
+   *Refuted by:* a model with that result remains in either declaration.
+3. When one of those models answers or returns any result other than that specified 403, it is retained on that evidence.
+   *Refuted by:* a timeout, 410 `ModelDeprecated`, or another inconclusive result causes removal.
+4. While `glm-5.2`, `mimo-v2.5` and `mimo-v2.5-pro` remain declared, their existing unreachable marks are retained and refreshed if evidence warrants it.
+   *Refuted by:* one is removed or its unreachable mark is lost.
+5. When a model is removed, OpenCode Go selection declarations and present-tense explanatory text no longer present it as selectable.
+   *Refuted by:* a removed model remains selectable or present-tense text describes it as available.
+6. When the 2026-12-05 live catalog's `longcat-2.5` spellings are assessed, both `free_stage` and `online_free` exclude every such spelling, including `longcat-2.5-free` and `longcat-2.5-preview-free`.
+   *Refuted by:* either rule admits a matching catalog ID or either named spelling.
+7. When an OpenCode Go model among `glm-5.3-flash`, `qwen3.8-flash`, `gpt-6-luna`, `claude-haiku-5-5` and `minimax-m3` remains declared, its source is re-read and its record carries the reading date and a validity end after 2026-12-14.
+   *Refuted by:* a retained model lacks a sourced re-reading, reading date, or end date after 2026-12-14.
+8. When a terms re-reading finds longer retention, training use, or a model absent from the source, the old record is kept and implementation stops for the maintainer.
+   *Refuted by:* the changed terms are accepted or the model is dropped without the maintainer's decision.
+9. When a model is removed, its terms need not be re-read for this change.
+   *Refuted by:* completion requires renewing terms for a removed model.
+10. When the compatibility probe records calls in findings, its docstring describes that recording.
+    *Refuted by:* the docstring claims no record is written or omits the findings record.
 
 ## Non-goals
 
-- Enabling provider access, changing the model-selection architecture, or changing Z.ai declarations based on an OpenCode Go measurement.
-- Removing models on ambiguous failures or changing provider terms without reading their source.
-- Changing probe recording behaviour or broadening the free exclusion policy beyond the catalog check.
+- Enabling provider access, changing selection architecture or applying OpenCode Go results to Z.ai.
+- Re-reading other models' terms, including the lapsed `longcat-2.0` record; the other 2026-12-14 expiries are separate follow-up work.
+- Changing probe recording behaviour or rewriting dated measurement history and quoted sources.
 
 ## Protected areas
 
@@ -64,4 +68,4 @@ Customer data and customer-instance content remain outside this framework change
 
 ## Open decisions
 
-[DETAIL] Use fresh provider-specific results for the two historically deprecated IDs as well as disabled IDs: this is reversible and avoids treating an old measurement as current. An inconclusive result is reported rather than reclassified as disabled or deprecated.
+None open. The reversible interpretations of the review findings and their reasons are recorded in `decisions.md`, round 1; the existing decision to keep the three marked models remains in force.
