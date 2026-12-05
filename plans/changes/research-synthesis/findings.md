@@ -467,3 +467,120 @@ Stage-2 call, 2026-12-05: implement · attempt 3 · route stage-1 · endpoint cl
 > FAILED tests/test_stage2_swarm.py::test_wrapped_and_corrected_seats_complete_explore
 > 75 failed, 11 passed in 68.62s (0:01:08)
 > ```
+
+Stage-2 call, 2026-12-05: implement · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason Z.ai answered unrecognized_model for glm-5.3-flash on 2026-12-05 · leak check clean over 1417 files, 6709 commits, 12 rules.
+
+> Attempt 1 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2_research_run.py` +26 -1
+> - `tests/test_stage2_swarm.py` +5 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_atomic_test_log.py`, `tests/test_pi_contract.py`, `tests/test_research_capture.py`, `tests/test_research_synthesis.py`, `tests/test_stage2_availability.py`, `tests/test_stage2_declaration.py`, `tests/test_stage2_free.py`, `tests/test_stage2_go_access.py`, `tests/test_stage2_repository_pathlock.py`, `tests/test_stage2_research_availability.py`, `tests/test_stage2_research_catalog.py`, `tests/test_stage2_research_deep_review.py`, `tests/test_stage2_research_substitute.py`, `tests/test_stage2_swarm.py`, `tests/test_stage2_terms_expiry.py`, `tests/test_standin_call_counter.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>     ) -> None:
+>         """Warnings first emitted at dispatch survive each caller, including midnight and changed day counts."""
+>         world = request.getfixturevalue("sworld" if preparation == "research-run" else "world")
+>         if preparation == "research-run":
+>             world.complete()
+>             prepare = world.run
+>             model = "mimo-v2.6-pro"
+>         elif preparation == "review":
+>             world.write_record([("L1-1", FIXED, "no")], state=loop_state(("free",)))
+>             world.script(pi=[{"stdout": rows(1)}] * 3)
+>     
+>             def prepare():
+>                 return world.run("review-loop")
+>     
+>             model = TEST_LADDER[0]
+>         elif preparation == "research":
+>             from test_stage2_research_availability import Fixture
+>     
+>             fx = Fixture(world, monkeypatch)
+>             prepare, read_receipt = fx.prepare, fx.receipt
+>             model = "deepseek-v4.1-flash"
+>         else:
+>             enable(world)
+>     
+>             def prepare():
+>                 return world.run("prepare-loop")
+>     
+>             def read_receipt():
+>                 return receipt(world)
+>     
+>             model = TEST_LADDER[0]
+>         set_terms(world, model, valid_until=expiry)
+>         day = dt.date(2026, 10, 27)
+>         monkeypatch.setattr(stage2, "terms_today", lambda: day)
+>         dispatch = stage2.dispatch_go
+>     
+>         def cross_midnight(root, ident, send, *args, **kwargs):
+>             nonlocal day
+>             if ident == model:
+>                 day = dt.date(2026, 10, 28)
+>             result = dispatch(root, ident, send, *args, **kwargs)
+>             # By evidence creation even this dispatch's warning is out of date:
+>             # recomputing only at the end cannot recover what was printed.
+>             day = dt.date(2026, 10, 29) if ident == model else day
+>             return result
+>     
+>         monkeypatch.setattr(stage2, "dispatch_go", cross_midnight)
+>         assert prepare() == 0
+>         output = capsys.readouterr().out
+>         emitted = list(
+>             dict.fromkeys(
+>                 line.removeprefix("Terms warning: ") for line in output.splitlines() if line.startswith("Terms warning: ")
+>             )
+>         )
+>         days = (dt.date.fromisoformat(expiry) - dt.date(2026, 10, 28)).days
+>         warning = f"the data terms of {model} expire on {expiry} ({days} days left)"
+>         assert warning in emitted, "the synthetic probe did not print the midnight warning"
+>         if preparation == "research-run":
+>             evidence = world.research.read_text(encoding="utf-8")
+> >           assert emitted and all(item in evidence for item in emitted), "research publication lost dispatch warnings"
+> E           AssertionError: research publication lost dispatch warnings
+> E           assert (['the data terms of mimo-v2.6-pro expire on 2026-10-31 (3 days left)'] and False)
+> E            +  where False = all(<generator object _check_dispatch_time_warning_evidence.<locals>.<genexpr> at 0x1107f4520>)
+>
+> tests/test_stage2_terms_expiry.py:660: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_research_deep_review.py::test_an_unresolved_claim_outside_every_disagreement_fails_the_judge
+> FAILED tests/test_stage2_research_deep_review.py::test_a_tight_judge_limit_is_announced_before_any_topic_call
+> FAILED tests/test_stage2_research_deep_review.py::test_a_pi_answer_without_its_measured_model_is_a_failed_slot
+> FAILED tests/test_stage2_research_deep_review.py::test_an_empty_neighbour_packet_always_names_its_gap
+> FAILED tests/test_stage2_research_substitute.py::test_failure_and_exhaustion_record_reason
+> FAILED tests/test_stage2_research_substitute.py::test_history_records_original_replacement_and_reason
+> FAILED tests/test_stage2_research_substitute.py::test_claims_and_scores_credit_substitute
+> FAILED tests/test_stage2_swarm.py::test_volatile_fact_governance_remains_a_human_proposal
+> FAILED tests/test_stage2_research_substitute.py::test_dispatch_checks_admission_terms_and_leaks
+> FAILED tests/test_stage2_research_substitute.py::test_expired_persisted_substitute_fails_without_reswap
+> FAILED tests/test_stage2_swarm.py::test_only_the_runner_appends_research - As...
+> FAILED tests/test_stage2_terms_expiry.py::test_dispatch_time_warnings_reach_every_callers_evidence[2026-11-04-research-run]
+> FAILED tests/test_stage2_terms_expiry.py::test_dispatch_time_warnings_reach_every_callers_evidence[2026-10-31-research-run]
+> 13 failed, 1084 passed in 256.27s (0:04:16)
+>
+> Standard error, last lines:
+> Exception ignored in atexit callback: <function cleanup_numbered_dir at 0x1064fd580>
+> Traceback (most recent call last):
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 372, in cleanup_numbered_dir
+>     try_cleanup(path, consider_lock_dead_if_created_before)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 341, in try_cleanup
+>     maybe_delete_a_numbered_dir(path)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 293, in maybe_delete_a_numbered_dir
+>     rm_rf(garbage)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 168, in rm_rf
+>     shutil.rmtree(str(path), onexc=onerror)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 759, in rmtree
+>     _rmtree_safe_fd(stack, onexc)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 674, in _rmtree_safe_fd
+>     topfd = os.open(name, os.O_RDONLY | os.O_NONBLOCK, dir_fd=dirfd)
+>             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+>   File "<repo>/tests/stand_in_log_guard.py", line 134, in os_open
+>     check(path, "os.open")
+>   File "<repo>/tests/stand_in_log_guard.py", line 119, in check
+>     raise RawStandInLogAccess(message)
+> stand_in_log_guard.RawStandInLogAccess: raw os.open of the declared stand-in counter calls.jsonl.counts.json at <repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py:168: use atomic_test_log.append_counted
+> ```

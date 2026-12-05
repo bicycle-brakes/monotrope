@@ -2920,14 +2920,20 @@ class Run:
                     bind(slim, evidence)
             if slim is None:
                 # No sidecar, no reference: the record publishes inline, the form every reader has
-                # always measured, so nothing is lost and the change stays measurable.
+                # always measured, so nothing is lost and the change stays measurable. A sidecar this
+                # call already wrote would be an orphan beside the inline record, so it is withdrawn.
                 slim = text
+                self.withdraw_evidence()
                 with contextlib.suppress(ResearchSnapshotError, StoreWriteError):
                     bind(slim, None)
         try:
             self.runner.publish_research(self.ctx.research, prepared, slim)
         except BaseException:
             self.store.restore_clear(staging)
+            # The publication failed in this process, so nothing references the sidecar it wrote:
+            # withdrawing it keeps the stored results reusable exactly as before the sidecar existed
+            # (F-28). Only a process killed between the two writes leaves an orphan (criterion 27).
+            self.withdraw_evidence()
             raise
         if staging is not None:
             self.store.commit_clear()
@@ -2951,6 +2957,25 @@ class Run:
         )
         self.runner.write_atomic(directory / f"{self.run_id}.md", front.encode("utf-8") + envelope)
         return research_records.sidecar_rel(self.change, self.run_id), digest
+
+    def withdraw_evidence(self) -> None:
+        """Remove this run's own sidecar when this call wrote it and no reference to it became visible.
+
+        Only the failing publication call itself withdraws, and only while research.md names no
+        reference to the sidecar: a reference that did land keeps its evidence, and an unreadable
+        research.md keeps it too, because whether the reference landed is then unknown. The next
+        start never deletes a sidecar; it restores the missing reference instead (criterion 27).
+        """
+        assert self.run_id is not None and self.ctx is not None
+        own = f"{research_records.EVIDENCE_DIR}/{self.run_id}.md"
+        try:
+            text = self.ctx.research.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            return
+        if own in research_records.referenced_paths(text):
+            return
+        with contextlib.suppress(OSError):
+            (self.root / research_records.sidecar_rel(self.change, self.run_id)).unlink(missing_ok=True)
 
     def slot_rows(self) -> list[dict]:
         """The manifest's slot rows, as the one-line summary and the record itself read them."""

@@ -2759,7 +2759,8 @@ def test_volatile_fact_governance_remains_a_human_proposal(sworld: SwarmWorld) -
         check=True,
     )
     sidecars = sorted(str(path.relative_to(sworld.root)) for path in evidence_dir(sworld).glob("*.md"))
-    assert [line.split()[-1] for line in done.stdout.splitlines()] == sorted(
+    # git lists changed tracked files before untracked ones, so both sides are compared sorted.
+    assert sorted(line.split()[-1] for line in done.stdout.splitlines()) == sorted(
         ["plans/INDEX.md", "plans/changes/demo/research.md", *sidecars]
     )
 
@@ -2973,7 +2974,8 @@ def test_only_the_runner_appends_research(sworld: SwarmWorld) -> None:
         check=True,
     )
     sidecars = sorted(str(path.relative_to(sworld.root)) for path in evidence_dir(sworld).glob("*.md"))
-    assert [line.split()[-1] for line in done.stdout.splitlines()] == sorted(
+    # git lists changed tracked files before untracked ones, so both sides are compared sorted.
+    assert sorted(line.split()[-1] for line in done.stdout.splitlines()) == sorted(
         ["plans/INDEX.md", "plans/changes/demo/research.md", *sidecars]
     )
     sworld.rewind()
@@ -3959,6 +3961,10 @@ def test_a_failed_append_binding_write_ends_incomplete_with_exit_one(
     text = sworld.research.read_text(encoding="utf-8")
     assert manifest_of(sworld)["status"].startswith("incomplete"), "the record must not read complete"
     assert "state-store-unwritable" in text
+    # The record fell back to the inline form, so the sidecar written before the failed binding
+    # would be an orphan no reference names: it is withdrawn, never left beside the inline record.
+    assert "```research-swarm/v2 manifest" in text, "the record published inline"
+    assert not list(evidence_dir(sworld).glob("*.md")), "no orphan sidecar beside the inline record"
 
 
 def test_a_failed_store_finish_never_leaves_a_complete_publication(
@@ -4022,6 +4028,7 @@ def test_a_failed_publication_keeps_the_results_reusable(sworld: SwarmWorld, mon
     with contextlib.suppress(OSError):
         sworld.run()
     assert "research-swarm/v2" not in sworld.research.read_text(encoding="utf-8"), "nothing was published"
+    assert not list(evidence_dir(sworld).glob("*.md")), "the failed publication withdrew its unreferenced sidecar"
     monkeypatch.setattr(stage2, "publish_research", real)
     (sworld.bin / "calls.jsonl").unlink()
     assert sworld.run() == 0
