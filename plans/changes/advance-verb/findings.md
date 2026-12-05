@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-24
 created: 2026-11-24
 last_reviewed: 2026-11-24
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-z40g
@@ -536,7 +536,7 @@ Stage-2 call, 2026-12-04: review · endpoint openai-codex · model gpt-6.1-terra
 |---|---|---|---|---|---|---|---|---|
 | F-1 | MAJOR | SPEC | base | scripts/lanes.py:614 | The `add`, `remove`, `clear` and `hold` commands take only the file lock, not the lane lock held by `advance`. For example, `hold` can return successfully while `advance` is running a step; after that step finishes, `advance` can start another step without rereading the new hold mark. Operator changes must use the same locks as `advance`. [Criterion 29] | Codex | taken — criterion 29: add, remove, clear and hold take the lane lock that advance holds, so a hold during a step takes effect before the next one; a test must be red first | — |
 | F-2 | MAJOR | SPEC | base | scripts/lanes.py:193 | If an existing `lanes.json` contains invalid UTF-8 bytes, `read_text` raises `UnicodeDecodeError`, which is not caught by the read-error handler. The command terminates with a traceback and exit 1 instead of refusing the malformed file with exit 2. [Criteria 3 and 17] | Codex | taken — criteria 3 and 17: an existing lanes.json with invalid UTF-8 is refused with exit 2; a test must be red first | — |
-| F-3 | [AMBIGUITY] MAJOR | SPEC | base | scripts/next_step_schema.json:11; tests/test_lanes.py:447 | The spec names `implement`, `prepare-loop` and `release-loop` among the six allowed steps, but also requires the driver to validate instructions against the existing next-step contract. That contract permits only `review`, `repair`, `review-loop` and `hand`, so an instruction naming any of those three allowed steps is rejected before it can run. The acceptance test exercises only the other three allowed verbs. It is unclear whether the contract must be extended or those steps are intentionally unreachable. [Criteria 5 and 8] | Codex | open | — |
+| F-3 | [AMBIGUITY] MAJOR | SPEC | base | scripts/next_step_schema.json:11; tests/test_lanes.py:447 | The spec names `implement`, `prepare-loop` and `release-loop` among the six allowed steps, but also requires the driver to validate instructions against the existing next-step contract. That contract permits only `review`, `repair`, `review-loop` and `hand`, so an instruction naming any of those three allowed steps is rejected before it can run. The acceptance test exercises only the other three allowed verbs. It is unclear whether the contract must be extended or those steps are intentionally unreachable. [Criteria 5 and 8] | Codex | taken — criterion 8 (Q-28): next_step_schema.json permits all six steps, and the runner writes implement, prepare-loop and release-loop where its own message names them; a test per verb must be red first | — |
 
 Reviewed commit: 62fae821dd5f689a94ff83173f7aaf0a56bcfa34
 

@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-24
 created: 2026-11-24
 last_reviewed: 2026-11-24
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-z40g
@@ -524,3 +524,18 @@ context: |
   Architecture change: none; ADR 0026 holds as written.
 
 In the context of two ways to start a runner step, facing a choice between an exception in ADR 0026 and one launcher for all steps, we decided on one launcher, to achieve one entry point and a job record for every step, accepting a small rebuild of `start_step` and an adapted criterion. — 2026-12-03
+
+## Q-28 · Ambiguity F-3: steps that can never arrive
+
+asked: 2026-12-04
+answer: "Extend the contract now — maintainer answered on 2026-12-04 (AskUserQuestion), against the recommendation: the runner can write all six allowed steps."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: which steps the lane driver may start.
+  Intention: phase 6 needs one reading before the decision pull request.
+  Today: six steps are allowed, but next.json can name only review, repair, review-loop and hand.
+  Repository change: scripts/next_step_schema.json and the runner that writes next.json.
+  Architecture change: a wider next-step contract.
+
+In the context of three allowed steps that can never arrive, facing a choice between leaving them unreachable and extending the contract, we decided to extend it, to let the driver run every allowed step, accepting a larger change in the runner — 2026-12-04

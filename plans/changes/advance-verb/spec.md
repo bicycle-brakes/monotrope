@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-24
 last_reviewed: 2026-11-24
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-z40g
@@ -51,8 +51,9 @@ On 2026-11-24 lanes waited for a hand start between 03:20 and 08:00 (`decisions.
    *Refuted by:* A different step runs, the runner is called in-process or as a direct child, or the driver continues before the job has ended.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-10`, `decisions.md#Q-27`.
 8. While the central allow list has its initial values, only `repair`, `review`, `review-loop`, `release-loop`, `prepare-loop` and `implement` are allowed.
-   *Refuted by:* A listed verb is refused as disallowed or another verb is accepted.
-   *Basis:* `decisions.md#Q-10`.
+   The next-step contract permits these six and `hand`, and the runner writes each of them where its own message names that step: `implement` after a spec review that admits it, `prepare-loop` after an accepted implement, `release-loop` where a call is refused until the loop is released.
+   *Refuted by:* A listed verb is refused as disallowed, another verb is accepted, or one of the six can never be written to `next.json`.
+   *Basis:* `decisions.md#Q-10`, `decisions.md#Q-28`.
 9. While the central counted list has its initial values, `implement`, `repair` and `review` count as verify-bearing steps.
    *Refuted by:* One of these is not counted or an unlisted verb is counted.
    *Basis:* `decisions.md#Q-10`.
