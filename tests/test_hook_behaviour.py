@@ -845,7 +845,14 @@ def test_guard_source_is_scanned_before_it_is_loaded(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    "plant", ["import posix\nposix.system('true')", "import asyncio", "import ctypes", "from posix import system"]
+    "plant",
+    [
+        "import posix\nposix.system('true')",
+        "from posix import system\nsystem('true')",
+        "import pty\npty.spawn('true')",
+        "import asyncio\nasyncio.run(asyncio.create_subprocess_shell('true'))",
+        "import ctypes\nctypes.CDLL(None).system(b'true')",
+    ],
 )
 def test_guard_imports_stay_on_the_closed_list(tmp_path: Path, plant: str) -> None:
     rel = "scripts/merge_guard.py"

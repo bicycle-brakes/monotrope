@@ -428,3 +428,36 @@ Reviewed commit: 96b93819e8c99a29b50cc7aa9ac264e91b3ecf16
 
 Phase 6 verdict: codex 01a243bb-da3a-7d51-b98c-117f49f2f415, 2026-12-05
 Reviewer session: codex 01a243bb-da3a-7d51-b98c-117f49f2f415 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-05: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1415 files, 6663 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-05
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | BLOCKER | SPEC | base | tests/test_hook_behaviour.py::test_guard_imports_stay_on_the_closed_list | Three parameter cases plant only an import of `asyncio`, `ctypes` or `posix.system`; they do not start a program or import one of the modules prohibited by the spec. The test fails with the switch because its own allowlist rejects those imports, so those cases provide no evidence that it catches a real guard fault. [AC2] | Codex | fixed — guard test — tests/test_hook_behaviour.py::test_guard_imports_stay_on_the_closed_list | yes — guard test — tests/test_hook_behaviour.py::test_guard_imports_stay_on_the_closed_list |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_hook_behaviour.py::test_registration_template_silencers_are_detected — fault: adds `|| true` to a registration template — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_adapter_name_alone_is_not_delegation — fault: replaces the guard command with an echo of the adapter path — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_every_guard_group_has_matcher — fault: adds a guard group without a matcher — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_imported_subprocess_call_is_scanned — fault: imports and calls `subprocess.run` through an alias — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_quoted_separator_is_not_delegation — fault: places the adapter command inside quoted text passed to `echo` — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_dev_null_prefix_is_real_file — fault: redirects output to `/dev/null` — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_alias_process_guard_fault — fault: imports and calls `subprocess` through an alias — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_exact_delegation_guard_fault — fault: prefixes the guard command with `false &&`, preventing execution — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_shell_token_guard_fault — fault: adds the prohibited shell form `|| true` — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_process_starts_are_forbidden — fault: imports `subprocess`, `pty` or `multiprocessing`, or uses prohibited `os` process functions through aliases — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_ordinary_strings_are_not_commands — fault: imports `subprocess` into a guard module — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_command_is_pinned_independently_of_template — fault: changes both the registration and template to echo the adapter path — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_wildcard_os_import_is_rejected — fault: imports `os` names by wildcard and calls `system` — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_registration_variable_is_pinned — fault: supplies a silenced registration command through a variable — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_os_is_used_only_by_attribute — fault: obtains and calls `os.system` through `getattr` — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_registration_changed_later_is_pinned — fault: appends `|| true` to a registration after its initial definition — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_imports_stay_on_the_closed_list — fault: one case calls `posix.system`; three cases only import `asyncio`, `ctypes` or `posix.system` — catches without switch: no for the three import-only cases, because they plant no prohibited process start or prohibited import; yes for the `posix.system` call.
+
+Reviewed commit: 3efa6d4bab14aa0aac22dc687fdf218decba7ea6
+
+Phase 6 verdict: codex 01a243d5-6a7c-78f3-8c25-f93eba8d66f9, 2026-12-05
+Reviewer session: codex 01a243d5-6a7c-78f3-8c25-f93eba8d66f9 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
