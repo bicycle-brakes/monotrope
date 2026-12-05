@@ -5,7 +5,7 @@ status: draft
 implementation_status: none
 date: 2026-12-03
 last_reviewed: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-wq1m
@@ -347,3 +347,139 @@ context: |
   Architecture change: none.
 
 In the context of a lookup that returned empty pages, facing a choice between using and discarding it, we decided discarding it as evidence, to achieve no conclusion from an unread source, accepting that known incidents stay unknown. — 2026-12-03
+
+## Q-16 · Ambiguity S-1
+
+asked: 2026-12-03
+answer: "Reading A — maintainer answered on 2026-12-04 (chat, question 3 of 12): the exceptions of the terms check stay and are named in the spec; Codex and Claude need no model reading."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-1 of the first spec review, facing two readings, we decided on the exceptions stay, to settle the spec, accepting a check that differs by call — 2026-12-04
+
+
+## Q-17 · Ambiguity S-2
+
+asked: 2026-12-03
+answer: "Reading B — maintainer answered on 2026-12-04 (chat, question 3 of 12): the free review models stay exempt from the terms reading, as named in ADR 0021."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-2 of the first spec review, facing two readings, we decided on the free models stay exempt, to settle the spec, accepting a check that differs by call — 2026-12-04
+
+
+## Q-18 · Ambiguity S-3
+
+asked: 2026-12-03
+answer: "Reading A — maintainer answered on 2026-12-04 (chat, question 4 of 12): when admission refuses a route, the runner goes on to the next declared route with a notice. Added the same day: a model call that fails because a usage limit is reached or the provider cannot be reached also goes on to the next route; any other failure stops."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-3 of the first spec review, facing two readings, we decided on go on with a notice, to settle the spec, accepting a replacement may run where a stop was expected — 2026-12-04
+
+
+## Q-19 · Ambiguity S-4
+
+asked: 2026-12-03
+answer: "Seats filled by cost stay — maintainer answered on 2026-12-04 (chat, question 5 of 12): research seats and review models are still filled by cost, only from the registry."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-4 of the first spec review, facing two readings, we decided on cost-filled seats from the registry, to settle the spec, accepting the model of those seats is not fixed in advance — 2026-12-04
+
+
+## Q-20 · Ambiguity S-5
+
+asked: 2026-12-03
+answer: "Reading A — maintainer answered on 2026-12-04 (chat, question 5 of 12): the runner reads its routes from the registry and keeps no second list."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-5 of the first spec review, facing two readings, we decided on one list, to settle the spec, accepting no independent second declaration to compare — 2026-12-04
+
+
+## Q-21 · Ambiguity S-6
+
+asked: 2026-12-03
+answer: "Maintainer answered on 2026-12-04 (chat, questions 1 and 13): explore for bounded changes and spikes runs on Haiku (built in coding-harness-364q); the last draft fallback is Sonnet, Opus reviews the spec; ADR 0016 decision 4 is amended with the registry ADR."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-6 of the first spec review, facing two readings, we decided on Haiku explores, Sonnet drafts as fallback, to settle the spec, accepting more Claude quota — 2026-12-04
+
+
+## Q-22 · Ambiguity S-7
+
+asked: 2026-12-03
+answer: "Reading A — maintainer answered on 2026-12-04 (chat, question 6 of 12), against the recommendation: the registry also covers phases done by hand; their model names in the guides are kept in step by a check against the registry."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-7 of the first spec review, facing two readings, we decided on hand steps are covered, to settle the spec, accepting nothing can enforce the model of a step done by hand — 2026-12-04
+
+
+## Q-23 · Ambiguity S-8
+
+asked: 2026-12-03
+answer: "The exception stays — maintainer answered on 2026-12-04 (chat, question 3 of 12): online research carries public data and keeps its exception from the allowlist, named in the spec."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-8 of the first spec review, facing two readings, we decided on the public-data exception stays, to settle the spec, accepting a check that differs by call — 2026-12-04
+
+
+## Orchestrator `[DETAIL]` resolutions for round-1 spec review (S-9..S-12, 2026-12-05)
+
+- **[DETAIL] S-9:** OpenCode Go joins implement and repair only when a write-capable, confined route for it exists; until then it serves reviews and research only.
+- **[DETAIL] S-10:** implement uses Codex at effort `medium`, as built in `coding-harness-364q`; the registry holds that value.
+- **[DETAIL] S-11:** repair stays Codex, then Sonnet (maintainer, 2026-12-04, question 2 of 12); the registry changes no repair route.
+- **[DETAIL] S-12:** the Z.ai deadline is met by `coding-harness-364q` on its own; this change carries no deadline.
+- **[DETAIL] Kit (maintainer, 2026-12-04):** models and routes are declared per repository; no model name or home path is fixed in code; the kit manifest and the empty-repository probe cover the registry.
