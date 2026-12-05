@@ -6,7 +6,7 @@ status: draft
 implementation_status: none
 date: 2026-12-03
 last_reviewed: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-wq1m
@@ -28,11 +28,11 @@ Chosen: the separate registry, because the interview permits the choice and its 
 
 ## Interfaces
 
-The registry reader gives each runner verb, research-swarm dispatcher and judge a validated route; the common admission decision receives the resolved endpoint, model, data class and current time and returns admission or a refusal before the existing leak check and dispatch. Diagnostics identify the refused route and reason. Prompts and current workflow documentation are checked against the same declarations, not generated.
+The registry reader gives each runner verb, research-swarm dispatcher and judge a validated route; the common admission decision receives the resolved endpoint, model, data class and current time and returns admission or a refusal before the existing leak check and dispatch. The decision preserves the Codex, Claude and free-review terms exceptions and the public-research allowlist exception. A refused route is announced and the next route tried; usage-limit or unreachable-provider failures also advance, while other call failures stop. Diagnostics identify the refused route and reason. Prompts and current workflow documentation are checked against the same declarations, not generated.
 
 ## Data model
 
-`model-registry.yaml`, written only by maintainer decision, holds a schema version and a record per workflow step or named swarm role, including primary and ordered fallback route, endpoint, model, transport, effort, data class, timeout and attempts. Dynamic review membership and cost ordering remain derived from the provider declarations; the registry identifies the policy rather than freezing its output. `model-endpoints.yaml` remains the authority for endpoints, allowed data classes, model exclusions, terms and expiry; `provenance.yaml` maps the new path to `human-decided`. Missing, malformed or conflicting declarations fail closed.
+`model-registry.yaml`, written only by maintainer decision, holds a schema version and a record per workflow step or named swarm role, including primary and ordered fallback route, endpoint, model, transport, effort, data class, timeout and attempts. Cost-filled research and review membership remain derived from declared candidates and availability under the registry policy; the registry does not freeze their output. Manual phases are declared and documentation checked, though manual use cannot be enforced. The kit manifest and empty-repository probe consume each repository’s own registry without fixed model or home-path values. `model-endpoints.yaml` remains the authority for endpoints, allowed data classes, model exclusions, terms and expiry; `provenance.yaml` maps the new path to `human-decided`. Missing, malformed or conflicting declarations fail closed.
 
 ## ADR draft
 

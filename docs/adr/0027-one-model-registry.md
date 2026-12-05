@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-12-03
 last_reviewed: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-05
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: codex, version: "2026-12-03"}
@@ -34,7 +34,7 @@ At baseline `bf52f67f702b`, workflow model choices and admission checks are dist
 
 ## Decision
 
-Chosen option: "Separate human-held workflow registry". The registry declares the routes and their limits for runner steps and the research swarm; every provider call passes shared fail-closed admission and the existing leak check. Provider terms remain in the endpoint declaration. Implement and repair try OpenCode Go, Codex, then Sonnet. Prompts and current documentation are checked against the registry; review models retain cost-derived order.
+Chosen option: "Separate human-held workflow registry". The registry declares the routes and their limits for runner steps and the research swarm; every provider call passes shared fail-closed admission and the existing leak check. Provider terms remain in the endpoint declaration. Implement and repair use Codex then Sonnet; OpenCode Go joins only when a confined write-capable route exists. Bounded and spike exploration use Haiku; the last draft fallback uses Sonnet. Manual phases are declared and their guides checked, although manual use cannot be enforced. Existing cost-filled research and review seats remain cost-filled from registry declarations. Codex and Claude have no per-model terms reading, free review models retain their terms-reading exemption, and online public-data research retains its allowlist exemption. A refusal is announced and advances to the next route; usage-limit and unreachable-provider failures also advance, while other call failures stop. Prompts and current documentation are checked against the registry; review models retain cost-derived order.
 
 ## Consequences
 
