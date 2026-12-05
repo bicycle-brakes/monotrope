@@ -25741,7 +25741,7 @@ def codex_repair_doctrine_problems(texts: dict[str, str]) -> list[str]:
             "WORKFLOW Reads",
             reads,
             (
-                "Codex's review, draft and repair calls are not confined in their reads",
+                "Codex's review, draft, implement and repair calls are not confined in their reads",
                 "only the prompt's request bounds them",
                 "ADR 0017 retains ADR 0016's residual risks for ignored files, external paths and the git directory",
             ),
@@ -25835,7 +25835,7 @@ def test_codex_repair_doctrine_and_endpoint_remarks_agree() -> None:
             "WORKFLOW call settings",
         ),
         (
-            "Codex's review, draft and repair calls are not confined in their reads",
+            "Codex's review, draft, implement and repair calls are not confined in their reads",
             "Codex's review and draft calls are not confined in their reads",
             "WORKFLOW Reads",
         ),
@@ -33477,6 +33477,7 @@ def test_codex_implement_prompt_allows_tests_but_forbids_commits(world: World) -
     assert "you must not commit" in codex, "the Codex prompt allows a commit"
     assert "You cannot run commands" not in codex
     assert "Execute nothing yourself" not in codex
+    assert "A repair owes" not in codex
     assert "file tools but no command tool (a Codex repair" not in codex
     assert "the runner runs the post-run checks" in codex, "the Codex prompt lost the runner's checks"
     claude = stage2.implementation_prompt(ctx, "baseline-sha", [])
@@ -33539,6 +33540,7 @@ def test_failed_sonnet_call_advises_restart(
     captured = capsys.readouterr()
     out = captured.out + captured.err
     assert "start the implement run again" in out, "the failed call lost the restart advice"
+    assert "before any work was checked" not in out, "the advice misstates the retry history"
     assert "--stage2-off" not in out, "the advice recommends the override"
     assert len(world.calls("codex")) == int(retry), "a route started after a failed model call"
 
@@ -37807,3 +37809,26 @@ def test_explore_scrubs_stored_key_from_answer_and_streams(
     assert "short-key" not in world.research.read_text()
     assert "short-key" not in captured.out + captured.err
     assert "ANTHROPIC_AUTH_TOKEN" not in world.calls("claude")[0]["env"]
+
+
+def test_codex_implement_refuses_changed_prompt_boundary(world: World) -> None:
+    """The Codex boundary must not silently retain contradictory command instructions."""
+    prompt = world.root / "prompts/04-implement.md"
+    prompt.write_text(prompt.read_text().replace("file tools but no command tool", "file tools only"))
+    ctx = stage2.Context(world.root, "demo", world.plan.parent, "demo-1")
+    try:
+        stage2.implementation_prompt(ctx, "baseline-sha", [], endpoint=stage2.CODEX)
+    except stage2.Refused:
+        return
+    pytest.fail("a changed command boundary must refuse the Codex prompt")
+
+
+def test_explore_scrubs_stored_key_from_failed_call(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(stage2, "read_secret", lambda _name: "short-key")
+    world.script(claude=[{"stdout": "partial short-key", "stderr": "error short-key", "exit": 1}])
+    assert world.run("explore") != 0
+    captured = capsys.readouterr()
+    assert "short-key" not in captured.out + captured.err
+    assert "short-key" not in world.research.read_text()

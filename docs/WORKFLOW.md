@@ -1539,13 +1539,13 @@ path or a script file passes it, as it does for the merge rules in §2.
 
 **Reads: confined for the Claude Code calls, asked for Codex and for the
 loop.** Every Claude Code call (explore, the draft's GLM attempt, implement,
-`spec-review` and the Sonnet 5.5 fallback attempts) starts in the worktree
+`spec-review` and the Sonnet 5.5 attempts) starts in the worktree
 with `--restricted` and no `--add-dir`.
 `claude --help` says `--restricted` "confines the file tools to the working
 directories", so the credential file `~/.config/cc-routing/secrets.env`, which
 lies outside the worktree, is outside what those calls' file tools reach.
 **That is the program's documented behaviour, not measured here:** no test has
-run it against a path outside the worktree. Codex's review, draft and repair
+run it against a path outside the worktree. Codex's review, draft, implement and repair
 calls are not confined in their reads: only the prompt's request bounds them.
 ADR 0017 retains ADR 0016's residual risks for ignored files, external paths
 and the git directory. **The review loop's Pi calls are not Claude Code calls,

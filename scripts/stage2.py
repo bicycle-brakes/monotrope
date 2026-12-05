@@ -3267,8 +3267,8 @@ def run_codex(
     """One Codex call, first or resumed, pinned the same way. Returns (answer, thread id).
 
     A review reads in the CLI's `read-only` sandbox; a draft or an implement
-    attempt writes in `workspace-write`, and the runner puts back what lands
-    outside the change folder. No call takes a bypass flag (spec, criterion 1).
+    attempt writes in `workspace-write`. For a draft, the runner puts back
+    what lands outside the change folder. No call takes a bypass flag (spec, criterion 1).
     The reasoning effort is the caller verb's entry of `CODEX_EFFORTS`, passed
     explicitly on every argv, a resumed call included; that a resumed thread
     actually runs at that effort inside Codex is not asserted (bead
@@ -9221,7 +9221,7 @@ MUST_RUN_DELEGATED = (
     "falls back to override it, and a fresh full `make verify` runs before phase 6. Execute nothing "
     "yourself - delegation to the runner is the contract, and no extra tool is yours."
 )
-MUST_RUN_COMMANDS = (
+MUST_RUN_COMMANDS_COMMON = (
     "Before you hand back, run the must-run checks yourself and leave them green: "
     "`.venv/bin/ruff check --force-exclude --no-cache` and `.venv/bin/ruff format --check "
     "--force-exclude --no-cache` over the Python files you changed, and "
@@ -9232,7 +9232,10 @@ MUST_RUN_COMMANDS = (
     "When the targeted coverage cannot be established safely, the same route takes the admitted "
     "full `make verify`; a targeted red never falls back to override it, and a fresh full "
     "`make verify` runs before phase 6. Findings.md is the runner's audit file: an edit "
-    "of it is restored before the checks, so never put a verdict there. A repair owes the proof of "
+    "of it is restored before the checks, so never put a verdict there. "
+)
+MUST_RUN_COMMANDS = MUST_RUN_COMMANDS_COMMON + (
+    "A repair owes the proof of "
     "every finding it addresses - a test red first, named in its fixed line - and every written "
     "entry of the plan's criterion ledger, standing or missing: write it. Ledger entries still "
     "marked `not yet written` whose test is missing are named below but not owed."
@@ -12308,7 +12311,7 @@ def implementation_prompt(
         # plan edits never change the list on a retry (spec, criterion 7).
         "## Must-run checks before handback\n\n"
         + (
-            MUST_RUN_COMMANDS.split("A repair owes", 1)[0]
+            MUST_RUN_COMMANDS_COMMON
             + "Implement owes every ledger test, including entries marked `not yet written`; write them."
             if endpoint == CODEX
             else MUST_RUN_DELEGATED
@@ -12323,8 +12326,11 @@ def implementation_prompt(
         extra.append("## Earlier post-run diagnostics\n\n" + "\n\n".join(diagnostics))
     prompt = work_prompt(ctx.root, "04-implement.md", ctx.change, "\n\n".join(extra), inputs)
     if endpoint == CODEX:
+        old_boundary = "Under the Stage-2 runner an implement attempt has\nfile tools but no command tool (a Codex repair attempt may run tests and\n`make verify`, never commit):"
+        if prompt.count(old_boundary) != 1:
+            raise Refused("implement prompt command boundary is missing or repeated")
         prompt = prompt.replace(
-            "Under the Stage-2 runner an implement attempt has\nfile tools but no command tool (a Codex repair attempt may run tests and\n`make verify`, never commit):",
+            old_boundary,
             "Under the Stage-2 runner this Codex implement attempt may run tests and\n`make verify`, but never commits:",
         )
     return prompt
@@ -13751,8 +13757,7 @@ def run_attempts(
 
 
 RESTART_IMPLEMENT_ADVICE = (
-    "the model call failed before any work was checked; start the implement run again - "
-    "the next run begins at its first route"
+    "the model call failed; start the implement run again - the next run begins at its first route"
 )
 
 
