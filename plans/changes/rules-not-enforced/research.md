@@ -84,3 +84,24 @@ Rule statements: `AGENTS.md`, `docs/WORKFLOW.md`, `docs/governance/regelwerk.md`
 ## Which files a change would have to touch
 
 Per category of the topic, the files the repository itself points at: (1) rules stated but not enforced — `docs/governance/regelwerk.md`, `tests/test_regelwerk.py`, `scripts/ramp_valves.py`, `decisions/gates.yaml` (each new enforcement is a gate entry; `scripts/ci_gates.py` and `ci.yml` follow as derivations), with the ontology-relation-layer's Rule reading as the consumer side; (2) free-text fields → closed values — `scripts/findings_reader.py` and its writer mirror in `scripts/stage2.py` (a test pins the mirror), `scripts/stage2_research_refs.py`/z3d2 for citation ids, `model-endpoints.yaml` plus `scripts/stage2_free.py`, `scripts/stage2_availability.py`, `scripts/stage2_research_run.py` for one shared free exclusion list, `scripts/check_docs.py`/`scripts/plans_registry.py`/rg8i for front matter; (3) hand edits of runner output — `scripts/stage2.py` verb surface (`triage` today writes status cells only), `scripts/plans_registry.py` (index regeneration), the stamp path (`scripts/hooks/stamp_staged.py`, `scripts/check_frontmatter_current.py`); (4) duplicated mechanisms — one git helper beside `scripts/stage2.py:run_git` (twenty-plus call sites), the free-rule consolidation above, and the derived-document pattern (`ci_gates.py --catalog`) as the existing precedent for a document a rule cites instead of restates.
+
+## Ranked list (orchestrator, 2026-12-05)
+
+Ranked by observed failures: what went wrong in recorded runs first, then what is stated but has never failed visibly. Tracker states were read on 2026-12-05 with `tools/bd show`.
+
+| Rank | Item | Category | Observed failure | Choke point | Bead |
+|---:|---|---|---|---|---|
+| 1 | Loop and findings cells edited by hand (status, Where, Origin) | 3 hand edits | verify-cheap-before-admission: nearly every row "orchestrator hand edit"; this run (2026-12-05) edited findings status cells by script again | a runner verb that writes a status cell from a closed value set (`taken`, `rejected — …`, `fixed — …`, `answered — …`) | new |
+| 2 | Free-model exclusion lists twice (`free_stage`, `online_free`) | 4 duplication | spelling drift (`longcat-2.5-preview-free` in one list only, measured again 2026-12-05 in `model-catalog-catch-up` S-6) | one exclude list both rules read | new; part of `coding-harness-xzjs` for the current spellings |
+| 3 | Admission and slot rule restated in six documents | 4 duplication | loop rows L1-4, L1-7, L1-10, L1-11 (disagreeing documents) | the documents cite `decisions/gates.yaml` instead of restating it, plus a test that finds restatements | new |
+| 4 | Git launched by about twenty private wrappers | 4 duplication | seven git launches before `run_git`; the explorer counts about twenty wrappers today | one shared git helper and a source test that refuses others | new |
+| 5 | Swarm citations as free heading text | 2 free text | refused citations with `#` marks | runner-issued anchor ids | `coding-harness-z3d2` (open); `coding-harness-t2wm` (closed) repaired the refusal message |
+| 6 | Stored instead of derived header values (provenance, `updated`, index) | 2 free text | stamps and index edits by hand before each commit (this run, every commit) | derived values | `coding-harness-91bf` (open) |
+| 7 | Bead notes with estimated times | 2 free text | this run: two notes carried a wrong clock time and were corrected (2026-12-05) | `bd` stamps the time itself; notes carry no typed time | new |
+| 8 | Tracker one-writer rule | 1 stated, not enforced | none recorded in the tree | the D-60 write guard | part of the epic `coding-harness-73gi` |
+| 9 | English-only rule | 1 stated, not enforced | remaining German (bead) | a language gate | `coding-harness-yim` (open) |
+| 10 | PR shape rules (three per hot file, about 800 lines) and the P1 cap | 1 stated, not enforced | none recorded | a check in `enqueue_pr.py` and a tracker check | new, low |
+
+Repaired since the bead was written: the worker-count rule lives once (`verify_run.worker_bound`).
+
+Proposed new beads, one per item worth building: ranks 1, 2, 3, 4 and 7. Rank 10 stays a named limit until a failure is observed. Whether the house rules go into the rule registry (epic `coding-harness-73gi`) or stay beside it is the maintainer's question.
