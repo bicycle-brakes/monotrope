@@ -202,6 +202,11 @@ if (
     and (argv[1] in world_gates or argv[1].split()[:1] == ["make"])
 ):
     os.execv(scenario["_sh"], [scenario["_sh"], *argv])
+# The runner's starting-tree check (bead coding-harness-yv9i.3) marks its gate children with
+# STAGE2_ENTRY_PREFLIGHT, so a test scripts the entry check's launches and a post-run check's
+# apart: a marked `sh` call answers from the scenario's `entry` steps, green when none are
+# scripted, exactly as an unscripted `sh` call is.
+entry_check = alias == "sh" and os.environ.get("STAGE2_ENTRY_PREFLIGHT") is not None
 log = here / "calls.jsonl"
 
 
@@ -216,7 +221,7 @@ def agent_settings_text():
 previous = read_records(log)
 # A new script starts its own count: only the calls made since it was written use its steps.
 previous = previous[scenario.get("_since", 0) :]
-steps = scenario.get("docs" if docs_check else alias, [])
+steps = scenario.get("docs" if docs_check else "entry" if entry_check else alias, [])
 # A bare string step answers with that string on standard output, like a dict
 # step's `stdout` field; every reader below expects a dict.
 steps = [step if isinstance(step, dict) else {"stdout": step} for step in steps]
@@ -240,6 +245,10 @@ for call_ in previous:
     if call_["name"] != alias or call_.get("kind"):
         continue
     if docs_check != (bool(docs_argv) and call_["argv"] == docs_argv):
+        continue
+    # An entry-check launch answers from the `entry` steps and consumes none of this script's
+    # `sh` steps, and the other way round; the launch record's own environment tells them apart.
+    if bool(call_.get("env", {}).get("STAGE2_ENTRY_PREFLIGHT")) != entry_check:
         continue
     for k in range(len(steps)):
         if k not in assigned and fits(steps[k], call_["argv"]):
@@ -425,8 +434,18 @@ class World:
         (self.bin / "scenario.json").write_text(json.dumps(scenario), encoding="utf-8")
 
     def calls(self, name: str | None = None) -> list[dict]:
+        """Every recorded stand-in call, the starting-tree check's `sh` launches included."""
         found = read_records(self.bin / "calls.jsonl")
         return [call for call in found if name is None or call["name"] == name]
+
+    def route_calls(self, name: str | None = None) -> list[dict]:
+        """The calls of the route itself: `calls` without the starting-tree check's marked launches.
+
+        Every draft, implement and model-backed repair starts that read-only check (bead
+        coding-harness-yv9i.3) before its first model call. A test that expects a refusal before
+        the check asserts `calls`, so a gate that ran anyway is seen.
+        """
+        return [call for call in self.calls(name) if stage2.STAGE2_ENTRY_PREFLIGHT not in call.get("env", {})]
 
     def reviews(self, name: str = "pi") -> list[dict]:
         """The reviewer calls: the catalog refresh and listing stay out (they carry a `kind`)."""
@@ -3687,7 +3706,8 @@ def test_full_and_draft_checks_share_before_admission_scheduler(world: World, mo
         return real_hold(command)
 
     def launch(command, root, env, *rest, **kwargs):
-        gate = _gate_launch(command)
+        # The starting-tree check's own launches are no part of the post-run checks' order.
+        gate = None if stage2.STAGE2_ENTRY_PREFLIGHT in env else _gate_launch(command)
         if gate is not None:
             order.append(f"gate: {gate}")
         return real_launch(command, root, env, *rest, **kwargs)
@@ -3784,7 +3804,8 @@ def test_before_admission_execution_budget_is_shared_and_wait_free(
     real_hold = stage2.verify_lock.hold_admission
 
     def launch(command, root, env, *rest, **kwargs):
-        if _gate_launch(command) is not None:
+        # The starting-tree check runs before the allowance this test measures.
+        if stage2.STAGE2_ENTRY_PREFLIGHT not in env and _gate_launch(command) is not None:
             deadlines.append(kwargs.get("deadline"))
         return real_launch(command, root, env, *rest, **kwargs)
 
@@ -5040,7 +5061,7 @@ def assert_no_dispatch(world: World, capsys: pytest.CaptureFixture[str]) -> str:
     findings.md without a second audit line beside the seed's own.
     """
     error = capsys.readouterr().err
-    assert world.calls() == [], "a model call started on refused input"
+    assert world.route_calls() == [], "a model call started on refused input"
     text = world.text() if world.findings.exists() else ""
     assert text.count("Stage-2 call,") <= 1, "an attempt entry was written"
     assert "Stage-2 call" not in error
@@ -5589,6 +5610,9 @@ def test_failed_docs_checks_fail_the_draft_attempt(world: World, monkeypatch: py
         raise stage2.Refused("the gate list could not be read")
 
     monkeypatch.setattr(stage2, "document_gates", refused)
+    # The starting-tree check refuses this list before any call (test_stage2_preflight_gates.py);
+    # it is stood aside here so the post-run check's own handling is reached.
+    monkeypatch.setattr(stage2, "entry_preflight", lambda *_args, **_kwargs: [])
     world.script(codex=[codex_ok("T1", "drafted", plant=plant), codex_ok("T2", "again")], claude=[{"stdout": "glm"}])
     assert world.run("draft") == 1
     assert git(world.root, "rev-list", "--count", f"{before}..HEAD") == "0"
@@ -15332,7 +15356,7 @@ def test_a_leak_in_a_taken_row_stops_the_repair_without_fallback(world: World) -
         make=[{"stdout": "must not run"}],
     )
     assert world.run("repair") == 2
-    assert world.calls() == []
+    assert world.route_calls() == []
     assert world.findings.read_bytes() == findings_before, "a leak refusal wrote findings"
 
 
@@ -21750,7 +21774,7 @@ def test_a_missing_codex_executable_stops_the_repair(world: World) -> None:
     (world.bin / "codex").unlink()
     world.script(claude=[{"stdout": "must not run"}], make=[{"stdout": "must not run"}])
     assert world.run("repair") == 1
-    assert world.calls() == []
+    assert world.route_calls() == []
 
 
 def test_codex_repair_that_moves_head_stops_without_rewriting(world: World) -> None:
@@ -27044,7 +27068,10 @@ def test_time_safety_refusal_reports_original_failure_and_exit(
         monkeypatch.setattr(stage2, "run_work_model", model)
         _no_checkpoint(monkeypatch)
     assert world.run("implement") == (1 if failed_call else 2)
-    error = capsys.readouterr().err
+    # A run that reached its starting-tree check names it first, in one line of its own.
+    error = "".join(
+        line for line in capsys.readouterr().err.splitlines(True) if not line.startswith(stage2.PREFLIGHT_LABEL)
+    )
     assert error.startswith("failed: " if failed_call else "refused: ")
     assert str(original) in error
     assert "plans/changes/demo/" in error and "escapes the worktree" in error
@@ -31697,7 +31724,8 @@ class LocalCommands:
     The model, the index renderer and the red-first proofs still run for real, so the answer check
     and the checkpoint stay what they are; ruff, pytest, the gates and `make` are only recorded, and
     each answers `(exit code, output)`, an exception to raise, or the default green. A test sets
-    `outcomes[kind]` to a value or to a function of the command.
+    `outcomes[kind]` to a value or to a function of the command. The starting-tree check's marked
+    launches are their own kind, `entry`, so a red meant for a post-run gate never reaches them.
     """
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -31723,7 +31751,9 @@ class LocalCommands:
         if list(command) == DOCS_GATE_ARGV:
             return None
         if program == "sh" and command[1:2] == ["-c"]:
-            return "gate"
+            # The starting-tree check (bead coding-harness-yv9i.3) marks its launches; their own
+            # outcome key keeps a scripted post-run gate red away from them, and the other way round.
+            return "entry" if stage2.STAGE2_ENTRY_PREFLIGHT in env else "gate"
         if program == "make":
             return "make"
         return None
@@ -34068,6 +34098,7 @@ def test_targeted_pytest_has_its_own_limit_and_the_other_tools_keep_the_tool_lim
     python = tmp_path / stage2.PYTEST[0]
     python.parent.mkdir(parents=True)
     python.write_text("", encoding="utf-8")
+    python.chmod(0o755)  # the runner requires an interpreter that can run (runner-preflight-gates F-1)
     seen: list[tuple[str, float | None, str | None]] = []
 
     def record(command, *_args, timeout=None, limit=None, **_kwargs):
@@ -36603,8 +36634,10 @@ def test_checkpoint_refusal_records_work_and_draft_attempts(world: World, capsys
         make=[{"stdout": "green"}],
     )
     assert world.run("implement") == 1
+    # The preflight notice of the starting tree stands before the failure (runner-preflight-gates).
     error = capsys.readouterr().err
-    assert error.startswith("failed: ") and "plans/changes/demo/plan.md" in error and "duplicate" in error, error
+    failures = [line for line in error.splitlines() if line.startswith("failed: ")]
+    assert len(failures) == 1 and "plans/changes/demo/plan.md" in failures[0] and "duplicate" in failures[0], error
     entries = runner_entries(world.plan)
     assert len(entries) == 2, f"the refused work attempt left {len(entries)} time lines beside the earlier one"
     assert entries[0] == earlier, "the refusal rewrote an earlier attempt's line"
@@ -36631,7 +36664,8 @@ def test_checkpoint_refusal_records_work_and_draft_attempts(world: World, capsys
     )
     assert world.run("draft") == 1
     error = capsys.readouterr().err
-    assert error.startswith("failed: ") and "duplicate" in error, error
+    failures = [line for line in error.splitlines() if line.startswith("failed: ")]
+    assert len(failures) == 1 and "duplicate" in failures[0], error
     entries = runner_entries(world.plan)
     assert len(entries) == 1, f"the refused draft attempt wrote {len(entries)} time lines"
     (entry,) = entries

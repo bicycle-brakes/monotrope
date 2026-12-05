@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-04
 created: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-364q
@@ -244,3 +244,43 @@ Stage-2 call, 2026-12-04: implement · attempt 3 · route stage-1 · endpoint cl
 > FAILED tests/test_stage2_fail_fast.py::test_parent_gone_batch_preserves_runner_records
 > 19 failed, 146 passed in 113.94s (0:01:53)
 > ```
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model hy4-flash-free · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model hy3 · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model hy4-preview · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model kimi-k2.7-code · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model deepseek-v4-pro · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model glm-5.3 · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model grok-4.7 · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model qwen3.8-max · leak check clean over 1407 files, 6658 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model kimi-k3 · leak check clean over 1407 files, 6658 commits, 12 rules.
