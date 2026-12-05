@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-0yui
@@ -77,8 +77,15 @@ python3 scripts/jobs.py start -- make verify
 
 Do not migrate old research or change model policy, `provenance.yaml`, `decisions/gates.yaml`, registry requirements or customer material. The orchestrator owns held paths.
 
+## Runner route — 2026-12-05
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
+
 ## Time used
 
 2026-12-04 02:20:39–02:24:11 UTC, 212 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-04 02:31:05–02:34:10 UTC, 185 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-04 02:40:00–02:43:03 UTC, 183 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-05 04:46:30–05:39:48 UTC, 3199 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-12-05 05:40:08–05:59:05 UTC, 1137 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
+2026-12-05 05:59:26–06:01:02 UTC, 97 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

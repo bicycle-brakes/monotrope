@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-04
 created: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-0yui
@@ -74,3 +74,396 @@ Spec review commit: dd0ca8aadb8012275cd4b5762dc8af9c5b2f0241
 | S-18 | MAJOR | SPEC | base | `spec.md`, criteria 15 and 27 | The two criteria conflict after an interrupted publication if recovery goes through resume. The resume binding is stored before `research.md` is written. Case: the binding names the sidecar, the sidecar is written, and the process dies before the reference lands. At the next start the runner removes the orphan (criterion 27). The bound sidecar is now missing, so criterion 15 forbids reuse and all valid work is repeated. The spec does not distinguish a sidecar that was never referenced from one deleted after publication. | Opus | open | — |
 | S-19 | MAJOR | SPEC | base | `spec.md`, criteria 11 and 27 | The spec does not say what the runner does with an orphan that has no stored run. Criterion 11 names reference deletion as a second cause of orphans. A complete publication clears the run store, and the store is also separate for each worktree path. Case: someone deletes the reference of a complete run, or opens the change in another worktree, and then starts the runner. Removing every unreferenced sidecar with a report passes criterion 27, but it deletes the evidence from the worktree and nothing can republish it. | Opus | open | — |
 | S-20 | [AMBIGUITY] | SPEC | base | `spec.md`, criteria 9, 10 and 15 | It is not settled what the runner does at its start when a referenced sidecar is missing or altered, for example because `research.md` was committed without it. Reading A: the runner uses the shared reader, which refuses (criteria 9 and 10), so the run stops before any model call until a person restores the file. Reading B: only reuse is refused (criterion 15), so a fresh run starts and repeats every model call. Its result lands in a change that the handoff gate still refuses to measure. Both readings satisfy criterion 15. | Opus | open | — |
+
+Stage-2 call, 2026-12-05: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1414 files, 6670 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `.gitattributes` +4 -0
+> - `plans/changes/research-synthesis/plan.md` +28 -28
+> - `scripts/check_research_handoff.py` +20 -367
+> - `scripts/plans_registry.py` +13 -7
+> - `scripts/research_census.py` +26 -4
+> - `scripts/research_records.py` +596 -0
+> - `scripts/stage2.py` +21 -2
+> - `scripts/stage2_research_run.py` +485 -26
+> - `scripts/stage2_research_snapshot.py` +143 -4
+> - `scripts/stage2_research_store.py` +80 -9
+> - `tests/test_provenance.py` +38 -10
+> - `tests/test_research_synthesis.py` +921 -0
+> - `tests/test_stage2_swarm.py` +66 -37
+>
+> Diagnostics:
+> ````text
+> - Runner format before post-run verification: ruff changed `scripts/check_research_handoff.py`, `scripts/research_records.py`, `scripts/stage2_research_run.py`, `scripts/stage2_research_snapshot.py`, `scripts/stage2_research_store.py`, `tests/test_research_synthesis.py`, `tests/test_stage2_swarm.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> scripts/stage2_research_run.py:486:14: PTH123 `open()` should be replaced by `Path.open()`
+>     |
+> 484 |     temporary = path.with_name(f"{path.name}.tmp-{secrets.token_hex(6)}")
+> 485 |     try:
+> 486 |         with open(temporary, "wb") as handle:
+>     |              ^^^^ PTH123
+> 487 |             handle.write(data)
+> 488 |             handle.flush()
+>     |
+>
+> scripts/stage2_research_run.py:490:9: PTH105 `os.replace()` should be replaced by `Path.replace()`
+>     |
+> 488 |             handle.flush()
+> 489 |             os.fsync(handle.fileno())
+> 490 |         os.replace(temporary, path)
+>     |         ^^^^^^^^^^ PTH105
+> 491 |     except BaseException:
+> 492 |         temporary.unlink(missing_ok=True)
+>     |
+>
+> tests/test_research_synthesis.py:862:5: F841 Local variable `end` is assigned to but never used
+>     |
+> 860 |     new_before = new_sidecar.read_bytes()
+> 861 |     start = text.index(f"<!-- research-swarm/v2 run {new_run} -->")
+> 862 |     end = text.index("<!-- /research-swarm/v2 -->", start) + len("<!-- /research-swarm/v2 -->")
+>     |     ^^^ F841
+> 863 |     sworld.research.write_text(text[:start].rstrip("\n") + "\n", encoding="utf-8")
+> 864 |     capsys.readouterr()
+>     |
+>     = help: Remove assignment to unused variable `end`
+>
+> tests/test_stage2_swarm.py:2885:5: F841 Local variable `text` is assigned to but never used
+>      |
+> 2883 |     sworld.complete()
+> 2884 |     assert sworld.run() == 0
+> 2885 |     text = sworld.research.read_text(encoding="utf-8")
+>      |     ^^^^ F841
+> 2886 |     block = json.loads(
+> 2887 |         re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", evidence_of(sworld), re.S).group(1)
+>      |
+>      = help: Remove assignment to unused variable `text`
+>
+> Found 4 errors.
+> No fixes available (2 hidden fixes can be enabled with the `--unsafe-fixes` option).
+> ````
+
+Stage-2 call, 2026-12-05: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1417 files, 6677 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/research-synthesis/plan.md` +28 -28
+> - `scripts/research_records.py` +7 -2
+> - `scripts/stage2_research_run.py` +2 -2
+> - `tests/test_research_synthesis.py` +29 -17
+> - `tests/test_stage2_swarm.py` +0 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_research_synthesis.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> swarm: eleven reconciled topics appended to plans/changes/demo/research.md · run 3adc262f92b682a2aeedef482f534b46
+> =========================== short test summary info ============================
+> FAILED tests/test_research_synthesis.py::test_complete_synthesis - AssertionE...
+> FAILED tests/test_research_synthesis.py::test_publication_regenerates_index
+> FAILED tests/test_research_synthesis.py::test_resume_changed[missing] - FileN...
+> FAILED tests/test_research_synthesis.py::test_resume_unchanged - assert (None)
+> FAILED tests/test_research_synthesis.py::test_resume_changed[changed] - FileN...
+> FAILED tests/test_research_synthesis.py::test_synthesis_envelope - AssertionE...
+> FAILED tests/test_research_synthesis.py::test_orphan_reference_is_restored - ...
+> FAILED tests/test_stage2_swarm.py::test_only_the_runner_appends_research - At...
+> FAILED tests/test_stage2_swarm.py::test_swarm_publication_corrects_research_provenance
+> FAILED tests/test_stage2_swarm.py::test_volatile_fact_governance_remains_a_human_proposal
+> ERROR tests/test_research_synthesis.py::test_resume_after_index_and_header_updates
+> 10 failed, 52 passed, 1 error in 51.94s
+> ```
+
+Stage-2 call, 2026-12-05: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1417 files, 6680 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1414 files, 6683 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `.gitattributes` +4 -0
+> - `plans/changes/research-synthesis/plan.md` +28 -28
+> - `scripts/check_research_handoff.py` +58 -79
+> - `scripts/ci_gates.py` +4 -0
+> - `scripts/plans_registry.py` +13 -7
+> - `scripts/research_census.py` +15 -4
+> - `scripts/research_records.py` +297 -0
+> - `scripts/stage2.py` +42 -1
+> - `scripts/stage2_research_run.py` +364 -21
+> - `scripts/stage2_research_snapshot.py` +73 -4
+> - `tests/test_provenance.py` +17 -4
+> - `tests/test_research_synthesis.py` +698 -0
+> - `tests/test_stage2_swarm.py` +80 -51
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/research_records.py`, `scripts/stage2.py`, `tests/test_research_synthesis.py`, `tests/test_stage2_swarm.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_research_synthesis.py:44:1: E402 Module level import not at top of file
+>    |
+> 42 |       store_dir,
+> 43 |   )
+> 44 | / from test_stage2_swarm import (
+> 45 | |     status_line as published_status_line,
+> 46 | | )
+>    | |_^ E402
+> 47 |
+> 48 |   RUN = "cd" * 16
+>    |
+>
+> Found 1 error.
+> ```
+
+Stage-2 call, 2026-12-05: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1417 files, 6695 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/research-synthesis/plan.md` +28 -28
+> - `tests/test_research_synthesis.py` +2 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> 211 | def test_sidecar_envelope(sworld: SwarmWorld) -> None:
+>     |                           ^^^^^^ F811
+> 212 |     # Criterion 6. Planted fault: envelope content is lost, changed, compressed or stored elsewhere.
+> 213 |     sworld.complete()
+>     |
+>     = help: Remove definition: `sworld`
+>
+> tests/test_research_synthesis.py:360:28: F811 Redefinition of unused `sworld` from line 43
+>     |
+> 360 | def test_publication_order(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+>     |                            ^^^^^^ F811
+> 361 |     # Criterion 12. Planted fault: the reference becomes visible before its sidecar exists on disk.
+> 362 |     seen: list[str] = []
+>     |
+>     = help: Remove definition: `sworld`
+>
+> tests/test_research_synthesis.py:399:27: F811 Redefinition of unused `sworld` from line 43
+>     |
+> 399 | def test_resume_unchanged(sworld: SwarmWorld) -> None:
+>     |                           ^^^^^^ F811
+> 400 |     # Criterion 14. Planted fault: a run repeats valid work because its own published sidecar exists.
+> 401 |     sworld.complete(**{"repository:2:mimo-v2.6-pro": [{"stdout": "not json at all"}]})
+>     |
+>     = help: Remove definition: `sworld`
+>
+> tests/test_research_synthesis.py:415:25: F811 Redefinition of unused `sworld` from line 43
+>     |
+> 415 | def test_resume_changed(sworld: SwarmWorld, capsys: pytest.CaptureFixture[str]) -> None:
+>     |                         ^^^^^^ F811
+> 416 |     # Criterion 15. Planted fault: a run starts calls or reuses work on changed or missing evidence bytes.
+> 417 |     fault = {"repository:2:mimo-v2.6-pro": [{"stdout": "not json at all"}]}
+>     |
+>     = help: Remove definition: `sworld`
+>
+> tests/test_research_synthesis.py:442:29: F811 Redefinition of unused `sworld` from line 43
+>     |
+> 442 | def test_synthesis_envelope(sworld: SwarmWorld) -> None:
+>     |                             ^^^^^^ F811
+> 443 |     # Criterion 16. Planted fault: the store misses the publication, or a fresh brief carries the synthesis.
+> 444 |     sworld.complete()
+>     |
+>     = help: Remove definition: `sworld`
+>
+> tests/test_research_synthesis.py:486:29: F811 Redefinition of unused `sworld` from line 43
+>     |
+> 486 | def test_census_attribution(sworld: SwarmWorld) -> None:
+>     |                             ^^^^^^ F811
+> 487 |     # Criterion 18. Planted fault: the census misses the sidecar publication or names another program/day.
+> 488 |     sworld.complete()
+>     |
+>     = help: Remove definition: `sworld`
+>
+> tests/test_research_synthesis.py:623:40: F811 Redefinition of unused `sworld` from line 43
+>     |
+> 623 | def test_publication_regenerates_index(sworld: SwarmWorld) -> None:
+>     |                                        ^^^^^^ F811
+> 624 |     # Criterion 25. Planted fault: publication leaves the generated plans index stale.
+> 625 |     (sworld.root / "plans" / "INDEX.md").write_text("stale\n", encoding="utf-8")
+>     |
+>     = help: Remove definition: `sworld`
+>
+> tests/test_research_synthesis.py:633:48: F811 Redefinition of unused `sworld` from line 43
+>     |
+> 633 | def test_resume_after_index_and_header_updates(sworld: SwarmWorld) -> None:
+>     |                                                ^^^^^^ F811
+> 634 |     # Criterion 26. Planted fault: regenerating the index or restamping a header repeats valid work.
+> 635 |     sworld.complete(**{"repository:2:mimo-v2.6-pro": [{"stdout": "not json at all"}]})
+>     |
+>     = help: Remove definition: `sworld`
+>
+> tests/test_research_synthesis.py:651:39: F811 Redefinition of unused `sworld` from line 43
+>     |
+> 651 | def test_orphan_reference_is_restored(sworld: SwarmWorld, capsys: pytest.CaptureFixture[str]) -> None:
+>     |                                       ^^^^^^ F811
+> 652 |     # Criterion 27. Planted fault: an interrupted publication blocks recovery, deletes, or restores silently.
+> 653 |     sworld.complete(**{"repository:2:mimo-v2.6-pro": [{"stdout": "not json at all"}]})
+>     |
+>     = help: Remove definition: `sworld`
+>
+> Found 11 errors.
+> ```
+
+Stage-2 call, 2026-12-05: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1417 files, 6695 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_research_synthesis.py` +4 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_research_synthesis.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> =========================== short test summary info ============================
+> FAILED tests/test_research_synthesis.py::test_relative_reference_digest - Typ...
+> FAILED tests/test_research_synthesis.py::test_invalid_sidecars - TypeError: c...
+> FAILED tests/test_research_synthesis.py::test_archive_and_stamp - TypeError: ...
+> FAILED tests/test_research_synthesis.py::test_shared_reader - TypeError: cann...
+> FAILED tests/test_research_synthesis.py::test_incomplete_summary - research_r...
+> FAILED tests/test_research_synthesis.py::test_publication_order - research_re...
+> FAILED tests/test_research_synthesis.py::test_synthesis_envelope - research_r...
+> FAILED tests/test_research_synthesis.py::test_sidecar_header - AssertionError...
+> FAILED tests/test_research_synthesis.py::test_resume_unchanged - research_rec...
+> FAILED tests/test_research_synthesis.py::test_publication_regenerates_index
+> FAILED tests/test_research_synthesis.py::test_complete_synthesis - research_r...
+> FAILED tests/test_research_synthesis.py::test_sidecar_envelope - research_rec...
+> FAILED tests/test_stage2_swarm.py::test_all_outputs_scrub_every_used_credential
+> FAILED tests/test_research_synthesis.py::test_resume_changed - research_recor...
+> FAILED tests/test_research_synthesis.py::test_census_attribution - research_r...
+> FAILED tests/test_research_synthesis.py::test_resume_after_index_and_header_updates
+> FAILED tests/test_stage2_swarm.py::test_failed_free_seat_is_named_without_failing_completion
+> FAILED tests/test_stage2_swarm.py::test_claude_finder_audit_reports_final_outcome
+> FAILED tests/test_stage2_swarm.py::test_claude_finder_stdout_excludes_envelope_on_all_paths[no-structured]
+> FAILED tests/test_stage2_swarm.py::test_claude_finder_stdout_excludes_envelope_on_all_paths[failed]
+> FAILED tests/test_stage2_swarm.py::test_claude_finder_stdout_excludes_envelope_on_all_paths[half-envelope]
+> FAILED tests/test_research_synthesis.py::test_orphan_reference_is_restored - ...
+> FAILED tests/test_research_synthesis.py::test_journal_citation_exemption - Ty...
+> FAILED tests/test_stage2_swarm.py::test_a_judge_answer_with_unhashable_members_is_a_malformed_contribution[unhashable-verdict]
+> FAILED tests/test_stage2_swarm.py::test_failed_pi_calls_preserve_partial_evidence[nonzero-repository]
+> FAILED tests/test_stage2_swarm.py::test_a_leak_in_the_first_prompt_starts_no_model
+> FAILED tests/test_stage2_swarm.py::test_claude_finder_stdout_excludes_envelope_on_all_paths[success]
+> FAILED tests/test_stage2_swarm.py::test_a_finder_output_survives_a_failed_terminal_write
+> FAILED tests/test_stage2_swarm.py::test_concurrent_slots_keep_distinct_audits_and_outcomes
+> FAILED tests/test_stage2_swarm.py::test_failed_pi_calls_preserve_partial_evidence[timeout-online]
+> FAILED tests/test_stage2_swarm.py::test_filtered_finder_output_survives_failed_terminal_write
+> FAILED tests/test_stage2_swarm.py::test_failed_pi_calls_preserve_partial_evidence[nonzero-online]
+> FAILED tests/test_stage2_swarm.py::test_failed_pi_calls_preserve_partial_evidence[empty-online]
+> FAILED tests/test_stage2_swarm.py::test_a_judge_answer_with_unhashable_members_is_a_malformed_contribution[unhashable-claims]
+> FAILED tests/test_stage2_swarm.py::test_every_failed_slot_keeps_partial_output_before_cleanup
+> FAILED tests/test_stage2_swarm.py::test_a_receipt_without_output_survives_a_complete_run
+> FAILED tests/test_stage2_swarm.py::test_finder_filtered_record_is_reused_on_resume
+> FAILED tests/test_stage2_swarm.py::test_failed_pi_calls_preserve_partial_evidence[empty-repository]
+> FAILED tests/test_stage2_swarm.py::test_failed_pi_calls_preserve_partial_evidence[timeout-repository]
+> FAILED tests/test_stage2_swarm.py::test_finder_filtered_entries_stay_out_of_map_gaps
+> FAILED tests/test_stage2_swarm.py::test_finder_filtered_gaps_are_published - ...
+> FAILED tests/test_stage2_swarm.py::test_leak_block_cancels_queued_dispatch - ...
+> FAILED tests/test_stage2_swarm.py::test_filtered_success_partial_fence_omits_raw_answer[pi-finders-0-1]
+> FAILED tests/test_stage2_swarm.py::test_finder_first_answer_filters_without_retry
+> FAILED tests/test_stage2_swarm.py::test_finder_resume_reuses_filtered_claude_with_old_version
+> FAILED tests/test_stage2_swarm.py::test_given_and_suggested_neighbours_keep_their_provenance
+> FAILED tests/test_stage2_swarm.py::test_map_resolution_excludes_unresolved_and_inserts_given_neighbours
+> FAILED tests/test_stage2_swarm.py::test_no_call_starts_once_the_run_deadline_is_spent
+> FAILED tests/test_stage2_swarm.py::test_preparatory_failure_prevents_dependent_stages[finder-exit]
+> FAILED tests/test_stage2_swarm.py::test_only_the_runner_appends_research - re...
+> FAILED tests/test_stage2_swarm.py::test_filtered_success_partial_fence_omits_raw_answer[claude-finders-0-3]
+> FAILED tests/test_stage2_swarm.py::test_preparatory_failure_prevents_dependent_stages[finder-bad-json]
+> FAILED tests/test_stage2_swarm.py::test_required_slots_precede_free_and_reserve_judge_time[None]
+> FAILED tests/test_stage2_swarm.py::test_preparatory_failure_prevents_dependent_stages[merge-exit]
+> FAILED tests/test_stage2_swarm.py::test_neighbour_artifacts_normalize_to_change_specs_or_no_spec_gaps
+> FAILED tests/test_stage2_swarm.py::test_model_scores_name_the_claims_they_count
+> FAILED tests/test_stage2_swarm.py::test_required_slots_are_dispatched_before_any_free_slot
+> FAILED tests/test_stage2_swarm.py::test_preparatory_failure_prevents_dependent_stages[sentence-exit]
+> FAILED tests/test_stage2_swarm.py::test_swarm_publication_corrects_research_provenance
+> FAILED tests/test_stage2_swarm.py::test_research_carries_practice_architecture_and_adjacent_spec_comparisons
+> FAILED tests/test_stage2_swarm.py::test_required_slots_precede_free_and_reserve_judge_time[5.0]
+> FAILED tests/test_stage2_swarm.py::test_the_inventory_is_persisted_in_the_fenced_run_block
+> FAILED tests/test_stage2_swarm.py::test_report_template_refuses_missing_fields_and_eighth_claim
+> FAILED tests/test_stage2_swarm.py::test_topic_report_refuses_ambiguous_or_malformed_objects[duplicate-keys-<lambda>]
+> FAILED tests/test_stage2_swarm.py::test_topic_correction_audit_names_the_corrected_attempt
+> FAILED tests/test_stage2_swarm.py::test_topic_correction_keeps_security_and_time_boundaries
+> FAILED tests/test_stage2_swarm.py::test_topic_correction_persists_attempts_and_resumes_final_report
+> FAILED tests/test_stage2_swarm.py::test_topic_report_refuses_ambiguous_or_malformed_objects[non-finite-<lambda>]
+> FAILED tests/test_stage2_swarm.py::test_topic_report_refuses_ambiguous_or_malformed_objects[two-fences-<lambda>]
+> FAILED tests/test_stage2_swarm.py::test_topic_report_refuses_ambiguous_or_malformed_objects[truncated-<lambda>]
+> FAILED tests/test_stage2_swarm.py::test_unresolved_dissent_and_human_questions_survive_reconciliation
+> FAILED tests/test_stage2_swarm.py::test_topic_report_refuses_ambiguous_or_malformed_objects[malformed-json-<lambda>]
+> FAILED tests/test_stage2_swarm.py::test_volatile_fact_governance_remains_a_human_proposal
+> FAILED tests/test_stage2_swarm.py::test_unsupported_claims_are_retained_and_report_requires_evidence
+> FAILED tests/test_stage2_swarm.py::test_wrapped_and_corrected_seats_complete_explore
+> 75 failed, 11 passed in 68.62s (0:01:08)
+> ```

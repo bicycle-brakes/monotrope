@@ -51,6 +51,10 @@ _MD_TAIL = re.compile(r"\.md\Z")
 _ELISIONS = ("…", "...")
 _RESEARCH_ACTIVE = re.compile(r"\Aplans/changes/(?!archive/)[^/]+/research\.md\Z")
 _RESEARCH_ARCHIVE = re.compile(r"\Aplans/changes/archive/[0-9]{4}-[0-9]{2}-[0-9]{2}-[^/]+/research\.md\Z")
+_EVIDENCE_ACTIVE = re.compile(r"\Aplans/changes/(?!archive/)[^/]+/research-evidence/[0-9a-f]{32}\.md\Z")
+_EVIDENCE_ARCHIVE = re.compile(
+    r"\Aplans/changes/archive/[0-9]{4}-[0-9]{2}-[0-9]{2}-[^/]+/research-evidence/[0-9a-f]{32}\.md\Z"
+)
 _FINDINGS_ACTIVE = re.compile(r"\Aplans/changes/(?!archive/)[^/]+/findings\.md\Z")
 _FINDINGS_ARCHIVE = re.compile(r"\Aplans/changes/archive/[0-9]{4}-[0-9]{2}-[0-9]{2}-[^/]+/findings\.md\Z")
 _REASON = "cites a journal record without its date (add the dated file name or mark it as a placeholder)"
@@ -109,12 +113,17 @@ def _repository_path(path: Path) -> str:
 
 
 def _is_change_research(path: Path) -> bool:
-    """The research.md of an active or archived change; no other file is exempt (spec S-3).
+    """A change's research.md - or one of its evidence sidecars - active or archived; no other file is exempt (spec S-3).
 
     Absolute paths are first made relative to the repository root.
     """
     posix = _repository_path(path)
-    return bool(_RESEARCH_ACTIVE.search(posix) or _RESEARCH_ARCHIVE.search(posix))
+    return bool(
+        _RESEARCH_ACTIVE.search(posix)
+        or _RESEARCH_ARCHIVE.search(posix)
+        or _EVIDENCE_ACTIVE.search(posix)
+        or _EVIDENCE_ARCHIVE.search(posix)
+    )
 
 
 def _is_change_findings(path: Path) -> bool:
@@ -129,15 +138,19 @@ def _file_matches(path: Path, text: str) -> list[re.Match[str]]:
     Acceptance is per file and at parse level (spec S-8): when the one handoff reader
     (`check_research_handoff.parse_text`) reads the whole research file, its run envelopes - opening
     marker through closing marker, audit prose included - are exempt; when it refuses the file,
-    nothing is exempt and the whole text is scanned. A change's `findings.md` is exempt as a whole
+    nothing is exempt and the whole text is scanned. The exemption reaches every supported form: an
+    inline envelope, an evidence sidecar's envelope (the file is read without its frontmatter being
+    exempt), and a slim publication envelope in research.md, whose synthesis the reader resolves
+    through the change folder the path names. A change's `findings.md` is exempt as a whole
     (agent detail S-13).
     """
     if _is_change_findings(path):
         return []
     if not _is_change_research(path):
         return _undated_matches(text)
+    folder = path.parent if path.name == "research.md" else None
     try:
-        runs = handoff_gate.parse_text(text, path.name)
+        runs = handoff_gate.parse_text(text, path.name, folder=folder)
     except handoff_gate.CannotMeasure:
         return _undated_matches(text)
     befunde: list[re.Match[str]] = []

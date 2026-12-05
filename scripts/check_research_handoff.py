@@ -46,17 +46,18 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import research_handoff  # noqa: E402 - the one derivation the runner shares
+import research_records  # noqa: E402 - the one reader of envelopes and evidence sidecars
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 CHANGES_DIR = "plans/changes"
 ARCHIVE = "archive"
 
-KINDS = ("manifest", "map", "history", "report", "partial", "reconciliation", "inventory")
-_OPEN = re.compile(r"^<!-- research-swarm/v2 run ([0-9a-f]+) -->$")
-_CLOSE = "<!-- /research-swarm/v2 -->"
-_FENCE_V2 = re.compile(r"^(`{3,})research-swarm/v2 (\S+)$")
-_FENCE_ANY = re.compile(r"^ {0,3}(`{3,}|~{3,})")
+KINDS = research_records.KINDS
+_OPEN = research_records._OPEN
+_CLOSE = research_records._CLOSE
+_FENCE_V2 = research_records._FENCE_V2
+_FENCE_ANY = research_records._FENCE_ANY
 _RECORD = re.compile(r"^(Q-[^\s·]+)[ \t]*·[ \t]*(.*)$")
 _FIELD = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*):(.*)$")
 _QREF = re.compile(r"^decisions\.md#(Q-\S+)$")
@@ -202,85 +203,54 @@ def _lines(text: str) -> list[str]:
     ``str.splitlines`` also breaks at U+2028, U+2029, U+0085 and other characters that JSON keeps raw inside a
     string, so a record whose web excerpt or claim text carries one would no longer parse.
     """
-    return re.split(r"\r\n|\r|\n", text)
+    return research_records.lines(text)
 
 
-def _line_starts(text: str) -> list[int]:
-    """The start offset of every line, split exactly like `_lines` (LF, CRLF and CR only)."""
-    starts = [0]
-    for separator in re.finditer(r"\r\n|\r|\n", text):
-        starts.append(separator.end())
-    return starts
-
-
-def parse_text(text: str, label: str) -> list[ParsedRun]:
+def parse_text(text: str, label: str, folder: Path | None = None) -> list[ParsedRun]:
     """Every v2 run envelope of one research.md, validated; raises CannotMeasure on anything ambiguous.
 
-    A run envelope's opening and closing lines are hard boundaries (deep review RS-1-9): they end a foreign
-    Markdown fence that earlier prose left open, so such a fence never hides a run from the gate. Each parsed
-    run also carries its character span, from the first character of its opening marker line through the last
-    character of its closing marker line, computed over the same line split as the parse - so the spans land
-    exactly on the accepted marker boundaries whatever mix of LF, CRLF, CR or Unicode separators the file uses
-    (change journal-citation-gate, S-10). The verdicts and messages do not change.
+    The structural walk (hard marker boundaries, fence tracking, character spans) is the shared reader's
+    (`research_records.parse_envelopes`); this wrapper keeps this gate's own verdict class and messages.
+    A run envelope of the referenced form - no inline records, one evidence reference line - loads its
+    sidecar from `folder`, the change folder, and is measured from the sidecar's complete envelope; its
+    own span stays the slim envelope's extent in `research.md`, so the journal-citation exemption keeps
+    covering the whole publication. Without a folder such a run is unmeasured, and so is an orphaned
+    sidecar or one digest-altered, duplicated or misplaced; nothing ambiguous is silently measured.
     """
+    try:
+        return _parsed(text, label, folder)
+    except research_records.EvidenceProblem as error:
+        raise CannotMeasure(str(error)) from error
+
+
+def _parsed(text: str, label: str, folder: Path | None) -> list[ParsedRun]:
     runs: list[ParsedRun] = []
-    lines = _lines(text)
-    starts = _line_starts(text)
-    envelope: str | None = None
-    envelope_line = 0
-    blocks: dict[str, list[tuple[str, str]]] = {}
-    index = 0
-    other: tuple[str, int] | None = None
-    while index < len(lines):
-        line = lines[index]
-        index += 1
-        if other is not None and (_OPEN.match(line) or line == _CLOSE):
-            other = None
-        if other is not None:
-            closed = _FENCE_ANY.match(line)
-            if (
-                closed
-                and closed.group(1)[0] == other[0]
-                and len(closed.group(1)) >= other[1]
-                and line.strip() == closed.group(1)
-            ):
-                other = None
-            continue
-        v2 = _FENCE_V2.match(line)
-        if v2:
-            if envelope is None:
-                raise CannotMeasure(f"{label}: a research-swarm/v2 record stands outside a run envelope")
-            ticks, kind = v2.group(1), v2.group(2)
-            if kind not in KINDS:
-                raise CannotMeasure(f"{label}: unknown record kind {kind!r}")
-            body = []
-            while index < len(lines) and lines[index] != ticks:
-                body.append(lines[index])
-                index += 1
-            if index >= len(lines):
-                raise CannotMeasure(f"{label}: a {kind} record is never closed")
-            index += 1
-            blocks.setdefault(kind, []).append(("\n".join(body), f"{label} run {envelope} {kind}"))
-            continue
-        fence = _FENCE_ANY.match(line)
-        if fence:
-            other = (fence.group(1)[0], len(fence.group(1)))
-            continue
-        opened = _OPEN.match(line)
-        if opened:
-            if envelope is not None:
-                raise CannotMeasure(f"{label}: run {opened.group(1)} opens inside run {envelope}")
-            envelope, blocks = opened.group(1), {}
-            envelope_line = index - 1
-        elif line == _CLOSE:
-            if envelope is None:
-                raise CannotMeasure(f"{label}: a run envelope closes that never opened")
-            run = _build(envelope, blocks, label)
-            run.span = (starts[envelope_line], starts[index - 1] + len(line))
-            runs.append(run)
-            envelope = None
-    if envelope is not None:
-        raise CannotMeasure(f"{label}: run {envelope} is never closed")
+    seen: dict[str, str] = {}
+    for envelope in research_records.parse_envelopes(text, label):
+        refs = research_records.reference_lines(envelope.text)
+        if envelope.blocks and refs:
+            raise research_records.EvidenceProblem(
+                f"{label}: run {envelope.run_id} carries inline records and an evidence reference"
+            )
+        if refs:
+            if folder is None:
+                raise research_records.EvidenceProblem(
+                    f"{label}: run {envelope.run_id} references evidence outside a change folder"
+                )
+            sidecar = research_records.read_sidecar(envelope, folder, label)
+            assert sidecar.sidecar is not None
+            earlier = seen.get(sidecar.sidecar)
+            if earlier is not None:
+                raise research_records.EvidenceProblem(
+                    f"{label}: run {envelope.run_id} references {sidecar.sidecar}, "
+                    f"which run {earlier} already references"
+                )
+            seen[sidecar.sidecar] = envelope.run_id
+            run = _build(envelope.run_id, sidecar.blocks, label)
+        else:
+            run = _build(envelope.run_id, envelope.blocks, label)
+        run.span = envelope.span
+        runs.append(run)
     return runs
 
 
@@ -773,9 +743,18 @@ def check_change(folder: Path, label: str) -> Outcome:
         out.notes.append(f"{label}: exempt - no research.md, so no v2 evidence")
         return out
     try:
-        runs = parse_text(research.read_text(encoding="utf-8"), label)
+        research_text = research.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as error:
         raise CannotMeasure(f"{label}: research.md cannot be read ({error})") from error
+    # A sidecar no reference names is refused evidence (criterion 11): an interrupted publication or a
+    # deleted reference never silently drops out of the measurement, not even on a legacy page.
+    orphans = research_records.orphan_sidecars(research_text, folder)
+    if orphans:
+        raise CannotMeasure(f"{label}: evidence sidecar {orphans[0]} has no reference in research.md")
+    try:
+        runs = parse_text(research_text, label, folder=folder)
+    except research_records.EvidenceProblem as error:
+        raise CannotMeasure(str(error)) from error
     if not runs:
         out.notes.append(f"{label}: exempt - legacy, no research-swarm/v2 evidence")
         return out

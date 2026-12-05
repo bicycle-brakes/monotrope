@@ -19,6 +19,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adoption  # noqa: E402
+import research_records  # noqa: E402
 import stage2  # noqa: E402
 
 FRONTMATTER = re.compile(r"\A\ufeff?---\r?\n(.*?)\r?\n---(?:\r?\n|$)", re.S)
@@ -35,12 +36,22 @@ SWARM_DAY = re.compile(r"(?m)^## Research swarm — (\d{4}-\d{2}-\d{2})[ \t]*\r?
 
 
 def publication_evidence(body: str) -> tuple[str | None, str | None]:
-    """Return the latest visible runner publication's program and date, not quoted examples."""
+    """Return the latest visible runner publication's program and date, not quoted examples.
+
+    The swarm publications are found by the shared reader's structural walk over the visible text,
+    so the positions it reads are the envelopes every other consumer reads, slim publications with
+    an evidence sidecar included, each attributed to the producing program and the publication day
+    its envelope heading names (criterion 18). A text the walk refuses keeps the marker-regex
+    fallback, because the census measures publication metadata, not record structure.
+    """
     visible = stage2.research_visible_text(body)
     singles = list(SINGLE_PUBLICATION.finditer(visible))
-    swarms = list(SWARM_PUBLICATION.finditer(visible))
-    if swarms and (not singles or swarms[-1].start() > singles[-1].start()):
-        return "stage2-research-swarm", max(SWARM_DAY.findall(swarms[-1].group()), default=None)
+    try:
+        swarms = [(envelope.start, envelope.text) for envelope in research_records.parse_envelopes(visible, "census")]
+    except research_records.EvidenceProblem:
+        swarms = [(matched.start(), matched.group()) for matched in SWARM_PUBLICATION.finditer(visible)]
+    if swarms and (not singles or swarms[-1][0] > singles[-1].start()):
+        return "stage2-research-swarm", max(SWARM_DAY.findall(swarms[-1][1]), default=None)
     if not singles:
         return None, None
     answer = singles[-1]
