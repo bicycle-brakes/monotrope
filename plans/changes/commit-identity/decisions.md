@@ -138,3 +138,18 @@ In the context of the anchor, facing a choice between a constant in the test fil
 - **[DETAIL] S-29:** history is read with `--no-renames`, so a moved file counts at its old and its new path.
 - **[DETAIL]** The rule-set edit is committed on this branch by the orchestrator (maintainer, 2026-12-04, see coding-harness-5ane.25 Q-1).
 - **[DETAIL]** The first anchor value is handed to the maintainer as text for `decisions/adoption.yaml`; until it is set, the check skips with its named reason.
+
+## Q-4 · May the orchestrator write the anchor line?
+
+asked: 2026-12-05
+answer: "Ja — maintainer answered on 2026-12-05 (chat): the orchestrator writes the commit_identity_anchor line in decisions/adoption.yaml on the decision branch; the merge stays the maintainer's."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the anchor of the commit-identity check.
+  Intention: the blocking check examines real commits.
+  Today: decisions/adoption.yaml held no commit_identity_anchor, so the history test and its CI guard skipped (review rows L1-2, L1-11, L1-21).
+  Repository change: one line in decisions/adoption.yaml, the merge base of this branch with main (4fd4ad61d, 2026-12-04).
+  Architecture change: none.
+
+In the context of a blocking identity check without an anchor, facing a choice between the orchestrator writing the line and the maintainer writing it before the merge, we decided that the orchestrator writes it on the branch, to let phase 6 measure the check against real history, accepting that the merge confirms the anchor — 2026-12-05
