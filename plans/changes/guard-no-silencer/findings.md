@@ -396,3 +396,35 @@ Reviewed commit: 88de2243be47b090377ee198f77ba567fd917ad9
 
 Phase 6 verdict: codex 01a243a1-0326-74e3-aa0a-a6de269bbfae, 2026-12-05
 Reviewer session: codex 01a243a1-0326-74e3-aa0a-a6de269bbfae — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-05: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1415 files, 6662 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-05
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | base | tests/test_hook_behaviour.py::guard_code_faults | A guard module containing `import posix; posix.system("command")` starts another program, but the check accepts it because it only restricts the listed imports and attributes rooted at the name `os`. The top-level silencer test therefore passes a process-starting guard module. [Criterion 2] | Codex | fixed — guard test — tests/test_hook_behaviour.py::test_guard_imports_stay_on_the_closed_list | yes — guard test — tests/test_hook_behaviour.py::test_guard_imports_stay_on_the_closed_list |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_hook_behaviour.py::test_registration_template_silencers_are_detected — fault: adds `|| true` to a registration template — catches without switch: yes, when the fault is present in the source.
+> Guard evidence: tests/test_hook_behaviour.py::test_adapter_name_alone_is_not_delegation — fault: replaces the guard command with an `echo` naming the adapter — catches without switch: yes, when the fault is present in the registration.
+> Guard evidence: tests/test_hook_behaviour.py::test_every_guard_group_has_matcher — fault: adds a guard group without a matcher — catches without switch: yes, when the fault is present in the registration.
+> Guard evidence: tests/test_hook_behaviour.py::test_imported_subprocess_call_is_scanned — fault: adds an aliased import and call of `subprocess.run` — catches without switch: yes, when the fault is present in the source.
+> Guard evidence: tests/test_hook_behaviour.py::test_quoted_separator_is_not_delegation — fault: puts the adapter name inside quoted `echo` text — catches without switch: yes, when the fault is present in the registration.
+> Guard evidence: tests/test_hook_behaviour.py::test_dev_null_prefix_is_real_file — fault: redirects output to `/dev/null` instead of `/dev/null.log` — catches without switch: yes, when the fault is present in the registration.
+> Guard evidence: tests/test_hook_behaviour.py::test_alias_process_guard_fault — fault: adds an aliased `subprocess` import and call to a fixture — catches without switch: no, the test constructs a fixed clean fixture instead of reading the guard source.
+> Guard evidence: tests/test_hook_behaviour.py::test_exact_delegation_guard_fault — fault: prefixes the guard command with `false &&`, preventing execution — catches without switch: yes, when the fault is present in the registration.
+> Guard evidence: tests/test_hook_behaviour.py::test_shell_token_guard_fault — fault: replaces the benign `true-helper` token with `true` after `||` — catches without switch: no, the test uses a fixed clean command rather than a registration.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_process_starts_are_forbidden — fault: adds process-starting imports or calls, including aliased `subprocess`, `pty`, `multiprocessing`, and `os` forms — catches without switch: no, the test constructs a fixed clean fixture instead of reading the guard source.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_ordinary_strings_are_not_commands — fault: adds a `subprocess` import alongside an ordinary string — catches without switch: yes, when the fault is present in the source.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_command_is_pinned_independently_of_template — fault: changes both the registration and template to an `echo` command — catches without switch: yes, when the fault is present in the registration and template.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_wildcard_os_import_is_rejected — fault: adds `from os import *` and a `system` call — catches without switch: yes, when the fault is present in the source.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_registration_variable_is_pinned — fault: builds a registration command from a variable containing `|| true` — catches without switch: yes, when the fault is present in the source.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_os_is_used_only_by_attribute — fault: calls `os.system` through `getattr(os, "system")` — catches without switch: yes, when the fault is present in the source.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_registration_changed_later_is_pinned — fault: appends `|| true` to a registration after its initial definition — catches without switch: yes, when the fault is present in the source.
+
+Reviewed commit: 96b93819e8c99a29b50cc7aa9ac264e91b3ecf16
+
+Phase 6 verdict: codex 01a243bb-da3a-7d51-b98c-117f49f2f415, 2026-12-05
+Reviewer session: codex 01a243bb-da3a-7d51-b98c-117f49f2f415 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check

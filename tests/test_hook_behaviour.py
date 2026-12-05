@@ -109,7 +109,33 @@ EXPECTED_COMMANDS = {
         "|| printf python3 )} scripts/agent_policy_hooks.py antigravity"
     ),
 }
-PROCESS_MODULES = {"subprocess", "pty", "multiprocessing"}
+# The closed list of modules a guard may import, as measured on 2026-12-05. A new import is a visible change
+# here, so no module that starts programs (subprocess, pty, posix, ctypes, asyncio, ...) slips in by another name.
+ALLOWED_IMPORTS = {
+    "__future__",
+    "agent_policy",
+    "argparse",
+    "celpy",
+    "codecs",
+    "collections",
+    "contextlib",
+    "dataclasses",
+    "datetime",
+    "fnmatch",
+    "json",
+    "merge_guard",
+    "omnigent",
+    "omnigent_policy",
+    "os",
+    "pathlib",
+    "re",
+    "shlex",
+    "shutil",
+    "sys",
+    "tempfile",
+    "types",
+    "yaml",
+}
 ALLOWED_OS_ATTRIBUTES = {"environ", "fdopen", "access", "X_OK"}
 
 
@@ -239,12 +265,12 @@ def guard_code_faults(root: Path, rel: str) -> list[str]:
             faults.append(f"{rel}: process-starting risk in os used other than as os.<name>")
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name.split(".")[0] in PROCESS_MODULES:
-                    faults.append(f"{rel}: process-starting import {alias.name}")
+                if alias.name.split(".")[0] not in ALLOWED_IMPORTS:
+                    faults.append(f"{rel}: process-starting risk, import outside the allowed list: {alias.name}")
                 if alias.name == "os" and alias.asname is not None:
                     faults.append(f"{rel}: process-starting risk in aliased os import")
         elif isinstance(node, ast.ImportFrom):
-            if node.module and node.module.split(".")[0] in PROCESS_MODULES | {"os"}:
+            if node.level or node.module.split(".")[0] not in ALLOWED_IMPORTS - {"os"}:
                 faults.append(f"{rel}: process-starting risk in import from {node.module}")
         elif (
             isinstance(node, ast.Attribute)
@@ -816,3 +842,14 @@ def test_guard_source_is_scanned_before_it_is_loaded(tmp_path: Path) -> None:
     root = _fixture_root(tmp_path, rel, text)
     assert guard_code_faults(root, rel), "the planted program start is reported"
     assert not marker.exists(), "the inspected guard module was executed before the scan rejected it"
+
+
+@pytest.mark.parametrize(
+    "plant", ["import posix\nposix.system('true')", "import asyncio", "import ctypes", "from posix import system"]
+)
+def test_guard_imports_stay_on_the_closed_list(tmp_path: Path, plant: str) -> None:
+    rel = "scripts/merge_guard.py"
+    text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        text += f"\n{plant}\n"
+    assert not guard_code_faults(_fixture_root(tmp_path, rel, text), rel), "a guard imports only the listed modules"
