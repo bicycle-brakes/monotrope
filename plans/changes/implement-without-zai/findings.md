@@ -530,3 +530,16 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-05: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6677 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-05
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F6-1 | MAJOR | SPEC | fix-r1 | scripts/stage2.py:13064 | If a stored Z.ai key appears in the standard error of a failing Sonnet or Codex implement call, the runner prints it without redaction. The runner reads the key for protection, but passes no key to the Sonnet call and no secret to the Codex failure handler. [Criterion 7] | Codex | taken — criterion 7: a stored Z.ai key is scrubbed from the standard error of a failing Sonnet or Codex implement call, as from files and records | — |
+
+Reviewed commit: 41483452894342ad039d78e1e452cc98e5fc9d31
+
+Phase 6 verdict: codex 01a24452-44fb-7e13-b202-8220bc7c61ce, 2026-12-05
+Reviewer session: codex 01a24452-44fb-7e13-b202-8220bc7c61ce — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
