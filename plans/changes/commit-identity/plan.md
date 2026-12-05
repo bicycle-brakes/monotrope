@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-30
 last_reviewed: 2026-11-30
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.21
@@ -61,7 +61,6 @@ Verification: `python3 scripts/jobs.py start -- make verify`
 - 13: not yet written tests/test_stage2_attempts.py::test_checkpoint_has_assistant_trailer — a checkpoint omits or misidentifies its writer.
 - 14: not yet written tests/test_repo_settings.py::test_ci_anchor_missing_goes_red — this repository’s CI passes without its anchor.
 - 15: not yet written tests/test_repo_settings.py::test_receiving_repository_can_configure_anchor — an alternate anchor cannot be set in one place.
-- 16: not a test — decision pull request review checks that an anchor move names excluded commits; omission is a finding.
 
 ## Time used
 

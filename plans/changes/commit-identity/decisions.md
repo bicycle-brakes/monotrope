@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-30
 created: 2026-11-30
 last_reviewed: 2026-11-30
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.21
@@ -80,3 +80,61 @@ redraft adds it to this change: every runner checkpoint writes
   maintainer merges it, and its body names the skipped commits.
 - **[DETAIL] S-21:** the rule row is split: the checked part goes to level 4, the rest
   keeps its level. The maintainer decides it with the pull request.
+
+## Q-1 · Ambiguity S-23
+
+asked: 2026-12-04
+answer: "Reading B — maintainer answered on 2026-12-04 (AskUserQuestion): one trailer per model whose edits the commit contains."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: two models worked on one commit.
+  Intention: the last open points of the spec; round 3 was the last allowed spec review.
+  Today: no check exists.
+  Repository change: spec.md, then tests/test_repo_settings.py and the runner's commit trailer.
+  Architecture change: none.
+
+In the context of a commit with text of two models, facing a choice between naming the last model and naming each, we decided on each, to attribute every edit, accepting longer commit messages — 2026-12-04
+
+
+## Q-2 · Ambiguity S-24
+
+asked: 2026-12-04
+answer: "Reading A — maintainer answered on 2026-12-04 (AskUserQuestion): a branch whose history does not contain the anchor is skipped until main is merged in."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: a branch older than the anchor commit.
+  Intention: the last open points of the spec; round 3 was the last allowed spec review.
+  Today: no check exists.
+  Repository change: spec.md, then tests/test_repo_settings.py and the runner's commit trailer.
+  Architecture change: none.
+
+In the context of older branches, facing a choice between skipping and checking at once, we decided to skip until main is merged, to keep old branches green, accepting that violations show up later — 2026-12-04
+
+
+## Q-3 · Ambiguity S-25
+
+asked: 2026-12-04
+answer: "Reading B — maintainer answered on 2026-12-04 (AskUserQuestion): the anchor stands in decisions/adoption.yaml, which only the maintainer edits."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: where the anchor stands.
+  Intention: the last open points of the spec; round 3 was the last allowed spec review.
+  Today: no check exists.
+  Repository change: spec.md, then tests/test_repo_settings.py and the runner's commit trailer.
+  Architecture change: none.
+
+In the context of the anchor, facing a choice between a constant in the test file and the adoption record, we decided on the adoption record, to keep it a decision, accepting that every move of the anchor waits for the maintainer — 2026-12-04
+
+
+## Orchestrator `[DETAIL]` resolutions for round-3 spec review (S-22, S-26..S-29, 2026-12-05)
+
+- **[DETAIL] S-22:** criterion 11 keeps the commit-identity ramp registered for the unchecked remainder at level 2 with its dated deadline; the checked part names the new test at level 4.
+- **[DETAIL] S-26:** the separate anchor check stands in a test file the kit manifest classifies as `bestand`, so it never travels.
+- **[DETAIL] S-27:** the former criterion 16 is removed; moving the anchor is a decision pull request on `decisions/adoption.yaml` by the maintainer, whose body names the commits it excludes.
+- **[DETAIL] S-28:** an empty set of in-scope commits skips with a named reason (RB-G7: an empty set is no result).
+- **[DETAIL] S-29:** history is read with `--no-renames`, so a moved file counts at its old and its new path.
+- **[DETAIL]** The rule-set edit is committed on this branch by the orchestrator (maintainer, 2026-12-04, see coding-harness-5ane.25 Q-1).
+- **[DETAIL]** The first anchor value is handed to the maintainer as text for `decisions/adoption.yaml`; until it is set, the check skips with its named reason.

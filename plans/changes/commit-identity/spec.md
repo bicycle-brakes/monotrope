@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-30
 last_reviewed: 2026-11-30
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.21
@@ -27,7 +27,7 @@ At commit `a32d815e` the commit identity rule is review-only; its ramp becomes d
 
 ## Terms
 
-**In scope:** non-merge commits reachable from HEAD but not from the fixed anchor, which touch a path under a prefix whose only allowed class in the current `provenance.yaml` is `human-decided`. The proposed anchor is the newest `origin/main` commit at implementation time, recorded with its date; it is excluded from the window. The treatment of a commit on an older unmerged branch remains an open decision.
+**In scope:** non-merge commits reachable from HEAD but not from the fixed anchor, which touch a path under a prefix whose only allowed class in the current `provenance.yaml` is `human-decided`. The proposed anchor is the newest `origin/main` commit at implementation time, recorded with its date; it is excluded from the window. A branch whose history does not contain the anchor is not checked until `main` is merged into it (decisions.md#Q-5). The anchor stands in `decisions/adoption.yaml` under `commit_identity_anchor`; only the maintainer sets or moves it (decisions.md#Q-6). A moved file counts at its old and its new path.
 
 ## Acceptance criteria
 
@@ -45,25 +45,23 @@ At commit `a32d815e` the commit identity rule is review-only; its ramp becomes d
    *Refuted by:* a planted violation in any of these excluded cases fails the check.
 7. When the repository is shallow, the test skips with a named reason.
    *Refuted by:* a shallow checkout silently passes or fails as though its history were complete.
-8. When the configured anchor is absent from the history, the history check skips with a named reason.
+8. When no anchor is configured, or the configured anchor is not an ancestor of HEAD, the history check skips with a named reason; so does an empty set of in-scope commits.
    *Refuted by:* a kit probe or receiving repository without that anchor fails or passes silently.
 9. When history cannot be read, the check fails with a diagnostic.
    *Refuted by:* a history-reading error is treated as a pass or skip.
 10. When the enforcer is installed, the rule set names its enforced scope at blocking level 4 and retains the remaining rule at its existing level.
     *Refuted by:* the rule claims the unchecked scope is blocked, names another level for the checked scope, or names no existing enforcer.
-11. When the rule is raised, the commit-identity ramp is removed from the registered valves.
-    *Refuted by:* the raised rule or valve list still holds that ramp.
+11. When the rule is split, the commit-identity ramp stays registered for the unchecked remainder at level 2, with its dated deadline.
+    *Refuted by:* the remainder has no dated valve, or the checked part still points at the ramp.
 12. When planted-fault evidence is run, the commits are created in a temporary Git repository and read through the same history and trailer path as the live test.
     *Refuted by:* the evidence only tests invented records or bypasses the live reader.
 
-13. When the runner writes an attempt checkpoint, it includes an `Assisted-by: <program> <model>` trailer naming the program and model that wrote the attempt.
+13. When the runner writes an attempt checkpoint, it includes one `Assisted-by: <program> <model>` trailer for each model whose edits the checkpoint contains.
     *Refuted by:* a checkpoint omits or misidentifies that trailer.
-14. When this repository runs its CI checks, a separate check requires its configured anchor to exist.
+14. When this repository runs its CI checks, a separate check, kept in a test file that does not travel with the kit, requires its configured anchor to exist.
     *Refuted by:* CI passes when that anchor cannot be resolved.
-15. When a receiving repository configures the check, it can set its own anchor in one place.
+15. When a receiving repository configures the check, it sets its own anchor in one place, its `decisions/adoption.yaml`.
     *Refuted by:* its anchor requires editing multiple independent definitions.
-16. When an anchor is moved to remedy a persistent historical violation, the decision pull request names the commits excluded by that move.
-    *Refuted by:* the anchor moves without a decision pull request naming the excluded commits.
 
 ## Non-goals
 
