@@ -77,3 +77,23 @@ Research for `model-catalog-catch-up` (bounded, GLM 5.3 Flash explorer route; re
 - `tests/test_pi_contract.py` (around lines 825 and 851) and possibly `tests/test_model_endpoints.py`, if removed ids appear in expectations.
 - `scripts/stage2.py` `probe` docstring (around line 15679), if the probe's behaviour is confirmed to differ from its docstring.
 - `plans/changes/model-catalog-catch-up/research.md` (this file) and `decisions.md`.
+
+## Measurement of 2026-12-05 (orchestrator, from two prepare-loop jobs)
+
+The runner's availability probe answered these lines on 2026-12-05 between 07:01 and 07:23 CET, in jobs `20261205T060144Z-be26a0` (commit-identity) and `20261205T061649Z-014d81` (runner-caller-profile). The job logs are deleted after 14 days, so the lines stand here; the console address is shortened to `<console>`.
+
+```text
+Unavailable: deepseek-v4-pro: pi call failed: exit 1: 403: {"type":"permission_error","message":"Model access is disabled. Change model access at <console>"}
+Unavailable: glm-5.3: pi call failed: exit 1: 403: {"type":"permission_error","message":"Model access is disabled. Change model access at <console>"}
+Unavailable: grok-4.7: pi call failed: exit 1: opencode-go API error (403): {"type":"permission_error","message":"Model access is disabled. Change model access at <console>"}
+Unavailable: hy3: pi call failed: exit 1: 403: {"type":"permission_error","message":"Model access is disabled. Change model access at <console>"}
+Unavailable: hy4-flash-free: pi call failed: exit 1: 400: {"type":"server_error","message":"Model hy4-flash-free isn't included in OpenCode Go. See the models it includes at <console>"}
+Unavailable: hy4-preview: pi call failed: exit 1: 403: {"type":"permission_error","message":"Model access is disabled. Change model access at <console>"}
+Unavailable: kimi-k2.7-code: pi call failed: exit 1: 400: {"type":"server_error","message":"Model kimi-k2.7-code isn't included in OpenCode Go. See the models it includes at <console>"}
+Unavailable: kimi-k3: pi call failed: exit 1: 403: {"type":"permission_error","message":"Model access is disabled. Change model access at <console>"}
+Unavailable: mimo-v2.5-pro: pi call failed: exit 1: 410: {"type":"ModelDeprecated","message":"Model mimo-v2.5-pro has been deprecated."}
+Unavailable: mimo-v2.5: pi call failed: exit 1: 410: {"type":"ModelDeprecated","message":"Model mimo-v2.5 has been deprecated."}
+Unavailable: qwen3.8-max: pi call failed: exit 1: 403 {"type":"error","error":{"type":"permission_error","message":"Model access is disabled. Change model access at <console>"}}
+```
+
+Summary: 403 "Model access is disabled" for deepseek-v4-pro, glm-5.3, grok-4.7, hy3, hy4-preview, kimi-k3 and qwen3.8-max; 400 "isn't included in OpenCode Go" for hy4-flash-free and kimi-k2.7-code; 410 `ModelDeprecated` for mimo-v2.5 and mimo-v2.5-pro. gpt-6-luna, gpt-5.6-luna and glm-5.2 were not probed (skipped or not on the ladder).

@@ -53,3 +53,13 @@ The change is `class: bounded`; the orchestrator settles these rows under WORKFL
 - **[DETAIL] S-11:** criterion 7 is measured by a test: each re-read record carries the re-read date and an end date after 2026-12-14.
 - **[DETAIL] S-12:** if a re-read finds changed terms (longer retention, training used, or the model no longer listed), the implementer keeps the old record, and the lane stops for the maintainer.
 - **[DETAIL] S-13:** reading A. Only present-tense text changes; dated measurement records and quoted sources stay.
+
+## Orchestrator `[DETAIL]` resolutions for round-2 spec review (S-14..S-20, 2026-12-05)
+
+- **[DETAIL] S-14:** the round-1 answer to S-2 is revised to reading A. gpt-6-luna and gpt-5.6-luna keep their dated skips and are not measured in this change; their re-measurement is a named limit.
+- **[DETAIL] S-15:** a retained model keeps its records unchanged; only a removal changes the yaml. A 410, a timeout or any other answer keeps the model as it stands.
+- **[DETAIL] S-16:** `research.md` now quotes the measured lines of 2026-12-05 with both job ids ("Measurement of 2026-12-05"). That section is the evidence, not the job logs. It also shows 403 "Model access is disabled" for deepseek-v4-pro, hy3 and hy4-preview; these are removed under Q-1 as well. hy4-flash-free and kimi-k2.7-code answered 400 "isn't included in OpenCode Go": the provider no longer offers them, so they are removed too, and the pull request names this extension of Q-1 for the maintainer's merge decision.
+- **[DETAIL] S-17:** the implementer reads the live catalog on the implementation day and records its longcat-2.5 ids with the date in `research.md`. If the catalog cannot be read, both known spellings stay excluded, and the gap is a named limit.
+- **[DETAIL] S-18:** criterion 4 keeps glm-5.2, mimo-v2.5 and mimo-v2.5-pro with their marks unchanged; "refreshed" is dropped.
+- **[DETAIL] S-19:** criterion 5 covers only undated present-tense text; dated sentences and quoted sources stay and do not refute it.
+- **[DETAIL] S-20:** criterion 9 is dropped; criterion 2 already requires that a removed model keeps no terms record.
