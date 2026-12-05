@@ -98,7 +98,7 @@ Stage-2 call, 2026-12-05: implement · attempt 1 · route flash · endpoint glm-
 > ___________________ test_night_uses_shared_terminal_dispatch ___________________
 > [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
 >
-> night_world = namespace(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5150/pope...t-5150/popen-gw2/test_night_uses_shared_termina0/bin'), monkey=<_pytest.monkeypatch.MonkeyPatch object at 0x10abbfb60>)
+> night_world = namespace(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-<user>/pytest-5150/pope...t-5150/popen-gw2/test_night_uses_shared_termina0/bin'), monkey=<_pytest.monkeypatch.MonkeyPatch object at 0x10abbfb60>)
 > monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10abbfb60>
 >
 >     def test_night_uses_shared_terminal_dispatch(night_world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -143,8 +143,54 @@ Stage-2 call, 2026-12-05: implement · attempt 1 · route flash · endpoint glm-
 >
 > <repo>/tests/stand_in_log_guard.py:125: FileNotFoundError
 > ----------------------------- Captured stdout call -----------------------------
-> /night: Terminal accepted the launch of the night profile in /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5150/popen-gw2/test_night_uses_shared_termina0/checkout; acceptance is not a statement about the launcher or the session - what follows shows in the new window.
+> /night: Terminal accepted the launch of the night profile in /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-<user>/pytest-5150/popen-gw2/test_night_uses_shared_termina0/checkout; acceptance is not a statement about the launcher or the session - what follows shows in the new window.
 > =========================== short test summary info ============================
 > FAILED tests/test_stage2_session.py::test_night_uses_shared_terminal_dispatch
 > 1 failed, 26 passed in 1.00s
 > ```
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model hy4-flash-free · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model hy3 · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model hy4-preview · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model kimi-k2.7-code · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model deepseek-v4-pro · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model glm-5.3 · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model grok-4.7 · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model qwen3.8-max · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: prepare-loop · endpoint opencode-go · model kimi-k3 · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1417 files, 6675 commits, 12 rules.
