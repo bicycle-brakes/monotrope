@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-04
 created: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-oswk
@@ -67,3 +67,84 @@ Spec review commit: e160866270bbeb235b5475529c19abef9820cb3c
 |---|---|---|---|---|---|---|---|---|
 | S-12 | [AMBIGUITY] | SPEC | base | spec.md, AC14–AC17 ("the same live probe", "a scratch clone’s local settings"); Definition of Done, "Special run … record … worktree"; decisions.md, S-9 | Reading A: all four probe steps run in one launched session inside a scratch clone that is itself a matching checkout — its origin set to the identity the fragment names, the project deny from `.claude/settings.json` present in it, and the probe-only `Bash(wc *)` ask written into that clone’s `.claude/settings.local.json` before the launch. Reading B: AC14 to AC16 run in the maintainer’s own worktree and AC17 is a second launch in a scratch clone, so "the same live probe" holds only as a procedure. Neither the worktree of the special run nor the scratch clone’s origin is named. Under A the probe must construct a clone whose origin matches; a plain `git clone` of the checkout carries a local-path origin, is no matching checkout, and would refute AC14 and AC16 for the wrong reason. Under B the Definition of Done records one worktree while AC17 ran in another. | deepseek-v4.1-flash | open | — |
 | S-13 | MINOR | SPEC | base | spec.md, AC6 ("running the installed night launcher"), AC18; decisions.md, S-10 | [AMBIGUITY] The spec fixes that the caller’s `CLAUDE_CONFIG_DIR` is retained, but not which installed launcher `/night` runs. Reading A: `$CLAUDE_CONFIG_DIR/night.py`, so the fragment `night-settings.json` beside it is that profile’s. Reading B: `~/.claude/night.py`, the spelling in the bead text and in `night.py`’s own docstring — the launcher then reads the profile’s denies and asks, but the fragment beside itself. In a profile holding the kit while `~/.claude` does not, B dispatches a window whose command fails only after dispatch, which refutes neither AC6 nor AC11; with both installed it puts one profile’s fragment beside another profile’s denies. No criterion separates the two. | deepseek-v4.1-flash | open | — |
+
+Stage-2 call, 2026-12-05: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1414 files, 6672 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +16 -3
+> - `scripts/ci_gates.py` +11 -0
+> - `scripts/night_session.py` +163 -0
+> - `scripts/stage2_session.py` +12 -26
+> - `scripts/terminal_dispatch.py` +46 -0
+> - `tests/test_night_profile.py` +271 -1
+> - `tests/test_stage2_session.py` +190 -0
+> - `tools/claude-code/README.md` +31 -4
+> - `tools/claude-code/commands/night.md` +34 -0
+> - `tools/claude-code/install.sh` +1 -0
+> - `tools/claude-code/night-settings.json` +44 -2
+> - `tools/claude-code/night.py` +150 -20
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_stage2_session.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ..........................F                                              [100%]
+> =================================== FAILURES ===================================
+> ___________________ test_night_uses_shared_terminal_dispatch ___________________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> night_world = namespace(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5150/pope...t-5150/popen-gw2/test_night_uses_shared_termina0/bin'), monkey=<_pytest.monkeypatch.MonkeyPatch object at 0x10abbfb60>)
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10abbfb60>
+>
+>     def test_night_uses_shared_terminal_dispatch(night_world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+>         """Criterion 13: the window is opened by the one shared dispatch, carrying its AppleScript.
+>     
+>         The fault: a separate terminal-opening AppleScript is introduced, or the shared
+>         dispatch is bypassed.
+>         """
+>         seen: list[tuple[str, str]] = []
+>         real = terminal_dispatch.dispatch
+>     
+>         def recording(terminal: str, script, command: str, *args: object, **kwargs: object):
+>             seen.append((Path(script).read_text(encoding="utf-8"), command))
+>             return real(terminal, script, command, *args, **kwargs)
+>     
+>         monkeypatch.setattr(terminal_dispatch, "dispatch", recording)
+>         assert night_session.main(["--", "continue the change"]) == 0
+>         assert len(seen) == 1, "the launch went around the shared dispatch"
+>         assert seen[0][0] == terminal_dispatch.APPLESCRIPT, "/night carried an AppleScript of its own"
+>         (call,) = night_osascript_calls(night_world)
+> >       assert Path(call["argv"][0]).read_text(encoding="utf-8") == terminal_dispatch.APPLESCRIPT
+>
+> <repo>/tests/test_stage2_session.py:1401: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> <repo>/tests/stand_in_log_guard.py:144: in method
+>     return real(self, *args, **kwargs)
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py:1027: in read_text
+>     with self.open(mode='r', encoding=encoding, errors=errors) as f:
+> <repo>/tests/stand_in_log_guard.py:144: in method
+>     return real(self, *args, **kwargs)
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py:1013: in open
+>     return io.open(self, mode, buffering, encoding, errors, newline)
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> file = PosixPath('/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/claude-night-command-ghpx500n/terminal-session.applescript')
+> args = ('r', -1, 'utf-8', None, None), kwargs = {}
+>
+>     def open(file, *args, **kwargs):  # noqa: A001 - stands in for the builtin
+>         check(file, "open")
+> >       return real(file, *args, **kwargs)
+> E       FileNotFoundError: [Errno 2] No such file or directory: '/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/claude-night-command-ghpx500n/terminal-session.applescript'
+>
+> <repo>/tests/stand_in_log_guard.py:125: FileNotFoundError
+> ----------------------------- Captured stdout call -----------------------------
+> /night: Terminal accepted the launch of the night profile in /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5150/popen-gw2/test_night_uses_shared_termina0/checkout; acceptance is not a statement about the launcher or the session - what follows shows in the new window.
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_session.py::test_night_uses_shared_terminal_dispatch
+> 1 failed, 26 passed in 1.00s
+> ```

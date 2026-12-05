@@ -1,5 +1,47 @@
 {
   "permissions": {
-    "defaultMode": "dontAsk"
-  }
+    "defaultMode": "dontAsk",
+    "allow": [
+      "Bash(python3 scripts/*)",
+      "Bash(.venv/bin/python *)",
+      "Bash(tools/bd *)",
+      "Bash(tools/pi/*)",
+      "Bash(bash tools/*)",
+      "Bash(make *)",
+      "Bash(git *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh run view *)",
+      "Bash(gh run list *)",
+      "Bash(caffeinate *)",
+      "Bash(sleep *)",
+      "Bash(mkdir *)",
+      "Bash(ls *)",
+      "Bash(ps *)",
+      "Bash(date *)",
+      "Bash(date)",
+      "Bash(cat *)",
+      "Bash(grep *)",
+      "Bash(/usr/bin/grep *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(set -o pipefail*)",
+      "Read(~/.local/state/coding-harness/**)",
+      "Write(~/.local/state/coding-harness/**)",
+      "Edit(~/.local/state/coding-harness/**)",
+      "Read(~/.claude/**)",
+      "Edit(//__NIGHT_WORKTREE_ROOT__/**)",
+      "Write(//__NIGHT_WORKTREE_ROOT__/**)"
+    ]
+  },
+  "nightRepositories": [
+    {
+      "host": "github.com",
+      "owner": "bicycle-brakes",
+      "name": "monotrope"
+    }
+  ]
 }

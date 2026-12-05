@@ -45,8 +45,9 @@ the maintainer reads them.
 | `hooks/session-scan.sh` | — | the one session scan both of the above and the status line use |
 | `hooks/tracker-trust.sh` | — | the one tracker trust decision the status line, the handover hook and the repository start hook share — see "Tracker trust" below |
 | `skills/handover/SKILL.md` | `/handover` | writes the handover as a file in the repository, by that repository's convention, and always opens a pull request for it |
-| `night.py` | CLI launcher | wraps `claude --permission-mode dontAsk` with a temporary settings overlay that turns sourced `ask` rules into `deny` rules |
-| `night-settings.json` | night profile | base settings fragment loaded by `night.py` for unattended night runs |
+| `commands/night.md` | `/night` | starts the night profile in a new terminal from a running session; only the person can invoke it |
+| `night.py` | CLI launcher | wraps `claude --permission-mode dontAsk` with a temporary settings overlay that turns sourced `ask` rules into `deny` rules and carries the fragment's allow rules — the worktree rules only in a matching checkout, scoped to its absolute root |
+| `night-settings.json` | night profile | the recorded allow list plus the repositories (`nightRepositories`) whose checkouts receive the worktree-scoped Edit and Write rules |
 
 The handover is the file in the repository, never the chat (`AGENTS.md`). The
 automatic note is only a safety net for a session that ended without one: the
@@ -123,7 +124,7 @@ tools/claude-code/install.sh --check   # what differs from ~/.claude; changes no
 tools/claude-code/install.sh           # copy the files, merge settings.json
 ```
 
-The install copies the nine files into `~/.claude` and merges `settings.json`:
+The install copies the ten files into `~/.claude` and merges `settings.json`:
 it sets `statusLine` and adds each hook of `./settings.json` whose command is
 not there yet; everything else in the file stays. A replaced file is kept as
 `<name>.bak-<timestamp>`. Restart Claude Code afterwards.
@@ -163,11 +164,37 @@ the overlay lives in a temporary directory exactly as long as the child, and
 the child's exit status is forwarded.
 
 The launch is refused — before `claude` starts — when a present settings file
-cannot be read or parsed, or when an argument would replace the profile
+cannot be read or parsed, when the fragment itself is malformed, or when an
+argument would replace the profile
 (`--settings`, `--permission-mode`, `--dangerously-skip-permissions`, in
 `--flag value` or `--flag=value` form). When an action is denied at night, the
 session continues with an authorised alternative or parks the denied step and
 records it; it does not disable the brake to get through.
+
+The fragment carries the recorded allow list, read from the maintainer's
+installed list on 2026-12-04: the shell commands an unattended session may run,
+`Read`, `Write` and `Edit` under `~/.local/state/coding-harness/`, and `Read`
+under `~/.claude/`. It also names the repositories it covers under
+`nightRepositories`, by host, owner and repository name. In a Git worktree
+whose origin matches one of them (SSH and HTTPS spellings are the same
+identity), the overlay carries the worktree's `Edit` and `Write` rules scoped
+to that worktree's absolute root in Claude Code's absolute `//` form — a single
+leading slash would be read relative to the overlay file and never match.
+Outside such a checkout no repository rule is written, and no path from the
+repository is stored: the fragment names the worktree only by a placeholder.
+Sourced denies and asks-as-denies stay in force beside the allows.
+
+From a running Claude Code session, `/night <message>` (installed as
+`commands/night.md`) starts the same profile in a new terminal: it opens in
+the invoking working directory, runs the launcher installed in the calling
+profile (`$CLAUDE_CONFIG_DIR/night.py`) with that directory kept and the
+profile's `CLAUDE_CONFIG_DIR` carried over, and takes the message as the first
+prompt of an interactive session — never as an option. The window is opened by
+the same terminal dispatch the Stage-2 session uses
+(`scripts/terminal_dispatch.py` in the repository; one AppleScript for both
+paths). Only the person can invoke the command; without a message or outside a
+matching checkout it refuses and opens no window, and a dispatch Terminal does
+not accept is reported as a failure.
 
 There is no phone alert and no independent heartbeat yet: that returns as its
 own change once the maintainer chooses a push service.

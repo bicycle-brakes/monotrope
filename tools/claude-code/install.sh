@@ -27,6 +27,7 @@ files=(
   hooks/parallel-sessions.sh
   hooks/session-scan.sh
   hooks/tracker-trust.sh
+  commands/night.md
   skills/handover/SKILL.md
 )
 

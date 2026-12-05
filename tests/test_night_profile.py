@@ -6,6 +6,10 @@ and `HOME`), a temporary project directory and a fake `claude` executable that r
 and the overlay it was given; nothing here touches the maintainer's real `~/.claude` or real settings.
 A fake child proves how the launcher constructs the call; actual Claude Code refusal behavior is the
 isolated runtime probe the plan names separately, not a test.
+
+The allow-list section (plans/changes/night-allow-list) holds the overlay to the recorded list, the
+worktree rules to a matching checkout's absolute `//` root, and the installed `/night` command to its
+front-matter contract. Every test names the fault that turns it red.
 """
 
 from __future__ import annotations
@@ -19,14 +23,64 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 REPO = Path(__file__).resolve().parent.parent
 NIGHT_PY = REPO / "tools" / "claude-code" / "night.py"
 NIGHT_FRAGMENT = REPO / "tools" / "claude-code" / "night-settings.json"
 INSTALLER = REPO / "tools" / "claude-code" / "install.sh"
+NIGHT_COMMAND = REPO / "tools" / "claude-code" / "commands" / "night.md"
 
 ASK_RULE = "Bash(gh pr merge *)"
 DENY_RULE = "Bash(git push *main*)"
+
+# The recorded allow set, as `decisions.md` reads it from the maintainer's
+# installed list on 2026-12-04: the shell rules and the non-repository path
+# rules. The worktree rules travel separately, by placeholder.
+RECORDED_SHELL_RULES = [
+    "Bash(python3 scripts/*)",
+    "Bash(.venv/bin/python *)",
+    "Bash(tools/bd *)",
+    "Bash(tools/pi/*)",
+    "Bash(bash tools/*)",
+    "Bash(make *)",
+    "Bash(git *)",
+    "Bash(gh pr create *)",
+    "Bash(gh pr view *)",
+    "Bash(gh pr list *)",
+    "Bash(gh pr checks *)",
+    "Bash(gh run view *)",
+    "Bash(gh run list *)",
+    "Bash(caffeinate *)",
+    "Bash(sleep *)",
+    "Bash(mkdir *)",
+    "Bash(ls *)",
+    "Bash(ps *)",
+    "Bash(date *)",
+    "Bash(date)",
+    "Bash(cat *)",
+    "Bash(grep *)",
+    "Bash(/usr/bin/grep *)",
+    "Bash(head *)",
+    "Bash(tail *)",
+    "Bash(wc *)",
+    "Bash(set -o pipefail*)",
+]
+RECORDED_PATH_RULES = [
+    "Read(~/.local/state/coding-harness/**)",
+    "Write(~/.local/state/coding-harness/**)",
+    "Edit(~/.local/state/coding-harness/**)",
+    "Read(~/.claude/**)",
+]
+RECORDED_ALLOW = RECORDED_SHELL_RULES + RECORDED_PATH_RULES
+WORKTREE_PLACEHOLDER = "__NIGHT_WORKTREE_ROOT__"
+WORKTREE_EDIT = f"Edit(//{WORKTREE_PLACEHOLDER}/**)"
+WORKTREE_WRITE = f"Write(//{WORKTREE_PLACEHOLDER}/**)"
+
+# This repository's identity, as the fragment lists it: the worktree fixtures use
+# SSH and HTTPS spellings of the same host, owner and name.
+LISTED_ORIGIN_SSH = "git@github.com:bicycle-brakes/monotrope.git"
+LISTED_ORIGIN_HTTPS = "https://github.com/bicycle-brakes/monotrope.git"
 
 # A fake `claude`: it records its argv, copies the overlay it was handed, notes that the overlay still
 # existed while it ran (and the permission mode of its directory), and exits with CLAUDE_FAKE_EXIT.
@@ -158,7 +212,9 @@ def test_launcher_forces_noninteractive_permissions(workspace: SimpleNamespace) 
     overlay = recorded_overlay(workspace)
     assert overlay["permissions"]["defaultMode"] == "dontAsk"
     assert "ask" not in overlay["permissions"]
-    assert "allow" not in overlay["permissions"], "the night profile must not add blanket allows"
+    # The allow rules come only from the fragment: outside a repository checkout the
+    # overlay carries exactly the recorded non-repository list, no blanket allows beyond it.
+    assert overlay["permissions"]["allow"] == RECORDED_ALLOW
     deny = overlay["permissions"]["deny"]
     assert len(deny) == len(set(deny)), "the overlay repeats a deny rule"
     assert set(deny) == {ASK_RULE, DENY_RULE, "Bash(rm -rf /)"}
@@ -312,6 +368,7 @@ def test_the_night_fragment_carries_the_mode_and_no_ask() -> None:
     permissions = fragment["permissions"]
     assert permissions["defaultMode"] == "dontAsk"
     assert "ask" not in permissions
+    assert night.WORKTREE_PLACEHOLDER == WORKTREE_PLACEHOLDER, "the placeholder these tests hold is the launcher's"
     with pytest.raises(ValueError):
         night.build_overlay({**fragment, "permissions": {**permissions, "ask": [ASK_RULE]}}, [])
 
@@ -409,7 +466,8 @@ def test_child_launch_errors_are_reported(
     overlays = []
 
     def fail_launch(argv: list[str], **_kwargs: object) -> None:
-        overlays.append(Path(argv[2]))
+        if argv[0] == night.CLAUDE:  # the launcher also asks Git for the origin
+            overlays.append(Path(argv[2]))
         raise failure
 
     monkeypatch.setattr(night.subprocess, "run", fail_launch)
@@ -421,3 +479,216 @@ def test_child_launch_errors_are_reported(
     assert "night.py:" in capsys.readouterr().err
     assert len(overlays) == 1
     assert not overlays[0].parent.exists()
+
+
+# ---------------------------------------------------------------------------
+# The recorded allow list (plans/changes/night-allow-list)
+# ---------------------------------------------------------------------------
+
+
+def git_repo(path: Path, origin: str | None) -> Path:
+    """A plain Git repository with the given origin URL, or with none."""
+    path.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["git", "init", "-q", str(path)], capture_output=True, timeout=60, check=True)
+    if origin:
+        subprocess.run(
+            ["git", "-C", str(path), "remote", "add", "origin", origin],
+            capture_output=True,
+            timeout=60,
+            check=True,
+        )
+    return path
+
+
+def git_toplevel(path: Path) -> str:
+    """The repository's toplevel, as Git itself spells it (the rule must match this)."""
+    done = subprocess.run(
+        ["git", "-C", str(path), "rev-parse", "--show-toplevel"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    )
+    return done.stdout.strip()
+
+
+def test_overlay_carries_recorded_allow_set(workspace: SimpleNamespace) -> None:
+    """Criterion 1: the overlay's shell and non-repository path allows equal the recorded list.
+
+    The fault: a recorded rule is missing from the fragment, or another such rule is added —
+    outside a repository checkout the overlay must carry exactly the list `decisions.md`
+    records for 2026-12-04, and nothing else.
+    """
+    fragment = json.loads(NIGHT_FRAGMENT.read_text(encoding="utf-8"))
+    assert fragment["permissions"]["allow"], "the fragment carries no allow rules at all"
+    done = run_night(workspace, "-p", "night check")
+    assert done.returncode == 0, done.stderr
+    allow = recorded_overlay(workspace)["permissions"]["allow"]
+    assert sorted(allow) == sorted(RECORDED_ALLOW), allow
+    assert len(allow) == len(set(allow)), "the overlay repeats an allow rule"
+
+
+@pytest.mark.parametrize("origin", [LISTED_ORIGIN_SSH, LISTED_ORIGIN_HTTPS], ids=["ssh", "https"])
+def test_matching_origin_worktree_rules_use_absolute_root(
+    workspace: SimpleNamespace, tmp_path: Path, origin: str
+) -> None:
+    """Criterion 2: a listed origin's worktree gets Edit and Write on its absolute `//` root.
+
+    The fault: either rule is absent, spelled relative to the temporary overlay (a single
+    leading slash), left as the placeholder, or scoped to a different root.
+    """
+    repo = git_repo(tmp_path / "clone", origin)
+    top = git_toplevel(repo)
+    done = run_night(workspace, "-p", "night check", cwd=repo)
+    assert done.returncode == 0, done.stderr
+    allow = recorded_overlay(workspace)["permissions"]["allow"]
+    assert f"Edit(//{top.lstrip('/')}/**)" in allow, allow
+    assert f"Write(//{top.lstrip('/')}/**)" in allow, allow
+    for rule in RECORDED_ALLOW:
+        assert rule in allow, f"the recorded rule {rule!r} was displaced by the worktree rules"
+    assert not any(WORKTREE_PLACEHOLDER in rule for rule in allow), "the placeholder itself survived into the overlay"
+
+
+@pytest.mark.parametrize(
+    "origin",
+    [None, "", "https://github.com/other-owner/other-repo.git", "../just-a-sibling"],
+    ids=["non-git", "no-origin", "other-origin", "unparsable-origin"],
+)
+def test_other_origins_and_non_git_have_no_repository_allow(
+    workspace: SimpleNamespace, tmp_path: Path, origin: str | None
+) -> None:
+    """Criterion 3: no repository-scoped allow rule outside a matching checkout.
+
+    The fault: a directory that is not a Git checkout, or one whose origin is missing,
+    unreadable or different, still receives a worktree-scoped rule.
+    """
+    if origin is None:
+        repo = tmp_path / "plain"  # exists, but is no Git checkout at all
+        repo.mkdir()
+    else:
+        repo = git_repo(tmp_path / "clone", origin)
+    done = run_night(workspace, "-p", "night check", cwd=repo)
+    assert done.returncode == 0, done.stderr
+    allow = recorded_overlay(workspace)["permissions"]["allow"]
+    assert allow == RECORDED_ALLOW, f"a nonmatching checkout received repository rules: {allow}"
+
+
+def test_fragment_has_no_personal_checkout_path() -> None:
+    """Criterion 4: the fragment names no maintainer-specific home or checkout path.
+
+    The fault: a literal personal path occurs in the fragment — the worktree is named only
+    by the placeholder, and the user paths only by the `~` spelling every profile shares.
+    """
+    text = NIGHT_FRAGMENT.read_text(encoding="utf-8")
+    assert "/Users/" not in text, "a literal checkout or home path is embedded"
+    assert "mikypiky" not in text, "a literal personal path is embedded"
+    assert WORKTREE_PLACEHOLDER in text, "the worktree rules carry no placeholder"
+
+
+def test_sourced_denies_and_asks_are_preserved(workspace: SimpleNamespace) -> None:
+    """Criterion 5: sourced denies and asks-as-denies stay effective beside the allow rules.
+
+    The fault: a sourced deny or ask is lost, or dropped where an allow overlaps it —
+    `Bash(wc *)` is both recorded as an allow and asked in a layer; the overlay must carry
+    the denial anyway, because a deny wins over an overlapping allow.
+    """
+    write_settings(
+        user_settings(workspace),
+        {"permissions": {"deny": ["Bash(git push *main*)", "Bash(git status)"]}},
+    )
+    write_settings(
+        local_settings(workspace),
+        {"permissions": {"ask": ["Bash(wc *)", "Edit(//**/.omnigent/config.yaml)"]}},
+    )
+    done = run_night(workspace, "-p", "night check")
+    assert done.returncode == 0, done.stderr
+    permissions = recorded_overlay(workspace)["permissions"]
+    assert permissions["deny"] == [
+        "Bash(git push *main*)",
+        "Bash(git status)",
+        "Bash(wc *)",
+        "Edit(//**/.omnigent/config.yaml)",
+    ]
+    assert permissions["allow"] == RECORDED_ALLOW, "the recorded allow list changed alongside the brakes"
+    assert "ask" not in permissions, "a sourced ask survived as an ask"
+    assert permissions["defaultMode"] == "dontAsk"
+
+
+def test_leading_flag_message_is_prompt_text(workspace: SimpleNamespace) -> None:
+    """Criterion 9: a start message that begins with a hyphen stays prompt text after `--`.
+
+    The fault: the launcher or Claude Code reads the message as an option — the launcher
+    must check profile flags only before the separator and forward the separator itself,
+    so `claude` receives the message after `--`.
+    """
+    done = run_night(workspace, "--", "--settings", "other.json", "--dangerously-skip-permissions")
+    assert done.returncode == 0, done.stderr
+    argv = launched_argv(workspace)
+    assert argv[0] == "--settings" and argv[2:4] == ["--permission-mode", "dontAsk"]
+    assert argv[4:] == ["--", "--settings", "other.json", "--dangerously-skip-permissions"], (
+        "the flag-shaped words reached claude as prompt text, after the separator"
+    )
+    for suffix in (".argv", ".overlay.json", ".lifetime"):
+        recorded(workspace, suffix).unlink(missing_ok=True)
+    refused = run_night(workspace, "--settings", "other.json")
+    assert refused.returncode == 2
+    assert "--settings" in refused.stderr
+    assert not recorded(workspace, ".argv").exists(), "the option before the separator replaced the profile"
+
+
+def test_night_command_disables_model_invocation() -> None:
+    """Criterion 10: only the person invokes /night — the front matter switches model invocation off.
+
+    The fault: the front matter allows the model to invoke the command (the flag missing,
+    false or misspelled), or the command stops calling the checked entry point.
+    """
+    text = NIGHT_COMMAND.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    assert lines[0] == "---", "the command carries front matter"
+    front = yaml.safe_load("\n".join(lines[1 : lines.index("---", 1)]))
+    assert front["disable-model-invocation"] is True, "the model may invoke /night"
+    assert isinstance(front.get("description"), str) and front["description"].strip()
+    assert front.get("argument-hint"), "the command names its argument"
+    assert "scripts/night_session.py" in text, "the command must call the checked entry point"
+
+
+def test_install_backs_up_night_command_and_fragment(tmp_path: Path) -> None:
+    """Criterion 12: the install lays down the /night command and the fragment, backing up differing files.
+
+    The fault: an installed asset is missing after the install, or a differing prior file is
+    overwritten without its backup beside it.
+    """
+    home = tmp_path / "home"
+    installed = home / ".claude"
+    (installed / "commands").mkdir(parents=True)
+    old_command = "---\ndescription: alt\n---\nold body\n"
+    old_fragment = '{\n  "permissions": {}\n}\n'
+    (installed / "commands" / "night.md").write_text(old_command, encoding="utf-8")
+    (installed / "night-settings.json").write_text(old_fragment, encoding="utf-8")
+
+    def installer() -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["/bin/bash", str(INSTALLER)],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "HOME": str(home)},
+            timeout=120,
+            check=False,
+        )
+
+    assert installer().returncode == 0
+    source_command = NIGHT_COMMAND.read_text(encoding="utf-8")
+    source_fragment = NIGHT_FRAGMENT.read_text(encoding="utf-8")
+    assert (installed / "commands" / "night.md").read_text(encoding="utf-8") == source_command
+    assert (installed / "night-settings.json").read_text(encoding="utf-8") == source_fragment
+    (command_backup,) = installed.glob("commands/night.md.bak-*")
+    (fragment_backup,) = installed.glob("night-settings.json.bak-*")
+    assert command_backup.read_text(encoding="utf-8") == old_command, "the prior command was lost"
+    assert fragment_backup.read_text(encoding="utf-8") == old_fragment, "the prior fragment was lost"
+
+    (installed / "commands" / "night.md").unlink()
+    assert installer().returncode == 0, "a rerun failed"
+    assert (installed / "commands" / "night.md").read_text(encoding="utf-8") == source_command, (
+        "the missing asset was not installed again"
+    )
+    assert len(list(installed.glob("commands/night.md.bak-*"))) == 1, "an unchanged rerun made another backup"

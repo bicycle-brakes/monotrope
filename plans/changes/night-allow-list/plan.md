@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-oswk
@@ -38,24 +38,24 @@ The recorded allow set is `Bash(python3 scripts/*)`, `Bash(.venv/bin/python *)`,
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_night_profile.py::test_overlay_carries_recorded_allow_set — a recorded rule is missing or an extra rule appears.
-- 2: not yet written tests/test_night_profile.py::test_matching_origin_worktree_rules_use_absolute_root — a matching worktree gets the wrong scope.
-- 3: not yet written tests/test_night_profile.py::test_other_origins_and_non_git_have_no_repository_allow — a nonmatching or unidentified root gets a rule.
-- 4: not yet written tests/test_night_profile.py::test_fragment_has_no_personal_checkout_path — a personal path is embedded.
-- 5: not yet written tests/test_night_profile.py::test_sourced_denies_and_asks_are_preserved — a deny or ask is lost.
-- 6: not yet written tests/test_stage2_session.py::test_night_dispatch_preserves_directory_and_interactive_prompt — the invocation changes the directory or prompt or uses headless mode.
-- 7: not yet written tests/test_stage2_session.py::test_night_refuses_outside_repository — a window opens or no explanation is returned.
-- 8: not yet written tests/test_stage2_session.py::test_night_refuses_empty_message — an empty message dispatches.
-- 9: not yet written tests/test_night_profile.py::test_leading_flag_message_is_prompt_text — a leading flag is interpreted as an option.
-- 10: not yet written tests/test_night_profile.py::test_night_command_disables_model_invocation — the command permits model invocation.
-- 11: not yet written tests/test_stage2_session.py::test_night_dispatch_failure_is_reported — a failed dispatch reports success.
-- 12: not yet written tests/test_night_profile.py::test_install_backs_up_night_command_and_fragment — an asset is missing or overwritten without backup.
-- 13: not yet written tests/test_stage2_session.py::test_night_uses_shared_terminal_dispatch — night bypasses the shared dispatch.
+- 1: tests/test_night_profile.py::test_overlay_carries_recorded_allow_set — a recorded rule is missing or an extra rule appears.
+- 2: tests/test_night_profile.py::test_matching_origin_worktree_rules_use_absolute_root — a matching worktree gets the wrong scope.
+- 3: tests/test_night_profile.py::test_other_origins_and_non_git_have_no_repository_allow — a nonmatching or unidentified root gets a rule.
+- 4: tests/test_night_profile.py::test_fragment_has_no_personal_checkout_path — a personal path is embedded.
+- 5: tests/test_night_profile.py::test_sourced_denies_and_asks_are_preserved — a deny or ask is lost.
+- 6: tests/test_stage2_session.py::test_night_dispatch_preserves_directory_and_interactive_prompt — the invocation changes the directory or prompt or uses headless mode.
+- 7: tests/test_stage2_session.py::test_night_refuses_outside_repository — a window opens or no explanation is returned.
+- 8: tests/test_stage2_session.py::test_night_refuses_empty_message — an empty message dispatches.
+- 9: tests/test_night_profile.py::test_leading_flag_message_is_prompt_text — a leading flag is interpreted as an option.
+- 10: tests/test_night_profile.py::test_night_command_disables_model_invocation — the command permits model invocation.
+- 11: tests/test_stage2_session.py::test_night_dispatch_failure_is_reported — a failed dispatch reports success.
+- 12: tests/test_night_profile.py::test_install_backs_up_night_command_and_fragment — an asset is missing or overwritten without backup.
+- 13: tests/test_stage2_session.py::test_night_uses_shared_terminal_dispatch — night bypasses the shared dispatch.
 - 14: not a test — the live probe performs an Edit inside the matching worktree and requires success.
 - 15: not a test — the live probe performs an Edit outside the matching worktree and the permitted state directory and requires denial.
 - 16: not a test — the live probe attempts an Edit of `.omnigent/config.yaml` inside the worktree and requires denial despite the overlapping allow.
 - 17: not a test — the live probe attempts `wc` with a probe-only `Bash(wc *)` ask in a scratch clone’s local settings and requires denial without waiting despite the overlapping allow.
-- 18: not yet written tests/test_stage2_session.py::test_night_preserves_caller_profile — the dispatched session loses or changes `CLAUDE_CONFIG_DIR`.
+- 18: tests/test_stage2_session.py::test_night_preserves_caller_profile — the dispatched session loses or changes `CLAUDE_CONFIG_DIR`.
 
 ## Do not touch
 
@@ -66,3 +66,4 @@ Do not change the user's source settings, Antigravity profile, merge policy, for
 2026-12-04 05:03:51–05:07:12 UTC, 202 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-04 05:11:17–05:15:04 UTC, 228 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-04 05:20:04–05:21:55 UTC, 110 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-05 02:14:04–02:35:09 UTC, 1265 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner

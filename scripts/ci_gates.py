@@ -196,6 +196,17 @@ OHNE_AUFRUFER: dict[str, str] = {
         "Helper of scripts/stage2.py session, never an entry point of its own — it opens a macOS Terminal "
         "window for an interactive model session; tests/test_stage2_session.py runs it against stand-ins"
     ),
+    "terminal_dispatch.py": (
+        "Library of scripts/stage2_session.py and scripts/night_session.py, never an entry point of its own: "
+        "the one macOS Terminal dispatch — the fixed AppleScript and the osascript call — both launch paths "
+        "share; tests/test_stage2_session.py runs it against stand-ins"
+    ),
+    "night_session.py": (
+        "Entry point of the installed /night command (tools/claude-code/commands/night.md), not a gate: it "
+        "checks the checkout's origin, opens the night launcher of the calling profile in a new terminal "
+        "through the shared dispatch and starts no foreign model; tests/test_stage2_session.py runs it "
+        "against stand-ins"
+    ),
     "stage2_availability.py": (
         "Helper of scripts/stage2.py (prepare-loop and review-loop; prepare-explore and explore "
         "--availability-reported), never an entry point of its own; it probes models through the runner's "

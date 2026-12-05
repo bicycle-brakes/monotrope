@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-02
+updated: 2026-12-05
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -2454,14 +2454,27 @@ day session would ask:
    own worktrees without writing the tracker.
 
 **The night profile (since the night-stall-guard change, 2026-11-09; bead
-coding-harness-ibde).** An unattended session starts Claude Code through the
-night launcher so a permission question cannot hold the run:
+coding-harness-ibde; allow list since night-allow-list, 2026-12-04).** An
+unattended session starts Claude Code through the night launcher so a
+permission question cannot hold the run:
 `python3 ~/.claude/night.py` followed by the arguments a normal `claude` call
 would take. The launcher reads the explicit ask and deny rules of the supported
 settings scopes, turns every sourced ask rule into a deny in a private overlay,
 and runs `claude --settings <overlay> --permission-mode dontAsk` for this
 invocation only; the day settings are never rewritten, and the overlay lives in
-a temporary directory for the child's lifetime. A denied action therefore
+a temporary directory for the child's lifetime. The overlay also carries the
+fragment's recorded allow list (`tools/claude-code/night-settings.json`): the
+recorded shell commands and user-level path reads, and — only in a Git worktree
+whose origin matches, by host, owner and name, a repository the fragment lists
+under `nightRepositories` — Edit and Write on that worktree's absolute root in
+Claude Code's absolute `//` form. Elsewhere those repository rules are
+omitted, and sourced denies and asks stay in force beside the allows. From a
+running session, `/night <message>` starts the same profile in a new terminal
+of the invoking directory — the launcher installed in the calling profile, the
+message as the first prompt of an interactive session — through the one shared
+terminal dispatch (`scripts/terminal_dispatch.py`); it refuses without a
+message or outside a matching checkout, and only the person can invoke it. A
+denied action therefore
 returns control at once instead of waiting for a person: the session continues
 with an authorised alternative, or parks the denied step and records it — it
 never disables the brake to get through. The launch is refused before `claude`
