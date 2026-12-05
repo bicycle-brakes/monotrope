@@ -46,3 +46,16 @@ The change is `class: bounded`; the orchestrator settles these rows under WORKFL
 - **[DETAIL] S-4:** "yes" (German "Ja") sits beside "ok" as an equal accepting answer. Accepting takes the recommendation together with the downside the question shows.
 - **[DETAIL] S-5:** reading B. A prompt that points to WORKFLOW for the protocol carries its rules; only prompts that restate a rule in their own text change it.
 - **[DETAIL] S-6:** "unblocks most" counts the open questions that join the frontier once this one is settled. A tie goes to the question that blocks more build work, then to the older one.
+
+## Orchestrator `[DETAIL]` resolutions for round-2 spec review (S-7..S-17, 2026-12-05)
+
+- **[DETAIL] S-7:** the criteria are refuted by the documents. A criterion goes red when the protocol text in `docs/WORKFLOW.md`, or a prompt that restates it, lacks the rule or contradicts it. No event while questions are asked is measured (Non-goals: no automation).
+- **[DETAIL] S-8:** one test holds a list of the required rule sentences and checks that each stands in the question-protocol section of `docs/WORKFLOW.md`. Inconsistent means a prompt that restates a rule with a different meaning; the test checks the prompts that restate it today for the same key phrases. No registry and no new gate.
+- **[DETAIL] S-9:** reading B. The plan card is not a question; it starts unless stopped. Only a card that widens the scope asks for an answer, and that question follows the rules.
+- **[DETAIL] S-11:** reading B. `AGENTS.md` stays unchanged in this pull request; the pull request description proposes the exact text, and the maintainer writes it.
+- **[DETAIL] S-12:** an urgent question's open prerequisite inherits the urgency and is asked first, at once.
+- **[DETAIL] S-13:** reading A. Frontier order is the ranking of criteria 2 and 3.
+- **[DETAIL] S-14:** reading B. A 15:00 block holds at most one question per change, the first of that change's frontier; "one question at a time" holds per change.
+- **[DETAIL] S-15:** build work counts the lanes (changes) a question blocks. "Older" is the date the question was first recorded (bead note or `asked:`); a question not yet recorded ranks after recorded ones.
+- **[DETAIL] S-16:** where more than two real alternatives exist, the question names the two strongest and says how many it left out.
+- **[DETAIL] S-17:** reading B. Writing a question into a bead note or a handover records it and is not putting it to a person, so it happens at once; the frontier rule governs only when it is asked.
