@@ -9,4 +9,4 @@ adopted:
 # The first commit the commit-identity check (RB-P4, RB-P6) reads after
 # (bead coding-harness-5ane.21). Written by the orchestrator on the maintainer's
 # word of 2026-12-05 (chat, "Ja"); it takes effect with the merge.
-commit_identity_anchor: 4fd4ad61d3a06fe205f5688c0bd8f16c84b38aa6
+commit_identity_anchor: {commit: 4fd4ad61d3a06fe205f5688c0bd8f16c84b38aa6, date: 2026-12-04}

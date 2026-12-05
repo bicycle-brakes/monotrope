@@ -366,3 +366,5 @@ Stage-2 call, 2026-12-05: repair · attempt 3 · route stage-1 · endpoint claud
 > - L1-20: tests/test_repo_settings.py::test_web_merge_committer_is_judged_by_its_author: the call of `tests/test_repo_settings.py::test_web_merge_committer_is_judged_by_its_author` failed with CommitIdentityFault, which is neither Python's AssertionError nor pytest's own failed outcome (pytest.fail.Exception)
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/commit-identity/attempt-3-20261205T161127354193Z-f367bf44.md
 > ```
+
+Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1416 files, 6748 commits, 12 rules.
