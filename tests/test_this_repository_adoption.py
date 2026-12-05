@@ -12,8 +12,6 @@ import sys
 from datetime import date
 from pathlib import Path
 
-import pytest
-
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 sys.path.insert(0, str(REPO_ROOT / "tests"))
@@ -33,12 +31,9 @@ def test_this_repositorys_configured_anchor_resolves() -> None:
     """This repository's own demand on its configured anchor (criterion 14, S-18).
 
     The history check skips while no anchor stands, so it could vanish unnoticed;
-    this case is the one that must not. Until the maintainer records the first
-    anchor value in `decisions/adoption.yaml` (decisions.md, the last [DETAIL]),
-    the demand is dormant: the case skips with the record's own reason.
+    this case is the one that must not. It never skips: a record without the anchor
+    is a finding here (review row L1-11; the anchor stands in
+    `decisions/adoption.yaml` since 2026-12-05, decisions.md#Q-4).
     """
-    record = adoption.commit_identity_anchor(REPO_ROOT)
-    if record.commit is None:
-        pytest.skip(f"{record.reason} — the first anchor value is the maintainer's to record")
     findings = test_repo_settings.ci_anchor_findings(REPO_ROOT)
     assert findings == [], "\n".join(findings)

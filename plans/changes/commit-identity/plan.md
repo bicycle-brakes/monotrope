@@ -34,7 +34,7 @@ Resolve the open decision and review ambiguities in `spec.md`, incorporate the m
 
 1. `tests/test_repo_settings.py`: add the reserved top-level live test, a shared history and trailer reader, and tests using real temporary Git commits. Record the newest `origin/main` anchor and its date at implementation time; read current exclusive `human-decided` prefixes and roster identities from `provenance.yaml`. Exercise both accepted trailers, excluded commits, shallow and missing-anchor skips, this repository’s CI anchor check, configurable receiving-repository anchors and read errors. Apply the maintainer's answer to the unresolved identity fields and observable evidence.
 2. `scripts/stage2.py`: ensure runner checkpoint commits carry an accepted assistant trailer, preserving existing message and trailers; `tests/test_stage2_attempts.py` verifies that the checkpoint actually produces it.
-3. `scripts/ramp_valves.py`: remove only the commit-identity ramp and record its closure.
+3. `scripts/ramp_valves.py`: keep the commit-identity ramp registered, retargeted to the unchecked remainder (RB-P6, level 2, its dated deadline and its reserved enforcer), and record that the checked scope (RB-P4) left it (spec criterion 11).
 4. `docs/governance/regelwerk.md`: the orchestrator performs this held, human-decided edit after the accepted attempt: split the checked scope at level 4 from the remaining rule at its existing level, name the enforcer, and update the major version, date and four-line sync history. An anchor move requires a decision pull request naming excluded commits. The maintainer merges the decision pull request.
 5. `plans/INDEX.md`: the orchestrator regenerates it with `python3 scripts/plans_registry.py --index` after the change headers are final.
 6. `plans/changes/commit-identity/spec.md`, `plans/changes/commit-identity/plan.md`, and `plans/changes/commit-identity/findings.md`: incorporate the decision and review, keep the ledger aligned, and record implementation time.
@@ -66,6 +66,10 @@ Verification: `python3 scripts/jobs.py start -- make verify`
 
 Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
 
+## Runner route — 2026-12-05
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-11-30 01:36:36–01:37:54 UTC, 77 s — draft · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -74,3 +78,6 @@ Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-ru
 2026-12-05 04:59:21–05:29:43 UTC, 1822 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
 2026-12-05 05:29:57–05:37:32 UTC, 455 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
 2026-12-05 05:37:47–05:59:24 UTC, 1298 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
+2026-12-05 16:11:47–16:12:42 UTC, 55 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-05 16:13:02–16:13:56 UTC, 53 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-05 16:14:17–16:56:06 UTC, 2509 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

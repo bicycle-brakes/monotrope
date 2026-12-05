@@ -1315,6 +1315,11 @@ ROSTER_NAME = "Maintainer Example"
 ROSTER_EMAIL = "maintainer.example@invalid"
 ROSTER_IDENTITY = f"{ROSTER_NAME} <{ROSTER_EMAIL}>"
 OTHER_IDENTITY = "Erika Muster <erika.muster@invalid>"
+# The committer GitHub writes on a squash or rebase merge in its web interface (review row L1-20).
+WEB_MERGE_COMMITTER_EMAIL = "noreply@github.com"
+WEB_MERGE_COMMITTER = f"GitHub <{WEB_MERGE_COMMITTER_EMAIL}>"
+# The accepted assistant trailer keys (answer 6), case-folded: git compares keys without case.
+ACCEPTED_TRAILER_KEYS = frozenset({"co-authored-by", "assisted-by"})
 GIT_TIMEOUT_SECONDS = 60
 
 
@@ -1403,7 +1408,13 @@ def window_skips(root: Path, anchor: str) -> str | None:
     """
     if _git(root, "rev-parse", "--is-shallow-repository").strip() == "true":
         return "the repository is a shallow clone; its history is incomplete, so the window is not checked"
-    probe = _git_done(root, "merge-base", "--is-ancestor", anchor, "HEAD", allow={1: ""})
+    # An anchor that names no commit here (a typo in a receiving repository's record, or a
+    # commit this clone never fetched) is a named skip, not a git fault (review row L1-16);
+    # this repository's CI demands separately that its own anchor resolves (criterion 14).
+    resolved = _git(root, "rev-parse", "--verify", "--quiet", f"{anchor}^{{commit}}", allow={1: ""}).strip()
+    if not resolved:
+        return f"the anchor {anchor[:12]} names no commit in this history; nothing is checked until main is merged in"
+    probe = _git_done(root, "merge-base", "--is-ancestor", resolved, "HEAD", allow={1: ""})
     if probe.returncode != 0:
         return f"the anchor {anchor[:12]} is not an ancestor of HEAD; nothing is checked until main is merged in"
     return None
@@ -1429,13 +1440,42 @@ def provenance_map(root: Path) -> dict[str, Any]:
 
 
 def human_decided_prefixes(provenance: dict[str, Any]) -> list[str]:
-    """The case-folded prefixes whose only allowed class is `human-decided` (answer 2)."""
-    entries = provenance.get("paths") or []
-    return [
-        str(entry["prefix"]).casefold()
-        for entry in entries
-        if isinstance(entry, dict) and entry.get("allowed") and set(entry["allowed"]) == {"human-decided"}
-    ]
+    """The prefixes whose only allowed class is `human-decided` (answer 2).
+
+    A malformed map is a fault, never a narrower set (review rows L1-5, L1-14): no `paths:`
+    list, an entry that is no mapping, a missing or empty `prefix`, an `allowed` that is no
+    list of class names — each raises `CommitIdentityFault`, and so does a map that names no
+    decision path at all, which would otherwise read as an empty, clean window.
+    """
+    entries = provenance.get("paths")
+    if not isinstance(entries, list) or not entries:
+        raise CommitIdentityFault("provenance.yaml holds no `paths:` list to read the decision paths from")
+    prefixes: list[str] = []
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            raise CommitIdentityFault(f"provenance.yaml `paths:` entry {index} is not a mapping: {entry!r}")
+        prefix = entry.get("prefix")
+        if not isinstance(prefix, str) or not prefix.strip():
+            raise CommitIdentityFault(f"provenance.yaml `paths:` entry {index} names no `prefix`: {entry!r}")
+        allowed = entry.get("allowed")
+        if not isinstance(allowed, list) or not allowed or not all(isinstance(c, str) for c in allowed):
+            raise CommitIdentityFault(f"provenance.yaml `paths:` entry {prefix!r} has no `allowed:` list of classes")
+        if set(allowed) == {"human-decided"}:
+            prefixes.append(prefix)
+    if not prefixes:
+        raise CommitIdentityFault("provenance.yaml names no path whose only allowed class is human-decided")
+    return prefixes
+
+
+def under_prefix(path: str, prefix: str) -> bool:
+    """Whether `path` lies under `prefix`, at a path boundary and in git's exact case (review row L1-7).
+
+    A prefix with a trailing `/` is a directory; one without names a file or a directory, so
+    `docs/adr` holds `docs/adr` and `docs/adr/x.md`, never `docs/address.md`.
+    """
+    if prefix.endswith("/"):
+        return path.startswith(prefix)
+    return path == prefix or path.startswith(prefix + "/")
 
 
 def roster_emails(provenance: dict[str, Any]) -> set[str]:
@@ -1485,18 +1525,36 @@ def in_scope_commits(root: Path, anchor: str, prefixes: list[str]) -> list[Commi
             sha,
         )
         touched = [line for line in listing.splitlines() if line]
-        if any(line.casefold().startswith(prefix) for prefix in prefixes for line in touched):
+        if any(under_prefix(line, prefix) for prefix in prefixes for line in touched):
             message = _git(root, "show", "-s", "--format=%B", sha)
             commits.append(Commit(sha=fields[0], author=fields[1], committer=fields[2], message=message))
     return commits
 
 
+def committer_allowed(commit: Commit, allowed: set[str]) -> bool:
+    """Whether the commit's committer identity is allowed.
+
+    An allowed address passes. The hosting service's web-merge committer passes only beside an
+    allowed author: a squash or rebase merge in the web interface writes it as the committer and
+    keeps the author, so the commit is judged by its author (review row L1-20) — never on its own.
+    """
+    committer = email_of(commit.committer)
+    if committer in allowed:
+        return True
+    return committer == WEB_MERGE_COMMITTER_EMAIL and email_of(commit.author) in allowed
+
+
 def identity_findings(commit: Commit, allowed: set[str]) -> list[str]:
     """A commit's identity findings: both claimed identities must be allowed (criteria 2, 4 and 5)."""
     findings: list[str] = []
-    for role, claimed in (("author", commit.author), ("committer", commit.committer)):
-        if email_of(claimed) not in allowed:
-            findings.append(f"{commit.sha[:12]}: {role} identity {claimed} is outside the roster and the runner permit")
+    if email_of(commit.author) not in allowed:
+        findings.append(
+            f"{commit.sha[:12]}: author identity {commit.author} is outside the roster and the runner permit"
+        )
+    if not committer_allowed(commit, allowed):
+        findings.append(
+            f"{commit.sha[:12]}: committer identity {commit.committer} is outside the roster and the runner permit"
+        )
     return findings
 
 
@@ -1511,10 +1569,12 @@ def attribution_findings(root: Path, commit: Commit, allowed: set[str]) -> list[
     claimed = (email_of(commit.author), email_of(commit.committer))
     if RUNNER_EMAIL not in claimed:
         return []
-    if any(address not in allowed for address in claimed):
+    if identity_findings(commit, allowed):
         return []  # an identity finding already rejects this commit; a trailer would not save it
-    keys = {line.split(":", 1)[0].strip() for line in _trailers(root, commit.message) if ":" in line}
-    if not ({"Co-Authored-By", "Assisted-by"} & keys):
+    # Git matches trailer keys without regard to case, so `Co-authored-by:` and `Assisted-By:`
+    # are the accepted trailers too (review rows L1-15, L1-23).
+    keys = {line.split(":", 1)[0].strip().casefold() for line in _trailers(root, commit.message) if ":" in line}
+    if not (ACCEPTED_TRAILER_KEYS & keys):
         return [f"{commit.sha[:12]}: a runner commit carries no assistant trailer (Co-Authored-By or Assisted-by)"]
     return []
 
@@ -1554,51 +1614,26 @@ def ci_anchor_findings(root: Path) -> list[str]:
     """The demand this repository's CI alone makes: its configured anchor must resolve (S-18).
 
     The history check skips while no anchor stands — a probe and a receiving repository
-    stay green — so this repository needs the counterpart (criterion 14): an anchor
-    that is configured and cannot be resolved is a finding, and so is an anchor the
-    record once named and the tree lost. A record that never named the key is not yet
-    a finding: the first value is the maintainer's to record (decisions.md, the last
-    [DETAIL]). This check stands in a file that does not travel with the kit
-    (manifest: bestand, S-26).
+    stay green — so this repository needs the counterpart (criterion 14): here the anchor
+    must stand and resolve. A record without the key, a key that names no commit, and an
+    anchor that cannot be resolved are each a finding (review row L1-11: a demand that
+    sleeps while the key is missing lets the blocking check vanish unnoticed). This check
+    stands in a file that does not travel with the kit (manifest: bestand, S-26).
     """
     record = adoption.commit_identity_anchor(root)
-    if record.commit is not None:
-        resolved = _git(
-            root,
-            "rev-parse",
-            "--verify",
-            "--quiet",
-            f"{record.commit}^{{commit}}",
-            allow={1: ""},
-        ).strip()
-        if not resolved:
-            return [f"the configured anchor {record.commit[:12]} cannot be resolved; the window would never check"]
-        return []
-    if record.declared:
-        return [f"{record.reason} — the key stands and names no commit, so the window cannot resolve"]
-    if _anchor_ever_declared(root):
-        return ["the record named `commit_identity_anchor` before and names it no more; the window cannot resolve"]
-    return []
-
-
-def _anchor_ever_declared(root: Path) -> bool:
-    """Whether the record's committed history ever named the anchor key.
-
-    `git log -S` on the record's path answers without trusting today's file. A
-    repository whose history cannot be read has never declared the key here, and the
-    history check's own fault says so on its side (criterion 9).
-    """
-    probe = _git_done(
+    if record.commit is None:
+        return [f"{record.reason} — this repository's window cannot resolve, so the identity check never runs"]
+    resolved = _git(
         root,
-        "log",
-        "-S",
-        adoption.ANCHOR_KEY,
-        "--format=%H",
-        "--",
-        adoption.RECORD,
-        allow={128: ".*"},
-    )
-    return bool(probe.stdout.split())
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        f"{record.commit}^{{commit}}",
+        allow={1: ""},
+    ).strip()
+    if not resolved:
+        return [f"the configured anchor {record.commit[:12]} cannot be resolved; the window would never check"]
+    return []
 
 
 def rule_split_findings(text: str, enforcers: str) -> list[str]:
@@ -1606,10 +1641,9 @@ def rule_split_findings(text: str, enforcers: str) -> list[str]:
 
     The checked row names the enforcer and blocks at level 4; a remaining row keeps
     the ramp registered at level 2, the rule's existing level (S-22). When no row
-    names the enforcer the split has not landed: the single finding says exactly
-    that, and the live test skips on that wording until the orchestrator's held edit
-    stands (plan step 4). An enforcer that does not exist in the test file is named
-    too (criterion 10: the rule names no existing enforcer).
+    names the enforcer, the single finding says so, and it is red like every other
+    finding (review row L1-13). An enforcer that does not exist in the test file is
+    named too (criterion 10: the rule names no existing enforcer).
     """
     rows = [
         [cell.strip() for cell in line.strip().strip("|").split("|")]
@@ -1618,7 +1652,7 @@ def rule_split_findings(text: str, enforcers: str) -> list[str]:
     ]
     checked = [row for row in rows if ENFORCER_TEST in " ".join(row)]
     if not checked:
-        return ["the rule set names no RB-P4 row with the enforcer; the split has not landed yet"]
+        return ["the rule set names no RB-P4 row with the enforcer; the checked scope has no blocking rule"]
     findings: list[str] = []
     for row in checked:
         level = row[2] if len(row) > 2 else ""
@@ -1672,7 +1706,7 @@ def _plant(
 
     The committer's identity goes through the commit's configuration, the author's
     through `--author`; an assistant trailer is appended the way the runner writes
-    one — its own final paragraph below the message (criterion 13's shape).
+    one below a message without trailers — its own final paragraph (criterion 13's shape).
     """
     path = root / relative
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -1872,6 +1906,114 @@ def test_runner_commit_with_assistant_trailer_is_accepted(tmp_path: Path) -> Non
     assert findings == [], findings
 
 
+def test_web_merge_committer_is_judged_by_its_author(tmp_path: Path) -> None:
+    """Review row L1-20, refuted by: a web squash merge of a roster commit fails the check.
+
+    A squash or rebase merge in GitHub's web interface is no merge commit: it keeps the
+    author and writes `GitHub <noreply@github.com>` as the committer. Beside a roster author
+    it passes; beside a foreign author the author is still rejected; and beside the runner
+    as author the trailer is still demanded.
+    """
+    root, _ = _history_repo(tmp_path)
+    _plant(
+        root,
+        "decisions/squashed.md",
+        "decide: squashed in the web interface",
+        author=ROSTER_IDENTITY,
+        committer=WEB_MERGE_COMMITTER,
+    )
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert findings == [], findings
+    foreign = _plant(
+        root,
+        "decisions/foreign.md",
+        "decide: a foreign author squashed in",
+        author=OTHER_IDENTITY,
+        committer=WEB_MERGE_COMMITTER,
+    )
+    runner = _plant(
+        root,
+        "decisions/runner.md",
+        "runner: squashed without its trailer",
+        author=RUNNER_IDENTITY,
+        committer=WEB_MERGE_COMMITTER,
+    )
+    _, findings = history_findings(root)
+    assert any(foreign[:12] in finding and "author identity" in finding for finding in findings), findings
+    assert any(runner[:12] in finding and "no assistant trailer" in finding for finding in findings), findings
+
+
+@pytest.mark.parametrize(
+    ("path", "prefix", "inside"),
+    [
+        pytest.param("docs/adr/0001.md", "docs/adr/", True, id="under-a-directory"),
+        pytest.param("docs/adr/0001.md", "docs/adr", True, id="under-a-bare-directory"),
+        pytest.param("docs/adr", "docs/adr", True, id="the-path-itself"),
+        pytest.param("docs/address.md", "docs/adr", False, id="a-sibling-sharing-the-letters"),
+        pytest.param("Docs/ADR/0001.md", "docs/adr/", False, id="another-case"),
+    ],
+)
+def test_decision_paths_match_at_a_path_boundary(path: str, prefix: str, inside: bool) -> None:
+    """Review row L1-7: a bare prefix holds its own path and what lies below it, nothing beside it."""
+    assert under_prefix(path, prefix) is inside
+
+
+def test_a_trailer_key_in_another_case_is_accepted(tmp_path: Path) -> None:
+    """Review rows L1-15, L1-23: git compares trailer keys without case, so the check does too."""
+    root, _ = _history_repo(tmp_path)
+    _plant(
+        root,
+        "decisions/lower.md",
+        "runner: a lower-case key",
+        author=RUNNER_IDENTITY,
+        committer=RUNNER_IDENTITY,
+        trailer="Co-authored-by: claude-sonnet-5-5 <assistance@example.invalid>",
+    )
+    _plant(
+        root,
+        "decisions/upper.md",
+        "runner: an upper-case key",
+        author=RUNNER_IDENTITY,
+        committer=RUNNER_IDENTITY,
+        trailer="Assisted-By: stage2 glm-5.3-flash",
+    )
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert findings == [], findings
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [
+        pytest.param(None, id="no-paths"),
+        pytest.param("decisions/", id="paths-not-a-list"),
+        pytest.param(["decisions/"], id="entry-not-a-mapping"),
+        pytest.param([{"allowed": ["human-decided"]}], id="entry-without-prefix"),
+        pytest.param([{"prefix": "decisions/"}], id="entry-without-allowed"),
+        pytest.param([{"prefix": "decisions/", "allowed": "human-decided"}], id="allowed-not-a-list"),
+        pytest.param([{"prefix": "src/", "allowed": ["agent"]}], id="no-decision-path"),
+    ],
+)
+def test_a_malformed_path_map_is_a_fault(paths: Any) -> None:
+    """Review rows L1-5, L1-14: a broken map fails by name, never narrows the decision paths."""
+    provenance: dict[str, Any] = {} if paths is None else {"paths": paths}
+    with pytest.raises(CommitIdentityFault) as raised:
+        human_decided_prefixes(provenance)
+    assert "provenance.yaml" in str(raised.value), str(raised.value)
+
+
+def test_an_anchor_naming_no_commit_skips_with_reason(tmp_path: Path) -> None:
+    """Review row L1-16: a configured anchor that resolves to no object is a named skip, not a fault."""
+    root, _ = _history_repo(tmp_path)
+    _record_anchor(root, "f" * 40)
+    _git(root, "add", "-A")
+    _git(root, "commit", "--quiet", "-m", "record: an anchor no object answers")
+    reason, findings = history_findings(root)
+    assert findings == [], findings
+    assert reason is not None and "names no commit" in reason, reason
+
+
 def test_out_of_scope_identity_violations_are_ignored(tmp_path: Path) -> None:
     """Criterion 6, refuted by: a planted violation in an excluded case fails the check.
 
@@ -2026,19 +2168,15 @@ def test_commit_identity_reader_goes_red_on_real_git_fault(tmp_path: Path) -> No
 
 
 def test_commit_identity_rule_names_blocking_enforcer() -> None:
-    """Criteria 10 and 11 on the rule set, skipping until the orchestrator's held edit lands.
+    """Criteria 10 and 11 on the rule set: the split stands, and every departure from it is red.
 
-    The split is the held human-decided edit the orchestrator performs after the
-    accepted attempt (plan step 4); until it stands the rule set names no enforcer
-    and there is nothing to read. The shape itself is proven on synthetic text below.
+    The split landed with rule set 10.0.0 (plan step 4). A rule set that loses the RB-P4
+    row or its enforcer reference fails here like any other broken split — it never
+    skips (review row L1-13). The shape itself is proven on synthetic text below.
     """
     text = (REPO_ROOT / "docs" / "governance" / "regelwerk.md").read_text(encoding="utf-8")
     enforcers = (REPO_ROOT / "tests" / "test_repo_settings.py").read_text(encoding="utf-8")
     findings = rule_split_findings(text, enforcers)
-    if findings and "has not landed yet" in findings[0]:
-        pytest.skip(
-            "the rule-set split is the orchestrator's held human-decided edit (plan step 4); nothing to read yet"
-        )
     assert findings == [], "\n".join(findings)
 
 
@@ -2108,12 +2246,13 @@ def test_the_rule_split_check_accepts_the_landed_shape() -> None:
 def test_ci_anchor_missing_goes_red(tmp_path: Path) -> None:
     """Criterion 14, refuted by: CI passes when the anchor cannot be resolved.
 
-    The demand has teeth in three states — a configured anchor that does not resolve,
-    a key that stands without a commit, and an anchor the record named before and the
-    tree lost — and stays dormant in the two honest states: a resolvable anchor, and a
-    record that never named the key.
+    The demand has teeth in four states — a record that never named the key, a configured
+    anchor that does not resolve, a key that stands without a commit, and an anchor the
+    record named before and the tree lost — and holds only for a resolvable anchor
+    (review row L1-11: it never sleeps while the key is missing).
     """
-    assert ci_anchor_findings(_adoption_tree(tmp_path / "never", anchor=None)) == []
+    findings = ci_anchor_findings(_adoption_tree(tmp_path / "never", anchor=None))
+    assert len(findings) == 1 and "no anchor is configured" in findings[0], findings
     resolvable = _adoption_tree(tmp_path / "resolvable", anchor="seed")
     assert _git(resolvable, "rev-parse", "HEAD").strip()
     assert ci_anchor_findings(resolvable) == []
@@ -2122,7 +2261,7 @@ def test_ci_anchor_missing_goes_red(tmp_path: Path) -> None:
     findings = ci_anchor_findings(_adoption_tree(tmp_path / "commitless", anchor=""))
     assert len(findings) == 1 and "names no commit" in findings[0], findings
     findings = ci_anchor_findings(_adoption_tree(tmp_path / "removed", anchor="seed", drop=True))
-    assert len(findings) == 1 and "named `commit_identity_anchor` before" in findings[0], findings
+    assert len(findings) == 1 and "no anchor is configured" in findings[0], findings
 
 
 def test_receiving_repository_can_configure_anchor(tmp_path: Path) -> None:

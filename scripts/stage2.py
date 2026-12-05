@@ -10252,6 +10252,23 @@ def _rerun_attempt_stamps(root: Path) -> list[str]:
     ]
 
 
+def checkpoint_assistants(assistant: str | Sequence[str] | None) -> list[str]:
+    """The models a checkpoint names in its `Assisted-by` trailers: once each, in order.
+
+    One model's name stands alone; a sequence holds every model whose edits the commit
+    contains (spec criterion 13, decisions.md Q-1). Empty names are dropped.
+    """
+    if assistant is None:
+        return []
+    named = [assistant] if isinstance(assistant, str) else list(assistant)
+    models: list[str] = []
+    for name in named:
+        model = str(name).strip()
+        if model and model not in models:
+            models.append(model)
+    return models
+
+
 def _commit_checkpoint(
     root: Path,
     change: str,
@@ -10269,7 +10286,7 @@ def _commit_checkpoint(
     scan_seen: set[str] | None,
     write_scan_record: Callable[[Path, str], None] | None,
     verb: str | None,
-    assistant: str | None = None,
+    assistant: str | Sequence[str] | None = None,
 ) -> None:
     """The guards and the commit of `checkpoint`, its one caller."""
     if key is not None:
@@ -10405,12 +10422,14 @@ def _commit_checkpoint(
             "GIT_COMMITTER_DATE": _commit_instant(reading),
         }
         commit_message = message or f"feat({change}): implement accepted plan"
-        if assistant:
-            # One attempt checkpoint holds one model's edits (a failed attempt is rolled back
-            # before the next model's checkpoint stands alone), so one trailer names the writer
-            # in its own final paragraph, below the message's existing trailers (spec criterion
-            # 13; decisions.md Q-1: one trailer per model whose edits the commit contains).
-            commit_message += f"\n\nAssisted-by: stage2 {assistant}"
+        # One `Assisted-by` trailer per model whose edits the commit contains (spec criterion 13;
+        # decisions.md Q-1): a failed attempt's edits stay for the next attempt, which may be
+        # another model. `git commit --trailer` writes them the way `git interpret-trailers`
+        # reads them: into the message's own trailer block when it ends in one, so a
+        # `Closes-Bead:` above stays readable, else as a new final paragraph (review row L1-3).
+        trailers = [
+            arg for model in checkpoint_assistants(assistant) for arg in ("--trailer", f"Assisted-by: stage2 {model}")
+        ]
         _git_output(
             root,
             "-c",
@@ -10419,9 +10438,14 @@ def _commit_checkpoint(
             "user.name=stage2-runner",
             "-c",
             "user.email=stage2-runner@invalid",
+            "-c",
+            "trailer.ifexists=addIfDifferent",
+            "-c",
+            "trailer.where=end",
             "commit",
             "-m",
             commit_message,
+            *trailers,
             env=commit_env,
         )
         count = _git_output(root, "rev-list", "--count", f"{baseline}..HEAD").strip()
@@ -10460,7 +10484,7 @@ def checkpoint(
     scan_seen: set[str] | None = None,
     write_scan_record: Callable[[Path, str], None] | None = None,
     verb: str | None = None,
-    assistant: str | None = None,
+    assistant: str | Sequence[str] | None = None,
 ) -> None:
     """Commit a passing work phase and prove the one clean descendant commit.
 
@@ -10468,8 +10492,9 @@ def checkpoint(
     findings writer, so the pre-commit scan does not append a record the attempt already wrote
     (restore-keeps-runner-entries, criterion 6) and the rollback restore keeps the one it wrote.
     The attempt's stamp registry is consumed here, whether the checkpoint commits or refuses.
-    `assistant` names the model whose edits the commit holds; it becomes the commit's
-    `Assisted-by: stage2 <model>` trailer (spec criterion 13, this change).
+    `assistant` names the model, or every model, whose edits the commit holds; each becomes
+    one `Assisted-by: stage2 <model>` trailer in the message's trailer block (spec criterion 13,
+    this change).
     """
     try:
         _commit_checkpoint(
@@ -12848,6 +12873,9 @@ def run_attempts(
         entry_note = f"{ENTRY_HEADING}\n\n" + "\n\n".join(entry_reports)
     record: list[str] = []
     scope_record: list[str] = []  # targeted verification: the passing attempt's mode, selected checks and result
+    # Every model whose attempt left work in the tree, in order: a failed attempt's edits stay for the
+    # next attempt, so the checkpoint names each of them (spec criterion 13, decisions.md Q-1).
+    assistants: list[str] = []
     # The tests pytest reported as failed in the attempt before; the next cheap run selects them too.
     previous_failures: list[str] = []
     # The tools the runner itself starts, as they were before the first model ran. One digest for the
@@ -13346,6 +13374,8 @@ def run_attempts(
                 ]
             else:
                 work_problems = []
+            if worked and not verified_exposed and work_unmeasured is None and endpoint[1] not in assistants:
+                assistants.append(endpoint[1])
             if ledger_evidence:
                 # Accepted: the measured time line names them. Failed: the scope lines stand beside
                 # the failure reasons in the one diagnostics block (spec, criterion 2).
@@ -13598,7 +13628,7 @@ def run_attempts(
                         scan_seen=scan_seen,
                         write_scan_record=write_scan_record,
                         verb=verb,
-                        assistant=endpoint[1],
+                        assistant=[*assistants, endpoint[1]],
                     )
                 except CheckpointRolledBack as error:
                     # `before_commit` may have written statuses (a repair's `fixed — <test>`) that the

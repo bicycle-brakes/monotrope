@@ -27,7 +27,11 @@ At commit `a32d815e` the commit identity rule is review-only; its ramp becomes d
 
 ## Terms
 
-**In scope:** non-merge commits reachable from HEAD but not from the fixed anchor, which touch a path under a prefix whose only allowed class in the current `provenance.yaml` is `human-decided`. The proposed anchor is the newest `origin/main` commit at implementation time, recorded with its date; it is excluded from the window. A branch whose history does not contain the anchor is not checked until `main` is merged into it (decisions.md#Q-5). The anchor stands in `decisions/adoption.yaml` under `commit_identity_anchor`; only the maintainer sets or moves it (decisions.md#Q-6). A moved file counts at its old and its new path.
+**In scope:** non-merge commits reachable from HEAD but not from the fixed anchor, which touch a path under a prefix whose only allowed class in the current `provenance.yaml` is `human-decided`. The proposed anchor is the newest `origin/main` commit at implementation time, recorded with its date; it is excluded from the window. A branch whose history does not contain the anchor is not checked until `main` is merged into it (decisions.md#Q-2). The anchor stands in `decisions/adoption.yaml` under `commit_identity_anchor`; only the maintainer sets or moves it (decisions.md#Q-3). A moved file counts at its old and its new path.
+
+**Identity:** a commit's author and its committer are both checked, and the email address decides: it must belong to a roster identity or be the runner's (decisions.md, S-14). A committer that is the hosting service's web-merge identity (`GitHub <noreply@github.com>`, which a squash or rebase merge in the web interface writes) is accepted when the author's identity is allowed; the commit is then judged by its author (review row L1-20).
+
+**Assistance:** a commit with the runner's identity as author or committer needs an assistant trailer (decisions.md, S-16); the trailer's key counts, its value is not judged (S-15). A hand-made commit under a roster identity needs none.
 
 ## Acceptance criteria
 
@@ -76,7 +80,7 @@ The sibling ownership ramp and its reserved test remain untouched because they c
 
 ## Definition of Done
 
-- `make verify` green, after the open decision and review findings are resolved.
+- `make verify` green, with the review findings resolved.
 - The rule set and ramp move with the enforcer in the same decision pull request.
 - The protected areas and non-goals are checked against the pull request file list.
 - The pull request closes `coding-harness-5ane.21` and its last commit carries `Closes-Bead: coding-harness-5ane.21`.
@@ -86,24 +90,4 @@ The sibling ownership ramp and its reserved test remain untouched because they c
 
 [DETAIL] The fixed anchor excludes its own commit; this preserves a stable, non-sliding boundary. A missing anchor skips with a reason, including in the kit probe; this repository’s CI separately checks that its anchor exists. A history-reading error fails. Faults use real temporary Git repositories, and the existing ramp gate holds closure; these choices are reversible within this change.
 
-[DECISION] Which identity fields and observable assistance evidence determine rejection?
-
-Topic: Welche Angaben eines Commits zur Ablehnung führen.
-Intention: Die zugesagte blockierende Prüfung muss gültige Arbeit erkennen und darf fehlende Angaben nicht erfinden.
-Today: Die Antwort vom 2. Dezember nennt erlaubte Identitäten und Kennzeichnungen, aber nicht, ob Autor und Committer beide geprüft werden, oder welche sichtbaren Hinweise außer der Runner-Identität Assistenz nachweisen.
-Repository change: Der Test lehnt die gewählten Verstöße auf Entscheidungspfaden ab; bei Runner-Commits ist eine Assistenzkennzeichnung bereits festgelegt.
-Architecture change: Die bestehende Prüfkette bleibt erhalten; die gewählte Regel bestimmt, welche Commit-Metadaten sie blockierend bewertet.
-
-Goal in one sentence: Festlegen, welche sichtbaren Commit-Angaben die Prüfung zuverlässig auswertet.
-Options:
-- Autor und Committer prüfen; Assistenzpflicht automatisch nur bei der Runner-Identität erkennen: Beide Identitäten müssen erlaubt sein und Runner-Commits eine Kennzeichnung tragen. Nachteil: Andere nicht gekennzeichnete Assistenzbeiträge bleiben unerkannt; abweichende technische Committer können blockiert werden.
-- Nur den Autor prüfen; Assistenzpflicht automatisch nur bei der Runner-Identität erkennen: Die Committer-Identität bleibt ungeprüft. Nachteil: Eine falsche Committer-Identität und andere nicht gekennzeichnete Assistenzbeiträge bleiben unerkannt.
-Recommendation: Autor und Committer prüfen — weil beide Angaben eine Identität behaupten und die vorhandene Antwort keine Erkennung unsichtbarer Assistenz ermöglicht.
-If you say "ok": Beide Identitäten werden anhand der erlaubten Angaben geprüft; eine Kennzeichnung wird automatisch bei der Runner-Identität verlangt, handgemachte Commits mit erlaubter Identität benötigen keine.
-What is lost: Die zweite Option würde abweichende technische Committer zulassen.
-Downside you accept: Bei Option 1 können abweichende technische Committer blockiert werden und andere nicht gekennzeichnete Assistenzbeiträge bleiben unerkannt; bei Option 2 bleiben zusätzlich falsche Committer-Identitäten unerkannt.
-
-Welche Option und welchen genannten Nachteil akzeptierst du?
-
-
-Additional review ambiguities remain open: S-14 asks how roster names and email addresses match; S-15 asks whether a trailer value must identify an assistant; S-16 asks when a mixed runner/person author and committer requires a trailer; S-19 asks whether an older branch outside the anchor’s ancestry is included. The orchestrator’s proposed resolutions in `decisions.md` are not maintainer answers. These questions must be answered before the criteria can be final.
+[DETAIL] Which identity fields and observable assistance evidence determine rejection — resolved as recommended: author and committer are both checked, and the assistance duty is recognised by the runner's identity alone (see Terms). The fields follow the maintainer's answers 5 and 6 of 2026-12-02 (`decisions.md`, "The maintainer's answers of 2026-12-02"); the review ambiguities were settled in `decisions.md`: S-14 (the email decides), S-15 (the key counts, its value is not judged), S-16 (the runner as author or committer needs the trailer) and S-19 (reachability from the anchor decides) as orchestrator `[DETAIL]`s, and S-23, S-24 and S-25 by the maintainer (decisions.md#Q-1, decisions.md#Q-2, decisions.md#Q-3). The `[DETAIL]` resolutions stay reversible: the maintainer confirms or overrides them with the merge of this change's decision pull request.

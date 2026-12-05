@@ -299,3 +299,70 @@ Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model deepseek-
 Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1415 files, 6698 commits, 12 rules.
 
 Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1415 files, 6698 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-05
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L1-2 — `docs/governance/regelwerk.md`, `decisions/adoption.yaml` — runner-held path
+- L1-18 — `docs/governance/regelwerk.md` — runner-held path
+- L1-21 — `docs/governance/regelwerk.md`, `decisions/adoption.yaml` — runner-held path
+- L1-25 — `docs/governance/regelwerk.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L1-2, L1-18, L1-21, L1-25 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/commit-identity@c6782e3b/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-05: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1415 files, 6745 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/commit-identity/plan.md, plans/changes/commit-identity/spec.md — unchanged
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/commit-identity/attempt-1-20261205T161127354193Z-f367bf44.md
+> ```
+
+Stage-2 call, 2026-12-05: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1415 files, 6745 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/commit-identity/plan.md, plans/changes/commit-identity/spec.md — unchanged
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/commit-identity/attempt-2-20261205T161127354193Z-f367bf44.md
+> ```
+
+Stage-2 call, 2026-12-05: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1415 files, 6745 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/commit-identity/plan.md` +1 -1
+> - `plans/changes/commit-identity/research.md` +4 -8
+> - `plans/changes/commit-identity/spec.md` +7 -23
+> - `scripts/adoption.py` +55 -18
+> - `scripts/ramp_valves.py` +7 -6
+> - `scripts/stage2.py` +41 -11
+> - `tests/test_adoption.py` +84 -0
+> - `tests/test_commit_identity_record.py` +99 -0
+> - `tests/test_repo_settings.py` +216 -77
+> - `tests/test_stage2_attempts.py` +59 -0
+> - `tests/test_this_repository_adoption.py` +3 -8
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/commit-identity/plan.md, plans/changes/commit-identity/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L1-20: tests/test_repo_settings.py::test_web_merge_committer_is_judged_by_its_author: the call of `tests/test_repo_settings.py::test_web_merge_committer_is_judged_by_its_author` failed with CommitIdentityFault, which is neither Python's AssertionError nor pytest's own failed outcome (pytest.fail.Exception)
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/commit-identity/attempt-3-20261205T161127354193Z-f367bf44.md
+> ```

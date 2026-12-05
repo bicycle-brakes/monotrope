@@ -117,26 +117,60 @@ def _anchor_record(text: str) -> AnchorRecord:
     return AnchorRecord(commit=commit.strip(), declared=True, reason="")
 
 
-def _record_text_from_main(root: Path) -> str | None:
-    """The record's copy on `main`, read through git; None when `main` keeps none.
+# The refs that carry the maintainer's record: the local `main`, and `origin/main` for a
+# hosted pull-request checkout, which has no local `main` at all (review row L1-4).
+MAIN_REFS = ("main", "origin/main")
 
-    An older branch's tree predates the key the maintainer records on `main`
-    (decisions.md#Q-2, reading A — the branch is skipped until main is merged
-    in). Reading `main`'s copy is what lets such a branch name the anchor its
-    history actually lacks, so reachability from the anchor decides (S-19,
-    reading B), not which tree happens to be checked out.
-    """
-    done = subprocess.run(
-        ["git", "-C", str(root), "show", f"main:{RECORD}"],
+
+def _git_read(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """One read-only git call in `root`, kept whole so the caller reads its exit code."""
+    return subprocess.run(
+        ["git", "-C", str(root), *args],
         capture_output=True,
         text=True,
         errors="replace",
         check=False,
         env={**os.environ, "LC_ALL": "C"},
     )
-    if done.returncode != 0 or not done.stdout.strip():
-        return None
-    return done.stdout
+
+
+def _records_text_from_main(root: Path) -> list[str]:
+    """The record's copies on `main` and `origin/main`, read through git, in that order.
+
+    An older branch's tree predates the key the maintainer records on `main`
+    (decisions.md#Q-2, reading A — the branch is skipped until main is merged
+    in). Reading `main`'s copy is what lets such a branch name the anchor its
+    history actually lacks, so reachability from the anchor decides (S-19,
+    reading B), not which tree happens to be checked out.
+
+    Only a definite absence is empty: `root` outside any git repository, a ref
+    that does not exist, or a ref whose tree holds no record. Any other git
+    failure — a damaged repository, an unreadable object — raises `NotRecorded`
+    with git's diagnostic (spec criterion 9): an unread record is not an absent one.
+    """
+    inside = _git_read(root, "rev-parse", "--git-dir")
+    if inside.returncode != 0:
+        if "not a git repository" in inside.stderr:
+            return []
+        raise NotRecorded(f"git cannot read the repository at {root}: {' '.join(inside.stderr.split())}")
+    texts: list[str] = []
+    for ref in MAIN_REFS:
+        # `--verify --quiet` exits 1, silently, exactly when the name does not resolve: the ref
+        # is missing or its tree holds no record. Every other exit is a fault.
+        probe = _git_read(root, "rev-parse", "--verify", "--quiet", f"{ref}:{RECORD}")
+        if probe.returncode == 1 and not probe.stderr.strip():
+            continue
+        if probe.returncode != 0:
+            raise NotRecorded(
+                f"git cannot resolve {ref}:{RECORD} (exit {probe.returncode}): {' '.join(probe.stderr.split())}"
+            )
+        blob = _git_read(root, "cat-file", "blob", probe.stdout.strip())
+        if blob.returncode != 0:
+            raise NotRecorded(
+                f"git cannot read {ref}:{RECORD} (exit {blob.returncode}): {' '.join(blob.stderr.split())}"
+            )
+        texts.append(blob.stdout)
+    return texts
 
 
 def commit_identity_anchor(root: Path) -> AnchorRecord:
@@ -144,16 +178,18 @@ def commit_identity_anchor(root: Path) -> AnchorRecord:
 
     The key is the one place a repository configures the identity check's
     window (S-15, S-17); only the maintainer sets or moves it
-    (decisions.md#Q-3, #Q-6). A plain commit string or a mapping
+    (decisions.md#Q-3). A plain commit string or a mapping
     `{commit: ..., date: YYYY-MM-DD}` is read. A record that cannot be read
     or parsed raises `NotRecorded` — the check fails, it does not guess.
 
     When the checked-out tree itself names no commit — the record is missing
     from it, or the branch predates the key — the record is read from `main`
-    as well: the maintainer records the anchor there, and a branch that has
+    as well, and from `origin/main` where a hosted checkout has no local
+    `main`: the maintainer records the anchor there, and a branch that has
     not merged `main` skips over the anchor its history lacks, not over one
     it never saw (decisions.md#Q-2 reading A, S-19 reading B). `main` naming
-    no commit either leaves the checkout's own reason standing.
+    no commit either leaves the checkout's own reason standing; a git fault
+    while reading `main` raises `NotRecorded`.
     """
     record: AnchorRecord | None
     try:
@@ -163,8 +199,9 @@ def commit_identity_anchor(root: Path) -> AnchorRecord:
     except (OSError, UnicodeDecodeError) as exc:
         raise NotRecorded(f"{RECORD} cannot be read ({exc})") from None
     if record is None or record.commit is None:
-        from_main = _record_text_from_main(root)
-        if from_main is not None:
+        for from_main in _records_text_from_main(root):
+            if not from_main.strip():
+                continue
             main_record = _anchor_record(from_main)
             if main_record.commit is not None:
                 return main_record
