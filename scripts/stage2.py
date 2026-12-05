@@ -111,10 +111,10 @@ draft's GLM attempt, implement, spec-review and the Sonnet 5.5 fallback attempts
 with `--restricted` and no `--add-dir`; `claude --help` says `--restricted`
 "confines the file tools to the working directories", so
 `~/.config/cc-routing/secrets.env` is outside what those file tools reach.
-That is the CLI's documented behaviour, not measured here. Codex's draft and
+That is the CLI's documented behaviour, not measured here. Codex's draft, implement and
 repair attempts have command tools in the configured `workspace-write`
 sandbox; a repair may run tests and `make verify` but must not commit or run
-git commands that change the repository. Codex's review, draft and repair
+git commands that change the repository. Codex's review, draft, implement and repair
 calls are not confined in their reads: only the prompt's request bounds them
 to the worktree and the repository's git directory. **The paid review
 loop's Pi calls are not among them, and they are not confined:** a round's
@@ -230,8 +230,8 @@ GLM = ("glm-coding-plan", "glm-5.4", "max")
 SUBSCRIPTION_TERMS_ENDPOINTS = {"glm-coding-plan": "Z.ai"}
 HAIKU = ("claude-code-plan", "claude-haiku-5-5", None)
 SONNET = ("claude-code-plan", "claude-sonnet-5-5", "medium")
-# Codex's reasoning effort, one entry per runner verb (bead coding-harness-yzk): the draft and the
-# review run at `xhigh`, the repair at `high` (each raised one step by the maintainer, 2026-11-20). This mapping is the one place a later adjustment
+# Codex's reasoning effort, one entry per runner verb (bead coding-harness-yzk): draft and
+# review run at `high`, while implement and repair run at `medium`. This mapping is the one place a later adjustment
 # edits - the instructions link its entries and the tests read them. A call's verb selects the
 # entry, retries included: the `codex-repair` route label names a retry of draft and repair and
 # picks no policy of its own. `CODEX` keeps its endpoint identity with an empty effort slot;
@@ -2266,8 +2266,8 @@ def subscription_terms_warnings(root: Path, endpoint: str, model: str) -> list[s
 
     The Go routes print theirs at `dispatch_go`; this is the notice of the Z.ai
     route left (the draft fallback), shown before each call. Explore and
-    implement no longer run on the subscription, so expired terms print and
-    refuse nothing there (bead coding-harness-364q). An unreadable declaration
+    implement no longer run on the subscription, so expired terms neither print a warning nor
+    refuse a call there (bead coding-harness-364q). An unreadable declaration
     warns nothing here - the declaration check refuses it.
     """
     if endpoint not in SUBSCRIPTION_TERMS_ENDPOINTS:
@@ -7573,7 +7573,7 @@ def restore_baseline(
     ignored = f"ignored paths removed: {', '.join(removed)}" if removed else ""
     inner = "; ".join(part for part in (undone, ignored) if part)
     advice = "rerun the verb"
-    if verb in {"explore", "repair"}:  # for implement the override would start the same model again (criterion 13)
+    if verb == "repair":  # Explore and implement overrides start the same first model again.
         advice += " or add --stage2-off <REASON>"
     return f"the runner restored the worktree to {baseline[:12]} ({inner}); {advice}."
 
@@ -7718,7 +7718,7 @@ def run_work_model(
             "--output-format",
             "text",
         ]
-        if key is None:
+        if endpoint[0] != GLM[0] or key is None:
             env = foreign_env({})
         else:
             config_dir = Path(tmp) / "claude-config"
@@ -12232,7 +12232,7 @@ def explore(
         # and only the reason is carried for the later plan (spec, criterion 20).
         endpoint = HAIKU
     ctx = preflight(root, change, endpoint, bead_file="research.md")
-    key = None  # No route here reads or scans for the Z.ai credential; admission is the declaration check.
+    key = read_secret("GLM_KEY") if stage2_off is None else None  # Scrub only; never send it to Haiku.
     route = "stage-1" if stage2_off is not None else "haiku"
     extra = (
         f"{EXPLORER_ROLE} "
@@ -12307,7 +12307,12 @@ def implementation_prompt(
         # The references come from the accepted plan's cached snapshot, so a rejected attempt's own
         # plan edits never change the list on a retry (spec, criterion 7).
         "## Must-run checks before handback\n\n"
-        + MUST_RUN_DELEGATED
+        + (
+            MUST_RUN_COMMANDS.split("A repair owes", 1)[0]
+            + "Implement owes every ledger test, including entries marked `not yet written`; write them."
+            if endpoint == CODEX
+            else MUST_RUN_DELEGATED
+        )
         + "\n\nLedger tests:\n"
         + must_run_refs(ctx.root, plan.encode("utf-8")),
         f"Implementation baseline: {baseline}",
@@ -12316,7 +12321,13 @@ def implementation_prompt(
     ]
     if diagnostics:
         extra.append("## Earlier post-run diagnostics\n\n" + "\n\n".join(diagnostics))
-    return work_prompt(ctx.root, "04-implement.md", ctx.change, "\n\n".join(extra), inputs)
+    prompt = work_prompt(ctx.root, "04-implement.md", ctx.change, "\n\n".join(extra), inputs)
+    if endpoint == CODEX:
+        prompt = prompt.replace(
+            "Under the Stage-2 runner an implement attempt has\nfile tools but no command tool (a Codex repair attempt may run tests and\n`make verify`, never commit):",
+            "Under the Stage-2 runner this Codex implement attempt may run tests and\n`make verify`, but never commits:",
+        )
+    return prompt
 
 
 # The macOS kernel resolves at most 32 links; the revisit set detects loops separately.

@@ -689,10 +689,9 @@ tracker or network call.
 
 **No Fable** (maintainer, 2026-10-06): no phase runs on Fable 5.1; Opus 5.5
 takes its places — the interview, the escalation below and the fallback of
-stage 2 (§4). **Where stage 2 applies (§4), five rows leave this table:** where
-the runner drafts (§4), Codex writes spec, design and plan instead, and explore
-goes to Haiku 5.5 and implement to Sonnet 5.5; where the runner starts the spec review
-(§4), it stays on Opus 5.5 as a headless call. The rows above stay what runs
+stage 2 (§4). **Where stage 2 applies (§4), the spec, design and plan rows leave this table:** where
+the runner drafts (§4), Codex writes them instead. The runner starts spec review
+on Opus 5.5 as a headless call; explore uses Haiku and implement starts with Sonnet. The rows above stay what runs
 wherever the runner does not start a phase — a `spike`'s reviews, and every
 phase until the runner starts it.
 
@@ -721,8 +720,8 @@ off — the author is Opus 5.5 itself, so what stays independent is the fresh
 context, not the error profile.
 
 **Implement on Sonnet 5.5 at effort `medium`, wherever the runner does not start
-the phase** (maintainer, 2026-09-30; until then Sonnet 5; §4 moves the phase to
-GLM 5.3 Flash, 2026-10-06). In a session: `/model sonnet` and `/effort
+the phase** (maintainer, 2026-09-30; until then Sonnet 5; §4 starts the phase with
+Sonnet 5.5, followed by one fresh Codex retry after a failed post-run check). In a session: `/model sonnet` and `/effort
 medium`; for a phase run as its own session: `claude --model claude-sonnet-5-5
 --effort medium`.
 
@@ -1218,9 +1217,9 @@ entries still marked `not yet written`; a repair prompt owes the proof of every
 finding it addresses and every written ledger entry, standing or missing, while
 missing unwritten entries are named but not owed and never stand in the
 repair's pytest list — a command-capable Codex runs ruff and the standing
-ledger tests itself before handing back, while the file-only Flash
-and Sonnet routes delegate the same checks to the runner, with no extra tool
-of their own.
+ledger tests itself before handing back, while the file-only Sonnet
+route delegates the same checks to the runner, with no extra tool
+of its own.
 
 **The swarm row is live through the runner too, and fails closed.** A swarm run
 has `39 + 3N` logical slots for `N` selected free models: three finders, one
@@ -1499,10 +1498,11 @@ review loop's rung as Pi (`--print`, no session) against OpenCode Go's
 chat-completions address, with the rung under the `opencode-go` provider,
 thinking `max`, the tools `read`, `grep`, `find` and `ls`, extensions, MCP
 servers, skills, context files, prompt templates and themes switched off,
-retries off, and a fresh home and agent directory per call. Explore and
-implement start Claude Code with `--restricted` and the project's
-settings, hooks and MCP servers skipped; implement also gets
-`Edit` and `Write`, never Bash or another command tool. On a successful
+retries off, and a fresh home and agent directory per call. Small-change explore starts Haiku and
+implement starts Sonnet through Claude Code with `--restricted` and the project's
+settings, hooks and MCP servers skipped; Sonnet also gets `Edit` and `Write`,
+never Bash or another command tool. The fresh Codex retry can run tests in its
+writable sandbox but never commits. On a successful
 implementation answer the runner runs its post-run check (targeted, or the
 admitted full `make verify` on fallback); a failed post-check gets one fresh
 Codex attempt in its configured sandbox, and every attempt repeats the leak check. A failed model

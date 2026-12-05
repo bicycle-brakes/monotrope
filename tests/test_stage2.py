@@ -33419,7 +33419,7 @@ def test_implement_stage2_off_stays_single_sonnet(world: World, monkeypatch: pyt
 def test_small_explore_uses_haiku_without_zai(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """Ledger 6. Planted fault: the bounded exploration calls another endpoint, or a Z.ai credential
     lookup or its expired terms block the call."""
-    monkeypatch.setattr(stage2, "read_secret", lambda name: pytest.fail(f"read secret on explore: {name}"))
+    monkeypatch.setattr(stage2, "read_secret", lambda _name: None)
     expire_zai_terms(world)
     world.script(claude=[{"stdout": "Fact from `src/app.py` and its symbol `value`."}])
     assert world.run("explore") == 0
@@ -33475,6 +33475,9 @@ def test_codex_implement_prompt_allows_tests_but_forbids_commits(world: World) -
     codex = stage2.implementation_prompt(ctx, "baseline-sha", [], endpoint=stage2.CODEX)
     assert "You may run the change's tests" in codex, "the Codex prompt forbids the sandbox tests"
     assert "you must not commit" in codex, "the Codex prompt allows a commit"
+    assert "You cannot run commands" not in codex
+    assert "Execute nothing yourself" not in codex
+    assert "file tools but no command tool (a Codex repair" not in codex
     assert "the runner runs the post-run checks" in codex, "the Codex prompt lost the runner's checks"
     claude = stage2.implementation_prompt(ctx, "baseline-sha", [])
     assert "You cannot run commands" in claude, "the Sonnet prompt lost its file-tools delegation"
@@ -33517,19 +33520,27 @@ def test_implement_exhausted_postchecks_stop_without_checkpoint(world: World, mo
 
 
 @pytest.mark.parametrize("plants", [True, False])
-def test_failed_sonnet_call_advises_restart(world: World, capsys: pytest.CaptureFixture[str], plants: bool) -> None:
+@pytest.mark.parametrize("retry", [False, True])
+def test_failed_sonnet_call_advises_restart(
+    world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, plants: bool, retry: bool
+) -> None:
     """Ledger 13. Planted fault: a failed Sonnet call's report recommends the Stage-1 override or
     omits restarting the implement run."""
     step: dict = {"exit": 1, "stdout": "the call broke"}
     if plants:
         step["plant"] = {"src/app.py": "value = 2\n"}
-    world.script(claude=[step])
+    if retry:
+        commands = targeted_mode(monkeypatch)
+        commands.outcomes["pytest"] = lambda _command: RED_PYTEST if len(commands.of("pytest")) == 2 else None
+        world.script(claude=[dict(COVERED_IMPLEMENT)], codex=[codex_step(step, 2)])
+    else:
+        world.script(claude=[step])
     assert world.run("implement") == 1
     captured = capsys.readouterr()
     out = captured.out + captured.err
     assert "start the implement run again" in out, "the failed call lost the restart advice"
     assert "--stage2-off" not in out, "the advice recommends the override"
-    assert world.calls("codex") == [], "a route started after a failed model call"
+    assert len(world.calls("codex")) == int(retry), "a route started after a failed model call"
 
 
 def test_draft_refuses_registry_without_document_gates(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -37417,7 +37428,7 @@ def test_restore_baseline_advice_matches_verb(monkeypatch: pytest.MonkeyPatch, t
     except TypeError as error:
         pytest.fail(f"restoration must select advice for {verb}: {error}")
     assert "rerun the verb" in message
-    assert ("--stage2-off <REASON>" in message) == (verb in {"explore", "repair"})
+    assert ("--stage2-off <REASON>" in message) == (verb == "repair")
 
 
 def test_flash_doctrine_duplicate_guard_is_absent() -> None:
@@ -37783,3 +37794,16 @@ def test_runner_time_includes_postgate_credential_rejection(world: World, monkey
     assert "rejected · measured by the runner" in entry
     assert len(world.calls("claude")) == 1
     assert KEY not in (world.root / "src/app.py").read_text()
+
+
+def test_explore_scrubs_stored_key_from_answer_and_streams(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A stored key is scrubbed without being sent to the Claude endpoint."""
+    monkeypatch.setattr(stage2, "read_secret", lambda _name: "short-key")
+    world.script(claude=[{"stdout": "Fact from `src/app.py`: short-key", "stderr": "short-key"}])
+    assert world.run("explore") == 0
+    captured = capsys.readouterr()
+    assert "short-key" not in world.research.read_text()
+    assert "short-key" not in captured.out + captured.err
+    assert "ANTHROPIC_AUTH_TOKEN" not in world.calls("claude")[0]["env"]
