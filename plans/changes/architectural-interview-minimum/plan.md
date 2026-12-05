@@ -30,12 +30,12 @@ Starts unless you say stop.
 
 ## Implementation
 
-1. In `scripts/check_interview_minimums.py`, set the architectural minimum to five and use a separately read architectural cutoff only for that class; preserve the existing class cutoff, ADR-owner precedence and five-total rule, and retain the old architectural rule and report non-adoption when the entry is missing, and exit 3 if it is present but invalid; use the later adoption day, inclusive for the new rule, and name the architectural day in the named-change exemption. Update the module's rule description.
+1. In `scripts/check_interview_minimums.py`, set the architectural minimum to five and use a separately read architectural cutoff only for that class; preserve the existing class cutoff, ADR-owner precedence and five-total rule, and retain the old architectural rule and report non-adoption only when the entry is missing and a run measures an architectural change dated after the gate day, on success and alongside findings, and exit 3 if it is present but invalid; use the later adoption day, exempting that day itself, and name the architectural day in the named-change exemption. Update the module's rule description.
 2. In `scripts/adoption.py`, extend the single strict reader to distinguish an absent entry from a present invalid entry, retaining unquoted-date validation and existing callers' behavior.
 3. In `tests/test_check_interview_minimums.py`, extend the fixture adoption record and add the ledger tests below, including active and archived changes, `--change`, 0/4/5 answers, an ADR owner, date boundaries, invalid dates and unaffected classes.
 4. In `docs/WORKFLOW.md` and `docs/how-it-works.md`, state the five-answer duty and the separate prospective date; in `prompts/01a-interview.md`, the **orchestrator**, after the accepted implement attempt, makes the matching held-path edit.
 5. The **orchestrator**, after the accepted implement attempt, adds `interview-minimums-architectural: 2026-12-05` under `adopted` in the human-decided `decisions/adoption.yaml`, refreshing the proposed date to the decision pull request's preparation date. Update any affected adoption fixtures in `tests/test_check_interview_minimums.py`; a missing entry in another repository leaves the new rule unadopted and preserves its existing verdicts.
-6. The **orchestrator** includes this exact proposed replacement for the 1a gate cell in the pull request, for the maintainer to apply: `the class minimums met — feature ≥ 3 · architectural ≥ 5 from its adoption day · ADR change ≥ 5 (feature or architectural with ADR: 5 total) · spike 3 topics or reasoned skip · bounded 1 or reasoned skip — gate interview-minimums`. Do not edit `AGENTS.md`.
+6. The **orchestrator** includes this exact proposed replacement for the 1a gate cell in the pull request, for the maintainer to apply: `the class minimums met — feature ≥ 3 · architectural ≥ 5 from its adoption day · ADR change ≥ 5 (feature with ADR: 5 total) · spike 3 topics or reasoned skip · bounded 1 or reasoned skip — gate interview-minimums`. Do not edit `AGENTS.md`.
 
 Do not change `decisions/gates.yaml`, the existing `interview-minimums` adoption date, ADR files, counting rules or other classes' duties. The new human-decided adoption entry makes this a decision pull request; use its decision template and leave the merge to the maintainer.
 
@@ -43,18 +43,19 @@ Explore fallback: Stage 1 via `claude-code-plan`, Haiku 5.5, because Z.ai return
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_check_interview_minimums.py::test_architectural_without_adr_requires_five — four answers pass on the effective day.
+- 1: not yet written tests/test_check_interview_minimums.py::test_architectural_without_adr_requires_five — four answers pass after the effective day.
 - 2: not yet written tests/test_check_interview_minimums.py::test_architectural_five_answers_pass — five answers fail.
 - 3: not yet written tests/test_check_interview_minimums.py::test_architectural_adr_requires_five_total — five answers fail or fewer pass.
-- 4: not yet written tests/test_check_interview_minimums.py::test_architectural_cutoff_exempts_stock — a spec dated before the effective day is charged.
+- 4: not yet written tests/test_check_interview_minimums.py::test_architectural_cutoff_exempts_stock — a spec dated on or before the effective day is charged.
 - 5: not yet written tests/test_check_interview_minimums.py::test_architectural_unreadable_date_is_measured — a malformed date is exempted.
-- 6: not yet written tests/test_check_interview_minimums.py::test_missing_architectural_adoption_preserves_old_rule — an absent entry changes the verdict or is not reported.
+- 6: not yet written tests/test_check_interview_minimums.py::test_missing_architectural_adoption_preserves_old_rule — an absent entry changes the verdict.
 - 7: not yet written tests/test_check_interview_minimums.py::test_invalid_architectural_adoption_cannot_measure — an invalid entry yields a measured verdict.
 - 8: not yet written tests/test_check_interview_minimums.py::test_architectural_cutoff_preserves_other_duties — another class or an ADR owner changes verdict with a missing or valid entry.
 - 9: not yet written tests/test_check_interview_minimums.py::test_documentation_states_architectural_minimum — a required text omits the rule or prospective scope.
 - 10: not a test — phase-6 review compares the pull request body with the exact proposed cell above.
 - 11: not yet written tests/test_check_interview_minimums.py::test_architectural_uses_later_adoption_day — a spec between the two days is charged.
 - 12: not yet written tests/test_check_interview_minimums.py::test_named_architectural_exemption_names_its_day — the output reports measurement or names only the gate day.
+- 13: not yet written tests/test_check_interview_minimums.py::test_missing_architectural_adoption_report_scope — the report is missing on success or findings, or appears without an eligible architectural change.
 
 ## Verification
 
@@ -69,3 +70,4 @@ Inspect the detached job with `python3 scripts/jobs.py list` and record its exit
 
 2026-12-05 10:12:10–10:14:37 UTC, 147 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-05 10:20:53–10:22:51 UTC, 118 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-05 10:27:55–10:29:32 UTC, 97 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
