@@ -312,6 +312,8 @@ REIST_NICHT: dict[str, str] = {
 # while `model-endpoints.yaml` stays home. Their two endpoint cases go red in the
 # throwaway repo for the reason the seven before them carry: the kit carries the
 # definitions but no endpoint declaration of its own.
+# 46 -> 48 on 2026-12-05 (bead coding-harness-5ane.23): RB-H1 and RB-H3 at level 4 name
+# tests/test_hook_behaviour.py, which checks this repository's hook registrations and stays bestand.
 DECKEL = 48  # raised on 2026-12-01 (45 -> 46): RB-H4 at level 4 names tests/test_hooks_registered.py, which pins this repository's hook inventory and stays bestand; earlier: raised on 2026-11-30 (44 -> 45): RB-A4 at level 4 names tests/test_agents.py, which stays bestand; earlier: lowered on 2026-11-03 (45 -> 44): the guard gate script now travels and its exemption expired; earlier: raised on 2026-11-01 (42 -> 44); raised on 2026-10-16 (39 -> 42); raised on 2026-10-15 (38 -> 39); raised on 2026-10-13 (36 -> 38); raised 2026-10-08 (33 -> 36), raised 2026-10-07 (32 -> 33), raised 2026-10-05 (31 -> 32), 2026-09-30 (31 -> 32), lowered 2026-09-30 (32 -> 31), raised 2026-09-29 (31 -> 32)
 
 
