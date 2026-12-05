@@ -13,6 +13,7 @@ import copy
 import datetime as dt
 import hashlib
 import json
+import os
 import sys
 import types
 from contextlib import suppress
@@ -681,6 +682,100 @@ def test_claude_code_candidate_is_probed_through_official_claude(fx: Fixture) ->
     state = fx.receipt()["state"]
     # The Claude Code seat is not reachable without a successful probe; a Go model substitutes.
     assert seats(state, "repository")[2][2].startswith("substitute for 3")
+
+
+def test_claude_probe_uses_caller_profile(fx: Fixture) -> None:
+    """Criterion 3. Planted fault: the Claude availability probe drops the selected profile.
+
+    The probe must measure the account the Claude seats themselves use, so it receives the
+    world's selected profile, resolved absolute, exactly as a seat would.
+    """
+    assert fx.prepare() == 0
+    probes = [call for call in fx.w.calls() if call["name"] == "claude"]
+    assert len(probes) == 1, "the preparation probed Claude Code not exactly once"
+    assert probes[0]["env"]["CLAUDE_CONFIG_DIR"] == str(Path(os.environ["CLAUDE_CONFIG_DIR"]).resolve())
+
+
+def test_probe_omits_unset_profile(fx: Fixture, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 5 for the probe. Planted fault: an empty or unset value reaches the probe."""
+    for value in (None, ""):
+        if value is None:
+            monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+        else:
+            monkeypatch.setenv("CLAUDE_CONFIG_DIR", value)
+        before = len(fx.w.calls())
+        assert fx.prepare() == 0
+        probes = [call for call in fx.w.calls()[before:] if call["name"] == "claude"]
+        assert len(probes) == 1, f"the preparation probed Claude Code not exactly once ({value!r})"
+        assert "CLAUDE_CONFIG_DIR" not in probes[0]["env"], repr(value)
+
+
+def test_relative_profile_resolves_at_runner_start(fx: Fixture, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 4. Planted fault: the child resolves the path against its own scratch directory.
+
+    The probe starts in a scratch working directory of its own; a relative `CLAUDE_CONFIG_DIR`
+    must arrive resolved against the runner's startup directory - never the child's, and never
+    relative at all.
+    """
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "selected-profile")
+    assert fx.prepare() == 0
+    probe = [call for call in fx.w.calls() if call["name"] == "claude"][0]
+    received = probe["env"]["CLAUDE_CONFIG_DIR"]
+    assert Path(received).is_absolute(), "the child received the relative path"
+    assert received == str((stage2.STARTUP_CWD / "selected-profile").resolve()), received
+    scratch_choice = str((Path(probe["cwd"]) / "selected-profile").resolve())
+    assert received != scratch_choice, "the child's own working directory chose the profile"
+
+
+def test_research_receipt_records_profile(fx: Fixture, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 8. Planted fault: the receipt omits or misstates the selected profile or unset state."""
+    assert fx.prepare() == 0
+    binding = fx.receipt()["binding"]
+    assert binding["claude_profile"] == str(Path(os.environ["CLAUDE_CONFIG_DIR"]).resolve())
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    assert fx.prepare() == 0
+    assert fx.receipt()["binding"]["claude_profile"] is None, "the unset state was not recorded"
+
+
+def test_research_receipt_rejects_profile_mismatch(fx: Fixture, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 9. Planted fault: a changed or missing binding permits research calls.
+
+    A receipt prepared under one profile refuses under another and under none; an older
+    receipt without the binding refuses too; the explore verb refuses before any research
+    call starts; the profile the receipt was prepared under consumes it once.
+    """
+    prepared_profile = os.environ["CLAUDE_CONFIG_DIR"]
+    assert fx.prepare() == 0
+    receipt = fx.receipt()
+    token = receipt["report_id"]
+    path = availability.research_receipt_path("demo", stage2, fx.w.root)
+    before = len(fx.w.calls())
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(fx.w.root / "other-profile"))
+    with pytest.raises(stage2.Refused):
+        availability.consume_research(fx.w.root, "demo", token, stage2, "feature")
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    with pytest.raises(stage2.Refused):
+        availability.consume_research(fx.w.root, "demo", token, stage2, "feature")
+    assert fx.w.run("explore", "demo", "--availability-reported", token) == 2
+    assert len(fx.w.calls()) == before, "a research call started on a receipt of another profile"
+    # An older receipt without the profile binding refuses too, sealed as it came —
+    # under the prepared profile as well as under none.
+    unbound = json.loads(path.read_text(encoding="utf-8"))
+    del unbound["binding"]["claude_profile"]
+    unbound["report_id"] = availability.seal(unbound)
+    path.write_text(json.dumps(unbound), encoding="utf-8")
+    with pytest.raises(stage2.Refused):
+        availability.consume_research(fx.w.root, "demo", unbound["report_id"], stage2, "feature")
+    assert path.exists(), "a refused receipt was consumed"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", prepared_profile)
+    with pytest.raises(stage2.Refused):
+        availability.consume_research(fx.w.root, "demo", unbound["report_id"], stage2, "feature")
+    assert path.exists(), "a refused receipt was consumed"
+    # The profile the receipt was prepared under consumes the bound receipt once.
+    path.write_text(json.dumps(receipt), encoding="utf-8")
+    state = availability.consume_research(fx.w.root, "demo", token, stage2, "feature")
+    assert state["seats"] == receipt["state"]["seats"]
+    assert not path.exists(), "the prepared profile did not consume the receipt"
 
 
 def test_a_leak_stops_preparation_before_any_probe(fx: Fixture) -> None:

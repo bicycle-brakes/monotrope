@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-02
+updated: 2026-12-05
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1528,6 +1528,24 @@ writes. GLM's file tools are outside the reach of the Claude Code file tools'
 `--restricted` (see "Reads" below; not measured); the loop's are not. The
 Stage-1 fallback uses normal Claude Code authentication and never reads
 either key.
+
+**The selected subscription profile is the one deliberate pass-through.**
+When the calling session selects a Claude profile (`CLAUDE_CONFIG_DIR`), the
+runner resolves a nonempty value to an absolute path once, against its own
+startup working directory, and passes it to every subscription Claude call:
+the keyless work routes (spec-review, the Sonnet fallback routes and the
+explicit `--stage2-off` routes), the research swarm's Claude seats and the
+Claude availability probe. Those calls then run on the account the calling
+session chose and share its usage limit, instead of always running on the
+default profile — the 2026-11-24 failure this closes, when spec-review calls
+hit the default profile's exhausted limit. An unset or empty value passes
+nothing. The explore availability receipt binds that resolved profile beside
+its other inputs (`claude_profile`, `None` when none is selected): a receipt
+prepared under one profile refuses under another, and an older receipt
+without the binding refuses too, before any research call starts. The keyed
+GLM calls keep their own fresh, empty temporary configuration directory, and
+no Codex, Pi or runner-owned verification child receives the caller's
+profile; the allow-list holds unchanged for them.
 
 `.claude/settings.json` asks before a `codex` typed directly in a Claude Code
 session (`Bash(codex *)`). That is a brake, not a lock: `sh -c`, an absolute

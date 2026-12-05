@@ -597,6 +597,11 @@ def sworld(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SwarmWorld:
 
     home = tmp_path / "home"
     home.mkdir()
+    # The swarm world's synthetic Claude profile (decisions.md S-1): the runner passes a
+    # nonempty `CLAUDE_CONFIG_DIR` through to its subscription Claude seats, so the world
+    # selects one inside its temporary home and no test reads the session running the suite.
+    profile = home / ".claude"
+    profile.mkdir()
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name in ("claude", "pin-pi"):
@@ -630,6 +635,7 @@ def sworld(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SwarmWorld:
         "GIT_CONFIG_GLOBAL": "/dev/null",
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CEILING_DIRECTORIES": str(tmp_path),
+        "CLAUDE_CONFIG_DIR": str(profile),
     }.items():
         monkeypatch.setenv(name, value)
 
@@ -731,6 +737,41 @@ def test_research_pi_settings_disable_compaction(sworld: SwarmWorld) -> None:
     assert all(call["agent_settings"] is None for call in sworld.calls() if call["name"] == "claude"), (
         "a Claude role carried a Pi settings file"
     )
+
+
+def test_claude_swarm_uses_caller_profile(sworld: SwarmWorld) -> None:
+    """Criterion 2. Planted fault: a Claude research seat drops the caller's selected profile.
+
+    The repository trio's Claude finder seat and the Opus roles (finder merge, sentence author,
+    judge) all ride the subscription endpoint, so every Claude call of the run receives the
+    world's selected profile, resolved absolute - and no Pi seat receives one at all.
+    """
+    sworld.complete()
+    assert sworld.run() == 0
+    calls = [call for call in sworld.calls() if call["name"] == "claude"]
+    assert calls, "the swarm started no Claude seat"
+    expected = str(Path(os.environ["CLAUDE_CONFIG_DIR"]).resolve())
+    for call in calls:
+        assert call["env"]["CLAUDE_CONFIG_DIR"] == expected, call["kind"]
+    for call in sworld.calls():
+        if call["name"] != "claude":
+            assert "CLAUDE_CONFIG_DIR" not in call["env"], (call["name"], call["kind"])
+
+
+def test_claude_swarm_omits_unset_profile(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 5 for the seats. Planted fault: an empty or unset value reaches a seat."""
+    for value in (None, ""):
+        if value is None:
+            monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+        else:
+            monkeypatch.setenv("CLAUDE_CONFIG_DIR", value)
+        sworld.rewind()
+        sworld.complete()
+        assert sworld.run() == 0
+        seats = [call for call in sworld.calls() if call["name"] == "claude"]
+        assert seats, f"the swarm started no Claude seat ({value!r})"
+        for call in seats:
+            assert "CLAUDE_CONFIG_DIR" not in call["env"], (repr(value), call["kind"])
 
 
 @pytest.mark.parametrize("klass", ["bounded", "spike"])

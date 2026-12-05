@@ -599,7 +599,11 @@ def probe_go(
 
 
 def probe_claude(runner, root: Path, change: str, model: str, audit: list[str]) -> None:
-    """One tool-free probe through the official Claude Code client: no tools, restricted, no session."""
+    """One tool-free probe through the official Claude Code client: no tools, restricted, no session.
+
+    The probe rides the caller's selected profile (`subscription_claude_env`), so it measures
+    the account the research seats themselves use - never another one.
+    """
     _checked_probe(runner, root, change, "claude-code-plan", model, audit)
     command = [
         "claude",
@@ -622,7 +626,7 @@ def probe_claude(runner, root: Path, change: str, model: str, audit: list[str]) 
         done = runner.launch(
             command,
             Path(tmp),
-            runner.foreign_env({}),
+            runner.subscription_claude_env(),
             None,
             timeout=PROBE_SECONDS,
             limit=f"the probe limit of {PROBE_SECONDS} seconds",
@@ -732,13 +736,21 @@ def given_neighbours(root: Path, change: str, runner) -> list[str]:
         raise runner.Refused(str(error)) from error
 
 
-def research_binding(root: Path, change: str, klass: str, neighbours: list[str]) -> dict:
+def research_binding(root: Path, change: str, klass: str, neighbours: list[str], runner) -> dict:
+    """The inputs an explore receipt is bound to, the selected Claude profile among them.
+
+    `claude_profile` is the resolved profile path, or None when the caller selected none; a
+    receipt prepared under one profile is refused under another, and an older receipt without
+    the key refuses too, before any research call starts (bead coding-harness-m77s).
+    """
+    profile = runner.caller_claude_profile()
     return {
         "root": str(root.resolve()),
         "change": change,
         "configuration": digest((root / "model-endpoints.yaml").read_text(encoding="utf-8")),
         "class": klass,
         "neighbours": list(neighbours),
+        "claude_profile": None if profile is None else str(profile),
     }
 
 
@@ -1301,7 +1313,7 @@ def prepare_research(
     receipt = {
         "version": 1,
         "nonce": uuid4().hex,
-        "binding": research_binding(root, change, klass, neighbours),
+        "binding": research_binding(root, change, klass, neighbours, runner),
         "state": state,
     }
     receipt["report_id"] = seal(receipt)
@@ -1328,7 +1340,7 @@ def consume_research(root: Path, change: str, token: str | None, runner, klass: 
         valid = (
             receipt["version"] == 1
             and verify(receipt, token)
-            and receipt["binding"] == research_binding(root, change, klass, neighbours)
+            and receipt["binding"] == research_binding(root, change, klass, neighbours, runner)
             and checked.tzinfo is not None
             and 0 <= age <= rule["max_age_seconds"]
         )

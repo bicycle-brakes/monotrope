@@ -101,6 +101,11 @@ def isolated_launch_cancellation(monkeypatch):
 # The phase-6 boundary as the runner has it, kept before any test replaces it (bead coding-harness-gxwg).
 REAL_FULL_GATE = stage2.require_fresh_full_verification
 
+# The session's real selected Claude profile, read at collection time before any fixture
+# replaces it: every test world carries a synthetic profile instead, and its test shows the
+# stand-ins never see this one (spec criterion 10, bead coding-harness-m77s).
+REAL_CALLER_CLAUDE_PROFILE = os.environ.get("CLAUDE_CONFIG_DIR")
+
 
 GIT = shutil.which("git")  # resolved before any test narrows the PATH
 
@@ -763,6 +768,11 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
 
     home = tmp_path / "home"
     home.mkdir()
+    # The world's synthetic Claude profile (decisions.md S-1): the runner passes a nonempty
+    # `CLAUDE_CONFIG_DIR` through to its subscription Claude calls, so the world selects one
+    # inside its temporary home and no test reads the session running the suite.
+    profile = home / ".claude"
+    profile.mkdir()
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     # `bash` stays a passthrough to the real bash: no runner verb starts it any more, and a test
@@ -809,6 +819,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
         "X_SECRET": "caller-secret",
         "ANTHROPIC_MODEL": "caller-model",
         "ANTHROPIC_BASE_URL": "http://caller.invalid",
+        "CLAUDE_CONFIG_DIR": str(profile),
     }.items():
         monkeypatch.setenv(name, value)
     monkeypatch.delenv(verify_lock.LOCK_ENV, raising=False)
@@ -2425,6 +2436,94 @@ def test_the_foreign_environment_is_the_runners(world: World) -> None:
     assert all(value != OKEY for value in explorer.values()), "a GLM call carries the OpenCode Go key"
     credentials = [n for n in loop if n.endswith(("_KEY", "_TOKEN", "_SECRET"))]
     assert credentials == ["OPENCODE_API_KEY"]
+
+
+def selected_profile() -> str:
+    """The world's selected profile, as the runner resolves it: absolute against the startup directory.
+
+    The value the `world` fixture sets is absolute, so this equals `caller_claude_profile()` for
+    the same environment without reading the caller's environment a second time.
+    """
+    return str(Path(os.environ["CLAUDE_CONFIG_DIR"]).resolve())
+
+
+def test_subscription_claude_uses_caller_profile(world: World) -> None:
+    """Criterion 1. Planted fault: a keyless work route drops the caller's selected profile.
+
+    Two subscription routes run: implement's explicit Stage-1 route (Sonnet, `--stage2-off`)
+    and the spec review (Opus). Both receive the world's selected profile as an absolute path;
+    the keyed GLM routes are the next test's subject.
+    """
+    successful_implementation(world)
+    assert world.run("implement", "demo", "--stage2-off", "Z.ai unavailable") == 0
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    stage1, opus = world.calls("claude")
+    assert stage1["argv"][stage1["argv"].index("--model") + 1] == "claude-sonnet-5-5"
+    assert opus["argv"][opus["argv"].index("--model") + 1] == "claude-opus-5-5"
+    for call in (stage1, opus):
+        assert call["env"]["CLAUDE_CONFIG_DIR"] == selected_profile(), call["env"].get("ANTHROPIC_BASE_URL")
+        assert "ANTHROPIC_BASE_URL" not in call["env"], "the subscription route carries a keyed variable"
+
+
+def test_subscription_claude_omits_unset_profile(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 5 for the work routes. Planted fault: an empty or unset value reaches a call."""
+    for value in (None, ""):
+        if value is None:
+            monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+        else:
+            monkeypatch.setenv("CLAUDE_CONFIG_DIR", value)
+        world.script(claude=[{"stdout": rows(1)}])
+        assert world.run("spec-review") == 0
+        env = world.calls("claude")[-1]["env"]
+        assert "CLAUDE_CONFIG_DIR" not in env, repr(value)
+
+
+def test_glm_keeps_temporary_profile(world: World) -> None:
+    """Criterion 6. Planted fault: a keyed GLM call receives the caller's profile or a nonempty directory."""
+    caller = os.environ["CLAUDE_CONFIG_DIR"]
+    successful_implementation(world)
+    assert world.run("implement") == 0
+    glm = world.calls("claude")[0]
+    assert glm["env"]["ANTHROPIC_BASE_URL"] == stage2.GLM_BASE_URL, "the attempt did not run the keyed GLM route"
+    assert glm["env"]["CLAUDE_CONFIG_DIR"] != caller, "the GLM call received the caller's profile"
+    assert glm["config_listing"] == [], "the GLM configuration directory was not a fresh empty one"
+
+
+def test_other_children_do_not_inherit_claude_profile(world: World) -> None:
+    """Criterion 7. Planted fault: a Codex, Pi or verification child newly receives the caller's profile.
+
+    The full flow runs every other child: the loop's Pi members, the phase-6 Codex review and
+    the runner-owned verification gates between them. Only the subscription Claude call itself
+    carries the profile (criterion 1); nothing else in the record does. The catalog refresh
+    and listing records observe no environment, so they stay out of the assertion; every
+    record that observes one is checked.
+    """
+    full_flow(world)
+    assert world.calls("claude"), "the flow started no subscription call"
+    observed = [call for call in world.calls() if call["name"] != "claude" and "env" in call]
+    assert observed, "no other child's environment was recorded"
+    for call in observed:
+        assert "CLAUDE_CONFIG_DIR" not in call["env"], call["name"]
+
+
+def test_world_never_reads_caller_claude_profile(world: World) -> None:
+    """Criterion 10. Planted fault: the fake Claude sees or lists the session's real profile.
+
+    The world selects a synthetic profile inside its temporary home; the stand-in receives that
+    one and lists it empty. The session's real profile, captured before any fixture ran, never
+    reaches the stand-in - whether the suite runs under a session with a selected profile or not.
+    """
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    call = world.calls("claude")[0]
+    received = call["env"]["CLAUDE_CONFIG_DIR"]
+    home = Path(os.environ["HOME"]).resolve()
+    assert received == str((home / ".claude").resolve()), "the stand-in received another profile"
+    assert Path(received).is_relative_to(home), "the profile lies outside the world's temporary home"
+    assert call["config_listing"] == [], "the stand-in listed a profile with contents"
+    if REAL_CALLER_CLAUDE_PROFILE:
+        assert Path(received) != Path(REAL_CALLER_CLAUDE_PROFILE).resolve()
 
 
 def test_no_call_carries_another_endpoints_key(world: World) -> None:

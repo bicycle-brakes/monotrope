@@ -49,3 +49,105 @@ Opus reported no finding.
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
 > No finding.
+
+Stage-2 call, 2026-12-05: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1414 files, 6695 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +18 -0
+> - `plans/changes/runner-caller-profile/plan.md` +12 -12
+> - `scripts/stage2.py` +37 -2
+> - `scripts/stage2_availability.py` +17 -5
+> - `scripts/stage2_research_run.py` +3 -2
+> - `tests/test_stage2.py` +97 -0
+> - `tests/test_stage2_research_availability.py` +88 -0
+> - `tests/test_stage2_swarm.py` +41 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>   opencode-go/noterms-model: skipped - the model noterms-model has no dated reading of its data terms (gelesen is not an ISO date YYYY-MM-DD)
+>   opencode-go/notool-model: not probed - no-tool-support: not in the substitute pool
+>   opencode-go/qwen3.8-flash: skipped - wire-api-not-measured; raw {"api": {"present": true, "value": "anthropic-messages"}, "baseUrl": {"present": true, "value": "https://opencode.ai/zen/go/v1"}, "input": {"present": true, "value": ["text"]}, "provider": {"present": true, "value": "opencode-go"}, "type": {"present": false}}
+>   opencode-go/skipped-model: skipped - the model skipped-model was skipped on 2026-10-17: wire API not measured
+>   opencode-go/zz-tie-model: not probed
+>   claude-code-plan/claude-haiku-5-5: selected - reachable
+> Unread (no data-terms record, never used): noterms-model
+> Reachability is a point-in-time result, not a billing or research-quality measurement.
+> Ask the maintainer in the main conversation which models to use, with this recommendation and its reason (intelligence against cost). To use a different choice, run prepare-explore demo --seats repository=<go models> --seats online=<go models>; to use this one, run explore demo --availability-reported 26015a414f5187e4c0864bd33abe3fcac58d86d0ba8886037077d423cbcf6558
+> ----------------------------- Captured stderr call -----------------------------
+> refused: run prepare-explore and report its fresh selection in the main conversation; pass its id.
+> _______________________ test_glm_keeps_temporary_profile _______________________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5179/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+>
+>     def test_glm_keeps_temporary_profile(world: World) -> None:
+>         """Criterion 6. Planted fault: a keyed GLM call receives the caller's profile or a nonempty directory."""
+>         caller = os.environ["CLAUDE_CONFIG_DIR"]
+>         successful_implementation(world)
+>         assert world.run("implement") == 0
+>         glm = world.calls("claude")[0]["env"]
+>         assert glm["ANTHROPIC_BASE_URL"] == stage2.GLM_BASE_URL, "the attempt did not run the keyed GLM route"
+>         assert glm["CLAUDE_CONFIG_DIR"] != caller, "the GLM call received the caller's profile"
+> >       assert glm["config_listing"] == [], "the GLM configuration directory was not a fresh empty one"
+> E       KeyError: 'config_listing'
+>
+> tests/test_stage2.py:2490: KeyError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> implement: verified and committed · route flash · attempt 1
+> ----------------------------- Captured stderr call -----------------------------
+> preflight: implement · document gates over the starting tree, before any model call; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report)
+> ______________ test_other_children_do_not_inherit_claude_profile _______________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5179/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+>
+>     def test_other_children_do_not_inherit_claude_profile(world: World) -> None:
+>         """Criterion 7. Planted fault: a Codex, Pi or verification child newly receives the caller's profile.
+>     
+>         The full flow runs every other child: the loop's Pi members, the phase-6 Codex review and
+>         the runner-owned verification gates between them. Only the subscription Claude call itself
+>         carries the profile (criterion 1); nothing else in the record does.
+>         """
+>         full_flow(world)
+>         assert world.calls("claude"), "the flow started no subscription call"
+>         for call in world.calls():
+>             if call["name"] == "claude":
+>                 continue
+> >           assert "CLAUDE_CONFIG_DIR" not in call["env"], call["name"]
+> E           KeyError: 'env'
+>
+> tests/test_stage2.py:2505: KeyError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> spec-review: 2 rows appended to plans/changes/demo/findings.md
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 1 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5179/popen-gw0/test_other_children_do_not_inh0/state/coding-harness/stage2/demo@87f7feae/loop.md: 4 rows from 2 of 2 members
+> review: full `make verify` green on 69fc06e439e9 before the reviewer starts
+> INFO  (1):
+>   - leak check clean: 34 files, 4 commits, 1 rules, 1 prompt texts
+> review: verdict appended to plans/changes/demo/findings.md; session codex T1
+> release-loop: 2 loop rows appended to plans/changes/demo/findings.md
+> INFO  (1):
+>   - leak check clean: 34 files, 4 commits, 1 rules, 1 prompt texts
+> review: 2 of 2 loop rows marked
+> ----------------------------- Captured stderr call -----------------------------
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_research_availability.py::test_research_receipt_rejects_profile_mismatch
+> FAILED tests/test_stage2.py::test_glm_keeps_temporary_profile - KeyError: 'co...
+> FAILED tests/test_stage2.py::test_other_children_do_not_inherit_claude_profile
+> 3 failed, 9 passed in 18.17s
+> ```
+
+Stage-2 call, 2026-12-05: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1414 files, 6695 commits, 12 rules.

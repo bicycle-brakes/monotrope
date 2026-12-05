@@ -1022,7 +1022,8 @@ class Run:
         judge's evidence packet with web excerpts) gets only the instructions as its system prompt; the data
         reaches it as part of the user turn, read from a scratch file on stdin (deep review RS-1-5), so text a
         model or a web page wrote never carries system-prompt authority. The leak check still runs over the
-        whole prompt, and the two parts together are exactly that prompt.
+        whole prompt, and the two parts together are exactly that prompt. Every Claude seat is a subscription
+        call: it runs on the caller's selected profile (`CLAUDE_CONFIG_DIR`), like every keyless work route.
         """
         prompt_file = scratch / "work-prompt.md"
         system = entry.get("system")
@@ -1066,7 +1067,7 @@ class Run:
         else:
             command += ["--output-format", "text"]
         cwd = self.root if entry["tools"] == "repository" else scratch
-        return command, cwd, self.runner.foreign_env({}), data
+        return command, cwd, self.runner.subscription_claude_env(), data
 
     def pi_command(self, entry: dict, prompt: str, scratch: Path) -> tuple[list[str], Path, dict]:
         system = entry.get("system")

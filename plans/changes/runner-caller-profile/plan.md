@@ -36,18 +36,18 @@ Starts unless you say stop.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_subscription_claude_uses_caller_profile — a spec-review, fallback or explicit Stage-1 route drops the profile.
-- 2: not yet written tests/test_stage2_swarm.py::test_claude_swarm_uses_caller_profile — a Claude seat drops the profile.
-- 3: not yet written tests/test_stage2_research_availability.py::test_claude_probe_uses_caller_profile — the probe drops the profile.
-- 4: not yet written tests/test_stage2_research_availability.py::test_relative_profile_resolves_at_runner_start — a scratch directory changes the selected profile.
-- 5: not yet written tests/test_stage2.py::test_subscription_claude_omits_unset_profile — an empty or unset value reaches a work call.
-- 5: not yet written tests/test_stage2_research_availability.py::test_probe_omits_unset_profile — an empty or unset value reaches the probe.
-- 5: not yet written tests/test_stage2_swarm.py::test_claude_swarm_omits_unset_profile — an empty or unset value reaches a seat.
-- 6: not yet written tests/test_stage2.py::test_glm_keeps_temporary_profile — a keyed GLM call receives the caller's profile or a nonempty directory.
-- 7: not yet written tests/test_stage2.py::test_other_children_do_not_inherit_claude_profile — Codex, Pi or verification receives the caller's profile through the runner.
-- 8: not yet written tests/test_stage2_research_availability.py::test_research_receipt_records_profile — the receipt omits or misstates the selected profile or unset state.
-- 9: not yet written tests/test_stage2_research_availability.py::test_research_receipt_rejects_profile_mismatch — a changed or missing binding permits research calls.
-- 10: not yet written tests/test_stage2.py::test_world_never_reads_caller_claude_profile — a fake Claude sees or lists the real profile.
+- 1: tests/test_stage2.py::test_subscription_claude_uses_caller_profile — a spec-review, fallback or explicit Stage-1 route drops the profile.
+- 2: tests/test_stage2_swarm.py::test_claude_swarm_uses_caller_profile — a Claude seat drops the profile.
+- 3: tests/test_stage2_research_availability.py::test_claude_probe_uses_caller_profile — the probe drops the profile.
+- 4: tests/test_stage2_research_availability.py::test_relative_profile_resolves_at_runner_start — a scratch directory changes the selected profile.
+- 5: tests/test_stage2.py::test_subscription_claude_omits_unset_profile — an empty or unset value reaches a work call.
+- 5: tests/test_stage2_research_availability.py::test_probe_omits_unset_profile — an empty or unset value reaches the probe.
+- 5: tests/test_stage2_swarm.py::test_claude_swarm_omits_unset_profile — an empty or unset value reaches a seat.
+- 6: tests/test_stage2.py::test_glm_keeps_temporary_profile — a keyed GLM call receives the caller's profile or a nonempty directory.
+- 7: tests/test_stage2.py::test_other_children_do_not_inherit_claude_profile — Codex, Pi or verification receives the caller's profile through the runner.
+- 8: tests/test_stage2_research_availability.py::test_research_receipt_records_profile — the receipt omits or misstates the selected profile or unset state.
+- 9: tests/test_stage2_research_availability.py::test_research_receipt_rejects_profile_mismatch — a changed or missing binding permits research calls.
+- 10: tests/test_stage2.py::test_world_never_reads_caller_claude_profile — a fake Claude sees or lists the real profile.
 
 ## Do not touch
 
@@ -57,3 +57,5 @@ Leave model routing, retries, credentials, actual profiles, GLM isolation and he
 
 2026-12-05 05:15:09–05:17:05 UTC, 116 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-05 05:22:27–05:24:23 UTC, 116 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-05 05:32:55–05:46:33 UTC, 818 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-12-05 05:46:53–06:15:54 UTC, 1741 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
