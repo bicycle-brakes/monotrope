@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-10
 last_reviewed: 2026-11-10
-updated: 2026-11-24
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-3rtn
@@ -165,10 +165,12 @@ This is a proposal until its decision pull request merges.
 
 14. When Markdown lint reports an error on a line written by the change
     relative to the merge base of HEAD and the target base commit, it blocks
-    locally and in CI.
-    *Refuted by:* a new-line error passing, an untouched legacy-line error
+    locally and in CI once the maintainer has registered the gate in
+    `decisions/gates.yaml`. Files under `plans/changes/` and the line length
+    (MD013) are exempt.
+    *Refuted by:* another new-line error passing the checker, an untouched legacy-line error
     blocking, or local and CI comparisons using different bases.
-    *Basis:* decisions.md#Q-8, decisions.md#Q-29.
+    *Basis:* decisions.md#Q-8, decisions.md#Q-29, decisions.md#Q-46.
 
 15. When phase 6 reaches its first review and configured ordinary re-check limit, it
     stops with unresolved rows and a concrete proposal, subject to the

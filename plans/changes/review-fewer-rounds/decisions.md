@@ -909,3 +909,18 @@ context: |
   Architecture change: none.
 
 In the context of the last spec-review round, facing undefined substitutes, thresholds and timers, we decided on the answers above, to achieve a complete contract for phase 4, accepting the most expensive free model first in the free round. — 2026-11-24
+
+## Q-46 · How strict the Markdown gate is
+
+asked: 2026-12-04
+answer: "With exceptions — maintainer answered on 2026-12-04 (AskUserQuestion): the gate does not check plans/changes/ and not the line length; the maintainer registers it in decisions/gates.yaml."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how strict the new Markdown gate is.
+  Intention: formal errors show up automatically instead of in reviews.
+  Today: the gate is built and not registered; on this branch alone it would report 826 errors.
+  Repository change: scripts/check_review_formalities.py and criterion 14 of spec.md; the registration is the maintainer's.
+  Architecture change: none.
+
+In the context of a Markdown gate that would turn almost every pull request red, facing a choice between a strict gate and exceptions, we decided on exceptions, to keep the gate usable, accepting that formal errors in planning files stay unseen — 2026-12-04
