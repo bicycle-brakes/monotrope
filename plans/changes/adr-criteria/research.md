@@ -116,3 +116,14 @@ The topic's summaries came from search results. On 2026-12-05 the orchestrator r
 Correction of the topic: the summaries match the pages. The Spotify page's "almost always" is its diagram caption, and its rule names significant impact, defined per team. The Creately URL loads with a trailing slash.
 
 What the sources share: hard or costly to reverse appears in four of five (Microsoft, InfoQ, Creately; Nygard through "construction techniques" and interfaces). Only Spotify leans toward writing one almost always. None names Matt Pocock's third test ("surprising without context") in those words, but Creately's six-months test asks the same thing.
+
+## The criteria applied to the 26 ADRs (orchestrator's reading, 2026-12-05)
+
+This is a reading of each ADR's title and decision, not a measurement. The test "all three" is Matt Pocock's: hard to reverse, surprising without context, and the result of a real trade-off.
+
+- **All three hold (17):** 0001, 0002, 0003, 0004, 0005, 0006, 0008, 0009, 0010, 0012, 0013, 0014, 0018, 0019, 0020, 0024, 0026. They fix structure, roles, the decision path, the record forms or the boundaries of what runs unattended.
+- **Not all three (9):** 0007, 0011, 0015, 0016, 0017, 0021 (which model drafts, reviews or repairs, or in which order), 0022 (terms expiry dates), 0023 (guard proof for test-only repairs) and 0025 (targeted check before full verify). These are real trade-offs, but a later change reverses each of them by editing one route or one rule. Several were amended within weeks (0011 amends 0007; 0015, 0016 and 0017 re-route the same phases).
+- **One of the three is enough:** all 26 stay ADRs.
+- **What would be lost under "all three":** nothing of substance, if the nine stay findable as answered Q-records in their changes' `decisions.md`. Today that needs a search (the explorer found no index of decisions across changes; `plans/INDEX.md` lists changes, not their decisions).
+
+Where the other decisions stay findable (topic to-do 3): one generated list of answered Q-records across all changes, beside `plans/INDEX.md`, built by the same script. For the kit (to-do 4): the criteria are words in WORKFLOW, not code, so a receiving repository takes them unchanged; the generated list works wherever `decisions.md` files exist.
