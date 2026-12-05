@@ -59,3 +59,4 @@ The change is `class: bounded`; the orchestrator settles these rows under WORKFL
 - **[DETAIL] S-15:** build work counts the lanes (changes) a question blocks. "Older" is the date the question was first recorded (bead note or `asked:`); a question not yet recorded ranks after recorded ones.
 - **[DETAIL] S-16:** where more than two real alternatives exist, the question names the two strongest and says how many it left out.
 - **[DETAIL] S-17:** reading B. Writing a question into a bead note or a handover records it and is not putting it to a person, so it happens at once; the frontier rule governs only when it is asked.
+- **[DETAIL] S-10** (added after the redraft; the row was marked answered with the others by mistake): reading B. The ADR question keeps its literal yes/no form, recorded exactly as stated (`harness.py decide adr`); criterion 4's yes-accepts wording does not apply to it.
