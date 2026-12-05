@@ -36,3 +36,16 @@ Spec review commit: 50c5fcc6d4394c88f3ef327be0dcfdb20e8aa1ea
 | S-4 | MINOR | SPEC | base | spec.md "Open decisions" [DETAIL] and criterion 3; scripts/stage2_availability.py:1317–1334 | The spec says the probe and the calls stay on the same account. But the probe runs in `prepare-explore`, and the swarm's Claude seats run in a later `explore` invocation. The receipt that links the two is bound only to change, class and neighbours (`research_binding`, :1331), not to the profile. It stays valid for up to `max_age_seconds`, which can be as long as 3600 seconds. The spec does not say whether an `explore` may use a receipt made under a different `CLAUDE_CONFIG_DIR` or under none. Criterion 3 checks only the probe's own environment. So a probe that measured profile A, followed by Opus seats running on profile B, passes every criterion. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-05: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6693 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1414 files, 6694 commits, 12 rules.
+## Phase 2a — Opus 5.5, 2026-12-05
+
+Spec fingerprint: sha256:c2d4129fabfc5e752bdf884ad9f12832194d2c30a0b3a60302ec222a7ba85d73
+
+Spec review commit: f0fb4458ec9a66643869c1c735b755bc478fd51e
+
+Opus reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
