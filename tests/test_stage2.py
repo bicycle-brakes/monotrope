@@ -38015,6 +38015,24 @@ def test_returning_mechanism_notice() -> None:
     ), "a row without a normalized name compared"
 
 
+@pytest.mark.parametrize(
+    ("severity", "finding"),
+    [
+        ("AMBIGUITY MAJOR", "unclear Mechanism: shared-mechanism"),
+        ("[ambiguity] MAJOR", "unclear Mechanism: shared-mechanism"),
+        ("MAJOR", "  [AMBIGUITY] unclear Mechanism: shared-mechanism"),
+    ],
+)
+def test_returning_mechanism_ignores_new_ambiguity(severity: str, finding: str) -> None:
+    history = phase6_block([phase6_cells("F-1", "taken — criterion 8", "earlier Mechanism: shared-mechanism")])
+    ambiguous = mechanism_cells(ident="F-2", severity=severity, finding=finding)
+    ordinary = mechanism_cells(ident="F-3", finding="again Mechanism: shared-mechanism")
+    assert stage2.returning_mechanism_notices([ambiguous], history, None) == []
+    assert stage2.returning_mechanism_notices([ambiguous, ordinary], history, None) == [
+        "returning mechanism: shared-mechanism (first seen in F-1)"
+    ]
+
+
 def test_a_returning_mechanism_is_reported_in_the_loop(world: World, capsys: pytest.CaptureFixture[str]) -> None:
     """Criterion 8, the loop wiring. Planted fault: a round started without consulting the record's
     earlier rounds, or the notice replaced the round."""

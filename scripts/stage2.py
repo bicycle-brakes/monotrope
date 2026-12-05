@@ -1556,6 +1556,8 @@ def returning_mechanism_notices(rows: list[list[str]], findings_text: str, recor
     notices: list[str] = []
     reported: set[str] = set()
     for cells in rows:
+        if mechanism_exempt(cells):
+            continue
         name = mechanism_of_row(cells)
         if name and name in seen and name not in reported:
             reported.add(name)
