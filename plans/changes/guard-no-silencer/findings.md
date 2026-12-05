@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-30
 created: 2026-11-30
 last_reviewed: 2026-11-30
-updated: 2026-12-04
+updated: 2026-12-05
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.23
@@ -364,3 +364,35 @@ Reviewed commit: 02a3094002dda00e08ba5293dead14abfa944571
 
 Phase 6 verdict: codex 01a242fc-6743-72a2-a729-519c76a320b1, 2026-12-04
 Reviewer session: codex 01a242fc-6743-72a2-a729-519c76a320b1 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-05: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1415 files, 6658 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-05
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | docs/governance/regelwerk.md, RB-H3 | The rule says shell `grep` must not filter arguments, but names only `test_guard_matchers_cover_tools_without_arguments` as its enforcer. That test checks matchers; it does not check commands or parser delegation. A registration that retains the expected matcher but filters arguments with `grep` passes the named enforcer, so the proposed rule names no enforcer for that clause. [Acceptance criterion 8] | Codex | fixed — not a test — RB-H3 names both enforcers: the matcher test and the delegation test | no — not a test |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_hook_behaviour.py::test_registration_template_silencers_are_detected — fault: adds `|| true` to a registration template — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_adapter_name_alone_is_not_delegation — fault: replaces the guard command with an `echo` naming the adapter — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_every_guard_group_has_matcher — fault: adds a guard group without a matcher — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_imported_subprocess_call_is_scanned — fault: imports and calls `subprocess.run` in a guard module — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_quoted_separator_is_not_delegation — fault: puts the adapter invocation inside quoted `echo` text — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_dev_null_prefix_is_real_file — fault: changes a redirect from `/dev/null.log` to `/dev/null` — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_alias_process_guard_fault — fault: imports `subprocess` under an alias and starts a command — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_exact_delegation_guard_fault — fault: prefixes the guard command with `false &&`, preventing delegation — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_shell_token_guard_fault — fault: changes `|| true-helper` to the silencer `|| true` — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_process_starts_are_forbidden — fault: plants process-starting imports or calls through `subprocess`, `pty`, `multiprocessing`, or aliased `os` — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_ordinary_strings_are_not_commands — fault: adds a `subprocess` import alongside an ordinary string — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_command_is_pinned_independently_of_template — fault: changes both the registration and its template to an `echo` command — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_wildcard_os_import_is_rejected — fault: imports all names from `os` and calls `system` — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_registration_variable_is_pinned — fault: assigns a silenced command to a variable used by the registration — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_os_is_used_only_by_attribute — fault: obtains and calls `os.system` through `getattr` — catches without switch: yes.
+> Guard evidence: tests/test_hook_behaviour.py::test_guard_registration_changed_later_is_pinned — fault: appends `|| true` to the registration after its initial definition — catches without switch: yes.
+
+Reviewed commit: 88de2243be47b090377ee198f77ba567fd917ad9
+
+Phase 6 verdict: codex 01a243a1-0326-74e3-aa0a-a6de269bbfae, 2026-12-05
+Reviewer session: codex 01a243a1-0326-74e3-aa0a-a6de269bbfae — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check

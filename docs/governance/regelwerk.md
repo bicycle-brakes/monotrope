@@ -6,7 +6,7 @@ status: current
 version: 10.0.0
 created: 2026-08-14
 last_reviewed: 2026-09-19
-updated: 2026-12-04
+updated: 2026-12-05
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-08-14"}
@@ -122,7 +122,7 @@ neue Regel · PATCH = Wortlaut oder Testname.
 |---|---|---|---|---|
 | **RB-H1** | Auf einer Guard-Registrierung steht weder `\|\| true` noch `2>/dev/null`, und ein Guard-Script startet kein anderes Programm; Report-Hooks werden nicht stummgeschaltet | 4 | `tests/test_hook_behaviour.py::test_no_guard_is_registered_with_a_silencer` | P L I |
 | **RB-H2** | Ein Guard fällt geschlossen aus: fehlender Interpreter oder unlesbare Eingabe → Exit 2 mit Begründung auf stderr | 2 | `Ramp:hook-behaviour-tests` | P L I |
-| **RB-H3** | Der Matcher ist ein Tool-Name; Argumente filtert ein Parser, nie `grep` in der Shell | 4 | `tests/test_hook_behaviour.py::test_guard_matchers_cover_tools_without_arguments` | P L I |
+| **RB-H3** | Der Matcher ist ein Tool-Name; Argumente filtert ein Parser, nie `grep` in der Shell | 4 | `tests/test_hook_behaviour.py::test_guard_matchers_cover_tools_without_arguments` · `tests/test_hook_behaviour.py::test_guard_commands_delegate_argument_filtering` | P L I |
 | **RB-H4** | Jedes Hook-Script ist registriert und jede Registrierung zeigt auf ein lauffähiges Script — bidirektional, auch in Vorlage und Skelett | 4 | `tests/test_hooks_registered.py::test_every_hook_script_here_is_registered` | P L I |
 
 ### G — Gates (Maschine)
