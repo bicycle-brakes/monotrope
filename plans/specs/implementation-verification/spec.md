@@ -4,7 +4,7 @@ status: accepted
 implementation_status: done
 date: 2026-10-08
 last_reviewed: 2026-10-08
-updated: 2026-11-18
+updated: 2026-12-04
 supersedes: null
 superseded_by: null
 bead: coding-harness-mfv
@@ -25,7 +25,7 @@ call just to run a renderer. This contract was integrated by PR #102 at merge co
 
 ## Acceptance criteria
 
-1. A first Flash attempt that creates findings.md passes with a regenerated
+1. A first implement attempt that creates findings.md passes with a regenerated
    plans/INDEX.md, without a repair or fallback solely for that index. The
    attempt still has to have done work: creating or regenerating findings.md
    and the index is the runner's own bookkeeping and cannot satisfy the
@@ -39,9 +39,9 @@ call just to run a renderer. This contract was integrated by PR #102 at merge co
 4. Preparation failure produces bounded, credential-scrubbed diagnostics,
    collects document refusals together rather than stopping at the first
    document, prevents verification/checkpoint for that attempt and enters the existing
-   repair flow. Keep the existing limits: on the default Flash route, one
-   Flash repair, then one Sonnet fallback after the initial Flash attempt;
-   an explicit Stage-2-off run keeps its single Sonnet attempt. No additional
+   repair flow. Keep the existing limits: on the default route, Sonnet 5.5 is
+   followed by one fresh Codex attempt after a failed post-run check; an
+   explicit Stage-2-off run keeps its single Sonnet attempt. No additional
    attempts. Only
    successful preparation followed by green verification can checkpoint.
    This continuation was explicitly confirmed by the maintainer on 2026-10-08.
