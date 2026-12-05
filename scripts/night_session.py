@@ -37,10 +37,7 @@ import terminal_dispatch
 
 LAUNCHER_NAME = "night.py"
 FRAGMENT_NAME = "night-settings.json"
-REPO_ROOT = Path(__file__).resolve().parent.parent
-REPOSITORY_LAUNCHER = REPO_ROOT / "tools" / "claude-code" / LAUNCHER_NAME
-REPOSITORY_FRAGMENT = REPO_ROOT / "tools" / "claude-code" / FRAGMENT_NAME
-USAGE = "usage: /night <message>  (python3 scripts/night_session.py -- <message>)"
+USAGE = "usage: /night <message>"
 
 
 def on_macos() -> bool:
@@ -48,11 +45,11 @@ def on_macos() -> bool:
     return sys.platform == "darwin"
 
 
-def repository_launcher() -> ModuleType:
+def repository_launcher(path: Path) -> ModuleType:
     """The checkout's night launcher module: the one origin and fragment logic both entry points share."""
-    spec = importlib.util.spec_from_file_location("night_launcher", REPOSITORY_LAUNCHER)
+    spec = importlib.util.spec_from_file_location("night_launcher", path)
     if spec is None or spec.loader is None:
-        raise RuntimeError(f"the night launcher {REPOSITORY_LAUNCHER} cannot be loaded")
+        raise RuntimeError(f"the night launcher {path} cannot be loaded")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -100,7 +97,13 @@ def terminal_command(root: Path, launcher: Path, config_dir: str | None, message
 
 def main(argv: list[str] | None = None) -> int:
     """The /night dispatch: checked checkout, the shared dispatch, every refusal reported."""
+    if os.environ.get("HARNESS_UNATTENDED") == "1":
+        print("/night: unattended sessions cannot start another night session.", file=sys.stderr)
+        return 2
     argv = list(sys.argv[1:] if argv is None else argv)
+    if argv == ["--stdin"]:
+        raw = sys.stdin.read()
+        argv = ["--", raw.removesuffix("\n")]
     message, problem = message_from_argv(argv)
     if problem is not None:
         print(f"/night: {problem}", file=sys.stderr)
@@ -109,16 +112,24 @@ def main(argv: list[str] | None = None) -> int:
         print("/night dispatches to macOS Terminal; this platform is not supported.", file=sys.stderr)
         return 2
 
-    launcher = repository_launcher()
+    target = installed_launcher()
+    fragment_path = target.parent / FRAGMENT_NAME
+    if not target.is_file():
+        print(
+            f"/night: the night launcher {target} is not installed; run tools/claude-code/install.sh with CLAUDE_CONFIG_DIR={shlex.quote(str(target.parent))} first.",
+            file=sys.stderr,
+        )
+        return 2
     here = Path.cwd()
-    root = launcher.project_root(here)
     try:
-        fragment = json.loads(REPOSITORY_FRAGMENT.read_text(encoding="utf-8"))
+        launcher = repository_launcher(target)
+        root = launcher.project_root(here)
+        fragment = json.loads(fragment_path.read_text(encoding="utf-8"))
         if not isinstance(fragment, dict):
             raise ValueError("the night settings fragment is not a JSON object")
         listed = launcher.repositories_from_fragment(fragment)
-    except (OSError, ValueError) as error:
-        print(f"/night: the night settings fragment {REPOSITORY_FRAGMENT} is unusable: {error}", file=sys.stderr)
+    except (OSError, ValueError, ImportError, AttributeError, SyntaxError) as error:
+        print(f"/night: the night settings fragment {fragment_path} is unusable: {error}", file=sys.stderr)
         return 3
 
     identity = launcher.origin_identity(root)
@@ -132,13 +143,6 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 2
 
-    target = installed_launcher()
-    if not target.is_file():
-        print(
-            f"/night: the night launcher {target} is not installed; run tools/claude-code/install.sh first.",
-            file=sys.stderr,
-        )
-        return 2
     terminal = shutil.which("osascript")
     if terminal is None:
         print("/night: osascript is not on PATH; dispatch needs macOS Terminal.", file=sys.stderr)

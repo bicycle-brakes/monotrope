@@ -22,6 +22,7 @@ variant at a time and named in the test.
 from __future__ import annotations
 
 import datetime as dt
+import io
 import json
 import os
 import re
@@ -1274,12 +1275,14 @@ def night_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamesp
     git(repo, "remote", "add", "origin", NIGHT_ORIGIN_SSH)
     profile = tmp_path / "profile"
     profile.mkdir()
-    (profile / "night.py").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    shutil.copy(REPO_ROOT / "tools/claude-code/night.py", profile / "night.py")
+    shutil.copy(REPO_ROOT / "tools/claude-code/night-settings.json", profile / "night-settings.json")
     git_dir = tmp_path / "gitbin"
     git_dir.mkdir()
     (git_dir / "git").symlink_to(shutil.which("git"))
     monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{git_dir}")
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(profile))
+    monkeypatch.delenv("HARNESS_UNATTENDED", raising=False)  # a night run's own marker must not refuse these cases
     monkeypatch.setattr(night_session, "on_macos", lambda: True)
     monkeypatch.chdir(repo)
     return SimpleNamespace(root=repo, profile=profile, bin_dir=bin_dir, monkey=monkeypatch)
@@ -1412,7 +1415,8 @@ def test_night_preserves_caller_profile(
     """
     other = tmp_path / "other-profile"
     other.mkdir()
-    (other / "night.py").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    shutil.copy(night_world.profile / "night.py", other / "night.py")
+    shutil.copy(night_world.profile / "night-settings.json", other / "night-settings.json")
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(other))
     assert night_session.main(["--", "continue the change"]) == 0
     words = shlex.split(night_terminal_command(night_world))
@@ -1425,3 +1429,42 @@ def test_night_preserves_caller_profile(
     assert night_session.main(["--", "continue the change"]) == 2
     assert "install" in capsys.readouterr().err
     assert night_osascript_calls(night_world) == [], "a missing launcher still opened a window"
+
+
+def test_night_refuses_unattended_invocation(night_world: SimpleNamespace, capsys: pytest.CaptureFixture[str]) -> None:
+    """Only a person opens a night session: under `HARNESS_UNATTENDED=1` the entry point refuses.
+
+    The fault: a night session's model, allowed `python3 scripts/*`, runs the entry point
+    directly and opens another night session.
+    """
+    night_world.monkey.setenv("HARNESS_UNATTENDED", "1")
+    assert night_session.main(["--", "continue"]) == 2
+    assert "unattended" in capsys.readouterr().err.lower()
+    assert night_osascript_calls(night_world) == []
+
+
+def test_night_checks_installed_fragment(night_world: SimpleNamespace, capsys: pytest.CaptureFixture[str]) -> None:
+    """/night checks the checkout against the fragment beside the installed launcher, the one the new session uses.
+
+    The fault: /night validates the checkout's own fragment while the installed copy — stale
+    or listing other repositories — gives the new session different permissions.
+    """
+    fragment = night_world.profile / "night-settings.json"
+    data = json.loads(fragment.read_text(encoding="utf-8"))
+    data["nightRepositories"] = []
+    fragment.write_text(json.dumps(data), encoding="utf-8")
+    assert night_session.main(["--", "continue"]) == 2
+    assert "matching checkout" in capsys.readouterr().err
+    assert night_osascript_calls(night_world) == [], "a checkout the installed fragment omits still opened a window"
+
+
+def test_night_stdin_preserves_message(night_world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The start message reaches the entry point on standard input, never as a hand-quoted shell line.
+
+    The fault: `--stdin` is not read, so the message's quotes, substitutions and newlines
+    depend on the model quoting a shell line correctly.
+    """
+    message = "'$(echo never-run)' \"quoted\" ; `tick`\nsecond line"
+    monkeypatch.setattr(sys, "stdin", io.StringIO(message + "\n"))
+    assert night_session.main(["--stdin"]) == 0
+    assert shlex.split(night_terminal_command(night_world))[-1] == message

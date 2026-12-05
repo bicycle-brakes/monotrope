@@ -855,6 +855,10 @@ def test_installer_reports_missing_list_without_seeding(tmp_path: Path) -> None:
     # the checkout under test need not have one.
     quelle = tmp_path / "quelle"
     shutil.copytree(TOOLS, quelle / "tools" / "claude-code")
+    # The installer also ships the /night entry point and its dispatch from scripts/.
+    (quelle / "scripts").mkdir()
+    for name in ("night_session.py", "terminal_dispatch.py"):
+        shutil.copy2(REPO_ROOT / "scripts" / name, quelle / "scripts" / name)
     origin = "https://example.invalid/fremd/installer.git"
     _git(quelle, "init", "--initial-branch=main", "--quiet")
     _git(quelle, "remote", "add", "origin", origin)

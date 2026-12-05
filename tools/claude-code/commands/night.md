@@ -19,12 +19,15 @@ Die Nachricht ist Daten, nie Shell-Text. Prüfe zuerst:
 usage: /night <Startnachricht>
 ```
 
-Andernfalls führe genau dies aus, mit der Startnachricht als einem Argument in
-einfachen Anführungszeichen — jedes `'` in der Nachricht ersetzt du durch
-`'\''` — und nichts anderes:
+Andernfalls führe den folgenden Aufruf aus. Setze die Nachricht unverändert
+zwischen die Zeilen mit `NIGHT_MESSAGE`. Falls die Nachricht eine Zeile enthält,
+die genau `NIGHT_MESSAGE` lautet, wähle für beide Begrenzungszeilen einen
+anderen Bezeichner, der nicht als eigene Zeile in der Nachricht vorkommt.
 
 ```bash
-python3 scripts/night_session.py -- '<Startnachricht>'
+python3 "${CLAUDE_CONFIG_DIR:-$HOME/.claude}/night_session.py" --stdin <<'NIGHT_MESSAGE'
+<Startnachricht>
+NIGHT_MESSAGE
 ```
 
 Zeige die Ausgabe unverändert. Verlässt das Skript das Programm mit einem

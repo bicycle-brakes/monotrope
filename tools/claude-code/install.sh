@@ -1,5 +1,8 @@
 #!/bin/bash
-# Install the maintainer's Claude Code session display into ~/.claude.
+# Install the maintainer's Claude Code session display into the calling
+# profile: $CLAUDE_CONFIG_DIR, else ~/.claude. The /night entry point
+# (night_session.py) and the dispatch module it imports are copied from
+# scripts/ beside the night launcher, so /night works in any directory.
 #
 #   tools/claude-code/install.sh           copy the files, merge settings.json
 #   tools/claude-code/install.sh --check   say what differs; change nothing
@@ -16,11 +19,14 @@
 set -euo pipefail
 
 src=$(cd "$(dirname "$0")" && pwd)
-dst="$HOME/.claude"
+dst="${CLAUDE_CONFIG_DIR:-$HOME/.claude}"
+repo_scripts="$src/../../scripts"
 stamp=$(date +%Y%m%d-%H%M%S)
 files=(
   statusline.sh
   night.py
+  night_session.py
+  terminal_dispatch.py
   night-settings.json
   hooks/recap.sh
   hooks/handover.sh
@@ -30,6 +36,10 @@ files=(
   commands/night.md
   skills/handover/SKILL.md
 )
+
+source_file() {
+  case "$1" in night_session.py|terminal_dispatch.py) printf '%s/%s' "$repo_scripts" "$1" ;; *) printf '%s/%s' "$src" "$1" ;; esac
+}
 
 for tool in jq git perl; do
   command -v "$tool" >/dev/null || { echo "missing: $tool (required)" >&2; exit 2; }
@@ -63,12 +73,12 @@ merged_settings() {
 if [ "${1:-}" = "--check" ]; then
   drift=0
   for f in "${files[@]}"; do
-    if [ ! -e "$dst/$f" ]; then echo "missing    ~/.claude/$f"; drift=1
-    elif ! cmp -s "$src/$f" "$dst/$f"; then echo "differs    ~/.claude/$f"; drift=1
+    if [ ! -e "$dst/$f" ]; then echo "missing    $dst/$f"; drift=1
+    elif ! cmp -s "$(source_file "$f")" "$dst/$f"; then echo "differs    $dst/$f"; drift=1
     fi
   done
   if ! diff -q <(jq -S . "$dst/settings.json" 2>/dev/null || echo '{}') <(merged_settings | jq -S .) >/dev/null; then
-    echo "differs    ~/.claude/settings.json (status line or hooks)"; drift=1
+    echo "differs    $dst/settings.json (status line or hooks)"; drift=1
   fi
   # An absent trust list is a note with the exact line to add, not drift: the
   # wrapper repositories simply stay untrusted until the person adds one.
@@ -88,22 +98,22 @@ fi
 
 for f in "${files[@]}"; do
   mkdir -p "$(dirname "$dst/$f")"
-  if [ -e "$dst/$f" ] && ! cmp -s "$src/$f" "$dst/$f"; then
+  if [ -e "$dst/$f" ] && ! cmp -s "$(source_file "$f")" "$dst/$f"; then
     cp -p "$dst/$f" "$dst/$f.bak-$stamp"
-    echo "kept       ~/.claude/$f.bak-$stamp"
+    echo "kept       $dst/$f.bak-$stamp"
   fi
-  cp "$src/$f" "$dst/$f"
+  cp "$(source_file "$f")" "$dst/$f"
   case "$f" in *.sh) chmod +x "$dst/$f" ;; esac
-  echo "installed  ~/.claude/$f"
+  echo "installed  $dst/$f"
 done
 
 new=$(merged_settings)
 if [ ! -s "$dst/settings.json" ] || ! diff -q <(jq -S . "$dst/settings.json") <(printf '%s' "$new" | jq -S .) >/dev/null; then
   [ -s "$dst/settings.json" ] && cp -p "$dst/settings.json" "$dst/settings.json.bak-$stamp" \
-    && echo "kept       ~/.claude/settings.json.bak-$stamp"
+    && echo "kept       $dst/settings.json.bak-$stamp"
   printf '%s\n' "$new" > "$dst/settings.json.tmp" && mv "$dst/settings.json.tmp" "$dst/settings.json"
-  echo "merged     ~/.claude/settings.json"
+  echo "merged     $dst/settings.json"
 else
-  echo "unchanged  ~/.claude/settings.json"
+  echo "unchanged  $dst/settings.json"
 fi
 echo "Restart Claude Code (or open /hooks) for the hooks to take effect."

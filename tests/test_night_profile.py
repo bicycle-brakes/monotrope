@@ -133,6 +133,19 @@ def workspace(tmp_path: Path) -> SimpleNamespace:
     )
 
 
+def installer_env(home: Path, profile: Path | None = None) -> dict[str, str]:
+    """The installer's environment: a temporary home, and a profile only when the test names one.
+
+    The caller's own `CLAUDE_CONFIG_DIR` and `HARNESS_UNATTENDED` never reach the run, so an
+    install under test can never write into the profile of the session running the suite.
+    """
+    env = {key: value for key, value in os.environ.items() if key not in ("CLAUDE_CONFIG_DIR", "HARNESS_UNATTENDED")}
+    env["HOME"] = str(home)
+    if profile is not None:
+        env["CLAUDE_CONFIG_DIR"] = str(profile)
+    return env
+
+
 def user_settings(ws: SimpleNamespace) -> Path:
     return ws.home / ".claude" / "settings.json"
 
@@ -381,8 +394,7 @@ def test_install_backup_and_check_cover_night_assets(tmp_path: Path) -> None:
     """
     home = tmp_path / "home"
     home.mkdir()
-    env = dict(os.environ)
-    env["HOME"] = str(home)
+    env = installer_env(home)
     installed = home / ".claude"
 
     def installer(*args: str) -> subprocess.CompletedProcess[str]:
@@ -428,7 +440,7 @@ def test_install_backup_and_check_cover_night_assets(tmp_path: Path) -> None:
 
     fresh = tmp_path / "fresh-home"
     fresh.mkdir()
-    env["HOME"] = str(fresh)
+    env = installer_env(fresh)
     checked = installer("--check")
     assert checked.returncode == 1
     assert "missing" in checked.stdout and "night.py" in checked.stdout and "night-settings.json" in checked.stdout
@@ -649,7 +661,7 @@ def test_night_command_disables_model_invocation() -> None:
     assert front["disable-model-invocation"] is True, "the model may invoke /night"
     assert isinstance(front.get("description"), str) and front["description"].strip()
     assert front.get("argument-hint"), "the command names its argument"
-    assert "scripts/night_session.py" in text, "the command must call the checked entry point"
+    assert "night_session.py" in text, "the command must call the checked entry point"
 
 
 def test_install_backs_up_night_command_and_fragment(tmp_path: Path) -> None:
@@ -659,26 +671,36 @@ def test_install_backs_up_night_command_and_fragment(tmp_path: Path) -> None:
     overwritten without its backup beside it.
     """
     home = tmp_path / "home"
+    home.mkdir()
     installed = home / ".claude"
-    (installed / "commands").mkdir(parents=True)
-    old_command = "---\ndescription: alt\n---\nold body\n"
-    old_fragment = '{\n  "permissions": {}\n}\n'
-    (installed / "commands" / "night.md").write_text(old_command, encoding="utf-8")
-    (installed / "night-settings.json").write_text(old_fragment, encoding="utf-8")
+    source_command = NIGHT_COMMAND.read_text(encoding="utf-8")
+    source_fragment = NIGHT_FRAGMENT.read_text(encoding="utf-8")
 
     def installer() -> subprocess.CompletedProcess[str]:
         return subprocess.run(
             ["/bin/bash", str(INSTALLER)],
             capture_output=True,
             text=True,
-            env={**os.environ, "HOME": str(home)},
+            env=installer_env(home),
             timeout=120,
             check=False,
         )
 
+    # A first install on a new machine: the profile has no commands directory yet.
+    assert not (installed / "commands").exists()
+    first = installer()
+    assert first.returncode == 0, first.stderr
+    assert (installed / "commands" / "night.md").read_text(encoding="utf-8") == source_command, (
+        "a fresh profile did not receive the command"
+    )
+    assert (installed / "night-settings.json").read_text(encoding="utf-8") == source_fragment
+
+    old_command = "---\ndescription: alt\n---\nold body\n"
+    old_fragment = '{\n  "permissions": {}\n}\n'
+    (installed / "commands" / "night.md").write_text(old_command, encoding="utf-8")
+    (installed / "night-settings.json").write_text(old_fragment, encoding="utf-8")
+
     assert installer().returncode == 0
-    source_command = NIGHT_COMMAND.read_text(encoding="utf-8")
-    source_fragment = NIGHT_FRAGMENT.read_text(encoding="utf-8")
     assert (installed / "commands" / "night.md").read_text(encoding="utf-8") == source_command
     assert (installed / "night-settings.json").read_text(encoding="utf-8") == source_fragment
     (command_backup,) = installed.glob("commands/night.md.bak-*")
@@ -692,3 +714,90 @@ def test_install_backs_up_night_command_and_fragment(tmp_path: Path) -> None:
         "the missing asset was not installed again"
     )
     assert len(list(installed.glob("commands/night.md.bak-*"))) == 1, "an unchanged rerun made another backup"
+
+
+NIGHT_ASSETS = ("commands/night.md", "night.py", "night_session.py", "terminal_dispatch.py", "night-settings.json")
+
+
+def test_installed_entry_point_runs_outside_the_checkout(tmp_path: Path) -> None:
+    """The installed /night command calls the entry point installed beside the launcher.
+
+    The fault: the command runs `scripts/night_session.py` relative to the invoking directory,
+    or the installer does not lay the entry point (and the dispatch module it imports) into
+    the profile — then any directory that is not this checkout stops with Python's
+    missing-file error instead of the entry point's own explanation.
+    """
+    home = tmp_path / "home"
+    home.mkdir()
+    env = installer_env(home)
+    done = subprocess.run(
+        ["/bin/bash", str(INSTALLER)], capture_output=True, text=True, env=env, timeout=120, check=False
+    )
+    assert done.returncode == 0, done.stderr
+    installed = home / ".claude"
+    for name in ("night_session.py", "terminal_dispatch.py"):
+        source = (REPO / "scripts" / name).read_bytes()
+        assert (installed / name).is_file() and (installed / name).read_bytes() == source, f"{name} is not installed"
+    command = (installed / "commands" / "night.md").read_text(encoding="utf-8")
+    assert "scripts/night_session.py" not in command, "the command still calls a checkout-relative entry point"
+    assert '"${CLAUDE_CONFIG_DIR:-$HOME/.claude}/night_session.py"' in command
+
+    elsewhere = tmp_path / "elsewhere"  # no checkout of any listed repository
+    elsewhere.mkdir()
+    ran = subprocess.run(
+        [sys.executable, str(installed / "night_session.py"), "--stdin"],
+        input="continue the change\n",
+        cwd=elsewhere,
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=60,
+        check=False,
+    )
+    assert ran.returncode == 2, ran.stdout + ran.stderr
+    assert ran.stderr.startswith("/night"), f"the installed entry point did not answer itself: {ran.stderr}"
+    assert "Traceback" not in ran.stderr and "can't open file" not in ran.stderr
+
+
+def test_installer_installs_entrypoint_in_selected_profile(tmp_path: Path) -> None:
+    """The installer writes into the caller's `$CLAUDE_CONFIG_DIR`, where /night and its launcher are looked up.
+
+    The fault: the install writes only `~/.claude`, so a session on another profile finds
+    neither the command, the launcher nor the fragment.
+    """
+    home = tmp_path / "home"
+    home.mkdir()
+    profile = tmp_path / "custom profile"
+    result = subprocess.run(
+        ["/bin/bash", str(INSTALLER)],
+        capture_output=True,
+        text=True,
+        env=installer_env(home, profile),
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    for name in NIGHT_ASSETS:
+        assert (profile / name).is_file(), f"{name} is missing from the selected profile"
+    assert not (home / ".claude").exists(), "the install wrote into ~/.claude instead of the selected profile"
+
+
+def test_checkout_origin_is_listed() -> None:
+    """The origin of this checkout is one repository the fragment lists.
+
+    The fault: the fragment's single entry names some other repository — every overlay and
+    /night test uses its own listed origin by construction and stays green, while the
+    maintainer's own worktree gets no Edit and Write rules and /night refuses there.
+    """
+    origin = subprocess.run(
+        ["git", "-C", str(REPO), "remote", "get-url", "origin"],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    ).stdout.strip()
+    assert origin, "this checkout has no origin to compare the fragment with"
+    identity = night.parse_origin_url(origin)
+    assert identity is not None, f"the origin {origin!r} does not parse"
+    listed = night.repositories_from_fragment(json.loads(NIGHT_FRAGMENT.read_text(encoding="utf-8")))
+    assert night.repository_listed(identity, listed), f"the fragment does not list this checkout's origin {origin!r}"

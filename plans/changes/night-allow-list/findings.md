@@ -194,3 +194,228 @@ Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model deepseek-
 Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1417 files, 6675 commits, 12 rules.
 
 Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1417 files, 6675 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 6677 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/night_session.py` +3 -0
+> - `tests/test_stage2_session.py` +7 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/night-allow-list/plan.md, plans/changes/night-allow-list/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_night_profile.py`, `tests/test_stage2_go_access.py`, `tests/test_stage2_session.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L1-1: no fixed line
+> - L1-2: no fixed line
+> - L1-5: no fixed line
+> - L1-6: no fixed line
+> - L1-7: no fixed line
+> - L1-9: no fixed line
+> - L1-10: no fixed line
+> - L1-16: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/night-allow-list/attempt-1-20261205T032728389210Z-994176a6.md
+> ```
+
+Stage-2 call, 2026-12-05: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1417 files, 6677 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/night-allow-list/plan.md` +1 -1
+> - `scripts/night_session.py` +17 -19
+> - `tests/test_night_profile.py` +18 -1
+> - `tests/test_stage2_session.py` +22 -2
+> - `tools/claude-code/commands/night.md` +7 -4
+> - `tools/claude-code/install.sh` +18 -11
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/night-allow-list/plan.md, plans/changes/night-allow-list/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `scripts/night_session.py`, `tests/test_night_profile.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_night_profile.py:716:16: F821 Undefined name `night_module`
+>     |
+> 714 |         ["git", "-C", str(REPO), "remote", "get-url", "origin"], capture_output=True, text=True, check=True
+> 715 |     ).stdout.strip()
+> 716 |     identity = night_module.origin_identity(REPO)
+>     |                ^^^^^^^^^^^^ F821
+> 717 |     assert origin and identity is not None
+> 718 |     assert night_module.repository_listed(
+>     |
+>
+> tests/test_night_profile.py:718:12: F821 Undefined name `night_module`
+>     |
+> 716 |     identity = night_module.origin_identity(REPO)
+> 717 |     assert origin and identity is not None
+> 718 |     assert night_module.repository_listed(
+>     |            ^^^^^^^^^^^^ F821
+> 719 |         identity, night_module.repositories_from_fragment(json.loads(NIGHT_FRAGMENT.read_text()))
+> 720 |     )
+>     |
+>
+> tests/test_night_profile.py:719:19: F821 Undefined name `night_module`
+>     |
+> 717 |     assert origin and identity is not None
+> 718 |     assert night_module.repository_listed(
+> 719 |         identity, night_module.repositories_from_fragment(json.loads(NIGHT_FRAGMENT.read_text()))
+>     |                   ^^^^^^^^^^^^ F821
+> 720 |     )
+>     |
+>
+> tests/test_stage2_session.py:1277:17: F821 Undefined name `REPO`
+>      |
+> 1275 |     profile = tmp_path / "profile"
+> 1276 |     profile.mkdir()
+> 1277 |     shutil.copy(REPO / "tools/claude-code/night.py", profile / "night.py")
+>      |                 ^^^^ F821
+> 1278 |     shutil.copy(REPO / "tools/claude-code/night-settings.json", profile / "night-settings.json")
+> 1279 |     git_dir = tmp_path / "gitbin"
+>      |
+>
+> tests/test_stage2_session.py:1278:17: F821 Undefined name `REPO`
+>      |
+> 1276 |     profile.mkdir()
+> 1277 |     shutil.copy(REPO / "tools/claude-code/night.py", profile / "night.py")
+> 1278 |     shutil.copy(REPO / "tools/claude-code/night-settings.json", profile / "night-settings.json")
+>      |                 ^^^^ F821
+> 1279 |     git_dir = tmp_path / "gitbin"
+> 1280 |     git_dir.mkdir()
+>      |
+>
+> tests/test_stage2_session.py:1439:72: ARG001 Unused function argument: `capsys`
+>      |
+> 1439 | def test_night_checks_installed_fragment(night_world: SimpleNamespace, capsys: pytest.CaptureFixture[str]) -> None:
+>      |                                                                        ^^^^^^ ARG001
+> 1440 |     fragment = night_world.profile / "night-settings.json"
+> 1441 |     data = json.loads(fragment.read_text())
+>      |
+>
+> Found 6 errors.
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/night-allow-list/attempt-2-20261205T032728389210Z-994176a6.md
+> ```
+
+Stage-2 call, 2026-12-05: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1417 files, 6677 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/night-allow-list/plan.md` +2 -2
+> - `tests/test_night_profile.py` +101 -20
+> - `tests/test_stage2_session.py` +23 -7
+> - `tools/claude-code/install.sh` +4 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/night-allow-list/plan.md, plans/changes/night-allow-list/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `tests/test_night_profile.py`.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `tools/claude-code/commands/night.md` is an input kind the targeted selector does not cover
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 112 lines of this gate left out …]
+> ........................................................................ [ 99%]
+> ...............................                                          [100%]
+> =================================== FAILURES ===================================
+> _____________ test_installer_reports_missing_list_without_seeding ______________
+> [gw1] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-09m8gpb9/pytest-of-<user>/pytest-1/popen-gw1/test_installer_reports_missing0')
+>
+>     def test_installer_reports_missing_list_without_seeding(tmp_path: Path) -> None:
+>         """Criterion 7: `install.sh --check` notes an absent trust list with its
+>         path and the exact line to add, without drift; no install run ever
+>         creates or seeds the list."""
+>         home = tmp_path / "home-install"
+>         home.mkdir()
+>         xdg = tmp_path / "xdg-install"
+>         xdg.mkdir()
+>         liste = xdg / LIST_NAME
+>         env = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(xdg)}
+>         # The installer runs from a disposable repository with an origin of its own:
+>         # the checkout under test need not have one.
+>         quelle = tmp_path / "quelle"
+>         shutil.copytree(TOOLS, quelle / "tools" / "claude-code")
+>         origin = "https://example.invalid/fremd/installer.git"
+>         _git(quelle, "init", "--initial-branch=main", "--quiet")
+>         _git(quelle, "remote", "add", "origin", origin)
+>         installer = quelle / "tools" / "claude-code" / "install.sh"
+>     
+>         erg = subprocess.run(["bash", str(installer)], env=env, capture_output=True, text=True, timeout=60, check=False)
+> >       assert erg.returncode == 0, erg.stdout + erg.stderr
+> E       AssertionError: installed  /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-09m8gpb9/pytest-of-<user>/pytest-1/popen-gw1/test_installer_reports_missing0/home-install/.claude/statusline.sh
+> E         installed  /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-09m8gpb9/pytest-of-<user>/pytest-1/popen-gw1/test_installer_reports_missing0/home-install/.claude/night.py
+> E         cp: /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-09m8gpb9/pytest-of-<user>/pytest-1/popen-gw1/test_installer_reports_missing0/quelle/tools/claude-code/../../scripts/night_session.py: No such file or directory
+> E         
+> E       assert 1 == 0
+> E        +  where 1 = CompletedProcess(args=['bash', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-09m8gpb9/pytest-of.../test_installer_reports_missing0/quelle/tools/claude-code/../../scripts/night_session.py: No such file or directory\n').returncode
+>
+> tests/test_tracker_trust.py:864: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=91817) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:29119: DeprecationWarning: This process (pid=91793) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_tracker_trust.py::test_installer_reports_missing_list_without_seeding
+> 1 failed, 7933 passed, 17 skipped, 6 warnings in 1056.67s (0:17:36)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 76309 earlier lines left out …]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 133]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:50:81 error MD013/line-length Line length [Expected: 80; Actual: 176]
+> tools/claude-code/README.md:73:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:205:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:206:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:207:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:208:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/night-allow-list/attempt-3-20261205T032728389210Z-994176a6.md
+> ```
