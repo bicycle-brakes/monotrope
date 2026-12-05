@@ -97,3 +97,23 @@ def test_commit_identity_plan_keeps_the_ramp_it_registers() -> None:
     plan = " ".join(_read(_change_folder() / "plan.md").split())
     if "commit-identity" in ramp_valves.REGEL_VENTILE:
         assert "remove only the commit-identity ramp" not in plan
+
+
+def test_commit_identity_plan_reruns_the_full_check_before_phase_6() -> None:
+    """L2-10, refuted by: the Definition of Done rests on a rejected attempt's record.
+
+    The run's record ended on a rejected repair attempt, with no full `make verify` for the
+    head under review. The plan names the step that supplies it — the full check on the final
+    head, after the L1-20 fix and every later repair, before phase 6 — and the runner's phase-6
+    entry runs that check itself before any reviewer starts.
+    """
+    plan = " ".join(_read(_change_folder() / "plan.md").split())
+    steps = plan.split("## Steps and files", 1)[-1].split("## Criterion ledger", 1)[0]
+    assert "Before phase 6, after the last repair" in steps, "the plan names no full check on the final head"
+    assert "the full `make verify` runs on the final head" in steps
+    assert "L1-20" in steps and "require_fresh_full_verification" in steps
+    runner = _read(REPO_ROOT / "scripts" / "stage2.py")
+    review = runner.split("\ndef review(root: Path, change: str) -> None:", 1)
+    assert len(review) == 2, "the runner has no phase-6 entry `review`"
+    body = review[1].split("\ndef ", 1)[0]
+    assert "require_fresh_full_verification(" in body, "phase 6 starts a reviewer without the full check"

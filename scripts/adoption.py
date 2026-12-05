@@ -122,16 +122,35 @@ def _anchor_record(text: str) -> AnchorRecord:
 MAIN_REFS = ("main", "origin/main")
 
 
+# The overrides every read carries (review row L2-7): `-c` outranks every configuration
+# level, so a developer's or a repository's settings cannot quote a path or add lines to an
+# answer this reader parses. The global configuration is not scrubbed: a CI checkout may need
+# its `safe.directory` entry to read the repository at all.
+READ_OVERRIDES = ("-c", "core.quotePath=false", "-c", "log.showSignature=false", "-c", "color.ui=never")
+GIT_TIMEOUT_SECONDS = 60
+
+
 def _git_read(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
-    """One read-only git call in `root`, kept whole so the caller reads its exit code."""
-    return subprocess.run(
-        ["git", "-C", str(root), *args],
-        capture_output=True,
-        text=True,
-        errors="replace",
-        check=False,
-        env={**os.environ, "LC_ALL": "C"},
-    )
+    """One read-only git call in `root`, kept whole so the caller reads its exit code.
+
+    A call that does not answer in time, or cannot start, raises `NotRecorded`: an unread
+    record is not an absent one (spec criterion 9).
+    """
+    try:
+        return subprocess.run(
+            ["git", *READ_OVERRIDES, "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            env={**os.environ, "LC_ALL": "C"},
+            timeout=GIT_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired:
+        raise NotRecorded(f"git {args[0]} did not answer within {GIT_TIMEOUT_SECONDS} s in {root}") from None
+    except OSError as exc:
+        raise NotRecorded(f"git {args[0]} could not be started in {root} ({exc})") from None
 
 
 def _records_text_from_main(root: Path) -> list[str]:
@@ -173,7 +192,7 @@ def _records_text_from_main(root: Path) -> list[str]:
     return texts
 
 
-def commit_identity_anchor(root: Path) -> AnchorRecord:
+def commit_identity_anchor(root: Path, *, checkout_only: bool = False) -> AnchorRecord:
     """The commit `root` records under `commit_identity_anchor` (bead coding-harness-5ane.21).
 
     The key is the one place a repository configures the identity check's
@@ -198,7 +217,7 @@ def commit_identity_anchor(root: Path) -> AnchorRecord:
         record = None
     except (OSError, UnicodeDecodeError) as exc:
         raise NotRecorded(f"{RECORD} cannot be read ({exc})") from None
-    if record is None or record.commit is None:
+    if not checkout_only and (record is None or record.commit is None):
         for from_main in _records_text_from_main(root):
             if not from_main.strip():
                 continue

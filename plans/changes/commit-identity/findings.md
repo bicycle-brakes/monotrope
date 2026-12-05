@@ -368,3 +368,120 @@ Stage-2 call, 2026-12-05: repair · attempt 3 · route stage-1 · endpoint claud
 > ```
 
 Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1416 files, 6748 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-05
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L2-6 — `decisions/adoption.yaml` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L2-6 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/commit-identity@c6782e3b/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-05: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1416 files, 6749 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/adoption.py` +2 -2
+> - `tests/test_repo_settings.py` +8 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/commit-identity/plan.md, plans/changes/commit-identity/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_adoption.py`, `tests/test_archive_closed_changes.py`, `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_commit_identity_record.py`, `tests/test_explore_provenance.py`, `tests/test_repo_settings.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_research_deep_review.py`, `tests/test_this_repository_adoption.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `ruleset` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L2-1: no fixed line
+> - L2-2: no fixed line
+> - L2-4: no fixed line
+> - L2-7: no fixed line
+> - L2-8: no fixed line
+> - L2-10: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/commit-identity/attempt-1-20261205T170653117489Z-447247b3.md
+> ```
+
+Stage-2 call, 2026-12-05: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1416 files, 6749 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/commit-identity/plan.md, plans/changes/commit-identity/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_adoption.py`, `tests/test_archive_closed_changes.py`, `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_commit_identity_record.py`, `tests/test_explore_provenance.py`, `tests/test_repo_settings.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_research_deep_review.py`, `tests/test_this_repository_adoption.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `ruleset` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/commit-identity/attempt-2-20261205T170653117489Z-447247b3.md
+> ```
+
+Stage-2 call, 2026-12-05: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1416 files, 6749 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/commit-identity/decisions.md` +1 -1
+> - `plans/changes/commit-identity/plan.md` +1 -0
+> - `scripts/adoption.py` +28 -9
+> - `scripts/kit/manifest.yaml` +1 -1
+> - `scripts/stage2.py` +110 -8
+> - `tests/test_commit_identity_record.py` +20 -0
+> - `tests/test_repo_settings.py` +142 -37
+> - `tests/test_stage2_attempts.py` +85 -0
+> - `tests/test_this_repository_adoption.py` +30 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/commit-identity/plan.md, plans/changes/commit-identity/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ....................F.                                                   [100%]
+> =================================== FAILURES ===================================
+> ____________ test_checkpoint_names_only_models_whose_edits_survive _____________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5297/popen-gw5/test_checkpoint_names_only_mod0')
+> _hermetic_git = None
+>
+>     def test_checkpoint_names_only_models_whose_edits_survive(tmp_path: Path, _hermetic_git: None) -> None:
+>         """Review row L2-2, refuted by: a model whose edits are gone still gets an `Assisted-by`.
+>     
+>         Real trees of real attempts: the first model's edit is rewritten whole by the second, then
+>         one survives beside the second's, then one is rolled back. Only a model whose own edit
+>         stands in the tree about to be committed is named; the accepted model always is.
+>         """
+>         root, baseline = _repo(tmp_path)
+>         (root / "plans").mkdir()
+>         start = stage2.worktree_tree(root)
+>         (root / "plans" / "shared.md").write_text("the first model's sentence\n", encoding="utf-8")
+>         first = stage2.worktree_tree(root)
+>         (root / "plans" / "shared.md").write_text("the second model rewrote it whole\n", encoding="utf-8")
+>         rewritten = _contributors(root, baseline, [("glm-5.3-flash", start, first)], "claude-sonnet-5-5")
+>         assert rewritten == ["claude-sonnet-5-5"], rewritten
+>         # A first edit that stays beside the second model's is named, in attempt order.
+>         (root / "plans" / "kept.md").write_text("the first model's file stays\n", encoding="utf-8")
+>         kept_tree = stage2.worktree_tree(root)
+>         (root / "plans" / "other.md").write_text("the second model's file\n", encoding="utf-8")
+>         survived = _contributors(root, baseline, [("glm-5.3-flash", first, kept_tree)], "claude-sonnet-5-5")
+>         assert survived == ["glm-5.3-flash", "claude-sonnet-5-5"], survived
+>         # A rolled-back edit names no model: the file the first model wrote is gone again.
+>         (root / "plans" / "kept.md").unlink()
+>         rolled_back = _contributors(root, baseline, [("glm-5.3-flash", first, kept_tree)], "claude-sonnet-5-5")
+> >       assert rolled_back == ["claude-sonnet-5-5"], rolled_back
+> E       AssertionError: ['glm-5.3-flash', 'claude-sonnet-5-5']
+> E       assert ['glm-5.3-fla...e-sonnet-5-5'] == ['claude-sonnet-5-5']
+> E         
+> E         At index 0 diff: 'glm-5.3-flash' != 'claude-sonnet-5-5'
+> E         Left contains one more item: 'claude-sonnet-5-5'
+> E         Use -v to get more diff
+>
+> tests/test_stage2_attempts.py:206: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_attempts.py::test_checkpoint_names_only_models_whose_edits_survive
+> 1 failed, 21 passed in 1.15s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/commit-identity/attempt-3-20261205T170653117489Z-447247b3.md
+> ```

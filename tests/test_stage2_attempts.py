@@ -9,6 +9,8 @@ tests; it does not travel with the kit.
 
 from __future__ import annotations
 
+import ast
+import inspect
 import os
 import subprocess
 import sys
@@ -166,3 +168,88 @@ def test_checkpoint_names_every_model_whose_edits_it_holds(tmp_path: Path, _herm
     message = stage2._git_output(root, "log", "-1", "--format=%B")
     trailers = [line for line in _parsed_trailers(root, message) if line.startswith("Assisted-by:")]
     assert trailers == ["Assisted-by: stage2 glm-5.3-flash", "Assisted-by: stage2 claude-sonnet-5-5"], message
+
+
+def _contributors(root: Path, baseline: str, contributions: list[tuple[str, str, str]], current: str) -> list[str]:
+    """The runner's own selection of the models a checkpoint names; its absence fails by name."""
+    try:
+        select = stage2.checkpoint_contributors
+    except AttributeError as error:
+        pytest.fail(f"the runner selects no models by the edits the commit holds: {error}")
+    return select(root, baseline, contributions, current)
+
+
+def test_checkpoint_names_only_models_whose_edits_survive(tmp_path: Path, _hermetic_git: None) -> None:
+    """Review row L2-2, refuted by: a model whose edits are gone still gets an `Assisted-by`.
+
+    Real trees of real attempts: the first model's edit is rewritten whole by the second, then
+    one survives beside the second's, then one is rolled back. Only a model whose own edit
+    stands in the tree about to be committed is named; the accepted model always is.
+    """
+    root, baseline = _repo(tmp_path)
+    (root / "plans").mkdir()
+    start = stage2.worktree_tree(root)
+    (root / "plans" / "shared.md").write_text("the first model's sentence\n", encoding="utf-8")
+    first = stage2.worktree_tree(root)
+    (root / "plans" / "shared.md").write_text("the second model rewrote it whole\n", encoding="utf-8")
+    rewritten = _contributors(root, baseline, [("glm-5.3-flash", start, first)], "claude-sonnet-5-5")
+    assert rewritten == ["claude-sonnet-5-5"], rewritten
+    # A first edit that stays beside the second model's is named, in attempt order. The first
+    # model's range starts at the tree before its own edit, so it holds only that edit.
+    before_kept = stage2.worktree_tree(root)
+    (root / "plans" / "kept.md").write_text("the first model's file stays\n", encoding="utf-8")
+    kept_tree = stage2.worktree_tree(root)
+    (root / "plans" / "other.md").write_text("the second model's file\n", encoding="utf-8")
+    survived = _contributors(root, baseline, [("glm-5.3-flash", before_kept, kept_tree)], "claude-sonnet-5-5")
+    assert survived == ["glm-5.3-flash", "claude-sonnet-5-5"], survived
+    # A rolled-back edit names no model: the file the first model wrote is gone again.
+    (root / "plans" / "kept.md").unlink()
+    rolled_back = _contributors(root, baseline, [("glm-5.3-flash", before_kept, kept_tree)], "claude-sonnet-5-5")
+    assert rolled_back == ["claude-sonnet-5-5"], rolled_back
+
+
+def _assistant_source(function: object) -> tuple[ast.FunctionDef, ast.expr]:
+    """The function's AST and the value it hands `checkpoint` as `assistant`."""
+    tree = ast.parse(inspect.getsource(function))  # type: ignore[arg-type]
+    node = tree.body[0]
+    assert isinstance(node, ast.FunctionDef), node
+    values = [
+        keyword.value
+        for call in ast.walk(node)
+        if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "checkpoint"
+        for keyword in call.keywords
+        if keyword.arg == "assistant"
+    ]
+    assert len(values) == 1, f"{node.name} hands checkpoint {len(values)} assistant values"
+    return node, values[0]
+
+
+@pytest.mark.parametrize("verb", ["run_attempts", "draft"])
+def test_every_checkpoint_route_selects_its_models_by_survival(verb: str) -> None:
+    """Review rows L2-1 and L2-2, refuted by: a route names models without the survival rule.
+
+    Both routes that commit an attempt - the shared attempt loop of implement and repair, and
+    the draft, which keeps a failed attempt's tree for the next model - hand `checkpoint` the
+    models `checkpoint_contributors` selects, from a list each route fills with its failed
+    attempts' own edits. A draft that names only its accepted model commits an earlier
+    model's surviving text under one model's name.
+    """
+    node, value = _assistant_source(getattr(stage2, verb))
+    assert (
+        isinstance(value, ast.Call)
+        and isinstance(value.func, ast.Name)
+        and value.func.id == "checkpoint_contributors"
+        and len(value.args) == 4
+        and isinstance(value.args[2], ast.Name)
+    ), f"{verb} hands checkpoint {ast.unparse(value)}, not the models whose edits survive"
+    collected = value.args[2].id
+    appended = [
+        call
+        for call in ast.walk(node)
+        if isinstance(call, ast.Call)
+        and isinstance(call.func, ast.Attribute)
+        and call.func.attr == "append"
+        and isinstance(call.func.value, ast.Name)
+        and call.func.value.id == collected
+    ]
+    assert appended, f"{verb} never records a failed attempt's edit in {collected}"

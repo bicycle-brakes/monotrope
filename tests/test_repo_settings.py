@@ -40,7 +40,7 @@ documentation). The workflow token of the hosted CI cannot, and a token that
 could would be able to change the ruleset it checks. So the live check runs in
 the gate `ruleset` (`decisions/gates.yaml`, `placement: writer`) on the
 maintainer's machine, with the maintainer's own `gh` login, and nowhere else.
-Everything else in this file checks answers the tests invent; no test changes
+The other ruleset cases check answers the tests invent; no test changes
 anything at GitHub.
 
 **Not measured is red, never green.** `gh` missing, a network or login failure,
@@ -1321,6 +1321,30 @@ WEB_MERGE_COMMITTER = f"GitHub <{WEB_MERGE_COMMITTER_EMAIL}>"
 # The accepted assistant trailer keys (answer 6), case-folded: git compares keys without case.
 ACCEPTED_TRAILER_KEYS = frozenset({"co-authored-by", "assisted-by"})
 GIT_TIMEOUT_SECONDS = 60
+# The overrides every history read carries (review row L2-7). `-c` outranks every
+# configuration level, so neither the developer's nor the repository's own settings bend
+# the output this reader parses: no signature block beside the fields, no quoted or
+# wrapped path, a root commit's files listed. The global configuration itself is not
+# scrubbed, because a CI checkout may need its `safe.directory` entry to read at all.
+READ_OVERRIDES = (
+    "-c",
+    "core.quotePath=false",
+    "-c",
+    "log.showSignature=false",
+    "-c",
+    "log.showRoot=true",
+    "-c",
+    "color.ui=never",
+    "-c",
+    "diff.relative=false",
+)
+# One record per commit in one `git log` pass (review row L2-8): the markers are control
+# characters a commit's sha, identities and message do not carry; a record that does not
+# parse is a fault, never a narrower window.
+RECORD_START = "\x01"
+FIELD_BREAK = "\x02"
+HEADER_END = "\x03"
+WINDOW_FORMAT = "--format=%x01%H%x02%an <%ae>%x02%cn <%ce>%x02%B%x03"
 
 
 class CommitIdentityFault(Exception):
@@ -1350,19 +1374,36 @@ def _git_done(
     allowed to give raises `CommitIdentityFault` — an unreadable history is never a
     result (spec criterion 9).
     """
-    done = subprocess.run(
-        ["git", "-C", str(root), *args],
-        capture_output=True,
-        text=True,
-        errors="replace",
-        check=False,
-        env={**(os.environ if env is None else env), "LC_ALL": "C"},
-        input=stdin,
-        timeout=GIT_TIMEOUT_SECONDS,
-    )
+    verb = _verb(args)
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            env={**(os.environ if env is None else env), "LC_ALL": "C"},
+            input=stdin,
+            timeout=GIT_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired as error:
+        # A git call that never answers left the window unread: a named fault, never a
+        # bare `TimeoutExpired` beside the file's own rule (criterion 9, review row L2-8).
+        raise CommitIdentityFault(f"git {verb} did not answer within {GIT_TIMEOUT_SECONDS} s") from error
+    except OSError as error:
+        raise CommitIdentityFault(f"git {verb} could not be started: {error}") from error
     if done.returncode != 0 and (allow is None or done.returncode not in allow):
-        raise CommitIdentityFault(f"git {args[0]} failed (exit {done.returncode}): {done.stderr.strip()}")
+        raise CommitIdentityFault(f"git {verb} failed (exit {done.returncode}): {done.stderr.strip()}")
     return done
+
+
+def _verb(args: tuple[str, ...]) -> str:
+    """The git subcommand among `args`, past any `-c key=value` overrides, for a fault's message."""
+    index = 0
+    while index < len(args) and args[index] == "-c":
+        index += 2
+    return args[index] if index < len(args) else "?"
 
 
 def _git(root: Path, *args: str, **kwargs: Any) -> str:
@@ -1505,29 +1546,45 @@ def allowed_emails(provenance: dict[str, Any]) -> set[str]:
 def in_scope_commits(root: Path, anchor: str, prefixes: list[str]) -> list[Commit]:
     """The window's commits: after the anchor, no merges, touching a decision path (answers 1-3).
 
-    `--no-renames` counts a moved file at its old and its new path (S-29); `--root`
-    reads a window that starts at the repository's first commit. A per-commit read
-    keeps one damaged record from hiding the others: its fault carries the sha.
+    `--no-renames` counts a moved file at its old and its new path (S-29); `log.showRoot`
+    lists the files of a window that starts at the repository's first commit; `-z` hands
+    the paths over unquoted, whatever their letters (review row L2-7). The window is read
+    in one `git log` pass (review row L2-8), and the records it yields are counted against
+    `git rev-list`: a record that does not parse, or a count that differs, is a fault.
     """
+    span = f"{anchor}..HEAD"
+    listing = _git(
+        root,
+        *READ_OVERRIDES,
+        "log",
+        "--no-merges",
+        "--no-renames",
+        "--no-color",
+        "--name-only",
+        "-z",
+        WINDOW_FORMAT,
+        span,
+    )
+    counted = _git(root, "rev-list", "--no-merges", "--count", span).strip()
+    if not counted.isdigit():
+        raise CommitIdentityFault(f"git rev-list counted no number of commits in {span}: {counted!r}")
+    chunks = listing.split(RECORD_START)
+    if chunks[0].strip("\n\0"):
+        raise CommitIdentityFault(f"the window's log begins outside a record: {chunks[0][:80]!r}")
     commits: list[Commit] = []
-    for sha in _git(root, "log", "--no-merges", "--format=%H", f"{anchor}..HEAD").split():
-        fields = _git(root, "show", "-s", "--format=%H%n%an <%ae>%n%cn <%ce>", sha).splitlines()
-        if len(fields) != 3 or not all(fields):
-            raise CommitIdentityFault(f"the identity fields of {sha[:12]} cannot be read: {fields!r}")
-        listing = _git(
-            root,
-            "diff-tree",
-            "--root",
-            "--no-commit-id",
-            "--name-only",
-            "-r",
-            "--no-renames",
-            sha,
+    for chunk in chunks[1:]:
+        header, ended, tail = chunk.partition(HEADER_END)
+        fields = header.split(FIELD_BREAK, 3)
+        if not ended or len(fields) != 4 or not all(fields[:3]):
+            raise CommitIdentityFault(f"a record of the window cannot be read: {header[:80]!r}")
+        sha, author, committer, message = fields
+        touched = [name for name in (part.lstrip("\n") for part in tail.split("\0")) if name]
+        if any(under_prefix(name, prefix) for prefix in prefixes for name in touched):
+            commits.append(Commit(sha=sha, author=author, committer=committer, message=message))
+    if len(chunks) - 1 != int(counted):
+        raise CommitIdentityFault(
+            f"the window's log holds {len(chunks) - 1} records where git counts {counted} commits in {span}"
         )
-        touched = [line for line in listing.splitlines() if line]
-        if any(under_prefix(line, prefix) for prefix in prefixes for line in touched):
-            message = _git(root, "show", "-s", "--format=%B", sha)
-            commits.append(Commit(sha=fields[0], author=fields[1], committer=fields[2], message=message))
     return commits
 
 
@@ -1617,10 +1674,14 @@ def ci_anchor_findings(root: Path) -> list[str]:
     stay green — so this repository needs the counterpart (criterion 14): here the anchor
     must stand and resolve. A record without the key, a key that names no commit, and an
     anchor that cannot be resolved are each a finding (review row L1-11: a demand that
-    sleeps while the key is missing lets the blocking check vanish unnoticed). This check
-    stands in a file that does not travel with the kit (manifest: bestand, S-26).
+    sleeps while the key is missing lets the blocking check vanish unnoticed). The function
+    travels with this file (`mechanismus`); its application to this repository's own record
+    stands in `tests/test_this_repository_adoption.py`, which does not travel (manifest:
+    bestand, S-26 as corrected by review row L2-4). Only the checked-out record counts: a
+    branch whose own record drops the key is a finding even where `main` still names one
+    (review row L2-5).
     """
-    record = adoption.commit_identity_anchor(root)
+    record = adoption.commit_identity_anchor(root, checkout_only=True)
     if record.commit is None:
         return [f"{record.reason} — this repository's window cannot resolve, so the identity check never runs"]
     resolved = _git(
@@ -1983,6 +2044,33 @@ def test_a_trailer_key_in_another_case_is_accepted(tmp_path: Path) -> None:
     assert findings == [], findings
 
 
+def test_the_reader_is_not_bent_by_git_configuration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review row L2-7, refuted by: a developer's git settings move a commit out of the window.
+
+    Git quotes a path with letters outside ASCII by default (`core.quotePath`), and a
+    signature setting adds lines beside the fields the reader parses. With both set in the
+    global and the repository configuration, a violation on a decision path whose file
+    name carries an umlaut is still found — the fail-open direction of a blocking rule.
+    """
+    root, _ = _history_repo(tmp_path)
+    sha = _plant(
+        root,
+        "decisions/überblick.md",
+        "decide: a decision path with an umlaut",
+        author=OTHER_IDENTITY,
+        committer=OTHER_IDENTITY,
+    )
+    settings = "[core]\n\tquotePath = true\n[log]\n\tshowSignature = true\n"
+    configured = tmp_path / "gitconfig"
+    configured.write_text(settings, encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(configured))
+    _git(root, "config", "core.quotePath", "true")
+    _git(root, "config", "log.showSignature", "true")
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert any(sha[:12] in finding and "author identity" in finding for finding in findings), findings
+
+
 @pytest.mark.parametrize(
     "paths",
     [
@@ -2262,6 +2350,30 @@ def test_ci_anchor_missing_goes_red(tmp_path: Path) -> None:
     assert len(findings) == 1 and "names no commit" in findings[0], findings
     findings = ci_anchor_findings(_adoption_tree(tmp_path / "removed", anchor="seed", drop=True))
     assert len(findings) == 1 and "no anchor is configured" in findings[0], findings
+
+
+def test_ci_anchor_requires_checkout_record_when_main_has_anchor(tmp_path: Path) -> None:
+    """Review row L2-5, refuted by: a branch that drops its own anchor passes on `main`'s copy.
+
+    Criterion 14 exists so the blocking check cannot vanish unnoticed. `main` still names
+    the anchor; the branch's own record drops the key, committed and uncommitted. The demand
+    reads the checked-out record only, so both are a finding — while the history check
+    itself may still borrow `main`'s anchor for a branch that predates the key (Q-2).
+    """
+    root = _adoption_tree(tmp_path / "branch", anchor="seed")
+    _git(root, "checkout", "--quiet", "-b", "without-anchor")
+    record = root / "decisions" / "adoption.yaml"
+    record.write_text("schema_version: 1\nadopted:\n  interview-minimums: 2026-10-08\n", encoding="utf-8")
+    try:
+        uncommitted = ci_anchor_findings(root)
+        _git(root, "add", "-A")
+        _git(root, "commit", "--quiet", "-m", "record: the branch drops the anchor")
+        committed = ci_anchor_findings(root)
+    except TypeError as error:
+        pytest.fail(f"the demand cannot be held to the checked-out record alone: {error}")
+    assert len(uncommitted) == 1 and "no anchor is configured" in uncommitted[0], uncommitted
+    assert len(committed) == 1 and "no anchor is configured" in committed[0], committed
+    assert adoption.commit_identity_anchor(root).commit is not None, "the history check lost main's anchor"
 
 
 def test_receiving_repository_can_configure_anchor(tmp_path: Path) -> None:

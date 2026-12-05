@@ -132,7 +132,7 @@ In the context of the anchor, facing a choice between a constant in the test fil
 ## Orchestrator `[DETAIL]` resolutions for round-3 spec review (S-22, S-26..S-29, 2026-12-05)
 
 - **[DETAIL] S-22:** criterion 11 keeps the commit-identity ramp registered for the unchecked remainder at level 2 with its dated deadline; the checked part names the new test at level 4.
-- **[DETAIL] S-26:** the separate anchor check stands in a test file the kit manifest classifies as `bestand`, so it never travels.
+- **[DETAIL] S-26:** the separate anchor check stands in a test file the kit manifest classifies as `bestand`, so it never travels. Corrected by review row L2-4: what stays home is the check applied to this repository's record (`tests/test_this_repository_adoption.py::test_this_repositorys_configured_anchor_resolves`); the function it calls, `ci_anchor_findings`, travels in `tests/test_repo_settings.py` (`mechanismus`), whose own cases build their own trees and hold in the probe copy, and the manifest's reason for that file names the RB-P4 history reading.
 - **[DETAIL] S-27:** the former criterion 16 is removed; moving the anchor is a decision pull request on `decisions/adoption.yaml` by the maintainer, whose body names the commits it excludes.
 - **[DETAIL] S-28:** an empty set of in-scope commits skips with a named reason (RB-G7: an empty set is no result).
 - **[DETAIL] S-29:** history is read with `--no-renames`, so a moved file counts at its old and its new path.

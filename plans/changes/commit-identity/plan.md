@@ -38,6 +38,7 @@ Resolve the open decision and review ambiguities in `spec.md`, incorporate the m
 4. `docs/governance/regelwerk.md`: the orchestrator performs this held, human-decided edit after the accepted attempt: split the checked scope at level 4 from the remaining rule at its existing level, name the enforcer, and update the major version, date and four-line sync history. An anchor move requires a decision pull request naming excluded commits. The maintainer merges the decision pull request.
 5. `plans/INDEX.md`: the orchestrator regenerates it with `python3 scripts/plans_registry.py --index` after the change headers are final.
 6. `plans/changes/commit-identity/spec.md`, `plans/changes/commit-identity/plan.md`, and `plans/changes/commit-identity/findings.md`: incorporate the decision and review, keep the ledger aligned, and record implementation time.
+7. Before phase 6, after the last repair (the web-merge fix of review row L1-20 and every later repair included): the full `make verify` runs on the final head. `python3 scripts/stage2.py review commit-identity` runs it itself (`require_fresh_full_verification`), calls no reviewer while it is red, and prints the green result with the short head it measured; that line is the Definition of Done's evidence (review row L2-10). A rejected attempt's diagnostics are no result for this head.
 
 Do not touch `tests/test_ramp_valves.py`, the ownership ramp, generated CI configuration, or create a CODEOWNERS file. Explore ran on 2026-11-30 via Stage 2 Flash, model `glm-5.3-flash`; no fallback was recorded.
 
@@ -70,6 +71,10 @@ Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-ru
 
 Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
 
+## Runner route — 2026-12-05
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-11-30 01:36:36–01:37:54 UTC, 77 s — draft · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -81,3 +86,6 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 2026-12-05 16:11:47–16:12:42 UTC, 55 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-05 16:13:02–16:13:56 UTC, 53 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-05 16:14:17–16:56:06 UTC, 2509 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-05 17:07:13–17:10:10 UTC, 177 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-05 17:10:30–17:13:03 UTC, 153 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-05 17:13:23–17:19:08 UTC, 345 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
