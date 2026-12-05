@@ -70,7 +70,8 @@ The customer instance is out of bounds. Model endpoint declarations and historic
 ## Definition of Done
 
 - `make verify` green.
-- The current route documentation in `docs/WORKFLOW.md`, `docs/how-it-works.md`, `README.md`, `AGENTS.md`, `prompts/01-explore.md`, `prompts/03-plan.md` and `prompts/04-implement.md` moves with the code, as do criteria 1 and 4 in `plans/specs/implementation-verification/spec.md`: criterion 4 names Sonnet followed by one Codex attempt, and criterion 1 no longer names a Flash attempt.
+- The current route documentation in `docs/WORKFLOW.md`, `docs/how-it-works.md`, `prompts/01-explore.md`, `prompts/03-plan.md` and `prompts/04-implement.md` moves with the code, as do criteria 1 and 4 in `plans/specs/implementation-verification/spec.md`: criterion 4 names Sonnet followed by one Codex attempt, and criterion 1 no longer names a Flash attempt.
+- `README.md` and `AGENTS.md` are written by the maintainer: the pull request proposes the exact new text for their route statements, and the maintainer applies it.
 - The protected areas remain untouched and the non-goals unbuilt, shown by the pull request's file list.
 - The pull request closes bead `coding-harness-364q`, and its last commit carries `Closes-Bead: coding-harness-364q`.
 - The pull request states when Codex implemented work that a fresh Codex session reviews in phase 6.
