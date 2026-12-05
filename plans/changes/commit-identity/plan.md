@@ -45,25 +45,32 @@ Verification: `python3 scripts/jobs.py start -- make verify`
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers — actual in-scope history fails.
-- 2: not yet written tests/test_repo_settings.py::test_commit_identity_goes_red_on_a_planted_invalid_identity — an unrelated identity passes.
-- 3: not yet written tests/test_repo_settings.py::test_commit_attribution_goes_red_on_a_planted_missing_trailer — a runner commit without attribution passes.
-- 4: not yet written tests/test_repo_settings.py::test_roster_commit_without_assistance_is_accepted — an unattributed hand-made roster commit fails.
-- 5: not yet written tests/test_repo_settings.py::test_runner_commit_with_assistant_trailer_is_accepted — either accepted trailer is rejected.
-- 6: not yet written tests/test_repo_settings.py::test_out_of_scope_identity_violations_are_ignored — a violation outside the boundary fails.
-- 7: not yet written tests/test_repo_settings.py::test_shallow_history_skips_with_reason — shallow history passes silently or fails.
-- 8: not yet written tests/test_repo_settings.py::test_missing_anchor_skips_with_reason — a missing anchor fails or passes silently.
-- 9: not yet written tests/test_repo_settings.py::test_unreadable_history_goes_red — a history-reading error passes or skips.
-- 10: not yet written tests/test_repo_settings.py::test_commit_identity_rule_names_blocking_enforcer — the rule does not name this enforcer at level 4.
+- 1: tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers — actual in-scope history fails.
+- 2: tests/test_repo_settings.py::test_commit_identity_goes_red_on_a_planted_invalid_identity — an unrelated identity passes.
+- 3: tests/test_repo_settings.py::test_commit_attribution_goes_red_on_a_planted_missing_trailer — a runner commit without attribution passes.
+- 4: tests/test_repo_settings.py::test_roster_commit_without_assistance_is_accepted — an unattributed hand-made roster commit fails.
+- 5: tests/test_repo_settings.py::test_runner_commit_with_assistant_trailer_is_accepted — either accepted trailer is rejected.
+- 6: tests/test_repo_settings.py::test_out_of_scope_identity_violations_are_ignored — a violation outside the boundary fails.
+- 7: tests/test_repo_settings.py::test_shallow_history_skips_with_reason — shallow history passes silently or fails.
+- 8: tests/test_repo_settings.py::test_missing_anchor_skips_with_reason — a missing anchor fails or passes silently.
+- 9: tests/test_repo_settings.py::test_unreadable_history_goes_red — a history-reading error passes or skips.
+- 10: tests/test_repo_settings.py::test_commit_identity_rule_names_blocking_enforcer — the rule does not name this enforcer at level 4.
 - 11: tests/test_regelwerk.py::test_every_named_ramp_exists_and_no_valve_is_orphaned — the removed ramp remains referenced or registered.
-- 12: not yet written tests/test_repo_settings.py::test_commit_identity_reader_goes_red_on_real_git_fault — the actual history or trailer reader is bypassed.
+- 12: tests/test_repo_settings.py::test_commit_identity_reader_goes_red_on_real_git_fault — the actual history or trailer reader is bypassed.
 
-- 13: not yet written tests/test_stage2_attempts.py::test_checkpoint_has_assistant_trailer — a checkpoint omits or misidentifies its writer.
-- 14: not yet written tests/test_repo_settings.py::test_ci_anchor_missing_goes_red — this repository’s CI passes without its anchor.
-- 15: not yet written tests/test_repo_settings.py::test_receiving_repository_can_configure_anchor — an alternate anchor cannot be set in one place.
+- 13: tests/test_stage2_attempts.py::test_checkpoint_has_assistant_trailer — a checkpoint omits or misidentifies its writer.
+- 14: tests/test_repo_settings.py::test_ci_anchor_missing_goes_red — this repository’s CI passes without its anchor.
+- 15: tests/test_repo_settings.py::test_receiving_repository_can_configure_anchor — an alternate anchor cannot be set in one place.
+
+## Runner route — 2026-12-05
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
 
 ## Time used
 
 2026-11-30 01:36:36–01:37:54 UTC, 77 s — draft · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-04 09:16:03–09:18:43 UTC, 161 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-04 09:22:49–09:24:53 UTC, 124 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-05 04:59:21–05:29:43 UTC, 1822 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-12-05 05:29:57–05:37:32 UTC, 455 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
+2026-12-05 05:37:47–05:59:24 UTC, 1298 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

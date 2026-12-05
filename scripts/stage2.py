@@ -10269,6 +10269,7 @@ def _commit_checkpoint(
     scan_seen: set[str] | None,
     write_scan_record: Callable[[Path, str], None] | None,
     verb: str | None,
+    assistant: str | None = None,
 ) -> None:
     """The guards and the commit of `checkpoint`, its one caller."""
     if key is not None:
@@ -10403,6 +10404,13 @@ def _commit_checkpoint(
             "GIT_AUTHOR_DATE": _commit_instant(reading),
             "GIT_COMMITTER_DATE": _commit_instant(reading),
         }
+        commit_message = message or f"feat({change}): implement accepted plan"
+        if assistant:
+            # One attempt checkpoint holds one model's edits (a failed attempt is rolled back
+            # before the next model's checkpoint stands alone), so one trailer names the writer
+            # in its own final paragraph, below the message's existing trailers (spec criterion
+            # 13; decisions.md Q-1: one trailer per model whose edits the commit contains).
+            commit_message += f"\n\nAssisted-by: stage2 {assistant}"
         _git_output(
             root,
             "-c",
@@ -10413,7 +10421,7 @@ def _commit_checkpoint(
             "user.email=stage2-runner@invalid",
             "commit",
             "-m",
-            message or f"feat({change}): implement accepted plan",
+            commit_message,
             env=commit_env,
         )
         count = _git_output(root, "rev-list", "--count", f"{baseline}..HEAD").strip()
@@ -10452,6 +10460,7 @@ def checkpoint(
     scan_seen: set[str] | None = None,
     write_scan_record: Callable[[Path, str], None] | None = None,
     verb: str | None = None,
+    assistant: str | None = None,
 ) -> None:
     """Commit a passing work phase and prove the one clean descendant commit.
 
@@ -10459,6 +10468,8 @@ def checkpoint(
     findings writer, so the pre-commit scan does not append a record the attempt already wrote
     (restore-keeps-runner-entries, criterion 6) and the rollback restore keeps the one it wrote.
     The attempt's stamp registry is consumed here, whether the checkpoint commits or refuses.
+    `assistant` names the model whose edits the commit holds; it becomes the commit's
+    `Assisted-by: stage2 <model>` trailer (spec criterion 13, this change).
     """
     try:
         _commit_checkpoint(
@@ -10478,6 +10489,7 @@ def checkpoint(
             scan_seen,
             write_scan_record,
             verb,
+            assistant,
         )
     finally:
         _ATTEMPT_STAMPS.clear()
@@ -13586,6 +13598,7 @@ def run_attempts(
                         scan_seen=scan_seen,
                         write_scan_record=write_scan_record,
                         verb=verb,
+                        assistant=endpoint[1],
                     )
                 except CheckpointRolledBack as error:
                     # `before_commit` may have written statuses (a repair's `fixed — <test>`) that the
@@ -14711,6 +14724,7 @@ def draft(root: Path, change: str) -> None:
                     ),
                     keep=keep,
                     attempt_label=f"draft-attempt-{attempt}",
+                    assistant=endpoint[1],
                 )
             except CheckpointStampRefused as error:
                 # Criterion 9 (stamp-day-source): the refusal saves the draft attempt (S-5, inside

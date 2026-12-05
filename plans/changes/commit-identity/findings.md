@@ -100,3 +100,156 @@ Spec review commit: 1033842b99b3286c683e8d63b68d37ccd604f640
 | S-27 | MAJOR | SPEC | base | spec.md criterion 16 | This criterion cannot go red. Its refuting case is a future anchor move whose pull request body omits the excluded commits. The change builds nothing that detects an anchor move or reads a pull request body, and no such move happens within the change. As written, it is a statement of intent. | Opus | answered — [DETAIL] (decisions.md, round 3) | — |
 | S-28 | MINOR | SPEC | base | spec.md criterion 1; Terms | The spec does not say what the check does when no commit is in scope. That happens right after an anchor move and in a receiving repository that has just set its anchor. RB-G7 says an empty set is not a result. An implementer who follows it makes those repositories red, and one who does not ships a check that passes without examining any commit. | Opus | answered — [DETAIL] (decisions.md, round 3) | — |
 | S-29 | MINOR | SPEC | base | spec.md Terms, "touch a path" | The spec does not say whether moving a file out of a decision path counts as touching it. With git's default rename detection, `git log --name-only` lists only the new path. A commit with an unrelated identity that moves an ADR from `docs/adr/` to `docs/archive/` would then be out of scope and pass. | Opus | answered — [DETAIL] (decisions.md, round 3) | — |
+
+Stage-2 call, 2026-12-05: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1414 files, 6688 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/adoption.py` +61 -0
+> - `scripts/ramp_valves.py` +8 -2
+> - `scripts/stage2.py` +15 -1
+> - `tests/test_repo_settings.py` +871 -0
+> - `tests/test_stage2_attempts.py` +109 -0
+> - `tests/test_this_repository_adoption.py` +24 -4
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_repo_settings.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ..s.......sF....s....                                                    [100%]
+> =================================== FAILURES ===================================
+> ____________________ test_missing_anchor_skips_with_reason _____________________
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5176/popen-gw3/test_missing_anchor_skips_with0')
+>
+>     def test_missing_anchor_skips_with_reason(tmp_path: Path) -> None:
+>         """Criterion 8, refuted by: a probe or receiving repository fails or passes silently.
+>     
+>         Four named skips: no record at all, a record without the key, an anchor outside
+>         the history (an older branch, decisions.md#Q-2), and an empty window (S-28).
+>         """
+>         root, _ = _history_repo(tmp_path)
+>         # no record at all: the kit probe's state (S-7)
+>         bare = tmp_path / "bare"
+>         bare.mkdir()
+>         _git(bare, "init", "--quiet", "--initial-branch=main")
+>         (bare / "note.md").write_text("probe\n", encoding="utf-8")
+>         _git(bare, "add", "-A")
+>         _git(bare, "commit", "--quiet", "-m", "seed: a probe copy has no decisions record")
+>         reason, findings = history_findings(bare)
+>         assert findings == [], findings
+>         assert reason is not None and "does not exist" in reason, reason
+>         # a record without the key: a receiving repository before its maintainer records one
+>         reason, findings = history_findings(_adoption_tree(tmp_path / "keyless", anchor=None))
+>         assert findings == [], findings
+>         assert reason is not None and "no anchor is configured" in reason, reason
+>         # an anchor outside the history: an older branch waits for main (S-19, reading B)
+>         _git(root, "checkout", "--quiet", "--orphan", "fresh")
+>         _git(root, "rm", "--quiet", "-rf", "--ignore-unmatch", ".")
+>         _plant(
+>             root,
+>             "decisions/orphan.md",
+>             "decide: an orphan start the anchor does not reach",
+>             author=OTHER_IDENTITY,
+>             committer=OTHER_IDENTITY,
+>         )
+>         reason, findings = history_findings(root)
+>         assert findings == [], findings
+> >       assert reason is not None and "not an ancestor" in reason, reason
+> E       AssertionError: no anchor is configured: decisions/adoption.yaml does not exist
+> E       assert ('no anchor is configured: decisions/adoption.yaml does not exist' is not None and 'not an ancestor' in 'no anchor is configured: decisions/adoption.yaml does not exist')
+>
+> tests/test_repo_settings.py:1978: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_repo_settings.py::test_missing_anchor_skips_with_reason - A...
+> 1 failed, 17 passed, 3 skipped in 0.95s
+> ```
+
+Stage-2 call, 2026-12-05: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1415 files, 6694 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/commit-identity/plan.md` +14 -14
+> - `scripts/adoption.py` +68 -20
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ..s.......s.F...s....                                                    [100%]
+> =================================== FAILURES ===================================
+> ____________________ test_missing_anchor_skips_with_reason _____________________
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5177/popen-gw3/test_missing_anchor_skips_with0')
+>
+>     def test_missing_anchor_skips_with_reason(tmp_path: Path) -> None:
+>         """Criterion 8, refuted by: a probe or receiving repository fails or passes silently.
+>     
+>         Four named skips: no record at all, a record without the key, an anchor outside
+>         the history (an older branch, decisions.md#Q-2), and an empty window (S-28).
+>         """
+>         root, _ = _history_repo(tmp_path)
+>         # no record at all: the kit probe's state (S-7)
+>         bare = tmp_path / "bare"
+>         bare.mkdir()
+>         _git(bare, "init", "--quiet", "--initial-branch=main")
+>         (bare / "note.md").write_text("probe\n", encoding="utf-8")
+>         _git(bare, "add", "-A")
+>         _git(bare, "commit", "--quiet", "-m", "seed: a probe copy has no decisions record")
+>         reason, findings = history_findings(bare)
+>         assert findings == [], findings
+>         assert reason is not None and "does not exist" in reason, reason
+>         # a record without the key: a receiving repository before its maintainer records one
+>         reason, findings = history_findings(_adoption_tree(tmp_path / "keyless", anchor=None))
+>         assert findings == [], findings
+>         assert reason is not None and "no anchor is configured" in reason, reason
+>         # an anchor outside the history: an older branch waits for main (S-19, reading B)
+>         _git(root, "checkout", "--quiet", "--orphan", "fresh")
+>         _git(root, "rm", "--quiet", "-rf", "--ignore-unmatch", ".")
+>         _plant(
+>             root,
+>             "decisions/orphan.md",
+>             "decide: an orphan start the anchor does not reach",
+>             author=OTHER_IDENTITY,
+>             committer=OTHER_IDENTITY,
+>         )
+>         reason, findings = history_findings(root)
+>         assert findings == [], findings
+>         assert reason is not None and "not an ancestor" in reason, reason
+>         # an empty window: the seed prefix no path uses, so no commit touches a decision path
+> >       empty_root, _ = _history_repo(tmp_path / "empty", decided_prefix="nowhere")
+>
+> tests/test_repo_settings.py:1980: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> tests/test_repo_settings.py:1718: in _history_repo
+>     root.mkdir()
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> self = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5177/popen-gw3/test_missing_anchor_skips_with0/empty/history')
+> mode = 511, parents = False, exist_ok = False
+>
+>     def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+>         """
+>         Create a new directory at this given path.
+>         """
+>         try:
+> >           os.mkdir(self, mode)
+> E           FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5177/popen-gw3/test_missing_anchor_skips_with0/empty/history'
+>
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py:1311: FileNotFoundError
+> =========================== short test summary info ============================
+> FAILED tests/test_repo_settings.py::test_missing_anchor_skips_with_reason - F...
+> 1 failed, 17 passed, 3 skipped in 0.97s
+> ```
+
+Stage-2 call, 2026-12-05: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1415 files, 6695 commits, 12 rules.
