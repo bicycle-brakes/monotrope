@@ -35,3 +35,18 @@ context: |
   Architecture change: none.
 
 In the context of lanes that park on minor rows, facing a choice between building the exception and keeping every row a stop, we decided to build it, to keep night runs moving, accepting that the orchestrator settles small details itself — 2026-12-04
+
+## Orchestrator `[DETAIL]` resolutions for round-1 spec review (S-1..S-11, 2026-12-05)
+
+The change is `class: bounded`; the orchestrator settles these rows under WORKFLOW §4.
+
+- **[DETAIL] S-1:** reading B, as Q-1's answer says: an orchestrator's detail answer releases the `[AMBIGUITY]` row it names from round two on; no `Q-<n> · Ambiguity` record is needed for it.
+- **[DETAIL] S-2:** reading A. A row is released only when the exception itself applies, that is when the only body changes since the review are eligible detail answers.
+- **[DETAIL] S-3 and S-4:** the bead's reading. Once a detail answer has been added since the review, any other body change in any version makes the review stale; the final-draft route then does not admit it either. The final-draft route stays unchanged for edits that add no detail answer (criterion 8).
+- **[DETAIL] S-5:** the refuting cases name inputs today's code refuses: the newest review at round two plus one detail-only edit, and the newest review at round three plus two separate detail-only commits.
+- **[DETAIL] S-6:** one detail answer is one line `[DETAIL] S-<n>: <answer and reason>` in Open decisions. `S-<n>` must occur exactly once as a row ID in the newest qualifying review block; an entry names exactly one row. The text after the colon must not be empty; its content is not judged.
+- **[DETAIL] S-7:** Open decisions runs from the line `## Open decisions` to the next line starting `## ` outside a fenced block, or to the end of the file. A missing, duplicated or fenced heading is an unreadable section, and the exception does not apply. The reviewed section's lines must reappear unchanged and in order in the new section; added lines may only be detail answers and blank lines.
+- **[DETAIL] S-8:** reading B. The template placeholder line `None open.` may be removed when the first detail answer is added; no other reviewed line may go.
+- **[DETAIL] S-9:** reading B. Only rows whose Severity cell is `MINOR` or `[AMBIGUITY]` are eligible; a MAJOR or BLOCKER row holds as today, whatever its Finding text starts with.
+- **[DETAIL] S-10:** the exception applies only when the newest qualifying review is a full Opus review; a fallback block keeps today's rules, including its Opus re-check.
+- **[DETAIL] S-11:** the change also rewrites the night-run sentence in `docs/WORKFLOW.md` on non-BLOCKER answers and §4 step 4, and `prompts/02a-spec-review.md` names the exception; the Definition of Done lists the prompt. Criterion 9 is refuted as well when either document still says that only the maintainer settles every `[AMBIGUITY]` row.
