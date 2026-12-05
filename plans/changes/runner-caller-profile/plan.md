@@ -19,7 +19,7 @@ tags: [plan, runner]
 
 ```text
 For you:     Runner Claude calls use the profile selected by your calling session.
-Done when:   Tests show the selected profile reaches Claude calls and their probe while GLM stays isolated.
+Done when:   Tests show the selected profile reaches Claude calls and their probe, receipts reject a different profile, and GLM stays isolated.
 Appetite:    3 hours for implementation and repairs; stop at the limit.
 Not now:     Changing model routing, usage limits, or Claude profile behavior.
 Pre-mortem:  suppose it failed: most likely because the probe and the actual call use different profiles.
@@ -28,27 +28,32 @@ Starts unless you say stop.
 
 ## Steps
 
-1. Change `scripts/stage2.py`: provide one subscription-Claude environment builder based on the existing allow-list, adding `CLAUDE_CONFIG_DIR` only when present; use it for the keyless work route. Keep `glm_env` and other foreign environments isolated.
-2. Change `scripts/stage2_research_run.py` and `scripts/stage2_availability.py` to use that same builder for Claude swarm calls and the Claude probe. Leave Pi routes untouched.
-3. Change `tests/test_stage2.py`, `tests/test_stage2_swarm.py` and `tests/test_stage2_availability.py` to exercise the actual launch environments with synthetic profiles, unset variables, GLM isolation and non-Claude controls; use existing fake launchers and fixtures. Adjust the test file names only if the existing probe tests live elsewhere, and update the ledger accordingly.
-4. Change `docs/WORKFLOW.md` to explain that subscription Claude calls and their probe use the caller's selected profile when set, sharing its limit and profile behavior, while keyed GLM keeps its temporary profile. The implementation attempt may edit this path; no held path requires an edit.
-5. Run `python3 -m pytest tests/test_stage2.py tests/test_stage2_swarm.py tests/test_stage2_availability.py` and `python3 scripts/jobs.py start -- make verify`; inspect the detached job's result before phase 6.
+1. In `scripts/stage2.py`, resolve the nonempty caller profile once against the runner's startup working directory and supply it through a shared subscription-Claude environment builder; use that builder for keyless work routes, leaving keyed GLM and other child environments isolated.
+2. In `scripts/stage2_research_run.py` and `scripts/stage2_availability.py`, use the same selected profile for Claude swarm seats and probes. Bind the research availability receipt to that profile including unset, and reject mismatched or older unbound receipts before research starts; preserve its existing integrity, freshness and input checks.
+3. In `tests/test_stage2.py`, isolate every Claude test world from the real caller profile with a temporary synthetic profile; exercise work routes, unset and empty values, relative paths, keyed GLM and non-Claude controls. In `tests/test_stage2_swarm.py` and `tests/test_stage2_research_availability.py`, exercise swarm launch and probe environments and receipt matching, mismatch and missing binding, including unset and relative profiles.
+4. In `docs/WORKFLOW.md`, explain the selected subscription profile, shared usage limit, receipt binding and retained GLM isolation.
+5. Run `python3 -m pytest tests/test_stage2.py tests/test_stage2_swarm.py tests/test_stage2_research_availability.py` and `python3 scripts/jobs.py start -- make verify`; inspect the detached job result before phase 6.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_subscription_claude_uses_caller_profile — a keyless work call drops or changes the selected path.
-- 2: not yet written tests/test_stage2_swarm.py::test_claude_swarm_uses_caller_profile — a Claude seat drops or changes the selected path.
-- 3: not yet written tests/test_stage2_availability.py::test_claude_probe_uses_caller_profile — the probe drops or changes the selected path.
-- 4: not yet written tests/test_stage2.py::test_subscription_claude_omits_unset_profile — a keyless work call synthesizes a path.
-- 4: not yet written tests/test_stage2_swarm.py::test_claude_swarm_omits_unset_profile — a seat synthesizes a path.
-- 4: not yet written tests/test_stage2_availability.py::test_claude_probe_omits_unset_profile — the probe synthesizes a path.
-- 5: not yet written tests/test_stage2.py::test_glm_keeps_temporary_profile — a keyed GLM call receives the caller's profile or a nonempty directory.
-- 6: not yet written tests/test_stage2.py::test_other_children_do_not_inherit_claude_profile — Codex, Pi or verification receives the caller's profile through the runner.
+- 1: not yet written tests/test_stage2.py::test_subscription_claude_uses_caller_profile — a spec-review, fallback or explicit Stage-1 route drops the profile.
+- 2: not yet written tests/test_stage2_swarm.py::test_claude_swarm_uses_caller_profile — a Claude seat drops the profile.
+- 3: not yet written tests/test_stage2_research_availability.py::test_claude_probe_uses_caller_profile — the probe drops the profile.
+- 4: not yet written tests/test_stage2_research_availability.py::test_relative_profile_resolves_at_runner_start — a scratch directory changes the selected profile.
+- 5: not yet written tests/test_stage2.py::test_subscription_claude_omits_unset_profile — an empty or unset value reaches a work call.
+- 5: not yet written tests/test_stage2_research_availability.py::test_probe_omits_unset_profile — an empty or unset value reaches the probe.
+- 5: not yet written tests/test_stage2_swarm.py::test_claude_swarm_omits_unset_profile — an empty or unset value reaches a seat.
+- 6: not yet written tests/test_stage2.py::test_glm_keeps_temporary_profile — a keyed GLM call receives the caller's profile or a nonempty directory.
+- 7: not yet written tests/test_stage2.py::test_other_children_do_not_inherit_claude_profile — Codex, Pi or verification receives the caller's profile through the runner.
+- 8: not yet written tests/test_stage2_research_availability.py::test_research_receipt_records_profile — the receipt omits or misstates the selected profile or unset state.
+- 9: not yet written tests/test_stage2_research_availability.py::test_research_receipt_rejects_profile_mismatch — a changed or missing binding permits research calls.
+- 10: not yet written tests/test_stage2.py::test_world_never_reads_caller_claude_profile — a fake Claude sees or lists the real profile.
 
 ## Do not touch
 
-Leave model routing, retries, credentials, actual profiles, GLM isolation and held paths alone.
+Leave model routing, retries, credentials, actual profiles, GLM isolation and held paths alone. No ADR or design is due for this bounded change.
 
 ## Time used
 
 2026-12-05 05:15:09–05:17:05 UTC, 116 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-05 05:22:27–05:24:23 UTC, 116 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
