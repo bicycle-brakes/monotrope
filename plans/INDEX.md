@@ -769,7 +769,10 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/ledger-adoption-date/spec.md`](changes/ledger-adoption-date/spec.md) | draft | none | 2026-11-28 | coding-harness-64fa |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
 | [`changes/minor-rows-do-not-hold/decisions.md`](changes/minor-rows-do-not-hold/decisions.md) | draft | none | 2026-12-05 | coding-harness-fyf8 |
+| [`changes/minor-rows-do-not-hold/findings.md`](changes/minor-rows-do-not-hold/findings.md) | draft | none | 2026-12-05 | coding-harness-fyf8 |
+| [`changes/minor-rows-do-not-hold/plan.md`](changes/minor-rows-do-not-hold/plan.md) | draft | none | 2026-12-05 | coding-harness-fyf8 |
 | [`changes/minor-rows-do-not-hold/research.md`](changes/minor-rows-do-not-hold/research.md) | draft | none | 2026-12-05 | coding-harness-fyf8 |
+| [`changes/minor-rows-do-not-hold/spec.md`](changes/minor-rows-do-not-hold/spec.md) | draft | none | 2026-12-05 | coding-harness-fyf8 |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |
