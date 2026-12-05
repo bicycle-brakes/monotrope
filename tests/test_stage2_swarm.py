@@ -2750,7 +2750,14 @@ def test_volatile_fact_governance_remains_a_human_proposal(sworld: SwarmWorld) -
     sworld.complete(**{"repository:6": [{"stdout": json.dumps(report)}]})
     assert sworld.run() == 0
     assert '"governance": "central"' in published_text(sworld)
-    done = subprocess.run(["git", "status", "--porcelain"], cwd=sworld.root, capture_output=True, text=True, check=True)
+    # Every untracked file by name: the new evidence directory would otherwise be listed only as itself.
+    done = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=all"],
+        cwd=sworld.root,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     sidecars = sorted(str(path.relative_to(sworld.root)) for path in evidence_dir(sworld).glob("*.md"))
     assert [line.split()[-1] for line in done.stdout.splitlines()] == sorted(
         ["plans/INDEX.md", "plans/changes/demo/research.md", *sidecars]
@@ -2957,7 +2964,14 @@ def test_only_the_runner_appends_research(sworld: SwarmWorld) -> None:
         seed.encode("utf-8"), producer=stage2_research_run.SWARM_PUBLISHER, day=stage2.today()
     ).decode("utf-8")
     assert now.startswith(prepared), "only the publication's own header correction precedes the appended record"
-    done = subprocess.run(["git", "status", "--porcelain"], cwd=sworld.root, capture_output=True, text=True, check=True)
+    # Every untracked file by name: the new evidence directory would otherwise be listed only as itself.
+    done = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=all"],
+        cwd=sworld.root,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
     sidecars = sorted(str(path.relative_to(sworld.root)) for path in evidence_dir(sworld).glob("*.md"))
     assert [line.split()[-1] for line in done.stdout.splitlines()] == sorted(
         ["plans/INDEX.md", "plans/changes/demo/research.md", *sidecars]

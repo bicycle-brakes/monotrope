@@ -413,7 +413,9 @@ def render_synthesis(judge: dict, reports: list[dict], inventory: dict, run_id: 
             items.append(f"  path: {entry['path']}")
         if entry.get("claims"):
             items.append("  claims: " + ", ".join(entry["claims"]))
-    sections.append(("Open handoff items", items))
+    # The open inventory is always stated: an empty one says so, so a reader never mistakes a
+    # missing section for an unread one.
+    sections.append(("Open handoff items", items or ["- none: the run derived no open handoff item"]))
     comparisons: list[str] = []
     for label, key in (
         ("practice", "practice_comparison"),
@@ -451,20 +453,33 @@ def failed_slot_names(slots: list[dict]) -> list[str]:
     """The unrescued required slots that ran and failed or were refused, named with which (criterion 5).
 
     A slot its successful substitute rescued is not named; optional free seats are never named; a
-    refusal keeps its own label, because such a slot never launched.
+    refusal keeps its own label, because such a slot never launched. A `failed` outcome is one a
+    launched attempt reported: a slot that never started is `not-started` or `cancelled`, and only
+    counts (criterion 24). Correction and substitute rows answer their logical seat, which is named
+    once, under its own id.
     """
     names = []
     for row in slots:
-        if not row.get("required") or row.get("corrects") is not None:
+        if not _logical_row(slots, row):
             continue
         if _slot_completed(slots, row):
             continue
         outcome = _resolved_outcome(slots, row)
+        name = row.get("substitutes") or row["slot_id"]
         if outcome == "refused":
-            names.append(f"{row['slot_id']} refused")
-        elif outcome == "failed" and row.get("started"):
-            names.append(f"{row['slot_id']} failed")
+            names.append(f"{name} refused")
+        elif outcome == "failed":
+            names.append(f"{name} failed")
     return sorted(names)
+
+
+def _logical_row(slots: list[dict], row: dict) -> bool:
+    """Whether a row stands for its required logical seat: not a correction attempt, and not a
+    substitute whose logical seat has a row of its own (a seat swapped before launch has none)."""
+    if not row.get("required") or row.get("corrects") is not None:
+        return False
+    logical = row.get("substitutes")
+    return logical is None or not any(other.get("slot_id") == logical for other in slots)
 
 
 def not_completed_count(slots: list[dict]) -> int:
@@ -473,14 +488,7 @@ def not_completed_count(slots: list[dict]) -> int:
     Optional free seats stay out of the count; a substitute answers its logical seat, not a second
     one, so a rescued slot counts once or not at all.
     """
-    return sum(
-        1
-        for row in slots
-        if row.get("required")
-        and row.get("corrects") is None
-        and row.get("substitutes") is None
-        and not _slot_completed(slots, row)
-    )
+    return sum(1 for row in slots if _logical_row(slots, row) and not _slot_completed(slots, row))
 
 
 def status_line(run_id: str, status: str, slots: list[dict] | None = None) -> str:
@@ -881,11 +889,19 @@ class Run:
             print(f"swarm: restored the missing reference to {path} in research.md; nothing was deleted")
 
     def stored_reference(self, path: str) -> bytes | None:
-        """The newest stored run's exact reference append bytes for one sidecar path, if any."""
+        """The newest stored run's exact reference append bytes for one sidecar path, if any.
+
+        ``path`` is change-relative, as the reference names it; the stored record keeps the
+        repository-relative path, so both are compared in that one form.
+        """
         assert self.store is not None
+        wanted = f"{self.folder_rel}/{path}"
         for run in reversed(self.store.runs()):
-            record = stored_evidence(run.get("binding") or {})
-            if record is not None and record[0] == path:
+            try:
+                record = stored_evidence(run.get("binding") or {})
+            except ResearchSnapshotError:
+                continue
+            if record is not None and record[0] == wanted:
                 return record[2]
         return None
 

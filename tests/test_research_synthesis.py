@@ -184,7 +184,8 @@ def test_incomplete_summary(sworld: SwarmWorld) -> None:
     assert "\n" not in line, "the incomplete summary stays on its one line"
     assert "status: incomplete" in line
     assert "failed slots: topics-3-1 failed" in line
-    assert "not completed: 1 required slots." in line
+    # The failed topic seat and the judge it kept from starting: never-started required slots count (criterion 24).
+    assert "not completed: 2 required slots." in line
     envelope = research_records.parse_envelopes(research, "t")[0]
     refs = research_records.reference_lines(envelope.text)
     assert len(refs) == 1 and refs[0].run_id == envelope.run_id
@@ -338,11 +339,12 @@ def test_invalid_sidecars(tmp_path: Path) -> None:
     )
     refuse(alien, tmp_path / "alien", "not this run's own sidecar")
 
+    # A sidecar whose own envelope carries a reference: its digest matches, so only the nesting is refused.
     nested = evidence_folder("nested")
-    (nested / "research.md").write_text(slim_text(RUN, digest), encoding="utf-8")
-    nested_data, _ = sidecar_bytes(RUN, slim_text(RUN, digest))
+    nested_data, nested_digest = sidecar_bytes(RUN, slim_text(RUN, digest))
+    (nested / "research.md").write_text(slim_text(RUN, nested_digest), encoding="utf-8")
     (nested / research_records.EVIDENCE_DIR / f"{RUN}.md").write_bytes(nested_data)
-    refuse(slim_text(RUN, digest), nested, "carries no reference of its own")
+    refuse(slim_text(RUN, nested_digest), nested, "carries no reference of its own")
 
 
 def test_orphan_sidecars(tmp_path: Path) -> None:
@@ -576,7 +578,8 @@ def test_sidecar_header() -> None:
     assert header["status"] == "draft" and header["implementation_status"] == "none"
     assert header["produced_by"] == {"kind": "llm-session", "name": "stage2-research-swarm", "version": DAY}
     assert header["review"] == {"status": "pending", "approved_by": None, "approved_at": None}
-    assert header["date"] == header["last_reviewed"] == header["updated"] == DAY
+    # YAML reads an unquoted day as a date; the registry's other artefacts write theirs the same way.
+    assert [str(header[name]) for name in ("date", "last_reviewed", "updated")] == [DAY] * 3
     assert research_census.metadata_problems(header, matched.group(1)) == []
 
 
@@ -660,7 +663,8 @@ def test_orphan_reference_is_restored(sworld: SwarmWorld, capsys: pytest.Capture
     sidecar = evidence_dir(sworld) / f"{first_run}.md"
     assert sidecar.is_file()
     published = sworld.research.read_text(encoding="utf-8")
-    prepared = stage2_research_run.BLOCK.sub("", published)[:-1]  # the file an interrupted publication left
+    # The prepared file an interrupted publication left: BLOCK takes the separator line with the envelope.
+    prepared = stage2_research_run.BLOCK.sub("", published)
     assert "<!-- research-swarm/v2" not in prepared, "the interrupted file carries no publication yet"
     sworld.research.write_text(prepared, encoding="utf-8")
     sworld.complete()
