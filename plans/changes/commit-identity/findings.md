@@ -647,3 +647,16 @@ Reviewer session: codex 01a24d2c-8866-7943-a0d1-86b3d4432cfe — a fresh session
 Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1438 files, 6803 commits, 12 rules.
 
 Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/commit-identity/plan.md, plans/changes/commit-identity/spec.md — unchanged
+
+Stage-2 call, 2026-12-06: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1438 files, 6818 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-06
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | tests/test_repo_settings.py::_trailers, scripts/stage2.py::_commit_checkpoint | A repository-local Git setting `trailer.assisted-by.key=Other` rewrites `Assisted-by` to `Other` when trailers are parsed. An in-scope runner commit with a valid `Assisted-by` trailer is then rejected. The checkpoint writer also inherits that setting and can write `Other` instead of `Assisted-by`. Both paths must preserve the accepted key regardless of local trailer configuration. Mechanism: local-trailer-configuration (criteria 5 and 13) | Codex | rejected — outside the threat model: a repository-local git setting that renames trailers is the operator's own misconfiguration; whoever can write .git/config can also alias any command, so neither the check nor the checkpoint writer defends against it (orchestrator, 2026-12-06) | — |
+
+Reviewed commit: 8ccf21657d3fbd83115b8cfb3241c935bde2faa0
+
+Phase 6 verdict: codex 01a24d82-ba35-7e60-a87a-04f95078b1fc, 2026-12-06
+Reviewer session: codex 01a24d82-ba35-7e60-a87a-04f95078b1fc — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
