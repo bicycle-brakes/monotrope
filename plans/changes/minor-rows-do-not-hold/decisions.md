@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-05
 created: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 supersedes: null
 superseded_by: null
 bead: coding-harness-fyf8
@@ -64,3 +64,18 @@ The change is `class: bounded`; the orchestrator settles these rows under WORKFL
 - **[DETAIL] S-9:** a detail answer names the row by the ID the review gave it: `[DETAIL] <row id>: <answer and reason>`; the form `S-<n>` is not required.
 - **[DETAIL] S-10:** the second refuting case of criterion 2 is dropped; when another body change prevents the exception, the refusal names the stale review, as today.
 - **[DETAIL] S-11:** criterion 11 is also refuted when `AGENTS.md` carries no sentence about the exception or contradicts it. The orchestrator writes that sentence (maintainer, 2026-12-04).
+
+## Q-2 · Ambiguity S-1 (round 3): the exception and a fallback review
+
+asked: 2026-12-05
+answer: "Ja — maintainer answered on 2026-12-06 (chat): reading A. Criterion 3 does not apply when the newest qualifying review is a fallback block; a fallback keeps today's rules entirely, as the round-1 answer S-10 says."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the detail-answer exception after a fallback review.
+  Intention: the exception stays narrow.
+  Today: the round-1 answer S-10 excludes fallback blocks from the exception.
+  Repository change: the spec says that criterion 3 follows the same boundary.
+  Architecture change: none.
+
+In the context of a fallback review as the newest block, facing a choice between applying criterion 3 and keeping today's rules, we decided to keep today's rules, to keep the exception narrow — 2026-12-06
