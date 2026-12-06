@@ -365,3 +365,7 @@ Stage-2 call, 2026-12-06: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-06: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1414 files, 6783 commits, 12 rules.
 
 Runner restoration, 2026-12-06: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/architectural-interview-minimum/plan.md, plans/changes/architectural-interview-minimum/spec.md — unchanged
+
+Stage-2 call, 2026-12-06: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1414 files, 6789 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1414 files, 6789 commits, 12 rules.
