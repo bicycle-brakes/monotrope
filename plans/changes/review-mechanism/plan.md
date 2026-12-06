@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-01
 last_reviewed: 2026-12-02
-updated: 2026-12-05
+updated: 2026-12-06
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2.1
