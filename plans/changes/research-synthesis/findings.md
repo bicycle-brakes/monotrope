@@ -1033,3 +1033,5 @@ Stage-2 call, 2026-12-06: repair · attempt 3 · route stage-1 · endpoint claud
 > - L2-13: no fixed line
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/research-synthesis/attempt-3-20261206T154618374793Z-9c2adb35.md
 > ```
+
+Stage-2 call, 2026-12-06: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1417 files, 6767 commits, 12 rules.
