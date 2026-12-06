@@ -217,6 +217,10 @@ JUDGE_KEYS = {
 BLOCK = re.compile(r"\n<!-- research-swarm/v2 run [0-9a-f]+ -->.*?<!-- /research-swarm/v2 -->\n", re.S)
 
 
+class EvidenceWriteError(OSError):
+    """The evidence sidecar could not be published."""
+
+
 class Stop(Exception):
     """The run cannot go on: `code` 1 is an incomplete run, 2 a security refusal."""
 
@@ -316,7 +320,7 @@ def neutralise_record_markers(text: str) -> str:
 # The run part is the full hex run id the reports use (32 hex characters today), so the match
 # starts at the id's first character; a fixed shorter length would match only the id's tail and
 # every real citation would read as unknown.
-CLAIM_IN_TEXT = re.compile(r"[0-9a-f]+/[0-9]+/[^\s/]+/C[1-7]")
+CLAIM_IN_TEXT = re.compile(r"[0-9a-f]+/[0-9]+/[^\s/]+/C[0-9]+")
 _FENCE_LINE = re.compile(r"^( {0,3})(`{3,}|~{3,})")
 _NONE_ROW = "- none: the judge reported none in this category"
 
@@ -3010,11 +3014,9 @@ class Run:
         same prepared bytes, apart from the current updated stamp, which the binding normalizes on
         resume.
 
-        A failed binding, sidecar or clearing write (F-20, criterion 57) does not lose the record:
-        the status is rewritten to incomplete with the reason of the part that failed - the evidence
-        sidecar by name, the state store as ``state-store-unwritable`` - and without a sidecar the
-        record publishes once, inline; ``self.store_failure`` carries the status the run must end
-        with. No sidecar is ever deleted (criterion 27). With ``clear`` the stored runs are moved aside after the binding write and
+        A failed evidence write stops publication, leaving stored work available for retry. A failed
+        binding or clearing write records an incomplete status naming the state store; ``self.store_failure``
+        carries the status the run must end with. No sidecar is ever deleted (criterion 27). With ``clear`` the stored runs are moved aside after the binding write and
         before the publication (F-30): a failure to do so ends the run incomplete with the same
         reason, in the record itself. They are deleted once the publication succeeded, and restored
         when it raised (F-28), so a failed publication keeps every result reusable.
@@ -3046,16 +3048,11 @@ class Run:
 
         text = self.compose(status)
         written_status = status  # the status the first sidecar carries, before any store failure rewrites it
-        evidence: tuple[str, str] | None = None
         try:
             evidence = self.write_evidence(text)
         except OSError as error:
-            # The evidence file failed, not the state store (L1-22): the reason names the sidecar. With
-            # no sidecar there is no reference: the record publishes inline, the form every reader has
-            # always measured, so nothing is lost and the change stays measurable.
-            fail(f"the evidence sidecar could not be written ({error})")
-            text = self.compose(status)
-        slim = text if evidence is None else self.compose_public(status, evidence)
+            raise EvidenceWriteError(f"the evidence sidecar could not be written ({error})") from error
+        slim = self.compose_public(status, evidence)
         staging = None
         try:
             bind(slim, evidence)
@@ -3064,12 +3061,7 @@ class Run:
         except (ResearchSnapshotError, StoreWriteError, OSError) as error:
             fail(f"the research state store failed ({STOP_REASON}: {error})")
             text = self.compose(status)  # the record still lands, and now says why it is incomplete
-            if evidence is None:
-                slim = text
-                with contextlib.suppress(ResearchSnapshotError, StoreWriteError):
-                    bind(slim, None)
-            else:
-                slim = self.recompose(status, text, evidence, bind, written_status)
+            slim = self.recompose(status, text, evidence, bind, written_status)
         try:
             self.runner.publish_research(self.ctx.research, prepared, slim)
         except BaseException:
@@ -3300,11 +3292,13 @@ def run(root: Path, change: str, runner, klass: str, selection: dict) -> None:
                 current.store_failure = status
         try:
             line = current.publish(status, clear=finish_failure is None and status.startswith("complete"))
-        except OSError:
+        except OSError as error:
             # nothing was published (F-28): the stored runs stay reusable, so the run is not left marked complete
             if finish_failure is None:
                 with contextlib.suppress(StoreWriteError):
                     current.store.finish_run(current.run_id, "incomplete", refusal=refusal)
+            if isinstance(error, EvidenceWriteError):
+                raise runner.CallFailed(str(error)) from error
             raise
         if current.store_failure:  # a binding write or the clearing failed (F-20, F-30) or finishing failed (F-26)
             status = current.store_failure

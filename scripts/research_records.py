@@ -202,10 +202,12 @@ class Reference:
 
 def reference_lines(text: str) -> list[Reference]:
     """Every evidence reference line of one text, in document order."""
-    return [
-        Reference(matched.group(1), matched.group(2), matched.group(3), matched.start())
-        for matched in REFERENCE.finditer(text)
-    ]
+    matches = list(REFERENCE.finditer(text))
+    valid_starts = {matched.start() for matched in matches}
+    for candidate in re.finditer(r"(?m)^evidence:[^\r\n]*", text):
+        if candidate.start() not in valid_starts:
+            raise EvidenceProblem(f"malformed evidence reference: {candidate.group()}")
+    return [Reference(match.group(1), match.group(2), match.group(3), match.start()) for match in matches]
 
 
 @dataclass
@@ -300,11 +302,11 @@ def is_published(text: str, run_id: str, folder: Path | None) -> bool:
     for envelope in envelopes:
         if envelope.run_id != run_id:
             continue
-        if not reference_lines(envelope.text):
-            return True
-        if folder is None:
-            return False
         try:
+            if not reference_lines(envelope.text):
+                return True
+            if folder is None:
+                return False
             read_sidecar(envelope, folder, "research.md")
         except EvidenceProblem:
             return False

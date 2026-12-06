@@ -846,8 +846,9 @@ def test_repair_reference_rebuilt_from_sidecar(sworld: SwarmWorld, capsys: pytes
 
 
 def test_repair_reference_reader_has_no_dead_guard() -> None:
-    # L1-10. Planted fault: a caller guards reference_lines against an EvidenceProblem it never raises.
-    assert research_records.reference_lines("evidence: nonsense\r\n\x00 · sha256 zz") == []
+    # L1-10. Malformed references are now refused, while callers avoid redundant guards.
+    with pytest.raises(research_records.EvidenceProblem, match="malformed evidence"):
+        research_records.reference_lines("evidence: nonsense\r\n\x00 · sha256 zz")
     for method in (stage2_research_run.Run.recover_orphans, stage2_research_run.Run.verify_evidence):
         tree = ast.parse(textwrap.dedent(inspect.getsource(method)))
         for node in ast.walk(tree):
@@ -859,7 +860,7 @@ def test_repair_reference_reader_has_no_dead_guard() -> None:
                 for call in ast.walk(statement)
                 if isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute)
             }
-            assert "reference_lines" not in called, f"{method.__name__} guards reference_lines, which never raises"
+            assert "reference_lines" not in called, f"{method.__name__} has a redundant reference_lines guard"
 
 
 def test_repair_index_failure_is_reported(
@@ -977,7 +978,9 @@ def test_repair_census_refuses_what_the_reader_refuses(tmp_path: Path) -> None:
         research_census.publication_evidence(slim, folder)
 
 
-def test_repair_evidence_write_failure_is_named(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_repair_evidence_write_failure_is_named(
+    sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     # L1-22. Planted fault: a failed sidecar write is published under the state store's unwritable reason.
     def broken(_self: object, _text: str) -> tuple[str, str]:
         raise OSError("evidence disk full")
@@ -985,9 +988,8 @@ def test_repair_evidence_write_failure_is_named(sworld: SwarmWorld, monkeypatch:
     monkeypatch.setattr(stage2_research_run.Run, "write_evidence", broken)
     sworld.complete()
     assert sworld.run() == 1
-    line = published_status_line(sworld.research.read_text(encoding="utf-8"))
-    assert "the evidence sidecar could not be written (evidence disk full)" in line, line
-    assert "state-store-unwritable" not in line, line
+    assert "evidence disk full" in capsys.readouterr().err
+    assert "<!-- research-swarm/v2 run " not in sworld.research.read_text(encoding="utf-8")
 
 
 def test_repair_cr_reference_and_fence_preserve_text() -> None:
@@ -1219,3 +1221,24 @@ def test_census_uses_evidence_envelope_day(tmp_path: Path) -> None:
     folder, slim = write_publication(tmp_path, RUN, envelope_text=original)
     slim = re.sub(research_census.SWARM_DAY, "## Research swarm — 2030-01-02", slim)
     assert research_census.publication_evidence(slim, folder) == ("stage2-research-swarm", evidence_day)
+
+
+def test_repair_unknown_claim_beyond_seven() -> None:
+    known = f"{RUN}/1/seat-a/C1"
+    unknown = f"{RUN}/1/seat-a/C8"
+    reports = [claim_report(known, [{"citation": "source", "supported": True}])]
+    text = stage2_research_run.render_synthesis(judge([f"fact {known} and {unknown}"]), reports, {"items": []}, RUN)
+    assert f"unknown claim {unknown}" in text
+    assert "evidence: source" in text
+    assert "no claim cited" not in text
+
+
+def test_repair_malformed_reference_refused_by_census(tmp_path: Path) -> None:
+    folder, slim = write_publication(tmp_path, RUN)
+    ref = research_records.reference_lines(slim)[0]
+    malformed = slim.replace(ref.digest, "g" + ref.digest[1:])
+    (folder / ref.path).unlink()
+    with pytest.raises(ValueError, match="evidence"):
+        research_census.publication_evidence(malformed, folder)
+    with pytest.raises(research_records.EvidenceProblem, match="evidence"):
+        research_records.reference_lines(malformed)

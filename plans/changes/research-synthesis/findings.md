@@ -1142,3 +1142,22 @@ Book each row from your own evidence as `fixed — tests/<path>::<function>`, se
 Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1422 files, 6773 commits, 12 rules.
 
 Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+
+Stage-2 call, 2026-12-06: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1428 files, 6777 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-06
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-5 | MAJOR | SPEC | base | `scripts/stage2_research_run.py` — `_render_items` | A supported fact citing an unknown claim ending in `C8` is marked `no claim cited` instead of naming the unknown claim. The judge accepts the fact as a free string, but the renderer only recognizes claim suffixes `C1` through `C7`. [Criterion 23] | Codex | fixed — tests/test_research_synthesis.py::test_repair_unknown_claim_beyond_seven | — |
+| P6-6 | MAJOR | SPEC | base | `scripts/stage2_research_run.py` — `publish` | If writing the evidence sidecar fails, the runner publishes the incomplete run inline in `research.md`. The publication then has no sidecar, relative evidence path or digest, and its incomplete summary lacks those fields. [Criteria 4, 6 and 7] | Codex | fixed — tests/test_research_synthesis.py::test_repair_evidence_write_failure_is_named | — |
+| P6-7 | MAJOR | SPEC | base | `scripts/research_records.py` — `reference_lines`; `scripts/research_census.py` — `publication_evidence` | If a slim envelope contains a malformed evidence reference, such as a digest with one non-hexadecimal character, the reference parser returns no reference. The census then attributes the envelope as a swarm publication without reading or refusing its sidecar. Malformed referenced evidence must not be measured. [Criteria 9 and 10] | Codex | fixed — tests/test_research_synthesis.py::test_repair_malformed_reference_refused_by_census | — |
+
+Reviewed commit: 88e33ec5bd8aa5dcc48272564c357aa60145bd41
+
+Phase 6 verdict: codex 01a24c9b-6504-7592-894e-39ec92002ec8, 2026-12-06
+Reviewer session: codex 01a24c9b-6504-7592-894e-39ec92002ec8 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1428 files, 6777 commits, 12 rules.
+
+Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
