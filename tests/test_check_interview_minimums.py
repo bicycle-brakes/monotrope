@@ -1428,3 +1428,14 @@ def test_gate_catalog_describes_architectural_adoption() -> None:
     assert "five answers for an architectural change dated after the later" in text
     assert "gate adoption day and the separate `interview-minimums-architectural` adoption day" in text
     assert "effective day is exempt" in text
+
+
+def test_adoption_contract_names_the_architectural_key() -> None:
+    # Loop row L2-3: the travelling reader's contract documents the second,
+    # non-gate entry its gate reads, so a kit repository is not told to write
+    # a key the contract does not know.
+    import adoption
+
+    doc = " ".join((adoption.__doc__ or "").split())
+    assert "`interview-minimums-architectural` holds the day" in doc
+    assert "no gate id of `decisions/gates.yaml`" in doc

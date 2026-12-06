@@ -10,6 +10,13 @@ gate id of `decisions/gates.yaml` to the day, an unquoted YAML date:
     adopted:
       interview-minimums: 2026-10-08
 
+A gate whose duty for one class starts on a later day keeps that day under
+its own id with a suffix: `interview-minimums-architectural` holds the day from
+which the architectural class owes its five (bead coding-harness-hg6w). Such a
+key is no gate id of `decisions/gates.yaml`; the gate that owns the prefix is
+its only reader, through `adopted_or_absent`, and its absence keeps the older
+rule.
+
 `adopted_on(root, gate)` is the one reader. It neither writes nor guesses a
 day: a record it cannot read, or a gate with no day in it, raises
 `NotRecorded`, and the caller says "not measured" (ADR 0014, ADR 0013 for the
