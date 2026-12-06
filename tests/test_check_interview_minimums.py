@@ -1249,8 +1249,10 @@ def test_documentation_names_which_adoption_day_applies() -> None:
     assert duty in workflow
     assert "the applicable adoption day exempts a change dated on or before it" in workflow
     assert "when its spec `date` is later than the applicable adoption day" in workflow
-    howit = " ".join((REPO / "docs" / "how-it-works.md").read_text(encoding="utf-8").split())
-    assert "the effective day itself is exempt" in howit
+    overview = REPO / "docs" / "how-it-works.md"
+    if overview.is_file():
+        howit = " ".join(overview.read_text(encoding="utf-8").split())
+        assert "the effective day itself is exempt" in howit
 
 
 def test_documentation_states_architectural_minimum() -> None:
@@ -1263,11 +1265,13 @@ def test_documentation_states_architectural_minimum() -> None:
     workflow = (REPO / "docs" / "WORKFLOW.md").read_text(encoding="utf-8")
     assert "architectural` change owes five from its own adoption day" in workflow
     assert "interview-minimums-architectural" in workflow
-    howit = (REPO / "docs" / "how-it-works.md").read_text(encoding="utf-8")
-    assert "five after its effective adoption day" in howit
-    assert "day itself is exempt" in howit
-    assert "interview-minimums-architectural" in howit
-    assert "five when it creates or changes its ADR" not in howit
+    overview = REPO / "docs" / "how-it-works.md"
+    if overview.is_file():
+        howit = overview.read_text(encoding="utf-8")
+        assert "five after its effective adoption day" in howit
+        assert "day itself is exempt" in howit
+        assert "interview-minimums-architectural" in howit
+        assert "five when it creates or changes its ADR" not in howit
     prompt = (REPO / "prompts" / "01a-interview.md").read_text(encoding="utf-8")
     assert "five only when" not in prompt
     assert "five when it creates" not in prompt
@@ -1366,7 +1370,10 @@ def test_unreadable_architectural_adr_owner_is_not_counted_as_dated(repo: Path) 
 
 
 def test_class_overview_exempts_architectural_effective_day() -> None:
-    text = (REPO / "docs/how-it-works.md").read_text(encoding="utf-8")
+    overview = REPO / "docs/how-it-works.md"
+    if not overview.is_file():
+        return
+    text = overview.read_text(encoding="utf-8")
     assert "five after its effective adoption day | always" in text
     assert "day itself is exempt" in text
 
@@ -1383,3 +1390,41 @@ def test_workflow_names_applicable_adoption_days() -> None:
     assert "architectural class minimum that is the later of the two days" in text
     assert "The gate day also exempts it from the agreement" in text
     assert "later than the repository's adoption day" not in text
+
+
+def test_documentation_checks_survive_kit_without_class_overview(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for relative in ("docs/WORKFLOW.md", "prompts/01a-interview.md"):
+        target = tmp_path / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text((REPO / relative).read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setitem(globals(), "REPO", tmp_path)
+    for check in (
+        test_documentation_states_architectural_minimum,
+        test_documentation_names_which_adoption_day_applies,
+        test_class_overview_exempts_architectural_effective_day,
+    ):
+        try:
+            check()
+        except FileNotFoundError as exc:
+            pytest.fail(f"kit documentation checks must tolerate an absent class overview: {exc}")
+
+
+def test_manifest_names_the_class_overview_as_not_travelling() -> None:
+    # Loop row L2-1: the kit copies this test file but not docs/how-it-works.md,
+    # so the file's manifest reason must say that its overview half skips.
+    manifest = REPO / "scripts" / "kit" / "manifest.yaml"
+    if not manifest.is_file():
+        return
+    text = manifest.read_text(encoding="utf-8")
+    entry = text.split("prefix: tests/test_check_interview_minimums.py", 1)[1].split("prefix:", 1)[0]
+    assert "docs/how-it-works.md" in entry, "the manifest does not say the overview half skips in the kit"
+
+
+def test_gate_catalog_describes_architectural_adoption() -> None:
+    text = (REPO / "docs/governance/gate-catalog.md").read_text(encoding="utf-8")
+    text = " ".join(text.split())
+    assert "five answers for an architectural change dated after the later" in text
+    assert "gate adoption day and the separate `interview-minimums-architectural` adoption day" in text
+    assert "effective day is exempt" in text

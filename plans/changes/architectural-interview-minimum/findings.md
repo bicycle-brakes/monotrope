@@ -291,3 +291,77 @@ Stage-2 call, 2026-12-06: repair · attempt 3 · route stage-1 · endpoint claud
 > ```
 
 Stage-2 call, 2026-12-06: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1414 files, 6778 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-06
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L2-3 — `decisions/gates.yaml`, `docs/adr/0014-a-change-claims-its-adr-files.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L2-3 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/architectural-interview-minimum@bf2ca2b1/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6783 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/governance/gate-catalog.md` +1 -1
+> - `tests/test_check_interview_minimums.py` +42 -8
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/architectural-interview-minimum/plan.md, plans/changes/architectural-interview-minimum/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_adoption.py`, `tests/test_check_interview_minimums.py`, `tests/test_gate_catalog.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ........................................................................ [ 32%]
+> .................F...................................................... [ 64%]
+> ........................................................................ [ 96%]
+> .......                                                                  [100%]
+> =================================== FAILURES ===================================
+> _____________________ test_catalog_matches_declared_gates ______________________
+> [gw4] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_catalog_matches_declared_gates() -> None:
+>         """Criterion 1: the committed inventory holds every declared gate, exactly once, field by field."""
+>         alle = gates()
+>         rows = _rows(_generated_block(CATALOG.read_text(encoding="utf-8")))
+>         assert len(rows) == len(alle), f"{len(rows)} rows for {len(alle)} declared gates"
+> >       assert _drift(alle, rows) == []
+> E       assert ['interview-m...ts cut-off."'] == []
+> E         
+> E         Left contains one more item: 'interview-minimums: reason reads "A feature that merged without its maintainer\'s answers is the guess phase 1a exist...stinct answered records per class, sees ADR paths in every diff state, and holds the stock exempt before its cut-off."'
+> E         Use -v to get more diff
+>
+> tests/test_gate_catalog.py:205: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_gate_catalog.py::test_catalog_matches_declared_gates - asse...
+> 1 failed, 222 passed in 22.08s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/architectural-interview-minimum/attempt-1-20261206T185206619725Z-d58ca5f6.md
+> ```
+
+Stage-2 call, 2026-12-06: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1414 files, 6783 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/governance/gate-catalog.md` +5 -1
+> - `tests/test_check_interview_minimums.py` +4 -4
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/architectural-interview-minimum/plan.md, plans/changes/architectural-interview-minimum/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_adoption.py`, `tests/test_check_interview_minimums.py`, `tests/test_gate_catalog.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L2-1: tests/test_check_interview_minimums.py::test_documentation_checks_survive_kit_without_class_overview: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/architectural-interview-minimum/attempt-2-20261206T185206619725Z-d58ca5f6.md
+> ```
+
+Stage-2 call, 2026-12-06: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1414 files, 6783 commits, 12 rules.
+
+Runner restoration, 2026-12-06: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/architectural-interview-minimum/plan.md, plans/changes/architectural-interview-minimum/spec.md — unchanged
