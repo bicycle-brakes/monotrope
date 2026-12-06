@@ -47,16 +47,18 @@ def publication_evidence(body: str, folder: Path | None = None) -> tuple[str | N
     singles = list(SINGLE_PUBLICATION.finditer(visible))
     try:
         envelopes = research_records.parse_envelopes(visible, "census")
+        evidence_texts = {}
         if folder is not None:
             for envelope in envelopes:
                 if research_records.reference_lines(envelope.text):
-                    research_records.read_sidecar(envelope, folder, "census")
+                    publication = research_records.read_sidecar(envelope, folder, "census")
+                    evidence_texts[envelope.start] = publication.evidence_envelope.text
             orphans = research_records.orphan_sidecars(visible, folder)
             if orphans:
                 raise research_records.EvidenceProblem(f"evidence sidecar {orphans[0]} has no reference")
     except research_records.EvidenceProblem as error:
         raise ValueError(f"the research publication is refused by the evidence reader ({error})") from error
-    swarms = [(envelope.start, envelope.text) for envelope in envelopes]
+    swarms = [(envelope.start, evidence_texts.get(envelope.start, envelope.text)) for envelope in envelopes]
     if swarms and (not singles or swarms[-1][0] > singles[-1].start()):
         return "stage2-research-swarm", max(SWARM_DAY.findall(swarms[-1][1]), default=None)
     if not singles:

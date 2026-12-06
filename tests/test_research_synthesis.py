@@ -1175,3 +1175,47 @@ def test_repair_runner_stamps_its_sidecar(sworld: SwarmWorld, monkeypatch: pytes
     on_sidecar = re.search(r"(?m)^updated: (.*)$", sidecar)
     assert on_research is not None and on_sidecar is not None
     assert on_sidecar.group(1) == on_research.group(1), "the sidecar is stamped like research.md"
+
+
+def test_evidence_entries_retain_all_fields() -> None:
+    claim = f"{RUN}/1/seat-a/C1"
+    entries = [
+        {
+            "citation": "https://example.com",
+            "kind": "page",
+            "supported": True,
+            "excerpt": "a page excerpt",
+            "truncated": False,
+        },
+        {"citation": "missing", "supported": False, "reason": "not found"},
+    ]
+    text = stage2_research_run.render_synthesis(
+        judge([f"fact ({claim})"]), [claim_report(claim, entries)], {"items": []}, RUN
+    )
+    assert '"excerpt": "a page excerpt"' in text
+    assert '"truncated": false' in text
+    assert '"reason": "not found"' in text
+
+
+def test_sidecar_symlink_outside_evidence_refused(tmp_path: Path) -> None:
+    folder, slim = write_publication(tmp_path, RUN)
+    sidecar = folder / research_records.EVIDENCE_DIR / f"{RUN}.md"
+    outside = tmp_path / "outside.md"
+    outside.write_bytes(sidecar.read_bytes())
+    sidecar.unlink()
+    sidecar.symlink_to(outside)
+    envelope = research_records.parse_envelopes(slim, "test")[0]
+    try:
+        research_records.read_sidecar(envelope, folder, "test")
+    except research_records.EvidenceProblem as error:
+        assert "outside" in str(error)
+    else:
+        pytest.fail("a symlink outside the evidence directory must be refused")
+
+
+def test_census_uses_evidence_envelope_day(tmp_path: Path) -> None:
+    evidence_day = "2026-12-01"
+    original = run_text(RUN).replace("\n", f"\n## Research swarm — {evidence_day}\n", 1)
+    folder, slim = write_publication(tmp_path, RUN, envelope_text=original)
+    slim = re.sub(research_census.SWARM_DAY, "## Research swarm — 2030-01-02", slim)
+    assert research_census.publication_evidence(slim, folder) == ("stage2-research-swarm", evidence_day)

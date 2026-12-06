@@ -343,7 +343,9 @@ def inert(text: str) -> str:
 def _evidence_entry_line(entry: dict) -> str:
     state = "supported" if entry.get("supported") else "unsupported"
     kind = entry.get("kind") if isinstance(entry.get("kind"), str) and entry.get("kind") else "citation"
-    return f"evidence: {inert(str(entry.get('citation', '')))} · {kind} · {state}"
+    extra = {key: value for key, value in entry.items() if key not in ("citation", "kind", "supported")}
+    suffix = f" · {inert(json.dumps(extra, ensure_ascii=False))}" if extra else ""
+    return f"evidence: {inert(str(entry.get('citation', '')))} · {kind} · {state}{suffix}"
 
 
 def _render_items(items: list, claims: dict[str, dict]) -> list[str]:

@@ -220,6 +220,7 @@ class Publication:
     sidecar: str | None = None
     digest: str | None = None
     records: dict[str, list[tuple[str, str]]] | None = None
+    evidence_envelope: Envelope | None = None
 
     @property
     def run_id(self) -> str:
@@ -252,6 +253,9 @@ def read_sidecar(envelope: Envelope, folder: Path, label: str) -> Publication:
         )
     target = folder / ref.path
     try:
+        evidence_dir = folder.resolve() / EVIDENCE_DIR
+        if evidence_dir.resolve() != evidence_dir or target.resolve().parent != evidence_dir:
+            raise EvidenceProblem(f"{label}: {ref.path} resolves outside the change evidence directory")
         data = target.read_bytes()
     except OSError as error:
         raise EvidenceProblem(
@@ -276,7 +280,9 @@ def read_sidecar(envelope: Envelope, folder: Path, label: str) -> Publication:
         raise EvidenceProblem(f"{sub_label}: holds run {sub.run_id}, not run {envelope.run_id}")
     if reference_lines(sub.text):
         raise EvidenceProblem(f"{sub_label}: an evidence sidecar carries no reference of its own")
-    return Publication(envelope=envelope, sidecar=ref.path, digest=ref.digest, records=sub.blocks)
+    return Publication(
+        envelope=envelope, sidecar=ref.path, digest=ref.digest, records=sub.blocks, evidence_envelope=sub
+    )
 
 
 def is_published(text: str, run_id: str, folder: Path | None) -> bool:
