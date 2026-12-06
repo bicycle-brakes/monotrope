@@ -116,7 +116,7 @@ Stage-2 call, 2026-12-06: implement · attempt 1 · route flash · endpoint glm-
 >     answers = detail_outcome(root, change, newest, disk, rounds)
 > _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
 >
-> root = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5315/popen-gw2/test_final_draft_route_remains0/repo')
+> root = PosixPath('<tmp>/pytest-of-<user>/pytest-5315/popen-gw2/test_final_draft_route_remains0/repo')
 > change = 'demo'
 > newest = SpecReviewBlock(heading='## Phase 2a — Opus 5.5, 2026-11-19', audit='Stage-2 call, 2026-11-19: spec-review · endpoint ...721881c1fe06935337', commit='84922a4840804c47e781ee38f28cfaa81cf399db', table_readable=True, clean=False, bad_row=None)
 > disk = b'\n# Spec\n\nThe criterion stands, and the final draft adds this sentence.\n\n## Open decisions\n\nNone open.\n'
@@ -249,3 +249,5 @@ Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-12-06: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1414 files, 6795 commits, 12 rules.
 
 Runner restoration, 2026-12-06: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/minor-rows-do-not-hold/plan.md, plans/changes/minor-rows-do-not-hold/spec.md — unchanged
+
+Stage-2 call, 2026-12-06: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1414 files, 6800 commits, 12 rules.
