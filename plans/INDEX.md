@@ -626,7 +626,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/stage2-session/research.md`](changes/stage2-session/research.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/spec.md`](changes/stage2-session/spec.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/swarm-answer-reader/decisions.md`](changes/swarm-answer-reader/decisions.md) | draft | none | 2026-11-15 | coding-harness-xsta |
+| [`changes/swarm-answer-reader/design.md`](changes/swarm-answer-reader/design.md) | draft | none | 2026-11-16 | coding-harness-xsta |
+| [`changes/swarm-answer-reader/findings.md`](changes/swarm-answer-reader/findings.md) | draft | none | 2026-11-16 | coding-harness-xsta |
+| [`changes/swarm-answer-reader/plan.md`](changes/swarm-answer-reader/plan.md) | draft | none | 2026-11-16 | coding-harness-xsta |
 | [`changes/swarm-answer-reader/research.md`](changes/swarm-answer-reader/research.md) | draft | none | 2026-11-15 | coding-harness-xsta |
+| [`changes/swarm-answer-reader/spec.md`](changes/swarm-answer-reader/spec.md) | draft | none | 2026-11-16 | coding-harness-xsta |
 | [`changes/swarm-test-speed/decisions.md`](changes/swarm-test-speed/decisions.md) | draft | partial | 2026-10-28 | coding-harness-dca4 |
 | [`changes/swarm-test-speed/findings.md`](changes/swarm-test-speed/findings.md) | draft | partial | 2026-10-28 | coding-harness-dca4 |
 | [`changes/swarm-test-speed/plan.md`](changes/swarm-test-speed/plan.md) | draft | partial | 2026-10-28 | coding-harness-dca4 |
