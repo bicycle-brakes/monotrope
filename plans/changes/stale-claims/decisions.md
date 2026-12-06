@@ -59,3 +59,18 @@ no bead stays in progress unseen.
 - **[DETAIL] S-11:** the oldest lane is the bead in progress whose branch has gone longest without a commit (the age of S-2). The reason is written on the new lane's bead and on the parked bead; "visibly" means both notes and a line in the handover.
 - **[DETAIL] S-12:** the order reaches the script as `new_change.py --over-limit "<reason, quoting the maintainer>"`. A script cannot verify who gave the order; the record is the safeguard, as for every other note, and the handover shows each exception.
 - **[DETAIL] S-13:** the handover is the session handover (hook and skill). It already lists beads in progress; the change adds each bead's branch and age and marks the stale ones.
+
+## Spec review round 2 — settled as details (orchestrator, 2026-12-06)
+
+- **[DETAIL] S-14:** a parked lane is an open bead with the label `parked`; the label decides. A refusal lists the running lanes (in progress) and the parked lanes (to resume) apart. The 2N cap counts beads in progress plus open beads labelled `parked`.
+- **[DETAIL] S-15:** `new_change.py` pushes the new branch at once (no begun work stays local, coding-harness-fbv8). A recorded branch missing on origin is reported at once as "branch missing on origin", whatever its age.
+- **[DETAIL] S-16:** the claim note that `new_change.py` writes carries `branch: <name>` and `in_progress_since: <UTC time>`. A bead in progress without that line takes bd's `updated_at` and the report says so.
+- **[DETAIL] S-17:** the maintainer status is the German status each night-run heartbeat ends with (the heartbeat's own instruction); the one summary line in `lane-watch.log` counts the stale claims. The run's handover file is not touched by a wake.
+- **[DETAIL] S-18:** one step parks: `scripts/new_change.py --park <bead>`. The night-run rules and the handover skill call it whenever the orchestrator stops working a lane (a maintainer question, a denied step, the end of a session); the stale check catches a lane that slipped.
+- **[DETAIL] S-19:** an eligible lane is a bead in progress with no running job that the invoker may write. If every lane in progress has a running job, the exception is refused and names them.
+- **[DETAIL] S-20:** a lane has a running job when `scripts/jobs.py` holds a running record whose working directory is the lane's worktree. A day session without a jobs.py record counts as no running job.
+- **[DETAIL] S-21:** house rule 4 holds. A non-first writing session's `new_change.py` writes only its claim, as one note that carries the branch and time lines; `--park` and `--over-limit` refuse in such a session with a notice. The first writer writes the parking and exception notes.
+- **[DETAIL] S-22:** N is `lanes` in one new central file at the repository root, `harness-limits.yaml` (default 3), read by `new_change.py` and the stale check. It travels with the kit as a skeleton each repository fills (maintainer, 2026-12-06, coding-harness-coaa). Raising N is a commit to that file.
+- **[DETAIL] S-23:** without `bd` the limit is counted from the bead export with a notice that it may lag; `--resume` reads the export; every tracker write is skipped with a notice.
+- **[DETAIL] S-24:** if the claim fails after worktree, branch and folder exist, they stay and the failure is reported; `new_change.py --resume <bead>` retries the claim on them.
+- **[DETAIL] S-25:** `--over-limit` when no limit blocks is refused with a notice (nothing to lift). When only the 2N cap blocks and fewer than N lanes run, the exception admits the lane without parking one.
