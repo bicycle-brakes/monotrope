@@ -37978,3 +37978,62 @@ def test_relative_state_root_does_not_replace_prose(world: World, monkeypatch: p
         stage2.neutralize_findings_paths(str(Path("state").resolve()) + "/record", world.root, roots)
         == stage2.FINDINGS_STATE_FORM + "/record"
     )
+
+
+def test_duplicate_detail_with_other_edit_is_stale(world: World) -> None:
+    answer = "[DETAIL] S-1: Already reviewed."
+    detail_decisions_spec(world, decisions_body(decisions=answer))
+    world.write_findings(
+        opus_review_block(world, 1), opus_review_block(world, 1), detail_review_block(world, [("S-1", "MINOR", "open")])
+    )
+    commit_detail_body(
+        world,
+        decisions_body(criterion="Changed criterion.", decisions=f"{answer}\n{answer}"),
+        "duplicate answer and edit",
+    )
+    assert "stale" in (stage2.review_admission(world.root, "demo").review_problem or "")
+
+
+def test_placeholder_removal_after_first_answer_is_stale(world: World) -> None:
+    detail_decisions_spec(world)
+    rows = [("S-1", "MINOR", "open"), ("S-2", "MINOR", "open")]
+    world.write_findings(opus_review_block(world, 1), opus_review_block(world, 1), detail_review_block(world, rows))
+    commit_detail_body(world, decisions_body(decisions="[DETAIL] S-1: First.\nNone open."), "first answer")
+    commit_detail_body(world, decisions_body(decisions="[DETAIL] S-1: First.\n[DETAIL] S-2: Second."), "second answer")
+    assert "stale" in (stage2.review_admission(world.root, "demo").review_problem or "")
+
+
+def test_detail_restriction_remedy_matches_round(world: World) -> None:
+    detail_decisions_spec(world)
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, [("S-1", "MINOR", "open")]))
+    commit_detail_body(
+        world, decisions_body(criterion="Changed.", decisions="None open.\n[DETAIL] S-1: Answer."), "answer and edit"
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem or ""
+    assert "2 of three" in problem and "authorizes a fourth" not in problem
+
+
+def test_legacy_detail_with_other_edit_is_stale(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    detail_decisions_spec(world)
+    rows = [("S-1", "MINOR", "open")]
+    world.write_findings(
+        opus_review_block(world, 1),
+        opus_review_block(world, 1),
+        detail_review_block(world, rows, day="2026-11-22", fingerprint=None),
+    )
+    original = stage2.spec_body_of((world.root / "plans/changes/demo/spec.md").read_bytes())
+    commit_detail_body(
+        world, decisions_body(criterion="Changed.", decisions="None open.\n[DETAIL] S-1: Answer."), "legacy edit"
+    )
+    changed = stage2.spec_body_of((world.root / "plans/changes/demo/spec.md").read_bytes())
+    stamps = [int(dt.datetime(2026, 11, day, tzinfo=dt.UTC).timestamp()) for day in (22, 23)]
+    monkeypatch.setattr(stage2, "spec_body_versions", lambda *_: list(zip(stamps, [original, changed], strict=True)))
+    assert "stale" in (stage2.review_admission(world.root, "demo").review_problem or "")
+
+
+def test_workflow_describes_detail_boundaries() -> None:
+    workflow = (Path(__file__).resolve().parents[1] / "docs/WORKFLOW.md").read_text(encoding="utf-8")
+    assert "exactly `MINOR` or `[AMBIGUITY]` - releases the row" in workflow
+    assert "entries and blank lines added" in workflow
+    assert "An ineligible detail-only draft may use" in workflow
+    assert "with a fallback\n   review or before round two, put them in `decisions.md`" in workflow

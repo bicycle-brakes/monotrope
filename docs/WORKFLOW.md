@@ -1634,9 +1634,9 @@ A drafted change runs in this order:
    new review; rows still open that are no BLOCKER become named limits in
    `plan.md`. A BLOCKER, or an `[AMBIGUITY]` whose answer changes the spec,
    goes to the maintainer, who authorizes a fourth round or has the change
-   re-sliced. A draft that adds a `[DETAIL]` answer does not take this route:
-   its answers keep the review current on their own, and beside any other
-   edit they refuse it.
+   re-sliced. Eligible detail answers alone keep the review current; a detail line
+   beside another edit refuses it. An ineligible detail-only draft may use
+   the final-draft route.
 7. The plan card reaches the maintainer unchanged — the veto stays theirs.
 
 What the runner cannot see: which paths a draft's Codex call reads, and
@@ -1672,11 +1672,11 @@ its next `implement`.
   it stale. From the second round one exception holds: an Opus review - the
   Opus re-check of a fallback included, a fallback block itself excluded -
   stays current when the only body changes after it are one-line
-  `[DETAIL] <row id>: <answer>` entries added in the spec's Open decisions
+  `[DETAIL] <row id>: <answer>` entries and blank lines added in the spec's Open decisions
   section, each naming exactly one row of that block, by the id the reviewer
   assigned, whose Severity cell is exactly `MINOR` or `[AMBIGUITY]`, with the
   reviewed lines kept in order and only the `None open.` placeholder removed,
-  for the first answer. Any other change beside a `[DETAIL]` line refuses the
+  for the first answer. Any other change besides detail lines and blank lines refuses the
   review again, the final draft after round three included; a first-round
   edit, an unavailable body history or an unreadable Open decisions section
   leaves the rules above in force.
@@ -1684,15 +1684,15 @@ its next `implement`.
   Finding begins `[AMBIGUITY]` and whose Status begins `open` refuses
   `implement`, and the refusal names the row. A matching eligible detail
   answer - a line that names the row's id and whose row's Severity cell is
-  exactly `[AMBIGUITY]` - releases the row while the exception above holds;
+  exactly `MINOR` or `[AMBIGUITY]` - releases the row while the exception above holds;
   an answer the newest review already read releases no newly raised row.
   Otherwise the row holds. Once no further round can run, the maintainer
   settles such a row in `decisions.md`, with a question of the change headed
   `Q-<n> · Ambiguity <row id>` and an answer.
 - **Three rounds.** After the third round one final draft passes without a new
   review: one changed spec body after the newest qualifying review; a later
-  body change needs a current review again. A draft without detail answers
-  keeps this route; a draft that adds a `[DETAIL]` line does not. A fourth
+  body change needs a current review again. A draft without detail lines keeps this route; an ineligible detail-only
+  draft may also use it, but a detail line beside another edit cannot. A fourth
   round runs only when the
   change's `decisions.md` holds a question headed `Q-<n> · Fourth spec-review
   round` that the maintainer answered with an answer beginning `authorized`;
@@ -2454,8 +2454,10 @@ day session would ask:
    `bounded` and `spike` changes run through to a pull request and queue
    admission; for `bounded` changes the orchestrator answers phase-2a
    spec-review rows except `BLOCKER`s itself: `MINOR` and `[AMBIGUITY]` rows
-   as `[DETAIL] <row id>:` answers in the spec's Open decisions section, where
-   from the second round they keep the review current, and `MAJOR` rows as
+   as `[DETAIL] <row id>:` answers in the spec's Open decisions section when
+   the newest review is Opus and at least two rounds have run; with a fallback
+   review or before round two, put them in `decisions.md` to keep the review current.
+   Answer `MAJOR` rows as
    `[DETAIL]` entries in `decisions.md`; then it starts implementation without
    a separate plan-card sign-off (security, `Boundary` and substantive spec
    or criterion changes still park; an eligible detail answer is no such

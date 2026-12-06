@@ -4419,7 +4419,11 @@ def detail_body_transition(prev: str, nxt: str, block: SpecReviewBlock) -> tuple
         if (row_id := detail_answer_row(content)) is not None and eligible_detail_row(block, row_id) is not None
     }
     detail_only = all(not content.strip() or content.startswith(DETAIL_MARK) for content in added) and not removed
-    placeholder_gone = bool(removed) and all(content == NONE_OPEN_LINE for content in removed)
+    placeholder_gone = (
+        bool(removed)
+        and all(content == NONE_OPEN_LINE for content in removed)
+        and not any(content.startswith(DETAIL_MARK) for content in prev_contents)
+    )
     answers_clean = all(
         not content.strip() or ((answer_row := detail_answer_row(content)) is not None and answer_row in eligible)
         for content in added
@@ -4450,9 +4454,22 @@ def detail_outcome(root: Path, change: str, newest: SpecReviewBlock, disk: bytes
     when no answer is eligible; the outcome then reports `restricted` when any version also
     changed in another way.
     """
-    if rounds < 2 or newest.fingerprint is None or newest.is_fallback:
+    if rounds < 2 or newest.is_fallback:
         return DetailOutcome()
-    bodies = spec_body_history_after_review(root, change, newest, disk)
+    if newest.fingerprint is None:
+        try:
+            day = dt.date.fromisoformat(newest.heading_day or "")
+            versions = spec_body_versions(root, change)
+            before = [
+                i for i, (stamp, _) in enumerate(versions) if dt.datetime.fromtimestamp(stamp, dt.UTC).date() <= day
+            ]
+            bodies = [body for _, body in versions[before[-1] :]] if before else None
+            if bodies and bodies[-1] != disk:
+                bodies.append(disk)
+        except (Refused, ValueError):
+            bodies = None
+    else:
+        bodies = spec_body_history_after_review(root, change, newest, disk)
     if bodies is None or len(bodies) < 2:
         return DetailOutcome()
     try:
@@ -4466,10 +4483,14 @@ def detail_outcome(root: Path, change: str, newest: SpecReviewBlock, disk: bytes
         prior = [_line_text(line) for line in reviewed_section.lines]
         if not reviewed_section.readable:
             prior = [_line_text(line) for line in texts[0].splitlines(keepends=True)]
+        from collections import Counter
+
+        prior_counts = Counter(prior)
+        current_counts = Counter(_line_text(line) for line in current_section.lines)
         detail_added = any(
-            _line_text(line).startswith(DETAIL_MARK) and _line_text(line) not in prior for line in current_section.lines
+            line.startswith(DETAIL_MARK) and count > prior_counts[line] for line, count in current_counts.items()
         )
-    exception_clean = reviewed_section.readable and current_section.readable
+    exception_clean = newest.fingerprint is not None and reviewed_section.readable and current_section.readable
     detail_only = True
     eligible: set[str] = set()
     # Adjacent pairs: the second sequence is intentionally one shorter, so the pairing is
@@ -4717,8 +4738,12 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
                 f"the newest qualifying spec review of {change} is stale: a `[DETAIL]` answer was added after "
                 "the review and the spec body changed in another way too; detail answers admit no other edit, "
                 "not even the final draft after the third round. Run `python3 scripts/stage2.py spec-review "
-                f"{change}` again first - the maintainer authorizes a fourth round in decisions.md - or the "
-                "change is re-sliced."
+                f"{change}` again first"
+                + (
+                    f" ({rounds} of three spec-review rounds have run)."
+                    if rounds < 3
+                    else " - the maintainer authorizes a fourth round in decisions.md - or the change is re-sliced."
+                )
             ),
         )
     if stale is not None and not answers.applies:
