@@ -79,3 +79,18 @@ context: |
   Architecture change: none.
 
 In the context of a fallback review as the newest block, facing a choice between applying criterion 3 and keeping today's rules, we decided to keep today's rules, to keep the exception narrow — 2026-12-06
+
+## Q-3 · Ambiguity S-2 (round 3): what counts as another body change
+
+asked: 2026-12-05
+answer: "Ja — maintainer answered on 2026-12-06 (chat): reading A. Any change except added detail lines and blank lines counts as another part of the spec body in criterion 3, as the round-1 answer S-3/S-4 says."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: criterion 3's 'another part of the spec body'.
+  Intention: a detail answer never carries a substantive edit past review.
+  Today: the round-1 answer S-3/S-4 refuses any other body change beside a detail answer.
+  Repository change: the spec states the boundary in criterion 3.
+  Architecture change: none.
+
+In the context of a round-3 ambiguity of minor-rows-do-not-hold, facing the reading the maintainer chose, we decided as answered above — 2026-12-06
