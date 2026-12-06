@@ -735,6 +735,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/findings-per-model/plan.md`](changes/findings-per-model/plan.md) | draft | none | 2026-11-18 | coding-harness-qut1 |
 | [`changes/findings-per-model/research.md`](changes/findings-per-model/research.md) | draft | none | 2026-11-17 | coding-harness-qut1 |
 | [`changes/findings-per-model/spec.md`](changes/findings-per-model/spec.md) | draft | none | 2026-11-18 | coding-harness-qut1 |
+| [`changes/flash-spec-round/decisions.md`](changes/flash-spec-round/decisions.md) | draft | none | 2026-12-06 | coding-harness-1ajx |
 | [`changes/flash-spec-round/research.md`](changes/flash-spec-round/research.md) | draft | none | 2026-12-05 | coding-harness-1ajx |
 | [`changes/frontmatter-batch-log/decisions.md`](changes/frontmatter-batch-log/decisions.md) | draft | none | 2026-11-25 | coding-harness-bxxt.21 |
 | [`changes/frontmatter-batch-log/findings.md`](changes/frontmatter-batch-log/findings.md) | draft | none | 2026-11-25 | coding-harness-bxxt.21 |
