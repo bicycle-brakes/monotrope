@@ -8,8 +8,10 @@ is clean - a
 discovered free-model swarm first, the declared Flash swarm next, then one
 declared paid model per round (ADR 0021); Codex drafts the spec, the design
 and the plan (2, 2b and 3; GLM 5.3 after two failed Codex attempts) and
-reviews the change (6); Opus 5.5 reviews the spec (2a); GLM 5.3 Flash
-implements (phase 4) and explores (phase 1) a `bounded` change or a `spike`,
+reviews the change (6); Opus 5.5 reviews the spec (2a); Sonnet 5.5 implements
+(phase 4, a fresh writable Codex session after a failed post-run check) and
+Haiku 5.5 explores (phase 1) a `bounded` change or a `spike` without a Z.ai
+credential (bead coding-harness-364q),
 while a `feature` or `architectural` change explores through the research
 swarm (ADR 0020 draft: a finder trio maps the sources; three repository
 seats cover topics 1–8, three online seats plus selected Go free models
@@ -18,11 +20,11 @@ A declaration in `model-endpoints.yaml` stops nothing; this runner stands
 between the rule and the call.
 
     python3 scripts/stage2.py prepare-explore <change> # report seat and free-model availability before phase 1
-    python3 scripts/stage2.py explore      <change>   # the swarm or GLM Flash by class, phase 1
+    python3 scripts/stage2.py explore      <change>   # the swarm or Haiku by class, phase 1
     python3 scripts/stage2.py draft        <change>   # Codex, phases 2, 2b and 3; GLM 5.3 after two failed attempts
     python3 scripts/stage2.py spec-review  <change>   # Opus 5.5, phase 2a
     python3 scripts/stage2.py --spec-review-inventory # which changes lack a current spec review (the morning inventory)
-    python3 scripts/stage2.py implement    <change>   # GLM Flash, phase 4
+    python3 scripts/stage2.py implement    <change>   # Sonnet 5.5, then Codex after a failed check, phase 4
     python3 scripts/stage2.py repair       <change>   # Codex, the taken findings; Sonnet 5.5 after two failed checks
     python3 scripts/stage2.py prepare-loop <change>   # availability report before a fresh phase-4b run
     python3 scripts/stage2.py review-loop  <change>   # one round, until clean or a consumed ladder names the next step
@@ -109,10 +111,10 @@ draft's GLM attempt, implement, spec-review and the Sonnet 5.5 fallback attempts
 with `--restricted` and no `--add-dir`; `claude --help` says `--restricted`
 "confines the file tools to the working directories", so
 `~/.config/cc-routing/secrets.env` is outside what those file tools reach.
-That is the CLI's documented behaviour, not measured here. Codex's draft and
+That is the CLI's documented behaviour, not measured here. Codex's draft, implement and
 repair attempts have command tools in the configured `workspace-write`
 sandbox; a repair may run tests and `make verify` but must not commit or run
-git commands that change the repository. Codex's review, draft and repair
+git commands that change the repository. Codex's review, draft, implement and repair
 calls are not confined in their reads: only the prompt's request bounds them
 to the worktree and the repository's git directory. **The paid review
 loop's Pi calls are not among them, and they are not confined:** a round's
@@ -229,13 +231,13 @@ GLM = ("glm-coding-plan", "glm-5.4", "max")
 SUBSCRIPTION_TERMS_ENDPOINTS = {"glm-coding-plan": "Z.ai"}
 HAIKU = ("claude-code-plan", "claude-haiku-5-5", None)
 SONNET = ("claude-code-plan", "claude-sonnet-5-5", "medium")
-# Codex's reasoning effort, one entry per runner verb (bead coding-harness-yzk): the draft and the
-# review run at `xhigh`, the repair at `high` (each raised one step by the maintainer, 2026-11-20). This mapping is the one place a later adjustment
+# Codex's reasoning effort, one entry per runner verb (bead coding-harness-yzk): draft and
+# review run at `high`, while implement and repair run at `medium`. This mapping is the one place a later adjustment
 # edits - the instructions link its entries and the tests read them. A call's verb selects the
 # entry, retries included: the `codex-repair` route label names a retry of draft and repair and
 # picks no policy of its own. `CODEX` keeps its endpoint identity with an empty effort slot;
 # `run_codex` takes the effort from the caller's verb instead.
-CODEX_EFFORTS = {"draft": "high", "repair": "medium", "review": "high"}
+CODEX_EFFORTS = {"draft": "high", "repair": "medium", "review": "high", "implement": "medium"}
 CODEX = ("openai-codex", "gpt-6.1-terra", None)
 # Opus 5.5, the spec review (2a) since ADR 0016: the strongest review on the repository's highest-demand effort.
 OPUS = ("claude-code-plan", "claude-opus-5-5", "xhigh")
@@ -2264,8 +2266,10 @@ def subscription_terms_warnings(root: Path, endpoint: str, model: str) -> list[s
     """Print and retain the expiry notice of one subscription endpoint's model; empty for every other endpoint.
 
     The Go routes print theirs at `dispatch_go`; this is the notice of the Z.ai
-    routes (explore, implement, the draft fallback), shown before each call.
-    An unreadable declaration warns nothing here - the declaration check refuses it.
+    route left (the draft fallback), shown before each call. Explore and
+    implement no longer run on the subscription, so expired terms neither print a warning nor
+    refuse a call there (bead coding-harness-364q). An unreadable declaration
+    warns nothing here - the declaration check refuses it.
     """
     if endpoint not in SUBSCRIPTION_TERMS_ENDPOINTS:
         return []
@@ -3259,18 +3263,25 @@ def thread_id(stdout: str) -> str | None:
 
 
 def run_codex(
-    ctx: Context, prompt: str, resume: str | None = None, writable: bool = False, *, verb: str
+    ctx: Context,
+    prompt: str,
+    resume: str | None = None,
+    writable: bool = False,
+    *,
+    verb: str,
+    secret: str | None = None,
 ) -> tuple[str, str]:
     """One Codex call, first or resumed, pinned the same way. Returns (answer, thread id).
 
-    A review reads in the CLI's `read-only` sandbox; a draft writes in
-    `workspace-write`, and the runner puts back what lands outside the change
-    folder. No call takes a bypass flag (spec, criterion 1). The reasoning
-    effort is the caller verb's entry of `CODEX_EFFORTS`, passed explicitly on
-    every argv, a resumed call included; that a resumed thread actually runs at
-    that effort inside Codex is not asserted (bead coding-harness-yzk, Q-6).
-    Only the verbs `CODEX_EFFORTS` names (draft, repair, review) may carry a
-    Codex route; any other verb stops with a `KeyError` before the call.
+    A review reads in the CLI's `read-only` sandbox; a draft or an implement
+    attempt writes in `workspace-write`. For a draft, the runner puts back
+    what lands outside the change folder. No call takes a bypass flag (spec, criterion 1).
+    The reasoning effort is the caller verb's entry of `CODEX_EFFORTS`, passed
+    explicitly on every argv, a resumed call included; that a resumed thread
+    actually runs at that effort inside Codex is not asserted (bead
+    coding-harness-yzk, Q-6). Only the verbs `CODEX_EFFORTS` names (draft,
+    repair, review, implement) may carry a Codex route; any other verb stops
+    with a `KeyError` before the call.
     """
     _, model, _ = CODEX
     effort = CODEX_EFFORTS[verb]
@@ -3295,16 +3306,16 @@ def run_codex(
             str(answer_file),
             prompt,
         ]
-        done = launch(command, ctx.root, foreign_env({}))
+        done = launch(command, ctx.root, foreign_env({}), secret)
         thread = thread_id(done.stdout or "")
         if done.returncode != 0:
-            raise failed_with_answer_file(fail("codex", done, f"exit {done.returncode}"), answer_file)
+            raise failed_with_answer_file(fail("codex", done, f"exit {done.returncode}", secret), answer_file)
         if thread is None:
-            raise failed_with_answer_file(fail("codex", done, "no thread.started event"), answer_file)
+            raise failed_with_answer_file(fail("codex", done, "no thread.started event", secret), answer_file)
         try:
             answer = answer_file.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as error:
-            raise fail("codex", done, "no answer file") from error
+            raise fail("codex", done, "no answer file", secret) from error
     return answer, thread
 
 
@@ -6743,7 +6754,7 @@ def paid_review_diff(root: Path) -> tuple[str, str | None]:
 
 
 # ---------------------------------------------------------------------------
-# GLM Flash work phases
+# Claude Code work phases (the runner's explore and implement routes)
 # ---------------------------------------------------------------------------
 
 
@@ -7609,7 +7620,7 @@ def restore_baseline(
     ignored = f"ignored paths removed: {', '.join(removed)}" if removed else ""
     inner = "; ".join(part for part in (undone, ignored) if part)
     advice = "rerun the verb"
-    if verb in {"explore", "implement", "repair"}:
+    if verb == "repair":  # Explore and implement overrides start the same first model again.
         advice += " or add --stage2-off <REASON>"
     return f"the runner restored the worktree to {baseline[:12]} ({inner}); {advice}."
 
@@ -7754,7 +7765,7 @@ def run_work_model(
             "--output-format",
             "text",
         ]
-        if key is None:
+        if endpoint[0] != GLM[0] or key is None:
             env = foreign_env({})
         else:
             config_dir = Path(tmp) / "claude-config"
@@ -9257,7 +9268,7 @@ MUST_RUN_DELEGATED = (
     "falls back to override it, and a fresh full `make verify` runs before phase 6. Execute nothing "
     "yourself - delegation to the runner is the contract, and no extra tool is yours."
 )
-MUST_RUN_COMMANDS = (
+MUST_RUN_COMMANDS_COMMON = (
     "Before you hand back, run the must-run checks yourself and leave them green: "
     "`.venv/bin/ruff check --force-exclude --no-cache` and `.venv/bin/ruff format --check "
     "--force-exclude --no-cache` over the Python files you changed, and "
@@ -9268,7 +9279,10 @@ MUST_RUN_COMMANDS = (
     "When the targeted coverage cannot be established safely, the same route takes the admitted "
     "full `make verify`; a targeted red never falls back to override it, and a fresh full "
     "`make verify` runs before phase 6. Findings.md is the runner's audit file: an edit "
-    "of it is restored before the checks, so never put a verdict there. A repair owes the proof of "
+    "of it is restored before the checks, so never put a verdict there. "
+)
+MUST_RUN_COMMANDS = MUST_RUN_COMMANDS_COMMON + (
+    "A repair owes the proof of "
     "every finding it addresses - a test red first, named in its fixed line - and every written "
     "entry of the plan's criterion ledger, standing or missing: write it. Ledger entries still "
     "marked `not yet written` whose test is missing are named below but not owed."
@@ -12243,8 +12257,9 @@ def explore(
     klass: str | None = None,
     availability_reported: str | None = None,
 ) -> None:
-    """Phase 1: the swarm for a feature or architectural change, GLM Flash for a bounded
-    change or a spike, or the explicit Haiku fallback - the answer lands in research.md."""
+    """Phase 1: the swarm for a feature or architectural change, Haiku for a bounded
+    change or a spike without a Z.ai credential, or the explicit Stage-1 Haiku
+    override - the answer lands in research.md (bead coding-harness-364q)."""
     if stage2_off is None:
         klass = declared_class(root, change, klass)
         if klass in SWARM_CLASSES:
@@ -12259,7 +12274,7 @@ def explore(
             return
         if availability_reported is not None:
             raise Refused(f"--availability-reported belongs to a swarm class; this change is {klass}.")
-        endpoint = GLM_FLASH
+        endpoint = HAIKU
     else:
         if availability_reported is not None or klass is not None:
             raise Refused("--stage2-off explores without a class or a selection receipt.")
@@ -12267,12 +12282,8 @@ def explore(
         # and only the reason is carried for the later plan (spec, criterion 20).
         endpoint = HAIKU
     ctx = preflight(root, change, endpoint, bead_file="research.md")
-    key = None
-    route = "stage-1" if stage2_off is not None else "flash"
-    if stage2_off is None:
-        key = read_secret("GLM_KEY")
-        if key is None:
-            raise Refused(f"GLM_KEY is not in the secrets file {secrets_path()}.")
+    key = read_secret("GLM_KEY") if stage2_off is None else None  # Scrub only; never send it to Haiku.
+    route = "stage-1" if stage2_off is not None else "haiku"
     extra = (
         f"{EXPLORER_ROLE} "
         "Report repository facts with source paths as prose ready to append to `research.md`. "
@@ -12315,19 +12326,46 @@ def quote_research_records(text: str) -> str:
 
 
 def implementation_prompt(
-    ctx: Context, baseline: str, diagnostics: list[str], inputs: dict[Path, bytes] | None = None
+    ctx: Context,
+    baseline: str,
+    diagnostics: list[str],
+    inputs: dict[Path, bytes] | None = None,
+    endpoint: tuple[str, str, str | None] | None = None,
 ) -> str:
-    """The accepted inputs, the must-run checks and the bounded evidence from earlier attempts."""
+    """The accepted inputs, the must-run checks and the bounded evidence from earlier attempts.
+
+    The tool boundary follows the route: a Codex attempt runs inside the CLI's
+    workspace-write sandbox and may run the change's tests there, but it never
+    commits - the runner checks and commits (bead coding-harness-364q). The
+    Claude Code routes keep file tools only and run no command at all.
+    """
     spec = prompt_input(ctx.folder / "spec.md", inputs)
     plan = prompt_input(ctx.plan, inputs)
+    if endpoint == CODEX:
+        boundary = (
+            "Implement only the accepted plan inside your sandbox. You may run the change's tests there to "
+            "check your work, but you must not commit: the runner runs the post-run checks, stages the "
+            "result and creates the checkpoint commit. "
+            "Write no entry under `## Time used` in plan.md: the runner measures this attempt and writes "
+            "its span itself."
+        )
+    else:
+        boundary = (
+            "Implement only the accepted plan with the available file tools. You cannot run commands. "
+            "Write no entry under `## Time used` in plan.md: the runner measures this attempt and writes "
+            "its span itself. The runner runs `make verify`, stages the result and creates the checkpoint commit."
+        )
     extra = [
-        "Implement only the accepted plan with the available file tools. You cannot run commands. "
-        "Write no entry under `## Time used` in plan.md: the runner measures this attempt and writes "
-        "its span itself. The runner runs `make verify`, stages the result and creates the checkpoint commit.",
+        boundary,
         # The references come from the accepted plan's cached snapshot, so a rejected attempt's own
         # plan edits never change the list on a retry (spec, criterion 7).
         "## Must-run checks before handback\n\n"
-        + MUST_RUN_DELEGATED
+        + (
+            MUST_RUN_COMMANDS_COMMON
+            + "Implement owes every ledger test, including entries marked `not yet written`; write them."
+            if endpoint == CODEX
+            else MUST_RUN_DELEGATED
+        )
         + "\n\nLedger tests:\n"
         + must_run_refs(ctx.root, plan.encode("utf-8")),
         f"Implementation baseline: {baseline}",
@@ -12336,7 +12374,16 @@ def implementation_prompt(
     ]
     if diagnostics:
         extra.append("## Earlier post-run diagnostics\n\n" + "\n\n".join(diagnostics))
-    return work_prompt(ctx.root, "04-implement.md", ctx.change, "\n\n".join(extra), inputs)
+    prompt = work_prompt(ctx.root, "04-implement.md", ctx.change, "\n\n".join(extra), inputs)
+    if endpoint == CODEX:
+        old_boundary = "Under the Stage-2 runner an implement attempt has\nfile tools but no command tool (a Codex repair attempt may run tests and\n`make verify`, never commit):"
+        if prompt.count(old_boundary) != 1:
+            raise Refused("implement prompt command boundary is missing or repeated")
+        prompt = prompt.replace(
+            old_boundary,
+            "Under the Stage-2 runner this Codex implement attempt may run tests and\n`make verify`, but never commits:",
+        )
+    return prompt
 
 
 # The macOS kernel resolves at most 32 links; the revisit set detects loops separately.
@@ -12805,6 +12852,7 @@ def run_attempts(
     new_file_guard: bool = False,  # implement: new production code without a reachable test refuses the attempt
     protect_lifecycle: bool = False,  # repair: the change's lifecycle fields go back before any check reads them
     repair_scope: frozenset[str] | None = None,  # repair: new files outside this frozen scope refuse the checkpoint
+    call_failure_advice: str | None = None,  # implement: what the caller should do after a failed model call
     entry_reports: list[str]
     | None = None,  # the starting-tree check's fixable-fault reports, from before the first call
 ) -> None:
@@ -13059,7 +13107,10 @@ def run_attempts(
             try:
                 if endpoint == CODEX:
                     # A fresh writing Codex call, never resumed; its thread is not kept (ADR 0017).
-                    answer, _ = run_codex(ctx, prompt, writable=True, verb=verb)
+                    if verb == "implement":
+                        answer, _ = run_codex(ctx, prompt, writable=True, verb=verb, secret=key)
+                    else:
+                        answer, _ = run_codex(ctx, prompt, writable=True, verb=verb)
                     if not answer.strip():
                         raise CallFailed("codex: the answer is empty")
                 else:
@@ -13210,6 +13261,8 @@ def run_attempts(
                     persist_lifecycle_report([*lifecycle_report, *broken])
                 leaked = f"; {credential_message(exposed)}" if exposed else ""
                 ended = f"{error}; {saved}; {restored}{leaked}"
+                if call_failure_advice:
+                    ended += f"; {call_failure_advice}"
                 for line in [*lifecycle_report, *broken]:
                     ended += f"; {LIFECYCLE_LABEL}: {line}"
                 if retain_answer and evidence is not None:
@@ -13756,10 +13809,21 @@ def run_attempts(
     raise CallFailed(closing)
 
 
+RESTART_IMPLEMENT_ADVICE = (
+    "the model call failed; start the implement run again - the next run begins at its first route"
+)
+
+
 def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
-    """Phase 4: Flash, one Flash repair and Sonnet fallback, checked and committed by the runner."""
-    first = SONNET if stage2_off is not None else GLM_FLASH
-    ctx = preflight(root, change, first, required=("plan.md",))
+    """Phase 4: Sonnet, then a fresh writable Codex session after a failed post-run check, checked and committed by the runner.
+
+    No route needs the Z.ai credential (bead coding-harness-364q); a stored one is still
+    scanned for and kept out of files and records:
+    the endpoints are the Claude plan and Codex, admitted by their own
+    declarations, so an expired subscription or a missing key cannot stop the
+    run. A failed model call stops; only a failed post-run check advances.
+    """
+    ctx = preflight(root, change, SONNET, required=("plan.md",))
     allowed = {ctx.findings.relative_to(root)}
     refuse_preexisting(root, allowed)
     baseline = _git_output(root, "rev-parse", "HEAD").strip()
@@ -13772,17 +13836,14 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         raise Refused(admission.class_problem)
     if admission.review_problem is not None:
         raise Refused(admission.review_problem)
+    # Read only to scan for it: no route needs the Z.ai credential, and its absence blocks nothing.
+    key = read_secret("GLM_KEY") if stage2_off is None else None
     if stage2_off is None:
-        key = read_secret("GLM_KEY")
-        if key is None:
-            raise Refused(f"GLM_KEY is not in the secrets file {secrets_path()}.")
         routes = [
-            (GLM_FLASH, key, "flash", None),
-            (GLM_FLASH, key, "flash-repair", "first Flash post-run check failed"),
-            (SONNET, None, "stage-1", "two Flash post-run checks failed"),
+            (SONNET, key, "sonnet", None),
+            (CODEX, None, "codex", "first implement post-run check failed"),
         ]
     else:
-        key = None
         routes = [(SONNET, None, "stage-1", stage2_off)]
     # The starting-tree check (bead coding-harness-yv9i.3): once per invocation, after the cheaper
     # refusals and before any runner write or model call. A missing ADR answer is outside this
@@ -13810,7 +13871,7 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         ctx,
         "implement",
         routes,
-        lambda diagnostics, _endpoint, inputs: implementation_prompt(ctx, baseline, diagnostics, inputs),
+        lambda diagnostics, endpoint, inputs: implementation_prompt(ctx, baseline, diagnostics, inputs, endpoint),
         baseline,
         key,
         ignored_before,
@@ -13827,6 +13888,9 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         # code without a reachable test refuses before any test runs or a fallback is admitted.
         verify_mode="targeted",
         new_file_guard=True,
+        # A normal route's model call failed: the run stops, and the caller starts implement again
+        # (spec, criterion 13). The explicit Stage-1 override keeps its bare failure message.
+        call_failure_advice=RESTART_IMPLEMENT_ADVICE if stage2_off is None else None,
         entry_reports=entry_reports,
     )
 
