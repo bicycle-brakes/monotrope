@@ -741,6 +741,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/frontmatter-batch-log/plan.md`](changes/frontmatter-batch-log/plan.md) | draft | none | 2026-11-25 | coding-harness-bxxt.21 |
 | [`changes/frontmatter-batch-log/research.md`](changes/frontmatter-batch-log/research.md) | draft | none | 2026-11-25 | coding-harness-bxxt.21 |
 | [`changes/frontmatter-batch-log/spec.md`](changes/frontmatter-batch-log/spec.md) | draft | none | 2026-11-25 | coding-harness-bxxt.21 |
+| [`changes/guard-no-silencer/decisions.md`](changes/guard-no-silencer/decisions.md) | draft | none | 2026-11-30 | coding-harness-5ane.23 |
+| [`changes/guard-no-silencer/findings.md`](changes/guard-no-silencer/findings.md) | draft | none | 2026-11-30 | coding-harness-5ane.23 |
+| [`changes/guard-no-silencer/plan.md`](changes/guard-no-silencer/plan.md) | draft | none | 2026-12-03 | coding-harness-5ane.23 |
+| [`changes/guard-no-silencer/research.md`](changes/guard-no-silencer/research.md) | draft | none | 2026-11-30 | coding-harness-5ane.23 |
+| [`changes/guard-no-silencer/spec.md`](changes/guard-no-silencer/spec.md) | draft | none | 2026-12-03 | coding-harness-5ane.23 |
 | [`changes/handover-at-95/research.md`](changes/handover-at-95/research.md) | draft | none | 2026-10-14 | coding-harness-l9s |
 | [`changes/harness-decide-adr/decisions.md`](changes/harness-decide-adr/decisions.md) | accepted | none | 2026-09-30 | coding-harness-3ar |
 | [`changes/harness-decide-adr/findings.md`](changes/harness-decide-adr/findings.md) | draft | partial | 2026-09-30 | coding-harness-3ar |
@@ -758,6 +763,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/hooks-registered/plan.md`](changes/hooks-registered/plan.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
 | [`changes/hooks-registered/research.md`](changes/hooks-registered/research.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
 | [`changes/hooks-registered/spec.md`](changes/hooks-registered/spec.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
+| [`changes/implement-without-zai/decisions.md`](changes/implement-without-zai/decisions.md) | draft | none | 2026-12-04 | coding-harness-364q |
+| [`changes/implement-without-zai/findings.md`](changes/implement-without-zai/findings.md) | draft | none | 2026-12-04 | coding-harness-364q |
+| [`changes/implement-without-zai/plan.md`](changes/implement-without-zai/plan.md) | draft | none | 2026-12-04 | coding-harness-364q |
+| [`changes/implement-without-zai/research.md`](changes/implement-without-zai/research.md) | draft | none | 2026-12-04 | coding-harness-364q |
+| [`changes/implement-without-zai/spec.md`](changes/implement-without-zai/spec.md) | draft | none | 2026-12-04 | coding-harness-364q |
 | [`changes/ladder-next-step/decisions.md`](changes/ladder-next-step/decisions.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/findings.md`](changes/ladder-next-step/findings.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/plan.md`](changes/ladder-next-step/plan.md) | draft | none | 2026-11-24 | coding-harness-hwll |
@@ -777,6 +787,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/phase6-guard-evidence/plan.md`](changes/phase6-guard-evidence/plan.md) | draft | none | 2026-11-26 | coding-harness-mwzv.6 |
 | [`changes/phase6-guard-evidence/research.md`](changes/phase6-guard-evidence/research.md) | draft | none | 2026-11-26 | coding-harness-mwzv.6 |
 | [`changes/phase6-guard-evidence/spec.md`](changes/phase6-guard-evidence/spec.md) | draft | none | 2026-11-27 | coding-harness-mwzv.6 |
+| [`changes/read-only-agents-no-shell/decisions.md`](changes/read-only-agents-no-shell/decisions.md) | draft | none | 2026-11-28 | coding-harness-5ane.22 |
+| [`changes/read-only-agents-no-shell/findings.md`](changes/read-only-agents-no-shell/findings.md) | draft | none | 2026-11-28 | coding-harness-5ane.22 |
+| [`changes/read-only-agents-no-shell/plan.md`](changes/read-only-agents-no-shell/plan.md) | draft | none | 2026-11-28 | coding-harness-5ane.22 |
+| [`changes/read-only-agents-no-shell/research.md`](changes/read-only-agents-no-shell/research.md) | draft | none | 2026-11-28 | coding-harness-5ane.22 |
+| [`changes/read-only-agents-no-shell/spec.md`](changes/read-only-agents-no-shell/spec.md) | draft | none | 2026-11-28 | coding-harness-5ane.22 |
 | [`changes/red-first-baseline/decisions.md`](changes/red-first-baseline/decisions.md) | draft | none | 2026-11-21 | coding-harness-7aso |
 | [`changes/red-first-baseline/findings.md`](changes/red-first-baseline/findings.md) | draft | none | 2026-11-21 | coding-harness-7aso |
 | [`changes/red-first-baseline/plan.md`](changes/red-first-baseline/plan.md) | draft | none | 2026-11-21 | coding-harness-7aso |
@@ -817,6 +832,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/review-loop-deep-a/plan.md`](changes/review-loop-deep-a/plan.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/research.md`](changes/review-loop-deep-a/research.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/spec.md`](changes/review-loop-deep-a/spec.md) | draft | partial | 2026-10-25 | to be filed |
+| [`changes/review-mechanism/decisions.md`](changes/review-mechanism/decisions.md) | draft | none | 2026-12-01 | coding-harness-har2.1 |
+| [`changes/review-mechanism/findings.md`](changes/review-mechanism/findings.md) | draft | none | 2026-12-01 | coding-harness-har2.1 |
+| [`changes/review-mechanism/plan.md`](changes/review-mechanism/plan.md) | draft | none | 2026-12-02 | coding-harness-har2.1 |
+| [`changes/review-mechanism/research.md`](changes/review-mechanism/research.md) | draft | none | 2026-12-01 | coding-harness-har2.1 |
+| [`changes/review-mechanism/spec.md`](changes/review-mechanism/spec.md) | draft | none | 2026-12-03 | coding-harness-har2.1 |
 | [`changes/runner-preflight-gates/decisions.md`](changes/runner-preflight-gates/decisions.md) | draft | none | 2026-11-23 | coding-harness-yv9i.3 |
 | [`changes/runner-preflight-gates/findings.md`](changes/runner-preflight-gates/findings.md) | draft | none | 2026-11-23 | coding-harness-yv9i.3 |
 | [`changes/runner-preflight-gates/plan.md`](changes/runner-preflight-gates/plan.md) | draft | none | 2026-11-23 | coding-harness-yv9i.3 |
