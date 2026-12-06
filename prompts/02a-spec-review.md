@@ -41,7 +41,9 @@ and nothing else**:
 
 1. **Where does this admit two plausible readings?**
    Not "this is unclear" — name both readings and say what each would produce.
-   Every one of these is `[AMBIGUITY]`, and the human settles it, never you.
+   Every one of these is `[AMBIGUITY]`, and you never settle it: from round
+   two the orchestrator may answer it as a `[DETAIL] <row id>:` line in the
+   spec's Open decisions; otherwise the maintainer settles it.
 
 2. **What is missing that would have to be decided while building?**
    The test: could someone implement this without inventing something the spec
