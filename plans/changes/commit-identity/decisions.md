@@ -166,3 +166,5 @@ context: |
   Today: attribution by diff marks swung between phase-6 rounds: round 2 found a model named whose edit was overwritten, round 3 a failed model unnamed whose deletion survives.
   Repository change: scripts/stage2.py (_edit_marks, checkpoint_contributors) and its tests.
   Architecture change: none.
+
+In the context of runner checkpoints whose diff-mark attribution swung between too many and too few models, facing a choice between naming every model that ran an attempt and keeping exact attribution, we decided that every model that ran an attempt on the checkpoint's tree is named, to keep a surviving edit from going unnamed, accepting that a trailer may name a model whose edit is gone — 2026-12-06
