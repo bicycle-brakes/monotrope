@@ -229,7 +229,7 @@ Stage-2 call, 2026-12-06: repair · attempt 2 · route codex-repair · endpoint 
 > ____________________ test_tool_only_writes_explicit_history ____________________
 > [gw4] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
 >
-> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5344/popen-gw4/test_tool_only_writes_explicit0')
+> tmp_path = PosixPath('<tmp>/pytest-of-<user>/pytest-5344/popen-gw4/test_tool_only_writes_explicit0')
 >
 >     def test_tool_only_writes_explicit_history(tmp_path: Path) -> None:
 >         """The tool's only repository write is the explicit history append: no tracker, no git mutation, no model shortcut.
@@ -289,3 +289,5 @@ Stage-2 call, 2026-12-06: repair · attempt 3 · route stage-1 · endpoint claud
 > - L1-2: tests/test_check_interview_minimums.py::test_named_exemption_follows_the_named_change_only: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/architectural-interview-minimum/attempt-3-20261206T174226319512Z-f320d13a.md
 > ```
+
+Stage-2 call, 2026-12-06: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1414 files, 6778 commits, 12 rules.

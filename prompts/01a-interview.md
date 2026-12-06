@@ -8,8 +8,9 @@
 Owed where a minimum stands — no longer optional. A `feature` owes at least
 **three distinct, substantive** questions the maintainer answered. An
 `architectural` change owes **five** from its own adoption day: it counts when
-its spec is dated after the day recorded as `interview-minimums-architectural`
-in `decisions/adoption.yaml`; the effective day itself and older changes stay
+its spec is dated after the effective day, the later of the day recorded as
+`interview-minimums-architectural` in `decisions/adoption.yaml` and the
+`interview-minimums` day; the effective day itself and older changes stay
 exempt, and without that entry the class owes none. Creating or
 changing an ADR owes **five**, whatever the class — and a feature that also
 carries an ADR owes **five in total**, never the sum. A `spike` owes the three

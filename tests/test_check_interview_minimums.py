@@ -1275,6 +1275,7 @@ def test_documentation_states_architectural_minimum() -> None:
     assert "`architectural` change owes **five** from its own adoption day" in flat
     assert "interview-minimums-architectural" in flat
     assert "the effective day itself and older changes stay exempt" in flat
+    assert "the later of the day recorded as `interview-minimums-architectural`" in flat
 
 
 # ---------------------------------------------------------------------------
