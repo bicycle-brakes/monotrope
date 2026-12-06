@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -1381,3 +1382,123 @@ def test_a_redirect_cannot_meet_the_overlap_barrier(sources):
     sources.overlap = threading.Barrier(2)
     with pytest.raises(AssertionError, match="overlap barrier"):
         refuse_redirect_with_hold(sources)
+
+
+# ---------------------------------------------------------------------------
+# The free rules' exclusions (model-catalog-catch-up, criteria 6, 7 and 11)
+# ---------------------------------------------------------------------------
+
+KNOWN_LONGCAT = ("longcat-2.5-free", "longcat-2.5-preview-free")
+HY4_FLASH_FREE = "hy4-flash-free"
+
+
+def declaration() -> dict:
+    """The model-endpoints declaration, loaded defensively: a broken file fails these tests, not collection."""
+    try:
+        loaded = yaml.safe_load((ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def go_entry(loaded: dict) -> dict:
+    """The opencode-go entry, or `{}` - every caller fails its own assertion on a missing entry."""
+    return next(
+        (item for item in loaded.get("endpunkte") or [] if isinstance(item, dict) and item.get("name") == GO),
+        {},
+    )
+
+
+def free_rule_admissions(loaded: dict, catalog_ids: list[str]) -> dict[str, list[str]]:
+    """Which of the fixture catalog ids each declared free rule would admit, at its own boundary.
+
+    `free_stage` through the review loop's selection rule (`stage2.free_policy` into
+    `stage2_free.select`, the fixture catalog standing in for the forced refresh) and
+    `online_free` through the research launch boundary (`stage2_swarm.invocation_problem`,
+    the frozen selection being the fixture catalog). The declaration decides, never a fixture
+    policy; a missing or broken `online_free` block admits everything, never excludes.
+    """
+    import stage2
+    import stage2_free
+
+    entry = go_entry(loaded)
+    policy = stage2.free_policy(entry["free_stage"])
+    result = stage2_free.select(
+        [stage2_free.Candidate(GO, ident) for ident in catalog_ids],
+        policy,
+        fresh=set(catalog_ids),
+        paid=[str(item) for item in entry.get("modelle") or []],
+        exclusion=None,
+    )
+    admissions = {"free_stage": list(result.selected)}
+    research = loaded.get("research_swarm") or {}
+    if not isinstance(research.get("online_free"), dict):
+        return {**admissions, "online_free": list(catalog_ids)}
+    admitted = [
+        ident
+        for ident in catalog_ids
+        if swarm.invocation_problem(loaded, "online_free", GO, ident, selected_free=list(catalog_ids)) is None
+    ]
+    return {**admissions, "online_free": admitted}
+
+
+def without_exclusion(loaded: dict, place: str, ident: str) -> dict:
+    """A copy of the declaration in which one rule forgets one excluded id - the fault each row plants."""
+    broken = copy.deepcopy(loaded)
+    if place == "free_stage":
+        entry = next(item for item in broken["endpunkte"] if isinstance(item, dict) and item.get("name") == GO)
+        entry["free_stage"]["exclude"] = [
+            record for record in entry["free_stage"]["exclude"] if record.get("id") != ident
+        ]
+    else:
+        rule = broken["research_swarm"]["online_free"]
+        rule["exclude"] = [item for item in rule["exclude"] if item != ident]
+    return broken
+
+
+def test_known_longcat_exclusions():
+    """Criterion 7: both rules name and enforce both known longcat spellings, whatever the catalog holds."""
+    loaded = declaration()
+    entry = go_entry(loaded)
+    online = (loaded.get("research_swarm") or {}).get("online_free") or {}
+    excluded_free = {str(record["id"]) for record in (entry.get("free_stage") or {}).get("exclude") or []}
+    excluded_online = {str(item) for item in online.get("exclude") or []}
+    assert set(KNOWN_LONGCAT) <= excluded_free, "the free_stage rule does not name both known longcat spellings"
+    assert set(KNOWN_LONGCAT) <= excluded_online, "the online_free rule does not name both known longcat spellings"
+    # Enforced, not only named: a fresh catalog that lists either spelling selects neither.
+    assert free_rule_admissions(loaded, list(KNOWN_LONGCAT)) == {"free_stage": [], "online_free": []}
+    # The teeth: a declaration that drops one spelling, in one rule at a time, admits it again there.
+    for missing in KNOWN_LONGCAT:
+        for place in ("free_stage", "online_free"):
+            admissions = free_rule_admissions(without_exclusion(loaded, place, missing), list(KNOWN_LONGCAT))
+            assert missing in admissions[place], f"{place}: dropping {missing} did not re-admit it"
+
+
+def test_hy4_flash_free_excluded():
+    """Criterion 11: from a fresh catalog, neither rule admits `hy4-flash-free` (400 not included, 2026-12-05)."""
+    loaded = declaration()
+    entry = go_entry(loaded)
+    online = (loaded.get("research_swarm") or {}).get("online_free") or {}
+    excluded_free = {str(record["id"]) for record in (entry.get("free_stage") or {}).get("exclude") or []}
+    excluded_online = {str(item) for item in online.get("exclude") or []}
+    assert HY4_FLASH_FREE in excluded_free, "the free_stage rule does not name hy4-flash-free"
+    assert HY4_FLASH_FREE in excluded_online, "the online_free rule does not name hy4-flash-free"
+    assert free_rule_admissions(loaded, [HY4_FLASH_FREE]) == {"free_stage": [], "online_free": []}
+    for place in ("free_stage", "online_free"):
+        admissions = free_rule_admissions(without_exclusion(loaded, place, HY4_FLASH_FREE), [HY4_FLASH_FREE])
+        assert HY4_FLASH_FREE in admissions[place], f"{place}: dropping the exclusion did not re-admit it"
+
+
+def test_longcat_exclusions_match_catalog_ids():
+    """Criterion 6: fixture catalog ids under the `longcat-2.5` prefix are admitted by neither rule.
+
+    The fixture carries the two spellings the dated record names; a longer implementation-day
+    catalog read adds further ids to the exclusions and is reviewed in research.md (criterion
+    ledger row 6), never parsed here.
+    """
+    loaded = declaration()
+    catalog = list(KNOWN_LONGCAT)
+    assert free_rule_admissions(loaded, catalog) == {"free_stage": [], "online_free": []}
+    for place in ("free_stage", "online_free"):
+        admissions = free_rule_admissions(without_exclusion(loaded, place, "longcat-2.5-free"), catalog)
+        assert "longcat-2.5-free" in admissions[place], f"{place}: a catalog id with the prefix was not held"

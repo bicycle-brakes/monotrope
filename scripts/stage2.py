@@ -34,7 +34,7 @@ between the rule and the call.
     # ... --restart --supersedes <key> --reason <text>: archive another worktree's active record
     # (repeat --supersedes for every active key a refusal names) and restart fresh here.
     python3 scripts/stage2.py review       <change>   # Codex, phase 6; a re-check is a fresh read-only session
-    python3 scripts/stage2.py probe        <change>   # one call per free and paid member, no record written
+    python3 scripts/stage2.py probe        <change>   # one call per free and paid member; each call is recorded in the change's findings
     python3 scripts/stage2.py session      <change>   # interactive Codex/Pi, a Terminal window
 
 A fresh loop run and the probe check `tools/pi/pi --version` against `PI_VERSION` first;
@@ -15676,8 +15676,10 @@ def probe(root: Path, change: str) -> None:
     before the first call; the free members come from a forced live refresh
     and its listing, and each free call runs through the free path - no tools,
     the implementation diff as its only content - while every paid call keeps
-    the read tools. No record is written; each id and the answer's first line
-    are printed for the pull request body, and skipped paid models are named.
+    the read tools. Each call is recorded in the change's findings: a free
+    call's line is appended there directly and a paid call's line through
+    `begin_call`; each id and the answer's first line are printed for the pull
+    request body, and skipped paid models are named.
     A failed member is reported without stopping later checks; the final
     summary lists answered and failed members and any failure makes the probe
     exit nonzero (spec, criterion 14). No second address, no substituted model.

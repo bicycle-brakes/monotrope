@@ -97,3 +97,226 @@ Spec review commit: d4b62de7d7eaa280b9f38879beffd096204a55aa
 | S-24 | MINOR | SPEC | base | spec.md, AC1; Protected areas; research.md:81-99 and "What is unclear" item 3; model-endpoints.yaml:125, 203 | AC1 requires "provider-specific" evidence, but its refutation tests only for an attributable result, so the provider half of the criterion cannot go red. Of the nine recorded lines, only grok-4.7's names a provider ("opencode-go API error"). The record nowhere says that prepare-loop probes only `opencode-go`. research.md item 3 still says it is unknown whether the 403 for `glm-5.3` came from Z.ai or OpenCode Go, and `glm-5.3` is declared under both. A record that leaves this open passes AC1, although the protected area forbids inferring one provider's declarations from another provider's results. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-06: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6760 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1414 files, 6799 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +4 -2
+> - `tests/test_model_endpoints.py` +288 -3
+> - `tests/test_stage2_research_catalog.py` +121 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse; ruff format exited 2.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_model_endpoints.py:1147:30: SyntaxError: Boolean expression cannot be used here
+>      |
+> 1145 |     for model in sorted(REMOVED_UNAVAILABLE):
+> 1146 |         entry = _assessment_entry()
+> 1147 |         entry["modelle"] = [*entry.get("modelle") or [], model]
+>      |                              ^
+> 1148 |         assert unavailable_removal_problems(entry), f"{model}: a planted modelle remainder passed"
+> 1149 |         entry = _assessment_entry()
+>      |
+>
+> tests/test_model_endpoints.py:1290:30: SyntaxError: Boolean expression cannot be used here
+>      |
+> 1288 |     planted = copy.deepcopy(loaded)
+> 1289 |     entry = next(item for item in planted["endpunkte"] if item.get("name") == "opencode-go")
+> 1290 |     entry["flash_swarm"] = [*entry.get("flash_swarm") or [], "grok-4.7"]
+>      |                              ^
+> 1291 |     found = selection_removal_problems(planted)
+> 1292 |     assert any("flash_swarm" in problem for problem in found), found
+>      |
+>
+> Found 2 errors.
+> ```
+
+Stage-2 call, 2026-12-06: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1414 files, 6807 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +1 -1
+> - `tests/test_model_endpoints.py` +2 -2
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_model_endpoints.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> __________________ test_unavailable_models_removed_with_terms __________________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_unavailable_models_removed_with_terms() -> None:
+>         """Criterion 2: the 403-disabled and not-included ids hold no OpenCode Go model or terms declaration.
+>     
+>         Only the two confirming responses remove; a timeout or a 410 authorizes nothing (criterion 3),
+>         so this names exactly the eight ids the measurement records with those responses, nothing else.
+>         """
+>         problems = unavailable_removal_problems(_assessment_entry())
+> >       assert problems == [], "; ".join(problems)
+> E       AssertionError: deepseek-v4-pro (403 "Model access is disabled", 2026-12-05) remains in opencode-go modelle; deepseek-v4-pro (403 "Model access is disabled", 2026-12-05) keeps its opencode-go modelle_terms record; glm-5.3 (403 "Model access is disabled", 2026-12-05) remains in opencode-go modelle; glm-5.3 (403 "Model access is disabled", 2026-12-05) keeps its opencode-go modelle_terms record; grok-4.7 (403 "Model access is disabled", 2026-12-05) remains in opencode-go modelle; grok-4.7 ( [… 1028 characters left out …]
+> E       assert ['deepseek-v4... record', ...] == []
+> E         
+> E         Left contains 16 more items, first extra item: 'deepseek-v4-pro (403 "Model access is disabled", 2026-12-05) remains in opencode-go modelle'
+> E         Use -v to get more diff
+>
+> tests/test_model_endpoints.py:1143: AssertionError
+> _________________________ test_hy4_flash_free_excluded _________________________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_hy4_flash_free_excluded():
+>         """Criterion 11: from a fresh catalog, neither rule admits `hy4-flash-free` (400 not included, 2026-12-05)."""
+>         loaded = declaration()
+>         entry = go_entry(loaded)
+>         online = (loaded.get("research_swarm") or {}).get("online_free") or {}
+>         excluded_free = {str(record["id"]) for record in (entry.get("free_stage") or {}).get("exclude") or []}
+>         excluded_online = {str(item) for item in online.get("exclude") or []}
+> >       assert HY4_FLASH_FREE in excluded_free, "the free_stage rule does not name hy4-flash-free"
+> E       AssertionError: the free_stage rule does not name hy4-flash-free
+> E       assert 'hy4-flash-free' in {'cat-jam-free', 'iceman-contributor-free', 'longcat-2.5-free', 'longcat-2.5-preview-free', 'step-5-preview-free'}
+>
+> tests/test_stage2_research_catalog.py:1484: AssertionError
+> ________________________ test_known_longcat_exclusions _________________________
+> [gw1] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_known_longcat_exclusions():
+>         """Criterion 7: both rules name and enforce both known longcat spellings, whatever the catalog holds."""
+>         loaded = declaration()
+>         entry = go_entry(loaded)
+>         online = (loaded.get("research_swarm") or {}).get("online_free") or {}
+>         excluded_free = {str(record["id"]) for record in (entry.get("free_stage") or {}).get("exclude") or []}
+>         excluded_online = {str(item) for item in online.get("exclude") or []}
+>         assert set(KNOWN_LONGCAT) <= excluded_free, "the free_stage rule does not name both known longcat spellings"
+> >       assert set(KNOWN_LONGCAT) <= excluded_online, "the online_free rule does not name both known longcat spellings"
+> E       AssertionError: the online_free rule does not name both known longcat spellings
+> E       assert {'longcat-2.5...preview-free'} <= {'iceman-cont...cat-2.5-free'}
+> E         
+> E         Extra items in the left set:
+> E         'longcat-2.5-preview-free'
+>
+> tests/test_stage2_research_catalog.py:1467: AssertionError
+> __________________ test_longcat_exclusions_match_catalog_ids ___________________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_longcat_exclusions_match_catalog_ids():
+>         """Criterion 6: fixture catalog ids under the `longcat-2.5` prefix are admitted by neither rule.
+>     
+>         The fixture carries the two spellings the dated record names; a longer implementation-day
+>         catalog read adds further ids to the exclusions and is reviewed in research.md (criterion
+>         ledger row 6), never parsed here.
+>         """
+>         loaded = declaration()
+>         catalog = list(KNOWN_LONGCAT)
+> >       assert free_rule_admissions(loaded, catalog) == {"free_stage": [], "online_free": []}
+> E       AssertionError: assert {'free_stage'...review-free']} == {'free_stage'...ine_free': []}
+> E         
+> E         Omitting 1 identical items, use -vv to show
+> E         Differing items:
+> E         {'online_free': ['longcat-2.5-preview-free']} != {'online_free': []}
+> E         Use -v to get more diff
+>
+> tests/test_stage2_research_catalog.py:1501: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_model_endpoints.py::test_retained_models_have_reread_terms
+> FAILED tests/test_model_endpoints.py::test_unavailable_models_removed_with_terms
+> FAILED tests/test_stage2_research_catalog.py::test_hy4_flash_free_excluded - ...
+> FAILED tests/test_stage2_research_catalog.py::test_known_longcat_exclusions
+> FAILED tests/test_stage2_research_catalog.py::test_longcat_exclusions_match_catalog_ids
+> 5 failed, 4 passed in 1.77s
+> ```
+
+Stage-2 call, 2026-12-06: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1414 files, 6807 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> __________________ test_unavailable_models_removed_with_terms __________________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_unavailable_models_removed_with_terms() -> None:
+>         """Criterion 2: the 403-disabled and not-included ids hold no OpenCode Go model or terms declaration.
+>     
+>         Only the two confirming responses remove; a timeout or a 410 authorizes nothing (criterion 3),
+>         so this names exactly the eight ids the measurement records with those responses, nothing else.
+>         """
+>         problems = unavailable_removal_problems(_assessment_entry())
+> >       assert problems == [], "; ".join(problems)
+> E       AssertionError: deepseek-v4-pro (403 "Model access is disabled", 2026-12-05) remains in opencode-go modelle; deepseek-v4-pro (403 "Model access is disabled", 2026-12-05) keeps its opencode-go modelle_terms record; glm-5.3 (403 "Model access is disabled", 2026-12-05) remains in opencode-go modelle; glm-5.3 (403 "Model access is disabled", 2026-12-05) keeps its opencode-go modelle_terms record; grok-4.7 (403 "Model access is disabled", 2026-12-05) remains in opencode-go modelle; grok-4.7 ( [… 1028 characters left out …]
+> E       assert ['deepseek-v4... record', ...] == []
+> E         
+> E         Left contains 16 more items, first extra item: 'deepseek-v4-pro (403 "Model access is disabled", 2026-12-05) remains in opencode-go modelle'
+> E         Use -v to get more diff
+>
+> tests/test_model_endpoints.py:1143: AssertionError
+> _________________________ test_hy4_flash_free_excluded _________________________
+> [gw1] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_hy4_flash_free_excluded():
+>         """Criterion 11: from a fresh catalog, neither rule admits `hy4-flash-free` (400 not included, 2026-12-05)."""
+>         loaded = declaration()
+>         entry = go_entry(loaded)
+>         online = (loaded.get("research_swarm") or {}).get("online_free") or {}
+>         excluded_free = {str(record["id"]) for record in (entry.get("free_stage") or {}).get("exclude") or []}
+>         excluded_online = {str(item) for item in online.get("exclude") or []}
+> >       assert HY4_FLASH_FREE in excluded_free, "the free_stage rule does not name hy4-flash-free"
+> E       AssertionError: the free_stage rule does not name hy4-flash-free
+> E       assert 'hy4-flash-free' in {'cat-jam-free', 'iceman-contributor-free', 'longcat-2.5-free', 'longcat-2.5-preview-free', 'step-5-preview-free'}
+>
+> tests/test_stage2_research_catalog.py:1484: AssertionError
+> ________________________ test_known_longcat_exclusions _________________________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_known_longcat_exclusions():
+>         """Criterion 7: both rules name and enforce both known longcat spellings, whatever the catalog holds."""
+>         loaded = declaration()
+>         entry = go_entry(loaded)
+>         online = (loaded.get("research_swarm") or {}).get("online_free") or {}
+>         excluded_free = {str(record["id"]) for record in (entry.get("free_stage") or {}).get("exclude") or []}
+>         excluded_online = {str(item) for item in online.get("exclude") or []}
+>         assert set(KNOWN_LONGCAT) <= excluded_free, "the free_stage rule does not name both known longcat spellings"
+> >       assert set(KNOWN_LONGCAT) <= excluded_online, "the online_free rule does not name both known longcat spellings"
+> E       AssertionError: the online_free rule does not name both known longcat spellings
+> E       assert {'longcat-2.5...preview-free'} <= {'iceman-cont...cat-2.5-free'}
+> E         
+> E         Extra items in the left set:
+> E         'longcat-2.5-preview-free'
+>
+> tests/test_stage2_research_catalog.py:1467: AssertionError
+> __________________ test_longcat_exclusions_match_catalog_ids ___________________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_longcat_exclusions_match_catalog_ids():
+>         """Criterion 6: fixture catalog ids under the `longcat-2.5` prefix are admitted by neither rule.
+>     
+>         The fixture carries the two spellings the dated record names; a longer implementation-day
+>         catalog read adds further ids to the exclusions and is reviewed in research.md (criterion
+>         ledger row 6), never parsed here.
+>         """
+>         loaded = declaration()
+>         catalog = list(KNOWN_LONGCAT)
+> >       assert free_rule_admissions(loaded, catalog) == {"free_stage": [], "online_free": []}
+> E       AssertionError: assert {'free_stage'...review-free']} == {'free_stage'...ine_free': []}
+> E         
+> E         Omitting 1 identical items, use -vv to show
+> E         Differing items:
+> E         {'online_free': ['longcat-2.5-preview-free']} != {'online_free': []}
+> E         Use -v to get more diff
+>
+> tests/test_stage2_research_catalog.py:1501: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_model_endpoints.py::test_retained_models_have_reread_terms
+> FAILED tests/test_model_endpoints.py::test_unavailable_models_removed_with_terms
+> FAILED tests/test_stage2_research_catalog.py::test_hy4_flash_free_excluded - ...
+> FAILED tests/test_stage2_research_catalog.py::test_known_longcat_exclusions
+> FAILED tests/test_stage2_research_catalog.py::test_longcat_exclusions_match_catalog_ids
+> 5 failed, 4 passed in 2.11s
+> ```
