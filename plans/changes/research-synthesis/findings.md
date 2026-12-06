@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-04
 created: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-05
+updated: 2026-12-06
 supersedes: null
 superseded_by: null
 bead: coding-harness-0yui
@@ -70,10 +70,10 @@ Spec review commit: dd0ca8aadb8012275cd4b5762dc8af9c5b2f0241
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| S-17 | [AMBIGUITY] | SPEC | base | `spec.md`, criterion 27 | "Republishes from the run store" has two readings. Reading A: the runner publishes the interrupted run itself, under its own run ID and status, without model calls. The run store cannot supply this alone: it holds slot results, but the audit lines exist only in memory and in the orphan sidecar, which the criterion removes first. Criterion 6 requires that audit text. Reading B: the runner starts a normal resume under a new run ID, reuses the stored slots and publishes that run. The interrupted run then never appears, an incomplete run makes new model calls, and a run with a refused slot cannot be recovered, because `resume_source` reuses nothing from it. | Opus | open | — |
-| S-18 | MAJOR | SPEC | base | `spec.md`, criteria 15 and 27 | The two criteria conflict after an interrupted publication if recovery goes through resume. The resume binding is stored before `research.md` is written. Case: the binding names the sidecar, the sidecar is written, and the process dies before the reference lands. At the next start the runner removes the orphan (criterion 27). The bound sidecar is now missing, so criterion 15 forbids reuse and all valid work is repeated. The spec does not distinguish a sidecar that was never referenced from one deleted after publication. | Opus | open | — |
-| S-19 | MAJOR | SPEC | base | `spec.md`, criteria 11 and 27 | The spec does not say what the runner does with an orphan that has no stored run. Criterion 11 names reference deletion as a second cause of orphans. A complete publication clears the run store, and the store is also separate for each worktree path. Case: someone deletes the reference of a complete run, or opens the change in another worktree, and then starts the runner. Removing every unreferenced sidecar with a report passes criterion 27, but it deletes the evidence from the worktree and nothing can republish it. | Opus | open | — |
-| S-20 | [AMBIGUITY] | SPEC | base | `spec.md`, criteria 9, 10 and 15 | It is not settled what the runner does at its start when a referenced sidecar is missing or altered, for example because `research.md` was committed without it. Reading A: the runner uses the shared reader, which refuses (criteria 9 and 10), so the run stops before any model call until a person restores the file. Reading B: only reuse is refused (criterion 15), so a fresh run starts and repeats every model call. Its result lands in a change that the handoff gate still refuses to measure. Both readings satisfy criterion 15. | Opus | open | — |
+| S-17 | [AMBIGUITY] | SPEC | base | `spec.md`, criterion 27 | "Republishes from the run store" has two readings. Reading A: the runner publishes the interrupted run itself, under its own run ID and status, without model calls. The run store cannot supply this alone: it holds slot results, but the audit lines exist only in memory and in the orphan sidecar, which the criterion removes first. Criterion 6 requires that audit text. Reading B: the runner starts a normal resume under a new run ID, reuses the stored slots and publishes that run. The interrupted run then never appears, an incomplete run makes new model calls, and a run with a refused slot cannot be recovered, because `resume_source` reuses nothing from it. | Opus | answered — Q-1 (decisions.md, maintainer 2026-12-04) | — |
+| S-18 | MAJOR | SPEC | base | `spec.md`, criteria 15 and 27 | The two criteria conflict after an interrupted publication if recovery goes through resume. The resume binding is stored before `research.md` is written. Case: the binding names the sidecar, the sidecar is written, and the process dies before the reference lands. At the next start the runner removes the orphan (criterion 27). The bound sidecar is now missing, so criterion 15 forbids reuse and all valid work is repeated. The spec does not distinguish a sidecar that was never referenced from one deleted after publication. | Opus | answered — [DETAIL] settled by Q-1 (decisions.md) | — |
+| S-19 | MAJOR | SPEC | base | `spec.md`, criteria 11 and 27 | The spec does not say what the runner does with an orphan that has no stored run. Criterion 11 names reference deletion as a second cause of orphans. A complete publication clears the run store, and the store is also separate for each worktree path. Case: someone deletes the reference of a complete run, or opens the change in another worktree, and then starts the runner. Removing every unreferenced sidecar with a report passes criterion 27, but it deletes the evidence from the worktree and nothing can republish it. | Opus | answered — [DETAIL] settled by Q-1 (decisions.md) | — |
+| S-20 | [AMBIGUITY] | SPEC | base | `spec.md`, criteria 9, 10 and 15 | It is not settled what the runner does at its start when a referenced sidecar is missing or altered, for example because `research.md` was committed without it. Reading A: the runner uses the shared reader, which refuses (criteria 9 and 10), so the run stops before any model call until a person restores the file. Reading B: only reuse is refused (criterion 15), so a fresh run starts and repeats every model call. Its result lands in a change that the handoff gate still refuses to measure. Both readings satisfy criterion 15. | Opus | answered — Q-2 (decisions.md, maintainer 2026-12-04) | — |
 
 Stage-2 call, 2026-12-05: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1414 files, 6670 commits, 12 rules.
 
@@ -844,4 +844,192 @@ Stage-2 call, 2026-12-05: repair · attempt 3 · route stage-1 · endpoint claud
 > - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_research_synthesis.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
 > - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/research-synthesis/attempt-3-20261205T164430767673Z-6349a834.md
+> ```
+
+Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1417 files, 6747 commits, 12 rules.
+
+Stage-2 call, 2026-12-05: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 6748 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/research_records.py` +1 -1
+> - `scripts/stage2.py` +2 -1
+> - `scripts/stage2_research_run.py` +10 -11
+> - `tests/test_research_synthesis.py` +39 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L2-2: no fixed line
+> - L2-4: no fixed line
+> - L2-5: no fixed line
+> - L2-6: no fixed line
+> - L2-11: no fixed line
+> - L2-13: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/research-synthesis/attempt-1-20261205T170139689140Z-2145029d.md
+> ```
+
+Stage-2 call, 2026-12-05: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1417 files, 6750 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/research-synthesis/attempt-2-20261205T170139689140Z-2145029d.md
+> ```
+
+Stage-2 call, 2026-12-05: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1417 files, 6750 commits, 12 rules.
+
+Runner restoration, 2026-12-05: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+
+Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 6753 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> failed: the research run 371c63de8998db5c21ed7e70cfb95b2f is incomplete: incomplete - required topic slots did not finish with a valid report: topic 2 opencode-go:mimo-v2.6-pro (invalid-report); no judge starts.
+> =========================== short test summary info ============================
+> FAILED tests/test_research_synthesis.py::test_resume_after_index_and_header_updates
+> 1 failed, 27 passed in 18.91s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/research-synthesis/attempt-1-20261206T154618374793Z-9c2adb35.md
+> ```
+
+Stage-2 call, 2026-12-06: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1417 files, 6753 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/research_records.py` +2 -2
+> - `scripts/stage2_research_run.py` +2 -2
+> - `tests/test_research_synthesis.py` +19 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_explore_provenance.py`, `tests/test_pi_contract.py`, `tests/test_provenance.py`, `tests/test_research_capture.py`, `tests/test_research_handoff.py`, `tests/test_research_synthesis.py`, `tests/test_stage2_availability.py`, `tests/test_stage2_declaration.py`, `tests/test_stage2_free.py`, `tests/test_stage2_go_access.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_repository_pathlock.py`, `tests/test_stage2_research_availability.py`, `tests/test_stage2_research_catalog.py`, `tests/test_stage2_research_deep_review.py`, `tests/test_stage2_research_snapshot.py`, `tests/test_stage2_research_store.py`, `tests/test_stage2_research_substitute.py`, `tests/test_stage2_swarm.py`, `tests/test_stage2_terms_expiry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L2-2: no fixed line
+> - L2-3: no fixed line
+> - L2-4: no fixed line
+> - L2-5: no fixed line
+> - L2-6: no fixed line
+> - L2-7: no fixed line
+> - L2-9: no fixed line
+> - L2-10: no fixed line
+> - L2-11: no fixed line
+> - L2-12: no fixed line
+> - L2-13: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/research-synthesis/attempt-2-20261206T154618374793Z-9c2adb35.md
+> ```
+
+Stage-2 call, 2026-12-06: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1417 files, 6760 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/research_records.py` +27 -0
+> - `scripts/stage2.py` +4 -1
+> - `scripts/stage2_research_run.py` +107 -61
+> - `scripts/stage2_research_store.py` +11 -6
+> - `tests/test_research_synthesis.py` +195 -10
+> - `tests/test_stage2_research_store.py` +1 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `tests/test_research_synthesis.py`.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L2-13: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/research-synthesis/attempt-3-20261206T154618374793Z-9c2adb35.md
 > ```

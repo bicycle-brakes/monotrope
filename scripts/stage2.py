@@ -12308,7 +12308,10 @@ def quote_research_records(text: str) -> str:
     quoted: the marker no longer matches the gate's envelope or record syntax and is read as plain text.
     """
     text = re.sub(r"<!--(\s*/?)research-swarm/v2", r"<!--\1research-swarm/v2 (quoted)", text)
-    return re.sub(r"(?m)^([ \t]*`{3,}[ \t]*)research-swarm/v2", r"\1quoted-research-swarm/v2", text)
+    text = re.sub(r"(?m)^([ \t]*`{3,}[ \t]*)research-swarm/v2", r"\1quoted-research-swarm/v2", text)
+    # An evidence reference line (column 0, after any line break the reader honours) is quoted too, so
+    # model prose never forges a reference (L2-10).
+    return re.sub(r"(?:\A|(?<=[\r\n]))(evidence: research-evidence/)", r"\\\1", text)
 
 
 def implementation_prompt(

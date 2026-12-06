@@ -318,6 +318,7 @@ def neutralise_record_markers(text: str) -> str:
 # every real citation would read as unknown.
 CLAIM_IN_TEXT = re.compile(r"[0-9a-f]+/[0-9]+/[^\s/]+/C[1-7]")
 _FENCE_LINE = re.compile(r"^( {0,3})(`{3,}|~{3,})")
+_NONE_ROW = "- none: the judge reported none in this category"
 
 
 def _escape_fence(line: str) -> str:
@@ -325,7 +326,7 @@ def _escape_fence(line: str) -> str:
     matched = _FENCE_LINE.match(line)
     if matched is None:
         return line
-    return f"{matched.group(1)}\\{line[matched.end() :]}"
+    return f"{matched.group(1)}\\{line[matched.start(2) :]}"
 
 
 def inert(text: str) -> str:
@@ -336,7 +337,7 @@ def inert(text: str) -> str:
     Every rendered line stands inside a list item or a two-space continuation, so no rendered line
     can forge an evidence reference, a status line or the envelope's markers either.
     """
-    return "\n".join(_escape_fence(line) for line in neutralise_record_markers(text).split("\n"))
+    return "\n".join(_escape_fence(line) for line in research_records.lines(neutralise_record_markers(text)))
 
 
 def _evidence_entry_line(entry: dict) -> str:
@@ -380,18 +381,17 @@ def _render_items(items: list, claims: dict[str, dict]) -> list[str]:
 def render_synthesis(judge: dict, reports: list[dict], inventory: dict, run_id: str) -> str:
     """The run's reconciliation, cited evidence and derived open items, without another model call.
 
-    The sections follow the judge's own categories in their source order - supported facts,
-    assumptions, applicability, gaps, human questions, disagreements, the runner-derived open
-    handoff items and the three comparisons - so a published synthesis is a pure function of the
-    records the run already holds.
+    The sections follow the judge's own categories in their source order - supported facts, gaps,
+    human questions, disagreements, the runner-derived open handoff items and the three
+    comparisons - so a published synthesis is a pure function of the records the run already
+    holds. Criterion 1 names no assumptions or applicability section, so none is rendered. An
+    empty category says so, so a reader never mistakes a missing section for an unread one.
     """
     claims = {claim["id"]: claim for report in reports for claim in report["claims"]}
     sections: list[tuple[str, list[str]]] = [
-        (title, _render_items(judge[field], claims))
+        (title, _render_items(judge[field], claims) or [_NONE_ROW])
         for title, field in (
             ("Supported facts", "supported_facts"),
-            ("Assumptions", "assumptions"),
-            ("Applicability", "applicability"),
             ("Gaps", "gaps"),
             ("Human questions", "human_questions"),
         )
@@ -402,7 +402,7 @@ def render_synthesis(judge: dict, reports: list[dict], inventory: dict, run_id: 
         disagreements.append("- " + safe[0])
         disagreements.extend(("  " + line) if line else "" for line in safe[1:])
         disagreements.append("  claims: " + ", ".join(item["claims"]))
-    sections.append(("Disagreements", disagreements))
+    sections.append(("Disagreements", disagreements or [_NONE_ROW]))
     items: list[str] = []
     for entry in inventory.get("items", ()):
         kind = f" {entry['kind']}" if entry.get("kind") else ""
@@ -426,7 +426,7 @@ def render_synthesis(judge: dict, reports: list[dict], inventory: dict, run_id: 
         comparisons.append(f"- {label} comparison: " + safe[0])
         comparisons.extend(("  " + line) if line else "" for line in safe[1:])
     sections.append(("Comparisons", comparisons))
-    blocks = ["\n".join([f"#### {title}", *rows]) for title, rows in sections if rows]
+    blocks = ["\n".join([f"#### {title}", *rows]) for title, rows in sections]
     return "\n\n".join(blocks)
 
 
@@ -795,7 +795,9 @@ class Run:
         self.verify_evidence()
         self.binding = stored_binding(self.manifest, self.research_rel, self.research_bytes)
         try:
-            self.source = self.store.resume_source(self.manifest, self.research_rel, self.research_bytes)
+            self.source = self.store.resume_source(
+                self.manifest, self.research_rel, self.research_bytes, folder=self.root / self.folder_rel
+            )
             previous = self.source.run["binding"] if self.source.usable else None
             publication = stored_publication(previous) if previous is not None else None
             if publication is None:
@@ -885,24 +887,50 @@ class Run:
         """
         assert self.store is not None and self.ctx is not None
         text = self.research_text()
-        self.store.recover_staged(text)
         folder = self.root / self.folder_rel
+        self.store.recover_staged(text, folder)
         try:
             orphans = research_records.orphan_sidecars(text, folder)
         except research_records.EvidenceProblem as error:
             raise self.runner.CallFailed(f"{error}; no model call starts.") from error
         stored_states = {run["run_id"]: run.get("state") for run in self.store.runs()}
+        restored_any = False
         for path in orphans:
             restored = self.restored_research(self.research_text(), folder, path)
             if restored is None:
                 continue
             self.runner.write_atomic(self.ctx.research, restored)
             self.runner.stamp_updated(self.ctx.research)
+            self.stamp_sidecar(folder / path)
+            restored_any = True
             print(f"swarm: restored the missing reference to {path} in research.md; nothing was deleted")
             # Only a run the store itself holds as complete is done: the resume would refuse it as published
             # and start every call again. A run re-marked incomplete after a failed publication stays resumable.
             if stored_states.get(Path(path).stem) == "complete" and self.sidecar_complete(folder / path):
                 self.restored_complete.append(Path(path).stem)
+        if restored_any:
+            # The restored sidecar is a registry file the interrupted publication never indexed (criterion 25).
+            self.report_index()
+
+    def stamp_sidecar(self, path: Path) -> None:
+        """Stamp a sidecar's `updated:` like any runner write, so a publication across midnight stays current.
+
+        The digest excludes the frontmatter, so the stamp never invalidates the reference (criterion 8).
+        A sidecar that cannot be stamped is left as it is; the frontmatter-current gate then names it.
+        """
+        with contextlib.suppress(OSError, ValueError):
+            self.runner.stamp_updated(path)
+
+    def report_index(self) -> None:
+        """Regenerate plans/INDEX.md; a fault is named, never raised, once the publication has landed."""
+        try:
+            self.regenerate_index()
+        except Exception as error:  # any index fault is reported, never raised
+            print(
+                f"swarm: the publication landed, but plans/INDEX.md could not be regenerated "
+                f"({type(error).__name__}: {error}); regenerate the plans index before committing",
+                file=sys.stderr,
+            )
 
     def sidecar_complete(self, path: Path) -> bool:
         """Whether a restored sidecar records a complete run: its publication is then done, not resumable."""
@@ -967,17 +995,41 @@ class Run:
             return prefix + append
         # No stored run explains the sidecar (S-19): a minimal envelope is rebuilt from the sidecar itself.
         heading = re.search(r"(?m)^## Research swarm — [^\r\n]*(?=[\r\n]|\Z)", sub[0].text)
+        identity = re.search(rf"(?m)^run {run_id} · class [^\r\n]*(?=[\r\n]|\Z)", sub[0].text)
+        topic = re.search(r"(?m)^public topic: [^\r\n]*(?=[\r\n]|\Z)", sub[0].text)
         status = re.findall(rf"(?m)^run {run_id} status: [^\r\n]*(?=[\r\n]|\Z)", sub[0].text)
+        synthesis = self.synthesis_from_sidecar(sub[0], status[-1] if status else "", run_id)
         parts = [
             f"<!-- research-swarm/v2 run {run_id} -->",
             *([heading.group(0)] if heading else []),
+            *([identity.group(0)] if identity else []),
             line,
+            *([topic.group(0)] if topic else []),
+            *([f"### Synthesis\n\n{synthesis}"] if synthesis else []),
             *(status[-1:]),
             "<!-- /research-swarm/v2 -->",
         ]
         separator = "" if text.endswith(("\n", "\r")) else "\n"
         addition = separator + "\n" + "\n\n".join(parts) + "\n"
         return current + addition.encode("utf-8")
+
+    @staticmethod
+    def synthesis_from_sidecar(sub: research_records.Envelope, status: str, run_id: str) -> str:
+        """The code-rendered synthesis of a complete run, rebuilt from the records its sidecar holds.
+
+        A recovered complete run keeps criterion 1's synthesis even when no stored run explains it:
+        the reconciliation, reports and inventory the run published are the same inputs the
+        original rendering read. An incomplete run, or a record that does not read, gives "".
+        """
+        if not status.startswith(f"run {run_id} status: complete"):
+            return ""
+        try:
+            judge_record = json.loads(sub.blocks["reconciliation"][-1][0])
+            reports = [json.loads(body) for body, _label in sub.blocks.get("report", [])]
+            inventory = json.loads(sub.blocks["inventory"][-1][0])
+            return render_synthesis(judge_record["reconciliation"], reports, inventory, run_id)
+        except (KeyError, IndexError, TypeError, ValueError):
+            return ""
 
     def stored_reference(self, path: str) -> tuple[str, bytes, dict] | None:
         """The newest stored run's envelope digest, exact append bytes and binding for one sidecar path, if any.
@@ -1007,24 +1059,20 @@ class Run:
         except UnicodeDecodeError as error:
             raise self.runner.CallFailed(f"research.md is not UTF-8 ({error}); no model call starts.") from error
         folder = self.root / self.folder_rel
-        for ref in research_records.reference_lines(text):
-            target = folder / ref.path
-            if not target.is_file():
-                raise self.runner.CallFailed(
-                    f"the referenced evidence sidecar is missing: {ref.path}; no model call starts."
-                )
+        # The shared reader gives the verdict the handoff gate gives (criterion 9): structure, run
+        # identity and the single reference are checked as well as the digest, so a publication the
+        # gate would refuse never starts paid work.
+        try:
+            envelopes = research_records.parse_envelopes(text, self.research_rel)
+        except research_records.EvidenceProblem as error:
+            raise self.runner.CallFailed(f"{error}; no model call starts.") from error
+        for envelope in envelopes:
+            if not research_records.reference_lines(envelope.text):
+                continue
             try:
-                data = target.read_bytes()
-            except OSError as error:
-                raise self.runner.CallFailed(f"the evidence sidecar cannot be read: {ref.path} ({error}).") from error
-            try:
-                body = research_records.envelope_bytes(data)
+                research_records.read_sidecar(envelope, folder, self.research_rel)
             except research_records.EvidenceProblem as error:
-                raise self.runner.CallFailed(f"the evidence sidecar is malformed: {ref.path} ({error}).") from error
-            if hashlib.sha256(body).hexdigest() != ref.digest:
-                raise self.runner.CallFailed(
-                    f"the referenced evidence sidecar changed on disk: {ref.path}; no model call starts."
-                )
+                raise self.runner.CallFailed(f"{error}; no model call starts.") from error
 
     def with_origin(self, binding: dict) -> dict:
         """The stored binding plus the replayable origin baseline; the reuse comparison ignores it."""
@@ -2823,7 +2871,12 @@ class Run:
         plan.append(plain("judge", None, self.roles["judge"]))
         return plan
 
-    def manifest_record(self, status: str) -> dict:
+    def slot_rows(self, status: str) -> list[dict]:
+        """The manifest's slot rows under the status being published: every recorded slot, then the never-started ones.
+
+        The manifest record and the one-line incomplete summary read the same rows, so neither
+        rebuilds the whole manifest to reach them.
+        """
         slots = []
         for _slot_id, record in sorted(self.records.items()):
             slots.append(
@@ -2870,6 +2923,10 @@ class Run:
                     }
                 )
         slots.sort(key=lambda slot: slot["slot_id"])
+        return slots
+
+    def manifest_record(self, status: str) -> dict:
+        slots = self.slot_rows(status)
         return {
             "schema": "research-swarm/v2",
             "run_id": self.run_id,
@@ -2986,6 +3043,7 @@ class Run:
             self.store_failure = status
 
         text = self.compose(status)
+        written_status = status  # the status the first sidecar carries, before any store failure rewrites it
         evidence: tuple[str, str] | None = None
         try:
             evidence = self.write_evidence(text)
@@ -2997,10 +3055,8 @@ class Run:
             text = self.compose(status)
         slim = text if evidence is None else self.compose_public(status, evidence)
         staging = None
-        bound = False
         try:
             bind(slim, evidence)
-            bound = True
             if clear:
                 staging = self.store.stage_clear()
         except (ResearchSnapshotError, StoreWriteError, OSError) as error:
@@ -3011,7 +3067,7 @@ class Run:
                 with contextlib.suppress(ResearchSnapshotError, StoreWriteError):
                     bind(slim, None)
             else:
-                slim = self.recompose(status, text, evidence, bound, bind)
+                slim = self.recompose(status, text, evidence, bind, written_status)
         try:
             self.runner.publish_research(self.ctx.research, prepared, slim)
         except BaseException:
@@ -3020,46 +3076,40 @@ class Run:
             raise
         if staging is not None:
             self.store.commit_clear()
-        try:
-            self.regenerate_index()
-        except Exception as error:  # the publication landed; any index fault is reported, never raised
-            # research.md and the sidecar are published and the store is settled: the run keeps its
-            # outcome, and the stale index is named instead of turning a published run into a failed one.
-            print(
-                f"swarm: run {self.run_id} is published, but plans/INDEX.md could not be regenerated "
-                f"({type(error).__name__}: {error}); regenerate the plans index before committing",
-                file=sys.stderr,
-            )
+        if evidence is not None:
+            # The runner stamps its own sidecar, so a publication across midnight passes frontmatter-current.
+            self.stamp_sidecar(self.root / evidence[0])
+        # research.md and the sidecar are published and the store is settled: the run keeps its
+        # outcome, and a stale index is named instead of turning a published run into a failed one.
+        self.report_index()
         return f"run {self.run_id} status: {status}."
 
-    def recompose(self, status: str, text: str, evidence: tuple[str, str], bound: bool, bind) -> str:
-        """The slim publication after a store failure, keeping the stored binding and the disk in step (L1-17).
+    def recompose(self, status: str, text: str, evidence: tuple[str, str], bind, written_status: str) -> str:
+        """The slim publication after a store failure; the sidecar and research.md name one status (L2-2).
 
         The binding names the bytes actually appended (deep review RS-1-1), so a recomposed envelope
-        is bound first and its sidecar written only once the binding holds it. When the rebinding
-        fails, the sidecar keeps the bytes the stored binding records, and the slim publication
-        references that sidecar with the recomposed status line. When the sidecar rewrite fails after
-        a successful rebinding, the earlier binding is restored, best effort, for the same reason.
+        is bound first and its sidecar written once the binding holds it. When the rebinding fails
+        the stored binding cannot follow, but the publication still must not contradict its
+        evidence: the sidecar is rewritten with the recomposed status, and research.md references it
+        with that same status. Only when that rewrite fails too does the old sidecar stay, and the
+        publication then names the status that old sidecar carries (``written_status``).
         """
         first = evidence
         envelope = text.rstrip().encode("utf-8") + b"\n"
         fresh = (evidence[0], hashlib.sha256(envelope).hexdigest())
         slim = self.compose_public(status, fresh)
+        rebound = True
         try:
             bind(slim, fresh)
         except (ResearchSnapshotError, StoreWriteError, OSError):
-            if not bound:
-                # Nothing of this publication is stored: the sidecar may carry the recomposed record.
-                with contextlib.suppress(OSError):
-                    self.write_evidence(text)
-                    return slim
-            return self.compose_public(status, first)
+            rebound = False
         try:
             self.write_evidence(text)
         except OSError:
-            stale = self.compose_public(status, first)
-            with contextlib.suppress(ResearchSnapshotError, StoreWriteError, OSError):
-                bind(stale, first)
+            stale = self.compose_public(written_status, first)
+            if rebound:
+                with contextlib.suppress(ResearchSnapshotError, StoreWriteError, OSError):
+                    bind(stale, first)
             return stale
         return slim
 
@@ -3082,10 +3132,6 @@ class Run:
         self.runner.write_atomic(directory / f"{self.run_id}.md", front.encode("utf-8") + envelope)
         return research_records.sidecar_rel(self.change, self.run_id), digest
 
-    def slot_rows(self) -> list[dict]:
-        """The manifest's slot rows, as the one-line summary and the record itself read them."""
-        return self.manifest_record("summary")["slots"]
-
     def compose_public(self, status: str, evidence: tuple[str, str]) -> str:
         """The slim publication envelope: heading, identity, evidence reference, synthesis, status line."""
         parts = [
@@ -3103,7 +3149,7 @@ class Run:
         if status.startswith("complete") and self.judge is not None:
             synthesis = render_synthesis(self.judge["reconciliation"], self.reports, self.inventory(), self.run_id)
             parts.append("### Synthesis\n\n" + synthesis)
-        summary = status_line(self.run_id, status, self.slot_rows())
+        summary = status_line(self.run_id, status, self.slot_rows(status))
         if not status.startswith("complete"):
             summary += f" · evidence: {research_records.EVIDENCE_DIR}/{Path(evidence[0]).name} · sha256 {evidence[1]}"
         parts.append(summary)

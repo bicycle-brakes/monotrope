@@ -279,9 +279,36 @@ def read_sidecar(envelope: Envelope, folder: Path, label: str) -> Publication:
     return Publication(envelope=envelope, sidecar=ref.path, digest=ref.digest, records=sub.blocks)
 
 
+def is_published(text: str, run_id: str, folder: Path | None) -> bool:
+    """Whether research text holds a publication of this run the shared reader accepts.
+
+    An inline envelope counts once it parses; a referenced one only when its sidecar resolves
+    through ``read_sidecar``. An envelope the reader refuses - unparsable text, a missing or
+    altered sidecar, a doubled reference - is no publication, so the state store never decides
+    "was published" with a weaker test than the gate (L2-6).
+    """
+    try:
+        envelopes = parse_envelopes(text, "research.md")
+    except EvidenceProblem:
+        return False
+    for envelope in envelopes:
+        if envelope.run_id != run_id:
+            continue
+        if not reference_lines(envelope.text):
+            return True
+        if folder is None:
+            return False
+        try:
+            read_sidecar(envelope, folder, "research.md")
+        except EvidenceProblem:
+            return False
+        return True
+    return False
+
+
 def referenced_paths(text: str) -> set[str]:
-    """Every sidecar path any reference line of the text names."""
-    return {ref.path for ref in reference_lines(text)}
+    """Sidecar paths referenced within publication envelopes."""
+    return {ref.path for envelope in parse_envelopes(text, "research.md") for ref in reference_lines(envelope.text)}
 
 
 def orphan_sidecars(text: str, folder: Path) -> list[str]:
