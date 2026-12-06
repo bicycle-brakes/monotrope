@@ -248,7 +248,7 @@ rules:
     reason: "builds its own trees from fixture records and reads only files that travel; holds in the probe copy"
   - prefix: tests/test_check_interview_minimums.py
     rolle: mechanismus
-    reason: "builds its own git repositories; the half that reads AGENTS.md skips where that file does not travel (ADR 0014)"
+    reason: "builds its own git repositories; the half that reads AGENTS.md or docs/how-it-works.md skips where that file does not travel (ADR 0014)"
   - prefix: tests/test_check_question_context.py
     rolle: mechanismus
     reason: "builds its own trees with their own adoption days; the half that reads AGENTS.md skips where that file does not travel (ADR 0018)"
