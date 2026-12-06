@@ -1154,6 +1154,28 @@ def test_architectural_uses_later_adoption_day(repo: Path) -> None:
     assert "arch-between (architectural)" not in done.stdout
 
 
+def test_architectural_day_before_the_gate_day_leaves_the_gate_day_in_charge(repo: Path) -> None:
+    # Criterion 11, reverse order (phase-6 row F-1): with the architectural day
+    # earlier than the gate's day, the later day — the gate's — decides. A
+    # change dated between the two days and one on the gate's day stay exempt;
+    # one after the gate's day owes the five.
+    (repo / "decisions" / "adoption.yaml").write_text(
+        "schema_version: 1\nadopted:\n  interview-minimums: 2026-10-08\n"
+        "  interview-minimums-architectural: 2026-09-01\n"
+    )
+    write_change(repo, "arch-between", "architectural", day="2026-09-15")  # no answers
+    write_change(repo, "arch-on-gate", "architectural", day=CUTOFF_DAY)  # no answers
+    done = run_gate(repo)
+    assert done.returncode == 0, done.stdout
+    assert "arch-between (architectural)" not in done.stdout
+    assert "arch-on-gate (architectural)" not in done.stdout
+    write_change(repo, "arch-after", "architectural", day="2026-10-09")
+    done = run_gate(repo)
+    assert done.returncode == 1, done.stdout
+    assert "arch-after (architectural): 0 of 5" in done.stdout
+    assert "arch-between (architectural)" not in done.stdout
+
+
 def test_named_architectural_exemption_names_its_day(repo: Path) -> None:
     # Criterion 12: the spec gate names the architectural day for a change
     # dated after the gate's day and on the architectural day itself — and
