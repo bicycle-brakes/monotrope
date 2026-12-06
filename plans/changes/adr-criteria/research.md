@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 supersedes: null
 superseded_by: null
 bead: coding-harness-iabh
@@ -127,3 +127,18 @@ This is a reading of each ADR's title and decision, not a measurement. The test 
 - **What would be lost under "all three":** nothing of substance, if the nine stay findable as answered Q-records in their changes' `decisions.md`. Today that needs a search (the explorer found no index of decisions across changes; `plans/INDEX.md` lists changes, not their decisions).
 
 Where the other decisions stay findable (topic to-do 3): one generated list of answered Q-records across all changes, beside `plans/INDEX.md`, built by the same script. For the kit (to-do 4): the criteria are words in WORKFLOW, not code, so a receiving repository takes them unchanged; the generated list works wherever `decisions.md` files exist.
+
+## Outcome (2026-12-06)
+
+The maintainer answered the one question with A (chat, 2026-12-06): a decision
+gets its own ADR and decision pull request only when all three tests hold —
+hard to reverse, surprising without context, and the result of a real
+trade-off. Other decisions stay answered Q-records in their change's
+`decisions.md`, findable through a generated list. No rule changed in this
+spike; the follow-up beads carry the work:
+
+- `coding-harness-0t0l` — WORKFLOW and the interview prompt state the three tests (decision pull request).
+- `coding-harness-tkd6` — a generated list of answered Q-records beside `plans/INDEX.md`.
+- `coding-harness-x8q6` — how the nine routing and process ADRs move to Q-records (depends on `coding-harness-tkd6`).
+
+The spike `coding-harness-iabh` is closed.
