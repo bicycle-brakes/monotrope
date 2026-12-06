@@ -245,14 +245,15 @@ process it gets:
 | `spike` | answers a question; the output is a recommendation | three topics, or a reasoned skip | no | none |
 | `bounded` | changes an existing, readable flow without deciding anything new | one answered question, or a reasoned skip | no | review loop and final review; spec review where held |
 | `feature` | a self-contained deliverable | at least three substantive questions | yes, or a sentence why not | spec review, review loop and final review |
-| `architectural` | a new subsystem or a break of an interface; it comes with its decision record (ADR) | five from its adoption day | always | spec review, review loop and final review |
+| `architectural` | a new subsystem or a break of an interface; it comes with its decision record (ADR) | five after its effective adoption day | always | spec review, review loop and final review |
 
 A `feature` decides whether it needs an architecture decision record (ADR); an
 `architectural` change always has one. A change that claims and edits an ADR
 owes five interview answers in any class. An ADR file is edited by the one
 change that claims it in its spec header. An `architectural` change owes its
-five from its own adoption day (`interview-minimums-architectural` in
-`decisions/adoption.yaml`, the later of it and the gate's day), whether or
+five after its effective adoption day (`interview-minimums-architectural` in
+`decisions/adoption.yaml`, the later of it and the gate's day); the effective
+day itself is exempt, whether or
 not it also creates or changes its ADR; until a repository records that day,
 the class keeps the earlier rule.
 

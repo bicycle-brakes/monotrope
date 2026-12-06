@@ -110,11 +110,12 @@ and in `make verify`: only distinct, maintainer-answered records count, an
 agent's answer, an open question and a repeated confirmation count for
 nothing, and the check sees ADR paths in every diff state — committed,
 staged, unstaged, untracked. The duty is prospective: a change is subject
-when its spec `date` is later than the repository's adoption day, which
-`decisions/adoption.yaml` records per repository and `scripts/adoption.py`
-reads — here **2026-10-08**, the merge date of the change that introduced the
-rule. The stock before that day stays exempt wherever it lies, and a change
-dated after it owes its interview also once archived. The record stays in its
+when its spec `date` is later than the applicable adoption day. For the
+architectural class minimum that is the later of the two days above; for other
+class duties it is the gate day, here **2026-10-08**. The applicable day itself
+and earlier stock stay exempt wherever they lie, and a subject change owes its
+interview also once archived. `decisions/adoption.yaml` records the days and
+`scripts/adoption.py` reads them. The record stays in its
 repository; without it the gate is not measured (exit 3), and moving a day is
 a decision pull request (ADR 0014).
 
@@ -123,9 +124,9 @@ An ADR edit belongs to the change that **claims** the file: the list
 under `docs/adr/` the change creates, changes or removes. The gate attributes
 an edit to the claimant among the changes of the diff and to nobody else,
 whichever other change folders the diff touches and whatever the ADR says; the
-claimant owes its five records whatever its class and date; the adoption day
-exempts a change begun on or before it from the class minimums and from the
-agreement of answer and claim, never an ADR edit. An edit no change of the diff claims is a
+claimant owes its five records whatever its class and date; the applicable
+adoption day exempts a change dated on or before it from its class minimum.
+The gate day also exempts it from the agreement of answer and claim, never an ADR edit. An edit no change of the diff claims is a
 finding that names the remedy — list the file under `adr_files` in the spec
 header of the change it belongs to — and so is an edit two changes claim, or
 a claim that cannot be read. A subject `feature`'s answer to the ADR question
@@ -452,7 +453,9 @@ it.
 owes at least three distinct, substantive questions; creating or changing an
 ADR (one it claims under `adr_files`) raises the debt to five in whatever class the change carries; a `spike`
 owes its three topics or a reasoned skip; a `bounded` change one answered
-question or a reasoned skip. What the gate counts and what the review judges
+question or a reasoned skip. An `architectural` change owes five answers after
+its effective adoption day, whether or not it edits an ADR; the day itself is
+exempt. What the gate counts and what the review judges
 stands in §2, the paragraph after the phase table.
 
 **Only a `feature` owes an answer to the ADR question:** is this change an

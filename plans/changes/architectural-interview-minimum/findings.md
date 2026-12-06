@@ -112,3 +112,180 @@ Stage-2 call, 2026-12-06: implement · attempt 1 · route flash · endpoint glm-
 > ```
 
 Stage-2 call, 2026-12-06: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1414 files, 6766 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model hy4-flash-free · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model hy3 · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model hy4-preview · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model kimi-k2.7-code · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model deepseek-v4-pro · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model glm-5.3 · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model grok-4.7 · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model qwen3.8-max · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: prepare-loop · endpoint opencode-go · model kimi-k3 · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-06
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L1-1 — `prompts/01a-interview.md` — runner-held path
+- L1-5 — `prompts/01a-interview.md` — runner-held path
+- L1-11 — `prompts/01a-interview.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L1-1, L1-5, L1-11 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/architectural-interview-minimum@bf2ca2b1/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6773 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +12 -9
+> - `docs/how-it-works.md` +4 -3
+> - `scripts/check_interview_minimums.py` +2 -2
+> - `tests/test_check_interview_minimums.py` +43 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/architectural-interview-minimum/plan.md, plans/changes/architectural-interview-minimum/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_adoption.py`, `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_explorer_reviewer_agents.py`, `tests/test_frontmatter_current.py`, `tests/test_leakcheck.py`, `tests/test_model_endpoints.py`, `tests/test_outcome_test.py`, `tests/test_stage2_fail_fast.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_session.py`, `tests/test_stage2_swarm.py`, `tests/test_templates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L1-2: no fixed line
+> - L1-4: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/architectural-interview-minimum/attempt-1-20261206T174226319512Z-f320d13a.md
+> ```
+
+Stage-2 call, 2026-12-06: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1414 files, 6774 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/architectural-interview-minimum/plan.md, plans/changes/architectural-interview-minimum/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_adoption.py`, `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_explorer_reviewer_agents.py`, `tests/test_frontmatter_current.py`, `tests/test_leakcheck.py`, `tests/test_model_endpoints.py`, `tests/test_outcome_test.py`, `tests/test_stage2_fail_fast.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_session.py`, `tests/test_stage2_swarm.py`, `tests/test_templates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ........................................................................ [  5%]
+> ........................................................................ [ 11%]
+> ........................................................................ [ 17%]
+> ........................................................................ [ 23%]
+> ........................................................................ [ 29%]
+> ........................................................................ [ 35%]
+> ..........................................F............................. [ 41%]
+> ........................................................................ [ 46%]
+> ........................................................................ [ 52%]
+> ........................................................................ [ 58%]
+> ........................................................................ [ 64%]
+> ........................................................................ [ 70%]
+> ........................................................................ [ 76%]
+> ........................................................................ [ 82%]
+> ........................................................................ [ 87%]
+> ........................................................................ [ 93%]
+> ........................................................................ [ 99%]
+> ....                                                                     [100%]
+> =================================== FAILURES ===================================
+> ____________________ test_tool_only_writes_explicit_history ____________________
+> [gw4] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5344/popen-gw4/test_tool_only_writes_explicit0')
+>
+>     def test_tool_only_writes_explicit_history(tmp_path: Path) -> None:
+>         """The tool's only repository write is the explicit history append: no tracker, no git mutation, no model shortcut.
+>     
+>         Fault this pins: a write outside the explicit history path, a tracker
+>         or git write, or a model/API client in the measurement path.
+>         """
+>         root = _write_repo(tmp_path / "repo")
+>     
+>         def _tree() -> dict[str, bytes]:
+>             found: dict[str, bytes] = {}
+>             for path in sorted(root.rglob("*")):
+>                 if path.is_file():
+>                     found[str(path.relative_to(root))] = path.read_bytes()
+>             return found
+>     
+>         before = _tree()
+>         head_before = _head_of(root)
+>         done = _record(
+>             root,
+>             tmp_path,
+>             _export(root),
+>             dict(SENTINELS),
+>         )
+>         assert done.returncode in (0, 1)
+>     
+>         after = _tree()
+>         changed = {name for name in set(before) | set(after) if before.get(name) != after.get(name)}
+> >       assert changed == {HISTORY_REL}, f"unexpected repository writes: {sorted(changed)}"
+> E       AssertionError: unexpected repository writes: ['.git/objects/maintenance.lock', 'docs/research/outcome-test-results.jsonl']
+> E       assert {'.git/object...esults.jsonl'} == {'docs/resear...esults.jsonl'}
+> E         
+> E         Extra items in the left set:
+> E         '.git/objects/maintenance.lock'
+> E         Use -v to get more diff
+>
+> tests/test_outcome_test.py:745: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_outcome_test.py::test_tool_only_writes_explicit_history - A...
+> 1 failed, 1227 passed in 288.72s (0:04:48)
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/architectural-interview-minimum/attempt-2-20261206T174226319512Z-f320d13a.md
+> ```
+
+Stage-2 call, 2026-12-06: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1414 files, 6775 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/check_interview_minimums.py` +10 -1
+> - `tests/test_check_interview_minimums.py` +52 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/architectural-interview-minimum/plan.md, plans/changes/architectural-interview-minimum/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `tests/test_check_interview_minimums.py`.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_adoption.py`, `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_explorer_reviewer_agents.py`, `tests/test_frontmatter_current.py`, `tests/test_leakcheck.py`, `tests/test_model_endpoints.py`, `tests/test_outcome_test.py`, `tests/test_stage2_fail_fast.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_session.py`, `tests/test_stage2_swarm.py`, `tests/test_templates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L1-2: tests/test_check_interview_minimums.py::test_named_exemption_follows_the_named_change_only: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/architectural-interview-minimum/attempt-3-20261206T174226319512Z-f320d13a.md
+> ```

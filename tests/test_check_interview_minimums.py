@@ -1199,23 +1199,82 @@ def test_missing_architectural_adoption_report_scope(repo: Path) -> None:
     assert "not adopted" not in done.stdout
 
 
+def test_named_exemption_follows_the_named_change_only(repo: Path) -> None:
+    # Loop row L1-2: a window-dated architectural change elsewhere in the
+    # diff must not lend its architectural day to a named change that the
+    # gate's own day exempts.
+    write_change(repo, "arch-window", "architectural", day=WINDOW_DAY)
+    write_change(repo, "stock-change", "feature", day=CUTOFF_DAY)
+    done = run_gate(repo, "--change", "stock-change")
+    assert done.returncode == 0, done.stdout
+    assert f"stock-change is exempt by the adoption day ({CUTOFF_DAY})" in done.stdout
+    assert "architectural adoption day" not in done.stdout
+
+
+def test_undated_architectural_change_is_not_reported_as_dated_after(repo: Path) -> None:
+    # Loop rows L1-3 and L1-10: an architectural change whose spec date cannot
+    # be read is no change "dated after" the gate's day, so the not-adopted
+    # report must not count it.
+    (repo / "decisions" / "adoption.yaml").write_text(ADOPTION_NO_ARCH)
+    folder = write_change(repo, "arch-bad-date", "architectural", day=FUTURE)
+    spec = folder / "spec.md"
+    spec.write_text(spec.read_text(encoding="utf-8").replace(f"date: {FUTURE}", "date: not-a-date"))
+    done = run_gate(repo)
+    assert done.returncode == 0, done.stdout
+    assert "not adopted" not in done.stdout
+
+
+def test_every_reader_of_the_minimums_honours_the_architectural_day() -> None:
+    # Loop row L1-4: the table's architectural five is read through one
+    # function that returns the old rule (none) where the entry is absent.
+    try:
+        reader = gate.required_minimum
+    except AttributeError:
+        pytest.fail("the minimums table has no single reader that honours the architectural adoption day")
+    assert reader("architectural", False) == 0
+    assert reader("architectural", True) == 5
+    assert reader("feature", False) == 3
+    assert reader("spike", True) == 3
+    assert reader("bounded", False) == 1
+
+
+def test_documentation_names_which_adoption_day_applies() -> None:
+    # Loop rows L1-7, L1-8, L1-9 and L1-12: the class overview and the duties
+    # list say the effective day itself stays exempt, and the later sentences
+    # of the workflow speak of the applicable day, not of one day.
+    workflow = " ".join((REPO / "docs" / "WORKFLOW.md").read_text(encoding="utf-8").split())
+    duty = (
+        "owes five answers after its effective adoption day, whether or not it edits an ADR; the day itself is exempt"
+    )
+    assert duty in workflow
+    assert "the applicable adoption day exempts a change dated on or before it" in workflow
+    assert "when its spec `date` is later than the applicable adoption day" in workflow
+    howit = " ".join((REPO / "docs" / "how-it-works.md").read_text(encoding="utf-8").split())
+    assert "the effective day itself is exempt" in howit
+
+
 def test_documentation_states_architectural_minimum() -> None:
     # Criterion 9: the workflow and the class overview state the five-answer
     # architectural minimum with its prospective scope on its own adoption
     # day, and no text makes the five depend on an ADR or swaps the
     # architectural day for the gate's. The interview prompt's positive
-    # wording is the orchestrator's held-path edit (plan step 4); the prompt
-    # must at no point tie the five to an ADR.
+    # wording is the orchestrator's held-path edit (plan step 4; loop rows
+    # L1-1, L1-5, L1-11); the prompt must at no point tie the five to an ADR.
     workflow = (REPO / "docs" / "WORKFLOW.md").read_text(encoding="utf-8")
     assert "architectural` change owes five from its own adoption day" in workflow
     assert "interview-minimums-architectural" in workflow
     howit = (REPO / "docs" / "how-it-works.md").read_text(encoding="utf-8")
-    assert "five from its adoption day" in howit
+    assert "five after its effective adoption day" in howit
+    assert "day itself is exempt" in howit
     assert "interview-minimums-architectural" in howit
     assert "five when it creates or changes its ADR" not in howit
     prompt = (REPO / "prompts" / "01a-interview.md").read_text(encoding="utf-8")
     assert "five only when" not in prompt
     assert "five when it creates" not in prompt
+    flat = " ".join(prompt.split())
+    assert "`architectural` change owes **five** from its own adoption day" in flat
+    assert "interview-minimums-architectural" in flat
+    assert "the effective day itself and older changes stay exempt" in flat
 
 
 # ---------------------------------------------------------------------------
@@ -1282,3 +1341,44 @@ def test_an_unclosed_fence_before_the_records_hides_them() -> None:
 def test_a_crlf_file_with_a_closed_fence_still_counts_the_real_record() -> None:
     text = f"# Decisions\n\n```\n{_HIDDEN_Q9}```\n\n{_REAL_Q1}".replace("\n", "\r\n")
     assert _ids(text) == ["Q-1"]
+
+
+def test_unreadable_architectural_date_does_not_trigger_not_adopted_report(repo: Path) -> None:
+    (repo / "decisions" / "adoption.yaml").write_text(ADOPTION_NO_ARCH)
+    write_change(repo, "undated", "architectural", day="invalid")
+    result = run_gate(repo)
+    assert "not adopted" not in result.stdout
+    write_change(repo, "dated", "architectural", day=FUTURE)
+    result = run_gate(repo)
+    assert "1 architectural change(s) dated after" in result.stdout
+
+
+def test_unreadable_architectural_adr_owner_is_not_counted_as_dated(repo: Path) -> None:
+    (repo / "decisions" / "adoption.yaml").write_text(ADOPTION_NO_ARCH)
+    write_change(repo, "owner", "architectural", day="invalid", adr_files=[ADR])
+    adr = repo / ADR
+    adr.parent.mkdir(parents=True, exist_ok=True)
+    adr.write_text("# Decision\n")
+    result = run_gate(repo)
+    assert "owner (ADR change)" in result.stdout
+    assert "not adopted" not in result.stdout
+
+
+def test_class_overview_exempts_architectural_effective_day() -> None:
+    text = (REPO / "docs/how-it-works.md").read_text(encoding="utf-8")
+    assert "five after its effective adoption day | always" in text
+    assert "day itself is exempt" in text
+
+
+def test_workflow_class_duties_include_architectural_boundary() -> None:
+    text = (REPO / "docs/WORKFLOW.md").read_text(encoding="utf-8")
+    section = text.split("**The interview goes by class too**", 1)[1].split("**Only a `feature`", 1)[0]
+    assert "`architectural` change owes five answers after" in section
+    assert "day itself is\nexempt" in section
+
+
+def test_workflow_names_applicable_adoption_days() -> None:
+    text = (REPO / "docs/WORKFLOW.md").read_text(encoding="utf-8")
+    assert "architectural class minimum that is the later of the two days" in text
+    assert "The gate day also exempts it from the agreement" in text
+    assert "later than the repository's adoption day" not in text

@@ -120,6 +120,15 @@ _FIELDS = ("asked", "answer", "answered_by", "status", "reason")
 _FIELD_LINE = re.compile(r"^(?P<name>" + "|".join(_FIELDS) + r"):[ \t]*(?P<value>.*)$")
 
 
+def required_minimum(klass: str, arch_adopted: bool) -> int:
+    """The counted records a class owes. The one reader of `MINIMUMS`: the
+    architectural five holds only where the repository recorded its own
+    adoption day (`ARCH_GATE`); without it the old rule — none — stands."""
+    if klass == "architectural" and not arch_adopted:
+        return 0
+    return MINIMUMS[klass]
+
+
 class CannotMeasure(Exception):  # noqa: N818 — a verdict, not an error class
     """The question cannot be answered here. Exit 3, nothing measured."""
 
@@ -478,7 +487,7 @@ def measure(root: Path, only: str | None = None) -> tuple[list[str], int]:
             named_found = True
             named_measured = True
         owner_klass, owner_date = _spec_class_and_date(root / CHANGES_DIR / owner / "spec.md")
-        if arch_day is None and owner_klass == "architectural" and (owner_date is None or owner_date > day):
+        if arch_day is None and owner_klass == "architectural" and owner_date is not None and owner_date > day:
             old_rule_architectural += 1
         decisions = root / CHANGES_DIR / owner / "decisions.md"
         text = decisions.read_text(encoding="utf-8") if decisions.is_file() else ""
@@ -524,7 +533,7 @@ def measure(root: Path, only: str | None = None) -> tuple[list[str], int]:
         measured += 1
         if only:
             named_measured = True
-        if arch_day is None and klass == "architectural":
+        if arch_day is None and klass == "architectural" and spec_date is not None and spec_date > day:
             old_rule_architectural += 1
         decisions = folder / "decisions.md"
         text = decisions.read_text(encoding="utf-8") if decisions.is_file() else ""
@@ -532,7 +541,7 @@ def measure(root: Path, only: str | None = None) -> tuple[list[str], int]:
         counted = _counted(records)
         skip_ok = _has_reasoned_skip(skips)
 
-        required = MINIMUMS[klass]
+        required = required_minimum(klass, arch_day is not None)
         if klass == "bounded":
             if counted < 1 and not skip_ok:  # Q-6
                 findings.append(
