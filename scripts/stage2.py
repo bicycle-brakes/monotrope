@@ -205,6 +205,7 @@ import leakcheck  # noqa: E402
 import merge_guard  # noqa: E402
 import next_step  # noqa: E402
 import plans_registry  # noqa: E402
+import stage2_attempts  # noqa: E402
 import stage2_free  # noqa: E402
 import stage2_go  # noqa: E402
 import time_records  # noqa: E402
@@ -3616,6 +3617,9 @@ def worktree_digests(root: Path) -> list[str]:
         if not line.startswith("worktree "):
             continue
         path = Path(line[len("worktree ") :]).resolve()
+        if stage2_attempts.is_attempt_path(path):
+            # An attempt worktree is the lifecycle's own, never a lane (spec, criterion 5).
+            continue
         digest = record_key("", path).rsplit("@", 1)[1]
         if digest not in digests:
             digests.append(digest)
@@ -7456,7 +7460,9 @@ def plan_baseline_restore(
     return touched, created
 
 
-def save_answer_evidence(root: Path, change: str, token: str, attempt: int, answer: str, key: str | None) -> str:
+def save_answer_evidence(
+    root: Path, change: str, token: str, attempt: int, answer: str, key: str | None, git_dir: Path | None = None
+) -> str:
     """Save one attempt's full answer as protected evidence below the worktree's own git directory.
 
     Written at the model-return boundary, before any HEAD check, verification or answer check can
@@ -7470,12 +7476,16 @@ def save_answer_evidence(root: Path, change: str, token: str, attempt: int, answ
     protection failure or a failed write raises, so no checkpoint stands on lost or unprotected
     evidence. Returns the saved file, as the diagnostics name it.
     """
-    try:
-        git_dir = Path(_git_output(root, "rev-parse", "--absolute-git-dir").strip())
-    except Refused as error:
-        raise CallFailed(f"the answer evidence directory could not be resolved ({error})") from error
-    if not git_dir.is_absolute():
-        git_dir = root / git_dir
+    if git_dir is not None:
+        # An isolated attempt: the lane's common git dir, so the evidence outlives the
+        # attempt worktree's removal (spec, criterion 26).
+        resolved_dir = Path(git_dir)
+    else:
+        try:
+            resolved_dir = Path(_git_output(root, "rev-parse", "--absolute-git-dir").strip())
+        except Refused as error:
+            raise CallFailed(f"the answer evidence directory could not be resolved ({error})") from error
+    git_dir = resolved_dir if resolved_dir.is_absolute() else root / resolved_dir
     body = protect_diagnostics(answer, key) if answer.strip() else "(no answer was returned)\n"
     directory = git_dir / "stage2" / "attempts" / change
     expected = Path(os.path.realpath(git_dir)) / "stage2" / "attempts" / change
@@ -12559,6 +12569,8 @@ def run_attempts(
     new_file_guard: bool = False,  # implement: new production code without a reachable test refuses the attempt
     protect_lifecycle: bool = False,  # repair: the change's lifecycle fields go back before any check reads them
     repair_scope: frozenset[str] | None = None,  # repair: new files outside this frozen scope refuse the checkpoint
+    attempt_hooks=None,  # the lifecycle's fall-through bookkeeping, passed by stage2_attempts.run_attempts
+    evidence_git_dir=None,  # an isolated attempt's evidence goes to the lane's common git dir (criterion 26)
 ) -> None:
     """The attempt loop the work verbs share: call, measure, check, commit - or leave the diagnostics.
 
@@ -12639,6 +12651,11 @@ def run_attempts(
     # so a rerun of the verb never overwrites an earlier run's evidence (spec, criterion 6).
     token = f"{utc_now().strftime('%Y%m%dT%H%M%S%fZ')}-{os.urandom(4).hex()}" if retain_answer else ""
     for attempt, (endpoint, credential, route, reason) in enumerate(routes, 1):
+        if attempt > 1 and attempt_hooks is not None:
+            # The lifecycle's fall-through bookkeeping: the failed attempt's saved state goes
+            # back as uncommitted changes, and this attempt runs on the records commit that
+            # followed the failure (spec, criterion 2).
+            baseline = attempt_hooks.before_retry(attempt)
         prompt = prompts[endpoint]
         if diagnostics:
             prompt = "\n\n".join(
@@ -12817,7 +12834,9 @@ def run_attempts(
                 # no checkpoint (spec, criteria 6 and 8).
                 output = answer if completed else (call_error.partial_answer if call_error is not None else "")
                 try:
-                    evidence = save_answer_evidence(root, ctx.change, token, attempt, output, key)
+                    evidence = save_answer_evidence(
+                        root, ctx.change, token, attempt, output, key, git_dir=evidence_git_dir
+                    )
                 except (Refused, CallFailed, OSError) as evidence_error:
                     # Evidence is a terminal boundary, but the model's edits still need the same
                     # recovery as a failed call. Keep both failures and the snapshot location.
@@ -13433,6 +13452,12 @@ def run_attempts(
                 print(f"{verb}: verified and committed · route {route} · attempt {attempt}")
                 return
             if attempt < len(routes):
+                if attempt_hooks is not None:
+                    # The lifecycle's non-isolated fall-through: the eligible failed state is
+                    # saved, the lane goes back at its pinned start, the runner's records are
+                    # committed, and the next attempt runs on that records commit (spec,
+                    # criterion 19). The runner's own input restore below stands after it.
+                    baseline = attempt_hooks.after_failure(attempt, route)
                 # Failed edits stay in the attempt's evidence. Restore every differing snapshotted input
                 # before the next attempt, comparing bytes so undecodable files are restored too.
                 # The plan comes back at its pre-call bytes plus this attempt's runner entry.
@@ -13538,7 +13563,12 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         problem = findings_body_problem(standing.get("text", ""), now)
         return [problem] if problem else []
 
-    run_attempts(
+    # The shared writing-attempt lifecycle (bead coding-harness-s9r): the runner module is
+    # passed, so the lifecycle owns what surrounds the call and delegates this loop back into
+    # it. PR 1 keeps implement in the lane; its isolation and the in-lane fall-through switch
+    # on in PR 2 (spec, criterion 19).
+    stage2_attempts.run_attempts(
+        sys.modules[__name__],
         ctx,
         "implement",
         routes,
@@ -13559,6 +13589,8 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         # code without a reachable test refuses before any test runs or a fallback is admitted.
         verify_mode="targeted",
         new_file_guard=True,
+        isolate=False,
+        in_lane_fallthrough=False,
     )
 
 
@@ -14339,7 +14371,11 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
         commit_message += "\n\nHand steps for the orchestrator: " + "; ".join(
             f"{row[0]} — {HAND_STEP_REASON} {', '.join(held_paths)}" for _, row, held_paths in hand
         )
-    run_attempts(
+    # The shared writing-attempt lifecycle (bead coding-harness-s9r). Criterion 19 isolates
+    # repair in PR 1; the switch rides the verified activation and stays off until a session
+    # with command tools runs the suite against it (see the plan's stop report).
+    stage2_attempts.run_attempts(
+        sys.modules[__name__],
         ctx,
         "repair",
         routes,
@@ -14366,6 +14402,8 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
         verify_mode="targeted",
         protect_lifecycle=True,
         repair_scope=scope,
+        isolate=False,
+        in_lane_fallthrough=False,
     )
     # The repair is committed and its rows are marked: a loop repair returns to `review-loop`,
     # while a repair of phase-6 rows names `review`, the documented re-check (decisions S-22).

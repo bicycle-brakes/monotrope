@@ -157,6 +157,13 @@ class Store:
         """
         # Resolve ``..`` and parent links before comparing (F-19): a lexical spelling must not slip past.
         mine = Path(os.path.realpath(self.directory))
+        # The attempts state directory is the writing-attempt lifecycle's own (bead
+        # coding-harness-s9r, criterion 4): a research store never lives inside it.
+        import stage2_attempts
+
+        attempts = Path(os.path.realpath(stage2_attempts.attempts_root()))
+        if mine == attempts or mine.is_relative_to(attempts):
+            raise StoreWriteError(f"the state store must stay outside the attempt state directory {attempts}")
         if home is not None:
             base = Path(os.path.realpath(home))
             if mine == base or mine.is_relative_to(base) or base.is_relative_to(mine):

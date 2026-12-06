@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-24
 last_reviewed: 2026-11-24
-updated: 2026-11-25
+updated: 2026-12-02
 supersedes: null
 superseded_by: null
 bead: coding-harness-s9r
@@ -41,44 +41,48 @@ Verification: `make verify`
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2_attempts.py::test_criterion_1 — a writing verb starts a model outside the shared lifecycle
-- 2: not yet written tests/test_stage2_attempts.py::test_criterion_2 — fallback uses an intermediate HEAD or loses the prior saved tree
-- 3: not yet written tests/test_stage2_attempts.py::test_criterion_3 — a lane change is missed, reverted or does not stop the run
-- 4: not yet written tests/test_stage2_attempts.py::test_criterion_4 — a worktree appears outside the attempts state directory
-- 5: not yet written tests/test_stage2_attempts.py::test_criterion_5 — an attempt appears as a lane or contributes a loop-record key
-- 6: not yet written tests/test_stage2_attempts.py::test_criterion_6 — a lock lacks the process identity or invocation record
-- 7: not yet written tests/test_stage2_attempts.py::test_criterion_7 — a dead tree is lost, a reused PID is treated as the owner, or an unlocked worktree is removed
-- 8: not yet written tests/test_stage2_attempts.py::test_criterion_8 — an environment is not linked or protected, or changed recorded versions are missed
-- 9: not yet written tests/test_stage2_attempts.py::test_criterion_9 — a rebuild is omitted or compared against a new baseline
-- 10: not yet written tests/test_stage2_attempts.py::test_criterion_10 — recovery follows an attempt environment link
-- 11: not yet written tests/test_stage2_attempts.py::test_criterion_11 — an eligible fallback loses its saved state or its switch reason
-- 12: not yet written tests/test_stage2_attempts.py::test_criterion_12 — a model starts after a leak refusal
-- 13: not yet written tests/test_stage2_attempts.py::test_criterion_13 — a runner setup failure or saved-state merge conflict falls through
-- 14: not yet written tests/test_stage2_attempts.py::test_criterion_14 — saved state loses a tracked or untracked change, mode or symlink, or includes an environment link
-- 15: not yet written tests/test_stage2_attempts.py::test_criterion_15 — landing creates multiple commits, overwrites a moved lane, or accepts a model commit
-- 16: not yet written tests/test_stage2_attempts.py::test_criterion_16 — verification uses the lane or records are missing or mistimed
-- 17: not yet written tests/test_stage2_attempts.py::test_criterion_17 — an attempt starts with a non-record porcelain change
-- 18: not yet written tests/test_stage2_attempts.py::test_criterion_18 — pending runner records are absent from the next pinned base
-- 19: not yet written tests/test_stage2_attempts.py::test_criterion_19 — a writing verb bypasses the lifecycle or non-isolated mode drops required checks
+- 1: tests/test_stage2_attempts.py::test_criterion_1 — a writing verb starts a model outside the shared lifecycle
+- 2: tests/test_stage2_attempts.py::test_criterion_2 — fallback uses an intermediate HEAD or loses the prior saved tree
+- 3: tests/test_stage2_attempts.py::test_criterion_3 — a lane change is missed, reverted or does not stop the run
+- 4: tests/test_stage2_attempts.py::test_criterion_4 — a worktree appears outside the attempts state directory
+- 5: tests/test_stage2_attempts.py::test_criterion_5 — an attempt appears as a lane or contributes a loop-record key
+- 6: tests/test_stage2_attempts.py::test_criterion_6 — a lock lacks the process identity or invocation record
+- 7: tests/test_stage2_attempts.py::test_criterion_7 — a dead tree is lost, a reused PID is treated as the owner, or an unlocked worktree is removed
+- 8: tests/test_stage2_attempts.py::test_criterion_8 — an environment is not linked or protected, or changed recorded versions are missed
+- 9: tests/test_stage2_attempts.py::test_criterion_9 — a rebuild is omitted or compared against a new baseline
+- 10: tests/test_stage2_attempts.py::test_criterion_10 — recovery follows an attempt environment link
+- 11: tests/test_stage2_attempts.py::test_criterion_11 — an eligible fallback loses its saved state or its switch reason
+- 12: tests/test_stage2_attempts.py::test_criterion_12 — a model starts after a leak refusal
+- 13: tests/test_stage2_attempts.py::test_criterion_13 — a runner setup failure or saved-state merge conflict falls through
+- 14: tests/test_stage2_attempts.py::test_criterion_14 — saved state loses a tracked or untracked change, mode or symlink, or includes an environment link
+- 15: tests/test_stage2_attempts.py::test_criterion_15 — landing creates multiple commits, overwrites a moved lane, or accepts a model commit
+- 16: tests/test_stage2_attempts.py::test_criterion_16 — verification uses the lane or records are missing or mistimed
+- 17: tests/test_stage2_attempts.py::test_criterion_17 — an attempt starts with a non-record porcelain change
+- 18: tests/test_stage2_attempts.py::test_criterion_18 — pending runner records are absent from the next pinned base
+- 19: tests/test_stage2_attempts.py::test_criterion_19 — a writing verb bypasses the lifecycle or non-isolated mode drops required checks
 - 20: not a test — phase-6 review checks the second rollout proceeds without the required repair-night evidence
-- 21: not yet written tests/test_stage2_attempts.py::test_criterion_21 — malformed or incomplete JSON state is accepted or stored inside a worktree
+- 21: tests/test_stage2_attempts.py::test_criterion_21 — malformed or incomplete JSON state is accepted or stored inside a worktree
 - 22: not a test — phase-6 review checks a named doctrine passage contradicts saved-state fallback or the leak stop
-- 23: not yet written tests/test_stage2_attempts.py::test_criterion_23 — an isolated model starts without both tools or without a setup remedy
-- 24: not yet written tests/test_stage2_attempts.py::test_criterion_24 — a limit retries the same endpoint, a declared route is skipped, or a signature is misclassified
-- 25: not yet written tests/test_stage2_attempts.py::test_criterion_25 — either environment remains read-only after an attempt
-- 26: not yet written tests/test_stage2_attempts.py::test_criterion_26 — answer or diagnostics disappear with the attempt worktree
-- 27: not yet written tests/test_stage2_attempts.py::test_criterion_27 — the last output line fails to name an uncommitted record
-- 28: not yet written tests/test_stage2_attempts.py::test_criterion_28 — a changed shared Git hook, config or attempt ref is missed or lands
+- 23: tests/test_stage2_attempts.py::test_criterion_23 — an isolated model starts without both tools or without a setup remedy
+- 24: tests/test_stage2_attempts.py::test_criterion_24 — a limit retries the same endpoint, a declared route is skipped, or a signature is misclassified
+- 25: tests/test_stage2_attempts.py::test_criterion_25 — either environment remains read-only after an attempt
+- 26: tests/test_stage2_attempts.py::test_criterion_26 — answer or diagnostics disappear with the attempt worktree
+- 27: tests/test_stage2_attempts.py::test_criterion_27 — the last output line fails to name an uncommitted record
+- 28: tests/test_stage2_attempts.py::test_criterion_28 — a changed shared Git hook, config or attempt ref is missed or lands
 
-- 29: not yet written tests/test_stage2_attempts.py::test_criterion_29 — altered state records go undetected or a changed lock is removed
-- 30: not yet written tests/test_stage2_attempts.py::test_criterion_30 — accepted records do not land in the checkpoint
+- 29: tests/test_stage2_attempts.py::test_criterion_29 — altered state records go undetected or a changed lock is removed
+- 30: tests/test_stage2_attempts.py::test_criterion_30 — accepted records do not land in the checkpoint
 - 31: not a test — phase-6 review checks both documents for the detached attempt-worktree exception
-- 32: not yet written tests/test_stage2_attempts.py::test_criterion_32 — landing loses model plan edits or runner records
-- 33: not yet written tests/test_stage2_attempts.py::test_criterion_33 — fall-through saves runner records or writes them before restoration
-- 34: not yet written tests/test_stage2_attempts.py::test_criterion_34 — tampering permits a Git command, save or removal instead of quarantine
-- 35: not yet written tests/test_stage2_attempts.py::test_criterion_35 — prune acts on an invalid path, environment or ref key
-- 36: not yet written tests/test_stage2_attempts.py::test_criterion_36 — crash recovery resets a lane or omits its snapshot
-- 37: not yet written tests/test_stage2_attempts.py::test_criterion_37 — recovery starts while the identified model process group survives
+- 32: tests/test_stage2_attempts.py::test_criterion_32 — landing loses model plan edits or runner records
+- 33: tests/test_stage2_attempts.py::test_criterion_33 — fall-through saves runner records or writes them before restoration
+- 34: tests/test_stage2_attempts.py::test_criterion_34 — tampering permits a Git command, save or removal instead of quarantine
+- 35: tests/test_stage2_attempts.py::test_criterion_35 — prune acts on an invalid path, environment or ref key
+- 36: tests/test_stage2_attempts.py::test_criterion_36 — crash recovery resets a lane or omits its snapshot
+- 37: tests/test_stage2_attempts.py::test_criterion_37 — recovery starts while the identified model process group survives
+
+## Runner route — 2026-12-02
+
+Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
 
 ## Time used
 
@@ -86,3 +90,6 @@ Verification: `make verify`
 2026-11-24 19:24:43–19:28:06 UTC, 203 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-24 20:59:32–21:02:52 UTC, 200 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-25 08:05:42–08:09:34 UTC, 232 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-02 19:08:05–20:00:47 UTC, 3161 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-12-02 20:01:08–20:32:34 UTC, 1886 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
+2026-12-02 20:33:19–20:34:03 UTC, 45 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

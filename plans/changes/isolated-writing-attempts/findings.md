@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-24
 created: 2026-11-24
 last_reviewed: 2026-11-24
-updated: 2026-11-25
+updated: 2026-12-02
 supersedes: null
 superseded_by: null
 bead: coding-harness-s9r
@@ -188,3 +188,219 @@ Spec review commit: c8a2d0a5f58e36c86d97155fc47869f63684b7ed
 | 2a-69 | [AMBIGUITY] | SPEC | base | criteria 19, 22 | Criterion 22 is refuted by a draft or implement passage that 'still requires baseline restoration'. Criterion 19, however, requires non-isolated draft and implement in PR 1 to restore the pinned tracked state after every failure. Reading A: 'baseline restoration' means the old restore-and-stop. A WORKFLOW passage stating PR 1's save, restore and fall through then passes. Reading B: any restoration to the pinned commit counts. The same correct passage then turns criterion 22 red, and it can only pass by misdescribing PR 1. | Opus | in spec — decided by the maintainer, decisions.md Q-47 (2026-11-25) | — |
 
 Stage-2 call, 2026-11-25: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1207 files, 5833 commits, 12 rules.
+
+Stage-2 call, 2026-12-02: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1402 files, 6501 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/isolated-writing-attempts/plan.md` +34 -34
+> - `scripts/stage2.py` +48 -10
+> - `scripts/stage2_attempts.py` +1588 -0
+> - `scripts/stage2_research_store.py` +9 -0
+> - `tests/test_stage2_attempts.py` +1324 -0
+> - `tests/test_stage2_research_store.py` +11 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/stage2_attempts.py`, `scripts/stage2_research_store.py`, `tests/test_stage2_attempts.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> 326 |           parts = field[closing + 2 :].split()
+> 327 |           return f"{pid}@{parts[19]}" if len(parts) > 19 else None
+> 328 |       done = subprocess.run(
+>     |  ____________^
+> 329 | |         ["ps", "-o", "lstart=", "-p", str(pid)],
+> 330 | |         stdout=subprocess.PIPE,
+> 331 | |         stderr=subprocess.PIPE,
+> 332 | |         check=False,
+> 333 | |     )
+>     | |_____^ UP022
+> 334 |       return done.stdout.decode("utf-8", "replace").strip() or None
+>     |
+>     = help: Replace with `capture_output` keyword argument
+>
+> scripts/stage2_attempts.py:522:9: UP022 Prefer `capture_output` over sending `stdout` and `stderr` to `PIPE`
+>     |
+> 520 |       grant_owner_write(pi)
+> 521 |       for command in (["make", "venv"], ["bash", "tools/pi/install.sh"]):
+> 522 | /         subprocess.run(
+> 523 | |             command,
+> 524 | |             cwd=str(lane),
+> 525 | |             stdout=subprocess.PIPE,
+> 526 | |             stderr=subprocess.PIPE,
+> 527 | |             check=False,
+> 528 | |         )
+>     | |_________^ UP022
+> 529 |       now = environment_checksum(venv, pi)
+> 530 |       if now != expected:
+>     |
+>     = help: Replace with `capture_output` keyword argument
+>
+> scripts/stage2_attempts.py:853:9: SIM102 Use a single `if` statement instead of nested `if` statements
+>     |
+> 851 |           if kill_process_group(int(record["model_pgid"]), record["model_start"]):
+> 852 |               reports.append(f"{base_dir}: the surviving model process group {record['model_pgid']} was ended")
+> 853 | /         if record["checksum"] and real_venv is not None and real_pi is not None:
+> 854 | |             if environment_checksum(real_venv, real_pi) != record["checksum"]:
+>     | |______________________________________________________________________________^ SIM102
+> 855 |                   recover_environment(lane, real_venv, real_pi, record["checksum"])
+> 856 |                   reports.append(f"{base_dir}: the lane environment was recovered to the recorded checksum")
+>     |
+>     = help: Combine `if` statements using `and`
+>
+> scripts/stage2_attempts.py:996:75: ARG001 Unused function argument: `change`
+>     |
+> 996 | def land(lane: Path, pinned: str, worktree: Path, records: list[Path], *, change: str, message: str) -> str:
+>     |                                                                           ^^^^^^ ARG001
+> 997 |     """Land an accepted isolated attempt as exactly one commit on the unchanged lane HEAD.
+>     |
+>
+> tests/test_stage2_attempts.py:582:16: ARG001 Unused function argument: `ctx`
+>     |
+> 580 |     checksum = stage2_attempts.environment_checksum(lane / ".venv", lane / "tools" / "pi")
+> 581 |
+> 582 |     def mutate(ctx: Ctx, _base: str, _number: int) -> None:
+>     |                ^^^ ARG001
+> 583 |         venv = lane / ".venv"
+> 584 |         stage2_attempts.grant_owner_write(venv)
+>     |
+>
+> tests/test_stage2_attempts.py:1080:86: ARG005 Unused lambda argument: `message`
+>      |
+> 1078 |     """Criterion 27: the last output line fails to name an uncommitted record."""
+> 1079 |     lane = make_repo(tmp_path)
+> 1080 |     monkeypatch.setattr(stage2_attempts, "commit_records", lambda _target, _records, message="": None)
+>      |                                                                                      ^^^^^^^ ARG005
+> 1081 |     append_line(lane / "findings.md", "- unwritten record\n")
+> 1082 |     append_line(lane / "plan.md", "2026-12-02 10:00-10:05, 5 s — implement · measured by the runner\n")
+>      |
+>
+> tests/test_stage2_attempts.py:1316:23: ARG001 Unused function argument: `tmp_path`
+>      |
+> 1316 | def test_criterion_37(tmp_path: Path) -> None:
+>      |                       ^^^^^^^^ ARG001
+> 1317 |     """Criterion 37: recovery starts while the identified model process group survives."""
+> 1318 |     proc = subprocess.Popen(["sleep", "30"], start_new_session=True)
+>      |
+>
+> Found 10 errors.
+> No fixes available (4 hidden fixes can be enabled with the `--unsafe-fixes` option).
+> ```
+
+Stage-2 call, 2026-12-02: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1404 files, 6507 commits, 12 rules.
+
+> Attempt 2 (flash-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/isolated-writing-attempts/plan.md` +34 -34
+> - `scripts/stage2_attempts.py` +20 -28
+> - `tests/test_stage2_attempts.py` +10 -17
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> scripts/stage2_attempts.py:231:5: PTH105 `os.replace()` should be replaced by `Path.replace()`
+>     |
+> 229 |     temporary = path.with_name(path.name + ".tmp")
+> 230 |     temporary.write_text(json.dumps(data, sort_keys=True, indent=1) + "\n", encoding="utf-8")
+> 231 |     os.replace(temporary, path)
+>     |     ^^^^^^^^^^ PTH105
+>     |
+>
+> Found 1 error.
+> ```
+
+Stage-2 call, 2026-12-02: implement · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Flash post-run checks failed · leak check clean over 1404 files, 6496 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/isolated-writing-attempts/plan.md` +34 -34
+> - `scripts/stage2_attempts.py` +1 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>         pinned_holder: list[str] = []
+>     
+>         def failing(ctx: Ctx, base: str, _number: int) -> None:
+>             worktree = Path(ctx.root)
+>             pinned_holder.append(base)
+>             append_line(worktree / "findings.md", "- attempt wrote findings\n")
+>             append_line(worktree / "plan.md", "2026-12-02 10:00-10:01, 1 s — implement · measured by the runner\n")
+>             (worktree / "marker.txt").write_text("carried\n", encoding="utf-8")
+>             raise Boom("first failed")
+>     
+>         def second(ctx: Ctx, _base: str, _number: int) -> None:
+>             assert "marker.txt" in git_out(Path(ctx.root), "status", "--porcelain")
+>             assert git_out(lane, "status", "--porcelain") == ""
+>     
+>         fake = FakeRunner([failing, second])
+> >       run_lifecycle(lane, fake, ("a", "b"))
+>
+> tests/test_stage2_attempts.py:1228: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> tests/test_stage2_attempts.py:244: in run_lifecycle
+>     stage2_attempts.run_attempts(
+> scripts/stage2_attempts.py:1282: in run_attempts
+>     final_record = _run_isolated(
+> scripts/stage2_attempts.py:1540: in _run_isolated
+>     save_state(worktree, pinned, ref, records, link_rels)
+> scripts/stage2_attempts.py:617: in save_state
+>     _git(lane, "add", "-A", "--", ".", *skip, env=env)
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> root = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4791/popen-gw5/test_criterion_330/state/coding-harness/attempts/ce90ac3344ee5d89/c7ffdaed1c322a58/20261202T203359-4d8823c4/wt-1')
+> env = {'GIT_INDEX_FILE': '/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/stage2-attempt-save-cfn6xp7h/index'}
+> stdin = None
+> args = ('add', '-A', '--', '.', ':(exclude)findings.md', ':(exclude)plan.md', ...)
+> process_env = {'GIT_AUTHOR_EMAIL': 'stage2@localhost', 'GIT_AUTHOR_NAME': 'stage2 runner', 'GIT_COMMITTER_EMAIL': 'stage2@localhost', 'GIT_COMMITTER_NAME': 'stage2 runner', ...}
+>
+>     def _git(root: Path, *args: str, env: dict | None = None, stdin: bytes | None = None) -> str:
+>         """One git call in `root`; a failure is a runner-internal failure and stops the run."""
+>         process_env = {**os.environ, **IDENTITY, **(env or {})}
+>         done = subprocess.run(
+>             ["git", *args],
+>             cwd=str(root),
+>             env=process_env,
+>             input=stdin,
+>             capture_output=True,
+>             check=False,
+>         )
+>         if done.returncode != 0:
+> >           raise AttemptStop(f"git {' '.join(args)} failed in {root}: {done.stderr.decode('utf-8', 'replace').strip()}")
+> E           stage2_attempts.AttemptStop: git add -A -- . :(exclude)findings.md :(exclude)plan.md :(exclude).venv :(exclude)tools/pi/node_modules failed in /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-4791/popen-gw5/test_criterion_330/state/coding-harness/attempts/ce90ac3344ee5d89/c7ffdaed1c322a58/20261202T203359-4d8823c4/wt-1: The following paths are ignored by one of your .gitignore files:
+> E           .venv
+> E           hint: Use -f if you really want to add them.
+> E           hint: Disable this message with "git config set advice.addIgnoredFile false"
+>
+> scripts/stage2_attempts.py:149: AttemptStop
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_attempts.py::test_criterion_1 - TypeError: argument ...
+> FAILED tests/test_stage2_attempts.py::test_criterion_7 - AssertionError: asse...
+> FAILED tests/test_stage2_attempts.py::test_criterion_11 - stage2_attempts.Att...
+> FAILED tests/test_stage2_attempts.py::test_criterion_6 - stage2_attempts.Atte...
+> FAILED tests/test_stage2_attempts.py::test_criterion_2 - stage2_attempts.Atte...
+> FAILED tests/test_stage2_attempts.py::test_criterion_4 - stage2_attempts.Atte...
+> FAILED tests/test_stage2_attempts.py::test_criterion_9 - stage2_attempts.Atte...
+> FAILED tests/test_stage2_attempts.py::test_criterion_8 - stage2_attempts.Atte...
+> FAILED tests/test_stage2_attempts.py::test_criterion_23 - Failed: DID NOT RAI...
+> FAILED tests/test_stage2_attempts.py::test_criterion_19 - stage2_attempts.Att...
+> FAILED tests/test_stage2_attempts.py::test_criterion_15 - stage2_attempts.Att...
+> FAILED tests/test_stage2_attempts.py::test_criterion_16 - stage2_attempts.Att...
+> FAILED tests/test_stage2_attempts.py::test_criterion_17 - stage2_attempts.Att...
+> FAILED tests/test_stage2_attempts.py::test_criterion_35 - AssertionError: Pos...
+> FAILED tests/test_stage2_attempts.py::test_criterion_18 - stage2_attempts.Att...
+> FAILED tests/test_stage2_attempts.py::test_criterion_26 - stage2_attempts.Att...
+> FAILED tests/test_stage2_attempts.py::test_criterion_36 - AssertionError: ass...
+> FAILED tests/test_stage2_attempts.py::test_criterion_24 - stage2_attempts.Att...
+> FAILED tests/test_stage2_attempts.py::test_criterion_25 - stage2_attempts.Att...
+> FAILED tests/test_stage2_attempts.py::test_criterion_30 - stage2_attempts.Att...
+> FAILED tests/test_stage2_attempts.py::test_criterion_34 - assert False
+> FAILED tests/test_stage2_attempts.py::test_criterion_29 - AssertionError: Reg...
+> FAILED tests/test_stage2_attempts.py::test_criterion_28 - stage2_attempts.Att...
+> FAILED tests/test_stage2_attempts.py::test_criterion_33 - stage2_attempts.Att...
+> 24 failed, 11 passed in 8.35s
+> ```

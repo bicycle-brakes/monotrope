@@ -344,6 +344,17 @@ def test_store_refuses_a_symlinked_directory(state_home, tmp_path):
         m.Store(link).start_run(CHANGE, "r", BINDING)
 
 
+def test_store_refuses_the_attempt_state_directory(state_home):  # noqa: ARG001 - sets XDG_STATE_HOME
+    """A research store never lives inside the attempt lifecycle's state directory (criterion 4)."""
+    m = module()
+    import stage2_attempts
+
+    inside = stage2_attempts.attempts_root() / "repo" / "lane" / "inv"
+    inside.mkdir(parents=True)
+    with pytest.raises(m.StoreWriteError, match="attempt state directory"):
+        m.Store(inside / "research").assert_outside()
+
+
 def test_store_canary_never_reaches_a_payload_argv_or_environment(state_home):
     """A store path canary stays out of everything the dispatcher hands a child."""
     import stage2_research_dispatch as d
