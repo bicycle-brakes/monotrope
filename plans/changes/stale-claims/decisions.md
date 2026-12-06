@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-06
 created: 2026-12-06
 last_reviewed: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-3npe
@@ -74,3 +74,14 @@ no bead stays in progress unseen.
 - **[DETAIL] S-23:** without `bd` the limit is counted from the bead export with a notice that it may lag; `--resume` reads the export; every tracker write is skipped with a notice.
 - **[DETAIL] S-24:** if the claim fails after worktree, branch and folder exist, they stay and the failure is reported; `new_change.py --resume <bead>` retries the claim on them.
 - **[DETAIL] S-25:** `--over-limit` when no limit blocks is refused with a notice (nothing to lift). When only the 2N cap blocks and fewer than N lanes run, the exception admits the lane without parking one.
+
+## Spec review round 3 — MAJOR and MINOR rows settled for the final draft (orchestrator, 2026-12-07)
+
+The three readings that change the spec (S-26, S-27, S-34) go to the maintainer.
+
+- **[DETAIL] S-28:** a session is a non-first writing session when the session-start hook has registered another writing session in the same repository (the marker it already writes); `new_change.py` reads that marker. A bead is writable by the invoker when no other actor holds its claim. The claim is written under the session's actor name.
+- **[DETAIL] S-29:** a non-first session that ends with an idle lane writes its handover comment naming the lane; the first writer's next stale check lists it and the first writer parks it.
+- **[DETAIL] S-30:** `--park` on a bead without a `branch:` note parks it with the note "no branch recorded". `--resume` on such a bead takes `--branch <name>`, or the branch of the change folder whose header names the bead; with neither it refuses and says which is missing.
+- **[DETAIL] S-31:** `new_change.py` commits the new change folder and the regenerated index ("docs(<name>): open the change") and then pushes the branch.
+- **[DETAIL] S-32:** parking and exception notes start with a fixed line: `parked: <UTC> branch: <name> reason: <text>` and `over-limit: <UTC> reason: <text>`. The handover lists open beads labelled `parked` and the exceptions of the last seven days.
+- **[DETAIL] S-33:** the stale check reads the live tracker through `bd` when present, otherwise the bead export with the notice that it may lag (as for the limit).
