@@ -10517,103 +10517,15 @@ def checkpoint_assistants(assistant: str | Sequence[str] | None) -> list[str]:
     return models
 
 
-# One model attempt's own edit, as two trees: the worktree right before its call and the one its
-# call left, before the runner formatted or prepared anything (spec criterion 13).
-Contribution = tuple[str, str, str]  # (model, tree before the call, tree after the call)
-
-# The overrides of the line comparison below: `-c` outranks every configuration level, so a
-# developer's settings cannot reshape the patch the two sides are compared in.
-_PATCH_OVERRIDES = (
-    "-c",
-    "core.quotePath=false",
-    "-c",
-    "diff.noprefix=false",
-    "-c",
-    "diff.mnemonicPrefix=false",
-    "-c",
-    "color.ui=never",
-)
-
-
-def _edit_marks(root: Path, old: str, new: str) -> set[tuple[bytes, bytes]]:
-    """What a diff between two trees changes: every added or removed line, new blob, and changed mode.
-
-    Each mark is keyed by its file's `diff --git` header, so the same line in two files stays two
-    marks. A line mark is the line with its `+` or `-`; a blob mark is the `index` line's full new
-    id, which also carries a binary edit, a mode change beside content and a deletion (the zero id).
-    """
-    patch = _git_bytes(
-        root,
-        *_PATCH_OVERRIDES,
-        "diff-tree",
-        "-r",
-        "-p",
-        "-U0",
-        "--full-index",
-        "--no-renames",
-        "--no-color",
-        "--no-ext-diff",
-        "--no-textconv",
-        old,
-        new,
-    )
-    marks: set[tuple[bytes, bytes]] = set()
-    header = b""
-    in_hunk = False
-    removed: list[bytes] = []
-    added: list[bytes] = []
-
-    def finish_hunk() -> None:
-        # A replacement is identified by its surviving additions, not its shared
-        # removal: a later rewrite can remove the same baseline line independently.
-        for mark in added if added else removed:
-            marks.add((header, mark))
-        removed.clear()
-        added.clear()
-
-    for line in patch.split(b"\n"):
-        if line.startswith(b"diff --git "):
-            finish_hunk()
-            header, in_hunk = line, False
-        elif not in_hunk and line.startswith(b"new mode "):
-            marks.add((header, b"mode " + line[len(b"new mode ") :]))
-        elif not in_hunk and line.startswith(b"index "):
-            blobs = line.split(b" ")[1].split(b"..")
-            if len(blobs) == 2:
-                marks.add((header, b"blob " + blobs[1]))
-        elif line.startswith(b"@@"):
-            finish_hunk()
-            in_hunk = True
-        elif in_hunk and line.startswith(b"+"):
-            added.append(line)
-        elif in_hunk and line.startswith(b"-"):
-            removed.append(line)
-    finish_hunk()
-    return marks
+# Earlier attempts are recorded in call order; tree IDs are retained for the existing interface.
+Contribution = tuple[str, str, str]
 
 
 def checkpoint_contributors(
-    root: Path, baseline: str, contributions: Sequence[Contribution], current: str
+    _root: Path, _baseline: str, contributions: Sequence[Contribution], current: str
 ) -> list[str]:
-    """The models whose edits the checkpoint commit holds: each named once, in attempt order.
-
-    `current` is the accepted attempt's model; its checked work is the commit's, so it is always
-    named. `contributions` are the earlier attempts whose call left work in the tree. Such a model
-    is named only when an edit of its own survives into the tree about to be committed - a line it
-    added that the commit also adds, a pure deletion the commit also makes, or a blob it wrote
-    that the commit writes. A model whose edits a later attempt rewrote, or a rollback or put-back
-    undid, is not named: an `Assisted-by` for text the commit does not hold misidentifies the
-    trailer (spec criterion 13, review rows L2-1 and L2-2). A tree the runner cannot read names
-    every contributor: an omitted model is the worse misstatement.
-    """
-    if not contributions:
-        return checkpoint_assistants(current)
-    try:
-        committed = _edit_marks(root, baseline, worktree_tree(root))
-        surviving = [model for model, before, after in contributions if _edit_marks(root, before, after) & committed]
-    except (Refused, OSError):
-        surviving = [model for model, _, _ in contributions]
-    return checkpoint_assistants([*surviving, current])
+    """Name every model called on the checkpoint's tree, once in attempt order (Q-5)."""
+    return checkpoint_assistants([*(model for model, _, _ in contributions), current])
 
 
 def _commit_checkpoint(
@@ -13424,9 +13336,7 @@ def run_attempts(
         entry_note = f"{ENTRY_HEADING}\n\n" + "\n\n".join(entry_reports)
     record: list[str] = []
     scope_record: list[str] = []  # targeted verification: the passing attempt's mode, selected checks and result
-    # Every earlier attempt whose call left work in the tree, in order: a failed attempt's edits may
-    # stay for the next attempt, so the checkpoint names each model whose edits survive into the
-    # commit (spec criterion 13, decisions.md Q-1, review row L2-2).
+    # Record every model called on this tree, including attempts later rewritten (Q-5).
     contributions: list[Contribution] = []
     # The tests pytest reported as failed in the attempt before; the next cheap run selects them too.
     previous_failures: list[str] = []
@@ -13605,6 +13515,7 @@ def run_attempts(
             # stand. The boundary never starts a model call, a retry or a checkpoint of its own,
             # and never resets HEAD.
             try:
+                contributions.append((endpoint[1], "", ""))
                 if endpoint == CODEX:
                     # A fresh writing Codex call, never resumed; its thread is not kept (ADR 0017).
                     if verb == "implement":
@@ -13931,11 +13842,6 @@ def run_attempts(
                 ]
             else:
                 work_problems = []
-            # This attempt's own edit, kept as its two trees: whether it reaches the commit is
-            # measured at the checkpoint, against the tree the commit then holds (review row L2-2).
-            own: Contribution | None = None
-            if worked and not verified_exposed and work_unmeasured is None:
-                own = (endpoint[1], before, after)
             if ledger_evidence:
                 # Accepted: the measured time line names them. Failed: the scope lines stand beside
                 # the failure reasons in the one diagnostics block (spec, criterion 2).
@@ -14252,10 +14158,6 @@ def run_attempts(
                     print(f"{verb}: the attempt's protected answer is saved at {evidence}")
                 print(f"{verb}: verified and committed · route {route} · attempt {attempt}")
                 return
-            if own is not None:
-                # A failed attempt's work stays in the tree for the next one; whether any of it reaches
-                # the commit is measured at that commit (review row L2-2).
-                contributions.append(own)
             if attempt < len(routes):
                 # Failed edits stay in the attempt's evidence. Restore every differing snapshotted input
                 # before the next attempt, comparing bytes so undecodable files are restored too.
@@ -15181,9 +15083,7 @@ def draft(root: Path, change: str) -> None:
         (GLM, "glm", "two Codex draft attempts failed"),
     ]
     diagnostics: list[str] = []
-    # Every earlier draft attempt whose call left work: the next attempt starts on the tree it left,
-    # so the checkpoint names each model whose edits survive into the commit (spec criterion 13,
-    # review row L2-1).
+    # Record every model called on this tree, including attempts later rewritten (Q-5).
     draft_contributions: list[Contribution] = []
     for attempt, (endpoint, route, reason) in enumerate(routes, 1):
         key = None
@@ -15204,6 +15104,7 @@ def draft(root: Path, change: str) -> None:
             before, unmeasured = "", str(error)
         call_error: CallFailed | None = None
         try:
+            draft_contributions.append((endpoint[1], "", ""))
             if endpoint == CODEX:
                 run_codex(ctx, prompt, writable=True, verb="draft")
             else:
@@ -15240,7 +15141,6 @@ def draft(root: Path, change: str) -> None:
                 block += "\n\nThe runner put back:\n" + "\n".join(put_back_lines(put))
             append(ctx.findings, quote_block(block, key, put_back_lines(put), root=root))
             continue
-        own: Contribution | None = None
         if unmeasured is None:
             # Both snapshots stand around the model call alone: the runner's own writes - the audit
             # line, the block below - fall outside both of them.
@@ -15249,11 +15149,6 @@ def draft(root: Path, change: str) -> None:
                 files: list[str] | str = attempt_files(root, before, after)
             except (Refused, OSError) as error:
                 files = str(error)
-            else:
-                # This attempt's own edit: a failed draft leaves it for the next attempt, which may be
-                # another model, so the checkpoint names it when it survives (review row L2-1).
-                if after != before:
-                    own = (endpoint[1], before, after)
         else:
             files = unmeasured
         keep, new_adrs = draft_keep(root, ctx, baseline)
@@ -15288,8 +15183,6 @@ def draft(root: Path, change: str) -> None:
             files = protect_files(files, key)
             diagnostics.append(f"Attempt {attempt} ({route}):\n{listing}")
             append(ctx.findings, quote_block(attempt_block(attempt, route, listing, files), key, root=root))
-            if own is not None:
-                draft_contributions.append(own)
         if key is not None:
             # The gate runs repository code the model just edited: scan again after it, against the
             # baseline as before (2a's F-4).

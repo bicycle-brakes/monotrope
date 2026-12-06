@@ -637,9 +637,13 @@ Stage-2 call, 2026-12-06: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/stage2.py::_edit_marks, scripts/stage2.py::checkpoint_contributors | If a failed model attempt replaces line A with line B, and the next model removes B while leaving A deleted, the checkpoint still contains the first model’s deletion. The comparison records only B for that replacement, so it omits the first model’s `Assisted-by` trailer. Mechanism: surviving-deletion-attribution; Choke point: scripts/stage2.py::_edit_marks (criterion 13) | Codex | taken — criterion 13 as answered in Q-5 (2026-12-06): name every model that ran an attempt on the checkpoint's tree, replacing the diff-mark attribution | — |
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py::_edit_marks, scripts/stage2.py::checkpoint_contributors | If a failed model attempt replaces line A with line B, and the next model removes B while leaving A deleted, the checkpoint still contains the first model’s deletion. The comparison records only B for that replacement, so it omits the first model’s `Assisted-by` trailer. Mechanism: surviving-deletion-attribution; Choke point: scripts/stage2.py::_edit_marks (criterion 13) | Codex | fixed — tests/test_stage2_attempts.py::test_checkpoint_credits_replaced_then_deleted_line | — |
 
 Reviewed commit: d2ecb90d7608fb4cc21458c3807ab7d022c4048c
 
 Phase 6 verdict: codex 01a24d2c-8866-7943-a0d1-86b3d4432cfe, 2026-12-06
 Reviewer session: codex 01a24d2c-8866-7943-a0d1-86b3d4432cfe — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1438 files, 6803 commits, 12 rules.
+
+Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/commit-identity/plan.md, plans/changes/commit-identity/spec.md — unchanged

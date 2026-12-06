@@ -179,13 +179,22 @@ def _contributors(root: Path, baseline: str, contributions: list[tuple[str, str,
     return select(root, baseline, contributions, current)
 
 
-def test_checkpoint_names_only_models_whose_edits_survive(tmp_path: Path, _hermetic_git: None) -> None:
-    """Review row L2-2, refuted by: a model whose edits are gone still gets an `Assisted-by`.
+def test_checkpoint_credits_replaced_then_deleted_line(tmp_path: Path, _hermetic_git: None) -> None:
+    root, _ = _repo(tmp_path)
+    path = root / "README.md"
+    path.write_text("original line\n", encoding="utf-8")
+    start = stage2.worktree_tree(root)
+    path.write_text("intermediate line\n", encoding="utf-8")
+    intermediate = stage2.worktree_tree(root)
+    path.write_text("", encoding="utf-8")
+    assert _contributors(root, start, [("first-model", start, intermediate)], "second-model") == [
+        "first-model",
+        "second-model",
+    ]
 
-    Real trees of real attempts: the first model's edit is rewritten whole by the second, then
-    one survives beside the second's, then one is rolled back. Only a model whose own edit
-    stands in the tree about to be committed is named; the accepted model always is.
-    """
+
+def test_checkpoint_names_models_even_when_edits_are_rewritten(tmp_path: Path, _hermetic_git: None) -> None:
+    """Q-5 credits all attempts, including rewritten and rolled-back edits."""
     root, baseline = _repo(tmp_path)
     (root / "plans").mkdir()
     start = stage2.worktree_tree(root)
@@ -193,7 +202,7 @@ def test_checkpoint_names_only_models_whose_edits_survive(tmp_path: Path, _herme
     first = stage2.worktree_tree(root)
     (root / "plans" / "shared.md").write_text("the second model rewrote it whole\n", encoding="utf-8")
     rewritten = _contributors(root, baseline, [("glm-5.3-flash", start, first)], "claude-sonnet-5-5")
-    assert rewritten == ["claude-sonnet-5-5"], rewritten
+    assert rewritten == ["glm-5.3-flash", "claude-sonnet-5-5"], rewritten
     # A first edit that stays beside the second model's is named, in attempt order. The first
     # model's range starts at the tree before its own edit, so it holds only that edit.
     before_kept = stage2.worktree_tree(root)
@@ -202,13 +211,13 @@ def test_checkpoint_names_only_models_whose_edits_survive(tmp_path: Path, _herme
     (root / "plans" / "other.md").write_text("the second model's file\n", encoding="utf-8")
     survived = _contributors(root, baseline, [("glm-5.3-flash", before_kept, kept_tree)], "claude-sonnet-5-5")
     assert survived == ["glm-5.3-flash", "claude-sonnet-5-5"], survived
-    # A rolled-back edit names no model: the file the first model wrote is gone again.
+    # A rolled-back edit still credits the model that ran.
     (root / "plans" / "kept.md").unlink()
     rolled_back = _contributors(root, baseline, [("glm-5.3-flash", before_kept, kept_tree)], "claude-sonnet-5-5")
-    assert rolled_back == ["claude-sonnet-5-5"], rolled_back
+    assert rolled_back == ["glm-5.3-flash", "claude-sonnet-5-5"], rolled_back
 
 
-def test_checkpoint_does_not_credit_replaced_intermediate_line(tmp_path: Path, _hermetic_git: None) -> None:
+def test_checkpoint_credits_replaced_intermediate_line(tmp_path: Path, _hermetic_git: None) -> None:
     root, _ = _repo(tmp_path)
     path = root / "README.md"
     path.write_text("original line\n", encoding="utf-8")
@@ -218,7 +227,7 @@ def test_checkpoint_does_not_credit_replaced_intermediate_line(tmp_path: Path, _
     path.write_text("final line\n", encoding="utf-8")
     # Compare against the actual starting tree, not the repository's initial commit.
     result = _contributors(root, start, [("first-model", start, first)], "second-model")
-    assert result == ["second-model"], result
+    assert result == ["first-model", "second-model"], result
 
 
 def _assistant_source(function: object) -> tuple[ast.FunctionDef, ast.expr]:
@@ -238,15 +247,8 @@ def _assistant_source(function: object) -> tuple[ast.FunctionDef, ast.expr]:
 
 
 @pytest.mark.parametrize("verb", ["run_attempts", "draft"])
-def test_every_checkpoint_route_selects_its_models_by_survival(verb: str) -> None:
-    """Review rows L2-1 and L2-2, refuted by: a route names models without the survival rule.
-
-    Both routes that commit an attempt - the shared attempt loop of implement and repair, and
-    the draft, which keeps a failed attempt's tree for the next model - hand `checkpoint` the
-    models `checkpoint_contributors` selects, from a list each route fills with its failed
-    attempts' own edits. A draft that names only its accepted model commits an earlier
-    model's surviving text under one model's name.
-    """
+def test_every_checkpoint_route_records_its_models(verb: str) -> None:
+    """Both checkpoint routes record models called on the tree (Q-5)."""
     node, value = _assistant_source(getattr(stage2, verb))
     assert (
         isinstance(value, ast.Call)
@@ -254,7 +256,7 @@ def test_every_checkpoint_route_selects_its_models_by_survival(verb: str) -> Non
         and value.func.id == "checkpoint_contributors"
         and len(value.args) == 4
         and isinstance(value.args[2], ast.Name)
-    ), f"{verb} hands checkpoint {ast.unparse(value)}, not the models whose edits survive"
+    ), f"{verb} hands checkpoint {ast.unparse(value)}, not the recorded models"
     collected = value.args[2].id
     appended = [
         call
@@ -265,7 +267,7 @@ def test_every_checkpoint_route_selects_its_models_by_survival(verb: str) -> Non
         and isinstance(call.func.value, ast.Name)
         and call.func.value.id == collected
     ]
-    assert appended, f"{verb} never records a failed attempt's edit in {collected}"
+    assert appended, f"{verb} never records an attempt in {collected}"
 
 
 def test_checkpoint_names_model_whose_executable_bit_survives(tmp_path: Path, _hermetic_git: None) -> None:
@@ -279,4 +281,7 @@ def test_checkpoint_names_model_whose_executable_bit_survives(tmp_path: Path, _h
         "second-model",
     ]
     (root / "notes.md").chmod(0o644)
-    assert _contributors(root, baseline, [("first-model", before, after)], "second-model") == ["second-model"]
+    assert _contributors(root, baseline, [("first-model", before, after)], "second-model") == [
+        "first-model",
+        "second-model",
+    ]
