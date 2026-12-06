@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-05
 created: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-fyf8
@@ -251,3 +251,25 @@ Stage-2 call, 2026-12-06: repair · attempt 2 · route codex-repair · endpoint 
 Runner restoration, 2026-12-06: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/minor-rows-do-not-hold/plan.md, plans/changes/minor-rows-do-not-hold/spec.md — unchanged
 
 Stage-2 call, 2026-12-06: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1414 files, 6800 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6807 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +4 -2
+> - `scripts/stage2.py` +24 -26
+> - `tests/test_stage2.py` +66 -4
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/minor-rows-do-not-hold/plan.md, plans/changes/minor-rows-do-not-hold/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L2-4: tests/test_stage2.py::test_round_three_detail_releases_ambiguity: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/minor-rows-do-not-hold/attempt-1-20261206T214331348508Z-a21ec6b3.md
+> ```
+
+Stage-2 call, 2026-12-06: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1414 files, 6817 commits, 12 rules.
+
+Runner restoration, 2026-12-07: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/minor-rows-do-not-hold/plan.md, plans/changes/minor-rows-do-not-hold/spec.md — unchanged

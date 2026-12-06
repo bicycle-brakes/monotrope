@@ -4384,7 +4384,9 @@ def body_edits_after_review(root: Path, change: str, block: SpecReviewBlock, dis
         return None
 
 
-def detail_body_transition(prev: str, nxt: str, block: SpecReviewBlock) -> tuple[bool, bool, set[str]]:
+def detail_body_transition(
+    prev: str, nxt: str, block: SpecReviewBlock, prior_answer: bool = False
+) -> tuple[bool, bool, set[str]]:
     """Classify one body-version transition for the detail-answer exception (spec criteria 1, 3, 10).
 
     Returns `(detail_only, exception_clean, eligible)`. `detail_only`: the change adds only
@@ -4404,6 +4406,10 @@ def detail_body_transition(prev: str, nxt: str, block: SpecReviewBlock) -> tuple
     prev_lines = prev_section.lines if bounded else prev.splitlines(keepends=True)
     next_lines = next_section.lines if bounded else nxt.splitlines(keepends=True)
     prev_contents = [_line_text(line) for line in prev_lines]
+    removed_placeholder: list[str] = []
+    if prior_answer and NONE_OPEN_LINE not in [_line_text(line) for line in next_lines]:
+        removed_placeholder = [line for line in prev_contents if line == NONE_OPEN_LINE]
+        prev_contents = [line for line in prev_contents if line != NONE_OPEN_LINE]
     added: list[str] = []
     kept = 0
     for line in next_lines:
@@ -4412,7 +4418,7 @@ def detail_body_transition(prev: str, nxt: str, block: SpecReviewBlock) -> tuple
             kept += 1
         else:
             added.append(content)
-    removed = prev_contents[kept:]
+    removed = removed_placeholder + prev_contents[kept:]
     eligible = {
         row_id
         for content in added
@@ -4422,13 +4428,15 @@ def detail_body_transition(prev: str, nxt: str, block: SpecReviewBlock) -> tuple
     placeholder_gone = (
         bool(removed)
         and all(content == NONE_OPEN_LINE for content in removed)
-        and not any(content.startswith(DETAIL_MARK) for content in prev_contents)
+        and (prior_answer or not any(content.startswith(DETAIL_MARK) for content in prev_contents))
     )
     answers_clean = all(
         not content.strip() or ((answer_row := detail_answer_row(content)) is not None and answer_row in eligible)
         for content in added
     )
-    exception_clean = (answers_clean and not removed) or (placeholder_gone and answers_clean and bool(eligible))
+    exception_clean = (answers_clean and not removed) or (
+        placeholder_gone and answers_clean and (bool(eligible) or prior_answer)
+    )
     return detail_only, exception_clean, eligible
 
 
@@ -4441,7 +4449,7 @@ class DetailOutcome:
     restricted: bool = False
 
 
-def detail_outcome(root: Path, change: str, newest: SpecReviewBlock, disk: bytes, rounds: int) -> DetailOutcome:
+def detail_outcome(newest: SpecReviewBlock, rounds: int, bodies: list[bytes] | None) -> DetailOutcome:
     """The detail-answer exception's read of the body history after the newest qualifying review.
 
     The exception runs only for an Opus review - an Opus re-check included, a fallback block
@@ -4454,22 +4462,8 @@ def detail_outcome(root: Path, change: str, newest: SpecReviewBlock, disk: bytes
     when no answer is eligible; the outcome then reports `restricted` when any version also
     changed in another way.
     """
-    if rounds < 2 or newest.is_fallback:
+    if rounds < 2 or newest.is_fallback or newest.fingerprint is None:
         return DetailOutcome()
-    if newest.fingerprint is None:
-        try:
-            day = dt.date.fromisoformat(newest.heading_day or "")
-            versions = spec_body_versions(root, change)
-            before = [
-                i for i, (stamp, _) in enumerate(versions) if dt.datetime.fromtimestamp(stamp, dt.UTC).date() <= day
-            ]
-            bodies = [body for _, body in versions[before[-1] :]] if before else None
-            if bodies and bodies[-1] != disk:
-                bodies.append(disk)
-        except (Refused, ValueError):
-            bodies = None
-    else:
-        bodies = spec_body_history_after_review(root, change, newest, disk)
     if bodies is None or len(bodies) < 2:
         return DetailOutcome()
     try:
@@ -4483,8 +4477,6 @@ def detail_outcome(root: Path, change: str, newest: SpecReviewBlock, disk: bytes
         prior = [_line_text(line) for line in reviewed_section.lines]
         if not reviewed_section.readable:
             prior = [_line_text(line) for line in texts[0].splitlines(keepends=True)]
-        from collections import Counter
-
         prior_counts = Counter(prior)
         current_counts = Counter(_line_text(line) for line in current_section.lines)
         detail_added = any(
@@ -4496,8 +4488,8 @@ def detail_outcome(root: Path, change: str, newest: SpecReviewBlock, disk: bytes
     # Adjacent pairs: the second sequence is intentionally one shorter, so the pairing is
     # strict=False (an explicit argument, as the lint requires) and never raises here.
     for prev, nxt in zip(texts, texts[1:], strict=False):
-        transition_only, transition_clean, added_ids = detail_body_transition(prev, nxt, newest)
-        detail_only = detail_only and transition_only
+        transition_only, transition_clean, added_ids = detail_body_transition(prev, nxt, newest, bool(eligible))
+        detail_only = detail_only and (transition_only or transition_clean)
         exception_clean = exception_clean and transition_clean
         eligible |= added_ids
     released = frozenset(eligible & set(open_ambiguity_rows(newest))) if exception_clean else frozenset()
@@ -4670,7 +4662,12 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
     newest = kept[-1]
     rounds = review_rounds(kept)
     stale = review_staleness(root, change, newest, current)
-    edits = body_edits_after_review(root, change, newest, disk)
+    bodies = spec_body_history_after_review(root, change, newest, disk) if newest.fingerprint is not None else None
+    edits = (
+        (None if bodies is None else len(bodies) - 1)
+        if newest.fingerprint is not None
+        else body_edits_after_review(root, change, newest, disk)
+    )
     if newest.fingerprint is not None and edits is None:
         return ReviewAdmission(
             klass=klass,
@@ -4681,7 +4678,7 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
         )
     recheck = stale is None and newest.is_fallback
     can_run = review_round_open(root, change, rounds, recheck)
-    answers = detail_outcome(root, change, newest, disk, rounds)
+    answers = detail_outcome(newest, rounds, bodies)
     ambiguity = next(
         (
             row
@@ -4766,12 +4763,17 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
                     "body edit only; the maintainer authorizes a fourth round in decisions.md or the change "
                     "is re-sliced."
                 )
+            section_notice = (
+                " The Open decisions section is unreadable; check its heading and duplicates."
+                if not open_decisions_section(disk.decode("utf-8")).readable
+                else ""
+            )
             return ReviewAdmission(
                 klass=klass,
                 left_out=left_out,
                 rounds=rounds,
                 recheck=recheck,
-                review_problem=f"the newest qualifying spec review of {change} is stale: {stale}. {remedy}",
+                review_problem=f"the newest qualifying spec review of {change} is stale: {stale}.{section_notice} {remedy}",
             )
     return ReviewAdmission(klass=klass, left_out=left_out, rounds=rounds, recheck=recheck)
 

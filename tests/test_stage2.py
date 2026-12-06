@@ -10402,6 +10402,15 @@ def test_detail_answer_settles_open_ambiguity(world: World) -> None:
     admission = stage2.review_admission(world.root, "demo")
     assert admission.rounds == 2
     assert admission.review_problem is None, "the released ambiguity row must not hold admission"
+    detail_decisions_spec(world)
+    world.write_findings(
+        opus_review_block(world, 1), opus_review_block(world, 1), detail_review_block(world, ambiguous)
+    )
+    commit_detail_body(
+        world, decisions_body(decisions="None open.\n[DETAIL] S-1: Answer and reason."), "third round answer"
+    )
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 3 and admission.review_problem is None
     detail_decisions_spec(world, decisions_body(decisions="[DETAIL] S-1: An answer the next review will read."))
     world.write_findings(opus_review_block(world, 1), detail_review_block(world, ambiguous))
     admission = stage2.review_admission(world.root, "demo")
@@ -37994,13 +38003,13 @@ def test_duplicate_detail_with_other_edit_is_stale(world: World) -> None:
     assert "stale" in (stage2.review_admission(world.root, "demo").review_problem or "")
 
 
-def test_placeholder_removal_after_first_answer_is_stale(world: World) -> None:
+def test_placeholder_removal_after_first_answer_is_admitted(world: World) -> None:
     detail_decisions_spec(world)
     rows = [("S-1", "MINOR", "open"), ("S-2", "MINOR", "open")]
     world.write_findings(opus_review_block(world, 1), opus_review_block(world, 1), detail_review_block(world, rows))
     commit_detail_body(world, decisions_body(decisions="[DETAIL] S-1: First.\nNone open."), "first answer")
     commit_detail_body(world, decisions_body(decisions="[DETAIL] S-1: First.\n[DETAIL] S-2: Second."), "second answer")
-    assert "stale" in (stage2.review_admission(world.root, "demo").review_problem or "")
+    assert stage2.review_admission(world.root, "demo").review_problem is None
 
 
 def test_detail_restriction_remedy_matches_round(world: World) -> None:
@@ -38013,7 +38022,7 @@ def test_detail_restriction_remedy_matches_round(world: World) -> None:
     assert "2 of three" in problem and "authorizes a fourth" not in problem
 
 
-def test_legacy_detail_with_other_edit_is_stale(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_legacy_detail_with_other_edit_keeps_final_draft(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     detail_decisions_spec(world)
     rows = [("S-1", "MINOR", "open")]
     world.write_findings(
@@ -38028,7 +38037,7 @@ def test_legacy_detail_with_other_edit_is_stale(world: World, monkeypatch: pytes
     changed = stage2.spec_body_of((world.root / "plans/changes/demo/spec.md").read_bytes())
     stamps = [int(dt.datetime(2026, 11, day, tzinfo=dt.UTC).timestamp()) for day in (22, 23)]
     monkeypatch.setattr(stage2, "spec_body_versions", lambda *_: list(zip(stamps, [original, changed], strict=True)))
-    assert "stale" in (stage2.review_admission(world.root, "demo").review_problem or "")
+    assert stage2.review_admission(world.root, "demo").review_problem is None
 
 
 def test_workflow_describes_detail_boundaries() -> None:
@@ -38037,3 +38046,56 @@ def test_workflow_describes_detail_boundaries() -> None:
     assert "entries and blank lines added" in workflow
     assert "An ineligible detail-only draft may use" in workflow
     assert "with a fallback\n   review or before round two, put them in `decisions.md`" in workflow
+
+
+def test_round_three_detail_releases_ambiguity(world: World) -> None:
+    detail_decisions_spec(world)
+    world.write_findings(
+        opus_review_block(world, 1),
+        opus_review_block(world, 1),
+        detail_review_block(world, [("S-1", "[AMBIGUITY]", "open")]),
+    )
+    commit_detail_body(world, decisions_body(decisions="None open.\n[DETAIL] S-1: Answer and reason."), "answer")
+    commit_detail_body(world, decisions_body(decisions="[DETAIL] S-1: Answer and reason."), "remove placeholder")
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 3
+    assert not stage2.review_round_open(world.root, "demo", admission.rounds, False)
+    assert admission.review_problem is None, "the answered ambiguity must not hold the exhausted review ladder"
+
+
+def test_detail_history_is_read_once(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    detail_decisions_spec(world)
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, [("S-1", "MINOR", "open")]))
+    commit_detail_body(world, decisions_body(decisions="None open.\n[DETAIL] S-1: Answer."), "answer")
+    original = stage2.spec_body_history_after_review
+    calls = []
+
+    def counted(*args):
+        calls.append(1)
+        return original(*args)
+
+    monkeypatch.setattr(stage2, "spec_body_history_after_review", counted)
+    stage2.review_admission(world.root, "demo")
+    assert len(calls) == 1
+
+
+def test_unreadable_detail_heading_reports_cause(world: World) -> None:
+    detail_decisions_spec(world)
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, [("S-1", "MINOR", "open")]))
+    commit_detail_body(
+        world,
+        decisions_body(decisions="[DETAIL] S-1: Answer.").replace("## Open decisions", "## Open Decisions"),
+        "bad heading",
+    )
+    assert "Open decisions section is unreadable" in (stage2.review_admission(world.root, "demo").review_problem or "")
+
+
+def test_workflow_describes_unreadable_reviewed_section() -> None:
+    workflow = (Path(__file__).resolve().parents[1] / "docs/WORKFLOW.md").read_text(encoding="utf-8")
+    assert "reviewed section is unreadable" in workflow
+
+
+def test_detail_transition_uses_module_counter() -> None:
+    import inspect
+
+    assert "from collections import Counter" not in inspect.getsource(stage2.detail_outcome)

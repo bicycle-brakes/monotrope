@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-06
+updated: 2026-12-07
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1678,8 +1678,10 @@ its next `implement`.
   reviewed lines kept in order and only the `None open.` placeholder removed,
   for the first answer. Any other change besides detail lines and blank lines refuses the
   review again, the final draft after round three included; a first-round
-  edit, an unavailable body history or an unreadable Open decisions section
-  leaves the rules above in force.
+  edit or unavailable body history leaves the rules above in force. When the
+  reviewed section is unreadable but the current section is readable, a newly
+  added detail line alongside any other body edit still refuses the final draft.
+  Other unreadable sections leave the existing rules in force.
 - **Open ambiguity.** In the newest qualifying block, a row whose Severity or
   Finding begins `[AMBIGUITY]` and whose Status begins `open` refuses
   `implement`, and the refusal names the row. A matching eligible detail
