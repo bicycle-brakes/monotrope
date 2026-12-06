@@ -78,3 +78,33 @@ context: |
   Architecture change: none.
 
 In the context of a recorded measurement, facing a choice between a paid probe and the record, we decided on the record, to avoid a paid run — 2026-12-06
+
+## Q-3 · Ambiguity S-21 (round 3): hy4-flash-free
+
+asked: 2026-12-05
+answer: "B — maintainer answered on 2026-12-06 (chat), against the recommendation: hy4-flash-free goes into both free-model exclude lists (free_stage and online_free), so the free rules never admit it again."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: a free catalog model the provider no longer includes in OpenCode Go.
+  Intention: no run starts on a model that answers 400.
+  Today: hy4-flash-free has no declaration; both free rules admit every fresh catalog id ending in -free that no exclude list names.
+  Repository change: hy4-flash-free in both exclude lists of model-endpoints.yaml.
+  Architecture change: none.
+
+In the context of a round-3 ambiguity of model-catalog-catch-up, facing the reading the maintainer chose, we decided as answered above — 2026-12-06
+
+## Q-4 · Ambiguity S-23 (round 3): longcat spellings
+
+asked: 2026-12-05
+answer: "Ja — maintainer answered on 2026-12-06 (chat): reading A. Both spellings (longcat-2.5-free and longcat-2.5-preview-free) go into both free rules, whatever the catalog shows, as the round-1 answer S-6 says."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the longcat exclusions of the two free rules.
+  Intention: no spelling drift between the two rules.
+  Today: online_free lacks longcat-2.5-preview-free.
+  Repository change: both spellings in both exclude lists.
+  Architecture change: none.
+
+In the context of a round-3 ambiguity of model-catalog-catch-up, facing the reading the maintainer chose, we decided as answered above — 2026-12-06
