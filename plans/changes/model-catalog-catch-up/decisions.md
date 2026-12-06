@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-05
 created: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 supersedes: null
 superseded_by: null
 bead: coding-harness-xzjs
@@ -63,3 +63,18 @@ The change is `class: bounded`; the orchestrator settles these rows under WORKFL
 - **[DETAIL] S-18:** criterion 4 keeps glm-5.2, mimo-v2.5 and mimo-v2.5-pro with their marks unchanged; "refreshed" is dropped.
 - **[DETAIL] S-19:** criterion 5 covers only undated present-tense text; dated sentences and quoted sources stay and do not refute it.
 - **[DETAIL] S-20:** criterion 9 is dropped; criterion 2 already requires that a removed model keeps no terms record.
+
+## Q-2 · Ambiguity S-22 (round 3): a special run
+
+asked: 2026-12-05
+answer: "Ja — maintainer answered on 2026-12-06 (chat): reading A. No special run; the recorded 2026-12-05 measurement in research.md is the evidence, and the Definition-of-Done line asking for a special-run commit goes."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the change measures the models again.
+  Intention: no paid run without need.
+  Today: research.md records the 2026-12-05 measurement with both job ids.
+  Repository change: the Definition of Done loses its special-run line.
+  Architecture change: none.
+
+In the context of a recorded measurement, facing a choice between a paid probe and the record, we decided on the record, to avoid a paid run — 2026-12-06
