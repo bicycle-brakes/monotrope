@@ -858,6 +858,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/stage2-session/plan.md`](changes/stage2-session/plan.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/research.md`](changes/stage2-session/research.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/spec.md`](changes/stage2-session/spec.md) | draft | partial | 2026-10-07 | coding-harness-amp |
+| [`changes/stale-claims/decisions.md`](changes/stale-claims/decisions.md) | draft | none | 2026-12-06 | coding-harness-3npe |
 | [`changes/stale-claims/research.md`](changes/stale-claims/research.md) | draft | none | 2026-12-06 | coding-harness-3npe |
 | [`changes/stamp-day-source/decisions.md`](changes/stamp-day-source/decisions.md) | draft | none | 2026-11-28 | coding-harness-5v6t |
 | [`changes/stamp-day-source/findings.md`](changes/stamp-day-source/findings.md) | draft | none | 2026-11-28 | coding-harness-5v6t |
