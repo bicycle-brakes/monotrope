@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-02
+updated: 2026-12-06
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -96,7 +96,15 @@ Phase 1a is **owed where a minimum stands** (maintainer, 2026-10-08): a
 answered; creating or changing an ADR owes five, whatever the class — a
 feature that also carries an ADR owes five in total, never the sum; a `spike`
 owes the three topics or a reasoned skip; a `bounded` change owes one answered
-question or a reasoned skip. The gate `interview-minimums`
+question or a reasoned skip;
+an `architectural` change owes five from its own adoption day, with or without
+an ADR of its own — `decisions/adoption.yaml` records that day under
+`interview-minimums-architectural`, the later of it and the gate's day below
+decides, and the effective day itself stays exempt.
+Until a repository records it, architectural changes keep the old rule and
+the gate reports the not-adopted minimum on every run that measures one
+dated after the gate's day, while an entry that is present but cannot be
+read stops the measurement (exit 3). The gate `interview-minimums`
 (`scripts/check_interview_minimums.py`) counts the records at the spec gate
 and in `make verify`: only distinct, maintainer-answered records count, an
 agent's answer, an open question and a repeated confirmation count for

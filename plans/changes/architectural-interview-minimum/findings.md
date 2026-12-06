@@ -68,3 +68,47 @@ Spec review commit: b6d148dc4b3162530a98cfa5fae4d7875b56cb8c
 | S-12 | MINOR | SPEC | base | spec.md, AC12, AC4, Open decisions; `scripts/check_interview_minimums.py:475-480`, `:535-539` | AC12 covers only a named architectural change dated before the architectural day. The Open decisions exempt a change dated on that day as well. The spec does not say what `--change` prints for an architectural change dated exactly on the architectural day and after the gate's day. Today's code counts that change as measured and prints "green". The other possible output is AC12's exemption line naming the architectural day. The proposed day is the decision pull request's preparation day, so this is the output for any architectural change begun on the day the rule lands. No criterion goes red for either output. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-06: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6760 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1414 files, 6766 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +8 -1
+> - `docs/how-it-works.md` +6 -2
+> - `plans/changes/architectural-interview-minimum/plan.md` +12 -12
+> - `scripts/adoption.py` +30 -3
+> - `scripts/check_interview_minimums.py` +72 -8
+> - `tests/test_adoption.py` +37 -0
+> - `tests/test_check_interview_minimums.py` +201 -3
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_check_interview_minimums.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .....F........                                                           [100%]
+> =================================== FAILURES ===================================
+> _______________ test_documentation_states_architectural_minimum ________________
+> [gw4] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_documentation_states_architectural_minimum() -> None:
+>         # Criterion 9: the workflow and the class overview state the five-answer
+>         # architectural minimum with its prospective scope on its own adoption
+>         # day, and no text makes the five depend on an ADR or swaps the
+>         # architectural day for the gate's. The interview prompt's positive
+>         # wording is the orchestrator's held-path edit (plan step 4); the prompt
+>         # must at no point tie the five to an ADR.
+>         workflow = (REPO / "docs" / "WORKFLOW.md").read_text(encoding="utf-8")
+> >       assert "architectural` change owes five from its own adoption day" in workflow
+> E       assert 'architectural` change owes five from its own adoption day' in '---\ntitle: "Workflow and model routing — phases and stages"\ncategory: governance\nstatus: current\ncreated: 2026-09... files despite good naming, add an LSP MCP\nserver — and only when that is not enough, think about a semantic index.\n'
+>
+> tests/test_check_interview_minimums.py:1198: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_check_interview_minimums.py::test_documentation_states_architectural_minimum
+> 1 failed, 13 passed in 1.46s
+> ```
+
+Stage-2 call, 2026-12-06: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1414 files, 6766 commits, 12 rules.
