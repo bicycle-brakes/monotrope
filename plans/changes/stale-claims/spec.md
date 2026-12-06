@@ -31,15 +31,15 @@ Make abandoned claims visible and keep lane status aligned with actual work (bea
 ## Terms
 
 - **Lane:** a worktree and its change; its recorded branch is the `branch: <name>` note written when the lane opens.
-- **Parked lane:** an in-progress bead whose lane has no running job and which the orchestrator stops working in this session; reaching the appetite alone does not park it.
-- **Age:** elapsed time since the committer date of the newest branch commit absent from `origin/main`, or since the bead entered in progress if the branch has no such commit. Seven days means 168 hours.
-- **N:** the configured number of lanes allowed to run; parked lanes are open beads labelled `parked`.
+- **Parked lane:** an open bead labelled `parked`. Parking applies when the orchestrator stops working an idle lane in this session, including for a maintainer question, a denied step or session end; appetite alone does not park it.
+- **Age:** elapsed time since the committer date of the newest branch commit absent from `origin/main`, or, when there is no such commit or recorded branch, since `in_progress_since` in the claim note; legacy claims without that time use `updated_at` and disclose that fallback. Seven days means 168 hours.
+- **N:** `lanes` in the root `harness-limits.yaml`, default 3, changed by commit. A running job has a running `scripts/jobs.py` record whose working directory is the lane worktree; an interactive session without such a record counts as having no running job. An eligible lane has no running job and its bead is writable by the invoker.
 
 ## Acceptance criteria
 
 1. When a session starts, the stale-claim check reports every in-progress bead with no recorded branch or with an age of at least seven days.
    *Refuted by:* a branchless bead or one exactly 168 hours old is omitted, or one younger than 168 hours is flagged.
-2. When each night-run wake is handled, the maintainer status names the same stale claims and its single summary line counts them.
+2. When each night-run wake is handled, the German status message to the maintainer names the same stale claims, and the single UTC summary line in `lane-watch.log` counts them.
    *Refuted by:* the wake omits a stale claim or its count differs from the shared check.
 3. When the check reads branches, it first fetches origin quietly and reports use of cached refs if the fetch fails.
    *Refuted by:* a failed fetch is presented as fresh data or prevents use of readable cached refs.
@@ -47,7 +47,7 @@ Make abandoned claims visible and keep lane status aligned with actual work (bea
    *Refuted by:* a failed tracker or branch read yields an unqualified empty result.
 5. When an authorised writer parks a lane, its bead is open, labelled `parked`, and has a note naming its branch.
    *Refuted by:* the status, label or branch note is absent after successful parking.
-6. When a parked bead is resumed, the existing recorded branch is reused and its `parked` label is removed.
+6. When a parked bead is resumed with the tracker available, the existing recorded branch is reused and its `parked` label is removed.
    *Refuted by:* resumption creates a different branch or leaves the label behind.
 7. When a session handover is prepared, it lists every in-progress bead with its title, identity, branch and age, marking stale claims.
    *Refuted by:* an in-progress bead outside running lanes or any of its required details is missing.
@@ -59,14 +59,33 @@ Make abandoned claims visible and keep lane status aligned with actual work (bea
     *Refuted by:* the tool silently skips the claim or reports a claim was made.
 11. When a lane starts or resumes, the configured limit N permits at most N in-progress beads and at most 2N in-progress plus parked beads, counting every in-progress bead in this tracker.
     *Refuted by:* an ordinary start or resume succeeds when either limit would be exceeded.
-12. When a limit blocks a start or resume, the refusal names the parked lanes.
-    *Refuted by:* a parked lane is omitted from the refusal.
-13. When the maintainer explicitly orders one exception, the command accepts the quoted reason for that one invocation and records it on both the new and parked beads.
-    *Refuted by:* an empty reason is accepted, a later invocation inherits the exception, or either note lacks the reason.
-14. When an exception is used, the oldest eligible lane by the age above is parked and the handover shows the exception and parking.
+12. When a limit blocks a start or resume, the refusal names in-progress and parked lanes separately.
+    *Refuted by:* an in-progress or parked lane is omitted or the lists are not distinguished.
+13. When the maintainer explicitly orders one exception, the command accepts the quoted reason for that one invocation and records it on the new bead and, if a lane is parked, on that parked bead.
+    *Refuted by:* an empty reason is accepted, a later invocation inherits the exception, or a required note lacks the reason.
+14. When an exception is used because the N cap blocks, the oldest eligible lane by the age above is parked and the handover shows the exception and parking.
     *Refuted by:* a younger eligible lane is parked or the handover omits the exception.
-15. If parking is refused or the oldest lane still has a running job, the exception does not start the new lane.
+15. If parking is refused or every in-progress lane has a running job, the exception does not start the new lane.
     *Refuted by:* a new claim is made despite a refused parking write or a running job.
+
+16. When the orchestrator stops working an idle lane in this session, the session-end and night-run procedures call `scripts/new_change.py --park <bead>`.
+    *Refuted by:* either procedure omits the park step for a stopped idle lane.
+17. When a new lane is created, its branch is pushed to origin immediately.
+    *Refuted by:* creation reports success while its branch has not been pushed.
+18. If a recorded branch is absent from origin, the check reports it immediately as missing on origin, regardless of its age or a local copy.
+    *Refuted by:* an absent origin branch is silently treated as fresh.
+19. When a lane is claimed, one claim note records `branch: <name>` and `in_progress_since: <UTC time>`.
+    *Refuted by:* either line is absent from the claim note.
+20. If the invoker is a non-first writing session, parking and over-limit operations are refused with a notice and its tracker write is limited to its own claim and its single branch-and-time note.
+    *Refuted by:* a non-first session parks, uses an exception, or writes other tracker data.
+21. If the tracker tool is unavailable, the limit and resume use the bead export, disclose that it may lag, and skip tracker writes with a notice.
+    *Refuted by:* an unavailable export is treated as empty, a skipped write is silent, or the limit is bypassed.
+22. If a claim fails after the worktree, branch and folder exist, they remain, the failure is reported, and `--resume <bead>` can retry the claim.
+    *Refuted by:* failure is reported as success, those assets are removed, or retry is refused solely because they exist.
+23. If `--over-limit` is supplied when no limit blocks, the command refuses it.
+    *Refuted by:* an unnecessary exception starts a lane or parks one.
+24. If only the 2N cap blocks and fewer than N lanes are in progress, an authorised exception starts the lane without parking another.
+    *Refuted by:* an eligible exception parks a lane or is refused solely for that cap.
 
 ## Non-goals
 
@@ -88,4 +107,4 @@ Make abandoned claims visible and keep lane status aligned with actual work (bea
 
 ## Open decisions
 
-[DETAIL] The threshold is inclusive and uses elapsed hours, so the boundary is reproducible. Parked beads are distinguished by their label and are resumed deliberately through the same entry point; a parked bead is not automatically selected as new work. Parking releases its assignment as permitted by the existing tracker ownership rules so a later authorised session can resume it. A failed parking or claim write is reported and does not permit the exception to continue. These reversible details prevent lost or accidentally restarted work.
+[DETAIL] The origin branch is authoritative even when a local copy exists; the fallback claim timestamp is disclosed because legacy records lack the new time. The threshold is inclusive and uses elapsed hours, so the boundary is reproducible. Parked beads are distinguished by their label and are resumed deliberately through the same entry point; a parked bead is not automatically selected as new work. Parking releases its assignment as permitted by the existing tracker ownership rules so a later authorised session can resume it. A failed parking or claim write is reported and does not permit the exception to continue. These reversible details prevent lost or accidentally restarted work.
