@@ -1259,3 +1259,27 @@ def test_runner_refuses_duplicate_evidence(sworld: SwarmWorld, capsys: pytest.Ca
     assert sworld.run() == 1, "duplicate evidence must stop the runner"
     assert sworld.calls() == [], "no model call starts on duplicated evidence"
     assert "already references" in capsys.readouterr().err
+
+
+def test_recovery_rebuilds_incomplete_summary(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    sworld.complete(**{"repository:3:deepseek-v4.1-flash": [{"exit": 5, "stdout": "half"}]})
+    assert sworld.run() == 1
+    published = sworld.research.read_text(encoding="utf-8")
+    envelope = research_records.parse_envelopes(published, "research.md")[0]
+    ref = research_records.reference_lines(envelope.text)[0]
+    prepared = stage2_research_run.BLOCK.sub("", published)
+    run = object.__new__(stage2_research_run.Run)
+    run.research_rel = "research.md"
+    monkeypatch.setattr(run, "stored_reference", lambda _path: None)
+    restored = run.restored_research(prepared, demo_folder(sworld), ref.path)
+    assert restored is not None
+    summary = published_status_line(restored.decode())
+    assert "failed slots: topics-3-1 failed" in summary
+    assert "not completed: 2 required slots" in summary
+    assert ref.path in summary and ref.digest in summary
+
+
+def test_census_refuses_duplicate_sidecar_reference(tmp_path: Path) -> None:
+    folder, slim = write_publication(tmp_path, RUN)
+    with pytest.raises(ValueError, match="already references"):
+        research_census.publication_evidence(slim + "\n" + slim, folder)

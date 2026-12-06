@@ -1178,3 +1178,21 @@ Reviewer session: codex 01a24cc6-bec4-78b3-b87f-31230f36b457 — a fresh session
 Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1428 files, 6786 commits, 12 rules.
 
 Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+
+Stage-2 call, 2026-12-06: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1433 files, 6795 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-06
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | base | scripts/stage2_research_run.py::Run.restored_research | If publication of an incomplete run is interrupted after its sidecar is written but before its reference is stored, recovery rebuilds the envelope from the sidecar’s original status line. That line lacks the failed slots, not-completed count, evidence path and digest required in the incomplete summary. Mechanism: incomplete-recovery-summary; Choke point: Run.restored_research (criteria 4, 27) | Codex | fixed — tests/test_research_synthesis.py::test_recovery_rebuilds_incomplete_summary | — |
+| P6-2 | MAJOR | SPEC | base | scripts/research_census.py::publication_evidence | If two run envelopes reference the same sidecar, the census reads each reference independently and attributes the publication, although the handoff gate refuses the duplicate. The census therefore measures evidence that must be refused. Mechanism: duplicate-reference-validation; Choke point: publication_evidence (criteria 9, 10) | Codex | fixed — tests/test_research_synthesis.py::test_census_refuses_duplicate_sidecar_reference | — |
+
+Reviewed commit: 3d91cd522accc60d34a9fa11808fcc57b97bda65
+
+Phase 6 verdict: codex 01a24d03-4ce4-7f02-b060-9daa5ec3686e, 2026-12-06
+Reviewer session: codex 01a24d03-4ce4-7f02-b060-9daa5ec3686e — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1433 files, 6796 commits, 12 rules.
+
+Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged

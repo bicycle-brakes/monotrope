@@ -49,9 +49,16 @@ def publication_evidence(body: str, folder: Path | None = None) -> tuple[str | N
         envelopes = research_records.parse_envelopes(visible, "census")
         evidence_texts = {}
         if folder is not None:
+            seen = {}
             for envelope in envelopes:
                 if research_records.reference_lines(envelope.text):
                     publication = research_records.read_sidecar(envelope, folder, "census")
+                    if publication.sidecar in seen:
+                        raise research_records.EvidenceProblem(
+                            f"census: run {envelope.run_id} references {publication.sidecar}, "
+                            f"which run {seen[publication.sidecar]} already references"
+                        )
+                    seen[publication.sidecar] = envelope.run_id
                     evidence_texts[envelope.start] = publication.evidence_envelope.text
             orphans = research_records.orphan_sidecars(visible, folder)
             if orphans:

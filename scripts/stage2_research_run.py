@@ -1005,6 +1005,14 @@ class Run:
         topic = re.search(r"(?m)^public topic: [^\r\n]*(?=[\r\n]|\Z)", sub[0].text)
         status = re.findall(rf"(?m)^run {run_id} status: [^\r\n]*(?=[\r\n]|\Z)", sub[0].text)
         synthesis = self.synthesis_from_sidecar(sub[0], status[-1] if status else "", run_id)
+        if status and not status[-1].startswith(f"run {run_id} status: complete"):
+            try:
+                manifest = json.loads(sub[0].blocks["manifest"][-1][0])
+                summary = status_line(run_id, manifest["status"], manifest["slots"])
+            except (KeyError, IndexError, TypeError, ValueError):
+                print(f"swarm: evidence sidecar {path} has no readable incomplete manifest; left in place")
+                return None
+            status[-1] = f"{summary} · evidence: {path} · sha256 {digest}"
         parts = [
             f"<!-- research-swarm/v2 run {run_id} -->",
             *([heading.group(0)] if heading else []),
