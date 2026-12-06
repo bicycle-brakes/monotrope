@@ -208,3 +208,39 @@ context: |
   Architecture change: none.
 
 In the context of the Flash pre-round, facing the question "which models run the flash round", we decided: the review loop's declared Flash swarm selection; the round is called 'Flash spec round'. — 2026-12-06
+
+## Q-7 · Which neighbour specs the change keeps
+
+asked: 2026-12-06
+answer: "Ja to each, asked one by one on 2026-12-06 (chat): keep mandatory-spec-review (its three-round rule gains the Flash exception of Q-1), keep adr-0021-consumed-ladder (the Flash round does not use up the review loop's ladder), keep review-diff-4000 (the Flash round is not the Flash swarm over the diff; the maintainer added: the Flash round reads the whole spec, unbounded), drop stage2-session (no interactive start is involved)."
+answered_by: maintainer
+status: answered
+research_items:
+  - b653b9a65e1e94e2e1ad11742622cccc/H-93
+  - b653b9a65e1e94e2e1ad11742622cccc/H-94
+  - b653b9a65e1e94e2e1ad11742622cccc/H-95
+  - b653b9a65e1e94e2e1ad11742622cccc/H-96
+research_neighbours: {keep: [plans/changes/archive/2026-11-26-mandatory-spec-review/spec.md, plans/changes/adr-0021-consumed-ladder/spec.md, plans/changes/review-diff-4000/spec.md], drop: [plans/changes/stage2-session/spec.md], add: []}
+context: |
+  Topic: the neighbours: list of the future spec.md.
+  Intention: the spec agrees with every change it touches.
+  Today: run b653b9a6 labels mandatory-spec-review as contradicting and the other three as split.
+  Repository change: three paths in the spec header.
+  Architecture change: none.
+
+In the context of four neighbour specs, facing a keep or drop for each, we decided to keep three and drop stage2-session, to state the Flash round's boundaries against the round limit, the ladder and the diff bound — 2026-12-06
+
+## Q-8 · Review aspects of the Flash round
+
+asked: 2026-12-06
+answer: "Ja — maintainer answered on 2026-12-06 (chat): each Flash model reviews the spec under its own aspect: (1) contradictions and gaps between the criteria, (2) testability, whether every Refuted-by can go red, (3) agreement with decisions.md, the ADRs and the neighbour specs. The round reads the whole spec, without a line bound."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what each Flash model looks for.
+  Intention: three cheap models find different problems instead of the same one.
+  Today: the review loop uses focused lenses for code; phase 2a has no aspects.
+  Repository change: three aspect prompts for the Flash spec round.
+  Architecture change: none.
+
+In the context of a three-model Flash spec round, facing a choice between one aspect per model and the same review three times, we decided on one aspect per model, to widen what the cheap round finds — 2026-12-06
