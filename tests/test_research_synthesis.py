@@ -1283,3 +1283,31 @@ def test_census_refuses_duplicate_sidecar_reference(tmp_path: Path) -> None:
     folder, slim = write_publication(tmp_path, RUN)
     with pytest.raises(ValueError, match="already references"):
         research_census.publication_evidence(slim + "\n" + slim, folder)
+
+
+def test_cr_malformed_reference_reader() -> None:
+    line = research_records.reference_line(f"research-evidence/{RUN}.md", "a" * 64)
+    text = "before\r" + line.replace("a" * 64, "g" + "a" * 63) + "\rafter"
+    with pytest.raises(research_records.EvidenceProblem, match="malformed evidence"):
+        research_records.reference_lines(text)
+
+
+def test_cr_malformed_reference_census(tmp_path: Path) -> None:
+    folder, slim = write_publication(tmp_path, RUN)
+    ref = research_records.reference_lines(slim)[0]
+    malformed = slim.replace(ref.digest, "g" + ref.digest[1:]).replace("\n", "\r")
+    with pytest.raises(ValueError, match="malformed evidence"):
+        research_census.publication_evidence(malformed, folder)
+
+
+def test_cr_malformed_reference_runner(tmp_path: Path) -> None:
+    folder, slim = write_publication(tmp_path, RUN)
+    ref = research_records.reference_lines(slim)[0]
+    malformed = slim.replace(ref.digest, "g" + ref.digest[1:]).replace("\n", "\r")
+    run = object.__new__(stage2_research_run.Run)
+    run.research_bytes = malformed.encode()
+    run.research_rel = "research.md"
+    run.root = tmp_path
+    run.folder_rel = str(folder.relative_to(tmp_path))
+    with pytest.raises(research_records.EvidenceProblem, match="malformed evidence"):
+        run.verify_evidence()

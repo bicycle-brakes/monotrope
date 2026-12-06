@@ -1196,3 +1196,20 @@ Reviewer session: codex 01a24d03-4ce4-7f02-b060-9daa5ec3686e — a fresh session
 Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1433 files, 6796 commits, 12 rules.
 
 Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+
+Stage-2 call, 2026-12-06: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1439 files, 6800 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-06
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | base | `scripts/research_records.py::reference_lines`; `scripts/research_census.py::publication_evidence`; `scripts/stage2_research_run.py::Run.verify_evidence` | If an envelope uses carriage returns as line separators and its evidence reference has a malformed digest, `reference_lines` returns no reference instead of refusing it. The census can then attribute the envelope without validating the sidecar, and the runner can proceed without validating that reference before model calls. The shared reader must refuse malformed references. Mechanism: carriage-return-reference-validation; Choke point: `reference_lines` (criteria 9, 10, 15) | Codex | fixed — tests/test_research_synthesis.py::test_cr_malformed_reference_reader, tests/test_research_synthesis.py::test_cr_malformed_reference_census, tests/test_research_synthesis.py::test_cr_malformed_reference_runner | — |
+
+Reviewed commit: 3b579799349f03861dc59aafbcfd4f4c2c551c1e
+
+Phase 6 verdict: codex 01a24d44-31fc-7cc2-80fc-acd8ba0f940b, 2026-12-06
+Reviewer session: codex 01a24d44-31fc-7cc2-80fc-acd8ba0f940b — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1439 files, 6800 commits, 12 rules.
+
+Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged

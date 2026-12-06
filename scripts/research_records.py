@@ -204,7 +204,7 @@ def reference_lines(text: str) -> list[Reference]:
     """Every evidence reference line of one text, in document order."""
     matches = list(REFERENCE.finditer(text))
     valid_starts = {matched.start() for matched in matches}
-    for candidate in re.finditer(r"(?m)^evidence:[^\r\n]*", text):
+    for candidate in re.finditer(r"(?:\A|(?<=[\r\n]))evidence:[^\r\n]*", text):
         if candidate.start() not in valid_starts:
             raise EvidenceProblem(f"malformed evidence reference: {candidate.group()}")
     return [Reference(match.group(1), match.group(2), match.group(3), match.start()) for match in matches]
