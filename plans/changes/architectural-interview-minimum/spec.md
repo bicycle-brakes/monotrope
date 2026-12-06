@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 supersedes: null
 superseded_by: null
 bead: coding-harness-hg6w
@@ -40,7 +40,7 @@ On 2026-12-05 the interview gate gave architectural changes a class minimum of z
    *Refuted by:* An unreadable date exempts a change with fewer than five answers.
 6. When the architectural adoption entry is absent, the gate retains the existing architectural rule.
    *Refuted by:* A missing entry imposes the new minimum.
-7. When the architectural adoption entry is present but invalid, the gate reports that it cannot measure with exit code 3.
+7. When the architectural adoption entry is present but invalid, the whole run reports that it cannot measure with exit code 3, including when another class has a finding.
    *Refuted by:* An invalid entry yields a measured verdict.
 8. When the gate measures other classes or an ADR owner with the architectural entry absent or valid, their existing interview and adoption rules remain in force.
    *Refuted by:* A feature, spike, bounded change or ADR owner gets a different verdict solely because of the new class rule.
@@ -50,11 +50,14 @@ On 2026-12-05 the interview gate gave architectural changes a class minimum of z
     *Refuted by:* The pull request omits or changes any part of that replacement.
 11. When both adoption days exist, the effective adoption day for the architectural class minimum is the later of the gate's day and the architectural rule's day.
     *Refuted by:* A change dated between an earlier architectural day and the gate day is charged the new minimum.
-12. When a named architectural change is dated after the gate's adoption day but before the architectural adoption day and owns no changed ADR, the gate prints an exemption line naming the architectural day.
-    *Refuted by:* The gate reports the change as measured or names only the gate's day.
+12. When a named architectural change is dated after the gate's adoption day and on or before the architectural adoption day and owns no changed ADR, the gate prints an exemption line naming the architectural day.
+    *Refuted by:* The gate reports the change as measured or names only the gate's day, including on the architectural adoption day.
 
 13. When the architectural adoption entry is absent and a run measures at least one architectural change dated after the gate’s adoption day, the gate reports that the new minimum is not adopted on success and alongside findings.
     *Refuted by:* The report is missing on either outcome, or appears without such a change.
+
+14. When this decision pull request is prepared, the orchestrator adds `interview-minimums-architectural` with the preparation day to `decisions/adoption.yaml`.
+    *Refuted by:* The entry is absent or records a different day.
 
 ## Non-goals
 
@@ -62,7 +65,7 @@ Changing other classes' minimums, the ADR ownership rule, record-counting rules 
 
 ## Protected areas
 
-`AGENTS.md` is human-written: the orchestrator proposes the exact replacement in the pull request. The existing adoption date and gate registration remain unchanged; the new adoption entry is human-decided and goes to the orchestrator.
+`AGENTS.md` is human-written: the orchestrator proposes the exact replacement in the pull request. The existing adoption date and gate registration remain unchanged; the new adoption entry is human-decided and the orchestrator writes it on this branch (`decisions.md#Q-2`); its merge is the maintainer's decision.
 
 ## Definition of Done
 
@@ -74,4 +77,4 @@ Changing other classes' minimums, the ADR ownership rule, record-counting rules 
 
 ## Open decisions
 
-[DETAIL] Use a separate adoption entry for the architectural minimum, leaving the existing gate date intact: reusing that earlier date would newly charge already begun architectural changes. The entry is `interview-minimums-architectural`; its proposed day is 2026-12-05 and the orchestrator refreshes it to the decision pull request preparation day. The effective day itself is exempt, matching the existing gate boundary (`decisions.md`, S-6).
+[DETAIL] Use a separate adoption entry for the architectural minimum, leaving the existing gate date intact: reusing that earlier date would newly charge already begun architectural changes. The entry is `interview-minimums-architectural`; the orchestrator writes the decision pull request preparation day. The effective day itself is exempt, matching the existing gate boundary (`decisions.md`, S-6); a named change on that day receives the same exemption output as one before it, because both are exempt. The invalid-entry result applies to the whole run (`decisions.md#Q-3`).
