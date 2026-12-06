@@ -37,16 +37,16 @@ Phase 1 fallback: Stage 1, `claude-haiku-5-5` through `claude-code-plan`, becaus
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_detail_only_answers_keep_review_current — round-two or two third-round detail commits are refused as stale.
-- 2: not yet written tests/test_stage2.py::test_detail_answer_settles_open_ambiguity — a matching answer still holds admission or an answer predating the newest review releases its newly raised row.
-- 3: not yet written tests/test_stage2.py::test_detail_exception_rejects_other_body_edits — a criterion edit, wrapped answer or removed reviewed line passes alongside a detail line, including when only the reviewed section is unreadable; or the restriction changes fallback admission.
-- 4: not yet written tests/test_stage2.py::test_detail_exception_requires_eligible_review_row — an invalid, duplicate, multiple, MAJOR or BLOCKER reference qualifies.
-- 5: not yet written tests/test_stage2.py::test_detail_exception_requires_reviewed_body — missing history or missing or duplicated unfenced headings enable the exception, or a fenced example disables it despite a real heading.
-- 6: not yet written tests/test_stage2.py::test_detail_exception_starts_at_second_round — a first-round edit qualifies.
-- 7: not yet written tests/test_stage2.py::test_unanswered_ambiguity_still_holds — an unmatched open ambiguity passes solely after round two.
-- 8: not yet written tests/test_stage2.py::test_final_draft_route_remains_independent — an otherwise eligible final draft without a detail answer is refused.
-- 9: not yet written tests/test_stage2.py::test_detail_exception_excludes_fallback_review — a fallback detail edit qualifies, its re-check treatment changes, or an Opus re-check cannot qualify.
-- 10: not yet written tests/test_stage2.py::test_detail_section_preserves_reviewed_lines — an existing line changes or removing the first-answer placeholder is refused.
+- 1: tests/test_stage2.py::test_detail_only_answers_keep_review_current — round-two or two third-round detail commits are refused as stale.
+- 2: tests/test_stage2.py::test_detail_answer_settles_open_ambiguity — a matching answer still holds admission or an answer predating the newest review releases its newly raised row.
+- 3: tests/test_stage2.py::test_detail_exception_rejects_other_body_edits — a criterion edit, wrapped answer or removed reviewed line passes alongside a detail line, including when only the reviewed section is unreadable; or the restriction changes fallback admission.
+- 4: tests/test_stage2.py::test_detail_exception_requires_eligible_review_row — an invalid, duplicate, multiple, MAJOR or BLOCKER reference qualifies.
+- 5: tests/test_stage2.py::test_detail_exception_requires_reviewed_body — missing history or missing or duplicated unfenced headings enable the exception, or a fenced example disables it despite a real heading.
+- 6: tests/test_stage2.py::test_detail_exception_starts_at_second_round — a first-round edit qualifies.
+- 7: tests/test_stage2.py::test_unanswered_ambiguity_still_holds — an unmatched open ambiguity passes solely after round two.
+- 8: tests/test_stage2.py::test_final_draft_route_remains_independent — an otherwise eligible final draft without a detail answer is refused.
+- 9: tests/test_stage2.py::test_detail_exception_excludes_fallback_review — a fallback detail edit qualifies, its re-check treatment changes, or an Opus re-check cannot qualify.
+- 10: tests/test_stage2.py::test_detail_section_preserves_reviewed_lines — an existing line changes or removing the first-answer placeholder is refused.
 - 11: not a test — phase-6 review checks all three documents, including the night-run destinations, ambiguity instructions, the night-run parking boundary and an accurate exception sentence in AGENTS.md; a conflicting or missing rule fails review.
 
 ## Do not touch
@@ -59,3 +59,5 @@ Leave tracker data, ADRs, phase-4b review-loop rules, other changes and held pat
 2026-12-05 07:08:04–07:10:51 UTC, 168 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-05 09:55:43–09:57:38 UTC, 115 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-06 16:00:42–16:02:45 UTC, 123 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-06 16:04:31–16:31:42 UTC, 1631 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
+2026-12-06 16:31:57–17:06:24 UTC, 2067 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

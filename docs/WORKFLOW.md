@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-02
+updated: 2026-12-06
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1622,7 +1622,10 @@ A drafted change runs in this order:
    spec (phase 2a), its rows into `findings.md`; not for a `spike`.
 4. The orchestrator triages the rows: decisions go to the maintainer one at a
    time, details it decides with reasons; the maintainer answers every
-   `[AMBIGUITY]` a row raised.
+   `[AMBIGUITY]` a row raised. From the second round a `MINOR` or
+   `[AMBIGUITY]` row may instead be settled as one `[DETAIL] <row id>: <answer>`
+   line in the spec's Open decisions section, where it keeps the review
+   current (§4, "The spec review before the plan card").
 5. When a row needs a spec edit, a second `draft <change>` works the rows in,
    and step 3 runs again on the changed spec: draft and review repeat until a
    current review leaves only settled rows that need no further spec edit, or
@@ -1631,7 +1634,9 @@ A drafted change runs in this order:
    new review; rows still open that are no BLOCKER become named limits in
    `plan.md`. A BLOCKER, or an `[AMBIGUITY]` whose answer changes the spec,
    goes to the maintainer, who authorizes a fourth round or has the change
-   re-sliced.
+   re-sliced. A draft that adds a `[DETAIL]` answer does not take this route:
+   its answers keep the review current on their own, and beside any other
+   edit they refuse it.
 7. The plan card reaches the maintainer unchanged — the veto stays theirs.
 
 What the runner cannot see: which paths a draft's Codex call reads, and
@@ -1664,15 +1669,31 @@ its next `implement`.
   counts only when its day lies before the fixed implementation day written
   in the runner; it is compared by day with the committer day, in UTC, of the
   last commit that changed the spec body, and an uncommitted body edit makes
-  it stale.
+  it stale. From the second round one exception holds: an Opus review - the
+  Opus re-check of a fallback included, a fallback block itself excluded -
+  stays current when the only body changes after it are one-line
+  `[DETAIL] <row id>: <answer>` entries added in the spec's Open decisions
+  section, each naming exactly one row of that block, by the id the reviewer
+  assigned, whose Severity cell is exactly `MINOR` or `[AMBIGUITY]`, with the
+  reviewed lines kept in order and only the `None open.` placeholder removed,
+  for the first answer. Any other change beside a `[DETAIL]` line refuses the
+  review again, the final draft after round three included; a first-round
+  edit, an unavailable body history or an unreadable Open decisions section
+  leaves the rules above in force.
 - **Open ambiguity.** In the newest qualifying block, a row whose Severity or
   Finding begins `[AMBIGUITY]` and whose Status begins `open` refuses
-  `implement`, and the refusal names the row. Once no further round can run,
-  the maintainer settles such a row in `decisions.md`, with a question of the
-  change headed `Q-<n> · Ambiguity <row id>` and an answer.
+  `implement`, and the refusal names the row. A matching eligible detail
+  answer - a line that names the row's id and whose row's Severity cell is
+  exactly `[AMBIGUITY]` - releases the row while the exception above holds;
+  an answer the newest review already read releases no newly raised row.
+  Otherwise the row holds. Once no further round can run, the maintainer
+  settles such a row in `decisions.md`, with a question of the change headed
+  `Q-<n> · Ambiguity <row id>` and an answer.
 - **Three rounds.** After the third round one final draft passes without a new
   review: one changed spec body after the newest qualifying review; a later
-  body change needs a current review again. A fourth round runs only when the
+  body change needs a current review again. A draft without detail answers
+  keeps this route; a draft that adds a `[DETAIL]` line does not. A fourth
+  round runs only when the
   change's `decisions.md` holds a question headed `Q-<n> · Fourth spec-review
   round` that the maintainer answered with an answer beginning `authorized`;
   no round runs after the fourth, and otherwise the change is re-sliced.
@@ -1689,7 +1710,8 @@ its next `implement`.
   the next day session: the next `spec-review` call on the unchanged spec.
   The re-check replaces the fallback review in the same round and counts as
   no new round; a BLOCKER from it after round three goes to the maintainer as
-  above.
+  above. The re-check counts as an Opus review for the detail-answer
+  exception; the fallback block itself never does.
 - **The morning inventory.** `python3 scripts/stage2.py
   --spec-review-inventory` measures every non-archived change folder that
   holds a `spec.md`, implemented changes included, with the same admission
@@ -2431,10 +2453,14 @@ day session would ask:
    unattended run pulls ready beads by priority across two parallel lanes.
    `bounded` and `spike` changes run through to a pull request and queue
    admission; for `bounded` changes the orchestrator answers phase-2a
-   spec-review rows except `BLOCKER`s itself as `[DETAIL]` in `decisions.md`
-   and starts implementation without a separate plan-card sign-off (security,
-   `Boundary` and spec/criterion changes still park). `feature` and
-   `architectural` changes run phase 1 (`prepare-explore`'s seat
+   spec-review rows except `BLOCKER`s itself: `MINOR` and `[AMBIGUITY]` rows
+   as `[DETAIL] <row id>:` answers in the spec's Open decisions section, where
+   from the second round they keep the review current, and `MAJOR` rows as
+   `[DETAIL]` entries in `decisions.md`; then it starts implementation without
+   a separate plan-card sign-off (security, `Boundary` and substantive spec
+   or criterion changes still park; an eligible detail answer is no such
+   change). `feature` and `architectural` changes run phase 1
+   (`prepare-explore`'s seat
    recommendation is taken directly; DeepSeek stays in the swarm until its
    data terms expire on `2026-11-30`), record drafted ADR-0018 interview
    questions in the bead's notes (`tools/bd update <id> --append-notes` then

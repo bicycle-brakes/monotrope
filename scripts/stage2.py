@@ -4171,6 +4171,98 @@ def review_rounds(blocks: list[SpecReviewBlock]) -> int:
     return rounds
 
 
+# The detail-answer exception (bead coding-harness-fyf8): from the second spec-review round, an
+# Opus review stays current when the only body changes after it are one-line `[DETAIL] <row id>:
+# <answer>` entries for its MINOR and `[AMBIGUITY]` rows, added in the Open decisions section.
+DETAIL_MARK = "[DETAIL]"
+OPEN_DECISIONS_HEADING = "## Open decisions"
+NONE_OPEN_LINE = "None open."
+# An eligible answer names one reviewer-assigned row id, then a colon and a nonempty answer;
+# the content after the colon is not judged (spec terms).
+DETAIL_ANSWER_LINE = re.compile(r"^\[DETAIL\] (?P<row>[^:\s]+): (?P<text>\S.*)$")
+DETAIL_ELIGIBLE_SEVERITIES = ("MINOR", "[AMBIGUITY]")
+
+
+@dataclass(frozen=True)
+class OpenDecisionsSection:
+    """A spec body's Open decisions section, read back for the detail-answer exception."""
+
+    lines: list[str]
+    before: str = ""
+    after: str = ""
+    readable: bool = False
+
+
+def open_decisions_section(text: str) -> OpenDecisionsSection:
+    """The body's Open decisions section: its lines, the text before and after it (spec terms).
+
+    The section starts at the line `## Open decisions` and ends at the next line beginning
+    `## ` or at the end of the body, both read outside fenced code blocks; the heading line
+    itself belongs to the section. Zero or several unfenced headings make the section
+    unreadable, and a fenced example heading never counts (spec criterion 5).
+    """
+    lines = text.splitlines(keepends=True)
+    headings: list[int] = []
+    ends: dict[int, int] = {}
+    fence = ""
+    current: int | None = None
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if fence:
+            if stripped.startswith(fence):
+                fence = ""
+            continue
+        if stripped.startswith(("```", "~~~")):
+            fence = stripped[:3]
+            continue
+        if line.startswith("## "):
+            if current is not None:
+                ends[current] = index
+                current = None
+            if line.rstrip("\r\n") == OPEN_DECISIONS_HEADING:
+                headings.append(index)
+                current = index
+    if len(headings) != 1:
+        return OpenDecisionsSection(lines=[])
+    start = headings[0]
+    end = ends.get(start, len(lines))
+    return OpenDecisionsSection(
+        lines=lines[start:end],
+        before="".join(lines[:start]),
+        after="".join(lines[end:]),
+        readable=True,
+    )
+
+
+def _line_text(line: str) -> str:
+    """A line's text without its terminator, so a trailing-newline-only difference is no line change."""
+    return line.rstrip("\r\n")
+
+
+def detail_answer_row(line: str) -> str | None:
+    """The row id an eligible detail-answer line names, or None (spec terms).
+
+    The form is one line, `[DETAIL] <row id>: <answer and reason>`, the answer nonempty and
+    unjudged; the row id is whatever the reviewer assigned (round-two review S-9), `R-1`
+    included.
+    """
+    found = DETAIL_ANSWER_LINE.fullmatch(_line_text(line))
+    return found.group("row") if found else None
+
+
+def eligible_detail_row(block: SpecReviewBlock, row_id: str) -> dict[str, str] | None:
+    """The review row a detail answer may settle, or None (spec criteria 4 and 9).
+
+    The id must occur exactly once among the block's rows, and that row's Severity cell must
+    be exactly `MINOR` or `[AMBIGUITY]`: a MAJOR or BLOCKER row stays under the existing rules
+    even when its Finding begins with the `[AMBIGUITY]` mark (round-one review S-9).
+    """
+    matches = [row for row in block.rows if row["id"] == row_id]
+    if len(matches) != 1 or matches[0]["severity"].strip() not in DETAIL_ELIGIBLE_SEVERITIES:
+        return None
+    return matches[0]
+
+
 def _git_bytes(root: Path, *args: str) -> bytes:
     """A git command's stdout as the exact bytes (a committed spec body is read one way, never decoded)."""
     try:
@@ -4204,36 +4296,29 @@ def spec_last_commit_day(root: Path, change: str) -> dt.date | None:
     return dt.datetime.fromtimestamp(versions[-1][0], dt.UTC).date()
 
 
-def body_edits_after_review(root: Path, change: str, block: SpecReviewBlock, disk: bytes) -> int | None:
-    """Count body changes after the review, including an uncommitted final draft, or None when unmeasurable.
+def spec_body_history_after_review(root: Path, change: str, block: SpecReviewBlock, disk: bytes) -> list[bytes] | None:
+    """The committed spec bodies from the reviewed one through the body on disk, oldest first, or None.
 
-    A fingerprinted review equal to the disk body has no edits, whatever its commit (a rebase or a
-    squash merge may have dropped the commit). Otherwise the reviewed commit is the base when it is
-    an ancestor of HEAD and holds the fingerprinted body; if not, the newest committed version in
-    history with that fingerprint is. A legacy review (no fingerprint) counts the committed body
-    versions after the first whose UTC committer day follows its heading day, plus an uncommitted
-    body change.
+    The first entry is the body the review's fingerprint names, the last the body on disk;
+    consecutive commits that leave the body bytes alone are dropped, so one entry more than
+    the reviewed body is one body change. None when the block carries no fingerprint or the
+    reviewed body stands in no commit in this history - a rebase or a squash merge may have
+    dropped it, and a spec never committed stays refused with "commit the spec" (L4-1). The
+    detail-answer exception needs this history and leaves the existing rules in force when it
+    cannot be established (spec criterion 5).
     """
     path = f"plans/changes/{change}/spec.md"
 
     def digest(body: bytes) -> str:
         return "sha256:" + hashlib.sha256(body).hexdigest()
 
+    if block.fingerprint is None:
+        return None
     try:
-        if block.fingerprint is None:
-            day = block.heading_day
-            written = dt.date.fromisoformat(day) if day else None
-            if written is None:
-                return None
-            versions = spec_body_versions(root, change)
-            if not versions:
-                return None
-            after = sum(dt.datetime.fromtimestamp(stamp, dt.UTC).date() > written for stamp, _body in versions[1:])
-            return after + (versions[-1][1] != disk)
         # An unchanged body needs no ancestry, but it must stand in committed history: a spec never
         # committed stays refused with "commit the spec" (L4-1).
-        if block.fingerprint == digest(disk) and spec_body_versions(root, change):
-            return 0
+        if block.fingerprint == digest(disk):
+            return [disk] if spec_body_versions(root, change) else None
         body: bytes | None = None
         commits: list[str] = []
         if block.commit is not None:
@@ -4260,14 +4345,146 @@ def body_edits_after_review(root: Path, change: str, block: SpecReviewBlock, dis
                     break
         if body is None:
             return None
-        edits = 0
+        bodies = [body]
         for commit in commits:
             next_body = spec_body_of(_git_bytes(root, "show", f"{commit}:{path}"))
-            edits += next_body != body
-            body = next_body
-        return edits + (body != disk)
+            if next_body != bodies[-1]:
+                bodies.append(next_body)
+        if disk != bodies[-1]:
+            bodies.append(disk)
+        return bodies
     except (Refused, ValueError):
         return None
+
+
+def body_edits_after_review(root: Path, change: str, block: SpecReviewBlock, disk: bytes) -> int | None:
+    """Count body changes after the review, including an uncommitted final draft, or None when unmeasurable.
+
+    A fingerprinted review is counted over the body history
+    `spec_body_history_after_review` establishes: the reviewed commit is the base when it is an
+    ancestor of HEAD and holds the fingerprinted body, and otherwise the newest committed
+    version in history with that fingerprint is. A legacy review (no fingerprint) counts the
+    committed body versions after the first whose UTC committer day follows its heading day,
+    plus an uncommitted body change.
+    """
+    if block.fingerprint is not None:
+        bodies = spec_body_history_after_review(root, change, block, disk)
+        return None if bodies is None else len(bodies) - 1
+    try:
+        day = block.heading_day
+        written = dt.date.fromisoformat(day) if day else None
+        if written is None:
+            return None
+        versions = spec_body_versions(root, change)
+        if not versions:
+            return None
+        after = sum(dt.datetime.fromtimestamp(stamp, dt.UTC).date() > written for stamp, _body in versions[1:])
+        return after + (versions[-1][1] != disk)
+    except (Refused, ValueError):
+        return None
+
+
+def detail_body_transition(prev: str, nxt: str, block: SpecReviewBlock) -> tuple[bool, bool, set[str]]:
+    """Classify one body-version transition for the detail-answer exception (spec criteria 1, 3, 10).
+
+    Returns `(detail_only, exception_clean, eligible)`. `detail_only`: the change adds only
+    blank lines and lines beginning `[DETAIL]` (criterion 3's tolerance) and removes nothing.
+    `exception_clean`: the change adds only blank lines and eligible detail answers on top of
+    the reviewed lines kept in order, and removes only `None open.`, and only when the first
+    answer arrives (criterion 10). `eligible`: the row ids of the answers this transition adds
+    that the newest block allows. Outside the Open decisions sections the bodies must be
+    exactly equal; when either section of the pair cannot be read, the whole bodies are
+    compared instead.
+    """
+    prev_section = open_decisions_section(prev)
+    next_section = open_decisions_section(nxt)
+    bounded = prev_section.readable and next_section.readable
+    if bounded and (prev_section.before, prev_section.after) != (next_section.before, next_section.after):
+        return False, False, set()
+    prev_lines = prev_section.lines if bounded else prev.splitlines(keepends=True)
+    next_lines = next_section.lines if bounded else nxt.splitlines(keepends=True)
+    prev_contents = [_line_text(line) for line in prev_lines]
+    added: list[str] = []
+    kept = 0
+    for line in next_lines:
+        content = _line_text(line)
+        if kept < len(prev_contents) and content == prev_contents[kept]:
+            kept += 1
+        else:
+            added.append(content)
+    removed = prev_contents[kept:]
+    eligible = {
+        row_id
+        for content in added
+        if (row_id := detail_answer_row(content)) is not None and eligible_detail_row(block, row_id) is not None
+    }
+    detail_only = all(not content.strip() or content.startswith(DETAIL_MARK) for content in added) and not removed
+    placeholder_gone = bool(removed) and all(content == NONE_OPEN_LINE for content in removed)
+    answers_clean = all(
+        not content.strip() or ((answer_row := detail_answer_row(content)) is not None and answer_row in eligible)
+        for content in added
+    )
+    exception_clean = (answers_clean and not removed) or (placeholder_gone and answers_clean and bool(eligible))
+    return detail_only, exception_clean, eligible
+
+
+@dataclass(frozen=True)
+class DetailOutcome:
+    """What the detail-answer exception makes of the body versions after the newest review."""
+
+    applies: bool = False
+    released: frozenset[str] = frozenset()
+    restricted: bool = False
+
+
+def detail_outcome(root: Path, change: str, newest: SpecReviewBlock, disk: bytes, rounds: int) -> DetailOutcome:
+    """The detail-answer exception's read of the body history after the newest qualifying review.
+
+    The exception runs only for an Opus review - an Opus re-check included, a fallback block
+    never (criterion 9) - from the second round (criterion 6), on a fingerprinted review whose
+    reviewed body and both Open decisions sections can be established (criterion 5); anything
+    else leaves the existing admission rules in force. It admits (criterion 1) when at least
+    one eligible answer was added and every version transition since the review is
+    exception-clean, and then releases the open ambiguity rows with a matching answer
+    (criterion 2). A `[DETAIL]` line added to a readable current section arms criterion 3 even
+    when no answer is eligible; the outcome then reports `restricted` when any version also
+    changed in another way.
+    """
+    if rounds < 2 or newest.fingerprint is None or newest.is_fallback:
+        return DetailOutcome()
+    bodies = spec_body_history_after_review(root, change, newest, disk)
+    if bodies is None or len(bodies) < 2:
+        return DetailOutcome()
+    try:
+        texts = [body.decode("utf-8") for body in bodies]
+    except UnicodeDecodeError:
+        return DetailOutcome()
+    reviewed_section = open_decisions_section(texts[0])
+    current_section = open_decisions_section(texts[-1])
+    detail_added = False
+    if current_section.readable:
+        prior = [_line_text(line) for line in reviewed_section.lines]
+        if not reviewed_section.readable:
+            prior = [_line_text(line) for line in texts[0].splitlines(keepends=True)]
+        detail_added = any(
+            _line_text(line).startswith(DETAIL_MARK) and _line_text(line) not in prior for line in current_section.lines
+        )
+    exception_clean = reviewed_section.readable and current_section.readable
+    detail_only = True
+    eligible: set[str] = set()
+    # Adjacent pairs: the second sequence is intentionally one shorter, so the pairing is
+    # strict=False (an explicit argument, as the lint requires) and never raises here.
+    for prev, nxt in zip(texts, texts[1:], strict=False):
+        transition_only, transition_clean, added_ids = detail_body_transition(prev, nxt, newest)
+        detail_only = detail_only and transition_only
+        exception_clean = exception_clean and transition_clean
+        eligible |= added_ids
+    released = frozenset(eligible & set(open_ambiguity_rows(newest))) if exception_clean else frozenset()
+    return DetailOutcome(
+        applies=exception_clean and bool(eligible),
+        released=released,
+        restricted=detail_added and not detail_only,
+    )
 
 
 def legacy_currency_problem(root: Path, change: str, day: dt.date) -> str | None:
@@ -4374,9 +4591,11 @@ def review_admission(root: Path, change: str) -> ReviewAdmission:
     stated and agreeing, a spike stands outside the review rule, and a bounded, feature or
     architectural change needs a qualifying, current spec review with no open ambiguity -
     after three rounds a changed spec body is admitted on the review it has, an open
-    ambiguity never is. A previously implemented change faces the same check again. A change
-    whose class is refused is measured for its review as well, so the inventory lists it in
-    every group whose check it fails; implement names the class first.
+    ambiguity never is. From the second round, eligible `[DETAIL]` answers in the Open
+    decisions section keep an Opus review current and settle their open ambiguity rows (the
+    detail-answer exception). A previously implemented change faces the same check again. A
+    change whose class is refused is measured for its review as well, so the inventory lists
+    it in every group whose check it fails; implement names the class first.
     """
     try:
         klass = declared_class(root, change, None)
@@ -4395,7 +4614,13 @@ def review_admission(root: Path, change: str) -> ReviewAdmission:
 
 
 def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
-    """The review half of the admission, for a change that is no spike."""
+    """The review half of the admission, for a change that is no spike.
+
+    From the second round, eligible `[DETAIL]` answers added in the spec's Open decisions
+    section keep an Opus review current and settle their open ambiguity rows - the
+    detail-answer exception (bead coding-harness-fyf8). A `[DETAIL]` line that accompanies
+    any other body edit refuses the review, the final draft after round three included.
+    """
     folder = root / "plans" / "changes" / change
     findings = folder / "findings.md"
     try:
@@ -4435,8 +4660,14 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
         )
     recheck = stale is None and newest.is_fallback
     can_run = review_round_open(root, change, rounds, recheck)
+    answers = detail_outcome(root, change, newest, disk, rounds)
     ambiguity = next(
-        (row for row in open_ambiguity_rows(newest) if can_run or not ambiguity_settled(root, change, row)), None
+        (
+            row
+            for row in open_ambiguity_rows(newest)
+            if row not in answers.released and (can_run or not ambiguity_settled(root, change, row))
+        ),
+        None,
     )
     if ambiguity is not None:
         if can_run:
@@ -4476,7 +4707,21 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
                     "after three rounds; the maintainer authorizes a fourth round or re-slices the change."
                 ),
             )
-    if stale is not None:
+    if answers.restricted and not answers.applies:
+        return ReviewAdmission(
+            klass=klass,
+            left_out=left_out,
+            rounds=rounds,
+            recheck=recheck,
+            review_problem=(
+                f"the newest qualifying spec review of {change} is stale: a `[DETAIL]` answer was added after "
+                "the review and the spec body changed in another way too; detail answers admit no other edit, "
+                "not even the final draft after the third round. Run `python3 scripts/stage2.py spec-review "
+                f"{change}` again first - the maintainer authorizes a fourth round in decisions.md - or the "
+                "change is re-sliced."
+            ),
+        )
+    if stale is not None and not answers.applies:
         edits = edits if rounds >= 3 else None
         if edits is None or edits > 1:
             if edits is None and rounds >= 3:

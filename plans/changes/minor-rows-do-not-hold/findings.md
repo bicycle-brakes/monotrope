@@ -82,3 +82,101 @@ Spec review commit: 9e5b75c348c8cbe2133ea854dac546cf54ae4062
 | S-4 | MINOR | SPEC | base | spec.md AC11 Refuted by; docs/WORKFLOW.md night-run rule 3 | Criterion 11 can stay green while night-run rule 3 still says "(security, `Boundary` and spec/criterion changes still park)". Under this change, a detail answer is an edit to `spec.md`. An orchestrator that follows that sentence parks the lane on every detail answer, so lanes keep parking on small rows, the problem this change exists to fix. None of the refuting cases covers this sentence: only a `decisions.md` destination, a maintainer-only ambiguity rule, or an `AGENTS.md` gap or contradiction makes the criterion red. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-06: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6763 commits, 12 rules.
+
+Stage-2 call, 2026-12-06: implement · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1414 files, 6765 commits, 12 rules.
+
+> Attempt 1 (flash) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +38 -12
+> - `plans/changes/minor-rows-do-not-hold/plan.md` +10 -10
+> - `scripts/stage2.py` +277 -33
+> - `tests/test_stage2.py` +421 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/stage2.py`, `tests/test_stage2.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>             opus_review_block(world, 1),
+>             opus_review_block(world, 1),
+>             detail_review_block(world, [("S-1", "MINOR", "open")]),
+>         )
+>         commit_detail_body(
+>             world,
+>             decisions_body(criterion="The criterion stands, and the final draft adds this sentence."),
+>             "the final draft without answers",
+>         )
+> >       admission = stage2.review_admission(world.root, "demo")
+>
+> tests/test_stage2.py:10637: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> scripts/stage2.py:4611: in review_admission
+>     return _review_part(root, change, klass)
+> scripts/stage2.py:4661: in _review_part
+>     answers = detail_outcome(root, change, newest, disk, rounds)
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> root = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5315/popen-gw2/test_final_draft_route_remains0/repo')
+> change = 'demo'
+> newest = SpecReviewBlock(heading='## Phase 2a — Opus 5.5, 2026-11-19', audit='Stage-2 call, 2026-11-19: spec-review · endpoint ...721881c1fe06935337', commit='84922a4840804c47e781ee38f28cfaa81cf399db', table_readable=True, clean=False, bad_row=None)
+> disk = b'\n# Spec\n\nThe criterion stands, and the final draft adds this sentence.\n\n## Open decisions\n\nNone open.\n'
+> rounds = 3
+>
+>     def detail_outcome(root: Path, change: str, newest: SpecReviewBlock, disk: bytes, rounds: int) -> DetailOutcome:
+>         """The detail-answer exception's read of the body history after the newest qualifying review.
+>     
+>         The exception runs only for an Opus review - an Opus re-check included, a fallback block
+>         never (criterion 9) - from the second round (criterion 6), on a fingerprinted review whose
+>         reviewed body and both Open decisions sections can be established (criterion 5); anything
+>         else leaves the existing admission rules in force. It admits (criterion 1) when at least
+>         one eligible answer was added and every version transition since the review is
+>         exception-clean, and then releases the open ambiguity rows with a matching answer
+>         (criterion 2). A `[DETAIL]` line added to a readable current section arms criterion 3 even
+>         when no answer is eligible; the outcome then reports `restricted` when any version also
+>         changed in another way.
+>         """
+>         if rounds < 2 or newest.fingerprint is None or newest.is_fallback:
+>             return DetailOutcome()
+>         bodies = spec_body_history_after_review(root, change, newest, disk)
+>         if bodies is None or len(bodies) < 2:
+>             return DetailOutcome()
+>         try:
+>             texts = [body.decode("utf-8") for body in bodies]
+>         except UnicodeDecodeError:
+>             return DetailOutcome()
+>         reviewed_section = open_decisions_section(texts[0])
+>         current_section = open_decisions_section(texts[-1])
+>         detail_added = False
+>         if current_section.readable:
+>             prior = [_line_text(line) for line in reviewed_section.lines]
+>             if not reviewed_section.readable:
+>                 prior = [_line_text(line) for line in texts[0].splitlines(keepends=True)]
+>             detail_added = any(
+>                 _line_text(line).startswith(DETAIL_MARK) and _line_text(line) not in prior for line in current_section.lines
+>             )
+>         exception_clean = reviewed_section.readable and current_section.readable
+>         detail_only = True
+>         eligible: set[str] = set()
+> >       for prev, nxt in zip(texts, texts[1:], strict=True):
+> E       ValueError: zip() argument 2 is shorter than argument 1
+>
+> scripts/stage2.py:4475: ValueError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_detail_exception_requires_eligible_review_row[duplicated-row]
+> FAILED tests/test_stage2.py::test_detail_exception_rejects_other_body_edits
+> FAILED tests/test_stage2.py::test_detail_exception_requires_eligible_review_row[major-row]
+> FAILED tests/test_stage2.py::test_detail_answer_settles_open_ambiguity - Valu...
+> FAILED tests/test_stage2.py::test_detail_exception_requires_eligible_review_row[finding-mark-only]
+> FAILED tests/test_stage2.py::test_detail_only_answers_keep_review_current - V...
+> FAILED tests/test_stage2.py::test_detail_exception_requires_eligible_review_row[blocker-row]
+> FAILED tests/test_stage2.py::test_detail_exception_requires_eligible_review_row[two-ids]
+> FAILED tests/test_stage2.py::test_detail_exception_requires_eligible_review_row[missing-row]
+> FAILED tests/test_stage2.py::test_detail_exception_excludes_fallback_review
+> FAILED tests/test_stage2.py::test_detail_exception_requires_reviewed_body - V...
+> FAILED tests/test_stage2.py::test_detail_section_preserves_reviewed_lines - V...
+> FAILED tests/test_stage2.py::test_unanswered_ambiguity_still_holds - ValueErr...
+> FAILED tests/test_stage2.py::test_final_draft_route_remains_independent - Val...
+> 14 failed, 1 passed in 7.07s
+> ```
+
+Stage-2 call, 2026-12-06: implement · attempt 2 · route flash-repair · endpoint glm-coding-plan · model glm-5.3-flash · reason first Flash post-run check failed · leak check clean over 1414 files, 6767 commits, 12 rules.

@@ -10284,6 +10284,427 @@ def test_final_draft_with_uncommitted_only_spec(world: World) -> None:
     assert admission.review_problem is not None and "commit the spec" in admission.review_problem
 
 
+# ---------------------------------------------------------------------------
+# The detail-answer exception (bead coding-harness-fyf8, spec criteria 1-10)
+# ---------------------------------------------------------------------------
+
+
+def decisions_body(criterion: str = "The criterion stands.", decisions: str | None = "None open.") -> str:
+    """A demo spec body: one criterion line, then the Open decisions section when `decisions` stands."""
+    section = "" if decisions is None else f"\n## Open decisions\n\n{decisions}\n"
+    return f"# Spec\n\n{criterion}\n{section}"
+
+
+def commit_detail_body(world: World, body: str, message: str) -> None:
+    """Commit the next spec body version: the detail-answer tests drive the body directly."""
+    spec = world.root / "plans" / "changes" / "demo" / "spec.md"
+    spec.write_text("---\ntitle: Spec\nbead: demo-1\n---\n\n" + body, encoding="utf-8")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", message)
+
+
+def detail_decisions_spec(world: World, body: str | None = None) -> Path:
+    """The demo spec's reviewed body, committed; every block seeded afterwards digests it as it stands."""
+    commit_detail_body(world, decisions_body() if body is None else body, "the spec body the review reads")
+    return world.root / "plans" / "changes" / "demo" / "spec.md"
+
+
+def detail_review_block(
+    world: World,
+    finding_rows: list[tuple[str, ...]],
+    *,
+    day: str = FIXED_REVIEW_DAY,
+    fingerprint: str | None = "current",
+    kind: str = "opus",
+) -> str:
+    """A seeded review whose rows carry (id, severity, status[, finding]) as given, for the detail-answer tests.
+
+    `kind` picks the heading and audit line: an Opus block, the Opus re-check of a fallback,
+    or the fallback itself; `fingerprint` follows `opus_review_block`.
+    """
+    table_rows = [
+        [
+            row[0],
+            row[1],
+            "SPEC",
+            "criterion 1",
+            "spec.md:1",
+            row[3] if len(row) > 3 else f"What stands in {row[0]}?",
+            "Opus 5.5",
+            row[2],
+            "—",
+        ]
+        for row in finding_rows
+    ]
+    mark = current_fingerprint(world) if fingerprint == "current" else fingerprint
+    if kind == "fallback":
+        audit = review_audit_line(TEST_LADDER[0], "opencode-go")
+        heading = f"## Phase 2a — fallback {TEST_LADDER[0]}, {day}"
+    elif kind == "recheck":
+        audit = review_audit_line(stage2.OPUS[1])
+        heading = f"## Phase 2a — Opus 5.5 ({stage2.RECHECK_MARKER}), {day}"
+    else:
+        audit = review_audit_line(stage2.OPUS[1])
+        heading = f"## Phase 2a — Opus 5.5, {day}"
+    parts = []
+    if mark is not None:
+        parts.append(f"Spec fingerprint: {mark}")
+        parts.append(f"Spec review commit: {git(world.root, 'rev-parse', 'HEAD').strip()}")
+    parts.append(stage2.render_table(stage2.ROW_COLUMNS, table_rows))
+    return f"{audit}\n{heading}\n\n" + "\n\n".join(parts)
+
+
+def test_detail_only_answers_keep_review_current(world: World) -> None:
+    """Criterion 1: eligible answers alone keep an Opus review current, in round two and as two commits."""
+    detail_decisions_spec(world)
+    minor = [("S-1", "MINOR", "open"), ("S-2", "MINOR", "open"), ("S-3", "MINOR", "open")]
+    first_answer = "[DETAIL] S-1: The boundary is the section; the answer names the row."
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, minor))
+    commit_detail_body(world, decisions_body(decisions=f"None open.\n{first_answer}"), "a round-two answer")
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 2
+    assert admission.review_problem is None, "a round-two detail-only edit must not refuse the review as stale"
+    world.write_findings(opus_review_block(world, 1), opus_review_block(world, 1), detail_review_block(world, minor))
+    commit_detail_body(
+        world,
+        decisions_body(
+            decisions=f"None open.\n{first_answer}\n[DETAIL] S-2: A second answer lands in its own commit.",
+        ),
+        "a third-round answer",
+    )
+    commit_detail_body(
+        world,
+        decisions_body(
+            decisions=f"None open.\n{first_answer}"
+            "\n[DETAIL] S-2: A second answer lands in its own commit."
+            "\n[DETAIL] S-3: A third answer lands in the next commit."
+        ),
+        "another third-round answer",
+    )
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 3
+    assert admission.review_problem is None, "two detail-only commits after round three must not refuse the review"
+
+
+def test_detail_answer_settles_open_ambiguity(world: World) -> None:
+    """Criterion 2: a matching answer releases the open ambiguity row; an answer the review read does not."""
+    detail_decisions_spec(world)
+    ambiguous = [("S-1", "[AMBIGUITY]", "open"), ("S-2", "MINOR", "open")]
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, ambiguous))
+    commit_detail_body(
+        world,
+        decisions_body(
+            decisions="None open.\n[DETAIL] S-1: The reading is B; the reason stands beside the answer."
+            "\n[DETAIL] S-2: The minor wording is fixed in the section."
+        ),
+        "both answers",
+    )
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 2
+    assert admission.review_problem is None, "the released ambiguity row must not hold admission"
+    detail_decisions_spec(world, decisions_body(decisions="[DETAIL] S-1: An answer the next review will read."))
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, ambiguous))
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.review_problem is not None, "an answer the newest review already read releases no newly raised row"
+    assert "open ambiguity row S-1" in admission.review_problem
+
+
+def test_detail_exception_rejects_other_body_edits(world: World) -> None:
+    """Criterion 3: a detail line refuses any accompanying edit, the final draft included, a fallback never."""
+    minor = [("S-1", "MINOR", "open")]
+
+    def seeded() -> None:
+        detail_decisions_spec(world)
+        world.write_findings(
+            opus_review_block(world, 1),
+            opus_review_block(world, 1),
+            detail_review_block(world, minor),
+        )
+
+    seeded()
+    commit_detail_body(
+        world,
+        decisions_body(
+            criterion="The criterion now reads differently.",
+            decisions="None open.\n[DETAIL] S-1: The answer stands.",
+        ),
+        "an answer plus a criterion edit",
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None and "stale" in problem, "a criterion edit beside a detail line must refuse"
+    seeded()
+    commit_detail_body(
+        world,
+        decisions_body(
+            decisions="[DETAIL] S-1: The answer begins here,\nand its reason wraps onto a line without the mark."
+        ),
+        "a wrapped answer",
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None and "stale" in problem, "a wrapped answer beside a detail line must refuse"
+    detail_decisions_spec(world, decisions_body(decisions="An earlier decision stands.\nNone open."))
+    world.write_findings(opus_review_block(world, 1), opus_review_block(world, 1), detail_review_block(world, minor))
+    commit_detail_body(
+        world,
+        decisions_body(decisions="None open.\n[DETAIL] S-1: The answer stands where the earlier line was."),
+        "a removed reviewed line plus an answer",
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None and "stale" in problem, "a removed reviewed line must refuse"
+    detail_decisions_spec(world, decisions_body(decisions=None))
+    world.write_findings(opus_review_block(world, 1), opus_review_block(world, 1), detail_review_block(world, minor))
+    commit_detail_body(
+        world,
+        decisions_body(
+            criterion="The criterion now reads differently.",
+            decisions="None open.\n[DETAIL] S-1: The answer arrives with the new section.",
+        ),
+        "a section, an answer and a criterion edit",
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None and "stale" in problem, (
+        "the restriction holds when only the reviewed section is unreadable"
+    )
+    world.write_findings(
+        opus_review_block(world, 1),
+        opus_review_block(world, 1),
+        detail_review_block(world, minor, kind="fallback"),
+    )
+    commit_detail_body(
+        world,
+        decisions_body(
+            criterion="The criterion changes once more for the fallback route.",
+            decisions="None open.\n[DETAIL] S-1: The answer stands.",
+        ),
+        "a fallback final draft",
+    )
+    assert stage2.review_admission(world.root, "demo").review_problem is None, (
+        "criterion 3 must not change a fallback review's existing admission"
+    )
+
+
+@pytest.mark.parametrize(
+    ("finding_rows", "answer", "expected"),
+    [
+        (
+            [("S-1", "MINOR", "open")],
+            "[DETAIL] R-9: The named row stands in no review of this round.",
+            "is stale",
+        ),
+        (
+            [("D-1", "MINOR", "open"), ("D-1", "MINOR", "open")],
+            "[DETAIL] D-1: The row id occurs twice in the newest block.",
+            "is stale",
+        ),
+        (
+            [("S-1", "MINOR", "open"), ("S-2", "MINOR", "open")],
+            "[DETAIL] S-1 and S-2: The line names two row ids.",
+            "is stale",
+        ),
+        (
+            [("S-1", "MINOR", "open"), ("M-1", "MAJOR", "open")],
+            "[DETAIL] M-1: The severity cell is MAJOR.",
+            "is stale",
+        ),
+        (
+            [("S-1", "MINOR", "open"), ("B-1", "BLOCKER", "open")],
+            "[DETAIL] B-1: The severity cell is BLOCKER.",
+            "is stale",
+        ),
+        (
+            [("S-1", "MINOR", "open"), ("F-1", "MAJOR", "open", "[AMBIGUITY] which reading stands?")],
+            "[DETAIL] F-1: The finding begins with the mark, the severity cell does not.",
+            "open ambiguity row F-1",
+        ),
+    ],
+    ids=["missing-row", "duplicated-row", "two-ids", "major-row", "blocker-row", "finding-mark-only"],
+)
+def test_detail_exception_requires_eligible_review_row(
+    world: World, finding_rows: list[tuple[str, ...]], answer: str, expected: str
+) -> None:
+    """Criterion 4: only an answer naming one row with Severity exactly `MINOR` or `[AMBIGUITY]` qualifies."""
+    detail_decisions_spec(world)
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, finding_rows))
+    commit_detail_body(
+        world,
+        decisions_body(decisions=f"None open.\n{answer}"),
+        "an answer that names no eligible row",
+    )
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 2
+    assert admission.review_problem is not None, f"{answer!r} must not qualify for the exception"
+    assert expected in admission.review_problem
+
+
+def test_detail_exception_requires_reviewed_body(world: World) -> None:
+    """Criterion 5: no history and no readable section leave the exception out; a fenced heading never spoils."""
+    minor = [("S-1", "MINOR", "open")]
+    # The reviewed fingerprint stands in no commit: the existing refusal stays, no match is invented.
+    detail_decisions_spec(world)
+    world.write_findings(
+        opus_review_block(world, 1),
+        detail_review_block(world, minor, fingerprint="sha256:" + "0" * 64),
+    )
+    commit_detail_body(
+        world,
+        decisions_body(decisions="None open.\n[DETAIL] S-1: The answer stands."),
+        "an answer over no history",
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None and "no commit" in problem, "an unavailable reviewed body must not admit the exception"
+    # The reviewed body has no Open decisions heading: the section is unreadable, the existing rules decide.
+    detail_decisions_spec(world, decisions_body(decisions=None))
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, minor))
+    commit_detail_body(
+        world,
+        decisions_body(decisions="None open.\n[DETAIL] S-1: The answer arrives with the new section."),
+        "a section and an answer over a sectionless review",
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None, "a missing unfenced heading must not admit the exception"
+    # A duplicated unfenced heading spoils the current section the same way.
+    detail_decisions_spec(world)
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, minor))
+    commit_detail_body(
+        world,
+        decisions_body(decisions="None open.\n[DETAIL] S-1: The answer stands.")
+        + "\n## Open decisions\n\nA duplicated section heading.\n",
+        "a duplicated heading with the answer",
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None, "a duplicated unfenced heading must not admit the exception"
+    # A fenced example beside the one real heading keeps the section readable: the exception applies.
+    detail_decisions_spec(
+        world,
+        "# Spec\n\n```text\n## Open decisions\n\nNone open.\n```\n\nThe criterion stands.\n\n## Open decisions\n\nNone open.\n",
+    )
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, minor))
+    commit_detail_body(
+        world,
+        "# Spec\n\n```text\n## Open decisions\n\nNone open.\n```\n\nThe criterion stands.\n\n## Open decisions\n\nNone open.\n[DETAIL] S-1: The answer stands beside the fenced example.\n",
+        "an answer beside a fenced example",
+    )
+    assert stage2.review_admission(world.root, "demo").review_problem is None, (
+        "a fenced example heading must not disable the readable section"
+    )
+
+
+def test_detail_exception_starts_at_second_round(world: World) -> None:
+    """Criterion 6: a first-round detail-only edit does not qualify; the existing stale rules refuse it."""
+    detail_decisions_spec(world)
+    world.write_findings(detail_review_block(world, [("S-1", "MINOR", "open")]))
+    commit_detail_body(
+        world,
+        decisions_body(decisions="None open.\n[DETAIL] S-1: The answer stands."),
+        "a first-round answer",
+    )
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 1
+    assert admission.review_problem is not None and "is stale" in admission.review_problem, (
+        "a first-round detail edit must not be treated as current"
+    )
+
+
+def test_unanswered_ambiguity_still_holds(world: World) -> None:
+    """Criterion 7: an open ambiguity without a matching answer holds even once the second round has run."""
+    detail_decisions_spec(world)
+    ambiguous = [("S-1", "[AMBIGUITY]", "open"), ("S-2", "MINOR", "open")]
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, ambiguous))
+    commit_detail_body(
+        world,
+        decisions_body(decisions="None open.\n[DETAIL] S-2: Only the minor row is answered."),
+        "the minor answer only",
+    )
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 2
+    assert admission.review_problem is not None, "the second round alone must not admit an unanswered ambiguity"
+    assert "open ambiguity row S-1" in admission.review_problem
+
+
+def test_final_draft_route_remains_independent(world: World) -> None:
+    """Criterion 8: without a detail line the final draft after round three keeps its one-edit admission."""
+    detail_decisions_spec(world)
+    world.write_findings(
+        opus_review_block(world, 1),
+        opus_review_block(world, 1),
+        detail_review_block(world, [("S-1", "MINOR", "open")]),
+    )
+    commit_detail_body(
+        world,
+        decisions_body(criterion="The criterion stands, and the final draft adds this sentence."),
+        "the final draft without answers",
+    )
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 3
+    assert admission.review_problem is None, "the final-draft route must not refuse a draft without detail answers"
+
+
+def test_detail_exception_excludes_fallback_review(world: World) -> None:
+    """Criterion 9: a fallback review keeps the existing rules; the Opus re-check of one may use the exception."""
+    minor = [("S-1", "MINOR", "open")]
+    detail_decisions_spec(world)
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, minor, kind="fallback"))
+    commit_detail_body(
+        world,
+        decisions_body(decisions="None open.\n[DETAIL] S-1: The answer stands."),
+        "a fallback-round answer",
+    )
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 2
+    assert admission.review_problem is not None and "is stale" in admission.review_problem, (
+        "a fallback review must not gain the exception"
+    )
+    detail_decisions_spec(world)
+    world.write_findings(
+        opus_review_block(world, 1),
+        detail_review_block(world, minor, kind="fallback"),
+        detail_review_block(world, minor, kind="recheck"),
+    )
+    commit_detail_body(
+        world,
+        decisions_body(decisions="None open.\n[DETAIL] S-1: The answer stands."),
+        "an answer under the re-check",
+    )
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 2
+    assert admission.review_problem is None, "the Opus re-check must count as an Opus review for the exception"
+
+
+def test_detail_section_preserves_reviewed_lines(world: World) -> None:
+    """Criterion 10: reviewed lines keep their place; only `None open.` may go, for the first answer."""
+    detail_decisions_spec(world)
+    minor = [("S-1", "MINOR", "open")]
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, minor))
+    commit_detail_body(
+        world,
+        decisions_body(decisions="[DETAIL] S-1: The answer takes the placeholder's place."),
+        "the placeholder replaced",
+    )
+    assert stage2.review_admission(world.root, "demo").review_problem is None, (
+        "the first answer may replace `None open.`"
+    )
+    detail_decisions_spec(world, decisions_body(decisions="An earlier decision stands.\nNone open."))
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, minor))
+    commit_detail_body(
+        world,
+        decisions_body(
+            decisions="An earlier decision, since corrected.\nNone open.\n[DETAIL] S-1: The answer stands.",
+        ),
+        "an edited reviewed line plus an answer",
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None and "is stale" in problem, "a changed reviewed line must refuse"
+    detail_decisions_spec(world, decisions_body(decisions="An earlier decision stands.\nNone open."))
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, minor))
+    commit_detail_body(
+        world,
+        decisions_body(decisions="None open.\n[DETAIL] S-1: The answer stands where the earlier line was."),
+        "a removed reviewed line plus an answer",
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None and "is stale" in problem, "a removed reviewed line must refuse"
+
+
 def test_inventory_continues_after_measurement_error(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
