@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 supersedes: null
 superseded_by: null
 bead: coding-harness-eh3w
@@ -105,3 +105,19 @@ Ranked by observed failures: what went wrong in recorded runs first, then what i
 Repaired since the bead was written: the worker-count rule lives once (`verify_run.worker_bound`).
 
 Proposed new beads, one per item worth building: ranks 1, 2, 3, 4 and 7. Rank 10 stays a named limit until a failure is observed. Whether the house rules go into the rule registry (epic `coding-harness-73gi`) or stay beside it is the maintainer's question.
+
+## Outcome (2026-12-06)
+
+The maintainer answered the one question with Ja (chat, 2026-12-06): the five
+proposed beads are open at P2, each related to the rule registry epic
+`coding-harness-73gi`:
+
+| Rank | Bead |
+|---:|---|
+| 1 | `coding-harness-25os` — a runner verb writes a status cell from a closed value set |
+| 2 | `coding-harness-1hq7` — one free-model exclude list |
+| 3 | `coding-harness-zug3` — documents cite `decisions/gates.yaml` instead of restating it |
+| 4 | `coding-harness-jr2o` — one shared git helper |
+| 7 | `coding-harness-xx4m` — `bd` stamps note times itself |
+
+The spike `coding-harness-eh3w` is closed.
