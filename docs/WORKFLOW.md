@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-05
+updated: 2026-12-06
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1259,10 +1259,36 @@ invocation with exit 2 before any participant starts
 (`scripts/stage2_research_limits.py`). A failed
 participant preserves its partial evidence; an incomplete run exits 1, a
 declaration or leak refusal records the blocked slot, exits 2 and makes no
-further call. Only the runner writes `research.md`: one buffered append at the
-end of the run (reports, scores, obligation inventory, partial output); no
-participant edits the repository, and a frozen input digest is re-checked
-before publication.
+further call. Only the runner writes `research.md`: one buffered publication at
+the end of the run; no participant edits the repository, and a frozen input
+digest is re-checked before publication.
+
+**The publication is split (bead `coding-harness-0yui`).** The run's complete
+original envelope (heading, fenced records, audit, status line) goes unchanged
+into `research-evidence/<run>.md` in the change folder, a plain-text sidecar
+with plans frontmatter (provenance `ai-drafted-reviewed`). Inside its
+`research-swarm/v2` envelope, `research.md` keeps only what a reader needs: for
+a complete run a synthesis rendered by code, with no further model call
+(supported facts with their cited claims and evidence entries, disagreements,
+gaps, open handoff items and the three comparisons); for an incomplete run one
+line with status, failed slots, count of not-completed slots, evidence path and
+digest. A reference line names the sidecar by its path relative to the change
+folder and the SHA-256 digest of the envelope bytes without frontmatter, so
+stamping and archiving keep it valid. The sidecar is written before the
+reference, and the runner regenerates `plans/INDEX.md` with the publication.
+Model text rendered into the synthesis has its markers, fences and references
+made inert.
+
+One reader (`scripts/research_records.py`) serves the handoff gate, the census
+and the runner. It refuses a referenced sidecar that is missing, altered,
+malformed, duplicated or outside the change's `research-evidence/` directory,
+and an unreferenced sidecar. Inline records of archived changes read as before.
+When the runner starts after an interrupted publication left an unreferenced
+sidecar, it adds the missing reference, reports it and deletes nothing; a
+referenced sidecar that is changed or missing stops the runner before any model
+call and names the file. The paid review diff leaves sidecars out before its
+size limit, the leak check scans them, and `.gitattributes` marks them
+generated.
 
 **Preparation before a run (Q-12).** `prepare-explore <change> [--class CLASS]`
 forces a fresh Go catalog from the pinned Pi, cross-checks it against
