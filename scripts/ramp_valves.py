@@ -266,9 +266,17 @@ REGEL_VENTILE: dict[str, tuple[str, str, str]] = {
     # set 7.0.0 records it.
     # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer is
     # not written yet; it is built as its own bounded bead in the 72-hour run of 2026-11-25.
+    # Narrowed on 2026-12-03 (bead coding-harness-5ane.22): the read-only no-shell clause is enforced by
+    # tests/test_agents.py::test_read_only_agents_have_no_bash over the five identified definitions
+    # (explorer, reviewer, consistency-auditor, migration-supervisor, preconditions-gate-runner). The valve
+    # stays open for RB-A2's remaining clauses — executor shell-scope declarations and the four
+    # permissions.deny entries (follow-up bead coding-harness-1ecn) — and points at their future enforcer.
+    # Future read-only roles beyond the five named files are not covered yet; they must be covered before
+    # RB-A2 can reach level 4.
     "agents-tool-scopes": (
-        "RB-A2: read-only agents carry no shell, executors declare their scope",
-        "tests/test_agents.py::test_read_only_agents_have_no_bash",
+        "RB-A2 (remaining clauses): executor shell scopes and four permissions.deny entries "
+        "(read-only no-shell enforced by coding-harness-5ane.22)",
+        "tests/test_agents.py::test_read_only_agents_scope_and_deny_clauses",
         "2026-12-31",
     ),
     "skill-outputs-transfer": (

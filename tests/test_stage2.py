@@ -389,8 +389,12 @@ def codex_ok(thread: str, answer: str, **more: object) -> dict:
 
 
 def rows(count: int, prefix: str = "X") -> str:
+    # The finding ends in the mechanism suffix the loop and phase 6 require of every new
+    # finding; the normalized name is the row's own (bead coding-harness-har2.1).
     return "\n".join(
-        f"| {prefix}{n} | MAJOR | SPEC | criterion {n} | spec.md:{n} | FB{n}-unique-body |" for n in range(1, count + 1)
+        f"| {prefix}{n} | MAJOR | SPEC | criterion {n} | spec.md:{n} | FB{n}-unique-body Mechanism: "
+        f"{prefix.lower()}{n}-mechanism |"
+        for n in range(1, count + 1)
     )
 
 
@@ -2461,7 +2465,7 @@ def test_every_call_gets_an_empty_standard_input(world: World) -> None:
 
 def test_the_opencode_key_never_leaves_the_runner(world: World, capsys: pytest.CaptureFixture[str]) -> None:
     """Criteria 11 and 12: the key rides in the environment only - no argv, no stream, no record carries it."""
-    said = "| X1 | MAJOR | SPEC | a | b | saw @KEY@ |\n"
+    said = "| X1 | MAJOR | SPEC | a | b | saw @KEY@ Mechanism: key-leak |\n"
     world.script(
         pi=[
             {"model": "acme-v1-free", "stdout": said, "stderr": "@KEY@", "exit": 0},
@@ -10898,7 +10902,11 @@ def finding_rows(findings: list[str], prefix: str = "X") -> list[list[str]]:
 
 
 def verdict_answer(findings: list[str], prefix: str = "X") -> str:
-    return "\n".join("| " + " | ".join(cells) + " |" for cells in finding_rows(findings, prefix))
+    # A new verdict's findings carry the mechanism suffix, like every loop answer.
+    return "\n".join(
+        "| " + " | ".join([*cells[:5], f"{cells[5]} Mechanism: {prefix.lower()}{n}-mechanism"]) + " |"
+        for n, cells in enumerate(finding_rows(findings, prefix), 1)
+    )
 
 
 GERMAN_ANSWER = verdict_answer(GERMAN_FINDING)
@@ -12434,15 +12442,15 @@ def test_nonaccepted_rows_need_no_origin(world: World, capsys: pytest.CaptureFix
 def test_reviewer_origin_is_not_filled_automatically(world: World) -> None:
     """Criterion 6. Planted fault: intake defaults a blank or arbitrary reviewer Origin to `base` or `fix-r<N>`."""
     answer = (
-        "| X1 | MAJOR | SPEC |  | a.py:1 | blank origin body |\n"
-        "| X2 | MAJOR | SPEC | whatever the reviewer wrote | a.py:2 | arbitrary origin body |"
+        "| X1 | MAJOR | SPEC |  | a.py:1 | blank origin body Mechanism: blank-origin |\n"
+        "| X2 | MAJOR | SPEC | whatever the reviewer wrote | a.py:2 | arbitrary origin body Mechanism: arbitrary-origin |"
     )
     world.script(pi=[{"stdout": answer}] * 4)
     assert world.run("review-loop") == 0
     text = world.record().read_text(encoding="utf-8")
     origins = {row[5]: row[3] for row in stage2.record_rows(text)}
-    assert origins["blank origin body"] == ""
-    assert origins["arbitrary origin body"] == "whatever the reviewer wrote"
+    assert origins["blank origin body Mechanism: blank-origin"] == ""
+    assert origins["arbitrary origin body Mechanism: arbitrary-origin"] == "whatever the reviewer wrote"
     assert not any(stage2.ORIGIN_VALUE.fullmatch(origin) for origin in origins.values())
 
 
@@ -12827,7 +12835,10 @@ def released_rows(text: str) -> list[list[str]]:
 
 def test_a_pipe_inside_a_reviewers_finding_reaches_findings(world: World) -> None:
     """Repair round 1, F-2 (a): a shell pipe in a finding is part of the finding, not a seventh cell."""
-    said = "| X1 | MAJOR | SPEC | a | src/app.py:1 | the filter `cat x | sort` drops the last row |"
+    said = (
+        "| X1 | MAJOR | SPEC | a | src/app.py:1 | the filter `cat x | sort` drops the last row "
+        "Mechanism: pipe-finding |"
+    )
     world.script(pi=[{"model": "acme-v1-free", "stdout": said}])
     assert world.run("review-loop") == 0
     record = world.record().read_text(encoding="utf-8")
@@ -12844,7 +12855,10 @@ def test_a_pipe_inside_a_reviewers_finding_reaches_findings(world: World) -> Non
 
 def test_the_round_record_names_a_member_that_wrote_a_widened_row(world: World) -> None:
     """R-25, the call site: the round says which member wrote a row of more than six cells, and why it matters."""
-    said = "| X1 | MAJOR | SPEC | a | src/app.py:1 | the filter `cat x | sort` drops the last row |"
+    said = (
+        "| X1 | MAJOR | SPEC | a | src/app.py:1 | the filter `cat x | sort` drops the last row "
+        "Mechanism: pipe-finding |"
+    )
     world.script(pi=[{"model": "acme-v1-free", "stdout": said}])
     assert world.run("review-loop") == 0
     record = world.record().read_text(encoding="utf-8")
@@ -27713,7 +27727,10 @@ def test_every_secrets_value_is_scrubbed_from_loop_answers_and_errors(world: Wor
     """Criterion 5 (DL-B-4): the GLM key, like the OpenCode key, never reaches the record or stderr."""
     world.script(
         pi=[
-            {"model": "acme-v1-free", "stdout": f"| X1 | MAJOR | MAINT | impl | x | the file holds {KEY} and @KEY@ |"},
+            {
+                "model": "acme-v1-free",
+                "stdout": f"| X1 | MAJOR | MAINT | impl | x | the file holds {KEY} and @KEY@ Mechanism: key-exposure |",
+            },
             {"model": "beacon-2-free", "exit": 1, "stderr": f"auth failed for {KEY}\n"},
         ]
     )
@@ -27737,7 +27754,10 @@ def test_a_short_value_of_a_credential_named_key_is_scrubbed(world: World, capsy
     assert "1" not in stage2.secret_values(), "the fixture's OTHER=1 is a flag"
     world.script(
         pi=[
-            {"model": "acme-v1-free", "stdout": f"| X1 | MAJOR | MAINT | impl | x | credential {secret}, flag 1 |"},
+            {
+                "model": "acme-v1-free",
+                "stdout": f"| X1 | MAJOR | MAINT | impl | x | credential {secret}, flag 1 Mechanism: short-secret |",
+            },
             {"model": "beacon-2-free", "exit": 1, "stderr": f"auth failed for {secret}\n"},
         ]
     )
@@ -27781,7 +27801,10 @@ def test_short_credentials_under_common_names_are_scrubbed(world: World, capsys,
     assert not {"", "1", "plain", "north", "patch"}.intersection(values)
     world.script(
         pi=[
-            {"model": "acme-v1-free", "stdout": "| X1 | MAJOR | MAINT | impl | x | credential abc123, flag 1 |"},
+            {
+                "model": "acme-v1-free",
+                "stdout": "| X1 | MAJOR | MAINT | impl | x | credential abc123, flag 1 Mechanism: short-secret |",
+            },
             {"model": "beacon-2-free", "exit": 1, "stderr": "auth failed for abc123\n"},
         ]
     )
@@ -37470,6 +37493,605 @@ def test_stage2_off_missing_value_avoids_argparse_wording() -> None:
     assert '"--stage2-off" in capsys' in source
 
 
+# ---------------------------------------------------------------------------
+# One mechanism per finding; a multi-place proof covers every place
+# (review-mechanism, bead coding-harness-har2.1)
+# ---------------------------------------------------------------------------
+
+
+def mechanism_cells(
+    severity: str = "MAJOR", finding: str = "", ident: str = "L1-9", where: str = "src/app.py:1"
+) -> list[str]:
+    """A loop row whose severity and finding a validation test controls."""
+    return [ident, severity, "SPEC", "base", where, finding, "deepseek-v4.1-flash", "taken — test_a", "no"]
+
+
+TWO_PLACES = "src/app.py:1, src/other.py:1"
+MECH_FINDING = "the same stale value in two places Mechanism: two-place-mechanism"
+
+# A parametrized red pair: one anchor whose baseline run fails once per listed place.
+PAIR_TEST = (
+    "from pathlib import Path\n\nimport pytest\n\n\n"
+    '@pytest.mark.parametrize("place", ["app.py", "other.py"])\n'
+    "def test_pair(place):\n"
+    '    value = (Path(__file__).resolve().parent.parent / "src" / place).read_text(encoding="utf-8")\n'
+    '    assert "value = 2" in value\n'
+)
+
+
+def mechanism_repair_world(world: World, where: str, finding: str) -> str:
+    """A clean tree with tracked production places, a seed test, and a decided mechanism row."""
+    seed_tests(world)
+    src = world.root / "src"
+    src.mkdir(exist_ok=True)
+    (src / "app.py").write_text("value = 1\n", encoding="utf-8")
+    (src / "other.py").write_text("value = 1\n", encoding="utf-8")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "two places of one mechanism")
+    write_cells_record(world, [record_cells("L1-1", "taken — test_a", where=where, finding=finding)])
+    return git(world.root, "rev-parse", "HEAD")
+
+
+def test_mechanism_review_prompts_cover_sibling_places() -> None:
+    """Criterion 1. Planted fault: a free, paid or phase-6 route omits grouping or the affected places."""
+    for prompt in (
+        stage2.free_round_prompt("Round 1 — free", "the diff"),
+        stage2.loop_round_prompt("Review the diff.", "Round 2 — paid", "the diff"),
+        stage2.PHASE6_MECHANISM_ANSWER_FORMAT,
+    ):
+        flat = " ".join(prompt.split())
+        assert (
+            "Group sibling places that share one failure mechanism into one row, and name every "
+            "affected place you can establish in the Where cell" in flat
+        ), "the route omits grouping or the places"
+    spec_format = " ".join(stage2.SPEC_REVIEW_ANSWER_FORMAT.split())
+    assert "Group sibling places" not in spec_format, "the spec review grew a grouping instruction"
+    assert "Mechanism:" not in spec_format, "the spec review grew a mechanism requirement"
+    assert stage2.PHASE6_MECHANISM_ANSWER_FORMAT.startswith(stage2.PHASE6_ANSWER_FORMAT)
+
+
+def test_mechanism_choke_point_scope() -> None:
+    """Criterion 2. Planted fault: a choke point may be named outside Where, or a reviewer is asked
+    to infer one beyond what its diff shows."""
+    instructions = stage2.MECHANISM_ROW_INSTRUCTIONS
+    flat = " ".join(instructions.split())
+    assert "in the Where cell when it lies outside the affected places" in flat, "the choke point may leave Where"
+    assert "When you know a choke point" in flat, "the instruction is not gated on the reviewer's knowledge"
+    assert "you can establish" in flat, "the instruction asks for places beyond the reviewer's view"
+    assert "`; Choke point: <target>`" in instructions, "the choke-point suffix is not described"
+    for prompt in (
+        stage2.free_round_prompt("Round 1 — free", "the diff"),
+        stage2.loop_round_prompt("Review the diff.", "Round 2 — paid", "the diff"),
+        stage2.PHASE6_MECHANISM_ANSWER_FORMAT,
+    ):
+        assert "When you know a choke point" in prompt, "a route lost the choke-point instruction"
+
+
+@pytest.mark.parametrize(
+    ("finding", "name", "choke", "valid"),
+    [
+        pytest.param("body Mechanism: shared-mechanism", "shared-mechanism", None, True, id="plain"),
+        pytest.param("body Mechanism: shared-mechanism.", "shared-mechanism", None, True, id="trailing-stop"),
+        pytest.param("body Mechanism: `shared-mechanism`", "shared-mechanism", None, True, id="backticked"),
+        pytest.param(
+            "body Mechanism: shared-mechanism; Choke point: scripts/stage2.py:1",
+            "shared-mechanism",
+            "scripts/stage2.py:1",
+            True,
+            id="with-choke-point",
+        ),
+        pytest.param(
+            "body Mechanism: shared-mechanism (criteria 3 and 5)",
+            "shared-mechanism",
+            None,
+            True,
+            id="parenthesized-ref",
+        ),
+        pytest.param(
+            "body Mechanism: shared-mechanism [criterion 5].",
+            "shared-mechanism",
+            None,
+            True,
+            id="bracketed-ref",
+        ),
+        pytest.param(
+            "body Mechanism: shared-mechanism (non-goal 2)",
+            "shared-mechanism",
+            None,
+            True,
+            id="non-goal-ref",
+        ),
+        pytest.param(
+            "the note quotes `Mechanism: old-name` Mechanism: new-name",
+            "new-name",
+            None,
+            True,
+            id="quoted-label-behind",
+        ),
+        pytest.param("body without any suffix", None, None, False, id="no-suffix"),
+        pytest.param("the text names `Mechanism: old-name` only in quotes", None, None, False, id="quoted-label-only"),
+        pytest.param("Mechanism: x", None, None, False, id="one-char-name"),
+        pytest.param("Mechanism: " + "a" * 65, None, None, False, id="overlong-name"),
+        pytest.param("Mechanism: shared.mechanism", None, None, False, id="dotted-name"),
+        pytest.param("Mechanism: shared|mechanism", None, None, False, id="raw-pipe"),
+        pytest.param("Mechanism: shared; Choke point:   ", None, None, False, id="empty-choke"),
+        pytest.param("Mechanism: shared; Choke point: " + "t" * 121, None, None, False, id="overlong-choke"),
+        pytest.param("Mechanism: shared; Choke point: one; two", None, None, False, id="second-semicolon"),
+        pytest.param("Mechanism: shared-mechanism (criteria 3) and more", None, None, False, id="prose-after-ref"),
+    ],
+)
+def test_mechanism_answer_validation(finding: str, name: str | None, choke: str | None, valid: bool) -> None:
+    """Criterion 3. Planted fault: a valid suffix is refused, or an empty, overlong or
+    otherwise malformed one passes as a name."""
+    if valid:
+        assert stage2.mechanism_suffix(finding) == (name, choke), finding
+        assert stage2.mechanism_problem(mechanism_cells(finding=finding)) is None, finding
+    else:
+        problem = stage2.mechanism_problem(mechanism_cells(finding=finding))
+        assert problem is not None and problem.startswith("L1-9: "), finding
+
+
+def test_an_ambiguity_row_needs_no_name() -> None:
+    """Criterion 3, the exemption (decisions.md#Q-5, Q-8). Planted fault: an ambiguity row was
+    refused for want of a name, or the exemption reached a plain finding."""
+    for severity, finding in (
+        ("AMBIGUITY", "the wording of criterion 3 is unclear"),
+        ("ambiguity", "the wording of criterion 3 is unclear"),
+        ("[AMBIGUITY] MAJOR", "the contract reads two ways"),
+        ("MAJOR", "[AMBIGUITY] the contract reads two ways"),
+    ):
+        assert stage2.mechanism_problem(mechanism_cells(severity=severity, finding=finding)) is None, (
+            severity,
+            finding,
+        )
+    assert (
+        stage2.mechanism_problem(mechanism_cells(severity="MAJOR", finding="the scope looks [AMBIGUITY] to me"))
+        is not None
+    ), "the mark inside the finding excused a plain finding"
+
+
+def test_ambiguity_severity_prefix_needs_no_mechanism() -> None:
+    assert stage2.mechanism_problem(mechanism_cells(severity="AMBIGUITY MAJOR", finding="unclear")) is None
+
+
+@pytest.mark.parametrize("reference", ["(criterion 5)", "[criterion 5]"])
+def test_choke_target_limit_excludes_reference(reference: str) -> None:
+    target = "t" * 120
+    finding = f"Mechanism: shared; Choke point: {target} {reference}"
+    assert stage2.mechanism_suffix(finding) == ("shared", target)
+    assert stage2.mechanism_problem(mechanism_cells(finding=finding)) is None
+
+
+def test_mechanism_name_normalization() -> None:
+    """Criterion 4. Planted fault: equivalent spellings normalized to different names, so a returning
+    mechanism went unreported (spec, criterion 8)."""
+    for spelling in ("Repair_Scope.", "repair scope", "`Repair Scope`", "  REPAIR--scope__  ", "repair\tscope"):
+        assert stage2.normalize_mechanism(spelling) == "repair-scope", spelling
+    assert stage2.mechanism_suffix("one cause Mechanism: Repair_Scope.") == ("repair-scope", None)
+    assert stage2.mechanism_suffix("one cause Mechanism: repair scope") == ("repair-scope", None)
+    row_a = mechanism_cells(finding="one cause Mechanism: Repair_Scope.")
+    row_b = mechanism_cells(finding="one cause Mechanism: repair scope")
+    assert stage2.mechanism_of_row(row_a) == stage2.mechanism_of_row(row_b) == "repair-scope"
+
+
+def test_repair_proof_counts_where_places(world: World) -> None:
+    """Criterion 5. Planted fault: one failing case stood for every listed place, or the count read
+    untracked paths, tests or the change folder as places.
+
+    The parser takes a probe record's distinct failing cases for one selector; the place reading
+    folds `:line` and `#Lline`, drops a bare path behind a line entry, keeps overlapping ranges,
+    inherits a comma-separated bare range and counts no tests, change-folder or untracked path.
+    The World part runs the real proofs: the single-case anchor is refused with the shortfall
+    named in the retry's prompt, and the second attempt's parametrized anchor proves one failing
+    case per place (decisions.md#Q-2, Q-3, Q-4, Q-9).
+    """
+    record = json.dumps(
+        {
+            "schema": 1,
+            "token": "tok",
+            "selector": "tests/test_pair.py::test_pair",
+            "session": {"finished": True, "exitstatus": 1},
+            "collection_errors": [],
+            "selected": [],
+            "phases": [
+                {
+                    "nodeid": "tests/test_pair.py::test_pair[app.py]",
+                    "phase": "call",
+                    "outcome": "failed",
+                    "expected": False,
+                    "assertion": True,
+                },
+                {
+                    "nodeid": "tests/test_pair.py::test_pair[other.py]",
+                    "phase": "call",
+                    "outcome": "failed",
+                    "expected": False,
+                    "pytest_failed": True,
+                },
+                {
+                    "nodeid": "tests/test_pair.py::test_pair[skip]",
+                    "phase": "call",
+                    "outcome": "skipped",
+                    "expected": False,
+                    "assertion": True,
+                },
+                {
+                    "nodeid": "tests/test_pair.py::test_pair[xfail]",
+                    "phase": "call",
+                    "outcome": "failed",
+                    "expected": True,
+                    "assertion": True,
+                },
+                {
+                    "nodeid": "tests/test_pair.py::test_pair[setup]",
+                    "phase": "setup",
+                    "outcome": "failed",
+                    "expected": False,
+                    "assertion": True,
+                },
+                {
+                    "nodeid": "tests/test_other.py::test_other",
+                    "phase": "call",
+                    "outcome": "failed",
+                    "expected": False,
+                    "assertion": True,
+                },
+            ],
+        }
+    ).encode("utf-8")
+    assert stage2._red_failing_cases(record, "tok", "tests/test_pair.py::test_pair") == {
+        "tests/test_pair.py::test_pair[app.py]",
+        "tests/test_pair.py::test_pair[other.py]",
+    }, "the parser took the wrong cases as the proof's breadth"
+    assert stage2._red_failing_cases(record, "stale", "tests/test_pair.py::test_pair") == set()
+
+    baseline = mechanism_repair_world(world, TWO_PLACES, MECH_FINDING)
+    assert stage2.where_places(TWO_PLACES, world.root) == [("src/app.py", "1"), ("src/other.py", "1")]
+    assert stage2.where_places("src/app.py:5, src/app.py#L5", world.root) == [("src/app.py", "5")]
+    assert stage2.where_places("src/app.py, src/app.py:5", world.root) == [("src/app.py", "5")]
+    assert stage2.where_places("src/app.py:1-5, src/app.py:2-7", world.root) == [
+        ("src/app.py", "1-5"),
+        ("src/app.py", "2-7"),
+    ]
+    assert stage2.where_places("src/app.py:9, 989-993", world.root) == [("src/app.py", "9"), ("src/app.py", "989-993")]
+    assert stage2.where_places("src/app.py:1, 42", world.root) == [("src/app.py", "1"), ("src/app.py", "42")]
+    assert stage2.where_places(TWO_PLACES + ", tests/test_seed.py", world.root) == [
+        ("src/app.py", "1"),
+        ("src/other.py", "1"),
+    ]
+    assert stage2.where_places(TWO_PLACES + ", plans/changes/demo/plan.md:2", world.root, "demo") == [
+        ("src/app.py", "1"),
+        ("src/other.py", "1"),
+    ]
+    assert stage2.where_places("src:1", world.root) == []
+    (world.root / "src" / "untracked.py").write_text("x\n", encoding="utf-8")
+    assert stage2.where_places("src/untracked.py:1", world.root) == []
+    (world.root / "src" / "untracked.py").unlink()
+
+    script_repair(
+        world,
+        [
+            repair_step(),  # one anchor, one failing case: short of the two listed places
+            repair_step(
+                stdout="L1-1: fixed — tests/test_pair.py::test_pair",
+                plant={
+                    "src/app.py": "value = 2\n",
+                    "src/other.py": "value = 2\n",
+                    "tests/test_pair.py": PAIR_TEST,
+                },
+            ),
+        ],
+        make=[{"stdout": "green\n"}] * 2,
+    )
+    assert world.run("repair") == 0
+    prompt = prompt_of(world.calls("codex")[1])
+    assert (
+        "L1-1: the anchors' runs show 1 distinct failing case(s), but the Where cell lists 2 places; "
+        "every place needs its own failing case on the baseline or planted run"
+    ) in prompt, prompt
+    record_rows = {row[0]: row for row in stage2.record_rows(world.record().read_text(encoding="utf-8"))}
+    assert record_rows["L1-1"][7] == "fixed — tests/test_pair.py::test_pair"
+    assert record_rows["L1-1"][8] == "yes — tests/test_pair.py::test_pair"
+    assert git(world.root, "rev-parse", "HEAD") != baseline, "the sufficient proof did not land"
+
+
+def test_repair_proves_every_anchor(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 6. Planted fault: a failed or unproven anchor stood accepted, or the evidence lost
+    an anchor.
+
+    The fixed status folds comma-separated anchors; the guard proof collects the planted leg's
+    failing cases; the World wiring refuses the attempt whose second anchor's proof fails and
+    writes the status and mark of the attempt whose anchors both proved, in the answer's order.
+    """
+    assert stage2.status_anchors("fixed — tests/test_a.py::test_a, tests/test_b.py::test_b") == [
+        "tests/test_a.py::test_a",
+        "tests/test_b.py::test_b",
+    ]
+    assert stage2.status_anchors("fixed — guard test — tests/test_g.py::test_g, tests/test_h.py::test_h") == [
+        "tests/test_g.py::test_g",
+        "tests/test_h.py::test_h",
+    ]
+    assert stage2.status_anchors("fixed — not a test — a report row") == []
+    assert stage2.fixed_status("L1-1", "fixed — tests/test_a.py::test_a, tests/test_b.py::test_b") == (
+        "fixed — tests/test_a.py::test_a, tests/test_b.py::test_b"
+    )
+    assert stage2.fixed_status("L1-1", "fixed — guard test — tests/test_g.py::test_g, tests/test_h.py::test_h") == (
+        "fixed — guard test — tests/test_g.py::test_g, tests/test_h.py::test_h"
+    )
+    seen: list[tuple[bool, str]] = []
+
+    def fake_proof(_root, _test, _key, _tools, *, planted, leg, failing=None):
+        seen.append((planted, leg))
+        if planted and failing is not None:
+            failing |= {"tests/test_g.py::test_g[alpha]"}
+        return
+
+    monkeypatch.setattr(stage2, "_attempt_tree_proof", fake_proof)
+    failing: set[str] = set()
+    assert stage2.guard_test_proof(Path("/"), "tests/test_g.py::test_g", None, None, failing=failing) is None
+    assert failing == {"tests/test_g.py::test_g[alpha]"}, "the planted leg's failing cases were not collected"
+    assert seen == [(True, "planted guard proof"), (False, "clean guard proof")]
+
+    seed_tests(world)
+    write_cells_record(
+        world, [record_cells("L1-1", "taken — test_a", finding="one mechanism Mechanism: anchor-mechanism")]
+    )
+    proved: list[str] = []
+
+    def fake_red_first(_root, _baseline, anchor, *_rest, failing=None):
+        proved.append(anchor)
+        if anchor == "tests/test_b.py::test_b":
+            return "tests/test_b.py::test_b: pytest ended 1 without a failed outcome"
+        if failing is not None:
+            failing |= {anchor}
+        return None
+
+    monkeypatch.setattr(stage2, "red_first", fake_red_first)
+    monkeypatch.setattr(stage2, "fixed_test_proof", lambda *_args, **_kwargs: None)
+    script_repair(
+        world,
+        [
+            repair_step(
+                stdout="L1-1: fixed — tests/test_a.py::test_a, tests/test_b.py::test_b",
+                plant={
+                    "src/app.py": "value = 2\n",
+                    "tests/test_a.py": "def test_a():\n    assert True\n",
+                    "tests/test_b.py": "def test_b():\n    assert True\n",
+                },
+            ),
+            repair_step(
+                stdout="L1-1: fixed — tests/test_a.py::test_a, tests/test_seed.py::test_seed",
+                plant={"src/app.py": "value = 2\n", "tests/test_a.py": "def test_a():\n    assert True\n"},
+            ),
+        ],
+        make=[{"stdout": "green\n"}] * 2,
+    )
+    assert world.run("repair") == 0
+    prompt = prompt_of(world.calls("codex")[1])
+    assert "L1-1: tests/test_b.py::test_b: pytest ended 1 without a failed outcome" in prompt, prompt
+    record_rows = {row[0]: row for row in stage2.record_rows(world.record().read_text(encoding="utf-8"))}
+    assert record_rows["L1-1"][7] == "fixed — tests/test_a.py::test_a, tests/test_seed.py::test_seed"
+    assert record_rows["L1-1"][8] == "yes — tests/test_a.py::test_a, tests/test_seed.py::test_seed"
+    assert proved[:2] == ["tests/test_a.py::test_a", "tests/test_b.py::test_b"], "an anchor was not proved"
+    assert "tests/test_seed.py::test_seed" in proved, "the second attempt's anchor was not proved"
+
+
+def test_mechanism_contract_preserves_legacy_and_spec_review() -> None:
+    """Criterion 7. Planted fault: the suffix contract reached historical rows or the spec review.
+
+    A suffix-less row of the historical grammar reads back under the findings readers, the record
+    reader and the spec-review reader alike; it establishes no mechanism history; and neither the
+    spec review's answer format nor its prompt asks for a mechanism.
+    """
+    legacy_finding = "an old finding without a name"
+    legacy_row = "| F-7 | MINOR | SPEC | criteria | spec.md:9 | an old finding without a name |"
+    assert [row[5] for row in stage2.readable_review(legacy_row)] == [legacy_finding], "the 2a reader refuses it"
+    findings_text = "\n\n".join(
+        [
+            "# Findings — demo",
+            released_block([released_cells("L1-1", "taken — test_a", "no", legacy_finding)]),
+            phase6_block([phase6_cells("F-1", "taken — crit 1", legacy_finding)]),
+        ]
+    )
+    released, phase6 = stage2.findings_rows(findings_text)
+    assert [row[0] for row in released] == ["L1-1"], "the released row became unreadable"
+    assert [row[0] for row in phase6] == ["F-1"], "the phase-6 row became unreadable"
+    record_text = (
+        "# Loop record — demo\n\n## Round 1 — deepseek-v4.1-flash, 2026-09-30\n\n"
+        f"{stage2.render_table(stage2.ROW_COLUMNS, [record_cells('L1-1', 'taken — test_a', finding=legacy_finding)])}\n"
+    )
+    assert stage2.record_rows(record_text)[0][0] == "L1-1", "the record row became unreadable"
+    assert stage2.mechanism_history(findings_text) == [], "a suffix-less row established history"
+    assert stage2.record_mechanism_history(record_text) == [], "a suffix-less record row established history"
+    spec_format = stage2.SPEC_REVIEW_ANSWER_FORMAT
+    assert "Mechanism:" not in spec_format and "Group sibling places" not in spec_format
+    prompt = (PROMPTS / "02a-spec-review.md").read_text(encoding="utf-8")
+    assert "Mechanism:" not in prompt and "Group sibling places" not in prompt, "the spec review grew a requirement"
+
+
+def test_returning_mechanism_notice() -> None:
+    """Criterion 8. Planted fault: a source was skipped, a different name matched, a later ID was
+    reported, or a row without a name compared.
+
+    The sources in order are findings.md's released and phase-6 rows and the record's rounds; the
+    earliest recorded finding in document or round order names the return.
+    """
+    findings_text = "\n\n".join(
+        [
+            "# Findings — demo",
+            released_block(
+                [
+                    released_cells("L9-1", "taken — test_a", "no", "first release Mechanism: alpha-mechanism"),
+                    released_cells("L9-2", "taken — test_b", "no", "second release Mechanism: alpha-mechanism"),
+                    released_cells("L9-3", "rejected — scope", "", "a rejection without a name"),
+                ]
+            ),
+            phase6_block([phase6_cells("F-2", "taken — crit 1", "verdict body Mechanism: beta-mechanism")]),
+        ]
+    )
+    record_text = "\n\n".join(
+        [
+            "# Loop record — demo",
+            *[
+                f"{heading}\n\n{stage2.render_table(stage2.ROW_COLUMNS, rows_)}"
+                for heading, rows_ in (
+                    (
+                        "## Round 1 — deepseek-v4.1-flash, 2026-09-30",
+                        [record_cells("L1-1", "taken — test_a", finding="round one Mechanism: gamma-mechanism")],
+                    ),
+                    (
+                        "## Round 2 — mimo-v2.6-pro, 2026-09-30",
+                        [record_cells("L2-1", "taken — test_b", finding="round two Mechanism: alpha-mechanism")],
+                    ),
+                )
+            ],
+        ]
+    )
+    new_rows = [
+        mechanism_cells(ident="L3-1", finding="again Mechanism: alpha-mechanism"),
+        mechanism_cells(ident="L3-2", finding="again Mechanism: beta-mechanism"),
+        mechanism_cells(ident="L3-3", finding="again Mechanism: gamma-mechanism"),
+        mechanism_cells(ident="L3-4", finding="again Mechanism: delta-mechanism"),
+    ]
+    assert stage2.returning_mechanism_notices(new_rows, findings_text, record_text) == [
+        "returning mechanism: alpha-mechanism (first seen in L9-1)",
+        "returning mechanism: beta-mechanism (first seen in F-2)",
+        "returning mechanism: gamma-mechanism (first seen in L1-1)",
+    ]
+    assert stage2.returning_mechanism_notices(new_rows[:1], "# Findings — demo\n", record_text) == [
+        "returning mechanism: alpha-mechanism (first seen in L2-1)"
+    ], "the record alone lost the round order, or a different name matched"
+    assert (
+        stage2.returning_mechanism_notices(
+            [mechanism_cells(ident="L3-5", finding="no name here")], findings_text, record_text
+        )
+        == []
+    ), "a row without a normalized name compared"
+
+
+@pytest.mark.parametrize(
+    ("severity", "finding"),
+    [
+        ("AMBIGUITY MAJOR", "unclear Mechanism: shared-mechanism"),
+        ("[ambiguity] MAJOR", "unclear Mechanism: shared-mechanism"),
+        ("MAJOR", "  [AMBIGUITY] unclear Mechanism: shared-mechanism"),
+    ],
+)
+def test_returning_mechanism_ignores_new_ambiguity(severity: str, finding: str) -> None:
+    history = phase6_block([phase6_cells("F-1", "taken — criterion 8", "earlier Mechanism: shared-mechanism")])
+    ambiguous = mechanism_cells(ident="F-2", severity=severity, finding=finding)
+    ordinary = mechanism_cells(ident="F-3", finding="again Mechanism: shared-mechanism")
+    assert stage2.returning_mechanism_notices([ambiguous], history, None) == []
+    assert stage2.returning_mechanism_notices([ambiguous, ordinary], history, None) == [
+        "returning mechanism: shared-mechanism (first seen in F-1)"
+    ]
+
+
+def test_a_returning_mechanism_is_reported_in_the_loop(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 8, the loop wiring. Planted fault: a round started without consulting the record's
+    earlier rounds, or the notice replaced the round."""
+    # Round 1's row stands repaired: a taken row would hold the next round (ADR 0021, decision 6),
+    # and its name still counts as the round the notice points back to.
+    write_cells_record(world, [record_cells("L1-1", FIXED, finding="first sighting Mechanism: shared-mechanism")])
+    world.script(
+        pi=[{"stdout": "| A1 | MAJOR | SPEC | criterion 1 | spec.md:1 | second sighting Mechanism: shared-mechanism |"}]
+    )
+    capsys.readouterr()
+    assert world.run("review-loop") == 0
+    assert "review-loop: returning mechanism: shared-mechanism (first seen in L1-1)" in capsys.readouterr().out
+    assert "## Round 2 — " in world.record().read_text(encoding="utf-8"), "the notice replaced the round"
+
+
+def test_a_returning_mechanism_is_named_in_the_phase6_block(world: World) -> None:
+    """Criterion 8, the verdict wiring. Planted fault: the verdict block carried no notice, or the
+    earlier block's ID was lost."""
+    world.write_findings(
+        phase6_block([phase6_cells("F-1", "taken — crit 1", "verdict body Mechanism: x-mechanism")]),
+        VERDICT,
+    )
+    world.write_record([("L1-1", "taken — test_a", "no")])
+    world.script(
+        codex=[
+            codex_ok("T9", "| X1 | MAJOR | SPEC | criterion 1 | spec.md:1 | again Mechanism: x-mechanism |"),
+            codex_ok("T9", "L1-1: agree"),
+        ]
+    )
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    # The verdict block of this run stands behind the seeded block's own verdict line.
+    later = world.text().split(VERDICT, 1)[1]
+    assert "returning mechanism: x-mechanism (first seen in F-1)" in later
+    assert "Phase 6 verdict: codex T9," in later, "the new verdict was not recorded"
+
+
+def test_mechanism_review_prompts_describe_suffix(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 9. Planted fault: a route omits the suffix grammar, the loop's retry, or the
+    phase-6 refusal without a retry."""
+    instructions = stage2.MECHANISM_ROW_INSTRUCTIONS
+    flat = " ".join(instructions.split())
+    assert "`Mechanism: <name>`" in instructions, "the suffix label is not described"
+    assert "2-64 lowercase letters, digits and hyphen-separated groups" in flat, "the name grammar is not described"
+    assert "`; Choke point: <target>`" in instructions, "the choke-point suffix is not described"
+    assert "A reference like `(criterion 5)` may follow the suffix" in flat, "the reference is not described"
+    assert "Every finding carries the suffix; a finding without it is malformed" in flat
+    assert "A finding marked `[AMBIGUITY]` reports no failure mechanism and needs no name" in flat
+    assert stage2.PHASE6_MECHANISM_ANSWER_FORMAT.endswith(instructions)
+
+    # The loop's one format retry covers a missing suffix.
+    unsuffixed = "| A1 | MAJOR | SPEC | criterion 1 | spec.md:1 | a finding without the suffix |"
+    world.script(
+        pi=[
+            {"model": TEST_FREE[0], "stdout": unsuffixed},
+            {"model": TEST_FREE[1], "stdout": rows(1, "B")},
+            {"model": TEST_FREE[0], "stdout": rows(1, "A")},
+        ]
+    )
+    capsys.readouterr()
+    assert world.run("review-loop") == 0
+    calls = [call for call in world.reviews("pi") if rung_of(call) == TEST_FREE[0]]
+    assert len(calls) == 2, "the unsuffixed member was not asked exactly once more"
+    tail = f"\n\n{stage2.FORMAT_REMINDER}\n\n{stage2.ANSWER_FORMAT}"
+    assert calls[1]["prompt_file"].rstrip() == calls[0]["prompt_file"].rstrip() + tail
+    assert "review-loop: A1: the finding carries no final `Mechanism: <name>` suffix" in capsys.readouterr().err
+
+    # Phase 6 refuses a suffix-less verdict without a retry, and the verdict call read the grammar.
+    world.write_record([("L1-1", "taken — test_a", "no")])
+    world.script(codex=[codex_ok("T1", "| X1 | MAJOR | SPEC | criterion 1 | spec.md:1 | body without the suffix |")])
+    commit_review_findings(world)
+    assert world.run("review") == 1
+    assert len(world.calls("codex")) == 1, "a malformed verdict was asked again"
+    assert "Mechanism: <name>" in world.calls("codex")[0]["argv"][-1], "the verdict prompt lost the grammar"
+    assert (
+        "malformed finding output: X1: the finding carries no final `Mechanism: <name>` suffix"
+        in capsys.readouterr().err
+    )
+    assert re.search(r"^## Rejected phase-6 answer — Codex, \d{4}-\d{2}-\d{2}$", world.text(), re.M)
+
+
+@pytest.mark.parametrize("finding", ["issue `Mechanism: Repair_Scope`", "issue Mechanism: Repair_Scope!"])
+def test_repair_suffix_normalization(finding: str) -> None:
+    assert stage2.mechanism_suffix(finding) == ("repair-scope", None)
+
+
+@pytest.mark.parametrize("mechanism", ["shared-mechanism", "another-mechanism"])
+def test_repair_return_notice_persists(world: World, mechanism: str) -> None:
+    write_cells_record(world, [record_cells("L1-1", FIXED, finding=f"first Mechanism: {mechanism}")])
+    world.script(pi=[{"stdout": f"| A1 | MAJOR | SPEC | criterion 1 | spec.md:1 | again Mechanism: {mechanism} |"}])
+    assert world.run("review-loop") == 0
+    assert f"returning mechanism: {mechanism} (first seen in L1-1)" in world.record().read_text(encoding="utf-8")
+
+
+def test_repair_duplicate_anchors_once() -> None:
+    anchor = "tests/test_a.py::test_a"
+    status = stage2.fixed_status("L1-1", f"fixed — {anchor}, {anchor}")
+    assert status == f"fixed — {anchor}"
+    assert stage2.status_anchors(f"fixed — {anchor}, {anchor}") == [anchor]
+
+
+def test_repair_where_prose_numeric_span(world: World) -> None:
+    assert stage2.where_places("src/app.py:1, observed 2026-12-01 and 12-01", world.root) == [("src/app.py", "1")]
+
+
 def test_repair_status_neutralizes_local_paths(world: World) -> None:
     row = phase6_cells("F-1", "taken — fix", "finding")
     world.write_findings(phase6_block([row]))
@@ -37511,6 +38133,71 @@ def test_relative_state_root_does_not_replace_prose(world: World, monkeypatch: p
         stage2.neutralize_findings_paths(str(Path("state").resolve()) + "/record", world.root, roots)
         == stage2.FINDINGS_STATE_FORM + "/record"
     )
+
+
+@pytest.mark.parametrize(
+    ("cell", "expected"),
+    [
+        ("src/app.py:10, 20", [("src/app.py", "10"), ("src/app.py", "20")]),
+        ("src/app.py:10, tests/test_seed.py:5, 20-30", [("src/app.py", "10")]),
+    ],
+)
+def test_repair_inherited_places_follow_current_path(world: World, cell: str, expected: list) -> None:
+    mechanism_repair_world(world, TWO_PLACES, MECH_FINDING)
+    assert stage2.where_places(cell, world.root) == expected
+
+
+def test_repair_mechanism_escaped_pipe() -> None:
+    finding = r"issue Mechanism: alpha; Choke point: x\|y"
+    assert stage2.mechanism_suffix(finding) == ("alpha", "x|y")
+    assert stage2.mechanism_problem(mechanism_cells(finding=finding)) is None
+    assert stage2.mechanism_suffix("issue Mechanism: alpha; Choke point: x|y") is None
+
+
+@pytest.mark.parametrize(
+    ("finding", "choke"),
+    [
+        ("body Mechanism: alpha; Choke point: (target)", "(target)"),
+        ("body Mechanism: alpha; Choke point: [target].", "[target]"),
+        ("body Mechanism: alpha; Choke point: (target) (criterion 5)", "(target)"),
+        ("body Mechanism: alpha; Choke point: plain (criterion 5)", "plain"),
+        ("body Mechanism: alpha; Choke point:", ""),
+    ],
+)
+def test_a_choke_point_in_brackets_is_no_reference(finding: str, choke: str) -> None:
+    """Criterion 3 (phase-6 row F-1). Planted fault: the only text after the marker is taken as a reference."""
+    assert stage2.mechanism_suffix(finding) == ("alpha", choke)
+
+
+@pytest.mark.parametrize("dash", ["-", "\u2013"])
+@pytest.mark.parametrize("first", ["20", ":20", "#20", "#L20"])
+@pytest.mark.parametrize("second", ["", "30", "L30", "#L30"])
+def test_every_inherited_line_form_counts_as_a_place(world: World, first: str, second: str, dash: str) -> None:
+    """Criterion 5 (phase-6 row F-1). Planted fault: one spelling of a line or range after a comma is not counted."""
+    inherited = first + (dash + second if second else "")
+    span = "20-30" if second else "20"
+    assert stage2.where_places(f"src/app.py:10, {inherited}", world.root) == [
+        ("src/app.py", "10"),
+        ("src/app.py", span),
+    ]
+
+
+def test_a_path_with_a_leading_dot_counts_as_a_place(world: World) -> None:
+    """Criterion 5 (phase-6 row F-1). Planted fault: the leading dot is stripped before the path is resolved."""
+    workflow = world.root / ".github" / "workflows" / "ci.yml"
+    workflow.parent.mkdir(parents=True, exist_ok=True)
+    workflow.write_text("on: push\n", encoding="utf-8")
+    git(world.root, "add", "-A", "-f")
+    git(world.root, "commit", "--quiet", "-m", "a tracked dot path")
+    expected = [(".github/workflows/ci.yml", "10"), (".github/workflows/ci.yml", "20")]
+    for cell in (
+        ".github/workflows/ci.yml:10, 20",
+        "`.github/workflows/ci.yml:10`, 20",
+        "(.github/workflows/ci.yml:10, 20)",
+    ):
+        assert stage2.where_places(cell, world.root) == expected, cell
+    for cell in ("./src/app.py:10, 20", "src/app.py:10, 20."):
+        assert stage2.where_places(cell, world.root) == [("src/app.py", "10"), ("src/app.py", "20")], cell
 
 
 def test_a_block_holds_no_fragment_of_the_key(world: World) -> None:
