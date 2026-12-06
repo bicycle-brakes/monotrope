@@ -202,12 +202,30 @@ class Reference:
 
 def reference_lines(text: str) -> list[Reference]:
     """Every evidence reference line of one text, in document order."""
-    matches = list(REFERENCE.finditer(text))
-    valid_starts = {matched.start() for matched in matches}
-    for candidate in re.finditer(r"(?:\A|(?<=[\r\n]))evidence:[^\r\n]*", text):
-        if candidate.start() not in valid_starts:
-            raise EvidenceProblem(f"malformed evidence reference: {candidate.group()}")
-    return [Reference(match.group(1), match.group(2), match.group(3), match.start()) for match in matches]
+    refs = []
+    fence = None
+    for line, start in zip(lines(text), line_starts(text), strict=True):
+        if _OPEN.match(line) or line == _CLOSE:
+            fence = None
+        marker = _FENCE_ANY.match(line)
+        if fence is not None:
+            if (
+                marker
+                and marker.group(1)[0] == fence[0]
+                and len(marker.group(1)) >= fence[1]
+                and line.strip() == marker.group(1)
+            ):
+                fence = None
+            continue
+        if marker:
+            fence = (marker.group(1)[0], len(marker.group(1)))
+            continue
+        if line.startswith("evidence:"):
+            match = REFERENCE.fullmatch(line)
+            if match is None:
+                raise EvidenceProblem(f"malformed evidence reference: {line}")
+            refs.append(Reference(match.group(1), match.group(2), match.group(3), start))
+    return refs
 
 
 @dataclass

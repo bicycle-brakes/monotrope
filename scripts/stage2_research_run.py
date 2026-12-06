@@ -784,6 +784,8 @@ class Run:
         if self.restored_complete:
             # The interrupted publication of a complete run is back in research.md: the run is
             # published, and a fresh run would repeat every call (the resume refuses a published run).
+            self.research_bytes = self.research_text().encode("utf-8")
+            self.verify_evidence()
             return
         # The runner's appends stamp `updated:`; stamping before the freeze keeps the frozen prefix intact.
         runner.stamp_updated(self.ctx.research)
@@ -973,6 +975,11 @@ class Run:
             print(f"swarm: evidence sidecar {path} does not hold one envelope of run {run_id}; left in place")
             return None
         digest = hashlib.sha256(body).hexdigest()
+        stored = self.stored_reference(path)
+        if stored is not None and stored[0] != digest:
+            raise self.runner.CallFailed(
+                f"evidence sidecar {path} differs from its stored digest; no model call starts."
+            )
         line = research_records.reference_line(path, digest)
         try:
             envelopes = research_records.parse_envelopes(text, self.research_rel)
@@ -989,7 +996,6 @@ class Run:
             newline = ending.group(0) if ending else "\n"
             return (text[:opening] + newline + newline + line + text[opening:]).encode("utf-8")
         current = text.encode("utf-8")
-        stored = self.stored_reference(path)
         if stored is not None and stored[0] == digest:
             _digest, append, binding = stored
             try:

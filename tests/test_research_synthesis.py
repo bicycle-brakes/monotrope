@@ -1311,3 +1311,62 @@ def test_cr_malformed_reference_runner(tmp_path: Path) -> None:
     run.folder_rel = str(folder.relative_to(tmp_path))
     with pytest.raises(research_records.EvidenceProblem, match="malformed evidence"):
         run.verify_evidence()
+
+
+@pytest.mark.parametrize("consumer", ["reader", "handoff", "census", "runner"])
+def test_repair_fenced_legacy_evidence_is_inert(tmp_path: Path, consumer: str) -> None:
+    envelope = run_text(RUN).replace(
+        "<!-- /research-swarm/v2 -->", "```text\nevidence: explanation\n```\n<!-- /research-swarm/v2 -->"
+    )
+    folder = tmp_path / "plans" / "changes" / "demo"
+    folder.mkdir(parents=True)
+    try:
+        if consumer == "reader":
+            assert research_records.reference_lines(envelope) == []
+        elif consumer == "handoff":
+            assert gate._parsed(envelope, "legacy", folder)
+        elif consumer == "census":
+            data, digest = sidecar_bytes(RUN, envelope)
+            evidence = folder / research_records.EVIDENCE_DIR
+            evidence.mkdir()
+            (evidence / f"{RUN}.md").write_bytes(data)
+            assert research_census.publication_evidence(slim_text(RUN, digest), folder)[0] == "stage2-research-swarm"
+        else:
+            run = stage2_research_run.Run(tmp_path, "demo", stage2, "bounded", {})
+            run.research_bytes = envelope.encode()
+            run.verify_evidence()
+    except (research_records.EvidenceProblem, ValueError, stage2.CallFailed) as error:
+        pytest.fail(f"fenced legacy content must not be a reference: {error}")
+
+
+@pytest.mark.parametrize("damage", ["missing", "altered"])
+def test_repair_recovery_checks_other_evidence(
+    sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch, damage: str
+) -> None:
+    kill_publication(sworld, monkeypatch)
+    missing = f"research-evidence/{OTHER_RUN}.md"
+    if damage == "altered":
+        data, _ = sidecar_bytes(OTHER_RUN, run_text(OTHER_RUN))
+        (demo_folder(sworld) / missing).write_bytes(data)
+    with sworld.research.open("a", encoding="utf-8") as out:
+        out.write("\n" + slim_text(OTHER_RUN, "0" * 64) + "\n")
+    sworld.complete()
+    assert sworld.run() != 0, f"recovery must refuse {damage} {missing}"
+
+
+def test_repair_orphan_preserves_stored_digest(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = tmp_path / "plans" / "changes" / "demo"
+    evidence = folder / research_records.EVIDENCE_DIR
+    evidence.mkdir(parents=True)
+    data, original_digest = sidecar_bytes(RUN, run_text(RUN))
+    path = f"research-evidence/{RUN}.md"
+    (folder / path).write_bytes(data + b"altered\n")
+    run = stage2_research_run.Run(tmp_path, "demo", stage2, "bounded", {})
+    monkeypatch.setattr(run, "stored_reference", lambda _path: (original_digest, b"publication", {}))
+    text = slim_text(RUN, original_digest).replace(research_records.reference_line(path, original_digest), "")
+    try:
+        run.restored_research(text, folder, path)
+    except stage2.CallFailed as error:
+        assert path in str(error)
+    else:
+        pytest.fail("recovery must refuse altered evidence with a stored digest")

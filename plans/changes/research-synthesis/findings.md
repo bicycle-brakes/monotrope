@@ -1213,3 +1213,22 @@ Reviewer session: codex 01a24d44-31fc-7cc2-80fc-acd8ba0f940b — a fresh session
 Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1439 files, 6800 commits, 12 rules.
 
 Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+
+Stage-2 call, 2026-12-06: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1439 files, 6816 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-06
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| R-1 | MAJOR | SPEC | base | `scripts/research_records.py::reference_lines`; `scripts/check_research_handoff.py::_parsed`; `scripts/research_census.py::publication_evidence`; `scripts/stage2_research_run.py::Run.verify_evidence` | A valid legacy inline envelope can contain a line such as `evidence: explanation` inside a fenced text block. The shared reference reader examines that line as publication syntax and rejects it as malformed, although the previous envelope reader treated it as fenced content. The handoff and census results therefore need not remain equivalent for valid legacy publications. Mechanism: fenced-reference-parsing; Choke point: `reference_lines` (criterion 13) | Codex | fixed — tests/test_research_synthesis.py::test_repair_fenced_legacy_evidence_is_inert | — |
+| R-2 | MAJOR | SPEC | base | `scripts/stage2_research_run.py::Run.open`; `scripts/stage2_research_run.py::Run.recover_orphans` | If recovery restores an orphan belonging to a complete run while another referenced sidecar is missing or altered, `open` returns before `verify_evidence` runs. The command reports successful recovery instead of stopping and naming the damaged sidecar. Mechanism: recovery-bypasses-validation; Choke point: `Run.open` (criteria 9, 10, 15) | Codex | fixed — tests/test_research_synthesis.py::test_repair_recovery_checks_other_evidence | — |
+| R-3 | MAJOR | MAINT | base | `scripts/stage2_research_run.py::Run.restored_research` | If a sidecar has lost its reference and its envelope has also changed, recovery computes a new digest and publishes a reference to the changed bytes even when the run store retains the original digest. The resulting reference makes the altered evidence appear valid instead of reporting the mismatch. Mechanism: orphan-digest-replacement; Choke point: `Run.restored_research` | Codex | fixed — tests/test_research_synthesis.py::test_repair_orphan_preserves_stored_digest | — |
+
+Reviewed commit: 2c5d288e2c68d5b0147ff78c6ffe9825c61bb3be
+
+Phase 6 verdict: codex 01a24d7b-d48a-7a03-85ed-3ddc46cb6472, 2026-12-06
+Reviewer session: codex 01a24d7b-d48a-7a03-85ed-3ddc46cb6472 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1439 files, 6819 commits, 12 rules.
+
+Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
