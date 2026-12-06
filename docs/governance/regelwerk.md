@@ -157,9 +157,9 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | **RB-P1** | Jedes Artefakt nennt seine Klasse und die Hand, die es erzeugt hat; abgenommene Klassen nennen zusätzlich, wer abgenommen hat und wann; maschinell gerenderte nennen ihren Generator und die Prüfsumme ihrer Eingaben | 2 | `Ramp:provenance-validators` | P L I |
 | **RB-P2** | Klasse und Verzeichnis entsprechen einander eins zu eins, und die Karte steht neben dem Prüfer, nicht in ihm. Jede aktive Ebene hat einen Eintrag | 2 | `Ramp:provenance-validators` | P L I |
 | **RB-P3** | Generierte Blöcke tragen ihre Marker samt Eingabe-Prüfsumme, die CI rendert neu und vergleicht; außerhalb steht keine handgetippte Bestandszahl. **Was gegen einen Fehler schützen soll, wird bei jedem Lauf erzeugt und geprüft — oder gar nicht geführt** | 2 | `ci.yml#export-identity` · `Ramp:kit-transfer` | P L I |
-| **RB-P4** | Commits auf Entscheidungs-Pfaden tragen eine echte Identität aus der Rollenliste (oder die des Runners `stage2-runner`, oder GitHubs Merge-Identität, wenn der Autor in der Rollenliste steht), und ein Commit des Runners trägt den Trailer jedes beitragenden Modells; die CI lehnt Verstöße ab | 4 | `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |
+| **RB-P4** | Commits auf Entscheidungs-Pfaden tragen eine echte Identität aus der Rollenliste (oder die des Runners `stage2-runner`, oder GitHubs Merge-Identität, wenn der Autor in der Rollenliste steht), und ein Commit des Runners trägt einen Assistenz-Trailer (`Assisted-by`); die CI lehnt Verstöße ab | 4 | `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |
 | **RB-P5** | Der Verlauf ist append-only und wird nie ohne sein Datum zitiert. Ein Befundblock ist unveränderlich; Widerspruch kommt darunter, nie hinein | 4 | `tests/test_feedback_channel.py`::test_handover_records_are_immutable · `tests/test_provenance.py`::test_journal_is_never_cited_without_a_date | P L I |
-| **RB-P6** | Alle übrigen Commits tragen eine echte Identität, und jeder Commit, zu dem ein Assistent beigetragen hat, trägt den entsprechenden Trailer — auch auf Entscheidungs-Pfaden unter einer Identität der Rollenliste, wo keine Prüfung den Beitrag sehen kann | 2 | `Ramp:commit-identity` | P L I |
+| **RB-P6** | Alle übrigen Commits tragen eine echte Identität, und jeder Commit, zu dem ein Assistent beigetragen hat, trägt den entsprechenden Trailer — auch auf Entscheidungs-Pfaden unter einer Identität der Rollenliste, wo keine Prüfung den Beitrag sehen kann, und je beitragendem Modell einer in einem Commit des Runners | 2 | `Ramp:commit-identity` | P L I |
 
 ### S — Struktur
 
@@ -202,7 +202,10 @@ reads the history after a fixed anchor and rejects an identity outside the
 roster or a runner commit without an assistant trailer. The new **RB-P6** keeps
 all other commits at level 2 behind the ramp `commit-identity`, and with them the
 trailer of an assistant that contributed under a roster identity: no check can
-see that contribution, so RB-P4 does not promise it (phase-6 row F-1).
+see that contribution, so RB-P4 does not promise it (phase-6 row F-1). RB-P4
+checks that a runner commit carries an assistant trailer; one trailer per
+contributing model stays in RB-P6, since the check cannot count the models
+(phase-6 round 2, row F-1).
 
 MAJOR, because the meaning of RB-P4 changes.
 
