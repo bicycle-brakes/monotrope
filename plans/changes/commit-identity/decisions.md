@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-30
 created: 2026-11-30
 last_reviewed: 2026-11-30
-updated: 2026-12-05
+updated: 2026-12-06
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.21
@@ -153,3 +153,16 @@ context: |
   Architecture change: none.
 
 In the context of a blocking identity check without an anchor, facing a choice between the orchestrator writing the line and the maintainer writing it before the merge, we decided that the orchestrator writes it on the branch, to let phase 6 measure the check against real history, accepting that the merge confirms the anchor — 2026-12-05
+
+## Q-5 · Which models does a runner checkpoint name?
+
+asked: 2026-12-06
+answer: "A — maintainer answered on 2026-12-06 (chat): the checkpoint names every model that ran an attempt on the checkpoint's tree, whether its edit survives or not; a trailer too many breaks no rule, one too few does."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the Assisted-by trailers of the runner's checkpoint commits (criterion 13).
+  Intention: every model whose edit survives is named.
+  Today: attribution by diff marks swung between phase-6 rounds: round 2 found a model named whose edit was overwritten, round 3 a failed model unnamed whose deletion survives.
+  Repository change: scripts/stage2.py (_edit_marks, checkpoint_contributors) and its tests.
+  Architecture change: none.
