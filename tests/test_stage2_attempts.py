@@ -208,6 +208,19 @@ def test_checkpoint_names_only_models_whose_edits_survive(tmp_path: Path, _herme
     assert rolled_back == ["claude-sonnet-5-5"], rolled_back
 
 
+def test_checkpoint_does_not_credit_replaced_intermediate_line(tmp_path: Path, _hermetic_git: None) -> None:
+    root, _ = _repo(tmp_path)
+    path = root / "README.md"
+    path.write_text("original line\n", encoding="utf-8")
+    start = stage2.worktree_tree(root)
+    path.write_text("intermediate line\n", encoding="utf-8")
+    first = stage2.worktree_tree(root)
+    path.write_text("final line\n", encoding="utf-8")
+    # Compare against the actual starting tree, not the repository's initial commit.
+    result = _contributors(root, start, [("first-model", start, first)], "second-model")
+    assert result == ["second-model"], result
+
+
 def _assistant_source(function: object) -> tuple[ast.FunctionDef, ast.expr]:
     """The function's AST and the value it hands `checkpoint` as `assistant`."""
     tree = ast.parse(inspect.getsource(function))  # type: ignore[arg-type]

@@ -620,9 +620,13 @@ Stage-2 call, 2026-12-06: review · endpoint openai-codex · model gpt-6.1-terra
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
 | F-1 | MAJOR | SPEC | base | docs/governance/regelwerk.md, RB-P4; tests/test_repo_settings.py, `attribution_findings` | The level-4 rule says CI rejects a runner commit unless it has a trailer for every contributing model. A runner commit containing edits from two models but only one `Assisted-by` trailer passes the check, which tests only whether an accepted key exists. The rule therefore claims enforcement beyond the check. Mechanism: incomplete-attribution-enforcement (criterion 10) | Codex | fixed — not a test — RB-P4 promises one assistant trailer on a runner commit, which the check tests; one trailer per model moves to RB-P6 at level 2 (orchestrator hand step for the runner-held rule book, 2026-12-06) | no — rule text only |
-| F-2 | MAJOR | SPEC | base | scripts/stage2.py, `_edit_marks` and `checkpoint_contributors` | If a failed model attempt changes a line from `a` to `b` and a later model replaces `b` with `c`, the final commit contains no `b`. Both diffs nevertheless contain the removal of `a`, so the checkpoint incorrectly attributes the final commit to the failed model as well. Mechanism: shared-diff-mark-attribution; Choke point: `checkpoint_contributors` (criterion 13) | Codex | taken — criterion 13 | — |
+| F-2 | MAJOR | SPEC | base | scripts/stage2.py, `_edit_marks` and `checkpoint_contributors` | If a failed model attempt changes a line from `a` to `b` and a later model replaces `b` with `c`, the final commit contains no `b`. Both diffs nevertheless contain the removal of `a`, so the checkpoint incorrectly attributes the final commit to the failed model as well. Mechanism: shared-diff-mark-attribution; Choke point: `checkpoint_contributors` (criterion 13) | Codex | fixed — tests/test_stage2_attempts.py::test_checkpoint_does_not_credit_replaced_intermediate_line | — |
 
 Reviewed commit: d0be3b6c0dcaa37c2c41b2c6f691f70bc422bf41
 
 Phase 6 verdict: codex 01a24cdf-4c17-7423-a93f-d5b727978c2f, 2026-12-06
 Reviewer session: codex 01a24cdf-4c17-7423-a93f-d5b727978c2f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1432 files, 6790 commits, 12 rules.
+
+Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/commit-identity/plan.md, plans/changes/commit-identity/spec.md — unchanged

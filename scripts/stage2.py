@@ -10560,8 +10560,20 @@ def _edit_marks(root: Path, old: str, new: str) -> set[tuple[bytes, bytes]]:
     marks: set[tuple[bytes, bytes]] = set()
     header = b""
     in_hunk = False
+    removed: list[bytes] = []
+    added: list[bytes] = []
+
+    def finish_hunk() -> None:
+        # A replacement is identified by its surviving additions, not its shared
+        # removal: a later rewrite can remove the same baseline line independently.
+        for mark in added if added else removed:
+            marks.add((header, mark))
+        removed.clear()
+        added.clear()
+
     for line in patch.split(b"\n"):
         if line.startswith(b"diff --git "):
+            finish_hunk()
             header, in_hunk = line, False
         elif not in_hunk and line.startswith(b"new mode "):
             marks.add((header, b"mode " + line[len(b"new mode ") :]))
@@ -10570,9 +10582,13 @@ def _edit_marks(root: Path, old: str, new: str) -> set[tuple[bytes, bytes]]:
             if len(blobs) == 2:
                 marks.add((header, b"blob " + blobs[1]))
         elif line.startswith(b"@@"):
+            finish_hunk()
             in_hunk = True
-        elif in_hunk and line[:1] in (b"+", b"-"):
-            marks.add((header, line))
+        elif in_hunk and line.startswith(b"+"):
+            added.append(line)
+        elif in_hunk and line.startswith(b"-"):
+            removed.append(line)
+    finish_hunk()
     return marks
 
 
@@ -10584,7 +10600,7 @@ def checkpoint_contributors(
     `current` is the accepted attempt's model; its checked work is the commit's, so it is always
     named. `contributions` are the earlier attempts whose call left work in the tree. Such a model
     is named only when an edit of its own survives into the tree about to be committed - a line it
-    added or removed that the commit adds or removes too against `baseline`, or a blob it wrote
+    added that the commit also adds, a pure deletion the commit also makes, or a blob it wrote
     that the commit writes. A model whose edits a later attempt rewrote, or a rollback or put-back
     undid, is not named: an `Assisted-by` for text the commit does not hold misidentifies the
     trailer (spec criterion 13, review rows L2-1 and L2-2). A tree the runner cannot read names
