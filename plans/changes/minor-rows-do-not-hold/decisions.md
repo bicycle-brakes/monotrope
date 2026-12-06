@@ -94,3 +94,18 @@ context: |
   Architecture change: none.
 
 In the context of a round-3 ambiguity of minor-rows-do-not-hold, facing the reading the maintainer chose, we decided as answered above — 2026-12-06
+
+## Q-4 · Ambiguity S-3 (round 3): an unreadable reviewed section beside a readable current one
+
+asked: 2026-12-05
+answer: "Ja — maintainer answered on 2026-12-06 (chat) to the corrected recommendation, reading B: a line beginning [DETAIL] in the readable current section that the reviewed body does not hold is an added detail line, so criterion 3 refuses the final-draft route when any other body change comes with it. The orchestrator first recommended reading A and corrected it before the answer, because A would let a criterion edit pass unreviewed beside a detail answer, against Q-3."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: criteria 3 and 5 when only the reviewed Open decisions section is unreadable.
+  Intention: a detail answer never carries a substantive edit past review (Q-3).
+  Today: criterion 5 leaves admission to the existing rules when either section is unreadable.
+  Repository change: the spec lets criterion 3 decide in this case.
+  Architecture change: none.
+
+In the context of an unreadable reviewed section, facing a choice between the existing rules and criterion 3, we decided criterion 3 decides, to keep criterion edits from passing unreviewed, accepting a new round in this rare case — 2026-12-06
