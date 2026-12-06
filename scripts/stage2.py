@@ -10302,7 +10302,7 @@ _PATCH_OVERRIDES = (
 
 
 def _edit_marks(root: Path, old: str, new: str) -> set[tuple[bytes, bytes]]:
-    """What a diff between two trees changes: every added or removed line, and every new blob.
+    """What a diff between two trees changes: every added or removed line, new blob, and changed mode.
 
     Each mark is keyed by its file's `diff --git` header, so the same line in two files stays two
     marks. A line mark is the line with its `+` or `-`; a blob mark is the `index` line's full new
@@ -10329,6 +10329,8 @@ def _edit_marks(root: Path, old: str, new: str) -> set[tuple[bytes, bytes]]:
     for line in patch.split(b"\n"):
         if line.startswith(b"diff --git "):
             header, in_hunk = line, False
+        elif not in_hunk and line.startswith(b"new mode "):
+            marks.add((header, b"mode " + line[len(b"new mode ") :]))
         elif not in_hunk and line.startswith(b"index "):
             blobs = line.split(b" ")[1].split(b"..")
             if len(blobs) == 2:

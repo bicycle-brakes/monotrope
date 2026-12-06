@@ -12,6 +12,8 @@ import sys
 from datetime import date
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 sys.path.insert(0, str(REPO_ROOT / "tests"))
@@ -70,19 +72,53 @@ def test_the_anchor_demand_stays_home_and_the_manifest_says_what_travels() -> No
 
 
 def test_the_recorded_anchor_lies_in_this_history_and_leaves_a_window() -> None:
-    """Review row L2-6, refuted by: an anchor at the tip, or one off this history, passes silently.
-
-    The anchor must be an ancestor of the checked-out commit, and at least one commit must follow
-    it, so the blocking check reads real commits and its window can never be empty by setting.
-    """
-    import subprocess
-
+    """Require a nonempty window when the anchor is in this branch’s history."""
     record = adoption.commit_identity_anchor(REPO_ROOT)
     assert record.commit, record.reason
-    git = ["git", "-c", "core.hooksPath=/dev/null", "-C", str(REPO_ROOT)]
-    ancestor = subprocess.run([*git, "merge-base", "--is-ancestor", record.commit, "HEAD"], check=False)
-    assert ancestor.returncode == 0, f"the anchor {record.commit} is not an ancestor of HEAD"
-    count = subprocess.run(
-        [*git, "rev-list", "--count", f"{record.commit}..HEAD"], capture_output=True, text=True, check=True
-    )
-    assert int(count.stdout.strip()) > 0, "no commit follows the anchor, so the check's window is empty"
+    size = adoption.anchor_window_size(REPO_ROOT, record.commit)
+    if size is None:
+        pytest.skip(f"the anchor {record.commit} is not an ancestor of HEAD")
+    assert size > 0, "no commit follows the anchor, so the check's window is empty"
+
+
+def test_anchor_window_allows_an_existing_anchor_off_the_branch(tmp_path: Path, monkeypatch) -> None:
+    """An older branch must skip the window check until it contains the anchor."""
+    import subprocess
+    from types import SimpleNamespace
+
+    def git(*args: str) -> str:
+        return subprocess.run(
+            [
+                "git",
+                "-C",
+                str(tmp_path),
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.com",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+                *args,
+            ],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+
+    git("init", "-q")
+    git("commit", "--allow-empty", "-qm", "base")
+    base = git("rev-parse", "HEAD")
+    git("commit", "--allow-empty", "-qm", "anchor")
+    anchor = git("rev-parse", "HEAD")
+    git("checkout", "-q", "--detach", base)
+    try:
+        window = adoption.anchor_window_size
+    except AttributeError:
+        pytest.fail("the window check has no reader that answers 'not an ancestor' as a skip")
+    assert window(tmp_path, anchor) is None, "an anchor off the branch must skip, not fail"
+    monkeypatch.setattr(sys.modules[__name__], "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(adoption, "commit_identity_anchor", lambda _root: SimpleNamespace(commit=anchor, reason=""))
+    with pytest.raises(pytest.skip.Exception, match="not an ancestor"):
+        test_the_recorded_anchor_lies_in_this_history_and_leaves_a_window()

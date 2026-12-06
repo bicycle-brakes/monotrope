@@ -192,6 +192,30 @@ def _records_text_from_main(root: Path) -> list[str]:
     return texts
 
 
+def anchor_window_size(root: Path, commit: str) -> int | None:
+    """How many commits follow `commit` in HEAD's history; `None` when it is not an ancestor.
+
+    A branch older than the anchor does not contain it, so the history check skips there
+    (spec criterion 8) and this answer is `None`, never a failure. A git fault raises
+    `NotRecorded`: the window could not be read, which is not an empty one.
+    """
+    git = ["git", "-c", "core.hooksPath=/dev/null", "-C", str(root)]
+    try:
+        ancestor = subprocess.run(
+            [*git, "merge-base", "--is-ancestor", commit, "HEAD"], capture_output=True, check=False
+        )
+        if ancestor.returncode == 1:
+            return None
+        if ancestor.returncode != 0:
+            raise NotRecorded(f"could not read ancestry of anchor {commit}")
+        count = subprocess.run(
+            [*git, "rev-list", "--count", f"{commit}..HEAD"], capture_output=True, text=True, check=True
+        )
+        return int(count.stdout.strip())
+    except (OSError, subprocess.CalledProcessError, ValueError) as exc:
+        raise NotRecorded(f"could not read the window after anchor {commit} ({exc})") from None
+
+
 def commit_identity_anchor(root: Path, *, checkout_only: bool = False) -> AnchorRecord:
     """The commit `root` records under `commit_identity_anchor` (bead coding-harness-5ane.21).
 

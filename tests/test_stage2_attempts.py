@@ -253,3 +253,17 @@ def test_every_checkpoint_route_selects_its_models_by_survival(verb: str) -> Non
         and call.func.value.id == collected
     ]
     assert appended, f"{verb} never records a failed attempt's edit in {collected}"
+
+
+def test_checkpoint_names_model_whose_executable_bit_survives(tmp_path: Path, _hermetic_git: None) -> None:
+    root, baseline = _repo(tmp_path)
+    before = stage2.worktree_tree(root)
+    (root / "notes.md").chmod(0o755)
+    after = stage2.worktree_tree(root)
+    (root / "provenance.yaml").write_text("paths: []\n# later edit\n", encoding="utf-8")
+    assert _contributors(root, baseline, [("first-model", before, after)], "second-model") == [
+        "first-model",
+        "second-model",
+    ]
+    (root / "notes.md").chmod(0o644)
+    assert _contributors(root, baseline, [("first-model", before, after)], "second-model") == ["second-model"]
