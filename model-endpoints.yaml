@@ -198,19 +198,11 @@ endpunkte:
       - claude-haiku-5-5
       - minimax-m3
       - mimo-v2.6-pro
-      - deepseek-v4-pro
       - glm-5.2  # not reachable since 2026-10-30 (prepare-loop: 403, access disabled); kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)
-      - glm-5.3
-      - hy3
-      - hy4-preview
       - mimo-v2.5  # not reachable since 2026-10-30 (prepare-loop: 410, deprecated); kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)
       - mimo-v2.5-pro  # not reachable since 2026-10-30 (prepare-loop: 410, deprecated); kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)
       - mimo-v2.6-flash
       - qwen3.7-plus
-      - qwen3.8-max
-      - kimi-k3
-      - kimi-k2.7-code
-      - grok-4.7
       - gpt-5.6-luna
       - gemini-4-argon
       - kimi-k3.1-pro
@@ -246,18 +238,18 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       glm-5.3-flash:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
+        gelesen: "2026-12-06"
+        valid_until: "2027-01-06"
+        quelle: "re-read 2026-12-06: retention from the privacy table of the Go page, https://opencode.ai/docs/go (fetched 2026-12-06); training from the column 'Trains on your data' of the console privacy tab, https://opencode.ai/console/go#privacy, read and pasted by the maintainer in the conversation on 2026-12-06 (docs/go no longer carries that column)"
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 6320
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       qwen3.8-flash:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
+        gelesen: "2026-12-06"
+        valid_until: "2027-01-06"
+        quelle: "re-read 2026-12-06: retention from the privacy table of the Go page, https://opencode.ai/docs/go (fetched 2026-12-06); training from the column 'Trains on your data' of the console privacy tab, https://opencode.ai/console/go#privacy, read and pasted by the maintainer in the conversation on 2026-12-06 (docs/go no longer carries that column)"
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 5400
@@ -266,10 +258,10 @@ endpunkte:
       gpt-6-luna:
         uebersprungen: "2026-11-06"
         grund: "Responses API measured 2026-11-06 (grok-4.7), but this model answered 403 \"Model access is disabled\""
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
-        aufbewahrung: "30 days"
+        gelesen: "2026-12-06"
+        valid_until: "2027-01-06"
+        quelle: "re-read 2026-12-06: retention from the privacy table of the Go page, https://opencode.ai/docs/go (fetched 2026-12-06); training from the column 'Trains on your data' of the console privacy tab, https://opencode.ai/console/go#privacy, read and pasted by the maintainer in the conversation on 2026-12-06 (docs/go no longer carries that column)"
+        aufbewahrung: "30 days (docs/go); console: Not ZDR"
         training: "Not used"
         anfragen_5h: 4230
         anfragen_gelesen: "2026-11-14"
@@ -277,30 +269,21 @@ endpunkte:
       claude-haiku-5-5:
         uebersprungen: "2026-11-06"
         grund: "Messages API measured 2026-11-06, but this model refuses Pi's request: 400 \"thinking.type.enabled is not supported for this model; use thinking.type.adaptive\" (a Pi adapter setting, bead coding-harness-36za evidence)"
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
-        aufbewahrung: "30 days"
+        gelesen: "2026-12-06"
+        valid_until: "2027-01-06"
+        quelle: "re-read 2026-12-06: retention from the privacy table of the Go page, https://opencode.ai/docs/go (fetched 2026-12-06); training from the column 'Trains on your data' of the console privacy tab, https://opencode.ai/console/go#privacy, read and pasted by the maintainer in the conversation on 2026-12-06 (docs/go no longer carries that column)"
+        aufbewahrung: "30 days (docs/go); console: Not ZDR"
         training: "Not used"
         anfragen_5h: 3850
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       minimax-m3:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
+        gelesen: "2026-12-06"
+        valid_until: "2027-01-06"
+        quelle: "re-read 2026-12-06: retention from the privacy table of the Go page, https://opencode.ai/docs/go (fetched 2026-12-06); training from the column 'Trains on your data' of the console privacy tab, https://opencode.ai/console/go#privacy, read and pasted by the maintainer in the conversation on 2026-12-06 (docs/go no longer carries that column)"
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 3200
-        anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
-      deepseek-v4-pro:
-        gelesen: "2026-11-30"
-        valid_until: "2026-12-31"
-        quelle: "privacy table of the Go page, https://opencode.ai/v2/docs/console/go/ (https://opencode.ai/docs/go redirects there)"
-        aufbewahrung: "0 days (DeepSeek zero-data-retention agreement, renewed monthly; the current agreement is valid through 2026-12-31; re-read 2026-11-30, the Go page (https://opencode.ai/docs/go) states: 'The current agreement is valid through December 31, 2026.')"
-        training: "Not used"
-        anfragen_5h: 1050
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       # Not reachable since 2026-10-30: prepare-loop got 403, access disabled; kept, marked (kimi-admission Q-3).
@@ -311,33 +294,6 @@ endpunkte:
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 880
-        anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
-      glm-5.3:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
-        aufbewahrung: "0 days"
-        training: "Not used"
-        anfragen_5h: 220
-        anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
-      hy3:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
-        aufbewahrung: "0 days"
-        training: "Not used"
-        anfragen_5h: 4300
-        anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
-      hy4-preview:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
-        aufbewahrung: "0 days"
-        training: "Not used"
-        anfragen_5h: 1350
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       # Not reachable since 2026-10-30: prepare-loop got 410, deprecated; kept, marked (kimi-admission Q-3).
@@ -376,42 +332,6 @@ endpunkte:
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 4300
-        anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
-      qwen3.8-max:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
-        aufbewahrung: "0 days"
-        training: "Not used"
-        anfragen_5h: 160
-        anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
-      kimi-k3:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go (https://opencode.ai/v2/docs/console/go/)"
-        aufbewahrung: "0 days"
-        training: "Not used"
-        anfragen_5h: 110
-        anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
-      kimi-k2.7-code:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go (https://opencode.ai/v2/docs/console/go/)"
-        aufbewahrung: "0 days"
-        training: "Not used"
-        anfragen_5h: 1350
-        anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
-      grok-4.7:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go (https://opencode.ai/v2/docs/console/go/)"
-        aufbewahrung: "30 days"
-        training: "Not used"
-        anfragen_5h: 169
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       gpt-5.6-luna:
@@ -538,6 +458,13 @@ endpunkte:
             list it (only LongCat-2.0), so its training and retention terms are
             unknown. Excluded until the page lists it as not training on
             request data; maintainer, 2026-11-06.
+        - id: hy4-flash-free
+          date: "2026-12-06"
+          reason: >-
+            Answered 400 "isn't included in OpenCode Go" when the runner probed
+            it on 2026-12-05 (prepare-loop, model-catalog-catch-up research.md);
+            maintainer answer Q-3 of model-catalog-catch-up (2026-12-06): both
+            free rules exclude it.
       input: implementation-diff
       hinweis: >-
         Class admission instead of individual declarations: every id this
@@ -731,7 +658,7 @@ research_swarm:
     provider: opencode-go
     suffix: "-free"
     include: []
-    exclude: [iceman-contributor-free, longcat-2.5-free]
+    exclude: [iceman-contributor-free, longcat-2.5-free, longcat-2.5-preview-free, hy4-flash-free]
 
 # ---------------------------------------------------------------------------
 # The spec review's call settings (phase 2a, `stage2.py spec-review`)

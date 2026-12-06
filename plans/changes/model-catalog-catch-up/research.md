@@ -127,3 +127,28 @@ to https://opencode.ai/console/go#limits, which was not read.
 
 Criterion 9 applies (the source no longer states each model's training use):
 the records stay as they are and implementation stops for the maintainer.
+
+### Correction and resolution, 2026-12-06 (later the same evening)
+
+The training column was not gone; it moved. The maintainer read the console
+privacy tab (https://opencode.ai/console/go#privacy, column "Trains on your
+data") and pasted it in the conversation on 2026-12-06. For the five retained
+ids it reads: GLM-5.3-Flash No / 0 days; Qwen3.8 Flash No / 0 days;
+MiniMax-M3 No / 0 days; GPT-6 Luna No / Not ZDR; Claude Haiku 5.5 No / Not ZDR
+(docs/go gives 30 days for the last two). No longer retention and no training
+use: criterion 9 does not stop the change, and the five records carry the
+re-reading (gelesen 2026-12-06, valid_until 2027-01-06).
+
+The console table names one LongCat model, "LongCat-2.5" (No / 0 days), and
+"Hy4 flash" (new). Ids are not printed there; the orchestrator did not read
+Pi's live catalog on the implementation day, so the catalog ids under
+`longcat-2.5` are limited to the two known spellings (criterion 12: the missing
+read is named here as a limit).
+
+Hand implementation, 2026-12-06: `model-endpoints.yaml` is held for the
+runner, so the three implement attempts changed no declaration. The
+orchestrator removed the eight confirmed ids from `opencode-go` (`modelle` and
+`modelle_terms`), wrote the five re-readings, and added `hy4-flash-free` to
+both free rules and `longcat-2.5-preview-free` to `online_free`; the tests the
+attempts wrote pass (200 in `tests/test_model_endpoints.py` and
+`tests/test_stage2_research_catalog.py`).

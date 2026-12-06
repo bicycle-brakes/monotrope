@@ -1023,7 +1023,7 @@ def test_the_repository_declaration_carries_six_seats_and_the_rule() -> None:
         "provider": "opencode-go",
         "suffix": "-free",
         "include": [],
-        "exclude": ["iceman-contributor-free", "longcat-2.5-free"],
+        "exclude": ["iceman-contributor-free", "longcat-2.5-free", "longcat-2.5-preview-free", "hy4-flash-free"],
     }
     # Criterion 4: exactly the three measured APIs, with matching mappings.
     assert _measured_apis_problems(geladen) == []
