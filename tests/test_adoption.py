@@ -62,6 +62,43 @@ def test_an_impossible_date_is_refused_with_the_remedy(tmp_path: Path) -> None:
     assert "interview-minimums: YYYY-MM-DD" in str(refused.value)
 
 
+def test_an_absent_entry_is_none_and_a_present_invalid_one_refuses(tmp_path: Path) -> None:
+    # The absent/invalid distinction the architectural minimum reads: absence
+    # keeps the caller's older rule, a recorded day that cannot be read stops it.
+    _record(tmp_path, "schema_version: 1\nadopted:\n  interview-minimums: 2026-10-08\n")
+    assert adoption.adopted_or_absent(tmp_path, "interview-minimums-architectural") is None
+    _record(
+        tmp_path,
+        "schema_version: 1\nadopted:\n"
+        "  interview-minimums: 2026-10-08\n"
+        "  interview-minimums-architectural: '2026-11-01'\n",
+    )
+    with pytest.raises(adoption.NotRecorded) as refused:
+        adoption.adopted_or_absent(tmp_path, "interview-minimums-architectural")
+    assert RECORD in str(refused.value)
+    assert "interview-minimums-architectural: YYYY-MM-DD" in str(refused.value)
+    _record(
+        tmp_path,
+        "schema_version: 1\nadopted:\n"
+        "  interview-minimums: 2026-10-08\n"
+        "  interview-minimums-architectural: 2026-11-01\n",
+    )
+    assert adoption.adopted_or_absent(tmp_path, "interview-minimums-architectural") == date(2026, 11, 1)
+
+
+def test_an_unreadable_record_raises_for_the_absent_aware_reader_too(tmp_path: Path) -> None:
+    # Absence of an entry is decided only on a record that reads: a missing
+    # file and a broken one are refusals, never a silent None.
+    with pytest.raises(adoption.NotRecorded):
+        adoption.adopted_or_absent(tmp_path, "interview-minimums-architectural")
+    _record(tmp_path, "adopted: [")
+    with pytest.raises(adoption.NotRecorded):
+        adoption.adopted_or_absent(tmp_path, "interview-minimums-architectural")
+    _record(tmp_path, "schema_version: 1\nadopted:\n  interview-minimums-architectural: 2026-02-30\n")
+    with pytest.raises(adoption.NotRecorded):
+        adoption.adopted_or_absent(tmp_path, "interview-minimums-architectural")
+
+
 def test_the_reader_returns_each_gates_own_day(tmp_path: Path) -> None:
     _record(
         tmp_path,

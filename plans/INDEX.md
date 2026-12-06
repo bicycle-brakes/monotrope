@@ -19,6 +19,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/agents-write-allowlist/plan.md`](changes/agents-write-allowlist/plan.md) | draft | none | 2026-11-29 | coding-harness-5ane.20 |
 | [`changes/agents-write-allowlist/research.md`](changes/agents-write-allowlist/research.md) | draft | none | 2026-11-29 | coding-harness-5ane.20 |
 | [`changes/agents-write-allowlist/spec.md`](changes/agents-write-allowlist/spec.md) | draft | none | 2026-11-29 | coding-harness-5ane.20 |
+| [`changes/architectural-interview-minimum/decisions.md`](changes/architectural-interview-minimum/decisions.md) | draft | none | 2026-12-05 | coding-harness-hg6w |
+| [`changes/architectural-interview-minimum/findings.md`](changes/architectural-interview-minimum/findings.md) | draft | none | 2026-12-05 | coding-harness-hg6w |
+| [`changes/architectural-interview-minimum/plan.md`](changes/architectural-interview-minimum/plan.md) | draft | none | 2026-12-05 | coding-harness-hg6w |
+| [`changes/architectural-interview-minimum/research.md`](changes/architectural-interview-minimum/research.md) | draft | none | 2026-12-05 | coding-harness-hg6w |
+| [`changes/architectural-interview-minimum/spec.md`](changes/architectural-interview-minimum/spec.md) | draft | none | 2026-12-05 | coding-harness-hg6w |
 | [`changes/archive/2026-09-20-2ee-triage/research.md`](changes/archive/2026-09-20-2ee-triage/research.md) | accepted | done | 2026-09-19 | coding-harness-2ee |
 | [`changes/archive/2026-09-21-reproducible-bead-export/decisions.md`](changes/archive/2026-09-21-reproducible-bead-export/decisions.md) | accepted | done | 2026-09-21 | coding-harness-1jg.1 |
 | [`changes/archive/2026-09-21-reproducible-bead-export/findings.md`](changes/archive/2026-09-21-reproducible-bead-export/findings.md) | accepted | done | 2026-09-21 | coding-harness-1jg.1 |

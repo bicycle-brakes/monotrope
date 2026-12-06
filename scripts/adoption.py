@@ -10,10 +10,21 @@ gate id of `decisions/gates.yaml` to the day, an unquoted YAML date:
     adopted:
       interview-minimums: 2026-10-08
 
+A gate whose duty for one class starts on a later day keeps that day under
+its own id with a suffix: `interview-minimums-architectural` holds the day from
+which the architectural class owes its five (bead coding-harness-hg6w). Such a
+key is no gate id of `decisions/gates.yaml`; the gate that owns the prefix is
+its only reader, through `adopted_or_absent`, and its absence keeps the older
+rule.
+
 `adopted_on(root, gate)` is the one reader. It neither writes nor guesses a
 day: a record it cannot read, or a gate with no day in it, raises
 `NotRecorded`, and the caller says "not measured" (ADR 0014, ADR 0013 for the
-second reader, bead coding-harness-wpv).
+second reader, bead coding-harness-wpv). `adopted_or_absent(root, gate)`
+serves the caller that keeps an older rule while an entry was never recorded:
+absence returns `None`, while a record that cannot be read at all and a
+present day that is no unquoted date still raise `NotRecorded` — an absent
+entry and an invalid one must not read the same.
 """
 
 from __future__ import annotations
@@ -43,8 +54,8 @@ def _remedy(gate: str) -> str:
     return f"{RECORD} needs `schema_version: 1` and, under `adopted:`, the line `  {gate}: YYYY-MM-DD` (unquoted)"
 
 
-def adopted_on(root: Path, gate: str) -> date:
-    """The day `root` adopted `gate`, or NotRecorded."""
+def _adopted(root: Path, gate: str) -> dict:
+    """The validated `adopted:` mapping of the record, or NotRecorded — the one strict read."""
     path = root / RECORD
     try:
         text = path.read_bytes().decode("utf-8")
@@ -64,6 +75,11 @@ def adopted_on(root: Path, gate: str) -> date:
     adopted = data.get("adopted")
     if not isinstance(adopted, dict):
         raise NotRecorded(f"{RECORD} has no `adopted:` mapping — {_remedy(gate)}")
+    return adopted
+
+
+def _day(adopted: dict, gate: str) -> date:
+    """The unquoted date recorded for `gate`, or NotRecorded — no entry, no guess."""
     if gate not in adopted:
         raise NotRecorded(f"{RECORD} holds no day for {gate} — {_remedy(gate)}")
     day = adopted[gate]
@@ -255,3 +271,21 @@ def commit_identity_anchor(root: Path, *, checkout_only: bool = False) -> Anchor
         declared=False,
         reason=f"no anchor is configured: {RECORD} does not exist",
     )
+
+
+def adopted_on(root: Path, gate: str) -> date:
+    """The day `root` adopted `gate`, or NotRecorded."""
+    return _day(_adopted(root, gate), gate)
+
+
+def adopted_or_absent(root: Path, gate: str) -> date | None:
+    """The day `root` adopted `gate`, or None when the record holds no entry for it.
+
+    An absent entry and a present invalid one must not read the same: the
+    caller that keeps an older rule until a day is recorded reads here, and a
+    recorded day it cannot read stops it. A record that cannot be read at all
+    raises `NotRecorded`, exactly as `adopted_on` does."""
+    adopted = _adopted(root, gate)
+    if gate not in adopted:
+        return None
+    return _day(adopted, gate)
