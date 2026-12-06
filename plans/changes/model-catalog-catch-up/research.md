@@ -101,3 +101,29 @@ Summary: 403 "Model access is disabled" for deepseek-v4-pro, glm-5.3, grok-4.7, 
 ## Provider attribution checked on 2026-12-06
 
 `prepare-loop` delegates to `scripts/stage2_availability.py:prepare`. At the latest commits on the two named branches before the recorded measurement window (`9186d3a13` on `commit-identity` and `cb5e8caba` on `runner-caller-profile`), that function selects `runner.OPENCODE` and calls `probe_go`; `probe_go` launches Pi with `opencode-go/<model>`. The recorded jobs are described as `prepare-loop` jobs, so this code path attributes their results to OpenCode Go, including `glm-5.3`. The exact job commits were not recorded and are not claimed here; the earlier uncertainty in item 3 is superseded by this code-path evidence.
+
+## Terms re-reading, 2026-12-06 (orchestrator, criterion 8)
+
+Read through a fetch agent on 2026-12-06 (HTTP 200, full page): https://opencode.ai/docs/go.
+
+| Model | Row on the page | Retention | Training column |
+|---|---|---|---|
+| glm-5.3-flash | GLM-5.3-Flash | 0 days | the privacy table has no training column any more |
+| qwen3.8-flash | Qwen3.8 Flash | 0 days | as above |
+| gpt-6-luna | GPT 6 Luna | 30 days | as above |
+| claude-haiku-5-5 | Claude Haiku 5.5 | 30 days | as above |
+| minimax-m3 | MiniMax M3 | 0 days | as above |
+
+Retention is unchanged against the reading of 2026-11-14. The per-model
+training statement is gone. What the pages still say about training, verbatim:
+
+- docs/go: "By default, paid endpoints that train on request data are blocked, and allowed regions are Europe & United States."
+- docs/go: "See [Privacy](#privacy) for each model's training and retention terms." (the linked table has no training column)
+- console/go FAQ: "Training and retention terms vary by model." and "By default, Go blocks paid endpoints that train on your requests"
+- legal/privacy-policy (effective 2026-12-01): "Prompts are passed through to the upstream model provider to provide the services and are not stored"; it names no Go provider's training terms.
+
+The estimated requests per 5 hours are no longer on docs/go; the page points
+to https://opencode.ai/console/go#limits, which was not read.
+
+Criterion 9 applies (the source no longer states each model's training use):
+the records stay as they are and implementation stops for the maintainer.
