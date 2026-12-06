@@ -39,3 +39,23 @@ context: |
   Architecture change: none.
 
 In the context of beads that stayed in progress for weeks, facing a choice between a hard limit, a limit the maintainer may lift once and a warning only, we decided that the limit is the configured lane count plus as many parked lanes and that the maintainer's explicit order lifts it once with a recorded reason, to finish lanes before new ones start, accepting that a lane may be parked to make room — 2026-12-06
+
+## Spec review round 1 — settled as details (orchestrator, 2026-12-06)
+
+The class is `bounded`, so the orchestrator settles rounds 1 and 2 (WORKFLOW,
+phase 2a). Each detail follows the maintainer's aim: no begun work is lost and
+no bead stays in progress unseen.
+
+- **[DETAIL] S-1:** a bead's branch is the branch recorded on the bead when its lane opens (a note line `branch: <name>` that `scripts/new_change.py` writes). A bead in progress with no recorded branch is reported as "no branch recorded"; the existing search over origin branches is not reused, because main and every fork from it carry the artefact.
+- **[DETAIL] S-2:** the age is the committer date of the newest commit on the branch that is not on `origin/main`; a branch with no commit of its own counts from the day the bead was set in progress.
+- **[DETAIL] S-3:** the check is one script, `scripts/stale_claims.py`. The session-start hook runs it; the night-run wake (docs/WORKFLOW.md, Night runs) runs it in each heartbeat, names the stale claims in the maintainer status, and the one summary line counts them.
+- **[DETAIL] S-4:** the check fetches `origin` quietly first; if the fetch fails it reads the cached refs and says that its branch data come from the cache.
+- **[DETAIL] S-5:** in this spec a parked lane is a bead in progress whose lane has no running job and that the orchestrator stops working in this session, for any reason (maintainer question, a denied step, the end of a session). Appetite never parks (maintainer, 2026-12-06, coding-harness-e4zd).
+- **[DETAIL] S-6:** parking sets the bead to open, adds the label `parked` and a note naming the branch. When a parked bead is taken again, `new_change.py` resumes its recorded branch instead of opening a new one, and removes the label.
+- **[DETAIL] S-7:** reading A — every in-progress write goes through `scripts/new_change.py`; the hand claim in WORKFLOW §3 item 5 is replaced by `new_change.py --resume <bead>`.
+- **[DETAIL] S-8:** `new_change.py` creates the worktree `.claude/worktrees/<name>` and the branch `feat/<name>` from `origin/main`, then writes the tracker through `tools/bd` when it is present; without `bd` (CI) it skips the tracker write and says so.
+- **[DETAIL] S-9:** two caps: at most N lanes run (N is the one configured lane count) and at most 2N beads are in progress, running plus parked.
+- **[DETAIL] S-10:** every bead in progress in this repository's tracker counts; the tracker has one writer at a time, and the legacy claims were reset on 2026-12-06.
+- **[DETAIL] S-11:** the oldest lane is the bead in progress whose branch has gone longest without a commit (the age of S-2). The reason is written on the new lane's bead and on the parked bead; "visibly" means both notes and a line in the handover.
+- **[DETAIL] S-12:** the order reaches the script as `new_change.py --over-limit "<reason, quoting the maintainer>"`. A script cannot verify who gave the order; the record is the safeguard, as for every other note, and the handover shows each exception.
+- **[DETAIL] S-13:** the handover is the session handover (hook and skill). It already lists beads in progress; the change adds each bead's branch and age and marks the stale ones.
