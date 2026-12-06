@@ -3,8 +3,8 @@ title: "Spec — model-catalog-catch-up"
 status: draft
 implementation_status: none
 date: 2026-12-05
-last_reviewed: 2026-12-05
-updated: 2026-12-05
+last_reviewed: 2026-12-06
+updated: 2026-12-06
 supersedes: null
 superseded_by: null
 bead: coding-harness-xzjs
@@ -30,7 +30,7 @@ Bring the OpenCode Go model declarations and probe description into line with me
 ## Acceptance criteria
 
 1. When the recorded OpenCode Go availability results are assessed, `research.md` contains dated, provider-specific evidence for `glm-5.3`, `grok-4.7`, `qwen3.8-max`, `kimi-k3`, `deepseek-v4-pro`, `hy3`, `hy4-preview`, `hy4-flash-free` and `kimi-k2.7-code`.
-   *Refuted by:* a named model lacks an attributable result in the 2026-12-05 measurement record.
+   *Refuted by:* a named model lacks a dated result or the evidence does not establish that its probe used OpenCode Go, including for `glm-5.3`.
 2. When one of those models returned HTTP 403 containing `Model access is disabled` or HTTP 400 stating it is not included in OpenCode Go, its OpenCode Go model and terms declarations are removed.
    *Refuted by:* a model with either recorded result remains in either declaration.
 3. When an assessed model returns any other result, its existing declarations and marks remain unchanged on that evidence.
@@ -41,14 +41,18 @@ Bring the OpenCode Go model declarations and probe description into line with me
    *Refuted by:* a removed model remains selectable or undated present-tense text describes it as available.
 6. When the live catalog can be read on the implementation day, both `free_stage` and `online_free` exclude every catalog ID beginning `longcat-2.5`, and the dated catalog IDs are recorded in `research.md`.
    *Refuted by:* an ID with that prefix is omitted from the dated record or admitted by either rule.
-7. While the catalog cannot be read, both free rules exclude `longcat-2.5-free` and `longcat-2.5-preview-free`, and the missing catalog read is named as a limit.
-   *Refuted by:* either rule admits a known spelling or the gap is not named.
+7. While either free rule is used, it excludes both `longcat-2.5-free` and `longcat-2.5-preview-free` regardless of the live catalog.
+   *Refuted by:* either rule admits either known spelling, including when that spelling is absent from the live catalog.
 8. When an OpenCode Go model among `glm-5.3-flash`, `qwen3.8-flash`, `gpt-6-luna`, `claude-haiku-5-5` and `minimax-m3` remains declared, its source is re-read and its record carries the reading date and a validity end after 2026-12-14.
    *Refuted by:* a retained model lacks a sourced re-reading, reading date, or end date after 2026-12-14.
 9. When a terms re-reading finds longer retention, training use, or a model absent from the source, the old record is kept and implementation stops for the maintainer.
    *Refuted by:* the changed terms are accepted or the model is dropped without the maintainer's decision.
 10. When the compatibility probe records calls in findings, its docstring describes that recording.
     *Refuted by:* the docstring claims no record is written or omits the findings record.
+11. While either free rule is used, it excludes `hy4-flash-free`.
+    *Refuted by:* either rule admits that ID from a fresh catalog.
+12. If the implementation-day catalog cannot be read, the missing read is named as a limit.
+    *Refuted by:* the read fails and the pull request omits the limit.
 
 ## Non-goals
 
@@ -64,9 +68,9 @@ Customer data and customer-instance content remain outside this framework change
 ## Definition of Done
 
 - `make verify` green; the decision pull request includes `model-endpoints.yaml` and the changed tests and probe description.
-- The pull request records dated, provider-specific measurements, catalog and terms evidence, and special-run commit; failed or inconclusive measurements remain visible and prevent an unsupported removal.
+- The pull request records dated, provider-specific measurements, catalog and terms evidence, evidence; no special run is required. Failed or inconclusive measurements remain visible and prevent an unsupported removal.
 - The protected areas and non-goals are respected; the pull request closes `coding-harness-xzjs` and its last commit carries `Closes-Bead: coding-harness-xzjs`.
 
 ## Open decisions
 
-None open. The reversible interpretations of the review findings and their reasons are recorded in `decisions.md`, rounds 1 and 2; the existing decision to keep the three marked models remains in force.
+None open. The reversible interpretations of the review findings and their reasons are recorded in `decisions.md`, rounds 1 and 2; provider attribution follows the recorded prepare-loop code path; the existing decision to keep the three marked models remains in force.

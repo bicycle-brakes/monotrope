@@ -770,9 +770,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
 | [`changes/model-catalog-catch-up/decisions.md`](changes/model-catalog-catch-up/decisions.md) | draft | none | 2026-12-05 | coding-harness-xzjs |
 | [`changes/model-catalog-catch-up/findings.md`](changes/model-catalog-catch-up/findings.md) | draft | none | 2026-12-05 | coding-harness-xzjs |
-| [`changes/model-catalog-catch-up/plan.md`](changes/model-catalog-catch-up/plan.md) | draft | none | 2026-12-05 | coding-harness-xzjs |
+| [`changes/model-catalog-catch-up/plan.md`](changes/model-catalog-catch-up/plan.md) | draft | none | 2026-12-06 | coding-harness-xzjs |
 | [`changes/model-catalog-catch-up/research.md`](changes/model-catalog-catch-up/research.md) | draft | none | 2026-12-05 | coding-harness-xzjs |
-| [`changes/model-catalog-catch-up/spec.md`](changes/model-catalog-catch-up/spec.md) | draft | none | 2026-12-05 | coding-harness-xzjs |
+| [`changes/model-catalog-catch-up/spec.md`](changes/model-catalog-catch-up/spec.md) | draft | none | 2026-12-06 | coding-harness-xzjs |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |

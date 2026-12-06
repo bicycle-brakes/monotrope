@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 supersedes: null
 superseded_by: null
 bead: coding-harness-xzjs
@@ -97,3 +97,7 @@ Unavailable: qwen3.8-max: pi call failed: exit 1: 403 {"type":"error","error":{"
 ```
 
 Summary: 403 "Model access is disabled" for deepseek-v4-pro, glm-5.3, grok-4.7, hy3, hy4-preview, kimi-k3 and qwen3.8-max; 400 "isn't included in OpenCode Go" for hy4-flash-free and kimi-k2.7-code; 410 `ModelDeprecated` for mimo-v2.5 and mimo-v2.5-pro. gpt-6-luna, gpt-5.6-luna and glm-5.2 were not probed (skipped or not on the ladder).
+
+## Provider attribution checked on 2026-12-06
+
+`prepare-loop` delegates to `scripts/stage2_availability.py:prepare`. At the latest commits on the two named branches before the recorded measurement window (`9186d3a13` on `commit-identity` and `cb5e8caba` on `runner-caller-profile`), that function selects `runner.OPENCODE` and calls `probe_go`; `probe_go` launches Pi with `opencode-go/<model>`. The recorded jobs are described as `prepare-loop` jobs, so this code path attributes their results to OpenCode Go, including `glm-5.3`. The exact job commits were not recorded and are not claimed here; the earlier uncertainty in item 3 is superseded by this code-path evidence.
