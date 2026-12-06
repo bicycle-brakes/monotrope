@@ -762,6 +762,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/hooks-registered/plan.md`](changes/hooks-registered/plan.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
 | [`changes/hooks-registered/research.md`](changes/hooks-registered/research.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
 | [`changes/hooks-registered/spec.md`](changes/hooks-registered/spec.md) | draft | none | 2026-11-29 | coding-harness-5ane.24 |
+| [`changes/implement-without-zai/decisions.md`](changes/implement-without-zai/decisions.md) | draft | none | 2026-12-04 | coding-harness-364q |
+| [`changes/implement-without-zai/findings.md`](changes/implement-without-zai/findings.md) | draft | none | 2026-12-04 | coding-harness-364q |
+| [`changes/implement-without-zai/plan.md`](changes/implement-without-zai/plan.md) | draft | none | 2026-12-04 | coding-harness-364q |
+| [`changes/implement-without-zai/research.md`](changes/implement-without-zai/research.md) | draft | none | 2026-12-04 | coding-harness-364q |
+| [`changes/implement-without-zai/spec.md`](changes/implement-without-zai/spec.md) | draft | none | 2026-12-04 | coding-harness-364q |
 | [`changes/ladder-next-step/decisions.md`](changes/ladder-next-step/decisions.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/findings.md`](changes/ladder-next-step/findings.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/plan.md`](changes/ladder-next-step/plan.md) | draft | none | 2026-11-24 | coding-harness-hwll |
@@ -781,6 +786,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/phase6-guard-evidence/plan.md`](changes/phase6-guard-evidence/plan.md) | draft | none | 2026-11-26 | coding-harness-mwzv.6 |
 | [`changes/phase6-guard-evidence/research.md`](changes/phase6-guard-evidence/research.md) | draft | none | 2026-11-26 | coding-harness-mwzv.6 |
 | [`changes/phase6-guard-evidence/spec.md`](changes/phase6-guard-evidence/spec.md) | draft | none | 2026-11-27 | coding-harness-mwzv.6 |
+| [`changes/read-only-agents-no-shell/decisions.md`](changes/read-only-agents-no-shell/decisions.md) | draft | none | 2026-11-28 | coding-harness-5ane.22 |
+| [`changes/read-only-agents-no-shell/findings.md`](changes/read-only-agents-no-shell/findings.md) | draft | none | 2026-11-28 | coding-harness-5ane.22 |
+| [`changes/read-only-agents-no-shell/plan.md`](changes/read-only-agents-no-shell/plan.md) | draft | none | 2026-11-28 | coding-harness-5ane.22 |
+| [`changes/read-only-agents-no-shell/research.md`](changes/read-only-agents-no-shell/research.md) | draft | none | 2026-11-28 | coding-harness-5ane.22 |
+| [`changes/read-only-agents-no-shell/spec.md`](changes/read-only-agents-no-shell/spec.md) | draft | none | 2026-11-28 | coding-harness-5ane.22 |
 | [`changes/red-first-baseline/decisions.md`](changes/red-first-baseline/decisions.md) | draft | none | 2026-11-21 | coding-harness-7aso |
 | [`changes/red-first-baseline/findings.md`](changes/red-first-baseline/findings.md) | draft | none | 2026-11-21 | coding-harness-7aso |
 | [`changes/red-first-baseline/plan.md`](changes/red-first-baseline/plan.md) | draft | none | 2026-11-21 | coding-harness-7aso |
