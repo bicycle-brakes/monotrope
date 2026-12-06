@@ -70,11 +70,11 @@ only framework content goes to them:
 | Job | Who does it | Status on main |
 |---|---|---|
 | Orchestrate: run phases, decide findings, write the handover | Claude Code session | active |
-| Explore (phase 1) | GLM 5.3 Flash for a `spike` or `bounded` change; the research swarm for a `feature` or `architectural` one | active |
+| Explore (phase 1) | Haiku 5.5 for a `spike` or `bounded` change; the research swarm for a `feature` or `architectural` one | active |
 | Draft spec, design and plan (2, 2b, 3) | Codex, OpenAI | active |
 | Review the spec (2a) | Opus 5.5 (Anthropic) | active |
 | Review loop (4b) | Pi, running the free and Flash swarms, then one paid model per round | active; until a clean round or a stop |
-| Implement (4) | GLM 5.3 Flash | active |
+| Implement (4) | Sonnet 5.5, with one fresh Codex retry after a failed check | active |
 | Repair the findings the orchestrator takes | Codex; Sonnet 5.5 after two failed checks | active |
 | Final review (6) | Codex, in a fresh read-only session | active |
 
