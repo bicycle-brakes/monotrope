@@ -745,8 +745,8 @@ def test_small_classes_keep_the_single_explorer(sworld: SwarmWorld, klass: str) 
     assert sworld.run() == 0
     assert kinds(sworld) == ["work"]
     explorer = sworld.calls()[0]
-    assert model_of(explorer) == "glm-5.3-flash"
-    assert explorer["env"]["ANTHROPIC_BASE_URL"] == stage2.GLM_BASE_URL
+    assert model_of(explorer) == "claude-haiku-5-5"
+    assert "ANTHROPIC_BASE_URL" not in explorer["env"], "a small exploration went to another endpoint"
     text = sworld.research.read_text(encoding="utf-8")
     assert "## Research swarm" not in text and "## Runner exploration" in text
 

@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-04
+updated: 2026-12-06
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -676,23 +676,22 @@ tracker or network call.
 
 | Phase | Model | Why |
 |---|---|---|
-| 1 Explore | **Haiku 5.5** | much input, little output, no deep reasoning; where the runner starts the phase (§4), GLM 5.3 Flash explores a `bounded` change or a `spike` instead, and a `feature` or `architectural` change gets the swarm (ADR 0020) |
+| 1 Explore | **Haiku 5.5** | much input, little output, no deep reasoning; the runner starts the phase (§4) with it for a `bounded` change or a `spike`, and a `feature` or `architectural` change gets the swarm (ADR 0020) |
 | 1a Interview | **Opus 5.5** | the questions are the work, and there are few of them |
 | 2 Spec | **Opus 5.5** | effort `xhigh`; the highest reasoning demand, little output; where the runner drafts (§4), `gpt-6.1-terra` at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py) writes it instead |
 | 2a Spec review | **Opus 5.5** | a fresh context that does not know the author's reasoning; where the runner starts it (§4), a headless Claude Code call |
 | 2b Design | **Opus 5.5** | effort `xhigh`; the same demand as spec and plan; where the runner drafts (§4), `gpt-6.1-terra` at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py) writes it instead |
 | 3 Plan | **Opus 5.5** | effort `xhigh`; an error here is the most expensive in the whole run; where the runner drafts (§4), `gpt-6.1-terra` at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py) writes it instead |
-| 4 Implement | **Sonnet 5.5** | effort `medium`; a solid worker given a clear plan; where the runner starts the phase (§4), GLM 5.3 Flash builds instead |
+| 4 Implement | **Sonnet 5.5** | effort `medium`; a solid worker given a clear plan; the runner starts the phase (§4) with it, and one fresh writable Codex session follows a failed post-run check |
 | 5 Verify | — | deterministic |
 | 6 Review | **Opus 5.5** | finds what Sonnet misses, and reads the code a change calls instead of trusting its docstring; a `bounded`, `feature` or `architectural` change goes to Codex (§4) |
 | 7 Commit | **Haiku 5.5** | cheap and sufficient |
 
 **No Fable** (maintainer, 2026-10-06): no phase runs on Fable 5.1; Opus 5.5
 takes its places — the interview, the escalation below and the fallback of
-stage 2 (§4). **Where stage 2 applies (§4), five rows leave this table:** where
-the runner drafts (§4), Codex writes spec, design and plan instead, and explore
-and implement go to GLM 5.3 Flash; where the runner starts the spec review
-(§4), it stays on Opus 5.5 as a headless call. The rows above stay what runs
+stage 2 (§4). **Where stage 2 applies (§4), the spec, design and plan rows leave this table:** where
+the runner drafts (§4), Codex writes them instead. The runner starts spec review
+on Opus 5.5 as a headless call; explore uses Haiku and implement starts with Sonnet. The rows above stay what runs
 wherever the runner does not start a phase — a `spike`'s reviews, and every
 phase until the runner starts it.
 
@@ -721,8 +720,8 @@ off — the author is Opus 5.5 itself, so what stays independent is the fresh
 context, not the error profile.
 
 **Implement on Sonnet 5.5 at effort `medium`, wherever the runner does not start
-the phase** (maintainer, 2026-09-30; until then Sonnet 5; §4 moves the phase to
-GLM 5.3 Flash, 2026-10-06). In a session: `/model sonnet` and `/effort
+the phase** (maintainer, 2026-09-30; until then Sonnet 5; §4 starts the phase with
+Sonnet 5.5, followed by one fresh Codex retry after a failed post-run check). In a session: `/model sonnet` and `/effort
 medium`; for a phase run as its own session: `claude --model claude-sonnet-5-5
 --effort medium`.
 
@@ -741,8 +740,8 @@ spec and first checks that its 2a rows arrived there. It still never saw the
 author's reasoning, and passing the spec in 2a is no argument in phase 6.
 
 **Cost logic.** The expensive models run only in the phases with little output.
-The token-heavy part runs on Sonnet — and, where the runner starts them (§4), on
-GLM 5.3 Flash.
+The token-heavy part runs on Sonnet — the model the runner starts (§4) for
+phase 4 as well.
 
 **Check after setup.** There are reports that the `model:` field in sub-agent
 definitions is ignored and sub-agents run on the parent model. Look once with
@@ -1002,9 +1001,10 @@ loop alone on 2026-10-08 — after
 Codex's phase 6 found two real BLOCKERs in a change the loop had passed, as on
 every change of the night run — so GLM has left the reviewer roles.
 **Since 2026-10-06** (maintainer) GLM 5.3 Flash
-(`glm-5.3-flash`, the Z.ai endpoint) also explores (phase 1) and implements
+(`glm-5.3-flash`, the Z.ai endpoint) also explored (phase 1) and implemented
 (phase 4) — the two phases that read the repository broadly and write its
-code. **Since 2026-10-12** (ADR 0015) GLM 5.3 (`glm-5.3`, the same endpoint)
+code — until the subscription's expiry moved them: explore to Haiku 5.5 and
+implement to Sonnet 5.5 (§4). **Since 2026-10-12** (ADR 0015) GLM 5.3 (`glm-5.3`, the same endpoint)
 repaired the findings the orchestrator takes, of the loop (4b) and of phase 6;
 **since the merge of ADR 0017** Codex (`gpt-6.1-sol` until 2026-11-15, `gpt-6.1-terra` since) does, with Sonnet 5.5
 after two failed post-run checks, through the runner's `repair` verb — since the
@@ -1085,13 +1085,13 @@ admission and cost values live in `model-endpoints.yaml`.
 
 | Phase | Model | Why |
 |---|---|---|
-| 1 Explore | **GLM 5.3 Flash** | much input, little output, no deep reasoning; through Claude Code against Z.ai and the runner, for a `bounded` change or a `spike` (ADR 0020) |
+| 1 Explore | **Haiku 5.5** | much input, little output, no deep reasoning; through Claude Code and the runner, for a `bounded` change or a `spike` (ADR 0020) |
 | 1 Explore swarm | **the research swarm** | for a `feature` or `architectural` change (ADR 0020): a finder trio maps the sources, six seats (three repository, three online; the Go seats are open and filled per run with the maintainer's choice on a cost-against-intelligence recommendation, Q-18) research eleven topics on the same brief, selected Go free models add public topics best-effort, and one fresh Opus 5.5 context reconciles; the runner dispatches every call through the declared endpoints, leak-checks each prompt, and an incomplete run exits 1 |
 | 2 Spec | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), one call for 2, 2b and 3 through the Codex CLI and `draft`, writing in the CLI's workspace-write sandbox; `glm-5.3` drafts through Claude Code against Z.ai after two failed Codex attempts (ADR 0016) |
 | 2b Design | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 3 |
 | 3 Plan | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 2b |
 | 2a Spec review | **Opus 5.5** | effort `xhigh`, through Claude Code and `spec-review`, read-only tools |
-| 4 Implement | **GLM 5.3 Flash** | a worker given a clear plan; through Claude Code against Z.ai and the runner, for every change |
+| 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through Claude Code and the runner, for every change, with one fresh writable Codex session after a failed post-run check |
 | 4b Review loop | **the swarms, then the ladder** | round 1: every model the `free_stage` rule selects from a forced live Pi catalog refresh of the `opencode-go` provider, in parallel, on the implementation diff alone with no tools; round 2: up to three cheapest reachable admitted paid members in parallel for availability-enabled runs (legacy declarations use `flash_swarm`); then one eligible `modelle` id per round by `anfragen_5h` descending (ties by id, missing values last) — through Pi, effort `max` (Pi clamps it to `high` for a rung that takes no `max`) |
 | 4b Triage | none (a local command) | a local runner command for the orchestrator's already-made decision: it records one row's `Status` in this worktree's loop record and calls no model; a test-only `taken` is refused without `taken — not a test — <reason>`, and `Broke a test` stays the repair's proof mark |
 | Repair after 4b and 6 | **gpt-6.1-terra** | a Codex attempt in the configured `workspace-write` sandbox, effort [`CODEX_EFFORTS["repair"]`](../scripts/stage2.py); one fresh Codex attempt after a failed post-run check, and Sonnet 5.5 at effort `medium` after two failed ones; no GLM credential (`repair`, ADR 0017) |
@@ -1100,12 +1100,13 @@ admission and cost values live in `model-endpoints.yaml`.
 The effort text in ADR 0016 and ADR 0017 awaits its separately agreed
 amendments; the table above carries the live setting.
 
-**The two Flash rows are live through the runner.** `explore` starts phase 1
-on GLM 5.3 Flash with read/search tools; `implement` starts phase 4 with file
-read/search/edit/write tools but no shell. The runner, not the implementation
-model, runs the post-run check (the targeted check, or the admitted full
-`make verify` as its fallback; "The draft (phases 2, 2b and 3)" below), measures each completed attempt itself — a line
-below `## Time used`, marked "measured by the runner", written for a rejected
+**The explore and implement rows are live through the runner.** `explore`
+starts phase 1 on Haiku 5.5 with read/search tools; `implement` starts phase 4
+on Sonnet 5.5 with file read/search/edit/write tools but no shell. The runner,
+not the implementation model, runs the post-run check (the targeted check, or
+the admitted full `make verify` as its fallback; "The draft (phases 2, 2b and
+3)" below), measures each completed attempt itself — a line below
+`## Time used`, marked "measured by the runner", written for a rejected
 attempt as well as an accepted one — and makes the local checkpoint commit.
 The runner's line and every span an interactive session logs itself
 (`python3 scripts/harness.py time-log <change> …`, route `orchestrator`)
@@ -1116,7 +1117,8 @@ attempt's line and never logs an interval the runner is measuring. An explicit `
 the call; it never selects the fallback.
 If the model process itself fails, the runner restores the worktree to the
 baseline commit (every path except the change's `findings.md`), says what it
-undid and exits 1; the next step is `implement <change> --stage2-off <REASON>`.
+undid and exits 1; the next step is `implement <change>` again — the next run
+begins at its first route.
 An `implement` or `repair` attempt must also have done work: its model call
 changed at least one Git-visible thing beyond the runner's own records — the
 change's `findings.md` and the body of the plan's `## Time used` section, both
@@ -1215,9 +1217,9 @@ entries still marked `not yet written`; a repair prompt owes the proof of every
 finding it addresses and every written ledger entry, standing or missing, while
 missing unwritten entries are named but not owed and never stand in the
 repair's pytest list — a command-capable Codex runs ruff and the standing
-ledger tests itself before handing back, while the file-only Flash
-and Sonnet routes delegate the same checks to the runner, with no extra tool
-of their own.
+ledger tests itself before handing back, while the file-only Sonnet
+route delegates the same checks to the runner, with no extra tool
+of its own.
 
 **The swarm row is live through the runner too, and fails closed.** A swarm run
 has `39 + 3N` logical slots for `N` selected free models: three finders, one
@@ -1317,7 +1319,7 @@ A foreign model is started only through `python3 scripts/stage2.py <verb>
 <change>`, never by typing `codex`, `pi`, or `claude` against another endpoint,
 into a shell. Thirteen verbs exist:
 
-- `explore` — GLM 5.3 Flash for a `bounded` change or a `spike`, the research
+- `explore` — Haiku 5.5 for a `bounded` change or a `spike`, the research
   swarm for a `feature` or `architectural` change (ADR 0020), phase 1; the
   class is read wherever stated in `--class` and the headers of `research.md`
   and `spec.md`; missing, invalid or disagreeing declarations refuse before any
@@ -1337,8 +1339,9 @@ into a shell. Thirteen verbs exist:
   no session kept; one retry after the configured pause, then the declared
   fallback through Pi; at most three rounds ("The spec review before the plan
   card").
-- `implement` — GLM 5.3 Flash, phase 4; `--stage2-off <REASON>` uses Sonnet
-  5.5 at effort `medium`. On every route it first refuses, before any model
+- `implement` — Sonnet 5.5, phase 4, with one fresh writable Codex session
+  after a failed post-run check; `--stage2-off <REASON>` uses
+  Sonnet 5.5 at effort `medium`. On every route it first refuses, before any model
   starts, a refused class or a `bounded`, `feature` or `architectural` change
   without a current spec review free of open `[AMBIGUITY]` rows.
 - `repair` — Codex, every taken finding of the loop record, the released
@@ -1495,13 +1498,14 @@ review loop's rung as Pi (`--print`, no session) against OpenCode Go's
 chat-completions address, with the rung under the `opencode-go` provider,
 thinking `max`, the tools `read`, `grep`, `find` and `ls`, extensions, MCP
 servers, skills, context files, prompt templates and themes switched off,
-retries off, and a fresh home and agent directory per call. Explore and
-implement start Claude Code against Z.ai with `--restricted` and the project's
-settings, hooks and MCP servers skipped; implement also gets
-`Edit` and `Write`, never Bash or another command tool. On a successful
+retries off, and a fresh home and agent directory per call. Small-change explore starts Haiku and
+implement starts Sonnet through Claude Code with `--restricted` and the project's
+settings, hooks and MCP servers skipped; Sonnet also gets `Edit` and `Write`,
+never Bash or another command tool. The fresh Codex retry can run tests in its
+writable sandbox but never commits. On a successful
 implementation answer the runner runs its post-run check (targeted, or the
-admitted full `make verify` on fallback); a failed post-check gets one fresh Flash repair, then one
-Sonnet 5.5 fallback, and every attempt repeats the leak check. A failed model
+admitted full `make verify` on fallback); a failed post-check gets one fresh
+Codex attempt in its configured sandbox, and every attempt repeats the leak check. A failed model
 process stops instead of silently changing route, and a review-loop call (through Pi) that has
 not ended `REVIEWER_MINUTES` (45 minutes since 2026-10-24) after it started is stopped. For the other foreign CLIs,
 isolation settings are configured on every call, not measured
@@ -1535,13 +1539,13 @@ path or a script file passes it, as it does for the merge rules in §2.
 
 **Reads: confined for the Claude Code calls, asked for Codex and for the
 loop.** Every Claude Code call (explore, the draft's GLM attempt, implement,
-`spec-review` and the Sonnet 5.5 fallback attempts) starts in the worktree
+`spec-review` and the Sonnet 5.5 attempts) starts in the worktree
 with `--restricted` and no `--add-dir`.
 `claude --help` says `--restricted` "confines the file tools to the working
 directories", so the credential file `~/.config/cc-routing/secrets.env`, which
 lies outside the worktree, is outside what those calls' file tools reach.
 **That is the program's documented behaviour, not measured here:** no test has
-run it against a path outside the worktree. Codex's review, draft and repair
+run it against a path outside the worktree. Codex's review, draft, implement and repair
 calls are not confined in their reads: only the prompt's request bounds them.
 ADR 0017 retains ADR 0016's residual risks for ignored files, external paths
 and the git directory. **The review loop's Pi calls are not Claude Code calls,

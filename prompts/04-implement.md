@@ -1,11 +1,12 @@
 # Phase 4 · Implement
 
-**Model:** GLM 5.3 Flash — a solid worker given a clear plan; through
+**Model:** Sonnet 5.5 — a solid worker given a clear plan; through
 `python3 scripts/stage2.py implement <change>` and its leak check
-(`docs/WORKFLOW.md` §4). When Stage 2 is off or Z.ai is unavailable, rerun as
-`python3 scripts/stage2.py implement <change> --stage2-off <REASON>`; Sonnet
-5.5 at effort `medium` (`claude-sonnet-5-5`) builds and the reason is recorded.
-A leak-check BLOCK stops; it never falls back.
+(`docs/WORKFLOW.md` §4). One fresh Codex session follows a failed post-run
+check. When Stage 2 is off, run
+`python3 scripts/stage2.py implement <change> --stage2-off <REASON>`; only
+Sonnet 5.5 at effort `medium` (`claude-sonnet-5-5`) builds and the reason is
+recorded. A leak-check BLOCK stops; it never falls back.
 **Input:** `@plans/changes/<name>/plan.md @plans/changes/<name>/spec.md`
 **Gate:** `make verify` green on the final head before phase 6; each runner
 attempt passes the targeted check or, where that is unsafe, the full one.
