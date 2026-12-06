@@ -1370,3 +1370,39 @@ def test_repair_orphan_preserves_stored_digest(tmp_path: Path, monkeypatch: pyte
         assert path in str(error)
     else:
         pytest.fail("recovery must refuse altered evidence with a stored digest")
+
+
+@pytest.mark.parametrize("consumer", ["reader", "runner", "census", "handoff"])
+def test_missing_sidecar_manifest_refused_by_every_consumer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, consumer: str
+) -> None:
+    envelope = re.sub(r"```research-swarm/v2 manifest\n.*?\n```", "", run_text(RUN), count=1, flags=re.S)
+    folder, slim = write_publication(tmp_path, RUN, envelope_text=envelope)
+    if consumer == "reader":
+        publication = research_records.parse_envelopes(slim, "research.md")[0]
+        with pytest.raises(research_records.EvidenceProblem, match="no manifest record"):
+            research_records.read_sidecar(publication, folder, "research.md")
+    elif consumer == "runner":
+        run = object.__new__(stage2_research_run.Run)
+        run.research_bytes = slim.encode()
+        run.research_rel = "research.md"
+        run.root = tmp_path
+        run.folder_rel = str(folder.relative_to(tmp_path))
+        run.runner = stage2
+        with pytest.raises(stage2.CallFailed, match="no manifest record"):
+            run.verify_evidence()
+    elif consumer == "census":
+        with pytest.raises(ValueError, match="no manifest record"):
+            research_census.publication_evidence(slim, folder)
+    else:
+        built = []
+        real_build = gate._build
+
+        def observe_build(*args: object, **kwargs: object) -> object:
+            built.append(True)
+            return real_build(*args, **kwargs)
+
+        monkeypatch.setattr(gate, "_build", observe_build)
+        with pytest.raises(gate.CannotMeasure, match="no manifest record"):
+            gate.parse_text(slim, "research.md", folder=folder)
+        assert not built, "the shared reader must refuse malformed sidecars before the handoff builder"

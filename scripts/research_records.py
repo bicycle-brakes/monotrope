@@ -300,6 +300,8 @@ def read_sidecar(envelope: Envelope, folder: Path, label: str) -> Publication:
         raise EvidenceProblem(f"{sub_label}: holds run {sub.run_id}, not run {envelope.run_id}")
     if reference_lines(sub.text):
         raise EvidenceProblem(f"{sub_label}: an evidence sidecar carries no reference of its own")
+    if not sub.blocks.get("manifest"):
+        raise EvidenceProblem(f"{sub_label}: run {sub.run_id}: no manifest record")
     return Publication(
         envelope=envelope, sidecar=ref.path, digest=ref.digest, records=sub.blocks, evidence_envelope=sub
     )

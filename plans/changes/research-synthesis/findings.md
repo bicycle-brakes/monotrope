@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-04
 created: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-06
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-0yui
@@ -1232,3 +1232,20 @@ Reviewer session: codex 01a24d7b-d48a-7a03-85ed-3ddc46cb6472 — a fresh session
 Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1439 files, 6819 commits, 12 rules.
 
 Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+
+Stage-2 call, 2026-12-07: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1444 files, 6828 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-07
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | `scripts/research_records.py::read_sidecar`; `scripts/stage2_research_run.py::Run.verify_evidence`; `scripts/research_census.py::publication_evidence`; `scripts/check_research_handoff.py::_build` | A sidecar can contain a correctly delimited run envelope with no manifest record and have a matching digest. The handoff gate rejects it, but the runner accepts it and can start model calls; the census also attributes it as a publication. The shared reader must refuse malformed records consistently. Mechanism: inconsistent-record-validation; Choke point: shared sidecar reader (criteria 9, 10) | Codex | fixed — tests/test_research_synthesis.py::test_missing_sidecar_manifest_refused_by_every_consumer | — |
+
+Reviewed commit: 19160279dceca54162e8bf13c137243198ec2ee4
+
+Phase 6 verdict: codex 01a24da7-d430-7eb0-8250-33749913e9eb, 2026-12-07
+Reviewer session: codex 01a24da7-d430-7eb0-8250-33749913e9eb — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-07: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1444 files, 6829 commits, 12 rules.
+
+Runner restoration, 2026-12-07: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
