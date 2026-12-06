@@ -1161,3 +1161,20 @@ Reviewer session: codex 01a24c9b-6504-7592-894e-39ec92002ec8 — a fresh session
 Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1428 files, 6777 commits, 12 rules.
 
 Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+
+Stage-2 call, 2026-12-06: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1428 files, 6783 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-06
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-8 | MAJOR | SPEC | base | `scripts/stage2_research_run.py` — `verify_evidence` | If `research.md` contains two envelopes for the same run, each referencing the same valid sidecar, the handoff gate refuses the duplicate but the runner validates each reference independently and can start model calls. The runner must refuse the duplicated evidence as the shared reader does. [Criteria 9 and 10] | Codex | fixed — tests/test_research_synthesis.py::test_runner_refuses_duplicate_evidence | — |
+
+Reviewed commit: b712abde9c96f04d85f9339fb1d828c4046b90f0
+
+Phase 6 verdict: codex 01a24cc6-bec4-78b3-b87f-31230f36b457, 2026-12-06
+Reviewer session: codex 01a24cc6-bec4-78b3-b87f-31230f36b457 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-06: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1428 files, 6786 commits, 12 rules.
+
+Runner restoration, 2026-12-06: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged

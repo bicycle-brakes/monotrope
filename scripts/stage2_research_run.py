@@ -1072,11 +1072,20 @@ class Run:
             envelopes = research_records.parse_envelopes(text, self.research_rel)
         except research_records.EvidenceProblem as error:
             raise self.runner.CallFailed(f"{error}; no model call starts.") from error
+        seen: dict[str, str] = {}
         for envelope in envelopes:
             if not research_records.reference_lines(envelope.text):
                 continue
             try:
-                research_records.read_sidecar(envelope, folder, self.research_rel)
+                publication = research_records.read_sidecar(envelope, folder, self.research_rel)
+                assert publication.sidecar is not None
+                earlier = seen.get(publication.sidecar)
+                if earlier is not None:
+                    raise research_records.EvidenceProblem(
+                        f"{self.research_rel}: run {envelope.run_id} references {publication.sidecar}, "
+                        f"which run {earlier} already references"
+                    )
+                seen[publication.sidecar] = envelope.run_id
             except research_records.EvidenceProblem as error:
                 raise self.runner.CallFailed(f"{error}; no model call starts.") from error
 

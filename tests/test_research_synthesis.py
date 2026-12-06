@@ -1242,3 +1242,20 @@ def test_repair_malformed_reference_refused_by_census(tmp_path: Path) -> None:
         research_census.publication_evidence(malformed, folder)
     with pytest.raises(research_records.EvidenceProblem, match="evidence"):
         research_records.reference_lines(malformed)
+
+
+def test_runner_refuses_duplicate_evidence(sworld: SwarmWorld, capsys: pytest.CaptureFixture[str]) -> None:
+    # P6-8: two publications of the same sidecar must stop before any model call.
+    sworld.complete()
+    assert sworld.run() == 0
+    research = sworld.research.read_text(encoding="utf-8")
+    envelope = research_records.parse_envelopes(research, "research.md")[0]
+    sworld.research.write_text(research + "\n" + envelope.text + "\n", encoding="utf-8")
+    with pytest.raises(gate.CannotMeasure, match="already references"):
+        gate.parse_text(sworld.research.read_text(encoding="utf-8"), "research.md", folder=demo_folder(sworld))
+    sworld.complete()
+    (sworld.bin / "calls.jsonl").unlink()
+    capsys.readouterr()
+    assert sworld.run() == 1, "duplicate evidence must stop the runner"
+    assert sworld.calls() == [], "no model call starts on duplicated evidence"
+    assert "already references" in capsys.readouterr().err
