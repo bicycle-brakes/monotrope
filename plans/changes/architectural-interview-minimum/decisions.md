@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-05
 created: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 supersedes: null
 superseded_by: null
 bead: coding-harness-hg6w
@@ -52,3 +52,18 @@ The change is `class: bounded`; the orchestrator settles these rows under WORKFL
 - **[DETAIL] S-7:** reading A. Only a text that makes the five answers depend on an ADR refutes criterion 9; the class definition, that an architectural change comes with its ADR, stays.
 - **[DETAIL] S-8:** the proposed AGENTS.md cell keeps every existing entry and reads: "the class minimums met — feature ≥ 3 · architectural ≥ 5 from its adoption day · ADR change ≥ 5 (feature with ADR: 5 total) · spike 3 topics or reasoned skip · bounded 1 or reasoned skip — gate `interview-minimums`". Criterion 10 compares against this text.
 - **[DETAIL] S-9:** the "not adopted" line appears only on runs that measure at least one architectural change dated after the gate's day, on the success line and beside findings alike.
+
+## Q-2 · Ambiguity S-10 (round 3): who writes the adoption line
+
+asked: 2026-12-05
+answer: "Ja — maintainer answered on 2026-12-06 (chat): reading A. The orchestrator writes exactly the line interview-minimums-architectural: <the preparation day> into decisions/adoption.yaml on the branch; the pull request becomes a decision pull request; the merge stays the maintainer's."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the adoption day of the architectural minimum.
+  Intention: the minimum is in force when the pull request merges.
+  Today: decisions/adoption.yaml is human-decided and holds no such line.
+  Repository change: one line in decisions/adoption.yaml on the branch.
+  Architecture change: none.
+
+In the context of a new interview minimum, facing a choice between the orchestrator writing the adoption line and a later decision pull request, we decided the orchestrator writes it, to put the minimum in force with the merge — 2026-12-06
