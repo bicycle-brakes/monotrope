@@ -67,3 +67,18 @@ context: |
   Architecture change: none.
 
 In the context of a new interview minimum, facing a choice between the orchestrator writing the adoption line and a later decision pull request, we decided the orchestrator writes it, to put the minimum in force with the merge — 2026-12-06
+
+## Q-3 · Ambiguity S-11 (round 3): an invalid adoption entry
+
+asked: 2026-12-05
+answer: "Ja — maintainer answered on 2026-12-06 (chat): reading A. An entry that is present but invalid makes the whole run report 'cannot measure' (exit 3): a broken human-decided record stops the gate."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: a mistyped or malformed interview-minimums-architectural entry.
+  Intention: a broken human-decided record is noticed at once.
+  Today: the spec leaves open whether other classes keep their verdict.
+  Repository change: the gate exits 3 on an invalid entry.
+  Architecture change: none.
+
+In the context of a round-3 ambiguity of architectural-interview-minimum, facing the reading the maintainer chose, we decided as answered above — 2026-12-06
