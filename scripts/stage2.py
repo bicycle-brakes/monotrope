@@ -308,6 +308,21 @@ ANSWER_FORMAT = (
     "decides what is taken, so a word of your own is not a fault.\n"
     "The runner adds the reviewer, the status and the test mark. When there is no finding, answer exactly: No finding."
 )
+# The mechanism contract of the loop rounds and phase 6 (bead coding-harness-har2.1): one row per
+# failure mechanism with every affected place the reviewer can establish, and the final
+# `Mechanism:` suffix naming the shared cause. The spec review's answer format stays without it,
+# so its exactly-once severity invariant and its contract are untouched (spec, criterion 7).
+MECHANISM_ROW_INSTRUCTIONS = (
+    "Group sibling places that share one failure mechanism into one row, and name every affected\n"
+    "place you can establish in the Where cell. When you know a choke point - the one place whose\n"
+    "correction closes all the listed instances - name it too, in the Where cell when it lies\n"
+    "outside the affected places.\n"
+    "End the finding cell with `Mechanism: <name>`: 2-64 lowercase letters, digits and\n"
+    "hyphen-separated groups. When you know a choke point, follow the name with\n"
+    "`; Choke point: <target>`. A reference like `(criterion 5)` may follow the suffix. Every\n"
+    "finding carries the suffix; a finding without it is malformed. A finding marked `[AMBIGUITY]`\n"
+    "reports no failure mechanism and needs no name."
+)
 # The asked-again call after a malformed answer (bead coding-harness-70rw): the
 # sentence names what went wrong, the format instruction follows it again.
 FORMAT_REMINDER = (
@@ -365,6 +380,9 @@ PHASE6_ANSWER_FORMAT = (
     )
     + f"\n{PHASE6_GUARD_EVIDENCE}"
 )
+# Phase 6 carries the mechanism instructions inside its answer format: the verdict call reads one
+# instruction block, and `PHASE6_ANSWER_FORMAT` stays the stored prefix of the composed one.
+PHASE6_MECHANISM_ANSWER_FORMAT = f"{PHASE6_ANSWER_FORMAT}\n{MECHANISM_ROW_INSTRUCTIONS}"
 
 
 # The spec review's answer instruction states the one severity set its reader takes (loop rows
@@ -423,7 +441,11 @@ REPAIR_ANSWER = (
     "requires a nonempty unquoted reason (a quoted or backticked reason is not authorisation) and\n"
     "proves its named test twice on the attempt's code - qualifying red with `STAGE2_PLANT_FAULT=1`,\n"
     "whose fault the test itself plants, then clean green without the switch; the planting branch stays\n"
-    "in the kept test so the proof can be repeated. Only a row taken as\n"
+    "in the kept test so the proof can be repeated. A finding that carries a mechanism name and\n"
+    "lists two or more places in its Where cell needs anchors for every listed place: name them on\n"
+    "one fixed line, comma-separated, and the runner needs at least one distinct failing case per\n"
+    "listed place across the anchors on the baseline or planted run, every anchor proven, every\n"
+    "selected case green on the fixed code. Only a row taken as\n"
     f"`taken — not a test — <reason>` may be answered `not a test`. {RAISING_FAULT_SENTENCE} Do not edit `findings.md`; findings.md is the runner's audit file, and an\n"
     "edit of it is restored before the checks, so the edit alone never fails the attempt. After every\n"
     "attempt the runner also restores `status` and `implementation_status` in the change's `spec.md`,\n"
@@ -1368,6 +1390,182 @@ def split_guard_evidence(answer: str) -> tuple[list[str], str]:
     for line in answer.splitlines():
         (evidence if GUARD_EVIDENCE_LINE.fullmatch(line.strip()) else rest).append(line.strip())
     return evidence, "\n".join(rest)
+
+
+# --- The mechanism contract (spec review-mechanism, criteria 1-9) ---------------------------
+# A finding names the shared cause of its listed places in one final suffix, and a repair proves
+# every place the Where cell lists. The suffix rides inside the six-cell Finding cell, so the
+# findings reader, the release identity and the historical rows keep their form (criterion 7).
+
+MECHANISM_NAME = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+AMBIGUITY_MARK = "[AMBIGUITY]"
+# The final suffix's tail: the raw name, the optional choke point after `; Choke point:`, and at
+# most one trailing parenthesized or square-bracketed reference before an optional full stop.
+_MECHANISM_TAIL = re.compile(
+    r"Mechanism:\s*(?P<name>[^;|]*?)"
+    r"(?:\s*;\s*Choke point:\s*(?P<choke>[^;|]*?))?"
+    r"(?:\s*(?P<ref>\([^)|]*\)|\[[^]|]*\]))?"
+    r"\s*[.]?\s*$"
+)
+
+
+def normalize_mechanism(raw: str) -> str:
+    """The normalized mechanism name (spec, criterion 4): surrounding whitespace and backticks and
+    trailing punctuation stripped, letters lowercased, and every run of whitespace, underscores or
+    hyphens collapsed to one hyphen."""
+    text = raw.strip().strip("`").strip()
+    text = re.sub(r"[^\w\s]+$", "", text).rstrip("_").strip().lower()
+    return re.sub(r"[\s_-]+", "-", text).strip("-")
+
+
+def _mechanism_name_problem(name: str) -> str | None:
+    """Why a normalized name is no mechanism name: empty, longer than 64 characters, or malformed."""
+    if not (2 <= len(name) <= 64):
+        return f"`{name}` is {len(name)} characters long; a mechanism name has 2-64"
+    if not MECHANISM_NAME.fullmatch(name):
+        return f"`{name}` is no normalized mechanism name (lowercase letters, digits and hyphens only)"
+    return None
+
+
+def mechanism_suffix(finding: str) -> tuple[str, str | None] | None:
+    """The finding's final mechanism suffix as `(normalized name, choke point)`, or None without one.
+
+    The last `Mechanism:` outside quotation marks and backtick spans is the suffix; an earlier
+    quoted label never replaces it (spec, criterion 3). The name is normalized before it is
+    validated (decisions.md#Q-2, S-18). The choke point keeps its text: 1-120 characters without
+    `;` or `|`; at most one trailing parenthesized or square-bracketed reference follows the
+    suffix, and one trailing full stop is dropped.
+    """
+    # Preserve the distinction between escaped cell content and a raw table delimiter.
+    escaped_pipe = "\ue000"
+    finding = finding.replace(r"\|", escaped_pipe)
+    final_span = re.search(r"`(Mechanism:[^`]+)`\s*[.]?\s*$", finding)
+    if final_span:
+        finding = finding[: final_span.start()] + final_span.group(1) + finding[final_span.end() :]
+    masked = _QUOTED_SPAN.sub(lambda match: " " * len(match.group(0)), finding)
+    start = masked.rfind("Mechanism:")
+    if start < 0:
+        return None
+    match = _MECHANISM_TAIL.match(finding, start)
+    if match is None:
+        return None
+    choke = match.group("choke")
+    if choke is not None and not choke.strip() and match.group("ref"):
+        choke = match.group("ref")  # a bracketed text right after the marker is the target, not a reference
+    # The marker decides, not the truthiness of the capture: a `; Choke point:` with an empty
+    # target stays an empty target, so the length check refuses it (spec, criterion 3).
+    return normalize_mechanism(match.group("name").replace(escaped_pipe, "|")), (
+        choke.strip().replace(escaped_pipe, "|") if choke is not None else None
+    )
+
+
+def mechanism_exempt(cells: list[str]) -> bool:
+    """Whether a row reports no failure mechanism and needs no name: an ambiguity finding.
+
+    The Severity cell begins with the ambiguity mark or `AMBIGUITY`, or the Finding
+    cell begins with the mark after optional whitespace (decisions.md#Q-5, Q-8) - the runner's
+    existing open-ambiguity detection, applied to the exemption.
+    """
+    severity = cells[1].strip().lower()
+    finding = cells[5].lstrip().lower()
+    return (
+        severity.startswith("ambiguity")
+        or severity.startswith(AMBIGUITY_MARK.lower())
+        or finding.startswith(AMBIGUITY_MARK.lower())
+    )
+
+
+def mechanism_problem(cells: list[str]) -> str | None:
+    """Why a finding row breaks the mechanism contract, or None when it conforms.
+
+    Every new finding ends in a normalized mechanism name; a row without the suffix, or with an
+    empty, overlong or malformed name or choke-point target, is malformed (spec, criteria 3 and
+    9). An exempt ambiguity row needs nothing.
+    """
+    if mechanism_exempt(cells):
+        return None
+    suffix = mechanism_suffix(cells[5])
+    if suffix is None:
+        return f"{cells[0]}: the finding carries no final `Mechanism: <name>` suffix"
+    name, choke = suffix
+    problem = _mechanism_name_problem(name)
+    if problem:
+        return f"{cells[0]}: {problem}"
+    if choke is not None and not (1 <= len(choke) <= 120):
+        return f"{cells[0]}: the choke-point target is {len(choke)} characters; it has 1-120 without `;` or `|`"
+    return None
+
+
+def mechanism_of_row(cells: list[str]) -> str | None:
+    """The row's normalized mechanism name, or None when the row carries none it can be held to."""
+    suffix = mechanism_suffix(cells[5])
+    if suffix is None or _mechanism_name_problem(suffix[0]) is not None:
+        return None
+    return suffix[0]
+
+
+def mechanism_history(text: str) -> list[tuple[str, str]]:
+    """`(id, normalized name)` of every named finding row of findings.md, in document order.
+
+    The released loop rows and the phase-6 rows are read under their headings the way
+    `findings_rows` reads them; a row without a normalized name is left out (spec, criterion 8).
+    """
+    history: list[tuple[str, str]] = []
+    kind = ""
+    for line in text.splitlines():
+        if line.startswith("## "):
+            kind = ""
+            if line.startswith(RELEASE_HEADING):
+                kind = "released"
+            elif line.startswith("## Phase 6"):
+                kind = "phase-6"
+            continue
+        if kind == "released" and KEPT_FROM.match(line):
+            kind = ""  # what follows is the reviewers' words, carried as they came, not rows
+            continue
+        if not kind:
+            continue
+        cells = split_row(line)
+        if not cells or _furniture(cells):
+            continue
+        wide = len(cells) == len(RELEASED_COLUMNS) and LOOP_ID.fullmatch(cells[0])
+        if (kind == "released" and wide) or (kind == "phase-6" and len(cells) == len(ROW_COLUMNS)):
+            name = mechanism_of_row(cells)
+            if name:
+                history.append((cells[0], name))
+    return history
+
+
+def record_mechanism_history(record: str) -> list[tuple[str, str]]:
+    """`(id, normalized name)` of every named row of the loop record, in round order (criterion 8)."""
+    history: list[tuple[str, str]] = []
+    for cells in record_rows(record):
+        name = mechanism_of_row(cells)
+        if name:
+            history.append((cells[0], name))
+    return history
+
+
+def returning_mechanism_notices(rows: list[list[str]], findings_text: str, record: str | None) -> list[str]:
+    """`returning mechanism: <slug> (first seen in <ID>)` for every mechanism seen in this change before.
+
+    The sources in order: the released loop rows and the phase-6 rows of findings.md in document
+    order, then the loop record's earlier rounds in round order (spec, criterion 8). The earliest
+    recorded finding names the return; a row without a normalized name is never compared.
+    """
+    seen: dict[str, str] = {}
+    for row_id, name in [*mechanism_history(findings_text), *record_mechanism_history(record or "")]:
+        seen.setdefault(name, row_id)
+    notices: list[str] = []
+    reported: set[str] = set()
+    for cells in rows:
+        if mechanism_exempt(cells):
+            continue
+        name = mechanism_of_row(cells)
+        if name and name in seen and name not in reported:
+            reported.add(name)
+            notices.append(f"returning mechanism: {name} (first seen in {seen[name]})")
+    return notices
 
 
 def render_table(columns: list[str], rows: list[list[str]]) -> str:
@@ -3225,7 +3423,27 @@ FREE_REVIEW_BODY = (
 
 def free_round_prompt(head: str, diff: str) -> str:
     """The free round's prompt; the review and the availability probe of a free model build it alike."""
-    return "\n\n".join([FREE_REVIEW_BODY, head, ANSWER_FORMAT, f"## The implementation diff\n\n{diff}"])
+    return "\n\n".join(
+        [FREE_REVIEW_BODY, head, MECHANISM_ROW_INSTRUCTIONS, ANSWER_FORMAT, f"## The implementation diff\n\n{diff}"]
+    )
+
+
+def loop_round_prompt(body: str, head: str, diff: str) -> str:
+    """A paid round's prompt: the loop body, the round head, the mechanism instructions, the format, the diff.
+
+    The request comes before the diff and again after it: a long diff would bury it.
+    """
+    return "\n\n".join(
+        [
+            body.rstrip(),
+            head,
+            MECHANISM_ROW_INSTRUCTIONS,
+            ANSWER_FORMAT,
+            READ_REQUEST,
+            f"## The diff\n\n{diff}",
+            READ_REQUEST,
+        ]
+    )
 
 
 FREE_PROBE_HEAD = "Availability probe only. Reply with OK. Do not review the diff and do not request tools."
@@ -3523,6 +3741,12 @@ def run_swarm(
             # No arbitrary prose (including a refusal or context-limit error)
             # can certify a clean round. Commentary beside findings is kept.
             if not rows and answer.strip() != "No finding.":
+                raise MalformedAnswer(answer)
+            # The mechanism contract rides the format contract (spec, criterion 9): a finding
+            # without its normalized name is malformed and takes the round's one format retry.
+            problem = next((found for row in rows if (found := mechanism_problem(row))), None)
+            if problem:
+                print(f"review-loop: {problem}", file=sys.stderr)
                 raise MalformedAnswer(answer)
             answers[member] = answer
         except Exception as error:  # noqa: BLE001 - a member's failure is recorded, not raised, here
@@ -5147,7 +5371,7 @@ def review(root: Path, change: str) -> None:
         "06-review.md",
         change,
         "\n\n".join(["Write only your verdict now.", PHASE6_GUARD_INSTRUCTION]),
-        answer_format=PHASE6_ANSWER_FORMAT,
+        answer_format=PHASE6_MECHANISM_ANSWER_FORMAT,
     )
     reviewed = require_fresh_full_verification(root, change)
     begin_call(ctx, "review", CODEX, prompt)
@@ -5169,6 +5393,16 @@ def review(root: Path, change: str) -> None:
     replaced_thread: str | None = None
     if german_verdict(rows):
         answer, rows, thread, replaced_thread = language_replacement(ctx, answer, rows, thread, notices)
+    # The replacement is held to the same contract as the first answer; a malformed verdict is
+    # refused without a retry (spec, criterion 9), its text kept as rejected evidence.
+    problem = next((found for row in rows if (found := mechanism_problem(row))), None)
+    if problem is not None:
+        append(ctx.findings, rejected_review_block(answer, thread))
+        raise CallFailed(f"malformed finding output: {problem}")
+    returning = returning_mechanism_notices(rows, text, record)
+    notices.extend(returning)
+    for notice in returning:
+        print(f"review: {notice}")
     try:
         current_head, dirty, _ = review_tree_standing(root, change)
         untracked = set(_git_output(root, "ls-files", "--others", "--exclude-standard", "-z").split("\0"))
@@ -10711,6 +10945,40 @@ def _red_record_selected(record: bytes | None) -> bool:
     return isinstance(parsed, dict) and isinstance(parsed.get("selected"), list) and bool(parsed["selected"])
 
 
+def _red_failing_cases(record: bytes | None, token: str, selector: str) -> set[str]:
+    """The distinct failing case ids this invocation's record shows; empty when it shows none.
+
+    A case counts when its call phase failed by an ordinary assertion or pytest's own failed
+    outcome, not expected-failing - the qualifying failure `_red_record_fault` accepts, from this
+    invocation's record only. The count is evidence of a proof's breadth across a row's listed
+    places, never runtime line tracing (spec, criterion 5; decisions.md#Q-2).
+    """
+    if record is None:
+        return set()
+    try:
+        parsed = json.loads(record.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return set()
+    if not isinstance(parsed, dict) or parsed.get("schema") != 1 or parsed.get("token") != token:
+        return set()
+    if parsed.get("selector") != selector or not isinstance(parsed.get("phases"), list):
+        return set()
+    cases: set[str] = set()
+    for phase in parsed["phases"]:
+        if not isinstance(phase, dict) or not isinstance(phase.get("nodeid"), str):
+            continue
+        if not _red_own_selector(phase["nodeid"], selector):
+            continue
+        if (
+            phase.get("phase") == "call"
+            and phase.get("outcome") == "failed"
+            and not phase.get("expected")
+            and (phase.get("assertion") is True or phase.get("pytest_failed") is True)
+        ):
+            cases.add(phase["nodeid"])
+    return cases
+
+
 def _red_pre_record_diagnostic(done: subprocess.CompletedProcess, key: str | None) -> str:
     """The protected tail of pytest's combined output, within the line and character caps.
 
@@ -10901,7 +11169,14 @@ class GuardSourceProbe:
 
 
 def _attempt_tree_proof(
-    root: Path, test: str, key: str | None, tools: dict[str, str] | None, *, planted: bool, leg: str
+    root: Path,
+    test: str,
+    key: str | None,
+    tools: dict[str, str] | None,
+    *,
+    planted: bool,
+    leg: str,
+    failing: set[str] | None = None,
 ) -> str | None:
     """Run the named test on the attempt's tree under the runner-owned probe; None when the leg proves.
 
@@ -10978,7 +11253,10 @@ def _attempt_tree_proof(
                 limit=f"the {leg} time limit",
                 pass_fds=_lock_fds(owned),
             )
-        fault = _red_record_fault(_red_report_bytes(report), token, test, passing=not planted)
+        recorded = _red_report_bytes(report)
+        fault = _red_record_fault(recorded, token, test, passing=not planted)
+        if planted and failing is not None:
+            failing |= _red_failing_cases(recorded, token, test)
         if planted:
             if done.returncode != 1:
                 fault = (
@@ -11053,7 +11331,9 @@ def fixed_test_proof(root: Path, test: str, key: str | None, tools: dict[str, st
     return _attempt_tree_proof(root, test, key, tools, planted=False, leg="fixed-code proof")
 
 
-def guard_test_proof(root: Path, test: str, key: str | None, tools: dict[str, str] | None = None) -> str | None:
+def guard_test_proof(
+    root: Path, test: str, key: str | None, tools: dict[str, str] | None = None, *, failing: set[str] | None = None
+) -> str | None:
     """Prove an authorised guard repair on the attempt's code: planted red, then clean green (ADR 0023).
 
     The planted leg runs the named test with `STAGE2_PLANT_FAULT=1` and needs the qualifying red of
@@ -11061,9 +11341,11 @@ def guard_test_proof(root: Path, test: str, key: str | None, tools: dict[str, st
     show. The clean leg then reruns the same test without the switch and needs every case passing; a
     caller's value of the switch supplies neither launch. Each leg carries its own token, report and
     time limit; the tool, tree and ref safeguards of the fixed-code proof hold on both. The guard
-    marks are written only after both legs prove (spec, criteria 3, 4 and 7).
+    marks are written only after both legs prove (spec, criteria 3, 4 and 7). When `failing` is
+    given, the planted leg's distinct failing case ids are added to it, so a multi-place proof can
+    count them across anchors.
     """
-    planted = _attempt_tree_proof(root, test, key, tools, planted=True, leg="planted guard proof")
+    planted = _attempt_tree_proof(root, test, key, tools, planted=True, leg="planted guard proof", failing=failing)
     if planted is not None:
         return planted
     return _attempt_tree_proof(root, test, key, tools, planted=False, leg="clean guard proof")
@@ -11096,7 +11378,15 @@ def _red_first_refusal(
     return outcome
 
 
-def red_first(root: Path, baseline: str, test: str, key: str | None, tools: dict[str, str] | None = None) -> str | None:
+def red_first(
+    root: Path,
+    baseline: str,
+    test: str,
+    key: str | None,
+    tools: dict[str, str] | None = None,
+    *,
+    failing: set[str] | None = None,
+) -> str | None:
     """Run one named test against the baseline's code in a private repository of its own; None when it was red.
 
     The private checkout's `tests/` is the attempt's Git-visible tests, including tracked caches: a test of the
@@ -11229,7 +11519,10 @@ def red_first(root: Path, baseline: str, test: str, key: str | None, tools: dict
             except (CallFailed, verify_lock.VerifyLockError) as error:
                 outcome = f"{test}: {scrub(str(error), key)}"
             else:
-                outcome = _red_first_refusal(test, selector, token, _red_report_bytes(report), done, key)
+                recorded = _red_report_bytes(report)
+                outcome = _red_first_refusal(test, selector, token, recorded, done, key)
+                if failing is not None:
+                    failing |= _red_failing_cases(recorded, token, selector)
     except (CallFailed, Refused, OSError, verify_lock.VerifyLockError) as error:
         outcome = f"{test}: {scrub(str(error), key)}"
     finally:
@@ -11280,10 +11573,38 @@ def fixed_status(ident: str, rest: str) -> str:
         ref = body.partition("—")[2].strip()
         if not ref:
             return f"{ident}: `fixed — guard test` without the named test"
-        problem = _test_ref_problem(ref)
-        return f"fixed — guard test — {ref}" if problem is None else f"{ident}: {problem}"
-    problem = _test_ref_problem(body)
-    return f"fixed — {body}" if problem is None else f"{ident}: {problem}"
+        problem = _anchors_problem(ref)
+        if problem is not None:
+            return f"{ident}: {problem}"
+        return "fixed — guard test — " + ", ".join(
+            dict.fromkeys(part.strip() for part in ref.split(",") if part.strip())
+        )
+    problem = _anchors_problem(body)
+    if problem is not None:
+        return f"{ident}: {problem}"
+    return "fixed — " + ", ".join(dict.fromkeys(part.strip() for part in body.split(",") if part.strip()))
+
+
+def status_anchors(fix: str) -> list[str]:
+    """The test anchors a fixed status names, in order; empty when the status names none.
+
+    One anchor keeps the historical form; a multi-place proof names several anchors on one line,
+    comma-separated (spec, criterion 6; decisions.md#Q-2). The `not a test` route names none.
+    """
+    if fix.startswith("fixed — not a test"):
+        return []
+    for prefix in ("fixed — guard test — ", "fixed — "):
+        if fix.startswith(prefix):
+            return list(dict.fromkeys(part.strip() for part in fix[len(prefix) :].split(",") if part.strip()))
+    return []
+
+
+def _anchors_problem(ref: str) -> str | None:
+    """Why a fixed line's anchor list is not provable, or None when every anchor is one."""
+    anchors = [part.strip() for part in ref.split(",") if part.strip()]
+    if not anchors:
+        return f"`{ref}` names no test anchor"
+    return next((problem for anchor in anchors if (problem := _test_ref_problem(anchor))), None)
 
 
 def guard_authorised(status: str) -> bool:
@@ -11348,7 +11669,10 @@ def check_repair_answer(
     may be refreshed by the runner. A row the orchestrator took as `taken — guard test — <reason>`
     with a nonempty reason may be answered `fixed — guard test — tests/<path>::<function>`; its named
     test must define `STAGE2_PLANT_FAULT` in its own source, and the runner proves it planted red and
-    clean green on the attempt's code instead of the baseline route (spec, criteria 2, 3 and 6). Only
+    clean green on the attempt's code instead of the baseline route (spec, criteria 2, 3 and 6). A
+    fixed line may name several anchors, comma-separated (spec, criterion 6); every anchor is proven,
+    and a mechanism row whose Where lists two or more places needs at least one distinct failing case
+    per place across the anchors' baseline or planted runs (spec, criterion 5). Only
     when no problem stands do the red-first runs start, one pytest run
     per named test; every text is scrubbed with the key.
     """
@@ -11431,11 +11755,11 @@ def check_repair_answer(
                 "`taken — guard test — <reason>` with a nonempty reason opens the planted proof"
             )
             continue
-        test = fix[len("fixed — guard test — ") :] if guard else fix[len("fixed — ") :]
-        function = test.partition("::")[2]
-        body = _read_quietly(ctx.root / test.partition("::")[0])
-        if not defines_test(body, function):
-            problems.append(f"{ident}: {test} defines no function `def {function}(`")
+        for anchor in status_anchors(fix):
+            function = anchor.partition("::")[2]
+            body = _read_quietly(ctx.root / anchor.partition("::")[0])
+            if not defines_test(body, function):
+                problems.append(f"{ident}: {anchor} defines no function `def {function}(`")
     for place, rows_before, rows_now in (
         ("released", before[0], released_now),
         ("phase-6", before[1], phase6_now),
@@ -11452,29 +11776,45 @@ def check_repair_answer(
     marks: dict[str, str] = {}
     for _place, row in taken:
         fix = fixes[row[0]]
-        if fix.startswith("fixed — guard test — tests/"):
-            anchor = fix[len("fixed — guard test — ") :]
-            outcome = guard_test_proof(ctx.root, anchor, key, tools)
-            if outcome is not None:
-                problems.append(f"{row[0]}: {outcome}")
-                continue
-            # Both legs proved - planted red under the runner's own switch, clean green without it,
-            # both on this attempt's code: the mark states exactly what was shown, distinct from an
-            # ordinary repair's baseline mark (spec, criterion 7; ADR 0023).
-            marks[row[0]] = f"yes — guard test — {anchor}"
-        elif fix.startswith("fixed — tests/"):
-            anchor = fix[len("fixed — ") :]
-            outcome = red_first(ctx.root, baseline, anchor, key, tools)
-            if outcome is None:
-                outcome = fixed_test_proof(ctx.root, anchor, key, tools)
-            if outcome is not None:
-                problems.append(f"{row[0]}: {outcome}")
-                continue
-            # The proof ran and passed: the mark states exactly what was shown (R-24, the maintainer's
-            # answer C in the night interview of 2026-10-20). A row without a proof gets no mark.
-            marks[row[0]] = f"yes — {anchor}"
-        elif fix.startswith("fixed — not a test"):
+        if fix.startswith("fixed — not a test"):
             marks[row[0]] = "no — not a test"
+            continue
+        guard = fix.startswith("fixed — guard test — ")
+        anchors = status_anchors(fix)
+        # A mechanism row whose Where lists two or more places proves breadth: the anchors
+        # together must show at least one distinct failing case per place on the baseline or
+        # planted run (spec, criterion 5; decisions.md#Q-3, Q-4, Q-10). The count says the proof
+        # reached every listed place, not that each case exercises it - phase 6 reviews that.
+        name = mechanism_of_row(row)
+        places = where_places(row[4], ctx.root, ctx.change) if name else []
+        needing = len(places) if name and len(places) >= 2 else 0
+        failing: set[str] = set()
+        for anchor in anchors:
+            if guard:
+                outcome = guard_test_proof(ctx.root, anchor, key, tools, failing=failing)
+            else:
+                outcome = red_first(ctx.root, baseline, anchor, key, tools, failing=failing)
+                if outcome is None:
+                    outcome = fixed_test_proof(ctx.root, anchor, key, tools)
+            if outcome is not None:
+                problems.append(f"{row[0]}: {outcome}")
+        if needing and len(failing) < needing:
+            problems.append(
+                f"{row[0]}: the anchors' runs show {len(failing)} distinct failing case(s), but the "
+                f"Where cell lists {needing} places; every place needs its own failing case on the "
+                "baseline or planted run"
+            )
+        if problems:
+            continue
+        if guard:
+            # Both legs proved for every anchor - planted red under the runner's own switch, clean
+            # green without it, on this attempt's code: the status and the mark list the anchors in
+            # order (spec, criterion 6; ADR 0023).
+            marks[row[0]] = "yes — guard test — " + ", ".join(anchors)
+        else:
+            # The proofs ran and passed: the mark states exactly what was shown (R-24, the
+            # maintainer's answer C in the night interview of 2026-10-20).
+            marks[row[0]] = "yes — " + ", ".join(anchors)
     if problems:
         return {}, {}, [scrub(problem, key) for problem in problems]
     return {ident: scrub(status, key) for ident, status in fixes.items()}, marks, []
@@ -11722,6 +12062,70 @@ def where_is_test_only(cell: str, root: Path = REPO_ROOT) -> bool:
     """
     locations = where_locations(cell, root)
     return bool(locations) and all(location == "tests" or location.startswith("tests/") for location in locations)
+
+
+# A Where token that is only a line or range and inherits the path named before it
+# (decisions.md#Q-9): `989-993`, `:989-993`, `#L989` or `#L989-L993`.
+_WHERE_RANGE_ONLY = re.compile(r"(?::|#L?)?[0-9]+(?:[-–]#?L?[0-9]+)?")
+
+
+def _where_line_span(suffix: str) -> str:
+    """The line span a location suffix names: `:5` and `#L5` name the same place, ranges keep their bounds."""
+    numbers = re.findall(r"[0-9]+", suffix)
+    return "-".join(numbers) if numbers else ""
+
+
+def where_places(cell: str, root: Path, change: str | None = None) -> list[tuple[str, str]]:
+    """The distinct places a Where cell lists, as `(path, span)` pairs: tracked production code only.
+
+    A place is a distinct tracked file with its optional line or range suffix (`:line`,
+    `:line-line`, `#L<line>`, `#L<line>-L<line>`); `:line` and `#L<line>` are one place, a bare
+    path yields when a line-specific entry names the same file, and distinct ranges stay distinct
+    even when they overlap (spec, criterion 5). A comma-separated bare range inherits the path
+    before it (decisions.md#Q-9). Rows under `tests/` and the change folder's plans are no
+    places, and neither are untracked paths or directory grants (decisions.md#Q-4). The reading
+    never refuses: counting a proof's breadth must not raise where the strict `where_locations`
+    already did.
+    """
+    tracking = where_tracking(root)
+    folder = f"plans/changes/{change}/" if change else ""
+    places: list[tuple[str, str]] = []
+    previous = ""
+    cell = re.sub(r"\[[^\]]*\]\(([^)]+)\)", r" \1 ", cell)
+    after_comma = False
+    for token in re.split(r"(,)|[\s;]+|\\\|", cell):
+        if token is None or not token:
+            continue
+        if token == ",":
+            after_comma = True
+            continue
+        inherited = after_comma
+        after_comma = False
+        wrappers = {"`": "`", "*": "*", "_": "_", '"': '"', "'": "'", "(": ")", "<": ">"}
+        while len(token) >= 2 and token[0] in wrappers and token[-1] == wrappers[token[0]]:
+            token = token[1:-1]
+        if token not in tracking.exact:
+            # Punctuation comes off the end; at the start only an unmatched wrapper does, so `.github/` keeps its dot.
+            token = token.rstrip(_WHERE_TRAILING).lstrip("\"'`<([{*")
+        if not token or _WHERE_URL.match(token):
+            continue
+        if inherited and _WHERE_RANGE_ONLY.fullmatch(token):
+            if previous and not (previous.startswith("tests/") or (folder and previous.startswith(folder))):
+                places.append((previous, _where_line_span(token)))
+            continue
+        suffix_match = _WHERE_LOCATION.search(token)
+        suffix = suffix_match.group(0) if suffix_match else ""
+        path = _where_token_path(token[: -len(suffix)] if suffix else token, root, tracking)
+        if not path or path not in tracking.exact:
+            previous = ""
+            continue  # untracked paths and directory grants are no places (decisions.md#Q-4)
+        previous = path
+        if path == "tests" or path.startswith("tests/") or (folder and path.startswith(folder)):
+            continue
+        places.append((path, _where_line_span(suffix) if suffix else ""))
+    # A bare path yields when a line-specific entry names the same file; identical places count once.
+    line_paths = {path for path, span in places if span}
+    return list(dict.fromkeys(place for place in places if place[1] or place[0] not in line_paths))
 
 
 # The findings.md block a repair run appends for the rows handed to the orchestrator, and the reason
@@ -15469,8 +15873,7 @@ def _review_round(
         head = f"This is round {round_number}; you are `{member}`."
         if free:
             return free_round_prompt(head, diff)
-        # The request comes before the diff and again after it: a long diff would bury it.
-        return "\n\n".join([body.rstrip(), head, ANSWER_FORMAT, READ_REQUEST, f"## The diff\n\n{diff}", READ_REQUEST])
+        return loop_round_prompt(body, head, diff)
 
     for member in members:
         endpoints[member] = (OPENCODE, member, "max")
@@ -15713,6 +16116,11 @@ def _review_round(
             kept = rest if rows else outcome
             if kept.strip():
                 reviewer_blocks.append((member, kept.strip()))
+        # A mechanism an earlier round of this change already named is reported, against the
+        # pre-round findings and record only (spec, criterion 8); the round text stays as it was.
+        for notice in returning_mechanism_notices(numbered, findings_text, record):
+            print(f"review-loop: {notice}")
+            notes.append(notice)
         if cut_note:
             statements.append(
                 f"{CUT_LINE} {cut_note}. A clean answer over a cut diff does not end the loop; the rest of "

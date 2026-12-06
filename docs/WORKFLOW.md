@@ -2300,6 +2300,59 @@ stay in the tests so the proof can be repeated, and the blocking gate
 `guard-test-environment` refuses any verification run, local or hosted,
 while the switch is present, whatever its value.
 
+### Findings carry one mechanism; a multi-place proof covers every place
+
+A review finding reports a shared failure mechanism, not one spot (bead
+coding-harness-har2.1). The free loop rounds, the paid rounds and phase 6
+group sibling places that share one cause into one row, name every affected
+place the reviewer can establish in the Where cell, and end the finding cell
+with a final `Mechanism: <name>` suffix — 2–64 lowercase letters, digits and
+hyphen-separated groups — optionally followed by `; Choke point: <target>`
+when the reviewer knows the one place whose correction closes the listed
+instances, and by at most one trailing parenthesized or square-bracketed
+reference such as `(criteria 3 and 5)`. A choke point outside the affected
+places is named in the Where cell, never only in the finding text. The
+spec review stays without the suffix: its answer format, its prompt and its
+readers keep their own contract, and historical rows without a name remain
+valid wherever they are read.
+
+The runner normalizes before it validates: surrounding whitespace and
+backticks and trailing punctuation come off, letters are lowercased, and runs
+of whitespace, underscores and hyphens collapse to one hyphen — `Repair_Scope.`
+and `repair scope` are one mechanism. An ambiguity finding (Severity `AMBIGUITY`
+or starting with the `[AMBIGUITY]` mark, or a finding that starts with it)
+reports no failure mechanism and needs no name. A finding without the suffix,
+or with an empty, overlong or malformed name or choke-point target, is
+malformed: a loop round takes the one format retry every malformed answer
+takes, and a phase-6 verdict is refused without a retry, its text kept as
+rejected evidence. An earlier quoted `Mechanism:` label in the finding text
+never replaces the final suffix.
+
+When a new finding repeats a mechanism an earlier round of the same change
+already named, the runner reports `returning mechanism: <slug> (first seen in
+<ID>)` beside the round or the verdict. The sources in order are findings.md's
+released loop rows and phase-6 rows in document order, then the loop record's
+earlier rounds in round order; the earliest recorded finding names the return,
+and rows without a normalized name never compare. The notice is information:
+taking the finding stays the orchestrator's decision.
+
+A repair of a mechanism row whose Where cell lists two or more places proves
+breadth: its fixed line may name several test anchors, comma-separated, and
+the anchors' baseline or planted-fault runs together must show at least one
+distinct failing case per listed place before the repair is accepted. Every
+anchor is proven on its own — red first, or both guard legs — and every
+selected case of every anchor must pass on the repaired or clean tree; the
+fixed status and the Broke-a-test mark list the anchors in the answer's order.
+The count is evidence of a proof's breadth, not runtime line tracing: it does
+not guarantee that each case exercises its intended place, and phase 6
+reviews that the tests address the listed places. A place is a distinct
+tracked production file with its optional line or range; `:line` and `#Lline`
+are one place, a bare path yields when a line entry names the same file,
+distinct overlapping ranges stay distinct, a comma-separated bare range
+inherits the path before it, and tests, the change folder's plans, untracked
+paths and directory grants are no places. Rows without a mechanism name,
+`not a test` rows and hand repairs keep their own routes.
+
 ### When the same mechanism returns
 
 On 2026-10-27 three runner pull requests (#228, #250, #258) took 14 phase-6
