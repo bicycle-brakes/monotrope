@@ -57,3 +57,15 @@ Research for `kit-probe-red-cases` (bead coding-harness-f921, class `bounded`). 
 - Make the tests independent of this repository's inventory: `tests/test_ci.py` (the two test functions, plus their helper `gates()` use). No change to `scripts/kit/probe.py` is needed.
 - Give them a reason: `scripts/kit/probe.py` (`REIST_NICHT`, two new entries with a reason from `GRUENDE`, and `DECKEL` raised from 52 to 54 with a dated comment, because the list is at its cap). Whichever reason is chosen must pass the mapping rule above; the closed set has no term for "the runner cannot be listed in an empty repository", which is the kind of gap the comment above `REIST_NICHT` describes.
 - Either option also touches the `tests/test_ci.py` line in `scripts/kit/manifest.yaml` only if the test file's role changes; no role change is implied by either option as the topic describes them.
+
+## Measured by the orchestrator — 2026-12-07 (detached job `20261207T183932Z-aed3f7`, branch base `origin/main` `122dfd932`)
+
+The probe was run in three forms on the same tree:
+
+| Form | Command | Result |
+|---|---|---|
+| A, gate form | `PYTHON=<abs>/.venv/bin/python .venv/bin/python scripts/kit/probe.py --strict` | exit 0, no red case |
+| B, bare, PATH's `python3` (3.9.6 on this machine) | `python3 scripts/kit/probe.py --strict`, `PYTHON` unset | exit 1: the probe itself fails at import (line 42) under an interpreter below the floor |
+| C, bare, floor interpreter | `python3.12 scripts/kit/probe.py --strict`, `PYTHON` unset | exit 2: `BLOCK` — 2 red cases without a declared reason |
+
+Cause (read in the code, consistent with the three results): the probe starts the throwaway repository's suite with its own interpreter (`sys.executable`, `scripts/kit/probe.py` line 509) but hands down the caller's environment without `PYTHON` (line 505). The two cases run `bash scripts/verify_all.sh --list` inside the throwaway repository, which has no `.venv`; `verify_all.sh` then takes the `python3` on PATH that imports PyYAML, or exits 2 with "no python3 with PyYAML" (lines 53–65) — on this machine PATH's `python3` is 3.9.6. With `PYTHON` exported (form A, `make verify`, CI) the same two cases are green. `verify_all.sh` behaves as its comment says ("Whoever needs another place sets $PYTHON"); the probe is the caller that knows the interpreter and does not pass it on. The failure messages of the two cases themselves were not captured (the probe runs pytest with `--tb=no`).
