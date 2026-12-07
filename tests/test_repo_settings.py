@@ -1455,6 +1455,17 @@ def codeowners_findings(root: Path) -> list[str]:
         if not named:
             findings.append(f"{prefix}: its own entry names no roster owner")
             continue
+        own_index = max(i for i, (p, _) in enumerate(entries) if _is_own_entry(p, prefix))
+        later_inside = [
+            pattern.lstrip("/")
+            for pattern, owners in entries[own_index + 1 :]
+            if prefix.endswith("/") and pattern.lstrip("/").startswith(prefix) and not named & set(owners)
+        ]
+        if later_inside:
+            # A later line for a path inside the decision path, even one no file has yet
+            # (a future ADR), would take it from the owner once the file exists.
+            findings.append(f"{later_inside[0]}: a later entry takes {', '.join(sorted(named))} away from {prefix}")
+            continue
         for file in _files_below(root, prefix):
             effective: list[str] = []
             for pattern, owners in entries:
@@ -1464,6 +1475,16 @@ def codeowners_findings(root: Path) -> list[str]:
                 findings.append(f"{file}: a later entry takes {', '.join(sorted(named))} away from {prefix}")
                 break
     return findings
+
+
+def test_a_later_line_for_a_future_file_in_a_decision_path_goes_red(tmp_path: Path) -> None:
+    """Phase-6 row R-1: a later line naming another owner for a file that does not exist yet is caught."""
+    root = _instance(tmp_path, "/docs/adr/ @owner\n/decisions/gates.yaml @owner\n/docs/adr/future.md @other\n")
+    findings = codeowners_findings(root)
+    assert any("docs/adr/future.md" in finding for finding in findings), findings
+    (tmp_path / "same").mkdir()
+    same = _instance(tmp_path / "same", "/docs/adr/ @owner\n/decisions/gates.yaml @owner\n/docs/adr/future.md @owner\n")
+    assert codeowners_findings(same) == []
 
 
 def _instance(
