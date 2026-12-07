@@ -14,11 +14,9 @@ docs/WORKFLOW.md (maintainer, 2026-10-26 and 2026-10-27).
   around it and nothing a tool produces is written by hand. An existing
   side route becomes a tracked item, folded in by its own change; the rule
   holds through a check that goes red (maintainer, 2026-11-16).
-- **One decision block a day.** Questions and merge requests for the
-  maintainer are collected for one block at `<time, default 15:00>` local
-  time, each with its context and a recommendation; work that does not
-  depend on the answer goes on meanwhile. A security question, a leak-check
-  block or a stop that blocks every lane is asked at once.
+- **One decision block a day** at `<time, default 15:00>` local time: its
+  rules stand in this repository's `docs/WORKFLOW.md`, section "The question
+  protocol"; this template restates none of them.
 - **Lanes stay busy.** By day up to `<number, default 3>` foreign-model calls
   run at once from a visible queue; when a lane frees, the next item starts.
 - **The second finding of one mechanism ends case-by-case repair.** When a

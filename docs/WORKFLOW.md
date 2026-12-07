@@ -206,15 +206,55 @@ asking questions that lay too deep technically to be answerable.
 
 **One decision block a day** (maintainer, 2026-10-27). Questions and merge
 requests for the maintainer are collected and put in one block at 15:00
-local time, each in the protocol's form; work that does not depend on the
-answer goes on meanwhile. A security question, a leak-check block or a
-stop that blocks every lane is asked at once. A night run keeps its own
-rule (record, park, continue).
+local time, each in the protocol's form and in the order the frontier rule
+below sets; work that does not depend on the answer goes on meanwhile. A
+night run records a question and goes on with other work; the appetite is no
+reason to park (see the last rule below).
+
+**Which question comes next: the frontier** (bead `coding-harness-e4zd`,
+maintainer, 2026-12-04 and 2026-12-06). Only a question whose prerequisites are
+settled is on the frontier. Among those, the next one asked is the one that
+brings the most open questions onto the frontier if its recommended answer is
+taken; a tie goes to the question blocking more lanes (changes), then to the
+one first dated in a bead note, an `asked:` line or a handover. A question no
+one has dated yet ranks after the dated ones.
+
+- **Yes accepts.** Every question except the ADR question is worded so that
+  "yes" or "Ja", equally with "ok", accepts the recommendation and its shown
+  downside. The ADR question keeps its literal meaning: yes and no answer
+  whether an ADR is needed, and the answer is recorded exactly as stated.
+- **Recommendation and real alternatives.** A question names its
+  recommendation and up to two real alternatives; it says so when only one
+  exists and invents none. Where more than two exist, it names the two
+  strongest and the number omitted. A decision with no defensible alternative
+  is not asked: it is recorded with its reason and shown for information.
+- **The 15:00 block** is one list in that ranking, each question answerable on
+  its own, with at most the first frontier question per change; one question
+  at a time holds per change. A question that belongs to no change stands
+  under its bead, or as its own entry if it has none. A merge request is
+  listed apart from the questions and counts toward neither their ranking nor
+  their cap.
+- **Urgent first.** A security question, a leak-check block or a stop blocking
+  every lane is still asked at once; if it has an open prerequisite, that
+  prerequisite is asked first, and the two count as one question of their
+  change for the one-question rule.
+- **Who frames it.** A reviewer reports an ambiguity without choosing; the
+  orchestrator frames the question. A bead note or a handover parks a question
+  at once; it reaches the next 15:00 block once its prerequisites are settled.
+- **The plan card** is a notice the maintainer may veto, not a question, unless
+  it widens the scope; then it keeps its six fixed lines and its last line is
+  worded so that yes accepts the wider scope.
+- **The appetite never parks a lane.** When phase 4 reaches its original
+  appetite, the lane goes on with a doubled appetite and the appetite question
+  enters the 15:00 block for information: one line with the change, the time
+  used against the appetite and what holds, needing no answer. At twice the original appetite the
+  change is cut to a draft pull request that lists the open findings, and the
+  maintainer decides at the merge.
 
 The form of a question to a person is set out in
 [`prompts/02-spec.md`](../prompts/02-spec.md): the goal in one sentence, the
 options as **consequences** rather than mechanisms, a recommendation with its
-reason, and what happens if the answer is "ok". That is the decision record
+reason, and what happens if the answer is yes (Ja, ok). That is the decision record
 (MADR) in the form of a question.
 
 **Every question carries its context** (ADR 0018). Before any options, the
@@ -2353,13 +2393,13 @@ one central check point or a fail-closed rule replaced the case repairs
   so far. The maintainer chooses; a case repair stays possible when the
   maintainer says so.
 - **By day the session stops and asks**; at night the rule below applies.
-  An appetite that runs out is not such a stop: by day and at night the
-  session extends it by itself once, up to twice the card's appetite, and
-  says so in its next status message or the night's ledger. By day it asks
-  at twice the appetite, at an open `[DECISION]` or at a structural choice
-  like this one; at night those cases go to the night rules (cut, park or
-  drop) (maintainer, 2026-10-30; `prompts/04-implement.md`, "The appetite
-  is a stop").
+  An appetite that runs out is not such a stop and never parks a lane: by
+  day and at night the session goes on with a doubled appetite and the
+  question enters the 15:00 block for information; at twice the appetite the
+  change is cut to a draft pull request listing the open findings (maintainer,
+  2026-10-30 and 2026-12-06; "The question protocol"). By day it asks at an
+  open `[DECISION]` or at a structural choice like this one; at night those
+  two cases go to the night rules.
 - **When no choke point closes it, the spec names the boundary.** On
   2026-10-30 the machine lock (bead coding-harness-p6mu) met the same
   mechanism in nine phase-6 rows: a protected descendant outliving the
@@ -2506,9 +2546,11 @@ day session would ask:
    data terms expire on `2026-11-30`), record drafted ADR-0018 interview
    questions in the bead's notes (`tools/bd update <id> --append-notes` then
    `tools/bd dolt push`), and park so the lane takes the next ready bead.
-4. **Appetite buffer (maintainer, 2026-11-25):** An unattended lane parks a
-   change for appetite only once a +50 % buffer (150 % of the declared
-   appetite) is spent; it never extends an appetite silently.
+4. **Appetite (maintainer, 2026-11-25, revised 2026-12-06):** The appetite
+   never parks a lane. At the declared appetite the lane goes on with a
+   doubled appetite and says so in the run's status; at twice the declared
+   appetite the change is cut to a draft pull request that lists the open
+   findings ("The question protocol").
 5. **Multi-day Antigravity runs (maintainer, 2026-11-25):** A 72-hour
    unattended run on Antigravity (`agy` with `gemini-4-neon-high`, started
    with `HARNESS_UNATTENDED=1` and a run settings file where every `ask` is

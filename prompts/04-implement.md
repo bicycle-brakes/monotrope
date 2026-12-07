@@ -69,37 +69,39 @@ status message names it. A model running under the Stage-2 runner never calls
 it: the runner logs its attempts itself. When a reading shows the time used
 has reached the appetite, stop once, in the labels above and in this order.
 The first stop is a checkpoint, not a question, by day and at night
-(maintainer, 2026-10-30: the limits must not be so hard that the maintainer is
-asked all the time): the session extends the appetite by itself once, up to
-twice the card's appetite, says so in its next status message or the night's
-ledger, and writes the extension under `## Time used`. By day it asks with the
-block below only when twice the appetite is reached, when a `[DECISION]` stands
-open, or when a second finding of one mechanism needs a structural choice
-(`docs/WORKFLOW.md` §4). At night those same three cases are decided by the
-night rules — cut, park or drop — instead of a question:
+(maintainer, 2026-10-30 and 2026-12-06: the appetite never parks a lane): the
+session goes on with a doubled appetite, writes the extension under `## Time
+used`, and the appetite question enters the 15:00 block for information only.
+At twice the card's appetite the change is cut to a draft pull request that
+lists the open findings; the maintainer decides at the merge. An open
+`[DECISION]` is asked as that decision itself, in the protocol's form (the
+recommendation, real alternatives, yes accepts; `docs/WORKFLOW.md`, The
+question protocol). The block below is asked only when a second finding of one
+mechanism needs a structural choice about the change itself (`docs/WORKFLOW.md`
+§4):
 
 ```text
-expected:   the appetite and the done-criterion of the card
-found:      the time used, read from `date`; what holds and what is open
+expected:   the done-criterion of the card, and the mechanism that needs a
+            structural choice
+found:      what holds and what is open
 relevant:   what the open part needs
-proposal:   continue, cut, park or drop — recommend one, with its reason
+proposal:   one of continue, cut, park or drop, with its reason, then the two
+            strongest others and the number omitted (the question protocol)
 ```
 
-- **continue** — the maintainer names a new appetite, as a total.
+- **continue** — the maintainer chooses the structure and the work goes on.
 - **cut** — the done-criterion narrows to what already holds; only the work
   that makes that part pass its verification follows, and the stop and the
   pull request name what is cut as not-now.
 - **park** — work stops and stays on its branch; the session ends with the
-  resumption line.
+  resumption line. Never for the appetite alone.
 - **drop** — the change is abandoned, and the reason goes into the handover.
 
-Only the maintainer answers *continue*; an orchestrating session may answer cut,
-park or drop. While the stop waits, build nothing further; if the session must
-end first, park. Write the answer under `## Time used`: the new appetite or
-narrowed `Done when:` (each replaces the card's line), or park or drop. The stop
-comes once per appetite — after *continue* the next comes when the new appetite
-is reached, with no reminder, countdown or check-in before it (your own readings
-of `date` are none of these). A plan without a card has no appetite: run without
+While the stop waits, build nothing further; if the session must end first,
+park. The appetite itself is never a reason to park: it doubles once by itself
+and at twice its first value the change is cut to a draft pull request. Write
+the answer under `## Time used`: the narrowed `Done when:` (it replaces the
+card's line), or park or drop. A plan without a card has no appetite: run without
 the stop, end the "done:" line with `of no appetite set`, and set none yourself.
 
 **The last line says how the session ended.** When phase 4 ends, its last line
