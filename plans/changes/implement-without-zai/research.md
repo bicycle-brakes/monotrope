@@ -1,0 +1,77 @@
+---
+title: "Research — implement-without-zai"
+status: draft
+implementation_status: none
+date: 2026-12-04
+last_reviewed: 2026-12-04
+updated: 2026-12-06
+supersedes: null
+superseded_by: null
+bead: coding-harness-364q
+owner: Data Architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: claude-code, version: "2026-12-04", model: "glm-5.3-flash"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [research]
+class: bounded
+---
+
+# implement without zai — Research
+
+## Topic (bead coding-harness-364q)
+
+> Topic: the routes of the runner's implement step. Today implement() in scripts/stage2.py checks the Z.ai endpoint (GLM_FLASH) before any route and refuses once its terms have expired (2026-12-08). Maintainer, 2026-12-04: build it in this night run; implement runs on Sonnet first, then Codex. Deadline: before 2026-12-08. Part of coding-harness-wq1m (one model registry), taken out as a small change of its own. Explore for small changes also starts on Z.ai (scripts/stage2.py, endpoint = GLM_FLASH) and moves to Haiku; the last draft fallback moves to Opus.
+
+Stage-2 call, 2026-12-04: explore · attempt 1 · route flash · endpoint glm-coding-plan · model glm-5.3-flash · leak check clean over 1404 files, 6618 commits, 12 rules.
+
+## Runner exploration — 2026-12-04
+
+The exploration is complete. Here is the research, ready to append to `plans/changes/implement-without-zai/research.md`.
+
+---
+
+**Neighbours** (for the `neighbours:` header): `plans/changes/stage2-off-reason/spec.md` (active, `class: bounded`, bead coding-harness-73gi.6 — the `--stage2-off <REASON>` verb set and reason recording) · `plans/specs/implementation-verification/spec.md` (living spec — the implement/repair post-run checks this verb runs) · `plans/changes/archive/2026-10-07-stage2-flash-runner/spec.md` (bead coding-harness-qcp — introduced implement on GLM Flash) · `plans/changes/archive/2026-11-06-haiku-5-5/spec.md` (bead coding-harness-eao — Haiku 5.5 as the Stage-1 explore route) · `plans/changes/archive/2026-11-06-terms-expiry/spec.md` (bead coding-harness-abra — paid-terms expiry, ADR 0022).
+
+## What exists today
+
+**The implement routes.** `implement()` in `scripts/stage2.py` (`def implement`, scripts/stage2.py:13632) takes its first route from `first = SONNET if stage2_off is not None else GLM_FLASH` (scripts/stage2.py:13634) and runs `preflight(root, change, first, required=("plan.md",))` with it (scripts/stage2.py:13635). With Stage 2 on, the route list is three entries (scripts/stage2.py:13652-13656): `(GLM_FLASH, key, "flash", None)`, `(GLM_FLASH, key, "flash-repair", "first Flash post-run check failed")`, `(SONNET, None, "stage-1", "two Flash post-run checks failed")`; with `--stage2-off` it is the single entry `(SONNET, None, "stage-1", stage2_off)` (scripts/stage2.py:13659). The GLM credential is read before the routes exist when Stage 2 is on — a missing `GLM_KEY` refuses the whole verb (scripts/stage2.py:13648-13651). The attempts then go through the shared loop `run_attempts` (scripts/stage2.py:12672), which re-checks admission and leak state per attempt through `begin_work_call` → `checked_prompt` (scripts/stage2.py:2086-2106, 2028-2060; the comment at scripts/stage2.py:2052-2054 states a scan crossing UTC midnight re-refuses at that boundary), with targeted post-run checks (`verify_mode="targeted"`, scripts/stage2.py:13694).
+
+**Why implement refuses after 2026-12-08.** `GLM_FLASH = ("glm-coding-plan", "glm-5.3-flash", "max")` (scripts/stage2.py:221), and `glm-coding-plan` is the one entry of `SUBSCRIPTION_TERMS_ENDPOINTS` (scripts/stage2.py:228). `preflight` runs `declaration_problem(root, endpoint[0], endpoint[1])` (scripts/stage2.py:1982), which for a subscription endpoint runs `subscription_terms_problem` (scripts/stage2.py:1886-1889). That reads the model's `modelle_terms` record and refuses without a dated reading or once `valid_until < terms_today()` (scripts/stage2.py:2215-2228, 2246-2259; UTC seam `terms_today`, scripts/stage2.py:2169-2176). `model-endpoints.yaml` declares `valid_until: "2026-12-08"` for all three glm models, sourced "maintainer's statement in the conversation, 2026-11-15: 2026-12-08 is the last day of the Z.ai subscription" (model-endpoints.yaml:130-142). Because this check sits in `preflight`, which runs before the route list is even built, an expired record stops the whole `implement` verb — the Sonnet and stage-1 routes inside `run_attempts` are never reached. The refusal wording is "the Z.ai subscription for glm-5.3-flash expired on 2026-12-08; no further call runs on it" (template at scripts/stage2.py:2227). A seven-day warning prints before each Z.ai call (`TERMS_WARNING_DAYS = 7`, `subscription_terms_warnings`, scripts/stage2.py:2262-2289) — active since 2026-12-01.
+
+**The explore route for small changes.** `explore()` (scripts/stage2.py:12127) routes swarm classes through `stage2_swarm.run` and everything else to `endpoint = GLM_FLASH` (scripts/stage2.py:12150), with the same `preflight` subscription check (scripts/stage2.py:12157) — so a `bounded`/`spike` exploration refuses the same way after 2026-12-08. `--stage2-off` explores on `HAIKU` and skips the class entirely (scripts/stage2.py:12156, 12152-12153). The class is read by `declared_class` from `--class` and the `class:` headers of `research.md` and `spec.md` (scripts/stage2.py:12020-12031). The swarm itself does not touch Z.ai: its seats are `opencode-go` plus one pinned `claude-code-plan` Haiku seat, and its judge is Opus (`research_swarm:` block, model-endpoints.yaml:692-734); the Go `glm-5.3-flash` is a different endpoint (`opencode-go`, `valid_until "2026-12-14"`, model-endpoints.yaml:248-256) and is unaffected by the Z.ai expiry.
+
+**The draft's last fallback.** `draft()` (scripts/stage2.py:13989) routes `[(CODEX, "codex", None), (CODEX, "codex-repair", ...), (GLM, "glm", "two Codex draft attempts failed")]` (scripts/stage2.py:14009-14013) with `GLM = ("glm-coding-plan", "glm-5.4", "max")` (scripts/stage2.py:223; the comment records the move from glm-5.3 on 2026-11-23). Its preflight runs on `CODEX` (scripts/stage2.py:14000), so the draft still starts after Z.ai expires; the GLM third attempt fails at `begin_work_call` → `checked_prompt`, whose `AdmissionRefused` (scripts/stage2.py:2024-2027) is not caught by the loop's `CallFailed` handler (scripts/stage2.py:14038) and stops the run. `draft` accepts no `--stage2-off` (allowed verbs restricted at scripts/stage2.py:15396-15397).
+
+**Repair already avoids Z.ai.** `repair()` routes Codex, a fresh Codex attempt, then Sonnet (scripts/stage2.py:14425-14431), `first = SONNET if stage2_off else CODEX` (scripts/stage2.py:14273), with the comment "No route reads the GLM credential" (scripts/stage2.py:14422) per ADR 0017.
+
+**How the calls launch.** `run_work_model` (scripts/stage2.py:7678-7731) starts `claude -p … --model <id> [--effort <effort>]` in restricted mode; with a GLM key the environment comes from `glm_env` — `ANTHROPIC_BASE_URL = GLM_BASE_URL` (`https://api.z.ai/api/anthropic`, scripts/stage2.py:254, 1046-1056) — without a key from `foreign_env({})`, the plain Claude Code plan environment. Model/endpoint/effort tuples: `HAIKU`, `SONNET` (`medium`), `CODEX` (`CODEX_EFFORTS`: draft high, repair medium, review high), `OPUS` (`xhigh`) at scripts/stage2.py:229-240. `producer_for` maps `glm-coding-plan` to `claude-code` (scripts/stage2.py:2014-2021).
+
+**The runner CLI.** `--stage2-off <REASON>` is declared with its help text (scripts/stage2.py:15260-15265) and dispatches to `explore`/`implement`/`repair` (scripts/stage2.py:15420-15434); `--class` and `--availability-reported` belong to explore/prepare-explore (scripts/stage2.py:15398-15403). `prepare-explore` refuses for `bounded`/`spike` (docs/WORKFLOW.md:1331-1333), so this change's own phase 1 is the single-explorer route — as this run shows.
+
+**What pins the routes in tests.** `tests/test_stage2.py` asserts the exact model sequence `["glm-5.3-flash", "glm-5.3-flash", "claude-sonnet-5-5"]`, Sonnet effort `medium`, no `ANTHROPIC_BASE_URL` on the Sonnet call, the plan line "Stage-1 route: implement" and the reason "two Flash post-run checks failed" (`test_two_failed_postchecks_route_once_to_sonnet`, tests/test_stage2.py:3973-3996); one Flash repair attempt (`test_a_postcheck_failure_gets_one_flash_repair_with_its_diagnostic`, tests/test_stage2.py:3954-3970); the `--stage2-off` implement route (`test_stage2_off_implements_with_one_sonnet_attempt_and_records_reason`, tests/test_stage2.py:4311; `test_stage2_off_required_reason_preserves_the_implement_route`, tests/test_stage2.py:7871); the prompt naming (`test_the_implement_prompt_names_flash_and_keeps_sonnet_5_5_at_medium`, tests/test_stage2.py:25242); targeted post-checks over routes (`test_implement_routes_use_targeted_postchecks`, tests/test_stage2.py:33559, parametrized with `repair`'s `codex-repair`). The test world rewrites the Z.ai `modelle_terms` to a far-future record so the suite does not age into refusal (tests/test_stage2.py:653-659) — the real file's 2026-12-08 is exactly what the suite masks. `scripts/stage2_runs.py` counts historical foreign routes through `FOREIGN_ROUTES = (stage2.CODEX, GLM, stage2.GLM_FLASH)` and documents that the count refuses a Z.ai route once `valid_until` has passed (scripts/stage2_runs.py:27-32, 59-65).
+
+**The maintainer's decision for this change** is recorded in `plans/changes/implement-without-zai/decisions.md` (Q-1, answered 2026-12-04): implement runs Sonnet first, then Codex (changing the recommended Codex-first order); the `[DETAIL]` note keeps the two further moves as proposed — small-change exploration (`bounded`/`spike`) moves from GLM Flash to Haiku, and the draft's last fallback moves from GLM 5.4 to Opus. The parent bead is `coding-harness-wq1m` (one model registry, `architectural`), recorded in `ROADMAP.md:36-40`; the handover `docs/journal/handover/2026-12-01-morning-claude-mp-night-run.md:85` carries its earlier answers ("Z.ai retired for implement and repair; a model's `valid_until` also blocks its fallback; only the maintainer changes a step's model, by pull request"), and `docs/journal/handover/2026-12-03-night-agy-run-end.md:42` shows its phase-1 ran in a separate worktree (`.claude/worktrees/one-model-registry`).
+
+## Where it lives
+
+Route definitions: `scripts/stage2.py` — tuples at 218-245 (`GLM_FLASH`, `GLM`, `SUBSCRIPTION_TERMS_ENDPOINTS`, `HAIKU`, `SONNET`, `CODEX_EFFORTS`, `CODEX`, `OPUS`, `CLASSES`/`SWARM_CLASSES`), `explore` at 12127, `implement` at 13632, `draft` at 13989, `repair` at 14253, the admission chain `declaration_problem`/`subscription_terms_problem`/`_expiry_problem`/`_reading_problem`/`_valid_until`/`terms_today` at 1860-2259, the attempt loop at 12672, the CLI at 15240-15440. Declarations and terms: `model-endpoints.yaml` (`glm-coding-plan` 118-159, `openai-codex` 161-182, `claude-code-plan` 67-92). Route prose: `docs/WORKFLOW.md` — the stage-2 model table at 1086-1098, "The two Flash rows are live" at 1103-1119, the verb list at 1320-1346; the stage-1 table at 679-694 states the interactive defaults (Haiku explores, Sonnet implements) with Flash "where the runner starts the phase". Phase prompts carry their own model statements: `prompts/04-implement.md:3-8` ("**Model:** GLM 5.3 Flash … Sonnet 5.5 at effort `medium`") and `prompts/01-explore.md:3-18` ("**Model:** GLM 5.3 Flash … Routing by class … the single GLM 5.3 Flash explorer"). Further route statements: `AGENTS.md:29-30`, `docs/how-it-works.md:73,77`, ADR 0007 (decision 5, `docs/adr/0007-stage-2-reviews-by-codex-and-glm.md:114`), ADR 0011 (`docs/adr/0011-stage-2-reviews-through-opencode-go.md:104`), ADR 0015 (`docs/adr/0015-glm-5-3-repairs-taken-findings.md:84`).
+
+## What is unclear about it
+
+- The route labels and reasons for the new implement ladder are not stated anywhere yet: today's labels `flash`, `flash-repair`, `stage-1` and reasons "first/two Flash post-run checks failed" are asserted verbatim by tests (tests/test_stage2.py:3970, 3994-3996) and printed into `plan.md` (scripts/stage2.py:12783-12787) — what the Sonnet-first and Codex-second labels and reasons should read as is an open design question. The same holds for whether the Z.ai routes stay in the ladder behind the new order, disappear entirely, and whether the `GLM_KEY` read (scripts/stage2.py:13648-13651) moves or goes.
+- `docs/WORKFLOW.md` disagrees with the code about the draft fallback: the table and verb list still name `glm-5.3` (docs/WORKFLOW.md:1090, 1334), while `stage2.GLM` and `model-endpoints.yaml` say `glm-5.4` since 2026-11-23 (scripts/stage2.py:222-223; model-endpoints.yaml:124). A doc change here would pass over that line; whether to fix it in this change or leave it to the registry change (wq1m) is undecided.
+- Whether ADR texts are amended or a new ADR is drafted is unstated: ADR 0007 decision 5 and ADR 0011 line 104 still say "explore and implement stay on GLM 5.3 Flash", and the workflow's own note says the effort text of ADR 0016/0017 "awaits its separately agreed amendments" (docs/WORKFLOW.md:1100-1101). The change class is `bounded`, and ADR-drafting is a `architectural` marker in this workflow — nothing read settles which side this change lands on.
+- `stage2_runs.py`'s `FOREIGN_ROUTES` and its criterion 4 keep naming `GLM_FLASH` for historical counting (scripts/stage2_runs.py:59-65); whether a retired route stays counted after the route tuple leaves `stage2.py` was not read as decided anywhere.
+- What "then Codex" means mechanically for the implement attempt loop — Codex runs through `run_codex` (scripts/stage2.py:3260, effort from `CODEX_EFFORTS["repair"]` per the comment at scripts/stage2.py:231-236 — no `"implement"` entry exists) with `writable=True` shell access in its sandbox, while `run_work_model` implement attempts have file tools but no command tool (`prompts/04-implement.md:14-21`). Which launch path and tool set the Codex implement route gets is an open question; the map merge and the spec interview must settle it.
+
+## Which files a change would have to touch
+
+- `scripts/stage2.py` — the route tuples and `implement()`/`explore()`/`draft()` route lists (218-245, 12150-12156, 13634-13659, 14009-14013), the `GLM_KEY` read, the docstrings of all three verbs.
+- `tests/test_stage2.py` — the route-order, route-label and `--stage2-off` tests named above (3954-3996, 4311, 7871, 25242, 33559, 6734-6746, 16481), plus the Z.ai terms fixture (653-659) if a Z.ai route survives anywhere.
+- `docs/WORKFLOW.md` — the stage-2 model table (1086-1098), "The two Flash rows" (1103-1119), the verb list (1320-1346), and the stale `glm-5.3` draft-fallback lines (1090, 1334).
+- `prompts/01-explore.md` and `prompts/04-implement.md` — the `**Model:**` headers (lines 3-18 and 3-8) that state today's routes to the model itself.
+- `AGENTS.md` (stage-2 paragraph, lines 29-30) and `docs/how-it-works.md` (73, 77) — route statements in the instruction and overview docs.
+- `model-endpoints.yaml` — only if a Z.ai model or its `modelle_terms` records are retired rather than left to expire in place (the expiry itself already refuses; no edit is needed for expiry alone).
+- Possibly `scripts/stage2_runs.py` (59-65) if the foreign-route counting must name the new routes for future runs.
+
+Nothing here is designed or recommended; the open questions above are the ones phase 1a and the spec must answer.

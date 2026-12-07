@@ -214,13 +214,13 @@ REIST_NICHT: dict[str, str] = {
     "tests.test_model_endpoints::test_every_agent_model_resolves_to_a_declared_endpoint[preconditions-gate-runner.md-claude-sonnet-5]": "braucht-die-vollstaendige-suite",
     "tests.test_model_endpoints::test_every_agent_model_resolves_to_a_declared_endpoint[reconciliation-orchestrator.md-claude-sonnet-5]": "braucht-die-vollstaendige-suite",
     "tests.test_model_endpoints::test_every_agent_model_resolves_to_a_declared_endpoint[reviewer.md-claude-opus-5-5]": "braucht-die-vollstaendige-suite",
-    "tests.test_model_endpoints::test_every_model_in_a_phase_prompt_resolves[01-explore.md-GLM 5.3 Flash]": "bestand-dieses-repos",
+    "tests.test_model_endpoints::test_every_model_in_a_phase_prompt_resolves[01-explore.md-Haiku 5.5]": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_every_model_in_a_phase_prompt_resolves[01a-interview.md-Opus 5.5]": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_every_model_in_a_phase_prompt_resolves[02-spec.md-gpt-6.1-terra]": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_every_model_in_a_phase_prompt_resolves[02a-spec-review.md-Opus 5.5]": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_every_model_in_a_phase_prompt_resolves[02b-design.md-gpt-6.1-terra]": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_every_model_in_a_phase_prompt_resolves[03-plan.md-gpt-6.1-terra]": "bestand-dieses-repos",
-    "tests.test_model_endpoints::test_every_model_in_a_phase_prompt_resolves[04-implement.md-GLM 5.3 Flash]": "bestand-dieses-repos",
+    "tests.test_model_endpoints::test_every_model_in_a_phase_prompt_resolves[04-implement.md-Sonnet 5.5]": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_every_model_in_a_phase_prompt_resolves[06-review.md-Opus 5.5]": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_every_model_in_a_phase_prompt_resolves[07-commit.md-Haiku 5.5]": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_every_model_in_the_routing_table_resolves": "bestand-dieses-repos",
@@ -234,6 +234,8 @@ REIST_NICHT: dict[str, str] = {
     "tests.test_model_endpoints::test_unread_terms_reach_the_free_stage_alone": "bestand-dieses-repos",
     "tests.test_regelwerk::test_rules_at_level_three_or_higher_name_an_existing_enforcer[RB-G7]": "braucht-ein-gate-das-hier-lebt",
     "tests.test_regelwerk::test_rules_at_level_three_or_higher_name_an_existing_enforcer[RB-A4]": "braucht-ein-gate-das-hier-lebt",
+    "tests.test_regelwerk::test_rules_at_level_three_or_higher_name_an_existing_enforcer[RB-H1]": "braucht-ein-gate-das-hier-lebt",
+    "tests.test_regelwerk::test_rules_at_level_three_or_higher_name_an_existing_enforcer[RB-H3]": "braucht-ein-gate-das-hier-lebt",
     "tests.test_regelwerk::test_rules_at_level_three_or_higher_name_an_existing_enforcer[RB-H4]": "braucht-ein-gate-das-hier-lebt",
     "tests.test_regelwerk::test_rules_at_level_three_or_higher_name_an_existing_enforcer[RB-P5]": "braucht-ein-gate-das-hier-lebt",
     "tests.test_regelwerk::test_rules_at_level_three_or_higher_name_an_existing_enforcer[RB-S1]": "braucht-ein-gate-das-hier-lebt",
@@ -310,7 +312,9 @@ REIST_NICHT: dict[str, str] = {
 # while `model-endpoints.yaml` stays home. Their two endpoint cases go red in the
 # throwaway repo for the reason the seven before them carry: the kit carries the
 # definitions but no endpoint declaration of its own.
-DECKEL = 46  # raised on 2026-12-01 (45 -> 46): RB-H4 at level 4 names tests/test_hooks_registered.py, which pins this repository's hook inventory and stays bestand; earlier: raised on 2026-11-30 (44 -> 45): RB-A4 at level 4 names tests/test_agents.py, which stays bestand; earlier: lowered on 2026-11-03 (45 -> 44): the guard gate script now travels and its exemption expired; earlier: raised on 2026-11-01 (42 -> 44); raised on 2026-10-16 (39 -> 42); raised on 2026-10-15 (38 -> 39); raised on 2026-10-13 (36 -> 38); raised 2026-10-08 (33 -> 36), raised 2026-10-07 (32 -> 33), raised 2026-10-05 (31 -> 32), 2026-09-30 (31 -> 32), lowered 2026-09-30 (32 -> 31), raised 2026-09-29 (31 -> 32)
+# 46 -> 48 on 2026-12-05 (bead coding-harness-5ane.23): RB-H1 and RB-H3 at level 4 name
+# tests/test_hook_behaviour.py, which checks this repository's hook registrations and stays bestand.
+DECKEL = 48  # raised on 2026-12-01 (45 -> 46): RB-H4 at level 4 names tests/test_hooks_registered.py, which pins this repository's hook inventory and stays bestand; earlier: raised on 2026-11-30 (44 -> 45): RB-A4 at level 4 names tests/test_agents.py, which stays bestand; earlier: lowered on 2026-11-03 (45 -> 44): the guard gate script now travels and its exemption expired; earlier: raised on 2026-11-01 (42 -> 44); raised on 2026-10-16 (39 -> 42); raised on 2026-10-15 (38 -> 39); raised on 2026-10-13 (36 -> 38); raised 2026-10-08 (33 -> 36), raised 2026-10-07 (32 -> 33), raised 2026-10-05 (31 -> 32), 2026-09-30 (31 -> 32), lowered 2026-09-30 (32 -> 31), raised 2026-09-29 (31 -> 32)
 
 
 # ---------------------------------------------------------------------------

@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-05
 created: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-e4zd
@@ -60,3 +60,71 @@ The change is `class: bounded`; the orchestrator settles these rows under WORKFL
 - **[DETAIL] S-16:** where more than two real alternatives exist, the question names the two strongest and says how many it left out.
 - **[DETAIL] S-17:** reading B. Writing a question into a bead note or a handover records it and is not putting it to a person, so it happens at once; the frontier rule governs only when it is asked.
 - **[DETAIL] S-10** (added after the redraft; the row was marked answered with the others by mistake): reading B. The ADR question keeps its literal yes/no form, recorded exactly as stated (`harness.py decide adr`); criterion 4's yes-accepts wording does not apply to it.
+
+## Q-2 · Ambiguity S-18 (round 3): the plan card that widens the scope
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat, one question at a time): the card keeps its six fixed lines; only its last line is worded so that yes accepts."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the question protocol's open readings after spec-review round 3.
+  Intention: write the final draft and implement.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, docs/WORKFLOW.md, the question templates.
+  Architecture change: none.
+
+In the context of S-18 of the third spec review, facing several readings, we decided that the card keeps its six fixed lines and only its last line is worded so yes accepts, to keep every card in one shape, accepting a card that is also a question — 2026-12-06
+
+## Q-3 · Ambiguity S-22 (round 3): what 'unblocks most' counts
+
+asked: 2026-12-05
+answer: "A — maintainer answered on 2026-12-06 (chat): count the questions that join the frontier if the recommended answer is taken."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the question protocol's open readings after spec-review round 3.
+  Intention: write the final draft and implement.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, docs/WORKFLOW.md, the question templates.
+  Architecture change: none.
+
+In the context of S-22 of the third spec review, facing several readings, we decided that count the questions that join the frontier if the recommended answer is taken, to match how the maintainer answers, accepting a ranking that assumes yes — 2026-12-06
+
+## Q-4 · Ambiguity S-23 (round 3): the 15:00 block
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): one list, at most one question per change, each answerable alone; one at a time holds per change."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the question protocol's open readings after spec-review round 3.
+  Intention: write the final draft and implement.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, docs/WORKFLOW.md, the question templates.
+  Architecture change: none.
+
+In the context of S-23 of the third spec review, facing several readings, we decided that the block is one list with at most one question per change, to answer several changes in one message, accepting a list instead of single questions — 2026-12-06
+
+## Q-5 · Ambiguity S-24 (round 3): the appetite stop
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): the appetite stop keeps its own block as a named exception. Refined the same night: the appetite stop never parks a lane — at 1x appetite the lane continues with a doubled appetite and the question goes into the 15:00 block for information; at 2x it is cut to a draft pull request listing the open findings, and the maintainer decides at the merge."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the question protocol's open readings after spec-review round 3.
+  Intention: write the final draft and implement.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, docs/WORKFLOW.md, the question templates.
+  Architecture change: none.
+
+In the context of S-24 of the third spec review, facing several readings, we decided that the appetite stop keeps its own block and never parks a lane, to lose no begun work, accepting a draft pull request may carry open findings — 2026-12-06
+
+## Orchestrator `[DETAIL]` resolutions for round-3 spec review (S-19, S-20, S-21, S-25, S-26, 2026-12-07)
+
+- **[DETAIL] S-19:** a question's age counts from the first dated place it was recorded, whichever comes first: a bead note, an `asked:` line or a handover.
+- **[DETAIL] S-20:** a question with no defensible alternative is not asked; it is recorded as a decision with its reason and shown for information.
+- **[DETAIL] S-21:** a question that belongs to no change counts under the bead it concerns; one with no bead is its own entry in the 15:00 block.
+- **[DETAIL] S-25:** a merge request is not a question; it is listed in the 15:00 block apart and does not count toward the one-question cap.
+- **[DETAIL] S-26:** the kit template names WORKFLOW as its source and restates no rule text; it points to the decision block by section.
