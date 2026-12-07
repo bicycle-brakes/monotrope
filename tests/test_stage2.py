@@ -38040,12 +38040,34 @@ def test_legacy_detail_with_other_edit_keeps_final_draft(world: World, monkeypat
     assert stage2.review_admission(world.root, "demo").review_problem is None
 
 
+def test_stale_non_utf8_spec_refuses_without_crashing(world: World) -> None:
+    detail_decisions_spec(world)
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, [("S-1", "MINOR", "open")]))
+    spec = world.root / "plans/changes/demo/spec.md"
+    spec.write_bytes(spec.read_bytes() + b"\xff")
+    try:
+        problem = stage2.review_admission(world.root, "demo").review_problem or ""
+    except UnicodeDecodeError:
+        pytest.fail("a non-UTF-8 spec must be refused without a decoding traceback")
+    assert "stale" in problem
+    assert "unreadable" in problem
+
+
+def test_night_run_unqualified_rows_follow_admission() -> None:
+    workflow = (Path(__file__).resolve().parents[1] / "docs/WORKFLOW.md").read_text(encoding="utf-8")
+    night = workflow.split("**Class routing and bounded grants", 1)[1].split("`feature` and `architectural`", 1)[0]
+    normalized = " ".join(night.split())
+    assert "with a fallback review or before round two, put them in `decisions.md`" not in normalized
+    assert "an open `[AMBIGUITY]` row still holds admission" in normalized
+    assert "another review" in normalized
+
+
 def test_workflow_describes_detail_boundaries() -> None:
     workflow = (Path(__file__).resolve().parents[1] / "docs/WORKFLOW.md").read_text(encoding="utf-8")
     assert "exactly `MINOR` or `[AMBIGUITY]` - releases the row" in workflow
     assert "entries and blank lines added" in workflow
     assert "An ineligible detail-only draft may use" in workflow
-    assert "with a fallback\n   review or before round two, put them in `decisions.md`" in workflow
+    assert "the exception does not apply" in workflow
 
 
 def test_instructions_and_prompt_describe_detail_exception() -> None:

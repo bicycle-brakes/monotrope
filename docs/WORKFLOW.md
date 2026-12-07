@@ -2457,8 +2457,12 @@ day session would ask:
    admission; for `bounded` changes the orchestrator answers phase-2a
    spec-review rows except `BLOCKER`s itself: `MINOR` and `[AMBIGUITY]` rows
    as `[DETAIL] <row id>:` answers in the spec's Open decisions section when
-   the newest review is Opus and at least two rounds have run; with a fallback
-   review or before round two, put them in `decisions.md` to keep the review current.
+   the newest review is Opus and at least two rounds have run. With a fallback
+   review or before round two, the exception does not apply: an open `[AMBIGUITY]`
+   row still holds admission. Settle the row and run another review when a round
+   is available; otherwise the maintainer settles it under the exhausted-round
+   rule or the change is re-sliced. A `MINOR` answer that changes the spec follows
+   the existing review-currency rules.
    Answer `MAJOR` rows as
    `[DETAIL]` entries in `decisions.md`; then it starts implementation without
    a separate plan-card sign-off (security, `Boundary` and substantive spec

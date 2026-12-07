@@ -4763,11 +4763,15 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
                     "body edit only; the maintainer authorizes a fourth round in decisions.md or the change "
                     "is re-sliced."
                 )
-            section_notice = (
-                " The Open decisions section is unreadable; check its heading and duplicates."
-                if not open_decisions_section(disk.decode("utf-8")).readable
-                else ""
-            )
+            try:
+                section_readable = open_decisions_section(disk.decode("utf-8")).readable
+                section_notice = (
+                    " The Open decisions section is unreadable; check its heading and duplicates."
+                    if not section_readable
+                    else ""
+                )
+            except UnicodeDecodeError:
+                section_notice = " The spec body is unreadable: it is not UTF-8."
             return ReviewAdmission(
                 klass=klass,
                 left_out=left_out,
