@@ -28,13 +28,19 @@ GitHub applies the most restrictive version of aggregated rules, so any
 ruleset may supply it, and (5) then covers that ruleset. Decided 2026-10-08;
 the queue joined as the second alternative on 2026-10-30.
 
+**What RB-P4 adds.** New commits on decision paths carry a real identity and,
+where the runner wrote them, an accepted assistant trailer; the window stands
+in `decisions/adoption.yaml` under `commit_identity_anchor` (spec
+commit-identity, bead coding-harness-5ane.21). The check reads this
+repository's history, never GitHub.
+
 **Why only the writer machine measures.** GitHub shows the bypass list of a
 ruleset only to whoever may edit that ruleset ("Get a repository ruleset", REST
 documentation). The workflow token of the hosted CI cannot, and a token that
 could would be able to change the ruleset it checks. So the live check runs in
 the gate `ruleset` (`decisions/gates.yaml`, `placement: writer`) on the
 maintainer's machine, with the maintainer's own `gh` login, and nowhere else.
-Everything else in this file checks answers the tests invent; no test changes
+The other ruleset cases check answers the tests invent; no test changes
 anything at GitHub.
 
 **Not measured is red, never green.** `gh` missing, a network or login failure,
@@ -59,6 +65,7 @@ import subprocess
 import sys
 import urllib.parse
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -1287,3 +1294,1106 @@ def test_the_gate_command_goes_red_when_it_chains_or_redirects(tail: str) -> Non
     """The live test would run, but a trailing `|| true` swallows its exit code: that is named, not a side effect."""
     findings = _command_findings(f"{LIVE_ENV}=1 python3 -m pytest tests/test_repo_settings.py -q -rs {tail}")
     assert any("must not chain" in f for f in findings), findings
+
+
+# --------------------------------------------------------------------------
+# RB-P4: real identities and assistant trailers on new decision-path commits
+# (spec commit-identity, bead coding-harness-5ane.21). The window, the reader
+# and the planted-fault evidence share one path: `history_findings`, the same
+# function the reserved live test calls — the evidence never bypasses the live
+# reader (criterion 12).
+# --------------------------------------------------------------------------
+
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+import adoption  # noqa: E402
+
+ENFORCER_TEST = "test_recent_commits_carry_a_real_identity_and_trailers"
+RUNNER_NAME = "stage2-runner"
+RUNNER_EMAIL = "stage2-runner@invalid"
+RUNNER_IDENTITY = f"{RUNNER_NAME} <{RUNNER_EMAIL}>"
+ROSTER_NAME = "Maintainer Example"
+ROSTER_EMAIL = "maintainer.example@invalid"
+ROSTER_IDENTITY = f"{ROSTER_NAME} <{ROSTER_EMAIL}>"
+OTHER_IDENTITY = "Erika Muster <erika.muster@invalid>"
+# The committer GitHub writes on a squash or rebase merge in its web interface (review row L1-20).
+WEB_MERGE_COMMITTER_EMAIL = "noreply@github.com"
+WEB_MERGE_COMMITTER = f"GitHub <{WEB_MERGE_COMMITTER_EMAIL}>"
+# The accepted assistant trailer keys (answer 6), case-folded: git compares keys without case.
+ACCEPTED_TRAILER_KEYS = frozenset({"co-authored-by", "assisted-by"})
+GIT_TIMEOUT_SECONDS = 60
+# The overrides every history read carries (review row L2-7). `-c` outranks every
+# configuration level, so neither the developer's nor the repository's own settings bend
+# the output this reader parses: no signature block beside the fields, no quoted or
+# wrapped path, a root commit's files listed. The global configuration itself is not
+# scrubbed, because a CI checkout may need its `safe.directory` entry to read at all.
+READ_OVERRIDES = (
+    "-c",
+    "core.quotePath=false",
+    "-c",
+    "log.showSignature=false",
+    "-c",
+    "log.showRoot=true",
+    "-c",
+    "color.ui=never",
+    "-c",
+    "diff.relative=false",
+)
+# One record per commit in one `git log` pass (review row L2-8): the markers are control
+# characters a commit's sha, identities and message do not carry; a record that does not
+# parse is a fault, never a narrower window.
+RECORD_START = "\x01"
+FIELD_BREAK = "\x02"
+HEADER_END = "\x03"
+WINDOW_FORMAT = "--format=%x01%H%x02%an <%ae>%x02%cn <%ce>%x02%B%x03"
+
+
+class CommitIdentityFault(Exception):
+    """The history or its trailers cannot be read. A skip would hide an unread window."""
+
+
+@dataclass(frozen=True)
+class Commit:
+    """One in-scope candidate: both claimed identities, the message, and its sha."""
+
+    sha: str
+    author: str
+    committer: str
+    message: str
+
+
+def _git_done(
+    root: Path,
+    *args: str,
+    allow: dict[int, str] | None = None,
+    env: dict[str, str] | None = None,
+    stdin: str | None = None,
+) -> subprocess.CompletedProcess[str]:
+    """One git call, kept whole: the caller reads the exit code when silence is ambiguous.
+
+    The same fail-closed shape as the runner's own `run_git`: an answer the code was not
+    allowed to give raises `CommitIdentityFault` — an unreadable history is never a
+    result (spec criterion 9).
+    """
+    verb = _verb(args)
+    try:
+        done = subprocess.run(
+            ["git", "-C", str(root), *args],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
+            env={**(os.environ if env is None else env), "LC_ALL": "C"},
+            input=stdin,
+            timeout=GIT_TIMEOUT_SECONDS,
+        )
+    except subprocess.TimeoutExpired as error:
+        # A git call that never answers left the window unread: a named fault, never a
+        # bare `TimeoutExpired` beside the file's own rule (criterion 9, review row L2-8).
+        raise CommitIdentityFault(f"git {verb} did not answer within {GIT_TIMEOUT_SECONDS} s") from error
+    except OSError as error:
+        raise CommitIdentityFault(f"git {verb} could not be started: {error}") from error
+    if done.returncode != 0 and (allow is None or done.returncode not in allow):
+        raise CommitIdentityFault(f"git {verb} failed (exit {done.returncode}): {done.stderr.strip()}")
+    return done
+
+
+def _verb(args: tuple[str, ...]) -> str:
+    """The git subcommand among `args`, past any `-c key=value` overrides, for a fault's message."""
+    index = 0
+    while index < len(args) and args[index] == "-c":
+        index += 2
+    return args[index] if index < len(args) else "?"
+
+
+def _git(root: Path, *args: str, **kwargs: Any) -> str:
+    """The stdout of one git call whose exit code the caller does not need to read."""
+    return _git_done(root, *args, **kwargs).stdout
+
+
+def _trailers(root: Path, message: str) -> list[str]:
+    """The message's trailers, read the way the runner reads its own records.
+
+    `git interpret-trailers --parse` is the reading path the bead trailer uses; its
+    configuration is scrubbed, so no local trailer template can bend the parse. A fault
+    here raises; an empty list is a result, an unreadable message is not.
+    """
+    scrubbed = {
+        **os.environ,
+        "GIT_CONFIG_SYSTEM": os.devnull,
+        "GIT_CONFIG_GLOBAL": os.devnull,
+        "GIT_CEILING_DIRECTORIES": str(root),
+    }
+    parsed = _git(root, "interpret-trailers", "--parse", stdin=message, env=scrubbed)
+    return [line for line in parsed.splitlines() if line]
+
+
+def email_of(identity: str) -> str:
+    """The address inside `Name <address>`, or the whole string when no brackets stand (S-14)."""
+    found = re.search(r"<([^>]*)>", identity)
+    return (found.group(1) if found else identity).strip().casefold()
+
+
+def _parts(identity: str) -> tuple[str, str]:
+    """The name and the address inside `Name <address>`, for planting a commit under it."""
+    name, _, rest = identity.partition(" <")
+    return name, rest.rstrip(">")
+
+
+def window_skips(root: Path, anchor: str) -> str | None:
+    """The named reason the window cannot be checked, or None when it can (criteria 7 and 8).
+
+    A shallow clone has no complete history to check (the maintainer's answer of
+    2026-12-02, point 1). An anchor outside this history is a missing window, not a
+    fault: nothing is checked until main is merged in (decisions.md#Q-2, S-18).
+    """
+    if _git(root, "rev-parse", "--is-shallow-repository").strip() == "true":
+        return "the repository is a shallow clone; its history is incomplete, so the window is not checked"
+    # An anchor that names no commit here (a typo in a receiving repository's record, or a
+    # commit this clone never fetched) is a named skip, not a git fault (review row L1-16);
+    # this repository's CI demands separately that its own anchor resolves (criterion 14).
+    resolved = _git(root, "rev-parse", "--verify", "--quiet", f"{anchor}^{{commit}}", allow={1: ""}).strip()
+    if not resolved:
+        return f"the anchor {anchor[:12]} names no commit in this history; nothing is checked until main is merged in"
+    probe = _git_done(root, "merge-base", "--is-ancestor", resolved, "HEAD", allow={1: ""})
+    if probe.returncode != 0:
+        return f"the anchor {anchor[:12]} is not an ancestor of HEAD; nothing is checked until main is merged in"
+    return None
+
+
+def provenance_map(root: Path) -> dict[str, Any]:
+    """The roster and its paths, read live (the maintainer's answer of 2026-12-02, point 2).
+
+    An unreadable map is a fault, not an empty roster: an empty roster would reject
+    every commit, a fault names the reading that failed.
+    """
+    try:
+        text = (root / "provenance.yaml").read_text(encoding="utf-8")
+    except OSError as exc:
+        raise CommitIdentityFault(f"provenance.yaml cannot be read ({exc})") from None
+    try:
+        data = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise CommitIdentityFault(f"provenance.yaml is not valid YAML ({' '.join(str(exc).split())})") from None
+    if not isinstance(data, dict):
+        raise CommitIdentityFault("provenance.yaml is not a YAML mapping")
+    return data
+
+
+def human_decided_prefixes(provenance: dict[str, Any]) -> list[str]:
+    """The prefixes whose only allowed class is `human-decided` (answer 2).
+
+    A malformed map is a fault, never a narrower set (review rows L1-5, L1-14): no `paths:`
+    list, an entry that is no mapping, a missing or empty `prefix`, an `allowed` that is no
+    list of class names — each raises `CommitIdentityFault`, and so does a map that names no
+    decision path at all, which would otherwise read as an empty, clean window.
+    """
+    entries = provenance.get("paths")
+    if not isinstance(entries, list) or not entries:
+        raise CommitIdentityFault("provenance.yaml holds no `paths:` list to read the decision paths from")
+    prefixes: list[str] = []
+    for index, entry in enumerate(entries):
+        if not isinstance(entry, dict):
+            raise CommitIdentityFault(f"provenance.yaml `paths:` entry {index} is not a mapping: {entry!r}")
+        prefix = entry.get("prefix")
+        if not isinstance(prefix, str) or not prefix.strip():
+            raise CommitIdentityFault(f"provenance.yaml `paths:` entry {index} names no `prefix`: {entry!r}")
+        allowed = entry.get("allowed")
+        if not isinstance(allowed, list) or not allowed or not all(isinstance(c, str) for c in allowed):
+            raise CommitIdentityFault(f"provenance.yaml `paths:` entry {prefix!r} has no `allowed:` list of classes")
+        if set(allowed) == {"human-decided"}:
+            prefixes.append(prefix)
+    if not prefixes:
+        raise CommitIdentityFault("provenance.yaml names no path whose only allowed class is human-decided")
+    return prefixes
+
+
+def under_prefix(path: str, prefix: str) -> bool:
+    """Whether `path` lies under `prefix`, at a path boundary and in git's exact case (review row L1-7).
+
+    A prefix with a trailing `/` is a directory; one without names a file or a directory, so
+    `docs/adr` holds `docs/adr` and `docs/adr/x.md`, never `docs/address.md`.
+    """
+    if prefix.endswith("/"):
+        return path.startswith(prefix)
+    return path == prefix or path.startswith(prefix + "/")
+
+
+def roster_emails(provenance: dict[str, Any]) -> set[str]:
+    """The roster's addresses (S-14: the email decides; a listed name with another address fails).
+
+    `roles:` carries each role's identities as one list of handles and addresses; only
+    the strings holding an `@` are addresses.
+    """
+    roles = provenance.get("roles")
+    if not isinstance(roles, dict):
+        raise CommitIdentityFault("provenance.yaml holds no `roles:` mapping to read the roster from")
+    emails: set[str] = set()
+    for role in roles.values():
+        if not isinstance(role, dict):
+            continue
+        for identity in role.get("identities") or []:
+            if isinstance(identity, str) and "@" in identity:
+                emails.add(identity.strip().casefold())
+    return emails
+
+
+def allowed_emails(provenance: dict[str, Any]) -> set[str]:
+    """The roster's addresses plus the explicitly permitted runner address (answer 5)."""
+    return {*roster_emails(provenance), RUNNER_EMAIL}
+
+
+def in_scope_commits(root: Path, anchor: str, prefixes: list[str]) -> list[Commit]:
+    """The window's commits: after the anchor, no merges, touching a decision path (answers 1-3).
+
+    `--no-renames` counts a moved file at its old and its new path (S-29); `log.showRoot`
+    lists the files of a window that starts at the repository's first commit; `-z` hands
+    the paths over unquoted, whatever their letters (review row L2-7). The window is read
+    in one `git log` pass (review row L2-8), and the records it yields are counted against
+    `git rev-list`: a record that does not parse, or a count that differs, is a fault.
+    """
+    span = f"{anchor}..HEAD"
+    listing = _git(
+        root,
+        *READ_OVERRIDES,
+        "log",
+        "--no-merges",
+        "--no-renames",
+        "--no-color",
+        "--name-only",
+        "-z",
+        WINDOW_FORMAT,
+        span,
+    )
+    counted = _git(root, "rev-list", "--no-merges", "--count", span).strip()
+    if not counted.isdigit():
+        raise CommitIdentityFault(f"git rev-list counted no number of commits in {span}: {counted!r}")
+    chunks = listing.split(RECORD_START)
+    if chunks[0].strip("\n\0"):
+        raise CommitIdentityFault(f"the window's log begins outside a record: {chunks[0][:80]!r}")
+    commits: list[Commit] = []
+    for chunk in chunks[1:]:
+        header, ended, tail = chunk.partition(HEADER_END)
+        fields = header.split(FIELD_BREAK, 3)
+        if not ended or len(fields) != 4 or not all(fields[:3]):
+            raise CommitIdentityFault(f"a record of the window cannot be read: {header[:80]!r}")
+        sha, author, committer, message = fields
+        touched = [name for name in (part.lstrip("\n") for part in tail.split("\0")) if name]
+        if any(under_prefix(name, prefix) for prefix in prefixes for name in touched):
+            commits.append(Commit(sha=sha, author=author, committer=committer, message=message))
+    if len(chunks) - 1 != int(counted):
+        raise CommitIdentityFault(
+            f"the window's log holds {len(chunks) - 1} records where git counts {counted} commits in {span}"
+        )
+    return commits
+
+
+def committer_allowed(commit: Commit, allowed: set[str]) -> bool:
+    """Whether the commit's committer identity is allowed.
+
+    An allowed address passes. The hosting service's web-merge committer passes only beside an
+    allowed author: a squash or rebase merge in the web interface writes it as the committer and
+    keeps the author, so the commit is judged by its author (review row L1-20) — never on its own.
+    """
+    committer = email_of(commit.committer)
+    if committer in allowed:
+        return True
+    return committer == WEB_MERGE_COMMITTER_EMAIL and email_of(commit.author) in allowed
+
+
+def identity_findings(commit: Commit, allowed: set[str]) -> list[str]:
+    """A commit's identity findings: both claimed identities must be allowed (criteria 2, 4 and 5)."""
+    findings: list[str] = []
+    if email_of(commit.author) not in allowed:
+        findings.append(
+            f"{commit.sha[:12]}: author identity {commit.author} is outside the roster and the runner permit"
+        )
+    if not committer_allowed(commit, allowed):
+        findings.append(
+            f"{commit.sha[:12]}: committer identity {commit.committer} is outside the roster and the runner permit"
+        )
+    return findings
+
+
+def attribution_findings(root: Path, commit: Commit, allowed: set[str]) -> list[str]:
+    """A commit's attribution findings: the runner alone must carry an accepted trailer (criteria 3-5).
+
+    The obligation follows the identity (S-16, reading A): author or committer under the
+    runner address demands a trailer, and either accepted key satisfies it (S-15,
+    reading A — the key counts, its value is not judged). Assistance is not inferred
+    from an absent trailer on a roster commit (a non-goal).
+    """
+    claimed = (email_of(commit.author), email_of(commit.committer))
+    if RUNNER_EMAIL not in claimed:
+        return []
+    if identity_findings(commit, allowed):
+        return []  # an identity finding already rejects this commit; a trailer would not save it
+    # Git matches trailer keys without regard to case, so `Co-authored-by:` and `Assisted-By:`
+    # are the accepted trailers too (review rows L1-15, L1-23).
+    keys = {line.split(":", 1)[0].strip().casefold() for line in _trailers(root, commit.message) if ":" in line}
+    if not (ACCEPTED_TRAILER_KEYS & keys):
+        return [f"{commit.sha[:12]}: a runner commit carries no assistant trailer (Co-Authored-By or Assisted-by)"]
+    return []
+
+
+def commit_findings(root: Path, commit: Commit, allowed: set[str]) -> list[str]:
+    """One in-scope commit's findings: identity first, then attribution (criteria 2-5)."""
+    return [*identity_findings(commit, allowed), *attribution_findings(root, commit, allowed)]
+
+
+def history_findings(root: Path) -> tuple[str | None, list[str]]:
+    """The window's findings, or the named reason it is not checked (criteria 1-9).
+
+    The reason is the reserved live test's skip: no anchor configured (a kit probe and
+    a receiving repository before their maintainer records one, S-17), an anchor
+    outside this history, a shallow clone, an empty window (S-28 — an empty set is no
+    result, RB-G7). An unreadable window raises `CommitIdentityFault` instead: a git
+    fault is never a result (criterion 9).
+    """
+    record = adoption.commit_identity_anchor(root)
+    if record.commit is None:
+        return record.reason, []
+    not_checkable = window_skips(root, record.commit)
+    if not_checkable is not None:
+        return not_checkable, []
+    provenance = provenance_map(root)
+    commits = in_scope_commits(root, record.commit, human_decided_prefixes(provenance))
+    if not commits:
+        return "no commit after the anchor touches a decision path; an empty set is no result", []
+    allowed = allowed_emails(provenance)
+    findings: list[str] = []
+    for commit in commits:
+        findings.extend(commit_findings(root, commit, allowed))
+    return None, findings
+
+
+def ci_anchor_findings(root: Path) -> list[str]:
+    """The demand this repository's CI alone makes: its configured anchor must resolve (S-18).
+
+    The history check skips while no anchor stands — a probe and a receiving repository
+    stay green — so this repository needs the counterpart (criterion 14): here the anchor
+    must stand and resolve. A record without the key, a key that names no commit, and an
+    anchor that cannot be resolved are each a finding (review row L1-11: a demand that
+    sleeps while the key is missing lets the blocking check vanish unnoticed). The function
+    travels with this file (`mechanismus`); its application to this repository's own record
+    stands in `tests/test_this_repository_adoption.py`, which does not travel (manifest:
+    bestand, S-26 as corrected by review row L2-4). Only the checked-out record counts: a
+    branch whose own record drops the key is a finding even where `main` still names one
+    (review row L2-5).
+    """
+    record = adoption.commit_identity_anchor(root, checkout_only=True)
+    if record.commit is None:
+        return [f"{record.reason} — this repository's window cannot resolve, so the identity check never runs"]
+    resolved = _git(
+        root,
+        "rev-parse",
+        "--verify",
+        "--quiet",
+        f"{record.commit}^{{commit}}",
+        allow={1: ""},
+    ).strip()
+    if not resolved:
+        return [f"the configured anchor {record.commit[:12]} cannot be resolved; the window would never check"]
+    return []
+
+
+def rule_split_findings(text: str, enforcers: str) -> list[str]:
+    """The rule set's RB-P4 split, read against criteria 10 and 11.
+
+    The checked row names the enforcer and blocks at level 4; a remaining row keeps
+    the ramp registered at level 2, the rule's existing level (S-22). When no row
+    names the enforcer, the single finding says so, and it is red like every other
+    finding (review row L1-13). An enforcer that does not exist in the test file is
+    named too (criterion 10: the rule names no existing enforcer).
+    """
+    rows = [
+        [cell.strip() for cell in line.strip().strip("|").split("|")]
+        for line in text.splitlines()
+        if line.lstrip().startswith(("| **RB-P4", "| **RB-P6"))
+    ]
+    checked = [row for row in rows if ENFORCER_TEST in " ".join(row)]
+    if not checked:
+        return ["the rule set names no RB-P4 row with the enforcer; the checked scope has no blocking rule"]
+    findings: list[str] = []
+    for row in checked:
+        level = row[2] if len(row) > 2 else ""
+        if level != "4":
+            summary = " | ".join(row)
+            findings.append(f"the checked row blocks at level {level or '?'}, not at the blocking level 4: {summary}")
+        if any("Ramp:commit-identity" in cell for cell in row):
+            findings.append("the checked row still points at the ramp; the ramp belongs to the unchecked remainder")
+    if not re.search(rf"^def {re.escape(ENFORCER_TEST)}\(", enforcers, re.MULTILINE):
+        findings.append(f"the named enforcer does not exist: tests/test_repo_settings.py has no def {ENFORCER_TEST}(")
+    remainder = [row for row in rows if row not in checked]
+    keepers = [row for row in remainder if any("Ramp:commit-identity" in cell for cell in row)]
+    if not keepers:
+        findings.append("no remaining row (RB-P6) keeps the ramp registered for the unchecked scope (criterion 11)")
+    elif not any(len(row) > 2 and row[2] == "2" for row in keepers):
+        findings.append("the row keeping the ramp is not the remainder at the rule's existing level 2 (criterion 11)")
+    return findings
+
+
+def _drop_object(root: Path, sha: str) -> None:
+    """One loose object, gone: the next read of it fails the way a damaged history does."""
+    loose = root / ".git" / "objects" / sha[:2] / sha[2:]
+    loose.unlink()
+
+
+def _record_anchor(root: Path, anchor: str) -> None:
+    """The anchor, recorded the way a receiving repository records it — in one place (criterion 15)."""
+    record = root / "decisions" / "adoption.yaml"
+    record.parent.mkdir(parents=True, exist_ok=True)
+    record.write_text(
+        "schema_version: 1\n"
+        "adopted:\n"
+        "  interview-minimums: 2026-10-08\n"
+        "commit_identity_anchor:\n"
+        f"  commit: {anchor}\n"
+        "  date: 2026-12-05\n",
+        encoding="utf-8",
+    )
+
+
+def _plant(
+    root: Path,
+    relative: str,
+    message: str,
+    *,
+    author: str,
+    committer: str,
+    trailer: str | None = None,
+) -> str:
+    """One planted commit, recorded through the repository's own git; its sha comes back.
+
+    The committer's identity goes through the commit's configuration, the author's
+    through `--author`; an assistant trailer is appended the way the runner writes
+    one below a message without trailers — its own final paragraph (criterion 13's shape).
+    """
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"planted: {relative}\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    full_message = message if trailer is None else f"{message}\n\n{trailer}"
+    name, address = _parts(committer)
+    _git(
+        root,
+        "-c",
+        "commit.gpgsign=false",
+        "-c",
+        f"user.name={name}",
+        "-c",
+        f"user.email={address}",
+        "commit",
+        "--quiet",
+        "--author",
+        author,
+        "-m",
+        full_message,
+    )
+    return _git(root, "rev-parse", "HEAD").strip()
+
+
+def _history_repo(
+    tmp_path: Path,
+    *,
+    pre: list[tuple[str, str, str, str]] | None = None,
+    decided_prefix: str = "decisions",
+) -> tuple[Path, str]:
+    """A repository with a roster, decision paths and a committed anchor; the window starts at its seed.
+
+    The seed commit carries the roster and the paths. `pre` plants commits before the
+    anchor stands, so the anchor reaches them and they stay outside the window
+    (criterion 6): the anchor is the newest commit before the record commit, and the
+    window begins after it. The record commit itself stays in the window under the
+    roster identity: a hand-made commit on a decision path needs no trailer
+    (criterion 4). `decided_prefix` names the prefix whose only allowed class is
+    `human-decided`; a prefix the tree never touches keeps the window empty (criterion 8).
+    """
+    root = tmp_path / "history"
+    root.mkdir(parents=True)
+    _git(root, "init", "--quiet", "--initial-branch=main")
+    _git(root, "config", "user.name", ROSTER_NAME)
+    _git(root, "config", "user.email", ROSTER_EMAIL)
+    (root / "provenance.yaml").write_text(
+        "paths:\n"
+        f"  - {{prefix: '{decided_prefix}/', allowed: [human-decided]}}\n"
+        "  - {prefix: 'src/', allowed: [agent, human]}\n"
+        "roles:\n"
+        "  framework-architect:\n"
+        "    handle: '@maintainer'\n"
+        "    identities:\n"
+        f"      - '{ROSTER_NAME}'\n"
+        f"      - '{ROSTER_EMAIL}'\n",
+        encoding="utf-8",
+    )
+    (root / "src").mkdir()
+    (root / "src" / "seed.py").write_text("VALUE = 0\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "--quiet", "-m", "seed: roster and paths")
+    for relative, message, author, committer in pre or []:
+        _plant(root, relative, message, author=author, committer=committer)
+    anchor = _git(root, "rev-parse", "HEAD").strip()
+    _record_anchor(root, anchor)
+    _git(root, "add", "-A")
+    _git(root, "commit", "--quiet", "-m", "record: the anchor stands")
+    return root, anchor
+
+
+def _adoption_tree(root: Path, *, anchor: str | None, drop: bool = False) -> Path:
+    """A git repository whose adoption record stands committed; `anchor` says what it names.
+
+    `anchor` of None names no key, the empty string names the key without a commit,
+    `"seed"` names the repository's own seed commit, any other string stands verbatim
+    (an unresolvable sha shows the resolution demand). `drop` rewrites the record
+    without the key and commits the rewrite, so the tree holds a record that named the
+    key before and names it no more. The record is committed, so the ever-declared
+    probe (`git log -S`) has history to read.
+    """
+    root.mkdir(parents=True)
+    _git(root, "init", "--quiet", "--initial-branch=main")
+    _git(root, "config", "user.name", ROSTER_NAME)  # CI has no global identity
+    _git(root, "config", "user.email", ROSTER_EMAIL)
+    (root / "note.md").write_text("seed\n", encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "--quiet", "-m", "seed")
+    if anchor == "seed":
+        anchor = _git(root, "rev-parse", "HEAD").strip()
+    record = root / "decisions" / "adoption.yaml"
+    record.parent.mkdir(parents=True)
+    body = "schema_version: 1\nadopted:\n  interview-minimums: 2026-10-08\n"
+    if anchor is not None:
+        body += "commit_identity_anchor:\n"
+        body += f"  commit: {anchor}\n  date: 2026-12-05\n" if anchor else "  date: 2026-12-05\n"
+    record.write_text(body, encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "--quiet", "-m", "record: the adoption record stands")
+    if drop:
+        record.write_text("schema_version: 1\nadopted:\n  interview-minimums: 2026-10-08\n", encoding="utf-8")
+        _git(root, "add", "-A")
+        _git(root, "commit", "--quiet", "-m", "record: the anchor is gone")
+    return root
+
+
+def test_recent_commits_carry_a_real_identity_and_trailers() -> None:
+    """Criterion 1: the reserved live check passes on the actual in-scope history.
+
+    The window stands in `decisions/adoption.yaml` under `commit_identity_anchor`
+    (decisions.md#Q-3); until the maintainer records the first anchor value the case
+    skips with the record's own reason. Every skip names why the window is not
+    checked; a git fault fails instead (criterion 9).
+    """
+    reason, findings = history_findings(REPO_ROOT)
+    if reason is not None:
+        pytest.skip(reason)
+    assert findings == [], "\n".join(findings)
+
+
+def test_commit_identity_goes_red_on_a_planted_invalid_identity(tmp_path: Path) -> None:
+    """Criterion 2, refuted by: a planted in-scope commit with an unrelated identity passes."""
+    root, _ = _history_repo(tmp_path)
+    sha = _plant(
+        root,
+        "decisions/rule.md",
+        "decide: the rule moves",
+        author=OTHER_IDENTITY,
+        committer=OTHER_IDENTITY,
+    )
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert any(sha[:12] in finding and "author identity" in finding for finding in findings), findings
+    assert any(sha[:12] in finding and "committer identity" in finding for finding in findings), findings
+
+
+def test_commit_attribution_goes_red_on_a_planted_missing_trailer(tmp_path: Path) -> None:
+    """Criterion 3, refuted by: a planted runner commit with neither trailer passes."""
+    root, _ = _history_repo(tmp_path)
+    sha = _plant(
+        root,
+        "decisions/attempt.md",
+        "runner: the attempt stands",
+        author=RUNNER_IDENTITY,
+        committer=RUNNER_IDENTITY,
+    )
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert any(sha[:12] in finding and "no assistant trailer" in finding for finding in findings), findings
+    assert not any(sha[:12] in finding and "outside the roster" in finding for finding in findings), findings
+    # S-16, reading A: the runner as committer beside a roster author demands the trailer too.
+    mixed = _plant(
+        root,
+        "decisions/mixed.md",
+        "runner: the runner finished a hand-made commit",
+        author=ROSTER_IDENTITY,
+        committer=RUNNER_IDENTITY,
+    )
+    _, findings = history_findings(root)
+    assert any(mixed[:12] in finding and "no assistant trailer" in finding for finding in findings), findings
+
+
+def test_roster_commit_without_assistance_is_accepted(tmp_path: Path) -> None:
+    """Criterion 4, refuted by: an unattributed hand-made roster commit fails."""
+    root, _ = _history_repo(tmp_path)
+    _plant(
+        root,
+        "decisions/note.md",
+        "decide: written by hand",
+        author=ROSTER_IDENTITY,
+        committer=ROSTER_IDENTITY,
+    )
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert findings == [], findings
+
+
+def test_runner_commit_with_assistant_trailer_is_accepted(tmp_path: Path) -> None:
+    """Criterion 5, refuted by: a runner commit with an accepted trailer is rejected."""
+    root, _ = _history_repo(tmp_path)
+    _plant(
+        root,
+        "decisions/first.md",
+        "runner: the first attempt",
+        author=RUNNER_IDENTITY,
+        committer=RUNNER_IDENTITY,
+        trailer="Assisted-by: stage2 glm-5.3-flash",
+    )
+    _plant(
+        root,
+        "decisions/second.md",
+        "runner: the second attempt",
+        author=ROSTER_IDENTITY,
+        committer=RUNNER_IDENTITY,
+        trailer="Co-Authored-By: claude-opus-5-5 <assistance@example.invalid>",
+    )
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert findings == [], findings
+
+
+def test_web_merge_committer_is_judged_by_its_author(tmp_path: Path) -> None:
+    """Review row L1-20, refuted by: a web squash merge of a roster commit fails the check.
+
+    A squash or rebase merge in GitHub's web interface is no merge commit: it keeps the
+    author and writes `GitHub <noreply@github.com>` as the committer. Beside a roster author
+    it passes; beside a foreign author the author is still rejected; and beside the runner
+    as author the trailer is still demanded.
+    """
+    root, _ = _history_repo(tmp_path)
+    _plant(
+        root,
+        "decisions/squashed.md",
+        "decide: squashed in the web interface",
+        author=ROSTER_IDENTITY,
+        committer=WEB_MERGE_COMMITTER,
+    )
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert findings == [], findings
+    foreign = _plant(
+        root,
+        "decisions/foreign.md",
+        "decide: a foreign author squashed in",
+        author=OTHER_IDENTITY,
+        committer=WEB_MERGE_COMMITTER,
+    )
+    runner = _plant(
+        root,
+        "decisions/runner.md",
+        "runner: squashed without its trailer",
+        author=RUNNER_IDENTITY,
+        committer=WEB_MERGE_COMMITTER,
+    )
+    _, findings = history_findings(root)
+    assert any(foreign[:12] in finding and "author identity" in finding for finding in findings), findings
+    assert any(runner[:12] in finding and "no assistant trailer" in finding for finding in findings), findings
+
+
+@pytest.mark.parametrize(
+    ("path", "prefix", "inside"),
+    [
+        pytest.param("docs/adr/0001.md", "docs/adr/", True, id="under-a-directory"),
+        pytest.param("docs/adr/0001.md", "docs/adr", True, id="under-a-bare-directory"),
+        pytest.param("docs/adr", "docs/adr", True, id="the-path-itself"),
+        pytest.param("docs/address.md", "docs/adr", False, id="a-sibling-sharing-the-letters"),
+        pytest.param("Docs/ADR/0001.md", "docs/adr/", False, id="another-case"),
+    ],
+)
+def test_decision_paths_match_at_a_path_boundary(path: str, prefix: str, inside: bool) -> None:
+    """Review row L1-7: a bare prefix holds its own path and what lies below it, nothing beside it."""
+    assert under_prefix(path, prefix) is inside
+
+
+def test_a_trailer_key_in_another_case_is_accepted(tmp_path: Path) -> None:
+    """Review rows L1-15, L1-23: git compares trailer keys without case, so the check does too."""
+    root, _ = _history_repo(tmp_path)
+    _plant(
+        root,
+        "decisions/lower.md",
+        "runner: a lower-case key",
+        author=RUNNER_IDENTITY,
+        committer=RUNNER_IDENTITY,
+        trailer="Co-authored-by: claude-sonnet-5-5 <assistance@example.invalid>",
+    )
+    _plant(
+        root,
+        "decisions/upper.md",
+        "runner: an upper-case key",
+        author=RUNNER_IDENTITY,
+        committer=RUNNER_IDENTITY,
+        trailer="Assisted-By: stage2 glm-5.3-flash",
+    )
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert findings == [], findings
+
+
+def test_the_reader_is_not_bent_by_git_configuration(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Review row L2-7, refuted by: a developer's git settings move a commit out of the window.
+
+    Git quotes a path with letters outside ASCII by default (`core.quotePath`), and a
+    signature setting adds lines beside the fields the reader parses. With both set in the
+    global and the repository configuration, a violation on a decision path whose file
+    name carries an umlaut is still found — the fail-open direction of a blocking rule.
+    """
+    root, _ = _history_repo(tmp_path)
+    sha = _plant(
+        root,
+        "decisions/überblick.md",
+        "decide: a decision path with an umlaut",
+        author=OTHER_IDENTITY,
+        committer=OTHER_IDENTITY,
+    )
+    settings = "[core]\n\tquotePath = true\n[log]\n\tshowSignature = true\n"
+    configured = tmp_path / "gitconfig"
+    configured.write_text(settings, encoding="utf-8")
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(configured))
+    _git(root, "config", "core.quotePath", "true")
+    _git(root, "config", "log.showSignature", "true")
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert any(sha[:12] in finding and "author identity" in finding for finding in findings), findings
+
+
+@pytest.mark.parametrize(
+    "paths",
+    [
+        pytest.param(None, id="no-paths"),
+        pytest.param("decisions/", id="paths-not-a-list"),
+        pytest.param(["decisions/"], id="entry-not-a-mapping"),
+        pytest.param([{"allowed": ["human-decided"]}], id="entry-without-prefix"),
+        pytest.param([{"prefix": "decisions/"}], id="entry-without-allowed"),
+        pytest.param([{"prefix": "decisions/", "allowed": "human-decided"}], id="allowed-not-a-list"),
+        pytest.param([{"prefix": "src/", "allowed": ["agent"]}], id="no-decision-path"),
+    ],
+)
+def test_a_malformed_path_map_is_a_fault(paths: Any) -> None:
+    """Review rows L1-5, L1-14: a broken map fails by name, never narrows the decision paths."""
+    provenance: dict[str, Any] = {} if paths is None else {"paths": paths}
+    with pytest.raises(CommitIdentityFault) as raised:
+        human_decided_prefixes(provenance)
+    assert "provenance.yaml" in str(raised.value), str(raised.value)
+
+
+def test_an_anchor_naming_no_commit_skips_with_reason(tmp_path: Path) -> None:
+    """Review row L1-16: a configured anchor that resolves to no object is a named skip, not a fault."""
+    root, _ = _history_repo(tmp_path)
+    _record_anchor(root, "f" * 40)
+    _git(root, "add", "-A")
+    _git(root, "commit", "--quiet", "-m", "record: an anchor no object answers")
+    reason, findings = history_findings(root)
+    assert findings == [], findings
+    assert reason is not None and "names no commit" in reason, reason
+
+
+def test_out_of_scope_identity_violations_are_ignored(tmp_path: Path) -> None:
+    """Criterion 6, refuted by: a planted violation in an excluded case fails the check.
+
+    Three exclusions in one window: a commit the anchor reaches (planted before the
+    anchor stands), a merge commit under a foreign identity, and a commit outside the
+    decision paths. The merge brings a roster commit on a decision path with it — the
+    merge itself is excluded, its roster parent passes on its own terms.
+    """
+    root, _ = _history_repo(
+        tmp_path,
+        pre=[("decisions/old.md", "decide: before the window", OTHER_IDENTITY, OTHER_IDENTITY)],
+    )
+    _git(root, "checkout", "--quiet", "-b", "side")
+    _plant(
+        root,
+        "decisions/side.md",
+        "decide: the side branch joins",
+        author=ROSTER_IDENTITY,
+        committer=ROSTER_IDENTITY,
+    )
+    _git(root, "checkout", "--quiet", "main")
+    name, address = _parts(OTHER_IDENTITY)
+    _git(
+        root,
+        "-c",
+        f"user.name={name}",
+        "-c",
+        f"user.email={address}",
+        "merge",
+        "--quiet",
+        "--no-ff",
+        "-m",
+        "merge: the side joins under a foreign identity",
+        "side",
+    )
+    _plant(
+        root,
+        "src/alien.py",
+        "grow: not a decision path",
+        author=OTHER_IDENTITY,
+        committer=OTHER_IDENTITY,
+    )
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert findings == [], findings
+
+
+def test_shallow_history_skips_with_reason(tmp_path: Path) -> None:
+    """Criterion 7, refuted by: a shallow checkout silently passes or fails as though complete.
+
+    The same planted fault fails the full repository and is not even seen in the
+    shallow clone of it: the clone's window is skipped with its named reason, never
+    judged on incomplete history (the pre-mortem's own fear).
+    """
+    origin, _ = _history_repo(tmp_path)
+    _plant(
+        origin,
+        "decisions/late.md",
+        "decide: after the anchor",
+        author=OTHER_IDENTITY,
+        committer=OTHER_IDENTITY,
+    )
+    reason_full, findings_full = history_findings(origin)
+    assert reason_full is None and findings_full, (reason_full, findings_full)
+    _git(tmp_path, "clone", "--quiet", "--depth", "1", "--no-local", f"file://{origin}", "shallow")
+    reason, findings = history_findings(tmp_path / "shallow")
+    assert findings == [], findings
+    assert reason is not None and "shallow" in reason, reason
+
+
+def test_missing_anchor_skips_with_reason(tmp_path: Path) -> None:
+    """Criterion 8, refuted by: a probe or receiving repository fails or passes silently.
+
+    Four named skips: no record at all, a record without the key, an anchor outside
+    the history (an older branch, decisions.md#Q-2), and an empty window (S-28).
+    """
+    root, _ = _history_repo(tmp_path)
+    # no record at all: the kit probe's state (S-7)
+    bare = tmp_path / "bare"
+    bare.mkdir()
+    _git(bare, "init", "--quiet", "--initial-branch=main")
+    _git(bare, "config", "user.name", "Probe Tester")  # CI has no global identity
+    _git(bare, "config", "user.email", "probe@example.invalid")
+    (bare / "note.md").write_text("probe\n", encoding="utf-8")
+    _git(bare, "add", "-A")
+    _git(bare, "commit", "--quiet", "-m", "seed: a probe copy has no decisions record")
+    reason, findings = history_findings(bare)
+    assert findings == [], findings
+    assert reason is not None and "does not exist" in reason, reason
+    # a record without the key: a receiving repository before its maintainer records one
+    reason, findings = history_findings(_adoption_tree(tmp_path / "keyless", anchor=None))
+    assert findings == [], findings
+    assert reason is not None and "no anchor is configured" in reason, reason
+    # an anchor outside the history: an older branch waits for main (S-19, reading B)
+    _git(root, "checkout", "--quiet", "--orphan", "fresh")
+    _git(root, "rm", "--quiet", "-rf", "--ignore-unmatch", ".")
+    _plant(
+        root,
+        "decisions/orphan.md",
+        "decide: an orphan start the anchor does not reach",
+        author=OTHER_IDENTITY,
+        committer=OTHER_IDENTITY,
+    )
+    reason, findings = history_findings(root)
+    assert findings == [], findings
+    assert reason is not None and "not an ancestor" in reason, reason
+    # an empty window: the seed prefix no path uses, so no commit touches a decision path
+    empty_root, _ = _history_repo(tmp_path / "empty", decided_prefix="nowhere")
+    _plant(
+        empty_root,
+        "src/grow.py",
+        "grow: outside the decision paths",
+        author=OTHER_IDENTITY,
+        committer=OTHER_IDENTITY,
+    )
+    reason, findings = history_findings(empty_root)
+    assert findings == [], findings
+    assert reason is not None and "no commit after the anchor" in reason, reason
+
+
+def test_unreadable_history_goes_red(tmp_path: Path) -> None:
+    """Criterion 9, refuted by: a history-reading error is treated as a pass or a skip."""
+    root, _ = _history_repo(tmp_path)
+    reason, findings = history_findings(root)
+    assert reason is None and findings == [], (reason, findings)
+    head = _git(root, "rev-parse", "HEAD").strip()
+    _drop_object(root, head)
+    with pytest.raises(CommitIdentityFault) as raised:
+        history_findings(root)
+    assert "git" in str(raised.value), str(raised.value)
+
+
+def test_commit_identity_reader_goes_red_on_real_git_fault(tmp_path: Path) -> None:
+    """Criterion 12, refuted by: the evidence only invents records or bypasses the live reader.
+
+    The planted violation is found through `history_findings` — the live check's own
+    path — and when its object is gone that same path raises: the evidence really
+    reads the planted commits, it does not compare invented records.
+    """
+    root, _ = _history_repo(tmp_path)
+    sha = _plant(
+        root,
+        "decisions/planted.md",
+        "decide: the planted fault",
+        author=OTHER_IDENTITY,
+        committer=OTHER_IDENTITY,
+    )
+    reason, findings = history_findings(root)
+    assert reason is None and any(sha[:12] in finding for finding in findings), (reason, findings)
+    _drop_object(root, sha)
+    with pytest.raises(CommitIdentityFault) as raised:
+        history_findings(root)
+    assert "git" in str(raised.value), str(raised.value)
+
+
+def test_commit_identity_rule_names_blocking_enforcer() -> None:
+    """Criteria 10 and 11 on the rule set: the split stands, and every departure from it is red.
+
+    The split landed with rule set 10.0.0 (plan step 4). A rule set that loses the RB-P4
+    row or its enforcer reference fails here like any other broken split — it never
+    skips (review row L1-13). The shape itself is proven on synthetic text below.
+    """
+    text = (REPO_ROOT / "docs" / "governance" / "regelwerk.md").read_text(encoding="utf-8")
+    enforcers = (REPO_ROOT / "tests" / "test_repo_settings.py").read_text(encoding="utf-8")
+    findings = rule_split_findings(text, enforcers)
+    assert findings == [], "\n".join(findings)
+
+
+@pytest.mark.parametrize(
+    ("broken", "expected"),
+    [
+        pytest.param(
+            (
+                "| **RB-P4** | Commits | 2 | "
+                "`tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |",
+                "| **RB-P6** | Commits outside | 2 | `Ramp:commit-identity` | P L I |",
+            ),
+            ["blocks at level 2"],
+            id="checked-scope-stays-unraised",
+        ),
+        pytest.param(
+            (
+                "| **RB-P4** | Commits on decision paths | 4 | "
+                "`tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` "
+                "`Ramp:commit-identity` | P L I |",
+            ),
+            ["still points at the ramp", "no remaining row (RB-P6)"],
+            id="checked-scope-keeps-the-ramp",
+        ),
+        pytest.param(
+            (
+                "| **RB-P4** | Commits on decision paths | 4 | "
+                "`tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |",
+                "| **RB-P6** | Commits outside | 5 | `Ramp:commit-identity` | P L I |",
+            ),
+            ["not the remainder at the rule's existing level 2"],
+            id="remainder-leaves-its-level",
+        ),
+    ],
+)
+def test_the_rule_split_check_goes_red_on_a_broken_split(broken: tuple[str, ...], expected: list[str]) -> None:
+    """The mutation counterpart of criterion 10: each broken shape is named, never passed."""
+    enforcers = f"def {ENFORCER_TEST}() -> None:\n    pass\n"
+    findings = rule_split_findings("\n".join(broken), enforcers)
+    assert findings, "a broken split went unnamed"
+    for phrase in expected:
+        assert any(phrase in finding for finding in findings), (phrase, findings)
+
+
+def test_the_rule_split_check_names_a_missing_enforcer() -> None:
+    """Criterion 10's other refutation: the rule names no existing enforcer."""
+    landed = (
+        "| **RB-P4** | Commits on decision paths | 4 | "
+        "`tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |",
+        "| **RB-P6** | Commits outside | 2 | `Ramp:commit-identity` | P L I |",
+    )
+    findings = rule_split_findings("\n".join(landed), "")
+    assert any("the named enforcer does not exist" in finding for finding in findings), findings
+
+
+def test_the_rule_split_check_accepts_the_landed_shape() -> None:
+    """The shape the orchestrator's held edit must produce: level 4 checked, level 2 remainder."""
+    landed = (
+        "| **RB-P4** | Commits on decision paths | 4 | "
+        "`tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |",
+        "| **RB-P6** | Commits outside | 2 | `Ramp:commit-identity` | P L I |",
+    )
+    enforcers = f"def {ENFORCER_TEST}() -> None:\n    pass\n"
+    assert rule_split_findings("\n".join(landed), enforcers) == []
+
+
+def test_ci_anchor_missing_goes_red(tmp_path: Path) -> None:
+    """Criterion 14, refuted by: CI passes when the anchor cannot be resolved.
+
+    The demand has teeth in four states — a record that never named the key, a configured
+    anchor that does not resolve, a key that stands without a commit, and an anchor the
+    record named before and the tree lost — and holds only for a resolvable anchor
+    (review row L1-11: it never sleeps while the key is missing).
+    """
+    findings = ci_anchor_findings(_adoption_tree(tmp_path / "never", anchor=None))
+    assert len(findings) == 1 and "no anchor is configured" in findings[0], findings
+    resolvable = _adoption_tree(tmp_path / "resolvable", anchor="seed")
+    assert _git(resolvable, "rev-parse", "HEAD").strip()
+    assert ci_anchor_findings(resolvable) == []
+    findings = ci_anchor_findings(_adoption_tree(tmp_path / "unresolvable", anchor="f" * 40))
+    assert len(findings) == 1 and "cannot be resolved" in findings[0], findings
+    findings = ci_anchor_findings(_adoption_tree(tmp_path / "commitless", anchor=""))
+    assert len(findings) == 1 and "names no commit" in findings[0], findings
+    findings = ci_anchor_findings(_adoption_tree(tmp_path / "removed", anchor="seed", drop=True))
+    assert len(findings) == 1 and "no anchor is configured" in findings[0], findings
+
+
+def test_ci_anchor_requires_checkout_record_when_main_has_anchor(tmp_path: Path) -> None:
+    """Review row L2-5, refuted by: a branch that drops its own anchor passes on `main`'s copy.
+
+    Criterion 14 exists so the blocking check cannot vanish unnoticed. `main` still names
+    the anchor; the branch's own record drops the key, committed and uncommitted. The demand
+    reads the checked-out record only, so both are a finding — while the history check
+    itself may still borrow `main`'s anchor for a branch that predates the key (Q-2).
+    """
+    root = _adoption_tree(tmp_path / "branch", anchor="seed")
+    _git(root, "checkout", "--quiet", "-b", "without-anchor")
+    record = root / "decisions" / "adoption.yaml"
+    record.write_text("schema_version: 1\nadopted:\n  interview-minimums: 2026-10-08\n", encoding="utf-8")
+    try:
+        uncommitted = ci_anchor_findings(root)
+        _git(root, "add", "-A")
+        _git(root, "commit", "--quiet", "-m", "record: the branch drops the anchor")
+        committed = ci_anchor_findings(root)
+    except TypeError as error:
+        pytest.fail(f"the demand cannot be held to the checked-out record alone: {error}")
+    assert len(uncommitted) == 1 and "no anchor is configured" in uncommitted[0], uncommitted
+    assert len(committed) == 1 and "no anchor is configured" in committed[0], committed
+    assert adoption.commit_identity_anchor(root).commit is not None, "the history check lost main's anchor"
+
+
+def test_receiving_repository_can_configure_anchor(tmp_path: Path) -> None:
+    """Criterion 15, refuted by: an alternate anchor cannot be set in one place.
+
+    Two trees, two anchors: each reads its own value, and no script besides the one
+    reader defines the key — a second definition would make one tree read the other's
+    value or a constant.
+    """
+    first = _adoption_tree(tmp_path / "one", anchor="a")
+    second = _adoption_tree(tmp_path / "two", anchor="b")
+    assert adoption.commit_identity_anchor(first).commit == "a"
+    assert adoption.commit_identity_anchor(second).commit == "b"
+    definitions = [
+        path.name
+        for path in sorted((REPO_ROOT / "scripts").glob("*.py"))
+        if path.name != "adoption.py" and "commit_identity_anchor" in path.read_text(encoding="utf-8")
+    ]
+    assert definitions == [], "the anchor has a definition outside the one reader (scripts/adoption.py)"

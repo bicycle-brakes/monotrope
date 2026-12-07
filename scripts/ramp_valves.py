@@ -229,9 +229,16 @@ REGEL_VENTILE: dict[str, tuple[str, str, str]] = {
     # branch ruleset (tests/test_repo_settings.py); rule set 4.0.0 records it.
     # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer is
     # not written yet; it is built as its own bounded bead in the 72-hour run of 2026-11-25.
+    # The commit-identity ramp was retargeted on 2026-12-05 (rule set 10.0.0, bead
+    # coding-harness-5ane.21): RB-P4, narrowed to commits on decision paths, was raised
+    # to level 4 with its enforcer
+    # `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers`.
+    # The entry below keeps the ramp open for the unchecked remainder, RB-P6 at level 2
+    # (spec criterion 11); the test it names is that remainder's reserved enforcer, not
+    # written yet, so the valve falls due when it is written or on its deadline.
     "commit-identity": (
-        "RB-P4: real identity and trailers on commits that touch decisions",
-        "tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers",
+        "RB-P6: real identity and assistant trailers on commits outside the decision paths",
+        "tests/test_repo_settings.py::test_commits_outside_decision_paths_carry_a_real_identity",
         "2026-12-31",
     ),
     "closed-vocabulary": (
