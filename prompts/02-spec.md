@@ -82,11 +82,17 @@ Architecture change:   <what changes in its architecture; an unchanged
                        area says why it stays as it is>
 
 Goal in one sentence:  <what this is about, in plain words>
-Options:               each named after what it does, with its consequence
-                       for users, operations or risk — not its mechanism
+Options:               the recommendation and up to two real alternatives,
+                       each named after what it does, with its consequence
+                       for users, operations or risk — not its mechanism;
+                       say so when only one real alternative exists, invent
+                       none; with more, name the strongest two and the
+                       number omitted (the frontier rule: docs/WORKFLOW.md,
+                       The question protocol)
 Recommendation:        <one option> — because <one sentence>
-If you say "ok":       <exactly what will then be built>
-What is lost:          <what the other option would have given>
+If you say "yes" (Ja, ok): <exactly what will then be built — yes accepts
+                       the recommendation and its downside>
+What is lost:          <per alternative, what it would have given>
 Downside you accept:   <per option, the downside that comes with choosing it>
 ```
 
@@ -104,8 +110,9 @@ you never invent it. The answered record carries the complete decision
 statement with its `accepting` clause and the date of the day it is
 recorded; `draft` refuses a change whose answered record has none.
 
-Answers are: **ok** · **option N** · **change criterion N to "…"** · **no,
-because …**. That is the decision record (MADR) in question form. Shorthand
+Answers are, for every question except the ADR question (whose yes and no keep
+their literal meaning): **yes** (Ja, ok — accepts the recommendation and its
+downside) · **option N** · **change criterion N to "…"** · **no, because …**. That is the decision record (MADR) in question form. Shorthand
 (work item, A-/G-point, invariant) only as a trailing note, never carrying the
 sentence. You ask only once all of the above stands.
 
