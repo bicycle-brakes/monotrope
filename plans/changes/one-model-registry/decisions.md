@@ -725,3 +725,18 @@ context: |
   Architecture change: none — the registry holds the rule, the endpoint list holds which models are admitted.
 
 In the context of a per-run seat override, facing a registry that names no Go model for the cost-filled seats, we decided that --seats accepts every model the endpoint admits with read, valid terms, to keep the override usable and safe, accepting that the check reads the endpoint list beside the registry — 2026-12-07
+
+## Q-39 · Reading S-34 (round 4): free models and `--seats`
+
+asked: 2026-12-07
+answer: "B — the existing exemption holds here too: a free model the preparation admits for research may also be chosen by hand with --seats."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the free models of the Go catalog (ids ending in -free).
+  Intention: two rules contradicted each other — free research models are exempt from terms reading (criterion 3, Q-26), while --seats requires read and valid terms (criterion 22, Q-38); read literally, --seats would refuse every free model, also one the preparation itself offers.
+  Today: --seats accepts any model.
+  Repository change: the free-class exemption of criterion 3 counts as meeting criterion 22's terms condition; its extent stays as today.
+  Architecture change: none.
+
+In the context of a seat override that asks for read terms, facing free research models that are exempt from terms reading, we decided that the existing exemption holds for --seats too, to apply one rule whether the system or the maintainer picks the model, accepting that a free model without a terms record can be chosen by hand within today's exemption — 2026-12-07
