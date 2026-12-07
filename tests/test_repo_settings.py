@@ -60,6 +60,7 @@ asks for the second approval again and this file asks for it with the rule.
 from __future__ import annotations
 
 import copy
+import fnmatch
 import functools
 import json
 import os
@@ -1434,6 +1435,33 @@ def _files_below(root: Path, prefix: str) -> list[str]:
     return files
 
 
+def _candidate_inside(pattern: str, prefix: str) -> str | None:
+    """A concrete path inside the directory `prefix` that `pattern` would match, or None.
+
+    Wildcard segments are filled with the decision path's own segments where they line up,
+    and with a placeholder below it, so a later line such as `/docs/*/*.rst` is caught for a
+    file that does not exist yet (phase-6 rows R-1 of rounds 1 and 2).
+    """
+    body = pattern.lstrip("/")
+    base = [part for part in prefix.rstrip("/").split("/") if part]
+    segments = [part for part in body.split("/") if part]
+    built: list[str] = []
+    for index, segment in enumerate(segments):
+        if segment == "**":
+            built.extend(base[len(built) :] or ["x"])
+            continue
+        if index < len(base) and fnmatch.fnmatchcase(base[index], segment):
+            built.append(base[index])
+        else:
+            built.append(segment.replace("**", "x").replace("*", "x").replace("?", "x"))
+    if body.endswith("/") or len(built) <= len(base):
+        built.append("x.md")
+    candidate = "/".join(built)
+    if candidate.startswith(prefix) and _pattern_regex(pattern).match(candidate):
+        return candidate
+    return None
+
+
 def codeowners_findings(root: Path) -> list[str]:
     """What fails RB-M7 in `root`; empty only when every decision path is covered by an effective own entry."""
     prefixes, roster, findings = _decision_paths_and_roster(root)
@@ -1457,9 +1485,11 @@ def codeowners_findings(root: Path) -> list[str]:
             continue
         own_index = max(i for i, (p, _) in enumerate(entries) if _is_own_entry(p, prefix))
         later_inside = [
-            pattern.lstrip("/")
+            candidate
             for pattern, owners in entries[own_index + 1 :]
-            if prefix.endswith("/") and pattern.lstrip("/").startswith(prefix) and not named & set(owners)
+            if prefix.endswith("/") and not named & set(owners)
+            for candidate in [_candidate_inside(pattern, prefix)]
+            if candidate is not None
         ]
         if later_inside:
             # A later line for a path inside the decision path, even one no file has yet
@@ -1475,6 +1505,15 @@ def codeowners_findings(root: Path) -> list[str]:
                 findings.append(f"{file}: a later entry takes {', '.join(sorted(named))} away from {prefix}")
                 break
     return findings
+
+
+def test_a_later_wildcard_line_reaching_into_a_decision_path_goes_red(tmp_path: Path) -> None:
+    """Phase-6 round 2, row R-1: a wildcard line that would take a future file is caught; one outside is not."""
+    root = _instance(tmp_path, "/docs/adr/ @owner\n/decisions/gates.yaml @owner\n/docs/*/*.rst @other\n")
+    assert any("docs/adr/" in finding for finding in codeowners_findings(root)), codeowners_findings(root)
+    (tmp_path / "outside").mkdir()
+    outside = _instance(tmp_path / "outside", "/docs/adr/ @owner\n/decisions/gates.yaml @owner\n/tools/*.md @other\n")
+    assert codeowners_findings(outside) == []
 
 
 def test_a_later_line_for_a_future_file_in_a_decision_path_goes_red(tmp_path: Path) -> None:

@@ -540,3 +540,18 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-07: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1451 files, 6883 commits, 12 rules.
+
+Stage-2 call, 2026-12-07: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1451 files, 6884 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-07
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| R-1 | MAJOR | SPEC | base | tests/test_repo_settings.py::codeowners_findings, tests/test_repo_settings.py::_files_below | With `/docs/adr/ @owner` followed by `/docs/*/*.rst @other`, the check passes while no matching `.rst` file exists. A future `docs/adr/example.rst` would be assigned to `@other`: the later pattern does not start with the literal decision prefix, and none of the synthetic probe paths matches it. The check must reject the override before that file exists. Mechanism: sampled-path-coverage; Choke point: codeowners_findings (criterion 2) | Codex | fixed — tests/test_repo_settings.py::test_a_later_wildcard_line_reaching_into_a_decision_path_goes_red | yes — red with the literal-prefix check of round 1, green with the candidate check that closes the class (orchestrator hand check, 2026-12-07) |
+
+returning mechanism: sampled-path-coverage (first seen in R-1)
+
+Reviewed commit: 6b843b68b23d4934c6f629ec07cd51365713aa35
+
+Phase 6 verdict: codex 01a2502c-1757-7cd2-811b-ffbfaf2fc984, 2026-12-07
+Reviewer session: codex 01a2502c-1757-7cd2-811b-ffbfaf2fc984 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
