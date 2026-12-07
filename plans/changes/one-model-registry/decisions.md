@@ -710,3 +710,18 @@ context: |
   Architecture change: none — a rule inside route selection.
 
 In the context of a recognized usage limit on the first of two routes of the same endpoint, facing a choice between working the list through and skipping the limited endpoint, we decided that a recognized limit skips the remaining entries of that endpoint, to keep a night run from waiting on an exhausted quota, accepting a stated exception to the order rule — 2026-12-07
+
+## Q-38 · Reading S-33 (round 4): which models `--seats` accepts
+
+asked: 2026-12-07
+answer: "B — every model the endpoint admits in model-endpoints.yaml whose data terms are read and valid; not only ids written in model-registry.yaml."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the switch --seats, with which the maintainer sets the models of the research seats for one run.
+  Intention: Q-33 said --seats accepts only "registry-declared models with valid terms"; the registry names almost no Go model, because the cost-filled seats are filled per run from the endpoint's list — read literally, --seats could choose almost nothing.
+  Today: --seats accepts any model.
+  Repository change: --seats is checked against model-endpoints.yaml (admitted models with read data terms and their expiry); criterion 22's "registry-declared" reads "admitted by the endpoint under the registry's policy".
+  Architecture change: none — the registry holds the rule, the endpoint list holds which models are admitted.
+
+In the context of a per-run seat override, facing a registry that names no Go model for the cost-filled seats, we decided that --seats accepts every model the endpoint admits with read, valid terms, to keep the override usable and safe, accepting that the check reads the endpoint list beside the registry — 2026-12-07
