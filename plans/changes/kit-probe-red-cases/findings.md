@@ -75,3 +75,86 @@ Spec review commit: 9bab005dbe41b84b386784abf5b6fad3aada7439
 | S-20 | MINOR | SPEC | base | spec.md, AC5 ("running `bash scripts/verify_all.sh --list` with `PYTHON` unset in a copy of the kit without `.venv`"; Refuted-by "an unavailable message is recorded without the command tried") | The reproduction does not fix `PATH`. With `PYTHON` unset and no `.venv`, `scripts/verify_all.sh:56-61` uses the first `python3` on `PATH` that can import PyYAML. The failure only reproduces when that `python3` lacks PyYAML, as in form C (3.9.6). If an activated venv or another `python3` with PyYAML comes first on `PATH`, `--list` exits 0. The implementer can then record "unavailable" together with the command they ran and meet AC5, although the messages could be reproduced under form C's `PATH`. So the message clause can be met without reproducing anything. The spec does not say which environment the reproduction must use, or whether its `PATH` must be recorded. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-07: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1467 files, 6957 commits, 12 rules.
+
+Stage-2 call, 2026-12-07: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1467 files, 6958 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/kit-probe-red-cases/plan.md` +2 -2
+> - `scripts/kit/probe.py` +7 -0
+> - `tests/test_kit_probe.py` +62 -2
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_adoption.py`, `tests/test_check_adr_answers.py`, `tests/test_check_criterion_ledger.py`, `tests/test_commit_hook_stamp.py`, `tests/test_kit_probe.py`, `tests/test_lock.py`, `tests/test_research_currency.py`, `tests/test_this_repository_adoption.py`, `tests/test_touch_map.py`, `tests/test_venv_guard.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ........................................................................ [ 19%]
+> ........................................................................ [ 38%]
+> ........................................................................ [ 57%]
+> ........................................................................ [ 76%]
+> ........................................................................ [ 96%]
+> .........F.....                                                          [100%]
+> =================================== FAILURES ===================================
+> _________ test_only_the_workflow_entry_test_reads_the_kit_probe_switch _________
+> [gw4] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_only_the_workflow_entry_test_reads_the_kit_probe_switch() -> None:
+>         """Review row L6-2: `HARNESS_KIT_PROBE` exempts one test, not the probe's whole suite.
+>     
+>         The probe sets the switch for every test process of its throwaway copy; a
+>         second reader could vanish from the probe and raise its green quote without
+>         anything travelling. Only the probe (which sets it) and this file may name it.
+>         """
+>         allowed = {Path("scripts/kit/probe.py"), Path("tests/test_workflow_entry.py")}
+>         readers = {
+>             path.relative_to(REPO_ROOT)
+>             for folder in ("scripts", "tests")
+>             for path in (REPO_ROOT / folder).rglob("*.py")
+>             if "HARNESS_KIT_PROBE" in path.read_text(encoding="utf-8", errors="replace")
+>         }
+> >       assert readers <= allowed, f"other files read the kit-probe switch: {sorted(readers - allowed)}"
+> E       AssertionError: other files read the kit-probe switch: [PosixPath('tests/test_kit_probe.py')]
+> E       assert {PosixPath('s...ow_entry.py')} <= {PosixPath('s...ow_entry.py')}
+> E         
+> E         Extra items in the left set:
+> E         PosixPath('tests/test_kit_probe.py')
+>
+> tests/test_workflow_entry.py:549: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_workflow_entry.py::test_only_the_workflow_entry_test_reads_the_kit_probe_switch
+> 1 failed, 374 passed in 43.47s
+> ```
+
+Stage-2 call, 2026-12-07: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1467 files, 6958 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/kit-probe-red-cases/plan.md` +2 -2
+> - `tests/test_kit_probe.py` +0 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_adoption.py`, `tests/test_check_adr_answers.py`, `tests/test_check_criterion_ledger.py`, `tests/test_commit_hook_stamp.py`, `tests/test_kit_probe.py`, `tests/test_lock.py`, `tests/test_research_currency.py`, `tests/test_this_repository_adoption.py`, `tests/test_touch_map.py`, `tests/test_venv_guard.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: gate `leerprobe` (block) exited 2
+> BLOCK (1):
+>   - 1 red case(s) without a declared reason
+>       tests.test_kit::test_the_kit_does_not_describe_the_phases
+>       
+>       Add them with: python3 scripts/kit/probe.py --messen
+>
+> INFO  (1):
+>   - 1753 of 1806 cases carry into a foreign repository (97 %)
+>       mechanismus 129 · bestand 1338 file(s)
+>
+> BLOCK (1), repeated last:
+>   - 1 red case(s) without a declared reason
+> ```
+
+Orchestrator note, 2026-12-07: both attempts made the intended change (seven lines in `scripts/kit/probe.py`, tests for criteria 2 and 3). Attempt 1 failed because its test file named the probe's switch, which `tests/test_workflow_entry.py::test_only_the_workflow_entry_test_reads_the_kit_probe_switch` allows only in two files. Attempt 2 failed because the new comment in `scripts/kit/probe.py` names `verify_all.sh`: the word "verify" is the fifth phase name in that kit file, and `tests/test_kit.py::test_the_kit_does_not_describe_the_phases` allows fewer than five (measured: the phase names in the file before and after the change). The next attempt words the comment without a phase name and names the switch nowhere outside the two allowed files.
