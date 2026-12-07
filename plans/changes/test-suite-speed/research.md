@@ -166,5 +166,20 @@ One full run with `--durations=50` on this branch (cut from `origin/main` 122dfd
 24.66s call tests/test_stage2.py::test_repair_rejects_unknown_loop_id_without_loop_rows
 24.66s call tests/test_stage2.py::test_no_work_attempt_is_rejected[repair-no-edit]
 24.52s call tests/test_stage2.py::test_guard_answer_requires_explicit_row_authorisation[without-a-reason]
-=========================== short test
 ```
+
+## Second measurement — 2026-12-07 (orchestrator): where the time of `tests/test_stage2.py` goes
+
+| What | Result | Job |
+|---|---|---|
+| Setup against call, whole file, 6 workers | setup 247 s (3.3 %, median 0.11 s per test), call 7,206 s (96.7 %); 2,674 passed in 1,340 s | `59c9f6` |
+| One repair case alone, profiled | 4.3 s; 362 child processes, 262 of them git | `repair.prof` (session scratchpad) |
+| 24 repair cases at 1, 3 and 6 workers | 46 s, 17 s, 14 s — about 2 to 3.5 s per case | `62fd13` |
+| The same cases inside the whole-file run | 20 to 25 s per case, one after another on one worker; 224 tests above 10 s hold 4,528 s (60 %) | `a5512c` |
+| Whole file at 3 workers against 6 | 1,432 s against 1,305 s and 1,340 s | `1d3871` |
+
+Reading: the shared `world` fixture is not the cost (3.3 %), so a prepared git template gains little. The file's throughput barely follows the number of workers; the measured candidate is the starting of child processes. In one repair the git calls come from many places — `worktree_tree` (14 calls, 70 git processes), `changed_paths` (17 calls, 51), the proof references (42), the ignore and inventory readers — and `run_gates` starts 35 further processes. No single test-side change removes them: they are the runner's own snapshots and checks, called many times per attempt.
+
+Not measured: why a child process costs about 12 ms alone and about 90 ms inside the whole-file run (the operating system's process start, security scanning or the stand-in tools), and whether the hosted CI machines behave alike.
+
+Consequence: the drafted slice (the three slowest functions, about 237 s of about 7,400 s of call time) cannot shorten verification noticeably, and the bead's limit "test-only speedups" excludes the measured lever, which lies in the runner. Levers outside this bead's limit: running this file only for changes that touch the runner (bead coding-harness-s3kf), splitting the suite across hosted CI machines (bead coding-harness-7so), and fewer child processes per runner call (no bead yet). The choice is the maintainer's.
