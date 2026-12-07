@@ -1,0 +1,93 @@
+---
+title: "Spec — commit-identity"
+status: draft
+implementation_status: none
+date: 2026-11-30
+last_reviewed: 2026-11-30
+updated: 2026-12-05
+supersedes: null
+superseded_by: null
+bead: coding-harness-5ane.21
+owner: Data Architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: codex, version: "2026-11-30"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [spec, provenance]
+class: bounded
+adr_files: []
+---
+
+# Spec — commit-identity
+
+Enforce the identity and assistant-attribution rule on new commits to decision paths (bead `coding-harness-5ane.21`). Research: `research.md`. Decisions: `decisions.md`.
+
+## Problem
+
+At commit `a32d815e` the commit identity rule is review-only; its ramp becomes due when the reserved test appears or on 2026-12-31. The blocking ramp gate requires the raise and valve closure together (`research.md`, “What exists today”). The runner uses `stage2-runner <stage2-runner@invalid>` and its checkpoint currently supplies no assistant trailer (`scripts/stage2.py`, read 2026-12-04).
+
+## Terms
+
+**In scope:** non-merge commits reachable from HEAD but not from the fixed anchor, which touch a path under a prefix whose only allowed class in the current `provenance.yaml` is `human-decided`. The proposed anchor is the newest `origin/main` commit at implementation time, recorded with its date; it is excluded from the window. A branch whose history does not contain the anchor is not checked until `main` is merged into it (decisions.md#Q-2). The anchor stands in `decisions/adoption.yaml` under `commit_identity_anchor`; only the maintainer sets or moves it (decisions.md#Q-3). A moved file counts at its old and its new path.
+
+**Identity:** a commit's author and its committer are both checked, and the email address decides: it must belong to a roster identity or be the runner's (decisions.md, S-14). A committer that is the hosting service's web-merge identity (`GitHub <noreply@github.com>`, which a squash or rebase merge in the web interface writes) is accepted when the author's identity is allowed; the commit is then judged by its author (review row L1-20).
+
+**Assistance:** a commit with the runner's identity as author or committer needs an assistant trailer (decisions.md, S-16); the trailer's key counts, its value is not judged (S-15). A hand-made commit under a roster identity needs none.
+
+## Acceptance criteria
+
+1. When the reserved test reads the full repository history after the recorded anchor, it passes on that history for the in-scope commits.
+   *Refuted by:* the test fails on the actual in-scope history at the implementation commit.
+2. When an in-scope commit has an identity outside the roster identities read from `provenance.yaml` and the explicitly permitted runner identity, the check rejects it.
+   *Refuted by:* a planted in-scope commit with an unrelated identity passes.
+3. When an in-scope commit has the identity `stage2-runner <stage2-runner@invalid>` and no `Co-Authored-By` or `Assisted-by` assistant trailer, the check rejects it.
+   *Refuted by:* a planted runner commit with neither trailer passes.
+4. When an in-scope hand-made commit has a roster identity and no assistant trailer, the check accepts it.
+   *Refuted by:* such a commit fails solely because it lacks an assistant trailer.
+5. When an in-scope runner commit has an assistant trailer with either accepted key, the identity and attribution check accepts it.
+   *Refuted by:* a runner commit with an accepted assistant trailer is rejected for its identity or attribution.
+6. When a commit is reachable from the anchor, outside the decision paths, or a merge commit, the check does not reject it for identity or attribution.
+   *Refuted by:* a planted violation in any of these excluded cases fails the check.
+7. When the repository is shallow, the test skips with a named reason.
+   *Refuted by:* a shallow checkout silently passes or fails as though its history were complete.
+8. When no anchor is configured, or the configured anchor is not an ancestor of HEAD, the history check skips with a named reason; so does an empty set of in-scope commits.
+   *Refuted by:* a kit probe or receiving repository without that anchor fails or passes silently.
+9. When history cannot be read, the check fails with a diagnostic.
+   *Refuted by:* a history-reading error is treated as a pass or skip.
+10. When the enforcer is installed, the rule set names its enforced scope at blocking level 4 and retains the remaining rule at its existing level.
+    *Refuted by:* the rule claims the unchecked scope is blocked, names another level for the checked scope, or names no existing enforcer.
+11. When the rule is split, the commit-identity ramp stays registered for the unchecked remainder at level 2, with its dated deadline.
+    *Refuted by:* the remainder has no dated valve, or the checked part still points at the ramp.
+12. When planted-fault evidence is run, the commits are created in a temporary Git repository and read through the same history and trailer path as the live test.
+    *Refuted by:* the evidence only tests invented records or bypasses the live reader.
+
+13. When the runner writes an attempt checkpoint, it includes one `Assisted-by: <program> <model>` trailer for each model whose edits the checkpoint contains.
+    *Refuted by:* a checkpoint omits or misidentifies that trailer.
+14. When this repository runs its CI checks, a separate check, kept in a test file that does not travel with the kit, requires its configured anchor to exist.
+    *Refuted by:* CI passes when that anchor cannot be resolved.
+15. When a receiving repository configures the check, it sets its own anchor in one place, its `decisions/adoption.yaml`.
+    *Refuted by:* its anchor requires editing multiple independent definitions.
+
+## Non-goals
+
+- Enforcing the separate ownership-file rule or closing its ramp.
+- Creating a separate agent account or rewriting existing commit history.
+- Recreating the absent named ramp test: the existing blocking `ramp-valves` gate holds the raise.
+- Inferring assistance on a roster-authored commit solely from the absence of a trailer.
+
+## Protected areas
+
+The sibling ownership ramp and its reserved test remain untouched because they cover another rule; generated CI configuration is unchanged.
+
+## Definition of Done
+
+- `make verify` green, with the review findings resolved.
+- The rule set and ramp move with the enforcer in the same decision pull request.
+- The protected areas and non-goals are checked against the pull request file list.
+- The pull request closes `coding-harness-5ane.21` and its last commit carries `Closes-Bead: coding-harness-5ane.21`.
+- Special runs: none.
+
+## Open decisions
+
+[DETAIL] The fixed anchor excludes its own commit; this preserves a stable, non-sliding boundary. A missing anchor skips with a reason, including in the kit probe; this repository’s CI separately checks that its anchor exists. A history-reading error fails. Faults use real temporary Git repositories, and the existing ramp gate holds closure; these choices are reversible within this change.
+
+[DETAIL] Which identity fields and observable assistance evidence determine rejection — resolved as recommended: author and committer are both checked, and the assistance duty is recognised by the runner's identity alone (see Terms). The fields follow the maintainer's answers 5 and 6 of 2026-12-02 (`decisions.md`, "The maintainer's answers of 2026-12-02"); the review ambiguities were settled in `decisions.md`: S-14 (the email decides), S-15 (the key counts, its value is not judged), S-16 (the runner as author or committer needs the trailer) and S-19 (reachability from the anchor decides) as orchestrator `[DETAIL]`s, and S-23, S-24 and S-25 by the maintainer (decisions.md#Q-1, decisions.md#Q-2, decisions.md#Q-3). The `[DETAIL]` resolutions stay reversible: the maintainer confirms or overrides them with the merge of this change's decision pull request.

@@ -716,6 +716,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/commit-hook-stamp/plan.md`](changes/commit-hook-stamp/plan.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
 | [`changes/commit-hook-stamp/research.md`](changes/commit-hook-stamp/research.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
 | [`changes/commit-hook-stamp/spec.md`](changes/commit-hook-stamp/spec.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
+| [`changes/commit-identity/decisions.md`](changes/commit-identity/decisions.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
+| [`changes/commit-identity/findings.md`](changes/commit-identity/findings.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
+| [`changes/commit-identity/plan.md`](changes/commit-identity/plan.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
+| [`changes/commit-identity/research.md`](changes/commit-identity/research.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
+| [`changes/commit-identity/spec.md`](changes/commit-identity/spec.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
 | [`changes/cut-rounds-no-headings/decisions.md`](changes/cut-rounds-no-headings/decisions.md) | draft | none | 2026-12-01 | coding-harness-jmtl |
 | [`changes/cut-rounds-no-headings/findings.md`](changes/cut-rounds-no-headings/findings.md) | draft | none | 2026-12-01 | coding-harness-jmtl |
 | [`changes/cut-rounds-no-headings/plan.md`](changes/cut-rounds-no-headings/plan.md) | draft | none | 2026-12-01 | coding-harness-jmtl |
