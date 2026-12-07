@@ -755,3 +755,18 @@ context: |
   Architecture change: one declared source for admission per endpoint instead of three; its readers (ladder, research admission, free stage) read the purposes.
 
 In the context of three admission lists for one endpoint, facing a criterion that assumed one, we decided on one central list with the purposes as subgroups, to have one place where a model is admitted and still keep purpose-specific sets, accepting that the endpoint declaration and its three readers are restructured — 2026-12-07
+
+## Q-41 · Reading S-36 (round 4): the code that still reads the `flash_swarm` block
+
+asked: 2026-12-07
+answer: "A — part 1 removes every code read of the flash_swarm block; the block stays as dead lines until part 2 deletes it."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the legacy flash_swarm entry of the endpoint declaration, three fixed models for the second review round.
+  Intention: the split (Q-35) moved the block's removal to part 2, but two places in the runner still read it (new_state, which refuses without it, and skipped_models); part 1's spec did not say what happens to them.
+  Today: the block exists and the runner refuses to start a loop without it.
+  Repository change: part 1 moves both reads to the central admission list (Q-40, the Flash round as a purpose); the old block is no longer read; part 2 deletes it.
+  Architecture change: none beyond Q-40.
+
+In the context of a legacy block whose removal moved to part 2, facing runner code that still reads it, we decided that part 1 removes every read and leaves the dead block for part 2, to let part 1 meet its own criterion and keep part 2 from breaking the runner, accepting dead lines in the declaration for a short time — 2026-12-07
