@@ -5,7 +5,7 @@ status: draft
 implementation_status: none
 date: 2026-12-06
 created: 2026-12-06
-last_reviewed: 2026-12-06
+last_reviewed: 2026-12-07
 updated: 2026-12-07
 supersedes: null
 superseded_by: null
@@ -85,3 +85,48 @@ The three readings that change the spec (S-26, S-27, S-34) go to the maintainer.
 - **[DETAIL] S-31:** `new_change.py` commits the new change folder and the regenerated index ("docs(<name>): open the change") and then pushes the branch.
 - **[DETAIL] S-32:** parking and exception notes start with a fixed line: `parked: <UTC> branch: <name> reason: <text>` and `over-limit: <UTC> reason: <text>`. The handover lists open beads labelled `parked` and the exceptions of the last seven days.
 - **[DETAIL] S-33:** the stale check reads the live tracker through `bd` when present, otherwise the bead export with the notice that it may lag (as for the limit).
+
+## Q-2 · S-26: does removing the parked label count as part of a second session's claim
+
+asked: 2026-12-06
+answer: "A — maintainer answered on 2026-12-07 06:30 UTC (chat): removing the parked label counts as part of a second session's claim (one write); a second session may resume a parked lane."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review row S-26 of `stale-claims` — resuming a parked lane from a second session.
+  Intention: a non-first session writes only its claim (S-21); resuming a parked lane also removes the `parked` label, a second write.
+  Today: a parked lane is an open bead with the label `parked` (S-14); nothing resumes it.
+  Repository change: `scripts/new_change.py --resume` removes the label in the same write as the claim note.
+  Architecture change: none.
+
+In the context of a second session resuming a parked lane, facing a one-write rule for non-first sessions, we decided that removing the parked label is part of the claim write, to let a second session resume a parked lane, accepting one more field in that write — 2026-12-07
+
+## Q-3 · S-27: does a resumed lane's age count from its latest claim
+
+asked: 2026-12-06
+answer: "Yes — maintainer answered on 2026-12-07 12:25 UTC (chat): a resumed lane's age counts from its latest claim (the newest in_progress_since line); older claim lines stay as history."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review row S-27 of `stale-claims` — the age of a resumed bead.
+  Intention: a resumed lane must not be flagged stale at once because of its first claim's date.
+  Today: the claim note carries `in_progress_since` (S-16); a resumed bead may carry several such lines.
+  Repository change: the stale check reads the newest `in_progress_since` line.
+  Architecture change: none.
+
+In the context of beads resumed after parking, facing several claim lines in one bead, we decided that the age counts from the newest `in_progress_since` line and older lines stay as history, to flag only lanes idle since their latest claim, accepting that history is read but not counted — 2026-12-07
+
+## Q-4 · S-34: is a recorded branch missing on origin a stale claim at once
+
+asked: 2026-12-06
+answer: "C — maintainer answered on 2026-12-07 12:39 UTC (chat): a recorded branch missing on origin is reported at once as its own finding ('branch missing on origin'), not as a stale claim: the lane keeps its slot and is not parked (protects local-only work, coding-harness-fbv8). Accepted downside: a second finding type in the stale check."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review row S-34 of `stale-claims` — a claim whose branch is not on origin.
+  Intention: S-15 reports a missing branch at once; it was open whether that also counts as a stale claim and parks the lane.
+  Today: no check; work may live only in a local worktree.
+  Repository change: the stale check reports "branch missing on origin" as a separate finding; it does not count toward stale claims or park the lane.
+  Architecture change: none.
+
+In the context of claims whose recorded branch is not on origin, facing the risk of parking a lane whose work is only local, we decided that a missing branch is its own finding and the lane keeps its slot, to protect local-only work, accepting a second finding type in the stale check — 2026-12-07
