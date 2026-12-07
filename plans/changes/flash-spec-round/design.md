@@ -6,7 +6,7 @@ status: draft
 implementation_status: none
 date: 2026-12-07
 last_reviewed: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-1ajx
@@ -28,15 +28,15 @@ Chosen: one configured model and five passes, as decided in Q-9; Opus remains th
 
 ## Interfaces
 
-The existing `spec-review` runner sends the complete spec and one configured role per pass to OpenCode Go through Pi, after the common leak check; it returns attributed SPEC findings for triage and redrafting before Opus.
+The existing `spec-review` runner sends the whole spec and base review prompt, followed by any role text, to the configured OpenCode Go model through Pi after the leak check. Read-only access includes decisions, research, claimed ADRs and neighbours. Attributed SPEC findings return to the orchestrator for triage and redrafting before Opus.
 
 ## Data model
 
-`model-endpoints.yaml` declares the model and role prompts in one place; the runner writes the model, roles, outcome, spec fingerprint and attributed findings or skip reason in the change's findings record. Existing Opus review blocks remain separately counted.
+`model-endpoints.yaml` declares a separate `spec_review.first_round` model and named role texts, including a role-free entry; the runner writes the model, roles, outcome, spec fingerprint and attributed findings or skip reason in the change's findings record. Existing Opus review blocks remain separately counted.
 
 ## ADR draft
 
-Q-5 directs amendments to ADR 0007 decision 6 and ADR 0016 without a new ADR number. Proposed amendment: before the first Opus phase-2a review, `spec-review` runs the centrally configured OpenCode Go model in four configured roles and one unassigned pass over the whole spec. Triage and redraft precede Opus; the pre-round does not count toward the three-round limit. An unavailable model is recorded as a skip. Stage-2-off and substitute-reviewer routes do not start a pre-round. This proposal takes effect only when the maintainer merges the decision pull request.
+Q-5 directs amendments to ADR 0007 decision 6 and ADR 0016 without a new ADR number. Proposed amendment: before the first Opus phase-2a review, `spec-review` runs the centrally configured OpenCode Go model in four configured roles and one unassigned pass over the whole spec. Triage and redraft precede Opus; the pre-round does not count toward the three-round limit. A round with no successful pass is recorded as a skip and retried on a later call before the first completed Opus review; one successful pass completes it. No additional pre-round runs between an Opus failure and its substitute reviewer. The existing stage-2-off refusal remains. This proposal takes effect only when the maintainer merges the decision pull request.
 
 ## Architecture delta
 
