@@ -205,7 +205,7 @@ with a roster owner. A later line over a decision path may name the same owner
 MAJOR, because the promise of enforcement changes.
 
 - **Geändert:** RB-M7 — level 2 → 4, names its enforcer; its wording now says what the check holds: the own line names a handle from the roster in `provenance.yaml`, and a provenance map without a decision path fails. No id changed, none removed
-- **Tests:** `tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path` added; the valve `codeowners-here` in `scripts/ramp_valves.py` is closed
+- **Tests:** `tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path` added; the valve `codeowners-here` in `scripts/ramp_valves.py` is closed; `tests/test_regelwerk.py::test_a_level_four_rule_without_an_enforcer_is_caught` now takes RB-M8 with `Ramp:owner-roles-here` as its mutation victim instead of RB-M7
 - **Agents/Hooks/Templates:** `.github/CODEOWNERS` added with an own entry per decision path; `templates/repo-settings.md` tells an instance to set its roles first and then write its owners file from that roster
 - **lakeswitch-ai:** the test travels with the kit; the kit probe writes its own roster with another handle (decisions.md Q-2), so a receiving repository is checked against its own `provenance.yaml`
 
