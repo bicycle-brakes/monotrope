@@ -138,3 +138,20 @@ context: |
   Architecture change: none — one entry point stays.
 
 In the context of one entry point for commands, facing a new install command, we decided that it is a verb of scripts/harness.py with its logic under scripts/kit/, to keep one command to learn and house rule 9 intact, accepting that harness.py grows — 2026-12-07
+
+## Q-9 · K4: how the kit version is held in a target and how updates arrive
+
+asked: 2026-12-07
+answer: "B — build the update mechanics now, with a three-way merge; against the orchestrator's recommendation A (a simple pin now, update after the proof)."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how a repository knows which kit version it has, and how later improvements reach it.
+  Intention: on 2026-09-28 the maintainer decided that LakeSwitch takes the workflow over by a version pin (harness.lock.yaml); the release builder planned for it (coding-harness-dj9) does not exist, the superseded architecture document says copy and measure, and the research asks whether a three-way merge or a look at Copier, cruft and Spec Kit is needed.
+  Today: no pin and no update path; lakeswitch-ai came from one copy.
+  Repository change: kit install writes harness.lock.yaml (the commit and the copied files with checksums); a kit update with a three-way merge is built in this change instead of after the proof (coding-harness-66q).
+  Architecture change: the pin is a commit reference; update merges the kit's old version, its new version and the target's file.
+
+In the context of a target that must keep receiving improvements, facing a choice between a simple pin with update later, update with a three-way merge now, and no pin, we decided to build the update mechanics with a three-way merge now, to have install and update before the proof, accepting that the date of 2026-12-21 is harder to hold — 2026-12-07
+
+Consequence for earlier records: Q-6 of the change kit-install (2026-10-13, install and update split, update in coding-harness-66q) no longer holds for the order; coding-harness-66q's update rulings move into this change.
