@@ -205,6 +205,10 @@ REIST_NICHT: dict[str, str] = {
     "tests.test_feedback_channel::test_the_field_checks_read_the_schema_instead_of_a_copy[PROJEKT_PFLICHT-fehlende_kanalpflicht]": "bestand-dieses-repos",
     "tests.test_kit::test_the_kit_list_is_not_derivable_from_the_export_list": "bestand-dieses-repos",
     "tests.test_kit::test_the_role_check_goes_red_when_a_rule_is_removed": "bestand-dieses-repos",
+    "tests.test_model_endpoints::test_inconclusive_results_do_not_authorize_removal": "bestand-dieses-repos",
+    "tests.test_model_endpoints::test_marked_models_remain_declared": "bestand-dieses-repos",
+    "tests.test_model_endpoints::test_removed_models_absent_from_selection_declarations": "bestand-dieses-repos",
+    "tests.test_model_endpoints::test_retained_models_have_reread_terms": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_every_agent_model_resolves_to_a_declared_endpoint[consistency-auditor.md-claude-sonnet-5]": "braucht-die-vollstaendige-suite",
     "tests.test_model_endpoints::test_every_agent_model_resolves_to_a_declared_endpoint[code-generation-orchestrator.md-claude-sonnet-5]": "braucht-die-vollstaendige-suite",
     "tests.test_model_endpoints::test_every_agent_model_resolves_to_a_declared_endpoint[entity-builder.md-claude-sonnet-5]": "braucht-die-vollstaendige-suite",
@@ -314,7 +318,10 @@ REIST_NICHT: dict[str, str] = {
 # definitions but no endpoint declaration of its own.
 # 46 -> 48 on 2026-12-05 (bead coding-harness-5ane.23): RB-H1 and RB-H3 at level 4 name
 # tests/test_hook_behaviour.py, which checks this repository's hook registrations and stays bestand.
-DECKEL = 48  # raised on 2026-12-01 (45 -> 46): RB-H4 at level 4 names tests/test_hooks_registered.py, which pins this repository's hook inventory and stays bestand; earlier: raised on 2026-11-30 (44 -> 45): RB-A4 at level 4 names tests/test_agents.py, which stays bestand; earlier: lowered on 2026-11-03 (45 -> 44): the guard gate script now travels and its exemption expired; earlier: raised on 2026-11-01 (42 -> 44); raised on 2026-10-16 (39 -> 42); raised on 2026-10-15 (38 -> 39); raised on 2026-10-13 (36 -> 38); raised 2026-10-08 (33 -> 36), raised 2026-10-07 (32 -> 33), raised 2026-10-05 (31 -> 32), 2026-09-30 (31 -> 32), lowered 2026-09-30 (32 -> 31), raised 2026-09-29 (31 -> 32)
+# 48 -> 52 on 2026-12-07 (bead coding-harness-xzjs): four tests check this repository's own OpenCode Go
+# declaration (removed ids, marks, re-read terms); a receiving repository's model-endpoints.yaml is an
+# empty body it fills, so they stay bestand. Raised visibly instead of skipping them (loop row L2-1).
+DECKEL = 52  # raised on 2026-12-01 (45 -> 46): RB-H4 at level 4 names tests/test_hooks_registered.py, which pins this repository's hook inventory and stays bestand; earlier: raised on 2026-11-30 (44 -> 45): RB-A4 at level 4 names tests/test_agents.py, which stays bestand; earlier: lowered on 2026-11-03 (45 -> 44): the guard gate script now travels and its exemption expired; earlier: raised on 2026-11-01 (42 -> 44); raised on 2026-10-16 (39 -> 42); raised on 2026-10-15 (38 -> 39); raised on 2026-10-13 (36 -> 38); raised 2026-10-08 (33 -> 36), raised 2026-10-07 (32 -> 33), raised 2026-10-05 (31 -> 32), 2026-09-30 (31 -> 32), lowered 2026-09-30 (32 -> 31), raised 2026-09-29 (31 -> 32)
 
 
 # ---------------------------------------------------------------------------
