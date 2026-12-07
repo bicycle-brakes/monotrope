@@ -140,12 +140,13 @@ use: criterion 9 does not stop the change, and the five records carry the
 re-reading (gelesen 2026-12-06, valid_until 2027-01-06).
 
 The console table names one LongCat model, "LongCat-2.5" (No / 0 days), and
-"Hy4 flash" (new). Ids are not printed there. The orchestrator did not attempt
-a read of Pi's live catalog on the implementation day (the runner's
-prepare-loop of 2026-12-06 23:08 UTC read it for availability only and
-records no id list in this change), so the catalog ids under `longcat-2.5`
-are limited to the two known spellings; criterion 12 names this as a limit:
-the read was not attempted (rather than attempted and failed).
+"Hy4 flash" (new). Ids are not printed there. Pi's live Go catalog was read
+on the implementation day by the runner's prepare-loop (job
+20261206T230840Z-f195bc, 2026-12-06 23:08 UTC, forced refresh): its only ids
+under `longcat-2.5` are `longcat-2.5-free` (beside `longcat-2.0`). Criterion 6
+holds: both free rules exclude `longcat-2.5-free`, and also the earlier
+spelling `longcat-2.5-preview-free` (criterion 7). Criterion 12 does not apply,
+because the read succeeded.
 
 Hand implementation, 2026-12-06: `model-endpoints.yaml` is held for the
 runner, so the three implement attempts changed no declaration. The

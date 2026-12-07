@@ -239,7 +239,7 @@ endpunkte:
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       glm-5.3-flash:
         gelesen: "2026-12-06"
-        valid_until: "2027-01-06"
+        valid_until: "2027-01-05"
         quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer"
         aufbewahrung: "0 days"
         training: "Not used"
@@ -248,7 +248,7 @@ endpunkte:
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
       qwen3.8-flash:
         gelesen: "2026-12-06"
-        valid_until: "2027-01-06"
+        valid_until: "2027-01-05"
         quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer"
         aufbewahrung: "0 days"
         training: "Not used"
@@ -259,7 +259,7 @@ endpunkte:
         uebersprungen: "2026-11-06"
         grund: "Responses API measured 2026-11-06 (grok-4.7), but this model answered 403 \"Model access is disabled\""
         gelesen: "2026-12-06"
-        valid_until: "2027-01-06"
+        valid_until: "2027-01-05"
         quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer (the console lists it as Not ZDR)"
         aufbewahrung: "30 days"
         training: "Not used"
@@ -270,7 +270,7 @@ endpunkte:
         uebersprungen: "2026-11-06"
         grund: "Messages API measured 2026-11-06, but this model refuses Pi's request: 400 \"thinking.type.enabled is not supported for this model; use thinking.type.adaptive\" (a Pi adapter setting, bead coding-harness-36za evidence)"
         gelesen: "2026-12-06"
-        valid_until: "2027-01-06"
+        valid_until: "2027-01-05"
         quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer (the console lists it as Not ZDR)"
         aufbewahrung: "30 days"
         training: "Not used"
@@ -279,7 +279,7 @@ endpunkte:
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
       minimax-m3:
         gelesen: "2026-12-06"
-        valid_until: "2027-01-06"
+        valid_until: "2027-01-05"
         quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer"
         aufbewahrung: "0 days"
         training: "Not used"
@@ -658,7 +658,7 @@ research_swarm:
     provider: opencode-go
     suffix: "-free"
     include: []
-    exclude: [iceman-contributor-free, longcat-2.5-free, longcat-2.5-preview-free, hy4-flash-free]
+    exclude: [iceman-contributor-free, longcat-2.5-free, longcat-2.5-preview-free, hy4-flash-free, step-5-preview-free, cat-jam-free]
 
 # ---------------------------------------------------------------------------
 # The spec review's call settings (phase 2a, `stage2.py spec-review`)
