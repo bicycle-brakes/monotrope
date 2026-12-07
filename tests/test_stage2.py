@@ -38585,7 +38585,22 @@ def test_placeholder_removal_after_first_answer_is_admitted(world: World) -> Non
     world.write_findings(opus_review_block(world, 1), opus_review_block(world, 1), detail_review_block(world, rows))
     commit_detail_body(world, decisions_body(decisions="[DETAIL] S-1: First.\nNone open."), "first answer")
     commit_detail_body(world, decisions_body(decisions="[DETAIL] S-1: First.\n[DETAIL] S-2: Second."), "second answer")
+    assert "stale" in (stage2.review_admission(world.root, "demo").review_problem or "")
+
+
+def test_placeholder_replacement_with_reviewed_detail_is_admitted(world: World) -> None:
+    detail_decisions_spec(world, decisions_body(decisions="[DETAIL] Old: Reviewed.\nNone open."))
+    rows = [("S-1", "MINOR", "open")]
+    world.write_findings(opus_review_block(world, 1), detail_review_block(world, rows))
+    commit_detail_body(world, decisions_body(decisions="[DETAIL] Old: Reviewed.\n[DETAIL] S-1: Answer."), "answer")
     assert stage2.review_admission(world.root, "demo").review_problem is None
+
+
+def test_open_decisions_ignores_shorter_fence_inside_long_fence() -> None:
+    body = "````markdown\n```\n## Open decisions\nexample\n````\n## Open decisions\nNone open.\n"
+    section = stage2.open_decisions_section(body)
+    assert section.readable
+    assert section.lines == ["## Open decisions\n", "None open.\n"]
 
 
 def test_detail_restriction_remedy_matches_round(world: World) -> None:
@@ -38673,8 +38688,7 @@ def test_round_three_detail_releases_ambiguity(world: World) -> None:
         opus_review_block(world, 1),
         detail_review_block(world, [("S-1", "[AMBIGUITY]", "open")]),
     )
-    commit_detail_body(world, decisions_body(decisions="None open.\n[DETAIL] S-1: Answer and reason."), "answer")
-    commit_detail_body(world, decisions_body(decisions="[DETAIL] S-1: Answer and reason."), "remove placeholder")
+    commit_detail_body(world, decisions_body(decisions="[DETAIL] S-1: Answer and reason."), "answer")
     admission = stage2.review_admission(world.root, "demo")
     assert admission.rounds == 3
     assert not stage2.review_round_open(world.root, "demo", admission.rounds, False)

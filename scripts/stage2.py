@@ -4448,7 +4448,7 @@ def open_decisions_section(text: str) -> OpenDecisionsSection:
                 fence = ""
             continue
         if stripped.startswith(("```", "~~~")):
-            fence = stripped[:3]
+            fence = stripped[0] * (len(stripped) - len(stripped.lstrip(stripped[0])))
             continue
         if line.startswith("## "):
             if current is not None:
@@ -4642,7 +4642,7 @@ def detail_body_transition(
     next_lines = next_section.lines if bounded else nxt.splitlines(keepends=True)
     prev_contents = [_line_text(line) for line in prev_lines]
     removed_placeholder: list[str] = []
-    if prior_answer and NONE_OPEN_LINE not in [_line_text(line) for line in next_lines]:
+    if NONE_OPEN_LINE not in [_line_text(line) for line in next_lines]:
         removed_placeholder = [line for line in prev_contents if line == NONE_OPEN_LINE]
         prev_contents = [line for line in prev_contents if line != NONE_OPEN_LINE]
     added: list[str] = []
@@ -4660,18 +4660,12 @@ def detail_body_transition(
         if (row_id := detail_answer_row(content)) is not None and eligible_detail_row(block, row_id) is not None
     }
     detail_only = all(not content.strip() or content.startswith(DETAIL_MARK) for content in added) and not removed
-    placeholder_gone = (
-        bool(removed)
-        and all(content == NONE_OPEN_LINE for content in removed)
-        and (prior_answer or not any(content.startswith(DETAIL_MARK) for content in prev_contents))
-    )
+    placeholder_gone = bool(removed) and all(content == NONE_OPEN_LINE for content in removed) and not prior_answer
     answers_clean = all(
         not content.strip() or ((answer_row := detail_answer_row(content)) is not None and answer_row in eligible)
         for content in added
     )
-    exception_clean = (answers_clean and not removed) or (
-        placeholder_gone and answers_clean and (bool(eligible) or prior_answer)
-    )
+    exception_clean = (answers_clean and not removed) or (placeholder_gone and answers_clean and bool(eligible))
     return detail_only, exception_clean, eligible
 
 
