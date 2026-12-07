@@ -8,7 +8,7 @@ updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-2uk
-class: feature
+class: architectural
 neighbours: []
 owner: Data Architect
 provenance: ai-drafted-reviewed

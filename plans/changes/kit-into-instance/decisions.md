@@ -230,3 +230,18 @@ context: |
   Architecture change: none.
 
 In the context of a runner whose large test file stays home, facing a target that needs some proof the runner works there, we decided that a small start test travels and the cap may be raised visibly where a travelling test cannot run, to keep the target's verification fast, accepting that runner faults which show only in the target appear in use — 2026-12-07
+
+## Q-15 · K9: the class of this change
+
+asked: 2026-12-07
+answer: "A — architectural, with an ADR of its own; the ADR takes the next free number when it merges."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the class of the change that brings the kit into a repository.
+  Intention: the class decides the procedure; the answers of 2026-12-07 changed the extent — the kit folder monotrope/, one list, update with a three-way merge, the runner travels.
+  Today: entered as feature for the time being.
+  Repository change: a new ADR; the header of research.md states class architectural.
+  Architecture change: the border between kit and project is drawn anew.
+
+In the context of a change that redraws the border between kit and project, facing a provisional class feature, we decided on class architectural with an ADR of its own, to keep the decision about what travels and where it lies on record for a product others will use, accepting the heavier procedure — 2026-12-07
