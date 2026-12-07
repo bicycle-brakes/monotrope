@@ -82,10 +82,16 @@ Architecture change:   <what changes in its architecture; an unchanged
                        area says why it stays as it is>
 
 Goal in one sentence:  <what this is about, in plain words>
-Options:               each named after what it does, with its consequence
-                       for users, operations or risk — not its mechanism
+Options:               the recommendation and up to two real alternatives,
+                       each named after what it does, with its consequence
+                       for users, operations or risk — not its mechanism;
+                       say so when only one real alternative exists, invent
+                       none; with more, name the strongest two and the
+                       number omitted (the frontier rule: docs/WORKFLOW.md,
+                       The question protocol)
 Recommendation:        <one option> — because <one sentence>
-If you say "ok":       <exactly what will then be built>
+If you say "yes" (Ja, ok): <exactly what will then be built — yes accepts
+                       the recommendation and its downside>
 What is lost:          <what the other option would have given>
 Downside you accept:   <per option, the downside that comes with choosing it>
 ```

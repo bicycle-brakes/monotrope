@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-06
+updated: 2026-12-07
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -210,6 +210,44 @@ local time, each in the protocol's form; work that does not depend on the
 answer goes on meanwhile. A security question, a leak-check block or a
 stop that blocks every lane is asked at once. A night run keeps its own
 rule (record, park, continue).
+
+**Which question comes next: the frontier** (bead `coding-harness-e4zd`,
+maintainer, 2026-12-04 and 2026-12-06). Only a question whose prerequisites are
+settled is on the frontier. Among those, the next one asked is the one that
+brings the most open questions onto the frontier if its recommended answer is
+taken; a tie goes to the question blocking more lanes (changes), then to the
+one first dated in a bead note, an `asked:` line or a handover. A question no
+one has dated yet ranks after the dated ones.
+
+- **Yes accepts.** Every question except the ADR question is worded so that
+  "yes" or "Ja", equally with "ok", accepts the recommendation and its shown
+  downside. The ADR question keeps its literal meaning: yes and no answer
+  whether an ADR is needed, and the answer is recorded exactly as stated.
+- **Recommendation and real alternatives.** A question names its
+  recommendation and up to two real alternatives; it says so when only one
+  exists and invents none. Where more than two exist, it names the two
+  strongest and the number omitted. A decision with no defensible alternative
+  is not asked: it is recorded with its reason and shown for information.
+- **The 15:00 block** is one list in that ranking, each question answerable on
+  its own, with at most the first frontier question per change; one question
+  at a time holds per change. A question that belongs to no change stands
+  under its bead, or as its own entry if it has none. A merge request is
+  listed apart from the questions and counts toward neither their ranking nor
+  their cap.
+- **Urgent first.** A security question, a leak-check block or a stop blocking
+  every lane is still asked at once; if it has an open prerequisite, that
+  prerequisite is asked first.
+- **Who frames it.** A reviewer reports an ambiguity without choosing; the
+  orchestrator frames the question. A bead note or a handover parks a question
+  at once, so it reaches the next 15:00 block.
+- **The plan card** is a notice the maintainer may veto, not a question, unless
+  it widens the scope; then it keeps its six fixed lines and its last line is
+  worded so that yes accepts the wider scope.
+- **The appetite never parks a lane.** When phase 4 reaches its original
+  appetite, the lane goes on with a doubled appetite and the appetite question
+  enters the 15:00 block for information. At twice the original appetite the
+  change is cut to a draft pull request that lists the open findings, and the
+  maintainer decides at the merge.
 
 The form of a question to a person is set out in
 [`prompts/02-spec.md`](../prompts/02-spec.md): the goal in one sentence, the

@@ -94,3 +94,63 @@ Spec review commit: 02d8ea184e226ed3a98ae06b5061755771ee6098
 | S-26 | MINOR | SPEC | base | spec.md, AC8 ("the workflow and prompts"), AC6, AC11; Definition of Done, second bullet; templates/agents-working-pace.md lines 1–5 and 17–21; scripts/kit/manifest.yaml lines 353–355 | The kit template's header calls it "the portable form of the working-pace rules in this repository's docs/WORKFLOW.md". It restates the decision block: questions are collected "each with its context and a recommendation", and a security question, leak-check block or every-lane stop "is asked at once". After this change, WORKFLOW's block has a ranking, a one-question-per-change cap and alternatives, and an urgent question's open prerequisite is asked first. AC8 covers only "the workflow and prompts" and the DoD names three files, so nothing says whether the template changes with them. The implementer has to decide that alone. If it is left unchanged, repositories that adopt the kit get the old block rule, and no criterion goes red either way. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-07: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1443 files, 6853 commits, 12 rules.
+
+Stage-2 call, 2026-12-07: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1443 files, 6856 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_question_frontier.py::test_adr_answer_remains_literal` (not yet written)
+> `tests/test_question_frontier.py::test_decision_block_frontier_order` (not yet written)
+> `tests/test_question_frontier.py::test_existing_question_safeguards_remain` (not yet written)
+> `tests/test_question_frontier.py::test_extra_alternatives_are_counted` (not yet written)
+> `tests/test_question_frontier.py::test_first_appetite_checkpoint` (not yet written)
+> `tests/test_question_frontier.py::test_frontier_maximizes_new_questions` (not yet written)
+> `tests/test_question_frontier.py::test_frontier_requires_settled_prerequisites` (not yet written)
+> `tests/test_question_frontier.py::test_frontier_tie_breaks` (not yet written)
+> `tests/test_question_frontier.py::test_kit_points_to_decision_block` (not yet written)
+> `tests/test_question_frontier.py::test_merge_requests_are_separate` (not yet written)
+> `tests/test_question_frontier.py::test_no_defensible_alternative_is_information` (not yet written)
+> `tests/test_question_frontier.py::test_question_rule_restatements_agree` (not yet written)
+> `tests/test_question_frontier.py::test_real_alternatives` (not yet written)
+> `tests/test_question_frontier.py::test_second_appetite_checkpoint` (not yet written)
+> `tests/test_question_frontier.py::test_unattached_question_grouping` (not yet written)
+> `tests/test_question_frontier.py::test_urgent_prerequisite_inherits_urgency` (not yet written)
+> `tests/test_question_frontier.py::test_urgent_questions_keep_frontier` (not yet written)
+> `tests/test_question_frontier.py::test_widening_card_yes` (not yet written)
+> `tests/test_question_frontier.py::test_yes_and_ok_accept_shown_downside` (not yet written)
+> ```
+
+Stage-2 call, 2026-12-07: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1443 files, 6856 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_question_frontier.py::test_adr_answer_remains_literal` (not yet written)
+> `tests/test_question_frontier.py::test_decision_block_frontier_order` (not yet written)
+> `tests/test_question_frontier.py::test_existing_question_safeguards_remain` (not yet written)
+> `tests/test_question_frontier.py::test_extra_alternatives_are_counted` (not yet written)
+> `tests/test_question_frontier.py::test_first_appetite_checkpoint` (not yet written)
+> `tests/test_question_frontier.py::test_frontier_maximizes_new_questions` (not yet written)
+> `tests/test_question_frontier.py::test_frontier_requires_settled_prerequisites` (not yet written)
+> `tests/test_question_frontier.py::test_frontier_tie_breaks` (not yet written)
+> `tests/test_question_frontier.py::test_kit_points_to_decision_block` (not yet written)
+> `tests/test_question_frontier.py::test_merge_requests_are_separate` (not yet written)
+> `tests/test_question_frontier.py::test_no_defensible_alternative_is_information` (not yet written)
+> `tests/test_question_frontier.py::test_question_rule_restatements_agree` (not yet written)
+> `tests/test_question_frontier.py::test_real_alternatives` (not yet written)
+> `tests/test_question_frontier.py::test_second_appetite_checkpoint` (not yet written)
+> `tests/test_question_frontier.py::test_unattached_question_grouping` (not yet written)
+> `tests/test_question_frontier.py::test_urgent_prerequisite_inherits_urgency` (not yet written)
+> `tests/test_question_frontier.py::test_urgent_questions_keep_frontier` (not yet written)
+> `tests/test_question_frontier.py::test_widening_card_yes` (not yet written)
+> `tests/test_question_frontier.py::test_yes_and_ok_accept_shown_downside` (not yet written)
+> ```

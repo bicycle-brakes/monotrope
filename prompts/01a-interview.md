@@ -52,6 +52,15 @@ classify:
 If you cannot state a recommendation, you have a `[GAP]`, not a `[DECISION]` —
 go and read first.
 
+**Ask from the frontier, and let yes accept.** Ask only a question whose
+prerequisites are settled; of those, the one that brings the most open
+questions onto the frontier if its recommendation is taken. Word it so that
+yes (Ja, ok) accepts the recommendation and its shown downside; name up to two
+real alternatives and invent none. The ADR question keeps its literal yes/no
+meaning and its answer is recorded exactly as stated. A decision with no
+defensible alternative is recorded with its reason, not asked
+(`docs/WORKFLOW.md`, The question protocol).
+
 **Every question carries its consequence.** Not "shall we use X or Y" but "if
 this happens, should the system do A or B — A means …, B means …". Options are
 named after what they do to users, operations or risk, never after their

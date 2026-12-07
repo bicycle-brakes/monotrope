@@ -69,14 +69,13 @@ status message names it. A model running under the Stage-2 runner never calls
 it: the runner logs its attempts itself. When a reading shows the time used
 has reached the appetite, stop once, in the labels above and in this order.
 The first stop is a checkpoint, not a question, by day and at night
-(maintainer, 2026-10-30: the limits must not be so hard that the maintainer is
-asked all the time): the session extends the appetite by itself once, up to
-twice the card's appetite, says so in its next status message or the night's
-ledger, and writes the extension under `## Time used`. By day it asks with the
-block below only when twice the appetite is reached, when a `[DECISION]` stands
-open, or when a second finding of one mechanism needs a structural choice
-(`docs/WORKFLOW.md` §4). At night those same three cases are decided by the
-night rules — cut, park or drop — instead of a question:
+(maintainer, 2026-10-30 and 2026-12-06: the appetite never parks a lane): the
+session goes on with a doubled appetite, writes the extension under `## Time
+used`, and the appetite question enters the 15:00 block for information only.
+At twice the card's appetite the change is cut to a draft pull request that
+lists the open findings; the maintainer decides at the merge. The block below
+is asked only when a `[DECISION]` stands open or a second finding of one
+mechanism needs a structural choice (`docs/WORKFLOW.md` §4):
 
 ```text
 expected:   the appetite and the done-criterion of the card
