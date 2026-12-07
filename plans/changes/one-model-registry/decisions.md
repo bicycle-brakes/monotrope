@@ -596,3 +596,12 @@ In the context of S-23 of the second spec review, facing two readings, we decide
 - **[DETAIL] S-20:** the refutations name the route, not Z.ai: AC17 is refuted when exploration runs any model other than the declared one; the same for AC18 and AC6.
 - **[DETAIL] S-21:** the detector catches a model-id literal under `scripts/` outside the registry reader, drawn from the ids the registry declares; tests and dated history are out; the planted case uses an id from the registry, not one the test author chooses.
 - **[DETAIL] S-24:** lines count as added plus deleted in the diff, without tests and generated files; about 800 means a soft limit of 800 and a hard limit of 1,000.
+
+## Orchestrator resolutions for round-3 spec review (S-25, S-29, S-30, S-31, 2026-12-07)
+
+The readings S-26, S-27 and S-28 go to the maintainer.
+
+- **[DETAIL] S-25:** the round-2 detail S-24 contradicted the maintainer's answer Q-14 and is withdrawn: Q-14 governs — above 800 lines (added plus deleted, without tests and generated files) the change is split into two pull requests; there is no band up to 1,000.
+- **[DETAIL] S-29:** #504 did not move the draft fallback, which is still GLM (`glm-5.4`, effort `max`). The Z.ai subscription ends on 2026-12-08, so this change builds the draft fallback route on Sonnet and the registry declares it; until this change merges, a draft after two failed Codex attempts stops with a named reason instead of calling GLM.
+- **[DETAIL] S-30:** AC3 gains a refuting case: a shared admission decision that refuses a free review or free research call, or admits a call whose record is missing, is refuted even when every path runs through it.
+- **[DETAIL] S-31:** AC12 states both requirements as claims with their own refuting cases: a `flash_swarm` block still read by any code, and a cost-filled seat whose candidates are not exactly the endpoint's admitted models.
