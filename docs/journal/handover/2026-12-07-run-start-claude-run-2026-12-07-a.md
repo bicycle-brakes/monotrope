@@ -64,7 +64,9 @@ Queue when a lane frees (priority order): `coding-harness-har2` (pulled forward)
 
 ## Needed from the maintainer
 
-- The P1 cap (at most 10 beads, AGENTS.md) is exceeded: 12 non-epic P1 beads at
-  2026-12-07 13:10 UTC (`tools/bd list --priority 1`). Two must leave P1.
+- P1 count: 12 non-epic P1 beads at 2026-12-07 13:10 UTC
+  (`tools/bd list --priority 1`), above the cap of 10 in AGENTS.md. The
+  maintainer allowed 12 on 2026-12-07 ("Ich erlaube 12"); no bead leaves P1.
+  AGENTS.md is unchanged.
 - #510 merges after the P6-R1 repair (maintainer, 2026-12-07); the maintainer
   merges decision pull requests.
