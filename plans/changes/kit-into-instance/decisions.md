@@ -93,3 +93,18 @@ context: |
   Architecture change: none.
 
 In the context of a kit that lists files without a stated layout, facing repositories that differ, we decided that a basic, well-founded folder layout travels with the kit, to give every receiving repository the same places for the same things, accepting that an existing repository only gets a report of its differences — 2026-12-07
+
+## Q-6 · K1: who owns gates and responsibilities in a target
+
+asked: 2026-12-07
+answer: "Ja — decisions/ with decisions/gates.yaml, the responsibilities in provenance.yaml and .github/CODEOWNERS belong to the target repository; install never overwrites them, and the kit's own probe gate does not run in a target."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the folder decisions/ with the gate list decisions/gates.yaml, the responsibilities in provenance.yaml and .github/CODEOWNERS.
+  Intention: the research found a contradiction — the architecture documents place these files on the target's side, while the kit manifest copies decisions/ as travelling and the probe's ownership code overwrites responsibilities and CODEOWNERS.
+  Today: an install would overwrite lakeswitch-ai's own gate list.
+  Repository change: the kit manifest moves decisions/ from travelling to target-owned; install never writes these files; the kit's self-test gate does not run in a target.
+  Architecture change: the border between kit and target is drawn in the manifest as the documents describe it — a decision pull request the maintainer merges.
+
+In the context of a kit manifest that copies decisions/ against the documents that place it with the target, facing an install that would overwrite a target's own gates, we decided that gates and responsibilities belong to the target and install never overwrites them, to let lakeswitch-ai keep its own gates and verification, accepting that a fresh repository gets only an empty skeleton and fills its gate list itself — 2026-12-07
