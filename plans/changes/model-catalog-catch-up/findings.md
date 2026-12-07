@@ -632,3 +632,36 @@ Stage-2 call, 2026-12-07: repair · attempt 3 · route stage-1 · endpoint claud
 > ````
 
 Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1443 files, 6839 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-07
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L2-7 — `model-endpoints.yaml` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L2-7 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/model-catalog-catch-up@ef9ec9be/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-07: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1443 files, 6842 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +1 -2
+> - `plans/changes/archive/2026-11-06-terms-expiry/plan.md` +1 -1
+> - `tests/test_stage2_go_access.py` +8 -0
+> - `tests/test_stage2_terms_expiry.py` +16 -17
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-catalog-catch-up/plan.md, plans/changes/model-catalog-catch-up/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_explorer_reviewer_agents.py`, `tests/test_frontmatter_current.py`, `tests/test_leakcheck.py`, `tests/test_model_endpoints.py`, `tests/test_outcome_test.py`, `tests/test_stage2_fail_fast.py`, `tests/test_stage2_go_access.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_session.py`, `tests/test_stage2_swarm.py`, `tests/test_stage2_terms_expiry.py`, `tests/test_templates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L2-6: the anchors' runs show 1 distinct failing case(s), but the Where cell lists 2 places; every place needs its own failing case on the baseline or planted run
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-catalog-catch-up/attempt-1-20261207T034445162601Z-9ddf1ffb.md
+> ```
+
+Stage-2 call, 2026-12-07: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1443 files, 6845 commits, 12 rules.
+
+Runner restoration, 2026-12-07: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/model-catalog-catch-up/plan.md, plans/changes/model-catalog-catch-up/spec.md — unchanged

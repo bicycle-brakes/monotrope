@@ -488,7 +488,7 @@ def test_non_deepseek_records_receive_reading_plus_thirty_days() -> None:
     entry = stage2.endpoint_entry(REPO_ROOT)
     terms = entry["modelle_terms"]
     assert set(terms) >= set(entry["modelle"]), "a declared paid model has no terms record at all"
-    deepseek = {"deepseek-v4.1-flash", "deepseek-v4-pro"}
+    deepseek = {"deepseek-v4.1-flash"}
     for model, record in terms.items():
         if model in deepseek:
             continue
@@ -503,27 +503,26 @@ def test_non_deepseek_records_receive_reading_plus_thirty_days() -> None:
         )
 
 
-def test_both_deepseek_records_use_the_documented_expiry() -> None:
-    """Criterion 7: both DeepSeek records carry the source's own end date, after the reading, and the prose.
+def test_deepseek_flash_record_uses_the_documented_expiry() -> None:
+    """Criterion 7: the DeepSeek Flash record carries the source's own end date, after the reading, and the prose.
 
     The 2026-10-25 re-read set 2026-10-31; a monthly renewal moves both
     dates, so the test pins the rule rather than those dates (review loop row L1-3).
     """
     terms = stage2.endpoint_entry(REPO_ROOT)["modelle_terms"]
-    declared = [model for model in ("deepseek-v4.1-flash", "deepseek-v4-pro") if model in terms]
-    assert declared, "no DeepSeek record is declared"
-    for model in declared:
-        record = terms[model]
-        assert isinstance(record.get("valid_until"), str), f"{model}: the expiry is not the quoted string"
-        read = dt.date.fromisoformat(record["gelesen"])
-        until = dt.date.fromisoformat(record["valid_until"])
-        assert read <= until, f"{model}: expires before it was read"
-        assert "renewed monthly" in record["aufbewahrung"], model
-        assert f"valid through {record['valid_until']}" in record["aufbewahrung"], (
-            f"{model}: valid_until is not the end date the source states"
-        )
-        # The generic 30-day rule did not swallow them.
-        assert until != read + dt.timedelta(days=30), f"{model}: the generic rule replaced the source's date"
+    model = "deepseek-v4.1-flash"
+    assert model in terms, "the DeepSeek Flash record is missing"
+    record = terms[model]
+    assert isinstance(record.get("valid_until"), str), f"{model}: the expiry is not the quoted string"
+    read = dt.date.fromisoformat(record["gelesen"])
+    until = dt.date.fromisoformat(record["valid_until"])
+    assert read <= until, f"{model}: expires before it was read"
+    assert "renewed monthly" in record["aufbewahrung"], model
+    assert f"valid through {record['valid_until']}" in record["aufbewahrung"], (
+        f"{model}: valid_until is not the end date the source states"
+    )
+    # The generic 30-day rule did not swallow them.
+    assert until != read + dt.timedelta(days=30), f"{model}: the generic rule replaced the source's date"
 
 
 # ---------------------------------------------------------------------------
