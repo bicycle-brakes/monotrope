@@ -8,6 +8,7 @@ updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2
+class: feature
 owner: Data Architect
 provenance: human-written
 tags: [research]
