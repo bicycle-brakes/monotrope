@@ -156,5 +156,5 @@ superseded and reset 27 stale in-progress beads to open (their branches kept).
 | step-5-preview | 10 | 10 | 0 | 0 |
 | unattributed | 111 | 108 | 0 | 3 |
 
-
-Unattributed findings: 783 rows of archived changes name no model; the script lists them.
+Unattributed findings: 783 rows of archived changes name no model; the script
+lists them.
