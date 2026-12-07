@@ -82,7 +82,8 @@ expected:   the done-criterion of the card, and the open [DECISION] or the
             mechanism that needs a structural choice
 found:      what holds and what is open
 relevant:   what the open part needs
-proposal:   continue, cut, park or drop — recommend one, with its reason
+proposal:   one of continue, cut, park or drop, with its reason, then the two
+            strongest others and the number omitted (the question protocol)
 ```
 
 - **continue** — the maintainer decides the open `[DECISION]` or the structure.
