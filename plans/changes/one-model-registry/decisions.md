@@ -800,3 +800,18 @@ context: |
   Architecture change: none — the patterns stand centrally in the registry, per endpoint.
 
 In the context of a skip rule that needs to recognize a limit, facing empty pattern lists for the two endpoints that matter most, we decided that part 1 delivers patterns measured from real logs, to make the rule work from the start without guessing, accepting an empty list where no log shows a limit — 2026-12-07
+
+## Q-44 · Reading S-40 (round 4): the 800-line rule after the split
+
+asked: 2026-12-07
+answer: "Ja (A) — the rule applies to each part by itself: a part 1 above 800 added plus deleted lines (without tests and generated files) becomes two pull requests, the first with the registry reader and shared admission, the second with the routes in the runner."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the rule that an implementation above 800 changed lines is split into two pull requests (Q-14).
+  Intention: the change is already split into part 1 and part 2 (Q-35), and the answers of 2026-12-07 enlarged part 1 (central admission list with purposes, limits from the registry, limit patterns); the spec did not say whether the rule applies again. The maintainer asked whether the limit is still sensible; the orchestrator's answer: the models can read more, the limit protects the human reader, the cheap reviewers, the cost of a late finding and conflicts in scripts/stage2.py; whether larger diffs get worse reviews here is not measured.
+  Today: part 1 is planned as one pull request.
+  Repository change: part 1 is cut at a verified border into two pull requests when it exceeds 800 lines.
+  Architecture change: none.
+
+In the context of a part 1 that grew past the size one pull request should have, facing a rule whose reach after the split was unclear, we decided that the 800-line rule applies to each part by itself, to keep each pull request readable and separately reviewable, accepting one more pass through review and CI — 2026-12-07
