@@ -206,10 +206,10 @@ asking questions that lay too deep technically to be answerable.
 
 **One decision block a day** (maintainer, 2026-10-27). Questions and merge
 requests for the maintainer are collected and put in one block at 15:00
-local time, each in the protocol's form; work that does not depend on the
-answer goes on meanwhile. A security question, a leak-check block or a
-stop that blocks every lane is asked at once. A night run keeps its own
-rule (record, park, continue).
+local time, each in the protocol's form and in the order the frontier rule
+below sets; work that does not depend on the answer goes on meanwhile. A
+night run records a question and goes on with other work; the appetite is no
+reason to park (see the last rule below).
 
 **Which question comes next: the frontier** (bead `coding-harness-e4zd`,
 maintainer, 2026-12-04 and 2026-12-06). Only a question whose prerequisites are
@@ -239,7 +239,7 @@ one has dated yet ranks after the dated ones.
   prerequisite is asked first.
 - **Who frames it.** A reviewer reports an ambiguity without choosing; the
   orchestrator frames the question. A bead note or a handover parks a question
-  at once, so it reaches the next 15:00 block.
+  at once; it reaches the next 15:00 block once its prerequisites are settled.
 - **The plan card** is a notice the maintainer may veto, not a question, unless
   it widens the scope; then it keeps its six fixed lines and its last line is
   worded so that yes accepts the wider scope.
@@ -252,7 +252,7 @@ one has dated yet ranks after the dated ones.
 The form of a question to a person is set out in
 [`prompts/02-spec.md`](../prompts/02-spec.md): the goal in one sentence, the
 options as **consequences** rather than mechanisms, a recommendation with its
-reason, and what happens if the answer is "ok". That is the decision record
+reason, and what happens if the answer is yes (Ja, ok). That is the decision record
 (MADR) in the form of a question.
 
 **Every question carries its context** (ADR 0018). Before any options, the
@@ -2545,9 +2545,11 @@ day session would ask:
    data terms expire on `2026-11-30`), record drafted ADR-0018 interview
    questions in the bead's notes (`tools/bd update <id> --append-notes` then
    `tools/bd dolt push`), and park so the lane takes the next ready bead.
-4. **Appetite buffer (maintainer, 2026-11-25):** An unattended lane parks a
-   change for appetite only once a +50 % buffer (150 % of the declared
-   appetite) is spent; it never extends an appetite silently.
+4. **Appetite (maintainer, 2026-11-25, revised 2026-12-06):** The appetite
+   never parks a lane. At the declared appetite the lane goes on with a
+   doubled appetite and says so in the run's status; at twice the declared
+   appetite the change is cut to a draft pull request that lists the open
+   findings ("The question protocol").
 5. **Multi-day Antigravity runs (maintainer, 2026-11-25):** A 72-hour
    unattended run on Antigravity (`agy` with `gemini-4-neon-high`, started
    with `HARNESS_UNATTENDED=1` and a run settings file where every `ask` is

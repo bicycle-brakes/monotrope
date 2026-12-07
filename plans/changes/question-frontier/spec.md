@@ -32,7 +32,7 @@ On 2026-12-05 the research found that the question protocol in `docs/WORKFLOW.md
 
 ## Acceptance criteria
 
-The rules below apply to every question an agent puts to a person, across phases and conversation; a reviewer reports an ambiguity without choosing a reading, and the orchestrator frames any resulting question. A plan card that starts unless stopped is a notice, not a question. A widening card keeps its six fixed lines and words only its last line so yes accepts. The appetite checkpoint is a named exception with its own block. Recording a question in bead notes or a handover parks it immediately and is not asking it.
+The rules below apply to every question an agent puts to a person, across phases and conversation; a reviewer reports an ambiguity without choosing a reading, and the orchestrator frames any resulting question. A plan card that starts unless stopped is a notice, not a question. A widening card keeps its six fixed lines and words only its last line so yes accepts. The appetite checkpoint is a named exception: it never parks a lane and reaches the 15:00 block for information only (criteria 17 and 18; maintainer, 2026-12-06). Recording a question in bead notes or a handover parks it immediately and is not asking it.
 
 1. When choosing a question, the protocol requires selecting one whose prerequisites are settled.
    *Refuted by:* A question with an unsettled prerequisite is eligible.

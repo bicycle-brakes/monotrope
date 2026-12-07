@@ -78,7 +78,8 @@ is asked only when a `[DECISION]` stands open or a second finding of one
 mechanism needs a structural choice (`docs/WORKFLOW.md` §4):
 
 ```text
-expected:   the appetite and the done-criterion of the card
+expected:   the done-criterion of the card, and the open [DECISION] or the
+            mechanism that needs a structural choice
 found:      the time used, read from `date`; what holds and what is open
 relevant:   what the open part needs
 proposal:   continue, cut, park or drop — recommend one, with its reason

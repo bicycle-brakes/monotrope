@@ -92,7 +92,7 @@ Options:               the recommendation and up to two real alternatives,
 Recommendation:        <one option> — because <one sentence>
 If you say "yes" (Ja, ok): <exactly what will then be built — yes accepts
                        the recommendation and its downside>
-What is lost:          <what the other option would have given>
+What is lost:          <per alternative, what it would have given>
 Downside you accept:   <per option, the downside that comes with choosing it>
 ```
 
@@ -110,8 +110,8 @@ you never invent it. The answered record carries the complete decision
 statement with its `accepting` clause and the date of the day it is
 recorded; `draft` refuses a change whose answered record has none.
 
-Answers are: **ok** · **option N** · **change criterion N to "…"** · **no,
-because …**. That is the decision record (MADR) in question form. Shorthand
+Answers are: **yes** (Ja, ok — accepts the recommendation and its
+downside) · **option N** · **change criterion N to "…"** · **no, because …**. That is the decision record (MADR) in question form. Shorthand
 (work item, A-/G-point, invariant) only as a trailing note, never carrying the
 sentence. You ask only once all of the above stands.
 

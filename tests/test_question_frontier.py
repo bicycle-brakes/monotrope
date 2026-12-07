@@ -36,6 +36,7 @@ RULES = {
     "settled prerequisites": "Only a question whose prerequisites are settled is on the frontier.",
     "most new questions": "brings the most open questions onto the frontier if its recommended answer is taken",
     "tie breaks": "a tie goes to the question blocking more lanes (changes), then to the one first dated in a bead note, an `asked:` line or a handover",
+    "undated last": "A question no one has dated yet ranks after the dated ones.",
     "yes accepts": '"yes" or "Ja", equally with "ok", accepts the recommendation and its shown downside',
     "adr literal": "The ADR question keeps its literal meaning",
     "real alternatives": "up to two real alternatives; it says so when only one exists and invents none",
@@ -77,8 +78,9 @@ def test_frontier_maximizes_new_questions() -> None:
 
 
 def test_frontier_tie_breaks() -> None:
-    """Criterion 3."""
+    """Criterion 3, with the undated question ranking last."""
     assert _flat(RULES["tie breaks"]) in _section()
+    assert _flat(RULES["undated last"]) in _section()
 
 
 def test_yes_and_ok_accept_shown_downside() -> None:
