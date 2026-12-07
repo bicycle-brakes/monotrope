@@ -10,8 +10,8 @@ BD_VERSION=1.3.4
 BD_SHA256=175c26904bde3ff9168d2282ff6b56f17b17f60c22fa5acb3dacc9fb3465303a  # = tools/beads/checksums/beads_1.3.4_linux_amd64.tar.gz.sha256
 BD_DEST="$HOME/.local/bin/bd-$BD_VERSION"
 
-# 1. Python 3.11 (lakeswitch-ai requires >=3.11,<3.12) and 3.12 (coding-harness requires >=3.12)
-uv python install 3.11 3.12
+# 1. Python 3.12 for both venvs (lakeswitch-ai requires >=3.12,<3.13, coding-harness requires >=3.12)
+uv python install 3.12
 
 # 2. bd, pinned and checksum-verified (fail closed). An existing binary counts
 # only when its first line is exactly "bd version <pin>"; it is not re-hashed.
@@ -38,9 +38,22 @@ grep -q 'lakeswitch-ai/.venv/bin' "$HOME/.bashrc" 2>/dev/null || \
 # 4. Per-repo steps, only if the repo is already cloned
 R=/home/user/lakeswitch-ai
 if [ -f "$R/requirements-ci.txt" ]; then
-  uv venv --allow-existing --python 3.11 "$R/.venv"
-  uv pip install --python "$R/.venv/bin/python" -r "$R/requirements-ci.txt"
-  uv pip install --python "$R/.venv/bin/python" -e "$R"
+  # A venv confirmed to be 3.12 is kept; any other, unreadable ones included, is
+  # replaced. Nothing is installed unless that replacement succeeded.
+  VENV_READY=1
+  if ! "$R/.venv/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 12))' 2>/dev/null; then
+    if ! rm -rf "$R/.venv"; then
+      echo "could not remove $R/.venv, dependencies not installed" >&2
+      VENV_READY=0
+    elif ! uv venv --python 3.12 "$R/.venv"; then
+      echo "could not create $R/.venv, dependencies not installed" >&2
+      VENV_READY=0
+    fi
+  fi
+  if [ "$VENV_READY" = 1 ]; then
+    uv pip install --python "$R/.venv/bin/python" -r "$R/requirements-ci.txt"
+    uv pip install --python "$R/.venv/bin/python" -e "$R"
+  fi
 fi
 
 R=/home/user/coding-harness
