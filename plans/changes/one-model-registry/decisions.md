@@ -680,3 +680,18 @@ context: |
   Architecture change: none — the target stays; only the order changes.
 
 In the context of an implement attempt that owes more tests than one attempt can honestly prove, facing a blocked lane and a Z.ai fallback that ends on 2026-12-08, we decided to split the change into a part 1 that builds the registry, shared admission and route resolution and a part 2 that adds drift checks, the kit skeleton, the flash_swarm removal and the ADRs, to let part 1 run now, accepting a second change folder with its own spec — 2026-12-07
+
+## Q-36 · Fourth spec-review round
+
+asked: 2026-12-07
+answer: "authorized — maintainer answered on 2026-12-07 (chat): Ja. Opus 5.5 reviews the part-1 spec once more after the split (Q-35) and the move of criterion 23 (Q-34); after this round the change is re-sliced, never reviewed a fifth time."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the spec review of `one-model-registry` part 1.
+  Intention: the spec body changed after round three (criterion 23 moved, criteria 10, 11, 13, 20 and 25 moved to part 2); the runner refuses implement on a spec its newest review did not read, and three rounds are the limit without the maintainer's grant.
+  Today: three spec-review rounds have run; implement was refused before any model call on 2026-12-07.
+  Repository change: one more `spec-review` run and its rows in `findings.md`.
+  Architecture change: none.
+
+In the context of a part-1 spec that changed after the third review round, facing a runner that will not implement an unreviewed spec, we decided to authorize one fourth spec-review round, to let implement start on a reviewed spec, accepting about half an hour of review before implementation — 2026-12-07
