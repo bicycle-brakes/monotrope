@@ -274,3 +274,18 @@ This record replaces the three-model Flash swarm of the earlier answers of this 
 - **[DETAIL] S-8:** row ids carry their pass: `F<pass>-<n>`, pass 1 to 5 in the declaration's order.
 - **[DETAIL] S-9:** after a Flash round with rows, spec-review exits 0 and prints `next: triage <change>`; while a Flash row is untriaged or a taken row is unrepaired, a call that would start Opus refuses with exit 2 and names the rows. A Flash round without rows goes straight on to Opus in the same call.
 - **[DETAIL] S-10:** the stage-2-off half of criterion 10 is dropped: spec-review refuses `--stage2-off` on every call, unchanged.
+
+## Q-10 · Who answers the ambiguities the Flash round finds
+
+asked: 2026-12-08
+answer: "B — the Flash round is a preliminary stage: the orchestrator settles its [AMBIGUITY] rows itself as details, with reasons; Opus then reads the revised spec, and what Opus still finds ambiguous goes to the maintainer."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the ambiguities (sentences that read two ways) found by the cheap Flash round of five passes.
+  Intention: an ambiguity whose answer changes the spec goes to the maintainer today; five passes of a cheap model will likely raise more of them than one Opus round (on 2026-12-07 Opus alone raised 3 to 7 per round on small changes).
+  Today: the orchestrator's provisional detail S-6 sent them to the maintainer before Opus starts.
+  Repository change: a rule in the runner and in docs/WORKFLOW.md; S-6 is narrowed accordingly.
+  Architecture change: none.
+
+In the context of a cheap first round that will raise many ambiguity rows, facing a choice between sending them to the maintainer and settling them as details, we decided that the orchestrator settles the Flash round's ambiguities and Opus reviews the result, to let the cheap round relieve the maintainer instead of adding questions, accepting that a Flash ambiguity is answered by the orchestrator and checked only by the following Opus round — 2026-12-08
