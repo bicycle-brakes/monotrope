@@ -783,7 +783,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/implement-without-zai/plan.md`](changes/implement-without-zai/plan.md) | draft | none | 2026-12-04 | coding-harness-364q |
 | [`changes/implement-without-zai/research.md`](changes/implement-without-zai/research.md) | draft | none | 2026-12-04 | coding-harness-364q |
 | [`changes/implement-without-zai/spec.md`](changes/implement-without-zai/spec.md) | draft | none | 2026-12-04 | coding-harness-364q |
+| [`changes/kit-probe-red-cases/decisions.md`](changes/kit-probe-red-cases/decisions.md) | draft | none | 2026-12-07 | coding-harness-f921 |
+| [`changes/kit-probe-red-cases/findings.md`](changes/kit-probe-red-cases/findings.md) | draft | none | 2026-12-07 | coding-harness-f921 |
+| [`changes/kit-probe-red-cases/plan.md`](changes/kit-probe-red-cases/plan.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/kit-probe-red-cases/research.md`](changes/kit-probe-red-cases/research.md) | draft | none | 2026-12-07 | coding-harness-f921 |
+| [`changes/kit-probe-red-cases/spec.md`](changes/kit-probe-red-cases/spec.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/ladder-next-step/decisions.md`](changes/ladder-next-step/decisions.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/findings.md`](changes/ladder-next-step/findings.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/plan.md`](changes/ladder-next-step/plan.md) | draft | none | 2026-11-24 | coding-harness-hwll |
