@@ -1433,8 +1433,7 @@ into a shell. Thirteen verbs exist:
 - `probe` — one call per discovered free model and per eligible rung of the
   ladder through Pi, the pinned version checked once first, the declaration
   and the leak check in front of each call; measures the address, writes no
-  loop record (its call lines go to `findings.md` like any call; a change's
-  declared special run).
+  loop record (its call lines go to `findings.md` like any call).
 - `session` — one interactive Pi or Codex session in a new Terminal window; a
   Go model (`opencode-go/<model>`) starts the pinned Pi, never the OpenCode CLI
   ("The interactive session" below).

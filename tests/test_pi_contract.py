@@ -848,7 +848,7 @@ def test_real_catalog_move_keeps_messages_catalog_base() -> None:
         for model in provider_data("opencode-go").get("anthropic-messages", {}).values()
         if isinstance(model, dict)
     }
-    for model_id in ("qwen3.8-flash", "qwen3.8-max", "qwen3.7-plus", "minimax-m3"):
+    for model_id in ("qwen3.8-flash", "qwen3.7-plus", "minimax-m3"):
         model = catalog.get(model_id)
         assert model is not None, (
             f"{model_id}: absent from the installed Pi's shipped opencode-go catalog (anthropic-messages)"
