@@ -10500,6 +10500,34 @@ def _rerun_attempt_stamps(root: Path) -> list[str]:
     ]
 
 
+def checkpoint_assistants(assistant: str | Sequence[str] | None) -> list[str]:
+    """The models a checkpoint names in its `Assisted-by` trailers: once each, in order.
+
+    One model's name stands alone; a sequence holds every model whose edits the commit
+    contains (spec criterion 13, decisions.md Q-1). Empty names are dropped.
+    """
+    if assistant is None:
+        return []
+    named = [assistant] if isinstance(assistant, str) else list(assistant)
+    models: list[str] = []
+    for name in named:
+        model = str(name).strip()
+        if model and model not in models:
+            models.append(model)
+    return models
+
+
+# Earlier attempts are recorded in call order; tree IDs are retained for the existing interface.
+Contribution = tuple[str, str, str]
+
+
+def checkpoint_contributors(
+    _root: Path, _baseline: str, contributions: Sequence[Contribution], current: str
+) -> list[str]:
+    """Name every model called on the checkpoint's tree, once in attempt order (Q-5)."""
+    return checkpoint_assistants([*(model for model, _, _ in contributions), current])
+
+
 def _commit_checkpoint(
     root: Path,
     change: str,
@@ -10517,6 +10545,7 @@ def _commit_checkpoint(
     scan_seen: set[str] | None,
     write_scan_record: Callable[[Path, str], None] | None,
     verb: str | None,
+    assistant: str | Sequence[str] | None = None,
 ) -> None:
     """The guards and the commit of `checkpoint`, its one caller."""
     if key is not None:
@@ -10651,6 +10680,15 @@ def _commit_checkpoint(
             "GIT_AUTHOR_DATE": _commit_instant(reading),
             "GIT_COMMITTER_DATE": _commit_instant(reading),
         }
+        commit_message = message or f"feat({change}): implement accepted plan"
+        # One `Assisted-by` trailer per model whose edits the commit contains (spec criterion 13;
+        # decisions.md Q-1): a failed attempt's edits stay for the next attempt, which may be
+        # another model. `git commit --trailer` writes them the way `git interpret-trailers`
+        # reads them: into the message's own trailer block when it ends in one, so a
+        # `Closes-Bead:` above stays readable, else as a new final paragraph (review row L1-3).
+        trailers = [
+            arg for model in checkpoint_assistants(assistant) for arg in ("--trailer", f"Assisted-by: stage2 {model}")
+        ]
         _git_output(
             root,
             "-c",
@@ -10659,9 +10697,14 @@ def _commit_checkpoint(
             "user.name=stage2-runner",
             "-c",
             "user.email=stage2-runner@invalid",
+            "-c",
+            "trailer.ifexists=addIfDifferent",
+            "-c",
+            "trailer.where=end",
             "commit",
             "-m",
-            message or f"feat({change}): implement accepted plan",
+            commit_message,
+            *trailers,
             env=commit_env,
         )
         count = _git_output(root, "rev-list", "--count", f"{baseline}..HEAD").strip()
@@ -10700,6 +10743,7 @@ def checkpoint(
     scan_seen: set[str] | None = None,
     write_scan_record: Callable[[Path, str], None] | None = None,
     verb: str | None = None,
+    assistant: str | Sequence[str] | None = None,
 ) -> None:
     """Commit a passing work phase and prove the one clean descendant commit.
 
@@ -10707,6 +10751,9 @@ def checkpoint(
     findings writer, so the pre-commit scan does not append a record the attempt already wrote
     (restore-keeps-runner-entries, criterion 6) and the rollback restore keeps the one it wrote.
     The attempt's stamp registry is consumed here, whether the checkpoint commits or refuses.
+    `assistant` names the model, or every model, whose edits the commit holds; each becomes
+    one `Assisted-by: stage2 <model>` trailer in the message's trailer block (spec criterion 13,
+    this change).
     """
     try:
         _commit_checkpoint(
@@ -10726,6 +10773,7 @@ def checkpoint(
             scan_seen,
             write_scan_record,
             verb,
+            assistant,
         )
     finally:
         _ATTEMPT_STAMPS.clear()
@@ -13288,6 +13336,8 @@ def run_attempts(
         entry_note = f"{ENTRY_HEADING}\n\n" + "\n\n".join(entry_reports)
     record: list[str] = []
     scope_record: list[str] = []  # targeted verification: the passing attempt's mode, selected checks and result
+    # Record every model called on this tree, including attempts later rewritten (Q-5).
+    contributions: list[Contribution] = []
     # The tests pytest reported as failed in the attempt before; the next cheap run selects them too.
     previous_failures: list[str] = []
     # The tools the runner itself starts, as they were before the first model ran. One digest for the
@@ -13465,6 +13515,7 @@ def run_attempts(
             # stand. The boundary never starts a model call, a retry or a checkpoint of its own,
             # and never resets HEAD.
             try:
+                contributions.append((endpoint[1], "", ""))
                 if endpoint == CODEX:
                     # A fresh writing Codex call, never resumed; its thread is not kept (ADR 0017).
                     if verb == "implement":
@@ -14043,6 +14094,7 @@ def run_attempts(
                         scan_seen=scan_seen,
                         write_scan_record=write_scan_record,
                         verb=verb,
+                        assistant=checkpoint_contributors(root, baseline, contributions, endpoint[1]),
                     )
                 except CheckpointRolledBack as error:
                     # `before_commit` may have written statuses (a repair's `fixed — <test>`) that the
@@ -15031,6 +15083,8 @@ def draft(root: Path, change: str) -> None:
         (GLM, "glm", "two Codex draft attempts failed"),
     ]
     diagnostics: list[str] = []
+    # Record every model called on this tree, including attempts later rewritten (Q-5).
+    draft_contributions: list[Contribution] = []
     for attempt, (endpoint, route, reason) in enumerate(routes, 1):
         key = None
         if endpoint == GLM:
@@ -15050,6 +15104,7 @@ def draft(root: Path, change: str) -> None:
             before, unmeasured = "", str(error)
         call_error: CallFailed | None = None
         try:
+            draft_contributions.append((endpoint[1], "", ""))
             if endpoint == CODEX:
                 run_codex(ctx, prompt, writable=True, verb="draft")
             else:
@@ -15090,7 +15145,8 @@ def draft(root: Path, change: str) -> None:
             # Both snapshots stand around the model call alone: the runner's own writes - the audit
             # line, the block below - fall outside both of them.
             try:
-                files: list[str] | str = attempt_files(root, before, worktree_tree(root))
+                after = worktree_tree(root)
+                files: list[str] | str = attempt_files(root, before, after)
             except (Refused, OSError) as error:
                 files = str(error)
         else:
@@ -15179,6 +15235,7 @@ def draft(root: Path, change: str) -> None:
                     ),
                     keep=keep,
                     attempt_label=f"draft-attempt-{attempt}",
+                    assistant=checkpoint_contributors(root, baseline, draft_contributions, endpoint[1]),
                 )
             except CheckpointStampRefused as error:
                 # Criterion 9 (stamp-day-source): the refusal saves the draft attempt (S-5, inside
