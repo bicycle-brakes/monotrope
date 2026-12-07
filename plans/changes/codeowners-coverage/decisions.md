@@ -64,8 +64,8 @@ Given in the conversation of 2026-12-02 and recorded in bead
   decision path and names another owner fails the check.
 - **[DETAIL] S-13:** an empty set of decision paths fails the check.
 
-S-12 is open for the maintainer: who commits the edit of the rule set (bead
-`coding-harness-5ane.25`, notes of 2026-12-04).
+S-12 went to the maintainer: who commits the edit of the rule set (bead
+`coding-harness-5ane.25`, notes of 2026-12-04); answered in Q-1 below.
 
 ## Q-1 · Ambiguity S-12
 

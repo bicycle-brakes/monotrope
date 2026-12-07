@@ -47,19 +47,19 @@ Check the detached job's exit with `python3 scripts/jobs.py list` before phase 6
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path — missing own entry or roster owner passes.
-- 1: not yet written tests/test_repo_settings.py::test_codeowners_equivalent_patterns_and_roster — equivalent patterns, multiple owners or trailing comments are rejected, or an unknown owner passes.
-- 2: not yet written tests/test_repo_settings.py::test_codeowners_later_override_goes_red — a later pattern takes the owner away and passes, or retaining the same owner fails.
-- 3: not yet written tests/test_repo_settings.py::test_codeowners_missing_entry_goes_red — a catch-all hides an omitted own entry.
-- 4: not yet written tests/test_repo_settings.py::test_codeowners_new_decision_path_goes_red — an uncovered added prefix passes.
-- 5: not yet written tests/test_repo_settings.py::test_codeowners_missing_file_goes_red — a missing file passes.
-- 6: not yet written tests/test_repo_settings.py::test_codeowners_file_precedence — a lower-priority file determines the result.
+- 1: tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path — missing own entry or roster owner passes.
+- 1: tests/test_repo_settings.py::test_codeowners_equivalent_patterns_and_roster — equivalent patterns, multiple owners or trailing comments are rejected, or an unknown owner passes.
+- 2: tests/test_repo_settings.py::test_codeowners_later_override_goes_red — a later pattern takes the owner away and passes, or retaining the same owner fails.
+- 3: tests/test_repo_settings.py::test_codeowners_missing_entry_goes_red — a catch-all hides an omitted own entry.
+- 4: tests/test_repo_settings.py::test_codeowners_new_decision_path_goes_red — an uncovered added prefix passes.
+- 5: tests/test_repo_settings.py::test_codeowners_missing_file_goes_red — a missing file passes.
+- 6: tests/test_repo_settings.py::test_codeowners_file_precedence — a lower-priority file determines the result.
 - 7: not a test — run `make verify` with an uncovered decision path and check for a nonzero exit; a zero exit refutes it.
 - 8: not a test — rule-set and ramp-valves gates plus review of the rule row and closure reject a wrong level, enforcer or remaining valve.
-- 9: not yet written tests/test_kit.py::test_codeowners_coverage_in_empty_instance — the probe uses the source owner, skips or exempts the enforcer, or does not pass it.
+- 9: tests/test_kit.py::test_codeowners_coverage_in_empty_instance — the probe uses the source owner, skips or exempts the enforcer, or does not pass it.
 - 10: not a test — phase-6 review reads the travelling repository-settings guidance for instance-specific setup.
 
-- 11: not yet written tests/test_repo_settings.py::test_codeowners_empty_or_malformed_decision_paths_go_red — empty or malformed paths pass.
+- 11: tests/test_repo_settings.py::test_codeowners_empty_or_malformed_decision_paths_go_red — empty or malformed paths pass.
 
 ## Time used
 
