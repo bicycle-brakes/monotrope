@@ -9,8 +9,7 @@ supersedes: null
 superseded_by: null
 bead: coding-harness-2uk
 class: feature
-neighbours:
-  - plans/changes/kit-install/spec.md
+neighbours: []
 owner: Data Architect
 provenance: human-written
 tags: [research]
