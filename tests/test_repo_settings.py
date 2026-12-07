@@ -1313,7 +1313,7 @@ def _decision_paths_and_roster(root: Path) -> tuple[list[str], set[str], list[st
     try:
         data = yaml.safe_load((root / "provenance.yaml").read_text(encoding="utf-8"))
     except (OSError, yaml.YAMLError) as error:
-        return [], set(), [f"provenance.yaml is not readable: {type(error).__name__}"]
+        return [], set(), [f"provenance.yaml could not be read or parsed: {error}"]
     if not isinstance(data, dict):
         return [], set(), ["provenance.yaml is not a mapping"]
     entries = data.get("paths")
@@ -1415,10 +1415,10 @@ def _is_own_entry(pattern: str, prefix: str) -> bool:
 
 
 def _files_below(root: Path, prefix: str) -> list[str]:
-    """Root-relative files of a decision path: the real ones, plus a nested probe file for a directory."""
+    """Root-relative files plus direct and nested probes for a directory."""
     if not prefix.endswith("/"):
         return [prefix]
-    files = [prefix + "nested/codeowners-probe.md"]
+    files = [prefix + name for name in ("codeowners-probe.md", "codeowners-probe.yaml", "nested/codeowners-probe.md")]
     base = root / prefix
     if base.is_dir():
         files.extend(
@@ -1438,7 +1438,7 @@ def codeowners_findings(root: Path) -> list[str]:
     try:
         entries = _codeowners_entries(source.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, ValueError) as error:
-        return [f"{source.relative_to(root)} is not readable: {type(error).__name__}"]
+        return [f"{source.relative_to(root)} could not be read or parsed: {error}"]
     for prefix in prefixes:
         own = [(p, owners) for p, owners in entries if _is_own_entry(p, prefix)]
         if not own:
@@ -1523,6 +1523,9 @@ def test_codeowners_later_override_goes_red(tmp_path: Path) -> None:
     assert any("takes" in f for f in codeowners_findings(_instance(tmp_path, taken)))
     broad = _FULL + "*.md @other\n"
     assert any("takes" in f for f in codeowners_findings(_instance(tmp_path, broad)))
+    for extension in ("md", "yaml"):
+        shallow = _FULL + f"/docs/adr/*.{extension} @other\n"
+        assert any("takes" in f for f in codeowners_findings(_instance(tmp_path, shallow)))
     kept = _FULL + "/docs/adr/sub/0001-x.md @other @owner\n"
     assert codeowners_findings(_instance(tmp_path, kept)) == []
 
@@ -1535,7 +1538,9 @@ def test_codeowners_later_override_goes_red(tmp_path: Path) -> None:
 def test_codeowners_unreadable_pattern_goes_red(tmp_path: Path, line: str) -> None:
     """A pattern the check cannot read is a finding, never a silently skipped line."""
     findings = codeowners_findings(_instance(tmp_path, f"{_FULL}{line}\n"))
-    assert findings == [".github/CODEOWNERS is not readable: ValueError"]
+    assert findings == [
+        f".github/CODEOWNERS could not be read or parsed: unsupported CODEOWNERS pattern: {line.split()[0]}"
+    ]
 
 
 def test_codeowners_missing_entry_goes_red(tmp_path: Path) -> None:
@@ -1584,3 +1589,17 @@ def test_codeowners_empty_or_malformed_decision_paths_go_red(tmp_path: Path, all
     assert "names no decision path" in findings[0]
     (root / "provenance.yaml").write_text("paths: [", encoding="utf-8")
     assert codeowners_findings(root)
+
+
+def test_codeowners_empty_roster_goes_red(tmp_path: Path) -> None:
+    root = _instance(tmp_path, _FULL, roster=(None, ""))
+    assert codeowners_findings(root) == ["provenance.yaml roles name no handle; no owner can be a roster owner"]
+    assert codeowners_findings(_instance(tmp_path, _FULL, roster=("@owner",))) == []
+
+
+def test_codeowners_malformed_map_reports_cause(tmp_path: Path) -> None:
+    root = _instance(tmp_path, _FULL)
+    (root / "provenance.yaml").write_text("paths: [", encoding="utf-8")
+    finding = codeowners_findings(root)[0]
+    assert "could not be read or parsed" in finding
+    assert "line 1" in finding

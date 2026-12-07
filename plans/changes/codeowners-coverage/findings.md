@@ -291,3 +291,38 @@ Runner restoration, 2026-12-07: repair · attempt 3 · route stage-1 — lifecyc
 Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1444 files, 6874 commits, 12 rules.
 
 Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1444 files, 6874 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-07
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L2-3 — `provenance.yaml` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L2-3 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/codeowners-coverage@f08b2069/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-07: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1444 files, 6876 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/codeowners-coverage/plan.md` +1 -0
+> - `tests/test_repo_settings.py` +24 -5
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/codeowners-coverage/plan.md, plans/changes/codeowners-coverage/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_repo_settings.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `ruleset` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1; a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: gate `criterion-ledger` (block) exited 1
+> plans/changes/codeowners-coverage/plan.md:63: the line is in none of the three entry forms — write one of "- <n>: tests/<file>::<function>" or "- <n>: not yet written tests/<file>::<function>" or "- <n>: not a test — <what holds it>"
+>
+> Standard error, last lines:
+> criterion-ledger: 1 findings in 1 plan
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/codeowners-coverage/attempt-1-20261207T091717504753Z-0417d35d.md
+> ```
+
+Stage-2 call, 2026-12-07: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1444 files, 6876 commits, 12 rules.
+
+Runner restoration, 2026-12-07: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/codeowners-coverage/plan.md, plans/changes/codeowners-coverage/spec.md — unchanged
