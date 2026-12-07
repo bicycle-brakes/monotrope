@@ -1406,3 +1406,38 @@ def test_missing_sidecar_manifest_refused_by_every_consumer(
         with pytest.raises(gate.CannotMeasure, match="no manifest record"):
             gate.parse_text(slim, "research.md", folder=folder)
         assert not built, "the shared reader must refuse malformed sidecars before the handoff builder"
+
+
+@pytest.mark.parametrize("consumer", ["reader", "runner", "census", "handoff"])
+@pytest.mark.parametrize("manifest", ["{invalid", '{"schema":"research-swarm/v2","schema":"research-swarm/v2"}', "{}"])
+def test_invalid_sidecar_manifest_refused_by_every_consumer(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, consumer: str, manifest: str
+) -> None:
+    envelope = re.sub(
+        r"(?<=```research-swarm/v2 manifest\n).*?(?=\n```)", lambda _: manifest, run_text(RUN), count=1, flags=re.S
+    )
+    folder, slim = write_publication(tmp_path, RUN, envelope_text=envelope)
+    if consumer == "reader":
+        publication = research_records.parse_envelopes(slim, "research.md")[0]
+        with pytest.raises(research_records.EvidenceProblem, match="manifest|JSON"):
+            research_records.read_sidecar(publication, folder, "research.md")
+    elif consumer == "runner":
+        run = object.__new__(stage2_research_run.Run)
+        run.research_bytes = slim.encode()
+        run.research_rel = "research.md"
+        run.root = tmp_path
+        run.folder_rel = str(folder.relative_to(tmp_path))
+        run.runner = stage2
+        with pytest.raises(stage2.CallFailed, match="manifest|JSON"):
+            run.verify_evidence()
+    elif consumer == "census":
+        with pytest.raises(ValueError, match="manifest|JSON"):
+            research_census.publication_evidence(slim, folder)
+    else:
+
+        def unexpected_build(*_args: object, **_kwargs: object) -> object:
+            pytest.fail("the shared reader must reject the manifest before the handoff builder")
+
+        monkeypatch.setattr(gate, "_build", unexpected_build)
+        with pytest.raises(gate.CannotMeasure, match="manifest|JSON"):
+            gate.parse_text(slim, "research.md", folder=folder)

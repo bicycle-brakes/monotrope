@@ -21,6 +21,7 @@ measurement (``EvidenceProblem``), never silently accepted evidence.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -47,6 +48,40 @@ EVIDENCE_DIR = "research-evidence"
 
 class EvidenceProblem(ValueError):
     """The evidence cannot be measured: ambiguous, altered, missing or misplaced."""
+
+
+def no_duplicate_pairs(pairs: list[tuple[str, object]]) -> dict:
+    keys = [key for key, _ in pairs]
+    repeated = sorted({key for key in keys if keys.count(key) > 1})
+    if repeated:
+        raise ValueError(f"the key {repeated[0]!r} stands twice in one object")
+    return dict(pairs)
+
+
+def validate_manifest(blocks: dict[str, list[tuple[str, str]]], run_id: str, label: str) -> dict:
+    """Apply the same manifest rules to referenced evidence and inline records."""
+    where = f"{label} run {run_id}"
+    manifests = blocks.get("manifest", [])
+    if not manifests:
+        raise EvidenceProblem(f"{where}: no manifest record")
+    if len(manifests) > 1:
+        raise EvidenceProblem(f"{where}: more than one manifest record")
+    body, source = manifests[0]
+    try:
+        manifest = json.loads(body, object_pairs_hook=no_duplicate_pairs)
+    except ValueError as error:
+        raise EvidenceProblem(f"{source}: a record is not valid JSON ({error})") from error
+    if (
+        not isinstance(manifest, dict)
+        or manifest.get("schema") != "research-swarm/v2"
+        or manifest.get("run_id") != run_id
+        or not isinstance(manifest.get("status"), str)
+        or not isinstance(manifest.get("class"), str)
+        or not isinstance(manifest.get("given_neighbours", []), list)
+        or not all(isinstance(item, str) for item in manifest.get("given_neighbours", []))
+    ):
+        raise EvidenceProblem(f"{where}: the manifest is malformed or names another run")
+    return manifest
 
 
 def is_evidence_path(path: str) -> bool:
@@ -300,8 +335,7 @@ def read_sidecar(envelope: Envelope, folder: Path, label: str) -> Publication:
         raise EvidenceProblem(f"{sub_label}: holds run {sub.run_id}, not run {envelope.run_id}")
     if reference_lines(sub.text):
         raise EvidenceProblem(f"{sub_label}: an evidence sidecar carries no reference of its own")
-    if not sub.blocks.get("manifest"):
-        raise EvidenceProblem(f"{sub_label}: run {sub.run_id}: no manifest record")
+    validate_manifest(sub.blocks, sub.run_id, sub_label)
     return Publication(
         envelope=envelope, sidecar=ref.path, digest=ref.digest, records=sub.blocks, evidence_envelope=sub
     )

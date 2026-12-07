@@ -104,14 +104,6 @@ class ParsedRun:
         return {claim for entry in scores for claim in entry["supported"]["claims"]}
 
 
-def _no_duplicate_pairs(pairs: list[tuple[str, object]]) -> dict:
-    keys = [key for key, _ in pairs]
-    repeated = sorted({key for key in keys if keys.count(key) > 1})
-    if repeated:
-        raise ValueError(f"the key {repeated[0]!r} stands twice in one object")
-    return dict(pairs)
-
-
 class _DuplicateKeyError(yaml.YAMLError):
     """Ambiguous YAML must never fall back to historical answer prose."""
 
@@ -142,7 +134,7 @@ def _yaml_load(text: str) -> object:
 
 def _json(body: str, where: str) -> object:
     try:
-        return json.loads(body, object_pairs_hook=_no_duplicate_pairs)
+        return json.loads(body, object_pairs_hook=research_records.no_duplicate_pairs)
     except ValueError as error:
         raise CannotMeasure(f"{where}: a record is not valid JSON ({error})") from error
 
@@ -256,22 +248,17 @@ def _parsed(text: str, label: str, folder: Path | None) -> list[ParsedRun]:
 
 def _build(run_id: str, blocks: dict[str, list[tuple[str, str]]], label: str) -> ParsedRun:
     where = f"{label} run {run_id}"
-    for kind in ("manifest", "map", "reconciliation", "inventory"):
+    for kind in ("map", "reconciliation", "inventory"):
         if len(blocks.get(kind, ())) > 1:
             raise CannotMeasure(f"{where}: more than one {kind} record")
-    decoded = {kind: [_json(body, source) for body, source in items] for kind, items in blocks.items()}
-    if "manifest" not in decoded:
-        raise CannotMeasure(f"{where}: no manifest record")
-    manifest = decoded["manifest"][0]
-    if (
-        not isinstance(manifest, dict)
-        or manifest.get("schema") != "research-swarm/v2"
-        or manifest.get("run_id") != run_id
-        or not isinstance(manifest.get("status"), str)
-        or not isinstance(manifest.get("class"), str)
-        or not _is_list_of(manifest.get("given_neighbours", []), str)
-    ):
-        raise CannotMeasure(f"{where}: the manifest is malformed or names another run")
+    try:
+        manifest = research_records.validate_manifest(blocks, run_id, label)
+    except research_records.EvidenceProblem as error:
+        raise CannotMeasure(str(error)) from error
+    decoded = {
+        kind: [_json(body, source) for body, source in items] for kind, items in blocks.items() if kind != "manifest"
+    }
+    decoded["manifest"] = [manifest]
     parsed = ParsedRun(run_id, where, manifest, blocks=decoded)
     for kind, attribute in (("map", "map"), ("reconciliation", "reconciliation"), ("inventory", "inventory")):
         if kind in decoded:
