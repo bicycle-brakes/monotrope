@@ -3,10 +3,10 @@ title: "Regelwerk — die normativen Regeln für Agents, Hooks, Gates, Human Gat
 category: governance
 subcategory: regelwerk
 status: current
-version: 10.0.0
+version: 12.0.0
 created: 2026-08-14
 last_reviewed: 2026-09-19
-updated: 2026-12-06
+updated: 2026-12-07
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-08-14"}
@@ -147,7 +147,7 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | **RB-M4** | Das Reconciliation-Ergebnis hat einen benannten Unterzeichner, und jede Toleranz trägt ihre Begründung. Eine nackte Prozentzahl ist keine Schwelle, sondern eine Vermutung | 2 | `Ramp:human-gates-transfer` | P L I |
 | **RB-M5** | Alle Gates einer Liefereinheit schließen **vor** der Liefereinheit. Die Grenze ist keine Warteschlange. Die Reihenfolge selbst ist der Mechanismus: Protokoll vor Ergebnis, Duplikat-Befund vor Deduplizierung, Erwartung vor Verdikt, Generalprobe vor dem ersten Lauf | 2 | `Ramp:boundary-before-close` | P L I |
 | **RB-M6** | Die Branch-Regeln werden aus dem Repository heraus behauptet und fordern, was ein Konto halten kann: Pull Request erforderlich, geforderte Prüfung `verify` (der Job, der die Gate-Liste fährt, gebunden an GitHub Actions), kein Force-Push, kein Löschen, kein Bypass. Die zweite Zustimmung — Code-Owner-Review und Zustimmung nicht vom letzten Pusher — kehrt zurück, sobald eine zweite Identität existiert, etwa eine GitHub App. Eine unerreichbare Verwaltungs-Schnittstelle ist BLOCK, nicht grün. Gemessen nur auf der Maschine des Maintainers (Gate `ruleset`, `placement: writer`): ein Merge über GitHub ohne lokalen `make verify` wird davon nicht blockiert | 4 | `tests/test_repo_settings.py`::test_master_has_a_ruleset_with_required_checks · ::test_an_unreachable_api_is_not_a_pass | P L I |
-| **RB-M7** | Die Eigentümer-Datei deckt jeden Entscheidungs-Pfad ab Tag eins — mit einer **eigenen** Zeile. Ein Auffangeintrag benennt niemanden für einen Pfad, sondern jemanden für alles | 2 | `Ramp:codeowners-here` | P L I |
+| **RB-M7** | Die Eigentümer-Datei deckt jeden Entscheidungs-Pfad ab Tag eins — mit einer **eigenen** Zeile, die eine Person aus der Rollenliste in `provenance.yaml` nennt. Ein Auffangeintrag benennt niemanden für einen Pfad, sondern jemanden für alles; eine Rollenliste ohne Entscheidungs-Pfad ist ein Fehler | 4 | `tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path` | P L I |
 | **RB-M8** | Rollen sind Rollen. Der Roster löst Rolle auf Handle auf, nie umgekehrt; eine unbesetzte Rolle ist ein sichtbarer Befund mit Fälligkeit, keine Leerstelle | 2 | `Ramp:owner-roles-here` | P L I |
 
 ### P — Provenienz
@@ -157,8 +157,9 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | **RB-P1** | Jedes Artefakt nennt seine Klasse und die Hand, die es erzeugt hat; abgenommene Klassen nennen zusätzlich, wer abgenommen hat und wann; maschinell gerenderte nennen ihren Generator und die Prüfsumme ihrer Eingaben | 2 | `Ramp:provenance-validators` | P L I |
 | **RB-P2** | Klasse und Verzeichnis entsprechen einander eins zu eins, und die Karte steht neben dem Prüfer, nicht in ihm. Jede aktive Ebene hat einen Eintrag | 2 | `Ramp:provenance-validators` | P L I |
 | **RB-P3** | Generierte Blöcke tragen ihre Marker samt Eingabe-Prüfsumme, die CI rendert neu und vergleicht; außerhalb steht keine handgetippte Bestandszahl. **Was gegen einen Fehler schützen soll, wird bei jedem Lauf erzeugt und geprüft — oder gar nicht geführt** | 2 | `ci.yml#export-identity` · `Ramp:kit-transfer` | P L I |
-| **RB-P4** | Commits tragen eine echte Identität und, wo ein Assistent beigetragen hat, den entsprechenden Trailer. Auf Entscheidungs-Pfaden lehnt die CI Verstöße ab | 2 | `Ramp:commit-identity` | P L I |
+| **RB-P4** | Commits auf Entscheidungs-Pfaden tragen eine echte Identität aus der Rollenliste (oder die des Runners `stage2-runner`, oder GitHubs Merge-Identität, wenn der Autor in der Rollenliste steht), und ein Commit des Runners trägt einen Assistenz-Trailer (`Assisted-by`); die CI lehnt Verstöße ab | 4 | `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |
 | **RB-P5** | Der Verlauf ist append-only und wird nie ohne sein Datum zitiert. Ein Befundblock ist unveränderlich; Widerspruch kommt darunter, nie hinein | 4 | `tests/test_feedback_channel.py`::test_handover_records_are_immutable · `tests/test_provenance.py`::test_journal_is_never_cited_without_a_date | P L I |
+| **RB-P6** | Alle übrigen Commits tragen eine echte Identität, und jeder Commit, zu dem ein Assistent beigetragen hat, trägt den entsprechenden Trailer — auch auf Entscheidungs-Pfaden unter einer Identität der Rollenliste, wo keine Prüfung den Beitrag sehen kann, und je beitragendem Modell einer in einem Commit des Runners | 2 | `Ramp:commit-identity` | P L I |
 
 ### S — Struktur
 
@@ -193,6 +194,40 @@ Vier Teile, einzeln referenzierbar:
 ## 7 Änderungsverlauf
 
 Append-only. Jeder Eintrag trägt die vier Pflichtzeilen aus §4.
+
+### 12.0.0 — 2026-12-07
+
+**RB-M7** moves from level 2 to 4: a new test reads the decision paths from
+`provenance.yaml` (exactly `human-decided`) and the roster handles there, and
+rejects a CODEOWNERS file without an own, effective entry for each such path
+with a roster owner. A later line over a decision path may name the same owner
+(maintainer, 2026-12-06, decisions.md Q-4). The valve `codeowners-here` closes.
+
+MAJOR, because the promise of enforcement changes.
+
+- **Geändert:** RB-M7 — level 2 → 4, names its enforcer; its wording now says what the check holds: the own line names a handle from the roster in `provenance.yaml`, and a provenance map without a decision path fails. No id changed, none removed
+- **Tests:** `tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path` added; the valve `codeowners-here` in `scripts/ramp_valves.py` is closed; `tests/test_regelwerk.py::test_a_level_four_rule_without_an_enforcer_is_caught` now takes RB-M8 with `Ramp:owner-roles-here` as its mutation victim instead of RB-M7
+- **Agents/Hooks/Templates:** `.github/CODEOWNERS` added with an own entry per decision path; `templates/repo-settings.md` tells an instance to set its roles first and then write its owners file from that roster
+- **lakeswitch-ai:** the test travels with the kit; the kit probe writes its own roster with another handle (decisions.md Q-2), so a receiving repository is checked against its own `provenance.yaml`
+
+### 11.0.0 — 2026-12-05
+
+**RB-P4** is narrowed to commits on decision paths and moves from level 2 to 4: a new test
+reads the history after a fixed anchor and rejects an identity outside the
+roster or a runner commit without an assistant trailer. The new **RB-P6** keeps
+all other commits at level 2 behind the ramp `commit-identity`, and with them the
+trailer of an assistant that contributed under a roster identity: no check can
+see that contribution, so RB-P4 does not promise it (phase-6 row F-1). RB-P4
+checks that a runner commit carries an assistant trailer; one trailer per
+contributing model stays in RB-P6, since the check cannot count the models
+(phase-6 round 2, row F-1).
+
+MAJOR, because the meaning of RB-P4 changes.
+
+- **Geändert:** RB-P4 — narrowed to decision paths, level 2 → 4; RB-P6 added for the remainder at level 2. No id removed
+- **Tests:** `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` added; the ramp `commit-identity` now covers the remainder only
+- **Agents/Hooks/Templates:** the runner's checkpoint commits carry one `Assisted-by` trailer per model; the anchor stands in `decisions/adoption.yaml`, set by the maintainer
+- **lakeswitch-ai:** LakeSwitch sets its own anchor in its `decisions/adoption.yaml`; until then the check skips with a named reason
 
 ### 10.0.0 — 2026-12-04
 

@@ -24,6 +24,7 @@ import ast
 import functools
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -205,6 +206,10 @@ REIST_NICHT: dict[str, str] = {
     "tests.test_feedback_channel::test_the_field_checks_read_the_schema_instead_of_a_copy[PROJEKT_PFLICHT-fehlende_kanalpflicht]": "bestand-dieses-repos",
     "tests.test_kit::test_the_kit_list_is_not_derivable_from_the_export_list": "bestand-dieses-repos",
     "tests.test_kit::test_the_role_check_goes_red_when_a_rule_is_removed": "bestand-dieses-repos",
+    "tests.test_model_endpoints::test_inconclusive_results_do_not_authorize_removal": "bestand-dieses-repos",
+    "tests.test_model_endpoints::test_marked_models_remain_declared": "bestand-dieses-repos",
+    "tests.test_model_endpoints::test_removed_models_absent_from_selection_declarations": "bestand-dieses-repos",
+    "tests.test_model_endpoints::test_retained_models_have_reread_terms": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_every_agent_model_resolves_to_a_declared_endpoint[consistency-auditor.md-claude-sonnet-5]": "braucht-die-vollstaendige-suite",
     "tests.test_model_endpoints::test_every_agent_model_resolves_to_a_declared_endpoint[code-generation-orchestrator.md-claude-sonnet-5]": "braucht-die-vollstaendige-suite",
     "tests.test_model_endpoints::test_every_agent_model_resolves_to_a_declared_endpoint[entity-builder.md-claude-sonnet-5]": "braucht-die-vollstaendige-suite",
@@ -314,7 +319,10 @@ REIST_NICHT: dict[str, str] = {
 # definitions but no endpoint declaration of its own.
 # 46 -> 48 on 2026-12-05 (bead coding-harness-5ane.23): RB-H1 and RB-H3 at level 4 name
 # tests/test_hook_behaviour.py, which checks this repository's hook registrations and stays bestand.
-DECKEL = 48  # raised on 2026-12-01 (45 -> 46): RB-H4 at level 4 names tests/test_hooks_registered.py, which pins this repository's hook inventory and stays bestand; earlier: raised on 2026-11-30 (44 -> 45): RB-A4 at level 4 names tests/test_agents.py, which stays bestand; earlier: lowered on 2026-11-03 (45 -> 44): the guard gate script now travels and its exemption expired; earlier: raised on 2026-11-01 (42 -> 44); raised on 2026-10-16 (39 -> 42); raised on 2026-10-15 (38 -> 39); raised on 2026-10-13 (36 -> 38); raised 2026-10-08 (33 -> 36), raised 2026-10-07 (32 -> 33), raised 2026-10-05 (31 -> 32), 2026-09-30 (31 -> 32), lowered 2026-09-30 (32 -> 31), raised 2026-09-29 (31 -> 32)
+# 48 -> 52 on 2026-12-07 (bead coding-harness-xzjs): four tests check this repository's own OpenCode Go
+# declaration (removed ids, marks, re-read terms); a receiving repository's model-endpoints.yaml is an
+# empty body it fills, so they stay bestand. Raised visibly instead of skipping them (loop row L2-1).
+DECKEL = 52  # raised on 2026-12-01 (45 -> 46): RB-H4 at level 4 names tests/test_hooks_registered.py, which pins this repository's hook inventory and stays bestand; earlier: raised on 2026-11-30 (44 -> 45): RB-A4 at level 4 names tests/test_agents.py, which stays bestand; earlier: lowered on 2026-11-03 (45 -> 44): the guard gate script now travels and its exemption expired; earlier: raised on 2026-11-01 (42 -> 44); raised on 2026-10-16 (39 -> 42); raised on 2026-10-15 (38 -> 39); raised on 2026-10-13 (36 -> 38); raised 2026-10-08 (33 -> 36), raised 2026-10-07 (32 -> 33), raised 2026-10-05 (31 -> 32), 2026-09-30 (31 -> 32), lowered 2026-09-30 (32 -> 31), raised 2026-09-29 (31 -> 32)
 
 
 # ---------------------------------------------------------------------------
@@ -441,6 +449,8 @@ def _baue(ziel: Path) -> None:
     for ordner in geruest_ordner():
         (ziel / ordner).mkdir(parents=True, exist_ok=True)
         (ziel / ordner / ".gitkeep").write_text("", encoding="utf-8")
+    if (ziel / "provenance.yaml").is_file():
+        schreibe_besitzer(ziel)
     subprocess.run(["git", "init", "--quiet"], cwd=ziel, check=True)
     subprocess.run(["git", "add", "-A"], cwd=ziel, check=True, capture_output=True)
     subprocess.run(
@@ -449,6 +459,40 @@ def _baue(ziel: Path) -> None:
         check=False,
         capture_output=True,
     )
+
+
+# The coverage enforcer the probe must see pass, never skipped or exempted (bead coding-harness-5ane.25).
+# Spelled as `_faelle` keys every case (the junit classname), like the entries of `REIST_NICHT`.
+BESITZER_FALL = "tests.test_repo_settings::test_codeowners_covers_every_human_decided_path"
+PROBE_HANDLE = "@kit-probe-owner"
+
+
+def schreibe_besitzer(ziel: Path) -> str:
+    """Give the probe instance its own roster and an owners file made from it; returns the handle.
+
+    Every non-null role handle of the copied `provenance.yaml` becomes `PROBE_HANDLE`, so the enforcer cannot
+    pass on this repository's identity. `.github/CODEOWNERS` gets one own entry per path that allows only
+    `human-decided`.
+    """
+    datei = ziel / "provenance.yaml"
+    text = datei.read_text(encoding="utf-8")
+    datei.write_text(
+        re.sub(
+            r"(?m)^([ \t]+handle:[ \t]*)(?!null(?:[ \t]*(?:#.*)?)?$|~(?:[ \t]*(?:#.*)?)?$)(?:\"[^\"\n]*\"|'[^'\n]*'|[^#\s]+)",
+            lambda m: f'{m.group(1)}"{PROBE_HANDLE}"',
+            text,
+        ),
+        encoding="utf-8",
+    )
+    karte = yaml.safe_load(datei.read_text(encoding="utf-8"))
+    zeilen = [
+        f"/{eintrag['prefix']} {PROBE_HANDLE}"
+        for eintrag in karte.get("paths", [])
+        if isinstance(eintrag, dict) and eintrag.get("allowed") == ["human-decided"]
+    ]
+    (ziel / ".github").mkdir(parents=True, exist_ok=True)
+    (ziel / ".github" / "CODEOWNERS").write_text("\n".join(zeilen) + "\n", encoding="utf-8")
+    return PROBE_HANDLE
 
 
 def _faelle(ziel: Path) -> dict[str, bool]:
@@ -531,6 +575,14 @@ def pruefe(faelle: dict[str, bool] | None = None) -> Verdict:
     if not faelle:
         v.block("the probe collected not a single test case; then it measures nothing (RB-G7)")
         return v
+
+    if not faelle.get(BESITZER_FALL):
+        v.block(
+            f"the coverage enforcer {BESITZER_FALL} did not pass in the probe",
+            "A skipped, missing or red case counts as not passed: the instance must cover its own decision paths.",
+        )
+    if BESITZER_FALL in REIST_NICHT:
+        v.block(f"the coverage enforcer {BESITZER_FALL} is exempted in REIST_NICHT", "It must run and pass.")
 
     rot = sorted(n for n, ok in faelle.items() if not ok)
     gruen = sorted(n for n, ok in faelle.items() if ok)

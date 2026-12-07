@@ -19,6 +19,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import adoption  # noqa: E402
+import research_records  # noqa: E402
 import stage2  # noqa: E402
 
 FRONTMATTER = re.compile(r"\A\ufeff?---\r?\n(.*?)\r?\n---(?:\r?\n|$)", re.S)
@@ -28,19 +29,51 @@ PROGRAMS = {"claude-code", "codex", "pi", "stage2-research-swarm"}
 GATE = "research-census"
 PENDING = {"status": "pending", "approved_by": None, "approved_at": None}
 SINGLE_PUBLICATION = re.compile(r"(?m)^## Runner exploration — (\d{4}-\d{2}-\d{2})[ \t]*\r?\n\s*\S")
-SWARM_PUBLICATION = re.compile(
-    r"(?ms)^<!-- research-swarm/v2 run [0-9a-f]+ -->\r?\n.+?^<!-- /research-swarm/v2 -->[ \t]*\r?$"
-)
 SWARM_DAY = re.compile(r"(?m)^## Research swarm — (\d{4}-\d{2}-\d{2})[ \t]*\r?$")
 
 
-def publication_evidence(body: str) -> tuple[str | None, str | None]:
-    """Return the latest visible runner publication's program and date, not quoted examples."""
+def publication_evidence(body: str, folder: Path | None = None) -> tuple[str | None, str | None]:
+    """Return the latest visible runner publication's program and date, not quoted examples.
+
+    The swarm publications are found by the shared reader's structural walk over the visible text,
+    so the positions it reads are the envelopes every other consumer reads, slim publications with
+    an evidence sidecar included, each attributed to the producing program and the publication day
+    its envelope heading names (criterion 18). Evidence the shared reader refuses is never
+    attributed: a text the walk refuses raises ``ValueError``, and so, given the change ``folder``,
+    does a referenced sidecar the reader refuses or an orphaned one - the census and the handoff
+    gate never disagree about the same publication.
+    """
     visible = stage2.research_visible_text(body)
     singles = list(SINGLE_PUBLICATION.finditer(visible))
-    swarms = list(SWARM_PUBLICATION.finditer(visible))
-    if swarms and (not singles or swarms[-1].start() > singles[-1].start()):
-        return "stage2-research-swarm", max(SWARM_DAY.findall(swarms[-1].group()), default=None)
+    try:
+        envelopes = research_records.parse_envelopes(visible, "census")
+        # Visibility masks fenced examples, including records in real envelopes. Re-read only
+        # the visible envelope spans from the original text so mixed publications remain visible.
+        for index, envelope in enumerate(envelopes):
+            original = research_records.parse_envelopes(body[envelope.start : envelope.end], "census")[0]
+            original.start, original.end = envelope.start, envelope.end
+            envelopes[index] = original
+        evidence_texts = {}
+        if folder is not None:
+            seen = {}
+            for envelope in envelopes:
+                if research_records.reference_lines(envelope.text):
+                    publication = research_records.read_sidecar(envelope, folder, "census")
+                    if publication.sidecar in seen:
+                        raise research_records.EvidenceProblem(
+                            f"census: run {envelope.run_id} references {publication.sidecar}, "
+                            f"which run {seen[publication.sidecar]} already references"
+                        )
+                    seen[publication.sidecar] = envelope.run_id
+                    evidence_texts[envelope.start] = publication.evidence_envelope.text
+            orphans = research_records.orphan_sidecars(visible, folder)
+            if orphans:
+                raise research_records.EvidenceProblem(f"evidence sidecar {orphans[0]} has no reference")
+    except research_records.EvidenceProblem as error:
+        raise ValueError(f"the research publication is refused by the evidence reader ({error})") from error
+    swarms = [(envelope.start, evidence_texts.get(envelope.start, envelope.text)) for envelope in envelopes]
+    if swarms and (not singles or swarms[-1][0] > singles[-1].start()):
+        return "stage2-research-swarm", max(SWARM_DAY.findall(swarms[-1][1]), default=None)
     if not singles:
         return None, None
     answer = singles[-1]
@@ -204,7 +237,7 @@ def _file_findings(path: Path, relative: str, text_findings: list[str]) -> None:
         return
     body = text[frontmatter.end() :]
     try:
-        program, publication_day = publication_evidence(body)
+        program, publication_day = publication_evidence(body, path.parent if path.name == "research.md" else None)
     except ValueError as error:
         text_findings.append(f"{relative}: {error}")
         program, publication_day = None, None

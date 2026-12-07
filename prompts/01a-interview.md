@@ -35,8 +35,10 @@ synthesis that does not interview again.
 
 ## How you ask
 
-**One question at a time.** A list of twelve gets one answer for the first and
-silence for the rest.
+**One question at a time** within this change's interview. A list of twelve gets
+one answer for the first and silence for the rest. The 15:00 decision block is
+the one list across changes, with at most one question per change, each
+answerable on its own (`docs/WORKFLOW.md`, The question protocol).
 
 **Only questions a person can answer without reading the code.** Before asking,
 classify:
@@ -51,6 +53,16 @@ classify:
 
 If you cannot state a recommendation, you have a `[GAP]`, not a `[DECISION]` —
 go and read first.
+
+**Ask from the frontier, and let yes accept.** Ask only a question whose
+prerequisites are settled; of those, the one that brings the most open
+questions onto the frontier if its recommendation is taken. Word it so that
+yes (Ja, ok) accepts the recommendation and its shown downside; name up to two
+real alternatives and invent none; with more, name the strongest two and the
+number omitted. The ADR question keeps its literal yes/no
+meaning and its answer is recorded exactly as stated. A decision with no
+defensible alternative is recorded with its reason, not asked
+(`docs/WORKFLOW.md`, The question protocol).
 
 **Every question carries its consequence.** Not "shall we use X or Y" but "if
 this happens, should the system do A or B — A means …, B means …". Options are
