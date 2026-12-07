@@ -61,6 +61,10 @@ Check the detached job's exit with `python3 scripts/jobs.py list` before phase 6
 
 - 11: tests/test_repo_settings.py::test_codeowners_empty_or_malformed_decision_paths_go_red — empty or malformed paths pass.
 
+## Runner route — 2026-12-07
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-11-29 22:24:19–22:26:17 UTC, 118 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -68,3 +72,6 @@ Check the detached job's exit with `python3 scripts/jobs.py list` before phase 6
 2026-12-07 03:58:45–04:00:28 UTC, 103 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-07 04:03:38–04:06:06 UTC, 148 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-07 04:06:21–04:06:47 UTC, 26 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-07 08:13:35–08:20:02 UTC, 387 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-07 08:20:23–08:30:22 UTC, 599 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-07 08:30:39–08:43:19 UTC, 760 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_adoption.py`, `tests/test_check_adr_answers.py`, `tests/test_check_criterion_ledger.py`, `tests/test_commit_hook_stamp.py`, `tests/test_kit.py`, `tests/test_kit_probe.py`, `tests/test_lock.py`, `tests/test_repo_settings.py`, `tests/test_research_currency.py`, `tests/test_touch_map.py`, `tests/test_venv_guard.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `ruleset` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner

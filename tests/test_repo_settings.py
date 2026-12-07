@@ -1,4 +1,4 @@
-"""The branch ruleset asks for what rules RB-M6 and RB-G7 ask — and a failed look is red.
+"""Repository settings: the branch ruleset (RB-M6, RB-G7) and file ownership (RB-M7); a failed look is red.
 
 **What RB-M6 asks.** The branch rules of the default branch are asserted from
 within the repository, and they ask for what one GitHub account can hold:
@@ -34,14 +34,18 @@ documentation). The workflow token of the hosted CI cannot, and a token that
 could would be able to change the ruleset it checks. So the live check runs in
 the gate `ruleset` (`decisions/gates.yaml`, `placement: writer`) on the
 maintainer's machine, with the maintainer's own `gh` login, and nowhere else.
-Everything else in this file checks answers the tests invent; no test changes
-anything at GitHub.
+The other ruleset tests check answers the tests invent; the ownership tests
+(RB-M7) read local files only. No test changes anything at GitHub.
 
 **Not measured is red, never green.** `gh` missing, a network or login failure,
 an answer that is not JSON or has the wrong shape, a ruleset that shows no
 bypass list, a repository other than the one this checkout is of: each is a finding that begins `not measured:` and says which step
 failed. An empty list of findings means the six requirements were seen to hold
 — nothing else does.
+
+**What RB-M7 adds.** Ownership: every path that allows only `human-decided` has
+an entry of its own in the CODEOWNERS file that names a roster owner from
+`provenance.yaml`, and no later entry takes that owner away.
 
 **The return trigger.** When a second identity exists, a later rule-set version
 asks for the second approval again and this file asks for it with the rule.
@@ -1345,13 +1349,18 @@ def _codeowners_file(root: Path) -> Path | None:
 
 
 def _codeowners_entries(text: str) -> list[tuple[str, list[str]]]:
-    """`(pattern, owners)` per rule line in file order; comments and `[section]` lines are skipped."""
+    """`(pattern, owners)` per rule line in file order; comments are skipped.
+
+    A pattern with brackets, a backslash escape or a leading `!` is one `_pattern_regex` cannot read: it fails closed.
+    """
     entries = []
     for raw in text.splitlines():
         line = raw.strip()
-        if not line or line.startswith(("#", "[")):
+        if not line or line.startswith("#"):
             continue
         tokens = line.split()
+        if any(char in tokens[0] for char in "[]\\") or tokens[0].startswith("!"):
+            raise ValueError(f"unsupported CODEOWNERS pattern: {tokens[0]}")
         owners = []
         for token in tokens[1:]:
             if token.startswith("#"):
@@ -1428,7 +1437,7 @@ def codeowners_findings(root: Path) -> list[str]:
         return [f"no CODEOWNERS file in {', '.join(CODEOWNERS_LOCATIONS)}"]
     try:
         entries = _codeowners_entries(source.read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError) as error:
+    except (OSError, UnicodeDecodeError, ValueError) as error:
         return [f"{source.relative_to(root)} is not readable: {type(error).__name__}"]
     for prefix in prefixes:
         own = [(p, owners) for p, owners in entries if _is_own_entry(p, prefix)]
@@ -1516,6 +1525,17 @@ def test_codeowners_later_override_goes_red(tmp_path: Path) -> None:
     assert any("takes" in f for f in codeowners_findings(_instance(tmp_path, broad)))
     kept = _FULL + "/docs/adr/sub/0001-x.md @other @owner\n"
     assert codeowners_findings(_instance(tmp_path, kept)) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    ["docs/adr/[0-9]*.md @other", "[Section]", "docs/adr/a\\ b.md @other", "!docs/adr/ @other"],
+    ids=["range", "leading-bracket", "escape", "negation"],
+)
+def test_codeowners_unreadable_pattern_goes_red(tmp_path: Path, line: str) -> None:
+    """A pattern the check cannot read is a finding, never a silently skipped line."""
+    findings = codeowners_findings(_instance(tmp_path, f"{_FULL}{line}\n"))
+    assert findings == [".github/CODEOWNERS is not readable: ValueError"]
 
 
 def test_codeowners_missing_entry_goes_red(tmp_path: Path) -> None:

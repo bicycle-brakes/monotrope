@@ -455,8 +455,8 @@ def _baue(ziel: Path) -> None:
 
 
 # The coverage enforcer the probe must see pass, never skipped or exempted (bead coding-harness-5ane.25).
+# Spelled as `_faelle` keys every case (the junit classname), like the entries of `REIST_NICHT`.
 BESITZER_FALL = "tests.test_repo_settings::test_codeowners_covers_every_human_decided_path"
-BESITZER_FALL_ID = "tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path"
 PROBE_HANDLE = "@kit-probe-owner"
 
 
@@ -470,7 +470,12 @@ def schreibe_besitzer(ziel: Path) -> str:
     datei = ziel / "provenance.yaml"
     text = datei.read_text(encoding="utf-8")
     datei.write_text(
-        re.sub(r'(?m)^(\s+handle:\s*)"[^"\n]+"', lambda m: f'{m.group(1)}"{PROBE_HANDLE}"', text), encoding="utf-8"
+        re.sub(
+            r"(?m)^([ \t]+handle:[ \t]*)(?!null(?:[ \t]*(?:#.*)?)?$|~(?:[ \t]*(?:#.*)?)?$)(?:\"[^\"\n]*\"|'[^'\n]*'|[^#\s]+)",
+            lambda m: f'{m.group(1)}"{PROBE_HANDLE}"',
+            text,
+        ),
+        encoding="utf-8",
     )
     karte = yaml.safe_load(datei.read_text(encoding="utf-8"))
     zeilen = [

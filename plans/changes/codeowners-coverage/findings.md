@@ -227,3 +227,63 @@ Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model deepseek-
 Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1444 files, 6861 commits, 12 rules.
 
 Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1444 files, 6861 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-07
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L1-12 — `templates/repo-settings.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L1-12 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/codeowners-coverage@f08b2069/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-07: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1444 files, 6865 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/kit/probe.py` +14 -3
+> - `tests/test_kit.py` +35 -10
+> - `tests/test_repo_settings.py` +7 -3
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/codeowners-coverage/plan.md, plans/changes/codeowners-coverage/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_adoption.py`, `tests/test_check_adr_answers.py`, `tests/test_check_criterion_ledger.py`, `tests/test_commit_hook_stamp.py`, `tests/test_kit.py`, `tests/test_kit_probe.py`, `tests/test_lock.py`, `tests/test_repo_settings.py`, `tests/test_research_currency.py`, `tests/test_touch_map.py`, `tests/test_venv_guard.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `ruleset` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: gate `leerprobe` (block) exited 2
+> BLOCK (1):
+>   - 1 red case(s) without a declared reason
+>       tests.test_kit::test_codeowners_coverage_in_empty_instance
+>       
+>       Add them with: python3 scripts/kit/probe.py --messen
+>
+> INFO  (1):
+>   - 1705 of 1754 cases carry into a foreign repository (97 %)
+>       mechanismus 129 · bestand 1315 file(s)
+>
+> BLOCK (1), repeated last:
+>   - 1 red case(s) without a declared reason
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/codeowners-coverage/attempt-1-20261207T081318355096Z-1087b411.md
+> ```
+
+Stage-2 call, 2026-12-07: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1444 files, 6866 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_kit.py` +6 -5
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/codeowners-coverage/plan.md, plans/changes/codeowners-coverage/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_adoption.py`, `tests/test_check_adr_answers.py`, `tests/test_check_criterion_ledger.py`, `tests/test_commit_hook_stamp.py`, `tests/test_kit.py`, `tests/test_kit_probe.py`, `tests/test_lock.py`, `tests/test_repo_settings.py`, `tests/test_research_currency.py`, `tests/test_touch_map.py`, `tests/test_venv_guard.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `ruleset` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L1-10: tests/test_kit.py::test_probe_rewrites_handle_quote_forms: the call of `tests/test_kit.py::test_probe_rewrites_handle_quote_forms` failed with ScannerError, which is neither Python's AssertionError nor pytest's own failed outcome (pytest.fail.Exception)
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/codeowners-coverage/attempt-2-20261207T081318355096Z-1087b411.md
+> ```
+
+Stage-2 call, 2026-12-07: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1444 files, 6866 commits, 12 rules.
+
+Runner restoration, 2026-12-07: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/codeowners-coverage/plan.md, plans/changes/codeowners-coverage/spec.md — unchanged
