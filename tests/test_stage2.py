@@ -38048,6 +38048,26 @@ def test_workflow_describes_detail_boundaries() -> None:
     assert "with a fallback\n   review or before round two, put them in `decisions.md`" in workflow
 
 
+def test_instructions_and_prompt_describe_detail_exception() -> None:
+    root = Path(__file__).resolve().parents[1]
+    instructions = (root / "AGENTS.md").read_text(encoding="utf-8")
+    prompt = (root / "prompts/02a-spec-review.md").read_text(encoding="utf-8")
+    instruction_rule = (
+        "from round two a `MINOR` or `[AMBIGUITY]` row the orchestrator answers "
+        "as one `[DETAIL] <row id>: <answer>` line in the spec's Open decisions "
+        "keeps the newest Opus review current; any other edit beside it needs a new review"
+    )
+    prompt_rule = (
+        "from round two the orchestrator may answer a row whose Severity cell is exactly "
+        "`[AMBIGUITY]` or `MINOR` as a `[DETAIL] <row id>:` line in the spec's Open "
+        "decisions; otherwise the maintainer settles it."
+    )
+    for document, rule in ((instructions, instruction_rule), (prompt, prompt_rule)):
+        normalized = " ".join(document.split())
+        assert rule in normalized
+        assert rule not in normalized.replace(rule, "", 1)
+
+
 def test_round_three_detail_releases_ambiguity(world: World) -> None:
     detail_decisions_spec(world)
     world.write_findings(
