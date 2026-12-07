@@ -555,3 +555,16 @@ Stage-2 call, 2026-12-07: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-12-07: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1450 files, 6865 commits, 12 rules.
 
 Runner restoration, 2026-12-07: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/minor-rows-do-not-hold/plan.md, plans/changes/minor-rows-do-not-hold/spec.md — unchanged
+
+Stage-2 call, 2026-12-07: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1450 files, 6874 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-07
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MINOR | SPEC | diff | `docs/governance/regelwerk.md`; `docs/journal/handover/2026-12-05-morning-claude-run-2026-12-04-a.md`; `plans/changes/{adr-criteria,commit-identity,guard-no-silencer,implement-without-zai,read-only-agents-no-shell,review-mechanism,rules-not-enforced}/`; `plans/changes/archive/2026-11-06-{attempt-diagnostics,explore-role,failed-check-secrets,restore-symlink-parent,runner-time-line-exits,stage2-format}/plan.md`; `plans/changes/archive/2026-11-16-no-work-done/plan.md`; `plans/specs/implementation-verification/spec.md` | The diff changes the `updated` dates of unrelated documents. The spec protects unrelated changes and requires the pull request’s file list to show those areas untouched. Mechanism: unrelated-header-updates | Codex | rejected — the same as round 1's P6-3: the stamps come from the frontmatter-current gate after merges of main; tracked as coding-harness-zbqm | — |
+
+Reviewed commit: 618ee735eeab51d3c678d20f08fee998ce672218
+
+Phase 6 verdict: codex 01a24fc0-6591-74d2-aee4-87e5ba317bc1, 2026-12-07
+Reviewer session: codex 01a24fc0-6591-74d2-aee4-87e5ba317bc1 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
