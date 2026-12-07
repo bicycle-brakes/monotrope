@@ -650,3 +650,18 @@ context: |
   Architecture change: none — the registry gives the default; the override is per run.
 
 In the context of the per-run seat override, facing models chosen outside the registry, we decided that --seats holds for one run, is recorded, and accepts only registry models with valid terms, to keep the registry the only lasting source, accepting that an unregistered model waits for its catalog PR — 2026-12-07
+
+## Q-34 · Criterion 23 moves to the catalog-sync change
+
+asked: 2026-12-07
+answer: "Ja — maintainer answered on 2026-12-07 (chat): criterion 23 (catalog-sync updates the model-bearing kit-probe exemption keys and their cap) and its test move to the change that builds catalog-sync (bead coding-harness-zypf). Accepted downside: a model id that changes before that change lands can leave a stale kit-probe entry."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: criterion 23 of `one-model-registry` — keeping the kit probe's model-bearing exemption keys current.
+  Intention: two implement attempts on 2026-12-07 stopped without work; one reason (measured by a reproduction that kept Sonnet's answer) was that the ledger owes a test for `catalog-sync`, which does not exist at this head.
+  Today: the spec assigns the update to `catalog-sync`; the command is built by bead coding-harness-zypf.
+  Repository change: criterion 23 and `tests/test_kit_probe.py::test_catalog_sync_updates_model_keys_and_cap` leave this change; bead coding-harness-zypf carries them.
+  Architecture change: none — one writer for those entries stays.
+
+In the context of an implement attempt that owes a test for a command no change has built yet, facing a blocked lane, we decided that criterion 23 and its test move to the catalog-sync change, to let the registry be built now, accepting that a kit-probe entry can go stale until catalog-sync lands — 2026-12-07

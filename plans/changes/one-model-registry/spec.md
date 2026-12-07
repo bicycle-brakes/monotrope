@@ -119,9 +119,8 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* The selection persists to another run, is missing from the run record, or an undeclared model or one without read and valid terms is accepted.
    *Basis:* `decisions.md#Q-33`.
 
-23. When catalog-sync changes model identifiers, it updates the model-bearing kit-probe exemption keys and their cap in the same catalog pull request.
-   *Refuted by:* A changed model identifier leaves a stale applicable probe key or cap in that pull request.
-   *Basis:* `decisions.md#Q-32`.
+23. Moved to the catalog-sync change (bead `coding-harness-zypf`): when catalog-sync changes model identifiers, it updates the model-bearing kit-probe exemption keys and their cap in the same catalog pull request. This change does not prove it.
+   *Basis:* `decisions.md#Q-32`, `decisions.md#Q-34`.
 
 24. While research and review seats are cost-filled, their candidate set is the endpoint's admitted models under the registry policy.
    *Refuted by:* A cost-filled seat includes an unadmitted candidate or omits an admitted candidate from its candidate set.
