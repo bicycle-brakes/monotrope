@@ -12,7 +12,6 @@ import re
 import shlex
 import shutil
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -27,12 +26,13 @@ def _stub(path: Path, body: str) -> None:
 
 
 def _fake_venv_python(venv: Path, version: tuple[int, int], log: Path) -> None:
-    """A venv interpreter that evaluates the script's own `-c` check as if it were `version`."""
-    code = f"import sys; sys.version_info = ({version[0]}, {version[1]}, 0); exec(sys.argv[1])"
-    _stub(
-        venv / "bin" / "python",
-        f'echo called >> {shlex.quote(str(log))}\nexec {shlex.quote(sys.executable)} -c {shlex.quote(code)} "$2"\n',
-    )
+    """A venv that records `version` in its pyvenv.cfg; its interpreter only logs a call.
+
+    The setup reads the recorded version and must not run anything from inside the checkout (loop row
+    L1-1), so the interpreter stub writes to `log` if it is ever called.
+    """
+    _stub(venv / "bin" / "python", f"echo called >> {shlex.quote(str(log))}\nexit 0\n")
+    (venv / "pyvenv.cfg").write_text(f"home = /usr/bin\nversion_info = {version[0]}.{version[1]}.4\n", encoding="utf-8")
 
 
 def _cloud_sandbox(tmp_path: Path, *, requirements: bool = True) -> dict[str, Path]:
@@ -151,3 +151,15 @@ def test_cloud_setup_reports_venv_failure_and_skips_install(tmp_path: Path, fail
     done, calls = _run_cloud_setup(paths, fail=fail)
     assert f"{words} {paths['venv']}" in done.stderr, done.stderr
     assert not [c for c in calls if c.startswith("pip ")], f"installed after a failed {fail}: {calls}"
+
+
+def test_cloud_setup_does_not_trust_a_venv_interpreter_that_merely_exits_zero(tmp_path: Path) -> None:
+    """Loop row L1-1. Planted fault: any executable that exits 0 counts as a confirmed 3.12 environment."""
+    paths = _cloud_sandbox(tmp_path)
+    _stub(paths["venv"] / "bin" / "python", f"echo called >> {shlex.quote(str(paths['python_log']))}\nexit 0\n")
+    marker = paths["venv"] / "old-package"
+    marker.write_text("old", encoding="utf-8")
+    _, calls = _run_cloud_setup(paths)
+    assert not marker.exists(), "a venv without a recorded 3.12 was kept"
+    assert not paths["python_log"].exists(), "the setup ran an interpreter from inside the checkout"
+    assert calls[1:] == [f"venv --python 3.12 {paths['venv']}", *_lakeswitch_installs(paths)]

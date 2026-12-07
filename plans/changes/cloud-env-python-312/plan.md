@@ -30,14 +30,14 @@ Starts unless you say stop.
 
 1. Update `tools/cloud-env/setup.sh`: request only Python 3.12, correct the Python step comment, and retain the lakeswitch-ai `uv venv` step; inside the existing `requirements-ci.txt` guard inspect an existing `.venv` interpreter before it, keep a confirmed 3.12 environment without running venv creation over it, and remove and recreate any other existing environment, including one whose interpreter cannot be read; create it when absent. If removal or creation fails, report it and skip both dependency installation commands for that checkout; retain their text and the final `exit 0`, and preserve the coding-harness selection and other setup steps.
 2. The orchestrator updates the held path `tools/cloud-env/README.md` after the accepted implementation attempt: state Python 3.12 for both environments and the measured requirements `>=3.12,<3.13` for lakeswitch-ai and `>=3.12` for coding-harness; explain replacement of an existing mismatched environment.
-3. Update `tests/test_ci.py`: test the install request and the lakeswitch-ai venv step, and exercise reruns with temporary fake environments and stubbed commands for mismatched, unreadable and matching interpreters, including failed removal or creation and a checkout without `requirements-ci.txt`; retain the existing coding-harness floor test. Verify both documentation locations against criterion 4 in phase 6. No files are deleted; this bounded change needs no design or ADR.
+3. Update `tests/test_cloud_env.py` (stays home; `tests/test_ci.py` travels with the kit and must not gain tests that read `tools/cloud-env/setup.sh`): test the install request and the lakeswitch-ai venv step, and exercise reruns with temporary fake environments and stubbed commands for mismatched, unreadable and matching interpreters, including failed removal or creation and a checkout without `requirements-ci.txt`; retain the existing coding-harness floor test. Verify both documentation locations against criterion 4 in phase 6. No files are deleted; this bounded change needs no design or ADR.
 
 Do not change either repository's dependencies, the bd install and checksum, tracker bootstrap, PATH, or dependency installation command text; guard the installation commands as required by criterion 8; review the setup script diff to verify those protected areas.
 
 ## Verification
 
 ```sh
-python3 -m pytest tests/test_ci.py -q
+python3 -m pytest tests/test_cloud_env.py tests/test_ci.py -q
 python3 scripts/jobs.py start -- make verify
 ```
 

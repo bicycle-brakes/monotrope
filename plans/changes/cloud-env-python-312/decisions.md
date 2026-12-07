@@ -40,3 +40,12 @@ reason: bounded change with a fixed scope in the bead — tools/cloud-env instal
 ## Spec review round 3 — settled as a detail for the final draft (orchestrator, 2026-12-07)
 
 - **[DETAIL] S-10:** choice B. When the removal of a non-3.12 `lakeswitch-ai/.venv` or the `uv venv` that follows it fails, setup says so and skips the dependency installation for that checkout; nothing is installed into an environment of the wrong interpreter. The condition stands around the two installation lines, which themselves stay unchanged; the script still ends with `exit 0`, as today.
+
+## Review loop round 1 — decisions by the orchestrator (2026-12-08)
+
+- **L1-1 taken (MAJOR):** the 3.12 check no longer runs a file from inside the checkout; it reads the version the venv records in `pyvenv.cfg` (`version` or `version_info`, written by venv or uv) and requires `bin/python` to exist. Red-first: `tests/test_cloud_env.py::test_cloud_setup_does_not_trust_a_venv_interpreter_that_merely_exits_zero` fails against the earlier check and passes with the new one.
+- **L1-2, L1-5, L1-8 taken (one mechanism, MINOR):** the plan's file sequence and verification command name `tests/test_cloud_env.py`.
+- **L1-3 rejected — accepted limit:** the coding-harness block (`uv venv --allow-existing --python 3.12`) is outside this change; its environment is the repository's own and built by `make venv` from the lock. Named as a limit here.
+- **[DETAIL] L1-4 (AMBIGUITY):** criterion 2's "virtual environment creation step is absent" refutes a run that leaves no 3.12 environment; a run that keeps an existing, recorded 3.12 environment satisfies criterion 2 through criterion 6 (decision S-6). No spec edit.
+- **L1-6, L1-7 taken (evidence):** after the hand finish the moved tests ran green (10 passed in `tests/test_cloud_env.py`, plus the floor test in `tests/test_ci.py`), and the kit probe is run in the gate form at this head; the result is recorded below once it ends.
+- **[DETAIL] L1-9:** criterion 8's guard reindents the two dependency installation lines; "untouched" for the protected dependency installation means the commands themselves are unchanged, which the spec's Protected areas clause already allows ("the installation commands may be guarded"). No spec edit.
