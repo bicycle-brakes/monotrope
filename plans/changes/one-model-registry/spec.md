@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-03
 last_reviewed: 2026-12-03
-updated: 2026-12-05
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-wq1m
@@ -31,7 +31,7 @@ The workflow has one maintainer-held source for model routes and one admission d
 
 ## Acceptance criteria
 
-1. While a runner step, manual phase or research-swarm seat has a declared route, its route policy, ordered fallbacks, effort, data class, time limit and attempt count are specified in one checked-in registry.
+1. While a runner step, manual phase or research-swarm seat has a declared route, its route policy, ordered fallbacks, effort and data class are specified in one checked-in registry; manual phases are marked manual without time limits or attempt counts, research roles including topic author, finders, finder merge and judge use `research-swarm-limits.yaml` for their limits, and other existing limits and attempts retain their current values, including an explicit unlimited value where no timeout exists.
    *Refuted by:* A step, judge or spec-review fallback still selects one of those values from an independent declaration.
    *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-11`, `decisions.md#Q-19`, `decisions.md#Q-22`.
 
@@ -39,9 +39,9 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* An agent-authored change to the registry is admitted as an ordinary agent-editable change.
    *Basis:* `decisions.md#Q-1`.
 
-3. When a model call is attempted, one shared admission decision applies the endpoint declaration, model exclusion and applicable data-class and terms rules to that call; Codex and Claude need no per-model terms reading, free review models retain their terms-reading exemption, and online public-data research retains its allowlist exemption.
+3. When a model call is attempted, one shared admission decision applies the endpoint declaration, model exclusion and applicable data-class and terms rules to that call; `openai-codex` and `claude-code-plan` need no per-model terms reading, free review and free research models retain their terms-reading exemption, and online public-data research retains its allowlist exemption.
    *Refuted by:* A runner, research seat, availability probe or fallback calls a provider without the shared admission decision.
-   *Basis:* `decisions.md#Q-3`, `decisions.md#Q-16`, `decisions.md#Q-17`, `decisions.md#Q-23`.
+   *Basis:* `decisions.md#Q-3`, `decisions.md#Q-16`, `decisions.md#Q-17`, `decisions.md#Q-23`, `decisions.md#Q-26`, `decisions.md#Q-27`.
 
 4. If an endpoint or applicable model terms record is missing, unreadable, invalid or expired, the call is refused before dispatch.
    *Refuted by:* A primary or fallback call dispatches using a missing or expired record.
@@ -51,9 +51,9 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* A retry, fallback, probe or swarm call reaches its provider without the leak check.
    *Basis:* `decisions.md#Q-3`, `decisions.md#Q-12`.
 
-6. When implement or repair selects its work route, it uses Codex then Sonnet, without Z.ai; OpenCode Go joins only once a confined write-capable route exists.
-   *Refuted by:* A work verb dispatches Z.ai or an unconfined OpenCode Go write route.
-   *Basis:* `decisions.md#Q-4`, `decisions.md#Q-18`.
+6. When implement or repair selects its work route, implement uses Sonnet then Codex, and repair uses Codex twice then Sonnet, as delivered by pull request #504; OpenCode Go joins only once a confined write-capable route exists.
+   *Refuted by:* Either work verb uses a different route order or count, or dispatches an unconfined OpenCode Go write route.
+   *Basis:* `decisions.md#Q-4`, `decisions.md#Q-18`, `decisions.md#Q-28`.
 
 7. When Codex drafts or reviews, its declared effort is high.
    *Refuted by:* Either action dispatches Codex with a different effort.
@@ -67,23 +67,23 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* A fixed registry list overrides the cost-derived order.
    *Basis:* `decisions.md#Q-8`.
 
-10. When a runner resolves a route, a blocking test detects a planted independent route or a failure to follow a changed registry value.
+10. When a runner resolves a route, a blocking test detects a model-id literal declared in the registry and planted under `scripts/` outside its reader, or a failure to follow a changed registry value; tests and dated history are excluded.
    *Refuted by:* A planted independent route or an ignored registry change passes the blocking test.
    *Basis:* `decisions.md#Q-6`, `decisions.md#Q-20`.
 
-11. When a maintained prompt or current workflow document states an in-scope model or effort, a blocking check detects disagreement with the registry, including statements for manual phases.
+11. When a prompt Model line, current routing table or current effort clause states an in-scope model or effort, a blocking check detects disagreement with the registry, including statements for manual phases.
    *Refuted by:* A deliberately changed current model line in a prompt or workflow document passes the check.
-   *Basis:* `decisions.md#Q-2`, `decisions.md#Q-22`.
+   *Basis:* `decisions.md#Q-2`, `decisions.md#Q-22`, `decisions.md#Q-29`.
 
 12. While the registry is used, it remains a fixed version-controlled file without a new routing service or automatic routing beyond the existing cost- and availability-filled research and review seats declared there.
-   *Refuted by:* A new automatic router selects a model, or existing cost-filled seats ignore the registry.
-   *Basis:* `decisions.md#Q-10`, `decisions.md#Q-19`.
+   *Refuted by:* A new automatic router selects a model, or existing cost-filled seats ignore the registry policy. The registry declares the policy and endpoint; candidates are the endpoint’s admitted models, and the legacy `flash_swarm` list is removed.
+   *Basis:* `decisions.md#Q-10`, `decisions.md#Q-19`, `decisions.md#Q-25`.
 
 13. When the architecture decision is proposed, one new decision record and amendments to the six existing routing records describe the new authority without rewriting historical model names.
    *Refuted by:* An affected record omits the amendment, or its historical model names are replaced.
    *Basis:* `decisions.md#Q-5`, `decisions.md#Q-13`.
 
-14. If the implementation diff exceeds approximately 800 lines, the work is split into two pull requests.
+14. If the implementation diff exceeds the hard limit of 1,000 added plus deleted lines excluding tests and generated files, the work is split into two pull requests; 800 lines by the same count is the soft limit.
    *Refuted by:* A single implementation pull request carries the entire larger diff.
    *Basis:* `decisions.md#Q-14`.
 
@@ -91,25 +91,25 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* A refused route dispatches, or the next route is skipped without a notice.
    *Basis:* `decisions.md#Q-18`.
 
-16. If a call fails from a usage limit or an unreachable provider, the runner tries the next declared route; any other call failure stops.
-   *Refuted by:* A usage-limit failure stops despite an available next route, or another failure advances.
-   *Basis:* `decisions.md#Q-18`.
+16. If a call fails from a usage limit or an unreachable provider, the runner tries the next declared route, while existing retries and fallback triggers remain in force; endpoint-specific declared exit-status and output patterns identify these failures, and an unmatched failure follows the existing retry rules.
+   *Refuted by:* A recognized limit or unreachable failure stops despite an available next route, or an unmatched failure bypasses existing retry rules.
+   *Basis:* `decisions.md#Q-18`, `decisions.md#Q-24`.
 
 17. When bounded or spike exploration runs, it uses Haiku.
-   *Refuted by:* Such exploration uses Z.ai.
+   *Refuted by:* Such exploration uses any model other than Haiku.
    *Basis:* `decisions.md#Q-21`.
 
 18. When the final draft fallback runs, it uses Sonnet.
-   *Refuted by:* The final draft fallback uses Z.ai.
+   *Refuted by:* The final draft fallback uses any model other than Sonnet.
    *Basis:* `decisions.md#Q-21`.
 
 19. When Codex implements, its declared effort is medium.
    *Refuted by:* Implement dispatches Codex at another effort.
    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-9`.
 
-20. When the kit is installed in an empty repository, its manifest and probe cover the registry using that repository's declarations without a model name or home path fixed in code.
+20. When the kit is installed in an empty repository, the kit supplies a registry skeleton for that repository to fill, and its manifest and probe cover the local declarations without a model name or home path fixed in code.
    *Refuted by:* The probe omits the registry, or requires a hard-coded model name or home path.
-   *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`.
+   *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-30`.
 
 ## Non-goals
 
@@ -125,7 +125,7 @@ The workflow has one maintainer-held source for model routes and one admission d
 
 ## Definition of Done
 
-- The independently delivered Z.ai replacement (bead `coding-harness-364q`) is available before integration; it carries the expiry deadline, so this change does not.
+- Pull request #504 supplies the independently delivered work routes; the registry adopts its values unchanged (decisions Q-28).
 - `make verify` is green on the final head; planted-fault tests demonstrate drift and admission failures.
 - The registry, affected prompts and workflow documents, the new ADR and the six amended ADRs move with the implementation, subject to the two-PR split if triggered.
 - Protected areas and non-goals are checked against the pull request file lists.
@@ -137,3 +137,5 @@ The workflow has one maintainer-held source for model routes and one admission d
 [DETAIL] The review resolutions choose Codex medium for implement and preserve the existing repair route; these are reversible routing details recorded in `decisions.md` (round 1).
 
 [DETAIL] Use a separate `model-registry.yaml`: the maintainer explicitly left the file placement to the spec, and separating workflow routes from provider terms makes the human-held boundary clear and remains reversible.
+
+[DETAIL] Existing reviewer, availability-probe and spec-review limits and retry intervals retain their values when declared; research limits remain in their current file. Endpoint-specific failure patterns use exit status and output; unmatched failures retain existing retries. Manual phases have no execution limits, swarm limits stay in `research-swarm-limits.yaml`, and the drift check excludes tests and dated history. Diff size counts additions plus deletions excluding tests and generated files, with 800 soft and 1,000 hard, as recorded in `decisions.md` (round 2).
