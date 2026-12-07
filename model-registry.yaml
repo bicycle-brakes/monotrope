@@ -1,0 +1,214 @@
+# model-registry.yaml — which model each workflow step uses, in one place.
+#
+# Written only by the maintainer's decision (provenance.yaml: human-decided;
+# bead coding-harness-wq1m, ADR 0027 proposed). An agent proposes a change in a
+# decision pull request; the maintainer merges it.
+#
+# What lives here: per runner verb, manual phase, research-swarm role and agent,
+# the primary route and its ordered fallbacks, with effort, data class, time
+# limit and attempt count where the runner applies one.
+#
+# What does not live here:
+#   - endpoints, admitted data classes, model exclusions, data terms and their
+#     expiry: `model-endpoints.yaml` stays their authority;
+#   - research-swarm time limits: `research-swarm-limits.yaml`;
+#   - the members of cost-filled seats (review ladder, research seats): they are
+#     derived at call time from the endpoint's admitted, reachable models under
+#     the `policy` named here, never frozen in this file.
+#
+# Values: `timeout_seconds: null` means the runner applies no time limit today
+# (an unlimited work call, stated explicitly); `effort: null` means the model
+# takes no effort setting. Manual phases carry no timeout and no attempts.
+#
+# Bootstrap (2026-12-07, orchestrator): the routes below are read from the
+# runner at the branch base (scripts/stage2.py, scripts/stage2_availability.py,
+# model-endpoints.yaml `spec_review` and `research_swarm`) and adopted
+# unchanged, except where the spec decides otherwise: the last draft fallback is
+# Sonnet at medium effort (criterion 18, decisions.md S-29), replacing GLM 5.4,
+# whose Z.ai subscription ends on 2026-12-08.
+
+schema_version: 1
+
+# ---------------------------------------------------------------------------
+# Runner verbs (scripts/stage2.py). Each `routes` list is tried in order; a
+# later route runs only for the reason named in `when`.
+# ---------------------------------------------------------------------------
+steps:
+  explore:
+    # Phase 1. The class decides the route (ADR 0020 draft).
+    by_class:
+      spike: bounded_explore
+      bounded: bounded_explore
+      feature: research_swarm
+      architectural: research_swarm
+
+  bounded_explore:
+    data_class: framework
+    routes:
+      - endpoint: claude-code-plan
+        model: claude-haiku-5-5
+        effort: null
+        timeout_seconds: null
+        attempts: 1
+
+  draft:
+    # Phases 2, 2b and 3.
+    data_class: framework
+    routes:
+      - endpoint: openai-codex
+        model: gpt-6.1-terra
+        effort: high
+        timeout_seconds: null
+        attempts: 1
+      - endpoint: openai-codex
+        model: gpt-6.1-terra
+        effort: high
+        timeout_seconds: null
+        attempts: 1
+        when: the first draft attempt failed
+      - endpoint: claude-code-plan
+        model: claude-sonnet-5-5
+        effort: medium
+        timeout_seconds: null
+        attempts: 1
+        when: two Codex draft attempts failed
+
+  spec_review:
+    # Phase 2a (ADR 0016).
+    data_class: framework
+    routes:
+      - endpoint: claude-code-plan
+        model: claude-opus-5-5
+        effort: xhigh
+        timeout_seconds: 1800
+        attempts: 2
+        retry_pause_seconds: 30
+      - endpoint: opencode-go
+        model: deepseek-v4.1-flash
+        effort: null
+        timeout_seconds: 1800
+        attempts: 1
+        when: both Opus attempts failed
+
+  implement:
+    # Phase 4.
+    data_class: framework
+    routes:
+      - endpoint: claude-code-plan
+        model: claude-sonnet-5-5
+        effort: medium
+        timeout_seconds: null
+        attempts: 1
+      - endpoint: openai-codex
+        model: gpt-6.1-terra
+        effort: medium
+        timeout_seconds: null
+        attempts: 1
+        when: the first implement post-run check failed
+
+  repair:
+    # Taken findings (ADR 0017).
+    data_class: framework
+    routes:
+      - endpoint: openai-codex
+        model: gpt-6.1-terra
+        effort: medium
+        timeout_seconds: null
+        attempts: 1
+      - endpoint: openai-codex
+        model: gpt-6.1-terra
+        effort: medium
+        timeout_seconds: null
+        attempts: 1
+        when: the first Codex post-run check failed
+      - endpoint: claude-code-plan
+        model: claude-sonnet-5-5
+        effort: medium
+        timeout_seconds: null
+        attempts: 1
+        when: two Codex post-run checks failed
+
+  review_loop:
+    # Phase 4b (ADR 0021): the round's rung of the ladder. Members are derived.
+    data_class: framework
+    policy: cost_filled
+    endpoint: opencode-go
+
+  review:
+    # Phase 6; a re-check is a fresh read-only session.
+    data_class: framework
+    routes:
+      - endpoint: openai-codex
+        model: gpt-6.1-terra
+        effort: high
+        timeout_seconds: null
+        attempts: 1
+
+# ---------------------------------------------------------------------------
+# Research swarm roles (feature and architectural explore; ADR 0020 draft).
+# Time limits: research-swarm-limits.yaml.
+# ---------------------------------------------------------------------------
+research_swarm:
+  roles:
+    topic_author:
+      data_class: framework
+      endpoint: claude-code-plan
+      model: claude-opus-5-5
+      effort: high
+    finder_merge:
+      data_class: framework
+      endpoint: claude-code-plan
+      model: claude-opus-5-5
+      effort: xhigh
+    judge:
+      data_class: framework
+      endpoint: claude-code-plan
+      model: claude-opus-5-5
+      effort: xhigh
+  seats:
+    # Three repository seats and three online seats; open seats are filled
+    # with the cheapest reachable admitted model of the endpoint, no two seats
+    # of a trio alike. `--seats` may override them for one run only, and only
+    # with models declared here or admitted by the endpoint with read, valid
+    # terms (decisions.md Q-33).
+    repository:
+      data_class: framework
+      policy: cost_filled
+      endpoint: opencode-go
+      preferred:
+        - endpoint: claude-code-plan
+          model: claude-haiku-5-5
+    online:
+      data_class: public-web
+      policy: cost_filled
+      endpoint: opencode-go
+
+# ---------------------------------------------------------------------------
+# Manual phases: run by the orchestrating session itself. Declared and checked;
+# their use cannot be enforced. No timeout, no attempts.
+# ---------------------------------------------------------------------------
+manual:
+  interview:
+    phase: 1a
+    model: orchestrating session
+  verify:
+    phase: 5
+    model: orchestrating session
+  commit:
+    phase: 7
+    model: orchestrating session
+
+# ---------------------------------------------------------------------------
+# Agents under .claude/agents/: a blocking test compares each file's
+# frontmatter `model:` with this list (criterion 21, decisions.md Q-31).
+# ---------------------------------------------------------------------------
+agents:
+  code-generation-orchestrator: claude-sonnet-5
+  consistency-auditor: claude-sonnet-5
+  entity-builder: claude-sonnet-5
+  entity-deployer: claude-sonnet-5
+  explorer: claude-haiku-5-5
+  migration-supervisor: claude-sonnet-5
+  preconditions-gate-runner: claude-sonnet-5
+  reconciliation-orchestrator: claude-sonnet-5
+  reviewer: claude-opus-5-5
