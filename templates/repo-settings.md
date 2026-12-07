@@ -41,7 +41,7 @@ with a handle from this repository's roster.
 2. Then write `.github/CODEOWNERS` from that roster: one line of its own for each
    path whose `allowed` is exactly `[human-decided]` in `provenance.yaml`, naming
    a handle from the roster. A catch-all line names no one for a path.
-3. A later line over a decision path may only name the same owner.
+3. A later line over a decision path must still name the same owner; it may name further owners beside it.
 
 `tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path`
 reads both files and fails until each decision path is covered.
