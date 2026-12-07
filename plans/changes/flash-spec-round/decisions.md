@@ -244,3 +244,20 @@ context: |
   Architecture change: none.
 
 In the context of a three-model Flash spec round, facing a choice between one aspect per model and the same review three times, we decided on one aspect per model, to widen what the cheap round finds — 2026-12-06
+
+## Q-9 · One specified model in reviewer roles, plus one pass without a role
+
+asked: 2026-12-08
+answer: "Ja, und lasse einen fünften ohne Rolle mitlaufen, dass Modell und die Rollen müssen nachträglich einfach und zentral änderbar sein — to the proposal: DeepSeek v4.1 Flash reads the spec in four roles (ambiguity, testability, contradiction, gap). Before it, on 2026-12-07: 'ich möchte dass es bei spec Prüfungen auch erstmal eine Runde mit einem festgelegten Modell von opencode Go gibt das verschiedene reviewer Rollen annimmt'."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the new first round of the spec review — one specified OpenCode Go model reads the spec several times, each time in another reviewer role, before Opus.
+  Intention: this change's interview of November planned three different Flash models, each reading once; on 2026-12-07 the maintainer asked for one specified model in several roles. In the night run of 2026-12-07 a seven-line fix took three Opus rounds and 19 rows (bead coding-harness-mwzv.7).
+  Today: Opus reviews alone, up to three rounds.
+  Repository change: before the Opus round the runner runs five passes of one Go model — four with a role (ambiguity: where a sentence reads two ways; testability: whether each criterion can go red; contradiction: against an earlier decision, an ADR or itself; gap: which case is not ruled) and a fifth without a role. The model and the roles are declared centrally (the model registry) and can be changed there without code.
+  Architecture change: who reviews phase 2a first changes — an amendment to the ADR that names Opus as the spec reviewer.
+
+In the context of a spec review that costs several Opus rounds, facing an earlier plan of three models reading once each, we decided on one specified Go model in four roles plus one pass without a role, declared centrally and changeable there, to catch most rows cheaply before Opus reads, accepting that a Flash model misses finer points, which the Opus round after it still reads — 2026-12-08
+
+This record replaces the three-model Flash swarm of the earlier answers of this file where they differ.
