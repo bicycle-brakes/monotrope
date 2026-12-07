@@ -240,52 +240,52 @@ endpunkte:
       glm-5.3-flash:
         gelesen: "2026-12-06"
         valid_until: "2027-01-06"
-        quelle: "re-read 2026-12-06: retention from the privacy table of the Go page, https://opencode.ai/docs/go (fetched 2026-12-06); training from the column 'Trains on your data' of the console privacy tab, https://opencode.ai/console/go#privacy, read and pasted by the maintainer in the conversation on 2026-12-06 (docs/go no longer carries that column)"
+        quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer"
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 6320
         anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
       qwen3.8-flash:
         gelesen: "2026-12-06"
         valid_until: "2027-01-06"
-        quelle: "re-read 2026-12-06: retention from the privacy table of the Go page, https://opencode.ai/docs/go (fetched 2026-12-06); training from the column 'Trains on your data' of the console privacy tab, https://opencode.ai/console/go#privacy, read and pasted by the maintainer in the conversation on 2026-12-06 (docs/go no longer carries that column)"
+        quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer"
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 5400
         anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
       gpt-6-luna:
         uebersprungen: "2026-11-06"
         grund: "Responses API measured 2026-11-06 (grok-4.7), but this model answered 403 \"Model access is disabled\""
         gelesen: "2026-12-06"
         valid_until: "2027-01-06"
-        quelle: "re-read 2026-12-06: retention from the privacy table of the Go page, https://opencode.ai/docs/go (fetched 2026-12-06); training from the column 'Trains on your data' of the console privacy tab, https://opencode.ai/console/go#privacy, read and pasted by the maintainer in the conversation on 2026-12-06 (docs/go no longer carries that column)"
-        aufbewahrung: "30 days (docs/go); console: Not ZDR"
+        quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer (the console lists it as Not ZDR)"
+        aufbewahrung: "30 days"
         training: "Not used"
         anfragen_5h: 4230
         anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
       claude-haiku-5-5:
         uebersprungen: "2026-11-06"
         grund: "Messages API measured 2026-11-06, but this model refuses Pi's request: 400 \"thinking.type.enabled is not supported for this model; use thinking.type.adaptive\" (a Pi adapter setting, bead coding-harness-36za evidence)"
         gelesen: "2026-12-06"
         valid_until: "2027-01-06"
-        quelle: "re-read 2026-12-06: retention from the privacy table of the Go page, https://opencode.ai/docs/go (fetched 2026-12-06); training from the column 'Trains on your data' of the console privacy tab, https://opencode.ai/console/go#privacy, read and pasted by the maintainer in the conversation on 2026-12-06 (docs/go no longer carries that column)"
-        aufbewahrung: "30 days (docs/go); console: Not ZDR"
+        quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer (the console lists it as Not ZDR)"
+        aufbewahrung: "30 days"
         training: "Not used"
         anfragen_5h: 3850
         anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
       minimax-m3:
         gelesen: "2026-12-06"
         valid_until: "2027-01-06"
-        quelle: "re-read 2026-12-06: retention from the privacy table of the Go page, https://opencode.ai/docs/go (fetched 2026-12-06); training from the column 'Trains on your data' of the console privacy tab, https://opencode.ai/console/go#privacy, read and pasted by the maintainer in the conversation on 2026-12-06 (docs/go no longer carries that column)"
+        quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer"
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 3200
         anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
       # Not reachable since 2026-10-30: prepare-loop got 403, access disabled; kept, marked (kimi-admission Q-3).
       glm-5.2:
         gelesen: "2026-11-14"

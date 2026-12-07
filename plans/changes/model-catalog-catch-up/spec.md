@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-05
 last_reviewed: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-xzjs
@@ -68,7 +68,7 @@ Customer data and customer-instance content remain outside this framework change
 ## Definition of Done
 
 - `make verify` green; the decision pull request includes `model-endpoints.yaml` and the changed tests and probe description.
-- The pull request records dated, provider-specific measurements, catalog and terms evidence, evidence; no special run is required. Failed or inconclusive measurements remain visible and prevent an unsupported removal.
+- The pull request records dated, provider-specific measurements, catalog and terms evidence; no special run is required. Failed or inconclusive measurements remain visible and prevent an unsupported removal.
 - The protected areas and non-goals are respected; the pull request closes `coding-harness-xzjs` and its last commit carries `Closes-Bead: coding-harness-xzjs`.
 
 ## Open decisions
