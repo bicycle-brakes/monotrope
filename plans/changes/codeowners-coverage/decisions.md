@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-29
 created: 2026-11-29
 last_reviewed: 2026-11-29
-updated: 2026-12-05
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.25
@@ -81,3 +81,53 @@ context: |
   Architecture change: none.
 
 In the context of a rule edit that must stand in the same tree as its test, facing a choice between the orchestrator committing it and the maintainer applying a patch, we decided on the orchestrator committing exactly the planned edit, to keep the change unblocked, accepting that a model writes into the rule set before the merge — 2026-12-04
+
+## Q-2 · Ambiguity S-14 (round 3): the kit probe's roster
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat, one question at a time): the kit probe writes its own roster with another handle for its test."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the CODEOWNERS check in repositories that receive the kit.
+  Intention: start the implementation after spec-review round 3.
+  Today: the kit copies provenance.yaml unchanged, so every instance first names @MPAdesso as owner.
+  Repository change: spec.md, tests/test_repo_settings.py, templates/repo-settings.md.
+  Architecture change: none.
+
+In the context of S-14 of the third spec review, facing two readings, we decided that the probe writes its own roster with another handle, to check a truly foreign repository, accepting one more fixture — 2026-12-06
+
+## Q-3 · Ambiguity S-15 (round 3): an instance's own roster
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): the handles an instance's own provenance.yaml declares count; the guide tells a new instance to set its roles first."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the CODEOWNERS check in repositories that receive the kit.
+  Intention: start the implementation after spec-review round 3.
+  Today: the kit copies provenance.yaml unchanged, so every instance first names @MPAdesso as owner.
+  Repository change: spec.md, tests/test_repo_settings.py, templates/repo-settings.md.
+  Architecture change: none.
+
+In the context of S-15 of the third spec review, facing two readings, we decided that an instance's own provenance.yaml declares its handles, to let each repository decide who approves, accepting a new instance sets its roles first — 2026-12-06
+
+## Q-4 · Ambiguity S-18 (round 3): a later CODEOWNERS line for the same owner
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): a later line over a decision path that names the same owner is allowed."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the CODEOWNERS check in repositories that receive the kit.
+  Intention: start the implementation after spec-review round 3.
+  Today: the kit copies provenance.yaml unchanged, so every instance first names @MPAdesso as owner.
+  Repository change: spec.md, tests/test_repo_settings.py, templates/repo-settings.md.
+  Architecture change: none.
+
+In the context of S-18 of the third spec review, facing two readings, we decided that a later line naming the same owner is allowed, to the same person keeps the file, accepting the check compares owners, not lines — 2026-12-06
+
+## Orchestrator `[DETAIL]` resolutions for round-3 spec review (S-16, S-17, 2026-12-07)
+
+- **[DETAIL] S-16:** the coverage test does not skip in a receiving repository; it builds its own roster there (Q-2), so the kit probe sees it pass or fail and never drops it as skipped.
+- **[DETAIL] S-17:** "an empty set of decision paths fails the check" becomes its own criterion: a provenance map with no path whose `allowed` is exactly `[human-decided]` fails, and so does a map whose `allowed` key is missing or reshaped.
