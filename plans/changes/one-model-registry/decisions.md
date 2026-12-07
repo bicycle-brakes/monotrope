@@ -770,3 +770,18 @@ context: |
   Architecture change: none beyond Q-40.
 
 In the context of a legacy block whose removal moved to part 2, facing runner code that still reads it, we decided that part 1 removes every read and leaves the dead block for part 2, to let part 1 meet its own criterion and keep part 2 from breaking the runner, accepting dead lines in the declaration for a short time — 2026-12-07
+
+## Q-42 · Reading S-37 (round 4): whether limits, attempts and pauses are read from the registry
+
+asked: 2026-12-07
+answer: "A, ich möchte zentrale Lösungen — the registry governs: the runner reads time limits, attempt counts and retry pauses from it only."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the values that say how long a model call may take, how often it is repeated and how long the pause between is.
+  Intention: the bootstrapped registry holds these values (spec review: 30 minutes, 2 attempts, 30 seconds), and the same values still stand in the spec_review block of model-endpoints.yaml and as constants in the runner; the spec did not say which place governs.
+  Today: the old places govern; the registry is not read yet.
+  Repository change: the runner reads these values from the registry only; the spec_review block and the constants in code go. The research swarm's time limits stay in research-swarm-limits.yaml, as decided earlier.
+  Architecture change: the registry is the one source for limits as well.
+
+In the context of the same limit declared in two places, facing a registry meant to end such drift, we decided that the registry governs limits, attempts and pauses, to have central solutions and let each project set its limits where it sets its models, accepting that part 1 touches more of the runner — 2026-12-07
