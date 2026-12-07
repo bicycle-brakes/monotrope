@@ -215,3 +215,18 @@ context: |
   Architecture change: the registry becomes part of the path to the proof.
 
 In the context of a runner with model names in its code, facing a parked model registry, we decided that the registry lands first and the runner travels after it, to keep the rule that each repository chooses its models from the first installed kit on, accepting that the registry's ten open points and its build come before the proof of 2026-12-21 — 2026-12-07
+
+## Q-14 · K7: which tests travel with the runner
+
+asked: 2026-12-07
+answer: "a — a small start test travels with the runner; where a travelling test cannot run in a foreign project, the cap may be raised visibly with its reason."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the tests a project receives together with the runner.
+  Intention: the large test file (tests/test_stage2.py, 38,540 lines) stays home (Q-2); the research asked what travels instead and noted that the exemption list of the kit's self-test stands exactly at its cap (DECKEL).
+  Today: 30 kit tests travel, none of them tests the runner.
+  Repository change: one small new start test — in the target the runner starts, finds its registry and resolves the project's models, without calling a model.
+  Architecture change: none.
+
+In the context of a runner whose large test file stays home, facing a target that needs some proof the runner works there, we decided that a small start test travels and the cap may be raised visibly where a travelling test cannot run, to keep the target's verification fast, accepting that runner faults which show only in the target appear in use — 2026-12-07
