@@ -799,7 +799,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/phase6-guard-evidence/spec.md`](changes/phase6-guard-evidence/spec.md) | draft | none | 2026-11-27 | coding-harness-mwzv.6 |
 | [`changes/question-frontier/decisions.md`](changes/question-frontier/decisions.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/findings.md`](changes/question-frontier/findings.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
-| [`changes/question-frontier/plan.md`](changes/question-frontier/plan.md) | draft | implemented | 2026-12-05 | coding-harness-e4zd |
+| [`changes/question-frontier/plan.md`](changes/question-frontier/plan.md) | draft | partial | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/research.md`](changes/question-frontier/research.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/spec.md`](changes/question-frontier/spec.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/read-only-agents-no-shell/decisions.md`](changes/read-only-agents-no-shell/decisions.md) | draft | none | 2026-11-28 | coding-harness-5ane.22 |
