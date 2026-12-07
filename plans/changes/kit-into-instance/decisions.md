@@ -1,0 +1,95 @@
+---
+title: "Decisions — kit-into-instance"
+category: decisions
+status: draft
+implementation_status: none
+date: 2026-12-07
+created: 2026-12-07
+last_reviewed: 2026-12-07
+updated: 2026-12-07
+supersedes: null
+superseded_by: null
+bead: coding-harness-2uk
+owner: Data Architect
+provenance: ai-drafted-reviewed
+tags: [decisions, interview, kit, lakeswitch]
+---
+
+# Decisions — kit-into-instance
+
+The records below are the maintainer's answers of 2026-12-07 (chat; each also in the notes of bead coding-harness-2uk). The research swarm's remaining questions are grouped as K1 to K10 in the bead's notes and are asked one at a time; the interview is not complete before they are answered.
+
+## Q-1 · What the kit is for first, and what counts as the proof
+
+asked: 2026-12-07
+answer: "Ich möchte in 2 Wochen das Kit für lakeswitch nutzen, dass soll dann die Probe sein wie gut es funktioniert, danach möchte ich es aber auch an andere frei geben und ein Produkt daraus machen. Ich möchte auch learnings aus dem Prozess hier aus dem swe dann nach lakeswitch ins data Engineering übertragen. — and 'Ja' to the proof's definition: one real change of lakeswitch-ai goes from phase 1 to its pull request through the installed kit by 2026-12-21, without anyone copying files by hand; a friction log records what did not carry."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: who the harness is built for first (A LakeSwitch, B the maintainer's own tool, C strangers).
+  Intention: three scans of 2026-12-07 showed about 90 % of 378 merged pull requests since 2026-10-12 in the harness's own process and five on the kit; no criterion said when the harness is finished enough.
+  Today: lakeswitch-ai holds 5 of the kit's 129 travelling files and has no runner.
+  Repository change: the kit beads lead (epic coding-harness-04fj); harness-internal lanes that do not block the proof are parked.
+  Architecture change: none by this answer.
+
+In the context of a harness whose work went into its own process, facing no stated first user, we decided that the kit is proven in lakeswitch-ai by 2026-12-21 through one real change, then released as a product, with the learnings carried into data engineering, to give the work a first outside proof and a stop criterion, accepting that harness-internal changes wait — 2026-12-07
+
+## Q-2 · Whether the runner travels, and with which tests
+
+asked: 2026-12-07
+answer: "der runner sollte mitreisen — and 'ja' to: the runner travels as code, its large test file stays here."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the stage-2 runner (scripts/stage2*.py), which starts Codex, Sonnet and the review loop.
+  Intention: the kit manifest leaves scripts/ home by its catch-all rule, so an installed kit carries the phases as prompts without the automation.
+  Today: 21 files, 27,216 lines on origin/main 122dfd932; tests/test_stage2.py has 38,540 lines and is the main reason make verify takes over 30 minutes.
+  Repository change: the runner's files become travelling entries of the kit manifest; tests/test_stage2.py stays home; the target tests only that the runner starts there and finds its own models.
+  Architecture change: what travels changes — the runner moves to the kit side of the harness/instance split.
+
+In the context of a kit that carries prompts and gates but not the runner, facing a proof that would otherwise test only instructions, we decided that the runner travels as code pinned by commit and its large test file stays home, to prove the real automation without making the target's verification slow, accepting that a fault that shows only in the target is seen in use — 2026-12-07
+
+## Q-3 · Which providers the runner may use in lakeswitch-ai for the proof
+
+asked: 2026-12-07
+answer: "C — and: es ist doch die essenz des ansatzes, dass sich verschiedene modell familien gegenseitig prüfen."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what the runner may send from lakeswitch-ai to models of other vendors (A Claude only, B Claude and Codex, C all including OpenCode Go).
+  Intention: lakeswitch-ai's own rule (docs/workflow.md, stage 2) calls sending specification prose, a plan or a diff over src/ to a third-party endpoint a disclosure that cannot be taken back, and asks for a recorded decision first.
+  Today: lakeswitch-ai is private, has no model-endpoints.yaml and no such decision.
+  Repository change: lakeswitch-ai gets its own model-endpoints.yaml and its recorded disclosure decision, signed there by the maintainer.
+  Architecture change: none here; lakeswitch-ai admits its providers.
+
+In the context of a private target whose own rule treats third-party calls as disclosure, facing a choice between Claude only, Claude and Codex, and every provider, we decided on every provider the workflow uses here, to keep reviews across model families, which are the core of the approach, accepting that specification prose, plans and diffs of lakeswitch-ai reach those providers once its own decision is recorded — 2026-12-07
+
+## Q-4 · Who decides which models a repository uses
+
+asked: 2026-12-07
+answer: "die mechanik muss mitreisen, welche modelle genau genutzt werden muss dann in der jeweiligen repo entschieden werden"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: models in a repository that receives the kit.
+  Intention: stated by the maintainer unasked, after the runner question.
+  Today: model-endpoints.yaml stays home by the manifest; the runner names its models in code (CODEX, SONNET, OPUS, HAIKU, GLM in scripts/stage2.py).
+  Repository change: the target declares its own endpoints, data classes and terms; the parked change one-model-registry (coding-harness-wq1m) removes the names from code.
+  Architecture change: none beyond the standing rule that central declarations travel as skeletons (coding-harness-coaa).
+
+In the context of a runner that travels, facing model names fixed in its code, we decided that the mechanics travel and each repository decides its models, to keep one kit for repositories with different providers, accepting that the names in code stay until the model registry lands — 2026-12-07
+
+## Q-5 · Whether a folder layout travels
+
+asked: 2026-12-07
+answer: "es soll auch eine grundlegend optimale ordner struktur mitreisen"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the layout of a repository that receives the kit.
+  Intention: stated by the maintainer unasked, while the night's work was planned.
+  Today: the kit manifest lists files; no document names a reference layout.
+  Repository change: the kit names one reference layout; install creates it in a fresh repository and reports differences in an existing one without moving files (orchestrator's reading, to confirm at the plan card).
+  Architecture change: none.
+
+In the context of a kit that lists files without a stated layout, facing repositories that differ, we decided that a basic, well-founded folder layout travels with the kit, to give every receiving repository the same places for the same things, accepting that an existing repository only gets a report of its differences — 2026-12-07
