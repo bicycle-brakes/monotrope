@@ -605,3 +605,48 @@ The readings S-26, S-27 and S-28 go to the maintainer.
 - **[DETAIL] S-29:** #504 did not move the draft fallback, which is still GLM (`glm-5.4`, effort `max`). The Z.ai subscription ends on 2026-12-08, so this change builds the draft fallback route on Sonnet and the registry declares it; until this change merges, a draft after two failed Codex attempts stops with a named reason instead of calling GLM.
 - **[DETAIL] S-30:** AC3 gains a refuting case: a shared admission decision that refuses a free review or free research call, or admits a call whose record is missing, is refuted even when every path runs through it.
 - **[DETAIL] S-31:** AC12 states both requirements as claims with their own refuting cases: a `flash_swarm` block still read by any code, and a cost-filled seat whose candidates are not exactly the endpoint's admitted models.
+
+## Q-31 · Reading S-26 (round 3): the models of the agents under .claude/agents/
+
+asked: 2026-12-07
+answer: "A — maintainer answered on 2026-12-07 12:40 UTC (chat): the registry also lists the models of the agents under .claude/agents/; a test fails when an agent's frontmatter model differs from the registry. Accepted downside: adding an agent means adding its registry entry."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review row S-26 of `one-model-registry` — agent frontmatter models.
+  Intention: every model choice is to live in one registry; agent files name their model in their own frontmatter.
+  Today: each file under `.claude/agents/` declares its model; no check ties it to a central place.
+  Repository change: registry entries for the agents and a test that compares frontmatter with the registry.
+  Architecture change: the registry becomes the source for agent models too.
+
+In the context of agent files that name their model in frontmatter, facing a second place for model choices beside the registry, we decided that the registry lists the agents' models and a test holds the frontmatter equal, to keep one source of model choices, accepting that a new agent needs its registry entry — 2026-12-07
+
+## Q-32 · Reading S-27 (round 3): kit-probe entries that carry a model id
+
+asked: 2026-12-07
+answer: "A — maintainer answered on 2026-12-07 12:41 UTC (chat): catalog-sync also rewrites the kit-probe entries (REIST_NICHT keys, cap) that carry a model id, in the same lean catalog pull request. Accepted downside: catalog-sync writes into scripts/kit/probe.py; a mistake there shows only in that PR's tests."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review row S-27 of `one-model-registry` — kit-probe exemption keys with model ids.
+  Intention: a model change must not leave stale model ids in the kit probe.
+  Today: `scripts/kit/probe.py` holds keys and a cap that name model ids by hand.
+  Repository change: `catalog-sync` rewrites those entries in the same lean catalog pull request.
+  Architecture change: none beyond the catalog-sync verb's write set.
+
+In the context of kit-probe keys that name model ids, facing stale ids after a catalog change, we decided that catalog-sync rewrites them in the same lean catalog pull request, to keep the probe current with the registry, accepting that catalog-sync writes into scripts/kit/probe.py — 2026-12-07
+
+## Q-33 · Reading S-28 (round 3): the --seats override of prepare-explore
+
+asked: 2026-12-07
+answer: "A (revised) — maintainer answered on 2026-12-07 12:44 UTC (chat): --seats holds for that one run only and is recorded in the run record; it accepts only models declared in the registry whose terms are read and valid; a lasting change goes through the lean catalog PR. Accepted downside: a model not yet in the registry cannot be used in an emergency before its PR merges."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review row S-28 of `one-model-registry` — the `--seats` override.
+  Intention: a per-run seat choice must not become a second model registry.
+  Today: `prepare-explore --seats TRIO=MODELS` accepts any model for a run.
+  Repository change: `--seats` is checked against the registry (declared, terms read and valid) and recorded in the run record.
+  Architecture change: none — the registry gives the default; the override is per run.
+
+In the context of the per-run seat override, facing models chosen outside the registry, we decided that --seats holds for one run, is recorded, and accepts only registry models with valid terms, to keep the registry the only lasting source, accepting that an unregistered model waits for its catalog PR — 2026-12-07
