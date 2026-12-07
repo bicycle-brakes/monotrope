@@ -246,7 +246,8 @@ one has dated yet ranks after the dated ones.
   worded so that yes accepts the wider scope.
 - **The appetite never parks a lane.** When phase 4 reaches its original
   appetite, the lane goes on with a doubled appetite and the appetite question
-  enters the 15:00 block for information. At twice the original appetite the
+  enters the 15:00 block for information: one line with the change, the time
+  used against the appetite and what holds, needing no answer. At twice the original appetite the
   change is cut to a draft pull request that lists the open findings, and the
   maintainer decides at the merge.
 

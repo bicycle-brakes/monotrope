@@ -80,22 +80,24 @@ mechanism needs a structural choice (`docs/WORKFLOW.md` §4):
 ```text
 expected:   the done-criterion of the card, and the open [DECISION] or the
             mechanism that needs a structural choice
-found:      the time used, read from `date`; what holds and what is open
+found:      what holds and what is open
 relevant:   what the open part needs
-proposal:   continue, cut or drop — recommend one, with its reason
+proposal:   continue, cut, park or drop — recommend one, with its reason
 ```
 
 - **continue** — the maintainer decides the open `[DECISION]` or the structure.
 - **cut** — the done-criterion narrows to what already holds; only the work
   that makes that part pass its verification follows, and the stop and the
   pull request name what is cut as not-now.
+- **park** — work stops and stays on its branch; the session ends with the
+  resumption line. Never for the appetite alone.
 - **drop** — the change is abandoned, and the reason goes into the handover.
 
-The appetite itself is never a reason to park: it doubles once by itself and
-at twice its first value the change is cut to a draft pull request. Write the
-answer under `## Time used`: the narrowed `Done when:` (it replaces the card's
-line) or the drop. If the session must end while the stop waits, it ends with
-the resumption line and the lane stays open on its branch. A plan without a card has no appetite: run without
+While the stop waits, build nothing further; if the session must end first,
+park. The appetite itself is never a reason to park: it doubles once by itself
+and at twice its first value the change is cut to a draft pull request. Write
+the answer under `## Time used`: the narrowed `Done when:` (it replaces the
+card's line), or park or drop. A plan without a card has no appetite: run without
 the stop, end the "done:" line with `of no appetite set`, and set none yourself.
 
 **The last line says how the session ended.** When phase 4 ends, its last line

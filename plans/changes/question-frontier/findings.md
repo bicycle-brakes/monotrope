@@ -204,3 +204,5 @@ Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model glm-5.3-f
 Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1444 files, 6864 commits, 12 rules.
 
 Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1444 files, 6864 commits, 12 rules.
+
+Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1444 files, 6866 commits, 12 rules.
