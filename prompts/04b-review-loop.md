@@ -54,6 +54,16 @@ Answer with table rows only: `| ID | Severity | Dimension | Origin | Where |
 Finding |` — six cells, one row per finding, no header; write a `|` inside a
 cell as `\|`. When you find nothing, answer exactly: `No finding.`
 
+One row per mechanism: group sibling places that share one failure mechanism
+into one row and name every affected place you can establish in the Where cell.
+End the finding with `Mechanism: <name>` (2-64 lowercase letters, digits and
+hyphen-separated groups). When you know a choke point, the one place whose
+correction closes all listed instances, add `; Choke point: <target>` and name
+its file in the Where cell when it lies outside the affected places. A reference
+like `(criterion 5)` may follow the suffix. Every finding carries the suffix; a
+finding without it is malformed. A finding marked `[AMBIGUITY]` reports no
+failure mechanism and needs no name.
+
 ## For the orchestrator
 
 Before a fresh run with `availability_preflight`, invoke
