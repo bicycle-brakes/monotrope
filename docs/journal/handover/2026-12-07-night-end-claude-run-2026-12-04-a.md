@@ -117,6 +117,24 @@ superseded and reset 27 stale in-progress beads to open (their branches kept).
 - The session in tmux `claude-bddh-coding-harness` writes the tracker until 14:00
   CET today; after that nobody does.
 
+## Addendum — 2026-12-07 13:35 CET
+
+- The maintainer ordered #510 to #514 merged (via a Haiku sub-agent, no
+  `--admin`). #511, #512 and #513 stand in the merge queue (13:33 CET); #514
+  joins once its CI is green. Re-check their state before acting on item 1 above.
+- #510 was red: its branch was behind main, and the gate `finding-duplicates`
+  read the deferral wording of row P6-R1 as a malformed duplicate. Main is merged
+  into the branch and P6-R1 reads `open`, with a note that the follow-up bead
+  `coding-harness-n387` carries it (the draft pull request lists open findings by
+  the appetite rule). `make verify` on that tree was still running at 13:35 CET;
+  if it is green the branch is pushed and #510 is marked ready for review.
+- The maintainer allowed the orchestrator to apply the AGENTS.md sentence of #513:
+  #516 carries it. It keeps the bead-notes sentence of the same bullet, which the
+  #513 proposal would have dropped.
+- `coding-harness-3npe` S-27 answered: yes, a resumed lane's age counts from its
+  latest claim. Still open there: S-34 (a recorded branch missing on origin is a
+  stale claim at once; recommended yes), asked in chat as question 4 of 10.
+
 ## Validation
 
 `make verify` green before the last phase-6 review of each open pull request:
