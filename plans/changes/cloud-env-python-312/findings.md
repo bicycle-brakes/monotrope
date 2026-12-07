@@ -57,3 +57,14 @@ The answer was not only six-cell rows; what is not one is kept below as it came.
 > Round 2 review is done. I read the spec, research, decisions, the round-1 findings, `setup.sh`, the README and the tests that read the script. Below are the rows; there are two open ambiguities.
 
 Stage-2 call, 2026-12-07: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1467 files, 6949 commits, 12 rules.
+
+Stage-2 call, 2026-12-07: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1467 files, 6952 commits, 12 rules.
+## Phase 2a — Opus 5.5, 2026-12-07
+
+Spec fingerprint: sha256:bb18d1f6b2c27791be5e43a2f4ebda0a4dcd0b4d8dfef21e603fda9964a85d47
+
+Spec review commit: 8611b2faefab3a3314b0deb29e0afebefb3782c8
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| S-10 | MINOR | SPEC | base | spec.md, AC5 and Protected areas ("dependency installation remain unchanged"); tools/cloud-env/setup.sh:6, 40–44 | The spec does not say what setup does when one of the new steps fails: the removal of a non-3.12 lakeswitch-ai `.venv`, or the `uv venv` that follows it. The script runs without `set -e` and ends in `exit 0`, so today both `uv pip install` lines run no matter what happened before them. The builder has to pick one of two behaviours. Choice A keeps that flow: after a failed removal, the requirements and the editable package are installed into whatever environment is left. Choice B skips dependency installation for that checkout, but that needs a new condition on steps that Protected areas lists as unchanged. The plan already takes B and treats "failure permits installation into it" as a way to refute AC5. AC5's Refuted-by does not say this. Case that refutes it: a 3.11 `.venv` with a stubbed `rm` that fails. AC5 is red under both choices because the old environment stays. No criterion says whether `uv pip install` may still be called, so neither the phase-4 test nor phase 6 can check that call against the spec. | Opus | open | — |

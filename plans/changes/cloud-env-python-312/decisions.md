@@ -36,3 +36,7 @@ reason: bounded change with a fixed scope in the bead — tools/cloud-env instal
 - **[DETAIL] S-7:** the check and the removal sit inside the per-repository guard (`requirements-ci.txt` present). A checkout without that file is left alone, its `.venv` included.
 - **[DETAIL] S-8:** a description that still names an install or a version the script no longer makes (for example `uv python install 3.11 3.12`) refutes criterion 4.
 - **[DETAIL] S-9:** the protected areas are shown untouched by the diff of `tools/cloud-env/setup.sh` — no changed line in the bd installation, the checksum, the tracker bootstrap, the PATH line or the dependency installation — not by the file list.
+
+## Spec review round 3 — settled as a detail for the final draft (orchestrator, 2026-12-07)
+
+- **[DETAIL] S-10:** choice B. When the removal of a non-3.12 `lakeswitch-ai/.venv` or the `uv venv` that follows it fails, setup says so and skips the dependency installation for that checkout; nothing is installed into an environment of the wrong interpreter. The condition stands around the two installation lines, which themselves stay unchanged; the script still ends with `exit 0`, as today.
