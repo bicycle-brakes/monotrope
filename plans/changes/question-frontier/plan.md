@@ -1,7 +1,7 @@
 ---
 title: "Plan — question-frontier"
 status: draft
-implementation_status: implemented
+implementation_status: partial
 date: 2026-12-05
 last_reviewed: 2026-12-05
 updated: 2026-12-07
