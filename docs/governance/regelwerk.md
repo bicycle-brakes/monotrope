@@ -3,10 +3,10 @@ title: "Regelwerk — die normativen Regeln für Agents, Hooks, Gates, Human Gat
 category: governance
 subcategory: regelwerk
 status: current
-version: 9.0.0
+version: 11.0.0
 created: 2026-08-14
 last_reviewed: 2026-09-19
-updated: 2026-12-01
+updated: 2026-12-07
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-08-14"}
@@ -110,7 +110,7 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | ID | Regel | Stufe | Erzwingender Test/Gate | Gilt in |
 |---|---|---|---|---|
 | **RB-A1** | Ein Agent berichtet nur, was er in dieser Sitzung beobachtet hat; Nicht-Beobachtetes ist `UNKNOWN`, nie `NO`; jede Behauptung trägt `evidence:`; Proxys heißen Proxys; negative Antworten sind nicht symmetrisch; vor einem „liest nichts"-Urteil folgt er den Imports; er nimmt seine eigene Arbeit nie ab (§6) | 4 | `tests/test_regelwerk.py::test_rb_a1_clause_is_present_verbatim` | P L I |
-| **RB-A2** | Read-only-Agents führen kein `Bash`, `Write` oder `Edit`; wer eine Shell hat, deklariert ihren Umfang; `permissions.deny` enthält mindestens Prod-Deploy, `bundle destroy`, Force-Push und `rm -rf` | 2 | `Ramp:agents-tool-scopes` | P L I |
+| **RB-A2** | Read-only-Agents führen kein `Bash`, `Write` oder `Edit`; wer eine Shell hat, deklariert ihren Umfang; `permissions.deny` enthält mindestens Prod-Deploy, `bundle destroy`, Force-Push und `rm -rf` | 2 | `tests/test_agents.py::test_read_only_agents_have_no_bash` · `Ramp:agents-tool-scopes` | P L I |
 | **RB-A3** | Eine selbst erklärte Verifikation ist keine: ein Verdikt gilt erst, wenn ein zweiter unabhängiger Leser oder ein Script es aus den Findings nachgerechnet hat | 2 | `Ramp:skill-outputs-transfer` | P L I |
 | **RB-A4** | Ein schreibender Agent deklariert, wohin er schreiben darf — nie in den Entscheidungs-Baum, nie in seinen eigenen Abnahmebericht —, führt einen Abschnitt „was ein Mensch prüft" und liefert ein Ergebnis, in dem `UNKNOWN` vorkommen darf | 4 | `tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write` · `Ramp:agent-report-contract` | P L I |
 | **RB-A5** | Wo ein Agent entscheidet, steht ein geschlossenes Vokabular, kein Freitext. Ein Freitextfeld lässt ihn das Ergebnis umdefinieren, statt es zu melden | 2 | `Ramp:closed-vocabulary` | P L I |
@@ -120,9 +120,9 @@ neue Regel · PATCH = Wortlaut oder Testname.
 
 | ID | Regel | Stufe | Erzwingender Test/Gate | Gilt in |
 |---|---|---|---|---|
-| **RB-H1** | Auf einer Guard-Registrierung oder in ihrem Script steht weder `\|\| true` noch `2>/dev/null`; Report-Hooks werden nicht stummgeschaltet | 2 | `Ramp:hook-behaviour-tests` | P L I |
+| **RB-H1** | Auf einer Guard-Registrierung steht weder `\|\| true` noch `2>/dev/null`, und ein Guard-Script startet kein anderes Programm; Report-Hooks werden nicht stummgeschaltet | 4 | `tests/test_hook_behaviour.py::test_no_guard_is_registered_with_a_silencer` | P L I |
 | **RB-H2** | Ein Guard fällt geschlossen aus: fehlender Interpreter oder unlesbare Eingabe → Exit 2 mit Begründung auf stderr | 2 | `Ramp:hook-behaviour-tests` | P L I |
-| **RB-H3** | Der Matcher ist ein Tool-Name; Argumente filtert ein Parser, nie `grep` in der Shell | 2 | `Ramp:hook-behaviour-tests` | P L I |
+| **RB-H3** | Der Matcher ist ein Tool-Name; Argumente filtert ein Parser, nie `grep` in der Shell | 4 | `tests/test_hook_behaviour.py::test_guard_matchers_cover_tools_without_arguments` · `tests/test_hook_behaviour.py::test_guard_commands_delegate_argument_filtering` | P L I |
 | **RB-H4** | Jedes Hook-Script ist registriert und jede Registrierung zeigt auf ein lauffähiges Script — bidirektional, auch in Vorlage und Skelett | 4 | `tests/test_hooks_registered.py::test_every_hook_script_here_is_registered` | P L I |
 
 ### G — Gates (Maschine)
@@ -157,8 +157,9 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | **RB-P1** | Jedes Artefakt nennt seine Klasse und die Hand, die es erzeugt hat; abgenommene Klassen nennen zusätzlich, wer abgenommen hat und wann; maschinell gerenderte nennen ihren Generator und die Prüfsumme ihrer Eingaben | 2 | `Ramp:provenance-validators` | P L I |
 | **RB-P2** | Klasse und Verzeichnis entsprechen einander eins zu eins, und die Karte steht neben dem Prüfer, nicht in ihm. Jede aktive Ebene hat einen Eintrag | 2 | `Ramp:provenance-validators` | P L I |
 | **RB-P3** | Generierte Blöcke tragen ihre Marker samt Eingabe-Prüfsumme, die CI rendert neu und vergleicht; außerhalb steht keine handgetippte Bestandszahl. **Was gegen einen Fehler schützen soll, wird bei jedem Lauf erzeugt und geprüft — oder gar nicht geführt** | 2 | `ci.yml#export-identity` · `Ramp:kit-transfer` | P L I |
-| **RB-P4** | Commits tragen eine echte Identität und, wo ein Assistent beigetragen hat, den entsprechenden Trailer. Auf Entscheidungs-Pfaden lehnt die CI Verstöße ab | 2 | `Ramp:commit-identity` | P L I |
+| **RB-P4** | Commits auf Entscheidungs-Pfaden tragen eine echte Identität aus der Rollenliste (oder die des Runners `stage2-runner`, oder GitHubs Merge-Identität, wenn der Autor in der Rollenliste steht), und ein Commit des Runners trägt einen Assistenz-Trailer (`Assisted-by`); die CI lehnt Verstöße ab | 4 | `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |
 | **RB-P5** | Der Verlauf ist append-only und wird nie ohne sein Datum zitiert. Ein Befundblock ist unveränderlich; Widerspruch kommt darunter, nie hinein | 4 | `tests/test_feedback_channel.py`::test_handover_records_are_immutable · `tests/test_provenance.py`::test_journal_is_never_cited_without_a_date | P L I |
+| **RB-P6** | Alle übrigen Commits tragen eine echte Identität, und jeder Commit, zu dem ein Assistent beigetragen hat, trägt den entsprechenden Trailer — auch auf Entscheidungs-Pfaden unter einer Identität der Rollenliste, wo keine Prüfung den Beitrag sehen kann, und je beitragendem Modell einer in einem Commit des Runners | 2 | `Ramp:commit-identity` | P L I |
 
 ### S — Struktur
 
@@ -193,6 +194,46 @@ Vier Teile, einzeln referenzierbar:
 ## 7 Änderungsverlauf
 
 Append-only. Jeder Eintrag trägt die vier Pflichtzeilen aus §4.
+
+### 11.0.0 — 2026-12-05
+
+**RB-P4** is narrowed to commits on decision paths and moves from level 2 to 4: a new test
+reads the history after a fixed anchor and rejects an identity outside the
+roster or a runner commit without an assistant trailer. The new **RB-P6** keeps
+all other commits at level 2 behind the ramp `commit-identity`, and with them the
+trailer of an assistant that contributed under a roster identity: no check can
+see that contribution, so RB-P4 does not promise it (phase-6 row F-1). RB-P4
+checks that a runner commit carries an assistant trailer; one trailer per
+contributing model stays in RB-P6, since the check cannot count the models
+(phase-6 round 2, row F-1).
+
+MAJOR, because the meaning of RB-P4 changes.
+
+- **Geändert:** RB-P4 — narrowed to decision paths, level 2 → 4; RB-P6 added for the remainder at level 2. No id removed
+- **Tests:** `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` added; the ramp `commit-identity` now covers the remainder only
+- **Agents/Hooks/Templates:** the runner's checkpoint commits carry one `Assisted-by` trailer per model; the anchor stands in `decisions/adoption.yaml`, set by the maintainer
+- **lakeswitch-ai:** LakeSwitch sets its own anchor in its `decisions/adoption.yaml`; until then the check skips with a named reason
+
+### 10.0.0 — 2026-12-04
+
+**RB-H1** and **RB-H3** move from level 2 to 4. RB-H1 now forbids a guard script
+to start another program (maintainer, 2026-12-04), because a silencer inside such
+a call can be written in too many ways to search for. **RB-H2** stays at level 2
+behind its valve.
+
+MAJOR, because the meaning of RB-H1 and the promise of enforcement change.
+
+- **Geändert:** RB-H1, RB-H3 — level 2 → 4; RB-H1 reworded. RB-H2 unchanged. No id changed, none removed
+- **Tests:** `tests/test_hook_behaviour.py` added; the valve `hook-behaviour-tests` now waits for the RB-H2 test only
+- **Agents/Hooks/Templates:** no hook, agent or template changes; all four guard modules already hold
+- **lakeswitch-ai:** LakeSwitch checks its own guard registrations; the test stays `bestand` and does not travel with the kit
+
+### 9.0.1 — 2026-12-04
+
+- **Geändert:** RB-A2 remains level 2; partial enforcement names `tests/test_agents.py::test_read_only_agents_have_no_bash` and retains `Ramp:agents-tool-scopes` for the remaining obligations.
+- **Tests:** `tests/test_agents.py::test_read_only_agents_have_no_bash` added for the five identified read-only agents.
+- **Agents/Hooks/Templates:** No definitions, hooks or templates change.
+- **lakeswitch-ai:** keine Nachführung nötig — Enforcer prüft Framework-Agenten unter .claude/agents/; der Test bleibt hier, bis das Kit ihn mitliefert
 
 ### 9.0.0 — 2026-12-01
 
