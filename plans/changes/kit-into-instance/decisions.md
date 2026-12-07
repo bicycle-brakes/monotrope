@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-07
 created: 2026-12-07
 last_reviewed: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-2uk
@@ -372,3 +372,28 @@ context: |
   Architecture change: none.
 
 In the context of an install that must not leave a half-installed kit, facing a machine shared by several projects, we decided that an incomplete kit makes install refuse and the verify limit stays per machine, to keep targets whole and the machine from overload, accepting that one missing file stops the whole install — 2026-12-08
+
+## Q-18 · K13: the nine research items no earlier answer covered
+
+asked: 2026-12-08
+answer: "Ja — to all nine recommendations: H-1 the pinned Pi (tools/pi) travels with the runner; H-43 .claude/, .agents/ and .codex/ belong to the project and are written once as templates, like AGENTS.md; H-34 no rule of its own in the rule set in this change, only if the proof shows one is missing; H-15 install never writes outside the target (no path traversal, the 'Zip Slip' class) and downloads nothing — it copies only from a pinned commit; H-51 the runner travels with its pinned state, later improvements come by update; H-57 the call ceiling the code enforces (39 + 3N) holds until the code changes; H-58 Z.ai ends on 2026-12-08 and drops out, DeepSeek's terms run to 2026-12-31 and need no re-read, lakeswitch-ai reads its own terms; H-47 the pilot date of lakeswitch-ai is checked at its bead before the proof starts — a planning question, not a design one; H-13 no rerun of the web research."
+answered_by: maintainer
+status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-1
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-13
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-15
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-34
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-43
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-47
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-51
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-57
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-58
+context: |
+  Topic: nine research items of run c3e6a14d that no earlier answer of this change covered.
+  Intention: the research-handoff gate closes an item only by the maintainer's answer; the draft failed three times on open items.
+  Today: no install exists; the runner reads tools/pi; the call ceiling 39 + 3N is enforced in code while ADR 0020's amended figure is 72 + 6N.
+  Repository change: as named in the answer — tools/pi travels, install refuses paths outside the target and downloads nothing, templates for the agent folders.
+  Architecture change: none beyond Q-2 and Q-11.
+
+In the context of nine research items left open after the interview, facing a draft that cannot start while any is open, we decided on the orchestrator's nine recommendations, to close the research with one consistent set, accepting that the rule-set question and the pilot date wait for the proof — 2026-12-08
