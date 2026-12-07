@@ -377,3 +377,16 @@ Reviewed commit: a2412ee3d0b216df8615bee95b5da40d0a29f19f
 
 Phase 6 verdict: codex 01a24fcc-28e7-7af1-b4a9-fb73954efc5b, 2026-12-07
 Reviewer session: codex 01a24fcc-28e7-7af1-b4a9-fb73954efc5b — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-07: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1451 files, 6879 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-07
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-3 | BLOCKER | SPEC | base | prompts/01a-interview.md; docs/WORKFLOW.md, “The question protocol” | [DIVERGENT] When two independent interview questions belong to different changes, the workflow permits both in the ranked 15:00 list, while the interview prompt says to ask one question at a time and describes a list of questions as yielding only one answer. The interview prompt does not state the decision-block exception. Mechanism: conflicting-block-scope (criteria 6, 8 and 9) | Codex | fixed — not a test — the interview prompt scopes one question at a time to the change's interview and names the 15:00 block as the one list across changes (orchestrator hand step on the held prompt, 2026-12-07) | — |
+
+Reviewed commit: cf8f45ee0f6beea7ec1cdfafbb2cb3c6eeb21ad1
+
+Phase 6 verdict: codex 01a24fe1-372c-7f33-ac59-b7947df22455, 2026-12-07
+Reviewer session: codex 01a24fe1-372c-7f33-ac59-b7947df22455 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check

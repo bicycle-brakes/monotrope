@@ -35,8 +35,10 @@ synthesis that does not interview again.
 
 ## How you ask
 
-**One question at a time.** A list of twelve gets one answer for the first and
-silence for the rest.
+**One question at a time** within this change's interview. A list of twelve gets
+one answer for the first and silence for the rest. The 15:00 decision block is
+the one list across changes, with at most one question per change, each
+answerable on its own (`docs/WORKFLOW.md`, The question protocol).
 
 **Only questions a person can answer without reading the code.** Before asking,
 classify:
