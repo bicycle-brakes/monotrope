@@ -28,19 +28,25 @@ The cloud setup prepares Python 3.12 for both repositories that need it (bead
 On 2026-12-07 the research found that the cloud setup installs Python 3.11 and
 uses it for the lakeswitch-ai virtual environment, although the separately
 measured local lakeswitch-ai checkout at `e19df17` requires `>=3.12,<3.13`.
-The setup documentation still describes the old requirement. The existing cloud
-interpreter test covers only the coding-harness environment.
+On 2026-12-07 the default branch revision `fda6ce1f0` was also measured with
+the same requirement (decisions.md, S-2). The setup documentation still describes
+the old requirement. The existing cloud interpreter test covers only the
+coding-harness environment.
 
 ## Acceptance criteria
 
-1. When cloud setup installs its Python interpreters, it requests Python 3.12 and does not request Python 3.11.
-   *Refuted by:* The install command omits 3.12 or requests 3.11.
-2. When cloud setup creates the lakeswitch-ai virtual environment, it selects Python 3.12.
-   *Refuted by:* Its virtual environment command selects 3.11 or another version.
+1. When cloud setup installs its Python interpreters, it requests Python 3.12 only.
+   *Refuted by:* The request omits 3.12 or includes any other version.
+2. When the lakeswitch-ai checkout has its `requirements-ci.txt` present, cloud setup ensures its virtual environment uses Python 3.12.
+   *Refuted by:* Its virtual environment creation step is absent or selects another version.
 3. When cloud setup creates the coding-harness virtual environment, it selects Python 3.12.
    *Refuted by:* Its virtual environment command selects another version.
-4. While the setup documentation describes the Python versions and requirements, it states Python 3.12 for both environments and the measured requirements of both repositories.
-   *Refuted by:* The description omits either environment's version, or gives either requirement incorrectly.
+4. While `tools/cloud-env/README.md` and the Python step comment in `tools/cloud-env/setup.sh` describe the Python versions and requirements, they state Python 3.12 for both environments and the measured requirements `>=3.12,<3.13` for lakeswitch-ai and `>=3.12` for coding-harness.
+   *Refuted by:* Either description omits a version or states either requirement incorrectly.
+5. When the lakeswitch-ai virtual environment already exists with an interpreter other than Python 3.12, setup removes it and creates a new Python 3.12 environment.
+   *Refuted by:* Setup retains the old environment or writes the new environment into it without first removing it.
+6. When the lakeswitch-ai virtual environment already uses Python 3.12, setup retains it on a repeated run.
+   *Refuted by:* Setup removes or recreates that environment.
 
 ## Non-goals
 
@@ -63,4 +69,5 @@ The bd installation, checksum, tracker bootstrap, PATH and dependency installati
 ## Open decisions
 
 - [DETAIL] Install only Python 3.12 in this setup: both documented environments use it, so keeping the unused 3.11 request would add an unnecessary install.
+- [DETAIL] An unreadable or missing interpreter in an existing environment is treated as not confirmed to be Python 3.12, because reuse cannot establish the required version.
 - [DETAIL] A two-hour phase-4 appetite includes repairs and bounds this small update.
