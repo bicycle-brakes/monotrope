@@ -363,3 +363,17 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-07: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1451 files, 6872 commits, 12 rules.
+
+Stage-2 call, 2026-12-07: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1451 files, 6876 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-07
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | diff | tests/test_question_frontier.py::test_question_rule_restatements_agree, tests/test_question_frontier.py::test_kit_points_to_decision_block | The checks do not detect inconsistent rule restatements: they search for selected exact phrases, so a prompt can retain a checked phrase while adding a contradictory instruction, and the kit template can restate a rule in different words without failing. The promised tests must detect missing **or inconsistent** declared protocol rules. Mechanism: phrase-only-consistency-check (criterion 8; Definition of Done) | Codex | rejected — the same declared limit as round 1's F-2: key phrases cannot grade meaning, plan step 5 leaves contradictions to this review | — |
+| F-2 | MAJOR | SPEC | diff | prompts/04-implement.md | When an open decision needs the maintainer to choose between two design outcomes, the prescribed question block instead asks for continue, cut, park or drop. “Continue” leaves the underlying decision for the maintainer to decide, so yes cannot accept a recommendation and its downside for that decision. Mechanism: stop-question-displaces-decision (criteria 4 and 5) | Codex | fixed — not a test — an open [DECISION] is asked as that decision in the protocol's form; the continue, cut, park or drop block is kept for a structural choice about the change (orchestrator hand step on the held prompt, 2026-12-07) | — |
+
+Reviewed commit: a2412ee3d0b216df8615bee95b5da40d0a29f19f
+
+Phase 6 verdict: codex 01a24fcc-28e7-7af1-b4a9-fb73954efc5b, 2026-12-07
+Reviewer session: codex 01a24fcc-28e7-7af1-b4a9-fb73954efc5b — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check

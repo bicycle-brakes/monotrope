@@ -73,20 +73,23 @@ The first stop is a checkpoint, not a question, by day and at night
 session goes on with a doubled appetite, writes the extension under `## Time
 used`, and the appetite question enters the 15:00 block for information only.
 At twice the card's appetite the change is cut to a draft pull request that
-lists the open findings; the maintainer decides at the merge. The block below
-is asked only when a `[DECISION]` stands open or a second finding of one
-mechanism needs a structural choice (`docs/WORKFLOW.md` §4):
+lists the open findings; the maintainer decides at the merge. An open
+`[DECISION]` is asked as that decision itself, in the protocol's form (the
+recommendation, real alternatives, yes accepts; `docs/WORKFLOW.md`, The
+question protocol). The block below is asked only when a second finding of one
+mechanism needs a structural choice about the change itself (`docs/WORKFLOW.md`
+§4):
 
 ```text
-expected:   the done-criterion of the card, and the open [DECISION] or the
-            mechanism that needs a structural choice
+expected:   the done-criterion of the card, and the mechanism that needs a
+            structural choice
 found:      what holds and what is open
 relevant:   what the open part needs
 proposal:   one of continue, cut, park or drop, with its reason, then the two
             strongest others and the number omitted (the question protocol)
 ```
 
-- **continue** — the maintainer decides the open `[DECISION]` or the structure.
+- **continue** — the maintainer chooses the structure and the work goes on.
 - **cut** — the done-criterion narrows to what already holds; only the work
   that makes that part pass its verification follows, and the stop and the
   pull request name what is cut as not-now.
