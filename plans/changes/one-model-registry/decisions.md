@@ -815,3 +815,18 @@ context: |
   Architecture change: none.
 
 In the context of a part 1 that grew past the size one pull request should have, facing a rule whose reach after the split was unclear, we decided that the 800-line rule applies to each part by itself, to keep each pull request readable and separately reviewable, accepting one more pass through review and CI — 2026-12-07
+
+## Q-45 · Row S-41 (round 4): the prompt lines that still name GLM, and part 1's Definition of Done
+
+asked: 2026-12-07
+answer: "A — part 1 corrects the three prompt lines (prompts/02-spec.md, 02b-design.md, 03-plan.md: 'GLM 5.3 after two failed attempts') together with the Sonnet draft fallback; the orchestrator edits these held files by hand. The automatic comparison of prompts and registry stays in part 2."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: three phase prompts that still name GLM as the draft's fallback.
+  Intention: part 1 replaces that fallback by Sonnet (criterion 18); the prompt files are held paths an implement attempt may not edit, and the check that compares prompts with the registry comes in part 2; the spec did not say whether part 1 edits the lines. The Z.ai subscription ends on 2026-12-08, so the lines are wrong from then on.
+  Today: the prompts name GLM.
+  Repository change: the three lines change in part 1's pull request, by the orchestrator. Part 1's Definition of Done loses what moved to part 2 (drift tests, ADR 0027 and the amendments) — settled by the orchestrator as clean-up, with S-38's wording of criterion 1.
+  Architecture change: none.
+
+In the context of prompts that name a fallback part 1 removes, facing held files an attempt may not edit, we decided that part 1 corrects the three lines by the orchestrator's hand, to have code and prompts say the same from the merge on, accepting a hand edit of held files before part 2's automatic check exists — 2026-12-07
