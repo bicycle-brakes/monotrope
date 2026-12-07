@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-05
 last_reviewed: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-xzjs
@@ -40,17 +40,17 @@ Explore fallback: Stage 1, Claude Code plan endpoint, `claude-haiku-5-5`; Z.ai r
 ## Criterion ledger
 
 - 1: not a test — review the dated results and the prepare-loop code-path evidence in research; a missing result or unestablished OpenCode Go attribution fails review.
-- 2: not yet written tests/test_model_endpoints.py::test_unavailable_models_removed_with_terms — a confirmed unavailable model remains declared.
-- 3: not yet written tests/test_model_endpoints.py::test_inconclusive_results_do_not_authorize_removal — an inconclusive result changes a retained record.
-- 4: not yet written tests/test_model_endpoints.py::test_marked_models_remain_declared — a marked model or its mark changes.
-- 5: not yet written tests/test_model_endpoints.py::test_removed_models_absent_from_selection_declarations — a removed model remains selectable; review undated prose as well.
-- 6: not yet written tests/test_stage2_research_catalog.py::test_longcat_exclusions_match_catalog_ids — either rule admits a catalog ID with the prefix; review the dated catalog record for omissions.
-- 7: not yet written tests/test_stage2_research_catalog.py::test_known_longcat_exclusions — either rule admits a known spelling, even if absent from the catalog.
-- 8: not yet written tests/test_model_endpoints.py::test_retained_models_have_reread_terms — a retained model lacks a reading date or a validity end after 2026-12-14; review sources.
+- 2: tests/test_model_endpoints.py::test_unavailable_models_removed_with_terms — a confirmed unavailable model remains declared.
+- 3: tests/test_model_endpoints.py::test_inconclusive_results_do_not_authorize_removal — an inconclusive result changes a retained record.
+- 4: tests/test_model_endpoints.py::test_marked_models_remain_declared — a marked model or its mark changes.
+- 5: tests/test_model_endpoints.py::test_removed_models_absent_from_selection_declarations — a removed model remains selectable; review undated prose as well.
+- 6: tests/test_stage2_research_catalog.py::test_longcat_exclusions_match_catalog_ids — either rule admits a catalog ID with the prefix; review the dated catalog record for omissions.
+- 7: tests/test_stage2_research_catalog.py::test_known_longcat_exclusions — either rule admits a known spelling, even if absent from the catalog.
+- 8: tests/test_model_endpoints.py::test_retained_models_have_reread_terms — a retained model lacks a reading date or a validity end after 2026-12-14; review sources.
 - 9: not a test — review the source comparison and lane outcome; changed terms accepted or a model dropped without a decision fails review.
 - 10: not a test — review the probe docstring against its recording paths; a claim that no record is written fails review.
 
-- 11: not yet written tests/test_stage2_research_catalog.py::test_hy4_flash_free_excluded — either free rule admits the ID from a fresh catalog.
+- 11: tests/test_stage2_research_catalog.py::test_hy4_flash_free_excluded — either free rule admits the ID from a fresh catalog.
 - 12: not a test — review the pull request for a named limit when the live catalog read failed.
 
 ## Not touched
@@ -61,6 +61,10 @@ Z.ai and other provider declarations, provider console settings, dated evidence,
 
 Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-run checks failed.
 
+## Runner route — 2026-12-07
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-12-05 07:15:59–07:17:26 UTC, 87 s — draft · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -70,3 +74,6 @@ Stage-1 route: implement · model claude-sonnet-5-5 · reason: two Flash post-ru
 2026-12-06 21:26:39–21:47:36 UTC, 1257 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
 2026-12-06 21:48:03–21:55:37 UTC, 454 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · rejected · measured by the runner
 2026-12-06 21:56:21–21:56:56 UTC, 35 s — implement · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-07 02:11:35–02:32:55 UTC, 1281 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-07 02:33:16–02:34:08 UTC, 53 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-07 02:34:29–03:03:26 UTC, 1736 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

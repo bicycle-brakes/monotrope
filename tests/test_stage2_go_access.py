@@ -1389,3 +1389,10 @@ def test_native_api_probes_keep_their_assessed_destinations(world, monkeypatch, 
         foreign_call()
     assert len(harness.sent) == 2, "a mismatched configuration or a foreign host reached a send"
     assert installed == [(api, base), (api, base)], "a refused probe rewrote the dispatch evidence"
+
+
+def test_probe_docstring_does_not_declare_special_phase_four_run():
+    """The compatibility probe is optional, while its findings records remain documented."""
+    doc = stage2.probe.__doc__ or ""
+    assert "Declared special run of phase 4" not in doc
+    assert "recorded in the change's findings" in doc

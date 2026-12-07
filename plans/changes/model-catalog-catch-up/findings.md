@@ -348,3 +348,285 @@ Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model deepseek-
 Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1414 files, 6828 commits, 12 rules.
 
 Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1414 files, 6828 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-07
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L1-2 — `model-endpoints.yaml` — runner-held path
+- L1-14 — `model-endpoints.yaml` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L1-2, L1-14 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/model-catalog-catch-up@ef9ec9be/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-07: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 6833 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +1 -1
+> - `tests/test_model_endpoints.py` +11 -13
+> - `tests/test_pi_contract.py` +1 -1
+> - `tests/test_stage2_go_access.py` +7 -0
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/model-catalog-catch-up/plan.md, plans/changes/model-catalog-catch-up/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 126 lines of this gate left out …]
+>         assert set(terms) >= set(entry["modelle"]), "a declared paid model has no terms record at all"
+>         deepseek = {"deepseek-v4.1-flash", "deepseek-v4-pro"}
+>         for model, record in terms.items():
+>             if model in deepseek:
+>                 continue
+>             assert isinstance(record.get("gelesen"), str) and record["gelesen"], model
+>             assert isinstance(record.get("valid_until"), str), f"{model}: the expiry is not the quoted string"
+>             expected = (dt.date.fromisoformat(record["gelesen"]) + dt.timedelta(days=30)).isoformat()
+>             stated = f"valid through {record['valid_until']}" in str(record.get("aufbewahrung", ""))
+> >           assert record["valid_until"] == expected or stated, (
+>                 f"{model}: {record['valid_until']} is neither the reading plus 30 days nor an end date the record states"
+>             )
+> E           AssertionError: glm-5.3-flash: 2027-01-06 is neither the reading plus 30 days nor an end date the record states
+> E           assert ('2027-01-06' == '2027-01-05'
+> E             
+> E             - 2027-01-05
+> E             ?          ^
+> E             + 2027-01-06
+> E             ?          ^ or False)
+>
+> tests/test_stage2_terms_expiry.py:499: AssertionError
+> _____________ test_both_deepseek_records_use_the_documented_expiry _____________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_both_deepseek_records_use_the_documented_expiry() -> None:
+>         """Criterion 7: both DeepSeek records carry the source's own end date, after the reading, and the prose.
+>     
+>         The 2026-10-25 re-read set 2026-10-31; a monthly renewal moves both
+>         dates, so the test pins the rule rather than those dates (review loop row L1-3).
+>         """
+>         terms = stage2.endpoint_entry(REPO_ROOT)["modelle_terms"]
+>         for model in ("deepseek-v4.1-flash", "deepseek-v4-pro"):
+> >           record = terms[model]
+> E           KeyError: 'deepseek-v4-pro'
+>
+> tests/test_stage2_terms_expiry.py:512: KeyError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=40251) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:29119: DeprecationWarning: This process (pid=40201) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_terms_expiry.py::test_non_deepseek_records_receive_reading_plus_thirty_days
+> FAILED tests/test_stage2_terms_expiry.py::test_both_deepseek_records_use_the_documented_expiry
+> 2 failed, 7910 passed, 17 skipped, 6 warnings in 1099.91s (0:18:19)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 76391 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-catalog-catch-up/attempt-1-20261207T021114150094Z-fae918f8.md
+> ````
+
+Stage-2 call, 2026-12-07: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1414 files, 6834 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-catalog-catch-up/plan.md, plans/changes/model-catalog-catch-up/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .....FF......                                                            [100%]
+> =================================== FAILURES ===================================
+> _____________ test_both_deepseek_records_use_the_documented_expiry _____________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_both_deepseek_records_use_the_documented_expiry() -> None:
+>         """Criterion 7: both DeepSeek records carry the source's own end date, after the reading, and the prose.
+>     
+>         The 2026-10-25 re-read set 2026-10-31; a monthly renewal moves both
+>         dates, so the test pins the rule rather than those dates (review loop row L1-3).
+>         """
+>         terms = stage2.endpoint_entry(REPO_ROOT)["modelle_terms"]
+>         for model in ("deepseek-v4.1-flash", "deepseek-v4-pro"):
+> >           record = terms[model]
+> E           KeyError: 'deepseek-v4-pro'
+>
+> tests/test_stage2_terms_expiry.py:512: KeyError
+> __________ test_non_deepseek_records_receive_reading_plus_thirty_days __________
+> [gw4] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_non_deepseek_records_receive_reading_plus_thirty_days() -> None:
+>         """Criterion 6: every non-DeepSeek record expires `gelesen` plus 30 days, or on the end date its prose states.
+>     
+>         The rule, not a date, is pinned: a documented renewal re-reads a record
+>         and moves both dates, and must not need a test edit (review loop row L1-3).
+>         """
+>         entry = stage2.endpoint_entry(REPO_ROOT)
+>         terms = entry["modelle_terms"]
+>         assert set(terms) >= set(entry["modelle"]), "a declared paid model has no terms record at all"
+>         deepseek = {"deepseek-v4.1-flash", "deepseek-v4-pro"}
+>         for model, record in terms.items():
+>             if model in deepseek:
+>                 continue
+>             assert isinstance(record.get("gelesen"), str) and record["gelesen"], model
+>             assert isinstance(record.get("valid_until"), str), f"{model}: the expiry is not the quoted string"
+>             expected = (dt.date.fromisoformat(record["gelesen"]) + dt.timedelta(days=30)).isoformat()
+>             stated = f"valid through {record['valid_until']}" in str(record.get("aufbewahrung", ""))
+> >           assert record["valid_until"] == expected or stated, (
+>                 f"{model}: {record['valid_until']} is neither the reading plus 30 days nor an end date the record states"
+>             )
+> E           AssertionError: glm-5.3-flash: 2027-01-06 is neither the reading plus 30 days nor an end date the record states
+> E           assert ('2027-01-06' == '2027-01-05'
+> E             
+> E             - 2027-01-05
+> E             ?          ^
+> E             + 2027-01-06
+> E             ?          ^ or False)
+>
+> tests/test_stage2_terms_expiry.py:499: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_terms_expiry.py::test_both_deepseek_records_use_the_documented_expiry
+> FAILED tests/test_stage2_terms_expiry.py::test_non_deepseek_records_receive_reading_plus_thirty_days
+> 2 failed, 11 passed in 6.96s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-catalog-catch-up/attempt-2-20261207T021114150094Z-fae918f8.md
+> ```
+
+Stage-2 call, 2026-12-07: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1414 files, 6834 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_stage2_terms_expiry.py` +7 -3
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/model-catalog-catch-up/plan.md, plans/changes/model-catalog-catch-up/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [leerprobe] $ python3 scripts/kit/probe.py --strict
+> BLOCK (1):
+>   - 4 red case(s) without a declared reason
+>       tests.test_model_endpoints::test_inconclusive_results_do_not_authorize_removal
+>       tests.test_model_endpoints::test_marked_models_remain_declared
+>       tests.test_model_endpoints::test_removed_models_absent_from_selection_declarations
+>       tests.test_model_endpoints::test_retained_models_have_reread_terms
+>       
+>       Add them with: python3 scripts/kit/probe.py --messen
+>
+> INFO  (1):
+>   - 1664 of 1714 cases carry into a foreign repository (97 %)
+>       mechanismus 129 · bestand 1285 file(s)
+>
+> BLOCK (1), repeated last:
+>   - 4 red case(s) without a declared reason
+> ── [leerprobe] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 76464 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-catalog-catch-up/attempt-3-20261207T021114150094Z-fae918f8.md
+> ````

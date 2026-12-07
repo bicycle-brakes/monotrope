@@ -15668,7 +15668,7 @@ def _free_admission(free: bool, state: dict) -> Callable[[Path, str], str | None
 def probe(root: Path, change: str) -> None:
     """The compatibility probe: every discovered free member and every eligible paid model, once each.
 
-    Declared special run of phase 4 (the Definition of Done): the calls measure
+    The calls measure
     whether the ids are accepted at the address the one record admits
     (`model-endpoints.yaml`'s `opencode-go` `adresse`, through `stage2_go`): a
     different path on the recorded host runs on with a notice, a foreign

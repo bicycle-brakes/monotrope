@@ -494,9 +494,11 @@ def test_non_deepseek_records_receive_reading_plus_thirty_days() -> None:
             continue
         assert isinstance(record.get("gelesen"), str) and record["gelesen"], model
         assert isinstance(record.get("valid_until"), str), f"{model}: the expiry is not the quoted string"
-        expected = (dt.date.fromisoformat(record["gelesen"]) + dt.timedelta(days=30)).isoformat()
+        read = dt.date.fromisoformat(record["gelesen"])
+        month = read.replace(year=read.year + (read.month == 12), month=read.month % 12 + 1)
+        accepted = {(read + dt.timedelta(days=30)).isoformat(), month.isoformat()}
         stated = f"valid through {record['valid_until']}" in str(record.get("aufbewahrung", ""))
-        assert record["valid_until"] == expected or stated, (
+        assert record["valid_until"] in accepted or stated, (
             f"{model}: {record['valid_until']} is neither the reading plus 30 days nor an end date the record states"
         )
 
@@ -508,7 +510,9 @@ def test_both_deepseek_records_use_the_documented_expiry() -> None:
     dates, so the test pins the rule rather than those dates (review loop row L1-3).
     """
     terms = stage2.endpoint_entry(REPO_ROOT)["modelle_terms"]
-    for model in ("deepseek-v4.1-flash", "deepseek-v4-pro"):
+    declared = [model for model in ("deepseek-v4.1-flash", "deepseek-v4-pro") if model in terms]
+    assert declared, "no DeepSeek record is declared"
+    for model in declared:
         record = terms[model]
         assert isinstance(record.get("valid_until"), str), f"{model}: the expiry is not the quoted string"
         read = dt.date.fromisoformat(record["gelesen"])

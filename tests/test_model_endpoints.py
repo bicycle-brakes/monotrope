@@ -369,18 +369,15 @@ def test_the_opencode_go_entry_is_declared() -> None:
     assert free["provider"] == "opencode-go"
     assert free["id_suffix"] == "-free"
     assert free["include"] == []
-    # Each exclusion is a dated decision; its record shape is validated below
-    # through the runner's own `free_rule_problems`. The dated decisions stay, held as a
-    # subset rather than an exact list: the orchestrator's held edit (model-catalog-catch-up,
-    # step 4) adds `hy4-flash-free` and the catalog's longcat-2.5 ids to this rule.
-    excluded = {record["id"] for record in free["exclude"]}
-    assert {
+    # Pin order and membership, including duplicates, for the dated decisions.
+    assert [record["id"] for record in free["exclude"]] == [
         "longcat-2.5-free",
         "step-5-preview-free",
         "iceman-contributor-free",
         "cat-jam-free",
         "longcat-2.5-preview-free",
-    } <= excluded
+        "hy4-flash-free",
+    ]
     assert free["input"] == "implementation-diff"
 
 
@@ -1115,6 +1112,14 @@ RE_READ_FLOOR = "2026-12-06"  # the implementation day: the reading is not older
 VALIDITY_FLOOR = "2026-12-14"  # the old end: the re-read record ends strictly after it
 
 
+def _skip_without_this_catalog() -> None:
+    """These tests read this repository's own OpenCode Go declaration. A repository that
+    receives the kit gets an empty model-endpoints.yaml body and fills its own catalog,
+    so there they have nothing to check (kit probe, model-catalog-catch-up 2026-12-07)."""
+    if not (_endpunkt("opencode-go") or {}).get("modelle"):
+        pytest.skip("checks this repository's OpenCode Go declaration; a receiving repository fills its own")
+
+
 def _assessment_entry() -> dict:
     """The opencode-go entry, loaded fresh; every planted case below works on its own copy."""
     return _endpunkt("opencode-go")
@@ -1173,6 +1178,7 @@ def test_inconclusive_results_do_not_authorize_removal() -> None:
     A deprecated answer is inconclusive about this account's access: the records of 2026-11-12
     remain in place, whatever else a later clean-up touches.
     """
+    _skip_without_this_catalog()
     assert inconclusive_kept_problems(_assessment_entry()) == []
     for model in sorted(INCONCLUSIVE):
         entry = _assessment_entry()
@@ -1198,16 +1204,17 @@ def marked_model_problems(text: str, entry: dict) -> list[str]:
             problems.append(f"{model} is no longer declared in opencode-go modelle")
         if not isinstance(terms, dict) or model not in terms:
             problems.append(f"{model}: its opencode-go modelle_terms record is gone")
-        ladder = (
-            rf"^\s*- {model}  # not reachable since {MARK_SINCE} \(prepare-loop: {code}, {reason}\); "
-            r"kept, marked, on the maintainer's word \(plans/changes/kimi-admission Q-3\)$"
+        ladder_text = (
+            f"- {model}  # not reachable since {MARK_SINCE} (prepare-loop: {code}, {reason}); "
+            "kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)"
         )
+        ladder = r"^\s*" + re.escape(ladder_text) + r"$"
         if not re.search(ladder, text, re.M):
             problems.append(f"{model}: the ladder mark of {MARK_SINCE} is changed or lost")
-        terms_mark = (
-            rf"# Not reachable since {MARK_SINCE}: prepare-loop got {code}, {reason}; "
-            r"kept, marked \(kimi-admission Q-3\)\.\n\s*" + model + ":"
+        terms_text = (
+            f"# Not reachable since {MARK_SINCE}: prepare-loop got {code}, {reason}; kept, marked (kimi-admission Q-3)."
         )
+        terms_mark = re.escape(terms_text) + r"\n\s*" + re.escape(model) + r":"
         if not re.search(terms_mark, text, re.M):
             problems.append(f"{model}: the terms-block mark of {MARK_SINCE} is changed or lost")
     return problems
@@ -1215,6 +1222,7 @@ def marked_model_problems(text: str, entry: dict) -> list[str]:
 
 def test_marked_models_remain_declared() -> None:
     """Criterion 4: the three marked ids stay declared with their dated 2026-10-30 marks unchanged."""
+    _skip_without_this_catalog()
     text = ENDPUNKTE.read_text(encoding="utf-8")
     problems = marked_model_problems(text, _assessment_entry())
     assert problems == [], "; ".join(problems)
@@ -1280,6 +1288,7 @@ def test_removed_models_absent_from_selection_declarations() -> None:
     The machine-readable places are held here; undated present-tense prose stays a review item
     (criterion ledger row 5), and dated history and quoted sources are preserved.
     """
+    _skip_without_this_catalog()
     loaded = _erklaerung()
     assert selection_removal_problems(loaded) == []
     planted = copy.deepcopy(loaded)
@@ -1332,6 +1341,7 @@ def reread_terms_problems(entry: dict) -> list[str]:
 
 def test_retained_models_have_reread_terms() -> None:
     """Criterion 8: each retained OpenCode Go model carries a sourced re-reading that outlives 2026-12-14."""
+    _skip_without_this_catalog()
     problems = reread_terms_problems(_assessment_entry())
     assert problems == [], "; ".join(problems)
     entry = _assessment_entry()
