@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import functools
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -403,6 +404,53 @@ def test_the_probe_detects_tampering_with_the_workflow_role(monkeypatch: pytest.
     v = probe.pruefe(faelle={**GRUENE_FAELLE, "tests.test_ci::test_workflow_hat_phasen": True})
     assert "docs/WORKFLOW.md" not in probe.nach_rolle()["mechanismus"], "the role change has no effect"
     assert v is not None
+
+
+def test_codeowners_coverage_in_empty_instance(tmp_path: Path) -> None:
+    """Criterion 9 of codeowners-coverage: the probe gives the instance its own roster and owners file, runs the
+    coverage enforcer there and counts only a pass.
+
+    Planted faults: the probe keeps this repository's handle; the enforcer is skipped, missing, red or exempted.
+    """
+    import subprocess
+
+    (tmp_path / "tests").mkdir()
+    shutil.copy2(REPO_ROOT / "provenance.yaml", tmp_path / "provenance.yaml")
+    shutil.copy2(REPO_ROOT / "tests" / "test_repo_settings.py", tmp_path / "tests" / "test_repo_settings.py")
+    handle = probe.schreibe_besitzer(tmp_path)
+
+    source = yaml.safe_load((REPO_ROOT / "provenance.yaml").read_text(encoding="utf-8"))
+    ours = {r["handle"] for r in source["roles"].values() if r.get("handle")}
+    instance = yaml.safe_load((tmp_path / "provenance.yaml").read_text(encoding="utf-8"))
+    theirs = {r["handle"] for r in instance["roles"].values() if r.get("handle")}
+    assert theirs == {handle}
+    assert handle not in ours
+    assert handle in (tmp_path / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
+    assert not any(h in (tmp_path / ".github" / "CODEOWNERS").read_text(encoding="utf-8") for h in ours)
+
+    done = subprocess.run(
+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--tb=short", probe.BESITZER_FALL_ID],
+        cwd=tmp_path,
+        capture_output=True,
+        text=True,
+    )
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert "1 passed" in done.stdout
+
+    def blocks(faelle: dict[str, bool], reist_nicht: dict[str, str] | None = None) -> str:
+        if reist_nicht is not None:
+            probe.REIST_NICHT, saved = reist_nicht, probe.REIST_NICHT
+        try:
+            return _blockgruende(probe.pruefe(faelle=faelle))
+        finally:
+            if reist_nicht is not None:
+                probe.REIST_NICHT = saved
+
+    assert "coverage enforcer" not in blocks({**GRUENE_FAELLE, probe.BESITZER_FALL: True})
+    for faelle in (GRUENE_FAELLE, {**GRUENE_FAELLE, probe.BESITZER_FALL: False}):  # skipped or missing, then red
+        assert "did not pass in the probe" in blocks(faelle)
+    exempt = {**probe.REIST_NICHT, probe.BESITZER_FALL: "bestand-dieses-repos"}
+    assert "exempted in REIST_NICHT" in blocks({**GRUENE_FAELLE, probe.BESITZER_FALL: True}, exempt)
 
 
 def test_research_handoff_checker_and_tests_travel() -> None:

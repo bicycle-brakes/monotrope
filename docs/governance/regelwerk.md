@@ -3,10 +3,10 @@ title: "Regelwerk — die normativen Regeln für Agents, Hooks, Gates, Human Gat
 category: governance
 subcategory: regelwerk
 status: current
-version: 10.0.0
+version: 11.0.0
 created: 2026-08-14
 last_reviewed: 2026-09-19
-updated: 2026-12-06
+updated: 2026-12-07
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-08-14"}
@@ -147,7 +147,7 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | **RB-M4** | Das Reconciliation-Ergebnis hat einen benannten Unterzeichner, und jede Toleranz trägt ihre Begründung. Eine nackte Prozentzahl ist keine Schwelle, sondern eine Vermutung | 2 | `Ramp:human-gates-transfer` | P L I |
 | **RB-M5** | Alle Gates einer Liefereinheit schließen **vor** der Liefereinheit. Die Grenze ist keine Warteschlange. Die Reihenfolge selbst ist der Mechanismus: Protokoll vor Ergebnis, Duplikat-Befund vor Deduplizierung, Erwartung vor Verdikt, Generalprobe vor dem ersten Lauf | 2 | `Ramp:boundary-before-close` | P L I |
 | **RB-M6** | Die Branch-Regeln werden aus dem Repository heraus behauptet und fordern, was ein Konto halten kann: Pull Request erforderlich, geforderte Prüfung `verify` (der Job, der die Gate-Liste fährt, gebunden an GitHub Actions), kein Force-Push, kein Löschen, kein Bypass. Die zweite Zustimmung — Code-Owner-Review und Zustimmung nicht vom letzten Pusher — kehrt zurück, sobald eine zweite Identität existiert, etwa eine GitHub App. Eine unerreichbare Verwaltungs-Schnittstelle ist BLOCK, nicht grün. Gemessen nur auf der Maschine des Maintainers (Gate `ruleset`, `placement: writer`): ein Merge über GitHub ohne lokalen `make verify` wird davon nicht blockiert | 4 | `tests/test_repo_settings.py`::test_master_has_a_ruleset_with_required_checks · ::test_an_unreachable_api_is_not_a_pass | P L I |
-| **RB-M7** | Die Eigentümer-Datei deckt jeden Entscheidungs-Pfad ab Tag eins — mit einer **eigenen** Zeile. Ein Auffangeintrag benennt niemanden für einen Pfad, sondern jemanden für alles | 2 | `Ramp:codeowners-here` | P L I |
+| **RB-M7** | Die Eigentümer-Datei deckt jeden Entscheidungs-Pfad ab Tag eins — mit einer **eigenen** Zeile. Ein Auffangeintrag benennt niemanden für einen Pfad, sondern jemanden für alles | 4 | `tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path` | P L I |
 | **RB-M8** | Rollen sind Rollen. Der Roster löst Rolle auf Handle auf, nie umgekehrt; eine unbesetzte Rolle ist ein sichtbarer Befund mit Fälligkeit, keine Leerstelle | 2 | `Ramp:owner-roles-here` | P L I |
 
 ### P — Provenienz
@@ -193,6 +193,21 @@ Vier Teile, einzeln referenzierbar:
 ## 7 Änderungsverlauf
 
 Append-only. Jeder Eintrag trägt die vier Pflichtzeilen aus §4.
+
+### 11.0.0 — 2026-12-07
+
+**RB-M7** moves from level 2 to 4: a new test reads the decision paths from
+`provenance.yaml` (exactly `human-decided`) and the roster handles there, and
+rejects a CODEOWNERS file without an own, effective entry for each such path
+with a roster owner. A later line over a decision path may name the same owner
+(maintainer, 2026-12-06, decisions.md Q-4). The valve `codeowners-here` closes.
+
+MAJOR, because the promise of enforcement changes.
+
+- **Geändert:** RB-M7 — level 2 → 4, names its enforcer; its wording and applicability unchanged. No id changed, none removed
+- **Tests:** `tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path` added; the valve `codeowners-here` in `scripts/ramp_valves.py` is closed
+- **Agents/Hooks/Templates:** `.github/CODEOWNERS` added with an own entry per decision path; `templates/repo-settings.md` tells an instance to set its roles first and then write its owners file from that roster
+- **lakeswitch-ai:** the test travels with the kit; the kit probe writes its own roster with another handle (decisions.md Q-2), so a receiving repository is checked against its own `provenance.yaml`
 
 ### 10.0.0 — 2026-12-04
 

@@ -24,6 +24,7 @@ import ast
 import functools
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -441,6 +442,8 @@ def _baue(ziel: Path) -> None:
     for ordner in geruest_ordner():
         (ziel / ordner).mkdir(parents=True, exist_ok=True)
         (ziel / ordner / ".gitkeep").write_text("", encoding="utf-8")
+    if (ziel / "provenance.yaml").is_file():
+        schreibe_besitzer(ziel)
     subprocess.run(["git", "init", "--quiet"], cwd=ziel, check=True)
     subprocess.run(["git", "add", "-A"], cwd=ziel, check=True, capture_output=True)
     subprocess.run(
@@ -449,6 +452,35 @@ def _baue(ziel: Path) -> None:
         check=False,
         capture_output=True,
     )
+
+
+# The coverage enforcer the probe must see pass, never skipped or exempted (bead coding-harness-5ane.25).
+BESITZER_FALL = "tests.test_repo_settings::test_codeowners_covers_every_human_decided_path"
+BESITZER_FALL_ID = "tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path"
+PROBE_HANDLE = "@kit-probe-owner"
+
+
+def schreibe_besitzer(ziel: Path) -> str:
+    """Give the probe instance its own roster and an owners file made from it; returns the handle.
+
+    Every non-null role handle of the copied `provenance.yaml` becomes `PROBE_HANDLE`, so the enforcer cannot
+    pass on this repository's identity. `.github/CODEOWNERS` gets one own entry per path that allows only
+    `human-decided`.
+    """
+    datei = ziel / "provenance.yaml"
+    text = datei.read_text(encoding="utf-8")
+    datei.write_text(
+        re.sub(r'(?m)^(\s+handle:\s*)"[^"\n]+"', lambda m: f'{m.group(1)}"{PROBE_HANDLE}"', text), encoding="utf-8"
+    )
+    karte = yaml.safe_load(datei.read_text(encoding="utf-8"))
+    zeilen = [
+        f"/{eintrag['prefix']} {PROBE_HANDLE}"
+        for eintrag in karte.get("paths", [])
+        if isinstance(eintrag, dict) and eintrag.get("allowed") == ["human-decided"]
+    ]
+    (ziel / ".github").mkdir(parents=True, exist_ok=True)
+    (ziel / ".github" / "CODEOWNERS").write_text("\n".join(zeilen) + "\n", encoding="utf-8")
+    return PROBE_HANDLE
 
 
 def _faelle(ziel: Path) -> dict[str, bool]:
@@ -531,6 +563,14 @@ def pruefe(faelle: dict[str, bool] | None = None) -> Verdict:
     if not faelle:
         v.block("the probe collected not a single test case; then it measures nothing (RB-G7)")
         return v
+
+    if not faelle.get(BESITZER_FALL):
+        v.block(
+            f"the coverage enforcer {BESITZER_FALL} did not pass in the probe",
+            "A skipped, missing or red case counts as not passed: the instance must cover its own decision paths.",
+        )
+    if BESITZER_FALL in REIST_NICHT:
+        v.block(f"the coverage enforcer {BESITZER_FALL} is exempted in REIST_NICHT", "It must run and pass.")
 
     rot = sorted(n for n, ok in faelle.items() if not ok)
     gruen = sorted(n for n, ok in faelle.items() if ok)

@@ -72,3 +72,72 @@ Spec review commit: d5c7cd12948b4070fe8a5918f141ff72c7796a1d
 | S-18 | [AMBIGUITY] | SPEC | base | `spec.md`, criterion 2 ("the check fails unless that later entry is itself an own entry with a roster owner"); `decisions.md` round-2 resolution "[DETAIL] S-11" | Criterion 2 is stricter than the recorded S-11 answer ("any later pattern that matches a file below a decision path and names another owner fails"), and for a later line that shadows a decision path but names the same roster handle the two readings disagree: state `/docs/adr/ @MPAdesso` followed by `/docs/adr/0099-x.md @MPAdesso`, where GitHub gives the file to the same person the own entry names. (a) Structural reading, as worded: the later line is not an own entry, so the check fails and a file whose effective ownership is correct goes red. (b) Ownership reading, as in the recorded answer: the effective owner is still a roster owner, so the check passes. The two need different matching — "is the last matching pattern the own entry" versus "is the last matching pattern's owner set a roster owner" — and the criterion's refutation only exercises the state where ownership is taken away, so it holds under both. | deepseek-v4.1-flash | in spec | — |
 
 Stage-2 call, 2026-12-07: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1443 files, 6848 commits, 12 rules.
+
+Stage-2 call, 2026-12-07: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1443 files, 6851 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/codeowners-coverage/plan.md` +9 -9
+> - `scripts/kit/probe.py` +40 -0
+> - `scripts/ramp_valves.py` +3 -7
+> - `tests/test_kit.py` +48 -0
+> - `tests/test_regelwerk.py` +5 -4
+> - `tests/test_repo_settings.py` +277 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/kit/probe.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ..........F...                                                           [100%]
+> =================================== FAILURES ===================================
+> _______________ test_codeowners_covers_every_human_decided_path ________________
+> [gw1] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_codeowners_covers_every_human_decided_path() -> None:
+>         """RB-M7 on this repository: every decision path has an own, effective entry with a roster owner."""
+>         findings = codeowners_findings(REPO_ROOT)
+> >       assert not findings, "\n".join(findings)
+> E       AssertionError: no CODEOWNERS file in .github/CODEOWNERS, CODEOWNERS, docs/CODEOWNERS
+> E       assert not ['no CODEOWNERS file in .github/CODEOWNERS, CODEOWNERS, docs/CODEOWNERS']
+>
+> tests/test_repo_settings.py:1492: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path
+> 1 failed, 13 passed in 0.48s
+> ```
+
+Stage-2 call, 2026-12-07: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1443 files, 6851 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ..........F...                                                           [100%]
+> =================================== FAILURES ===================================
+> _______________ test_codeowners_covers_every_human_decided_path ________________
+> [gw1] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_codeowners_covers_every_human_decided_path() -> None:
+>         """RB-M7 on this repository: every decision path has an own, effective entry with a roster owner."""
+>         findings = codeowners_findings(REPO_ROOT)
+> >       assert not findings, "\n".join(findings)
+> E       AssertionError: no CODEOWNERS file in .github/CODEOWNERS, CODEOWNERS, docs/CODEOWNERS
+> E       assert not ['no CODEOWNERS file in .github/CODEOWNERS, CODEOWNERS, docs/CODEOWNERS']
+>
+> tests/test_repo_settings.py:1492: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path
+> 1 failed, 13 passed in 0.51s
+> ```

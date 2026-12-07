@@ -1287,3 +1287,280 @@ def test_the_gate_command_goes_red_when_it_chains_or_redirects(tail: str) -> Non
     """The live test would run, but a trailing `|| true` swallows its exit code: that is named, not a side effect."""
     findings = _command_findings(f"{LIVE_ENV}=1 python3 -m pytest tests/test_repo_settings.py -q -rs {tail}")
     assert any("must not chain" in f for f in findings), findings
+
+
+# --------------------------------------------------------------------------
+# RB-M7 — the owners file covers every decision path with an entry of its own
+# --------------------------------------------------------------------------
+#
+# A decision path is a `provenance.yaml` prefix whose `allowed` classes are exactly
+# `[human-decided]`. Its own entry is a CODEOWNERS pattern for the same root-anchored
+# paths; a catch-all names nobody for a path. GitHub uses the first file of
+# `.github/`, the root, `docs/`, and the last matching pattern of a path wins, so
+# the check reads that file and that order. It reads local files only; the roster
+# is the non-null `handle`s under `roles:` of the local `provenance.yaml`, so an
+# instance with other owners passes with its own handles (bead coding-harness-5ane.25).
+
+CODEOWNERS_LOCATIONS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
+
+
+def _decision_paths_and_roster(root: Path) -> tuple[list[str], set[str], list[str]]:
+    """`(decision path prefixes, roster handles in lower case, findings)` of the local map."""
+    try:
+        data = yaml.safe_load((root / "provenance.yaml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError) as error:
+        return [], set(), [f"provenance.yaml is not readable: {type(error).__name__}"]
+    if not isinstance(data, dict):
+        return [], set(), ["provenance.yaml is not a mapping"]
+    entries = data.get("paths")
+    prefixes: list[str] = []
+    for entry in entries if isinstance(entries, list) else []:
+        if (
+            isinstance(entry, dict)
+            and isinstance(entry.get("prefix"), str)
+            and entry["prefix"]
+            and entry.get("allowed") == ["human-decided"]
+        ):
+            prefixes.append(entry["prefix"])
+    roles = data.get("roles")
+    roster = {
+        role["handle"].lower()
+        for role in (roles.values() if isinstance(roles, dict) else [])
+        if isinstance(role, dict) and isinstance(role.get("handle"), str) and role["handle"].strip()
+    }
+    findings = []
+    if not prefixes:
+        findings.append("provenance.yaml names no decision path (allowed: [human-decided]); nothing is measured")
+    if not roster:
+        findings.append("provenance.yaml roles name no handle; no owner can be a roster owner")
+    return prefixes, roster, findings
+
+
+def _codeowners_file(root: Path) -> Path | None:
+    """The file GitHub uses: the first that exists in `.github/`, the root, then `docs/`."""
+    for location in CODEOWNERS_LOCATIONS:
+        if (root / location).is_file():
+            return root / location
+    return None
+
+
+def _codeowners_entries(text: str) -> list[tuple[str, list[str]]]:
+    """`(pattern, owners)` per rule line in file order; comments and `[section]` lines are skipped."""
+    entries = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith(("#", "[")):
+            continue
+        tokens = line.split()
+        owners = []
+        for token in tokens[1:]:
+            if token.startswith("#"):
+                break
+            owners.append(token.lower())
+        entries.append((tokens[0], owners))
+    return entries
+
+
+def _anchored(pattern: str) -> bool:
+    return pattern.startswith("/") or "/" in pattern.rstrip("/")
+
+
+@functools.cache
+def _pattern_regex(pattern: str) -> re.Pattern[str]:
+    """A CODEOWNERS pattern as a regular expression over a root-relative path."""
+    body = pattern.lstrip("/")
+    directory = body.endswith("/")
+    body = body.rstrip("/")
+    out = []
+    index = 0
+    while index < len(body):
+        if body.startswith("**/", index):
+            out.append("(?:.*/)?")
+            index += 3
+        elif body.startswith("**", index):
+            out.append(".*")
+            index += 2
+        elif body[index] == "*":
+            out.append("[^/]*")
+            index += 1
+        elif body[index] == "?":
+            out.append("[^/]")
+            index += 1
+        else:
+            out.append(re.escape(body[index]))
+            index += 1
+    start = "" if _anchored(pattern) else "(?:.*/)?"
+    tail = "/.*" if directory else "(?:/.*)?"
+    return re.compile(f"^{start}{''.join(out)}{tail}$")
+
+
+def _is_own_entry(pattern: str, prefix: str) -> bool:
+    """Does the pattern cover exactly the root-anchored paths of the decision path `prefix`?"""
+    if not _anchored(pattern):
+        return False
+    body = pattern.lstrip("/")
+    base = prefix.rstrip("/")
+    if prefix.endswith("/"):
+        return body in {base, base + "/", base + "/**"}
+    return body == base
+
+
+def _files_below(root: Path, prefix: str) -> list[str]:
+    """Root-relative files of a decision path: the real ones, plus a nested probe file for a directory."""
+    if not prefix.endswith("/"):
+        return [prefix]
+    files = [prefix + "nested/codeowners-probe.md"]
+    base = root / prefix
+    if base.is_dir():
+        files.extend(
+            str(path.relative_to(root)).replace(os.sep, "/") for path in sorted(base.rglob("*")) if path.is_file()
+        )
+    return files
+
+
+def codeowners_findings(root: Path) -> list[str]:
+    """What fails RB-M7 in `root`; empty only when every decision path is covered by an effective own entry."""
+    prefixes, roster, findings = _decision_paths_and_roster(root)
+    if findings:
+        return findings
+    source = _codeowners_file(root)
+    if source is None:
+        return [f"no CODEOWNERS file in {', '.join(CODEOWNERS_LOCATIONS)}"]
+    try:
+        entries = _codeowners_entries(source.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as error:
+        return [f"{source.relative_to(root)} is not readable: {type(error).__name__}"]
+    for prefix in prefixes:
+        own = [(p, owners) for p, owners in entries if _is_own_entry(p, prefix)]
+        if not own:
+            findings.append(f"{prefix}: no entry of its own in {source.relative_to(root)}")
+            continue
+        named = {o for o in own[-1][1] if o in roster}
+        if not named:
+            findings.append(f"{prefix}: its own entry names no roster owner")
+            continue
+        for file in _files_below(root, prefix):
+            effective: list[str] = []
+            for pattern, owners in entries:
+                if _pattern_regex(pattern).match(file):
+                    effective = owners
+            if not named & set(effective):
+                findings.append(f"{file}: a later entry takes {', '.join(sorted(named))} away from {prefix}")
+                break
+    return findings
+
+
+def _instance(
+    tmp_path: Path,
+    codeowners: str | None,
+    *,
+    decision: tuple[str, ...] = ("docs/adr/", "decisions/gates.yaml"),
+    roster: tuple[str | None, ...] = ("@owner",),
+    location: str = ".github/CODEOWNERS",
+    allowed: Any = ("human-decided",),
+) -> Path:
+    """A throwaway instance: a local `provenance.yaml`, the files below its decision paths, an owners file."""
+    paths: list[dict[str, Any]] = []
+    for prefix in decision:
+        entry: dict[str, Any] = {"prefix": prefix}
+        if allowed is not None:
+            entry["allowed"] = list(allowed) if isinstance(allowed, tuple) else allowed
+        paths.append(entry)
+    paths.append({"prefix": "docs/", "allowed": ["human-written"]})
+    roles = {f"role-{i}": {"handle": handle} for i, handle in enumerate(roster)}
+    (tmp_path / "provenance.yaml").write_text(yaml.safe_dump({"paths": paths, "roles": roles}), encoding="utf-8")
+    for prefix in decision:
+        target = tmp_path / prefix
+        if prefix.endswith("/"):
+            (target / "sub").mkdir(parents=True, exist_ok=True)
+            (target / "sub" / "0001-x.md").write_text("x", encoding="utf-8")
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text("x", encoding="utf-8")
+    if codeowners is not None:
+        (tmp_path / location).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / location).write_text(codeowners, encoding="utf-8")
+    return tmp_path
+
+
+_FULL = "* @owner\n/docs/adr/ @owner\n/decisions/gates.yaml @owner\n"
+
+
+def test_codeowners_covers_every_human_decided_path() -> None:
+    """RB-M7 on this repository: every decision path has an own, effective entry with a roster owner."""
+    findings = codeowners_findings(REPO_ROOT)
+    assert not findings, "\n".join(findings)
+
+
+def test_codeowners_equivalent_patterns_and_roster(tmp_path: Path) -> None:
+    """Equivalent root-anchored patterns, several owners and trailing comments cover; an unknown owner does not."""
+    for text in (
+        "/docs/adr/ @owner\n/decisions/gates.yaml @owner\n",
+        "docs/adr/ @owner\ndecisions/gates.yaml @owner\n",
+        "/docs/adr/** @owner\n/decisions/gates.yaml @owner\n",
+        "/docs/adr @owner\n/decisions/gates.yaml @owner\n",
+        "/docs/adr/ @other @owner # decisions\n/decisions/gates.yaml @Owner # case\n",
+    ):
+        assert codeowners_findings(_instance(tmp_path, text)) == [], text
+    unknown = "/docs/adr/ @stranger\n/decisions/gates.yaml @owner\n"
+    findings = codeowners_findings(_instance(tmp_path, unknown))
+    assert findings == ["docs/adr/: its own entry names no roster owner"]
+    assert codeowners_findings(_instance(tmp_path, "/docs/adr/* @owner\n/decisions/gates.yaml @owner\n"))
+
+
+def test_codeowners_later_override_goes_red(tmp_path: Path) -> None:
+    """A later pattern that takes the own entry's owner away fails; one that keeps the owner passes."""
+    taken = _FULL + "/docs/adr/sub/0001-x.md @other\n"
+    assert any("takes" in f for f in codeowners_findings(_instance(tmp_path, taken)))
+    broad = _FULL + "*.md @other\n"
+    assert any("takes" in f for f in codeowners_findings(_instance(tmp_path, broad)))
+    kept = _FULL + "/docs/adr/sub/0001-x.md @other @owner\n"
+    assert codeowners_findings(_instance(tmp_path, kept)) == []
+
+
+def test_codeowners_missing_entry_goes_red(tmp_path: Path) -> None:
+    """A catch-all does not stand in for an own entry."""
+    findings = codeowners_findings(_instance(tmp_path, "* @owner\n/docs/adr/ @owner\n"))
+    assert findings == ["decisions/gates.yaml: no entry of its own in .github/CODEOWNERS"]
+    assert codeowners_findings(_instance(tmp_path, "* @owner\n"))
+
+
+def test_codeowners_new_decision_path_goes_red(tmp_path: Path) -> None:
+    """A prefix added to the decision paths without an own entry fails."""
+    root = _instance(tmp_path, _FULL, decision=("docs/adr/", "decisions/gates.yaml", "decisions/new.yaml"))
+    assert codeowners_findings(root) == ["decisions/new.yaml: no entry of its own in .github/CODEOWNERS"]
+
+
+def test_codeowners_missing_file_goes_red(tmp_path: Path) -> None:
+    findings = codeowners_findings(_instance(tmp_path, None))
+    assert len(findings) == 1
+    assert findings[0].startswith("no CODEOWNERS file")
+
+
+def test_codeowners_file_precedence(tmp_path: Path) -> None:
+    """The first of `.github/`, the root, `docs/` decides; a lower one never does."""
+    root = _instance(tmp_path, "/docs/adr/ @stranger\n", location=".github/CODEOWNERS")
+    (root / "CODEOWNERS").write_text(_FULL, encoding="utf-8")
+    (root / "docs" / "CODEOWNERS").write_text(_FULL, encoding="utf-8")
+    assert codeowners_findings(root)  # the bad .github file wins over the good ones
+    (root / ".github" / "CODEOWNERS").unlink()
+    assert codeowners_findings(root) == []  # now the root file wins
+    (root / "CODEOWNERS").write_text("/docs/adr/ @stranger\n", encoding="utf-8")
+    assert codeowners_findings(root)  # the bad root file wins over the good docs file
+    (root / "CODEOWNERS").unlink()
+    assert codeowners_findings(root) == []
+
+
+@pytest.mark.parametrize(
+    "allowed",
+    [None, "human-decided", ["human-decided", "human-written"], [], {"human-decided": True}],
+    ids=["missing", "string", "mixed", "empty", "reshaped"],
+)
+def test_codeowners_empty_or_malformed_decision_paths_go_red(tmp_path: Path, allowed: Any) -> None:
+    """No decision path, however it came about, is not a pass."""
+    root = _instance(tmp_path, _FULL, allowed=allowed)
+    findings = codeowners_findings(root)
+    assert findings
+    assert "names no decision path" in findings[0]
+    (root / "provenance.yaml").write_text("paths: [", encoding="utf-8")
+    assert codeowners_findings(root)
