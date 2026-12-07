@@ -185,3 +185,18 @@ context: |
   Architecture change: a border in the file system — what lies in the kit folder belongs to the kit and is replaced on update, everything else belongs to the project. The scripts must know two places, the kit folder and the project root; how much rebuilding that is was not measured when the answer was given.
 
 In the context of a kit that writes into general root folders, facing collisions with any project's own files, we decided that the kit lives in one folder of its own in a target, to collide with nothing and to let update know exactly what it may touch, accepting that the scripts must tell the kit folder from the project root — 2026-12-07
+
+## Q-12 · K12: the name of the kit folder
+
+asked: 2026-12-07
+answer: "B — `monotrope/`, visible; against the orchestrator's recommendation A (`.monotrope/`, hidden)."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the name of the folder in which the kit lies in every project.
+  Intention: the name appears in every project, guide and path and is costly to change later; the product is called Monotrope in the README while the tracker and many files still say coding-harness (rename bead coding-harness-fjr, open).
+  Today: no such folder exists.
+  Repository change: the name is set in one place, the kit manifest.
+  Architecture change: none beyond Q-11.
+
+In the context of a kit folder that every project will carry, facing a choice between a hidden folder, a visible one with the product name and a neutral name, we decided on the visible folder `monotrope/`, to keep the working documents easy for people to find, accepting that the folder stands among the project's code — 2026-12-07
