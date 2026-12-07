@@ -123,3 +123,18 @@ context: |
   Architecture change: one declared source for what travels instead of two.
 
 In the context of two lists for what travels with the kit, facing an install command that needs one, we decided to unify them now into one list and drop the export manifest, to have one source before the proof, accepting more rebuilding before 2026-12-21 — 2026-12-07
+
+## Q-8 · K3: where the install command lives
+
+asked: 2026-12-07
+answer: "A — `python3 scripts/harness.py kit install <target>`; the logic lives in a module under scripts/kit/."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the call that brings the kit into a repository.
+  Intention: house rule 9 names one entry point for commands, scripts/harness.py (today: decide and log); scripts/kit/ already holds the probe and the manifest.
+  Today: no install command exists.
+  Repository change: scripts/harness.py gains the verb kit install <target> (later kit update); the logic is a module under scripts/kit/.
+  Architecture change: none — one entry point stays.
+
+In the context of one entry point for commands, facing a new install command, we decided that it is a verb of scripts/harness.py with its logic under scripts/kit/, to keep one command to learn and house rule 9 intact, accepting that harness.py grows — 2026-12-07
