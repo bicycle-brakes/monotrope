@@ -110,7 +110,8 @@ you never invent it. The answered record carries the complete decision
 statement with its `accepting` clause and the date of the day it is
 recorded; `draft` refuses a change whose answered record has none.
 
-Answers are: **yes** (Ja, ok — accepts the recommendation and its
+Answers are, for every question except the ADR question (whose yes and no keep
+their literal meaning): **yes** (Ja, ok — accepts the recommendation and its
 downside) · **option N** · **change criterion N to "…"** · **no, because …**. That is the decision record (MADR) in question form. Shorthand
 (work item, A-/G-point, invariant) only as a trailing note, never carrying the
 sentence. You ask only once all of the above stands.

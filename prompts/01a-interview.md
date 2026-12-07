@@ -56,7 +56,8 @@ go and read first.
 prerequisites are settled; of those, the one that brings the most open
 questions onto the frontier if its recommendation is taken. Word it so that
 yes (Ja, ok) accepts the recommendation and its shown downside; name up to two
-real alternatives and invent none. The ADR question keeps its literal yes/no
+real alternatives and invent none; with more, name the strongest two and the
+number omitted. The ADR question keeps its literal yes/no
 meaning and its answer is recorded exactly as stated. A decision with no
 defensible alternative is recorded with its reason, not asked
 (`docs/WORKFLOW.md`, The question protocol).

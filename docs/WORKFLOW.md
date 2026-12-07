@@ -236,7 +236,8 @@ one has dated yet ranks after the dated ones.
   their cap.
 - **Urgent first.** A security question, a leak-check block or a stop blocking
   every lane is still asked at once; if it has an open prerequisite, that
-  prerequisite is asked first.
+  prerequisite is asked first, and the two count as one question of their
+  change for the one-question rule.
 - **Who frames it.** A reviewer reports an ambiguity without choosing; the
   orchestrator frames the question. A bead note or a handover parks a question
   at once; it reaches the next 15:00 block once its prerequisites are settled.
@@ -2392,13 +2393,13 @@ one central check point or a fail-closed rule replaced the case repairs
   so far. The maintainer chooses; a case repair stays possible when the
   maintainer says so.
 - **By day the session stops and asks**; at night the rule below applies.
-  An appetite that runs out is not such a stop: by day and at night the
-  session extends it by itself once, up to twice the card's appetite, and
-  says so in its next status message or the night's ledger. By day it asks
-  at twice the appetite, at an open `[DECISION]` or at a structural choice
-  like this one; at night those cases go to the night rules (cut, park or
-  drop) (maintainer, 2026-10-30; `prompts/04-implement.md`, "The appetite
-  is a stop").
+  An appetite that runs out is not such a stop and never parks a lane: by
+  day and at night the session goes on with a doubled appetite and the
+  question enters the 15:00 block for information; at twice the appetite the
+  change is cut to a draft pull request listing the open findings (maintainer,
+  2026-10-30 and 2026-12-06; "The question protocol"). By day it asks at an
+  open `[DECISION]` or at a structural choice like this one; at night those
+  two cases go to the night rules.
 - **When no choke point closes it, the spec names the boundary.** On
   2026-10-30 the machine lock (bead coding-harness-p6mu) met the same
   mechanism in nine phase-6 rows: a protected descendant outliving the

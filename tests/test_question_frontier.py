@@ -177,5 +177,5 @@ def test_kit_points_to_decision_block() -> None:
     """Criterion 19: the kit template points to the workflow section and restates none of its rules."""
     text = _flat(TEMPLATE.read_text(encoding="utf-8"))
     assert 'section "The question protocol"' in text
-    for name in ("one list", "merge requests", "tie breaks"):
-        assert _flat(RULES[name]) not in text, f"the template restates the {name!r} rule"
+    for name, phrase in RULES.items():
+        assert _flat(phrase) not in text, f"the template restates the {name!r} rule"
