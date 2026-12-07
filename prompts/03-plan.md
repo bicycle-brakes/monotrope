@@ -1,6 +1,6 @@
 # Phase 3 · Plan
 
-**Model:** gpt-6.1-sol — Codex (`gpt-6.1-sol`) at effort `max`, started by
+**Model:** gpt-6.1-terra — Codex (`gpt-6.1-terra`) at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), started by
 `python3 scripts/stage2.py draft <change>`: one call writes spec, design and
 plan (phases 2, 2b and 3), and GLM 5.3 after two failed attempts; a mistake
 here is the most expensive one. Where Stage 2 is off, Opus 5.5 at effort
@@ -17,6 +17,12 @@ phase 4 needs from it.
 before any other content. It shows the maintainer the effect, the end and the
 limit of the change before a single file is named:
 
+When phase 3 ends, show a short contextual preface before the card — Topic,
+Intention, Today, Repository change, Architecture change, as `docs/WORKFLOW.md`
+sets them out — and then the card in the closing message, identical to the
+one in `plan.md`; the preface names no field of the card and asks for no
+approval of its own.
+
 ```text
 For you:     <what changes for the maintainer>
 Done when:   <the evidence that will show it holds>
@@ -26,8 +32,7 @@ Pre-mortem:  suppose it failed: most likely because <one reason>
 Starts unless you say stop.
 ```
 
-The pre-mortem is one line with one reason, never a list of risks. When phase 3
-ends, show the card in the closing message, identical to the one in `plan.md`.
+The pre-mortem is one line with one reason, never a list of risks.
 While the maintainer has not said stop, phase 4 starts once the card is shown;
 no "ok" is needed. When phase 3 runs as a subagent or through the runner, the
 orchestrating session shows the card to the maintainer unchanged; the veto
@@ -37,9 +42,9 @@ A card **widens** the scope when its `For you:` or `Done when:` line includes
 what `spec.md` names as a non-goal or no acceptance criterion covers, and the
 appetite when its `Appetite:` is larger than one `decisions.md` or `spec.md`
 states (where neither states one, the card's appetite widens nothing). A
-widening card needs the maintainer's "ok" before phase 4 starts: its last line
-names what widens and asks for that "ok" in place of `Starts unless you say
-stop.`
+widening card needs the maintainer's yes (Ja, ok) before phase 4 starts: it
+keeps its six fixed lines, and its last line names what widens and is worded so
+that yes accepts the wider scope, in place of `Starts unless you say stop.`
 
 Required:
 
@@ -49,11 +54,22 @@ Required:
 - **Per acceptance criterion the test** that holds it, and the fault that test
   would have to meet to go red — as entries of the criterion ledger below.
 - **What you do not touch**, where the obvious reading would include it.
+- **Held paths go to the orchestrator.** A stage-2 implement or repair
+  attempt never commits a held path: `provenance.yaml`,
+  `decisions/gates.yaml`, `model-endpoints.yaml`, `.claude/`, `.codex/`,
+  `.agents/`, `.pi/`, `.mcp.json`, `CLAUDE.md`, `prompts/`, `templates/`,
+  `.github/`, `.beads/`, `AGENTS.md`, `README.md`, `docs/journal/`, and every prefix whose
+  `allowed` classes in the committed `provenance.yaml` are exactly
+  `human-decided`; the runner matches them as prefixes in any letter case, so
+  `claude.md` or `README.md.bak` is held too. Every step that edits one of
+  them, however small the edit, is assigned in the plan to the orchestrator,
+  as a bootstrap edit after the accepted attempt; the attempt is never told
+  to make it.
 - **No longer than the change.** A plan with more lines than the diff it
   describes is a finding, not diligence. What fits in one sentence stays one
   sentence.
 - **Carry an Explore fallback forward.** When `research.md` records a
-  Stage-1 route because Stage 2 was off or Z.ai unavailable, copy that route,
+  Stage-1 route because Stage 2 was off, copy that route,
   model and reason into `plan.md`; phase 1 cannot write it here before this
   file exists.
 

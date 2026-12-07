@@ -36,9 +36,38 @@
 #               gets it. A gate that asks when a file last changed cannot
 #               answer from the one commit a hosted checkout holds, and says
 #               so with exit 3 instead of guessing (bead coding-harness-qd7).
+#   subsets     optional list, verify gates only: the named local subsets
+#               this gate also belongs to. `docs` is the document gates the
+#               draft verb runs after writing spec, design and plan
+#               (`verify_all.sh --job docs`) instead of the whole verify job;
+#               it adds no CI job and drops no gate from `verify` (bead
+#               coding-harness-77qj).
+#   cost        closed vocabulary, required (bead coding-harness-bxxt.1):
+#               seconds / minutes — the cost class of one run of the gate.
+#               The local runner orders a run by it, every seconds gate
+#               before the first minutes gate, declaration order kept within
+#               a class. The cost class also decides who needs the machine's
+#               verify slot (bead coding-harness-bxxt.6): a minutes gate
+#               does, a seconds gate does not. The seconds gates run before
+#               admission is requested, all of them, and every red one is
+#               reported together; a red blocking one ends the run without
+#               queueing. The minutes gates then run inside one admission
+#               and stop at the first red blocking gate, naming the gates
+#               not run. A tree that changed during the wait has its seconds
+#               gates run again. Hosted CI runs every gate whatever failed
+#               before. A gate that takes minutes and is declared seconds
+#               runs outside the slot and loads the machine unadmitted.
+#   needs_admission  optional boolean (bead coding-harness-bxxt.6): true
+#               puts a seconds gate inside the admission all the same - for
+#               a gate that writes state other runs share. No gate needs it
+#               today: the audit of 2026-11-14 read every seconds gate and
+#               ran six lanes of them at once with the serial verdicts
+#               (plans/changes/verify-cheap-before-admission/
+#               seconds-gate-audit.md: what each gate writes, how it was
+#               measured, and its limits).
 #   reason      why this gate exists, in one sentence.
 
-schema_version: 2
+schema_version: 3
 
 # The interpreters this repository is checked under, oldest first (bead
 # coding-harness-ei0). The verify job runs once per entry, as one leg each; the
@@ -50,17 +79,19 @@ tools:
 gates:
   - id: pytest
     title: The test suite passes
-    command: python3 -m pytest tests/ -q
+    command: python3 -m pytest tests/ -q -n auto
     job: verify
+    cost: minutes
     enforcement: block
     floor: true
     placement: both
-    reason: The suite is the base verdict of every change; make verify runs it first.
+    reason: The suite is the base verdict of every change; as a minutes gate a local run reaches it after every seconds gate.
 
   - id: ruff-check
     title: The linter finds nothing
     command: python3 -m ruff check scripts/ tests/
     job: verify
+    cost: seconds
     enforcement: block
     floor: true
     placement: both
@@ -70,6 +101,7 @@ gates:
     title: Every file is already formatted
     command: python3 -m ruff format --check scripts/ tests/
     job: verify
+    cost: seconds
     enforcement: block
     floor: false
     placement: both
@@ -79,6 +111,7 @@ gates:
     title: The kit probe holds over the tracked tree
     command: python3 scripts/kit/probe.py --strict
     job: verify
+    cost: minutes
     enforcement: block
     floor: true
     placement: both
@@ -88,9 +121,11 @@ gates:
     title: Plans hygiene holds (built means archived, no one-sided handover)
     command: python3 scripts/plans_registry.py --check
     job: verify
+    cost: seconds
     enforcement: block
     floor: true
     placement: both
+    subsets: [docs]
     needs_tracker: true
     reason: The two lifecycle rules need a runner; `make staleness` is the same command. The bead coupling reads the tracker render (bead 1jg.3).
 
@@ -98,18 +133,22 @@ gates:
     title: Documentation frontmatter, links and anchors resolve
     command: python3 scripts/check_docs.py
     job: verify
+    cost: seconds
     enforcement: report
     floor: false
     placement: both
+    subsets: [docs]
     reason: Scharf geschaltet wird er, sobald bt8 die 35 gemessenen Korpus-Befunde (governance/WORKFLOW-Links, Frontmatter-Luecken) abgearbeitet hat — bis dahin meldet er und blockiert nicht.
 
   - id: frontmatter-current
     title: Every held document's updated date is current
     command: python3 scripts/check_frontmatter_current.py
     job: verify
+    cost: seconds
     enforcement: block
     floor: false
     placement: both
+    subsets: [docs]
     needs_history: true
     reason: A header older than its document's last change misleads every reader, and the maintainer asked that a stale one cannot be merged (bead coding-harness-qd7).
 
@@ -117,6 +156,7 @@ gates:
     title: The rendered bead export parses line by line
     command: python3 scripts/check_bead_export.py
     job: verify
+    cost: seconds
     enforcement: block
     floor: true
     placement: both
@@ -127,61 +167,125 @@ gates:
     title: Every cited bead id resolves in the export
     command: python3 scripts/check_dangling_bead_ids.py
     job: verify
+    cost: seconds
     enforcement: block
     floor: true
     placement: both
+    subsets: [docs]
     needs_tracker: true
     reason: A citation of an unknown bead silently severs the provenance chain. The same tracker render as bead-export, via BEAD_RENDER in CI (bead 1jg.3).
+
+  - id: finding-duplicates
+    title: New or changed duplicate rows use the one canonical form
+    command: python3 scripts/check_finding_duplicates.py
+    job: verify
+    cost: seconds
+    enforcement: block
+    floor: false
+    placement: both
+    reason: A duplicate in a free form credits the wrong model in the per-model counts; history is never demanded a rewrite, only rows added or changed against the merge base with origin/main are checked (bead coding-harness-qut1; maintainer allowed this edit explicitly, 2026-11-19).
 
   - id: decision-continuity
     title: Every interview decision stays mapped; every amendment has its ADR
     command: python3 scripts/check_decision_continuity.py
     job: verify
+    cost: seconds
     enforcement: block
     floor: true
     placement: both
+    subsets: [docs]
     reason: Decisions vanish by silent rewrite (gap P1) — this gate turns vanishing into a finding (maintainer decision 5, 2026-09-19).
 
   - id: adr-answers
     title: Every feature has the maintainer's answer to the ADR question
     command: python3 scripts/check_adr_answers.py
     job: verify
+    cost: seconds
     enforcement: block
     floor: false
     placement: both
+    subsets: [docs]
     reason: A feature merged with the ADR question unanswered is the failure the LakeSwitch pilot measured three times; the gate holds existence and format, the maintainer's merge confirms the answer.
 
   - id: interview-minimums
     title: The phase-1a interview is owed where the class minimums stand
     command: python3 scripts/check_interview_minimums.py
     job: verify
+    cost: seconds
     enforcement: block
     floor: false
     placement: both
+    subsets: [docs]
     reason: A feature that merged without its maintainer's answers is the guess phase 1a exists to prevent (maintainer, 2026-10-08); the gate counts distinct answered records per class, sees ADR paths in every diff state, and holds the stock exempt before its cut-off.
+
+  - id: question-context
+    title: Every new answered interview record keeps its context
+    command: python3 scripts/check_question_context.py
+    job: verify
+    cost: seconds
+    enforcement: block
+    floor: false
+    placement: both
+    subsets: [docs]
+    reason: The interview showed each question's context and the record dropped it (maintainer, 2026-10-14, bead coding-harness-zs7); the gate holds every answered record from its own recording day on to one non-blank `context` value — presence only, older answers stay exempt (ADR 0018).
 
   - id: criterion-ledger
     title: Every test a plan names for an acceptance criterion still exists
     command: python3 scripts/check_criterion_ledger.py
     job: verify
+    cost: seconds
     enforcement: block
     floor: false
     placement: both
+    subsets: [docs]
     reason: Deleting 29 of 30 criterion tests left make verify green (bead coding-harness-909), so every test a plan's criterion ledger names must still exist, while the change is live and after it is archived (ADR 0013).
+
+  - id: research-handoff
+    title: What a research run hands to the interview and the spec stays measured
+    command: python3 scripts/check_research_handoff.py
+    job: verify
+    cost: seconds
+    enforcement: block
+    floor: false
+    placement: both
+    subsets: [docs]
+    reason: A research decision that never reached the maintainer is the loss the swarm exists to prevent (bead coding-harness-icw), so every complete research-swarm/v2 run's obligations need linked maintainer answers, the spec's neighbours header must follow the runs' confirmed paths, and every criterion basis must name supported claims or answered records; a change without v2 evidence is a reported exemption.
+
+  - id: guard-test-environment
+    title: Verification never runs with a guard test's planting switch present
+    command: python3 scripts/check_guard_test_environment.py
+    job: verify
+    cost: seconds
+    enforcement: block
+    floor: false
+    placement: both
+    reason: A guard test plants its real fault only under STAGE2_PLANT_FAULT, set by the repair runner in the planted proof run alone (ADR 0023, bead coding-harness-0ho); a green suite run with the switch present would count planted faults as passing proof, so repeatable guard proofs must never count as green verification.
 
   - id: gate-schema
     title: This gate file satisfies its own schema
     command: python3 scripts/ci_gates.py --check-schema
     job: verify
+    cost: seconds
     enforcement: block
     floor: true
     placement: both
     reason: A malformed gate file would silence every runner at once — it is checked like any other input.
 
+  - id: agent-policy-drift
+    title: Claude Code permissions and the hook registrations are what the agent policy renders
+    command: python3 scripts/agent_policy.py check
+    job: verify
+    cost: seconds
+    enforcement: block
+    floor: false
+    placement: both
+    reason: One policy list for every harness (bead coding-harness-r7zc); a hand edit of .claude/settings.json or .agents/hooks.json that drifts from scripts/agent_policy.py must fail verification (criterion 13).
+
   - id: ci-drift
     title: ci.yml is exactly what the gate file generates
     command: python3 scripts/ci_gates.py --check-ci
     job: verify
+    cost: seconds
     enforcement: block
     floor: true
     placement: both
@@ -191,6 +295,7 @@ gates:
     title: ramp valves — dated transitions turn loud on their date
     command: python3 scripts/ramp_valves.py
     job: verify
+    cost: seconds
     enforcement: block
     floor: false
     placement: both
@@ -200,6 +305,7 @@ gates:
     title: The branch ruleset asks for what rule RB-M6 asks
     command: RULESET_ASSERT=1 python3 -m pytest tests/test_repo_settings.py -q -rs
     job: verify
+    cost: seconds
     enforcement: block
     floor: false
     placement: writer
@@ -212,10 +318,13 @@ gates:
       globs: |
         **/*.md
         !docs/journal/**
+        !tools/pi/node_modules/**
     job: verify
+    cost: seconds
     enforcement: report
     floor: false
     placement: both
+    subsets: [docs]
     reason: Prose hygiene is reported, not blocked — the linter's taste is not a merge criterion.
 
   - id: lychee
@@ -224,6 +333,7 @@ gates:
     with:
       args: --no-progress README.md docs/
     job: verify
+    cost: seconds
     enforcement: advisory
     floor: false
     placement: hosted
@@ -231,8 +341,9 @@ gates:
 
   - id: plans-registry-strict
     title: Plans hygiene holds strictly against the outside world
-    command: python3 scripts/plans_registry.py --check --strict
+    command: git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*' && python3 scripts/plans_registry.py --check --strict --branches
     job: drift
+    cost: seconds
     enforcement: block
     floor: true
     placement: both
@@ -243,6 +354,7 @@ gates:
     title: Research notes not reviewed for more than 90 days are listed
     command: python3 scripts/check_research_currency.py
     job: drift
+    cost: seconds
     enforcement: report
     floor: false
     placement: both

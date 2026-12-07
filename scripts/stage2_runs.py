@@ -24,6 +24,13 @@ What it cannot count, it says so:
 - a `Phase 6` mark is counted as written; what the reviewer agreed or
   disagreed with is the mark's own business.
 
+Criterion 4 runs the runner's own declaration check, so it inherits the
+subscription-terms rule (bead coding-harness-dcu3), by intent: a Z.ai route
+without a dated terms record is not cleared, so `--rev` at a commit before
+that record reports both GLM routes as not cleared ("no dated reading"); and
+the count is judged against the run's UTC date, so a route clears no longer
+once its `valid_until` day has passed.
+
 `--rev <commit>` reads every file from that commit through git; without it the
 working tree is read. Exit: 0 printed, 2 a change not found or a bad argument.
 """
@@ -52,7 +59,8 @@ SEVERITY_ORDER = ("BLOCKER", "MAJOR", "MINOR")
 # The loop's GLM route stood in stage2.py until ADR 0011 moved the loop to OpenCode Go; the runs this
 # script counts went through it, and `model-endpoints.yaml` still declares it, so criterion 4 keeps
 # naming it. Whether criterion 4 now also names the OpenCode Go rungs is the maintainer's call.
-# The tuple now routes the repair too (ADR 0015), so it is read from stage2.py and cannot drift.
+# The tuple routes the draft's fallback and keeps historical GLM repair runs counted (ADR 0015, superseded
+# by ADR 0017: the repair itself is Codex now), so it is read from stage2.py and cannot drift.
 GLM = stage2.GLM
 FOREIGN_ROUTES = (stage2.CODEX, GLM, stage2.GLM_FLASH)
 SEVERITY = stage2.ROW_COLUMNS.index("Severity")
@@ -133,7 +141,10 @@ def measure(findings: str, research: str = "") -> Counts:
         if (
             "Broke a test" in header
             and len(cells) == len(header)
-            and cells[header.index("Broke a test")].lower() == "yes"
+            # The runner writes `yes — <anchor>` since a repair states the proof it ran (#199 of the
+            # review); a bare `yes` and a `yes — …` both count, and only the leading word decides.
+            and stage2.marks_a_test(cells[header.index("Broke a test")])
+            and cells[header.index("Broke a test")].strip().lower().startswith("yes")
         ):
             counts.broke += 1
         if stage2._furniture(cells):

@@ -18,6 +18,7 @@ import functools
 import re
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -68,6 +69,16 @@ def test_the_kit_actually_carries_something() -> None:
     assert len(verteilt["mechanismus"]) >= 20, (
         f"only {len(verteilt['mechanismus'])} file(s) in the mechanism — the survey of 2026-09-08 measured 27"
     )
+
+
+def test_guard_environment_gate_script_travels_with_its_gate() -> None:
+    """An adopter receives the executable named by the carried guard gate."""
+    gates = yaml.safe_load((REPO_ROOT / "decisions/gates.yaml").read_text(encoding="utf-8"))["gates"]
+    gate = next(gate for gate in gates if gate["id"] == "guard-test-environment")
+    script = gate["command"].split()[1]
+    assert probe.rolle("decisions/gates.yaml")[0] == "mechanismus"
+    assert (REPO_ROOT / script).is_file()
+    assert probe.rolle(script)[0] == "mechanismus", "the kit carries the gate without its script"
 
 
 def test_every_rule_carries_a_reason() -> None:
@@ -219,6 +230,34 @@ def _kit_dateien() -> list[Path]:
     return sorted(p for p in KIT.rglob("*") if p.is_file() and p.suffix in (".py", ".yaml", ".md"))
 
 
+@pytest.mark.parametrize("helper", ["explorer", "reviewer"])
+def test_helper_names_in_kit_prose_still_count_as_phases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, helper: str
+) -> None:
+    prose = tmp_path / "prose.md"
+    prose.write_text(f"spec plan implement verify {helper}.md", encoding="utf-8")
+    monkeypatch.setattr(sys.modules[__name__], "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(sys.modules[__name__], "_kit_dateien", lambda: [prose])
+    with pytest.raises(AssertionError, match="names 5 of the seven phase names"):
+        test_the_kit_does_not_describe_the_phases()
+
+
+@pytest.mark.parametrize("helper", ["explorer", "reviewer"])
+def test_helper_names_in_endpoint_case_ids_do_not_count_as_phases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, helper: str
+) -> None:
+    case = tmp_path / "cases.py"
+    case.write_text(
+        "spec plan implement verify "
+        "tests.test_model_endpoints::test_every_agent_model_resolves_to_a_declared_endpoint"
+        f"[{helper}.md-claude-haiku-5-5]",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(sys.modules[__name__], "REPO_ROOT", tmp_path)
+    monkeypatch.setattr(sys.modules[__name__], "_kit_dateien", lambda: [case])
+    test_the_kit_does_not_describe_the_phases()
+
+
 def test_the_kit_does_not_describe_the_phases() -> None:
     """The kit calls the workflow, it does not describe it.
 
@@ -236,6 +275,15 @@ def test_the_kit_does_not_describe_the_phases() -> None:
         # separation the test went red because `REIST_NICHT` names six test
         # cases whose pytest ID carries the prompt file name.
         text = re.sub(r"\d\d-[a-z]+\.md", "", text)
+        # The same holds for the two helper definitions' file names in a pytest
+        # case ID (`explorer.md`, `reviewer.md`, bead coding-harness-9ll).
+        text = re.sub(
+            r"(tests\.test_model_endpoints::"
+            r"test_every_agent_model_resolves_to_a_declared_endpoint\[)"
+            r"(?:explorer|reviewer)\.md(?=-[^\]\n]+\])",
+            r"\1",
+            text,
+        )
         genannt = [ph for ph in PHASEN if ph in text]
         assert len(genannt) < 5, (
             f"{p.relative_to(REPO_ROOT)} names {len(genannt)} of the seven phase names "
@@ -307,7 +355,7 @@ def test_the_role_check_goes_red_when_a_rule_is_removed(monkeypatch: pytest.Monk
     assert all(p.startswith("Makefile") for p in offen), offen[:5]
     v = probe.pruefe(faelle=GRUENE_FAELLE)
     assert _blockt(v), "unclassified files do not block"
-    assert "unter keine Regel" in _blockgruende(v), _blockgruende(v)
+    assert "fall under no rule" in _blockgruende(v), _blockgruende(v)
 
 
 def test_the_reason_check_goes_red_on_an_invented_reason(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -332,7 +380,7 @@ def test_an_entry_whose_case_disappeared_goes_red(monkeypatch: pytest.MonkeyPatc
     # A case set that does NOT contain exactly this entry.
     v = probe.pruefe(faelle=GRUENE_FAELLE)
     assert _blockt(v), f"{ein_eintrag} has no case any more and still does not block"
-    assert "keinen Fall mehr" in _blockgruende(v), _blockgruende(v)
+    assert "no case any more" in _blockgruende(v), _blockgruende(v)
 
 
 def test_the_cap_goes_red_when_the_list_grows(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -343,7 +391,7 @@ def test_the_cap_goes_red_when_the_list_grows(monkeypatch: pytest.MonkeyPatch) -
     monkeypatch.setattr(probe, "REIST_NICHT", gewachsen)
     v = probe.pruefe(faelle=GRUENE_FAELLE)
     assert _blockt(v), "the list has grown beyond the cap without the cap taking effect"
-    assert "Deckel" in _blockgruende(v), _blockgruende(v)
+    assert "the cap stands" in _blockgruende(v), _blockgruende(v)
 
 
 def test_the_probe_detects_tampering_with_the_workflow_role(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -356,3 +404,152 @@ def test_the_probe_detects_tampering_with_the_workflow_role(monkeypatch: pytest.
     v = probe.pruefe(faelle={**GRUENE_FAELLE, "tests.test_ci::test_workflow_hat_phasen": True})
     assert "docs/WORKFLOW.md" not in probe.nach_rolle()["mechanismus"], "the role change has no effect"
     assert v is not None
+
+
+def test_codeowners_coverage_in_empty_instance(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 9 of codeowners-coverage: the probe gives the instance its own roster and owners file, the
+    coverage check holds on them, and the probe's verdict counts only a pass of the enforcer.
+
+    Planted faults: the probe keeps the source handle; the enforcer is skipped, missing, red or exempted.
+    """
+    from test_repo_settings import codeowners_findings
+
+    source_text = (
+        'roles:\n  owner:\n    handle: "@fixture-source"\npaths:\n  - prefix: docs/adr/\n    allowed: [human-decided]\n'
+    )
+    (tmp_path / "provenance.yaml").write_text(source_text, encoding="utf-8")
+    handle = probe.schreibe_besitzer(tmp_path)
+
+    source = yaml.safe_load(source_text)
+    ours = {r["handle"] for r in source["roles"].values() if r.get("handle")}
+    instance = yaml.safe_load((tmp_path / "provenance.yaml").read_text(encoding="utf-8"))
+    theirs = {r["handle"] for r in instance["roles"].values() if r.get("handle")}
+    assert theirs == {handle}
+    assert handle not in ours
+    assert handle in (tmp_path / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
+    assert not any(h in (tmp_path / ".github" / "CODEOWNERS").read_text(encoding="utf-8") for h in ours)
+
+    assert codeowners_findings(tmp_path) == []
+
+    # Plant the fault: the rewrite does nothing, so the instance keeps the source handle. The check goes red.
+    (tmp_path / "provenance.yaml").write_text(source_text, encoding="utf-8")
+    with monkeypatch.context() as patch:
+        patch.setattr(probe, "re", SimpleNamespace(sub=lambda _pattern, _replacement, text: text))
+        probe.schreibe_besitzer(tmp_path)
+    assert codeowners_findings(tmp_path) == ["docs/adr/: its own entry names no roster owner"]
+
+    def blocks(faelle: dict[str, bool], reist_nicht: dict[str, str] | None = None) -> str:
+        if reist_nicht is not None:
+            probe.REIST_NICHT, saved = reist_nicht, probe.REIST_NICHT
+        try:
+            return _blockgruende(probe.pruefe(faelle=faelle))
+        finally:
+            if reist_nicht is not None:
+                probe.REIST_NICHT = saved
+
+    assert "coverage enforcer" not in blocks({**GRUENE_FAELLE, probe.BESITZER_FALL: True})
+    for faelle in (GRUENE_FAELLE, {**GRUENE_FAELLE, probe.BESITZER_FALL: False}):  # skipped or missing, then red
+        assert "did not pass in the probe" in blocks(faelle)
+    exempt = {**probe.REIST_NICHT, probe.BESITZER_FALL: "bestand-dieses-repos"}
+    assert "exempted in REIST_NICHT" in blocks({**GRUENE_FAELLE, probe.BESITZER_FALL: True}, exempt)
+
+
+def test_research_handoff_checker_and_tests_travel() -> None:
+    """Criterion 32 of research-swarm: the gate travels with its script, its derivation and its fixture tests.
+
+    Planted fault: the gate file travels while its script, the shared derivation or the tests stay behind in
+    a catch-all rule.
+    """
+    for path in (
+        "scripts/check_research_handoff.py",
+        "scripts/research_handoff.py",
+        "tests/test_research_handoff.py",
+    ):
+        rule = probe.rolle(path)
+        assert rule is not None and rule[0] == "mechanismus", path
+        assert rule[1] == path, f"{path} is left to the catch-all {rule[1]}"
+
+
+def test_finding_duplicates_gate_and_dependencies_travel() -> None:
+    """The carried gate must include its script, reader and fixture tests."""
+    for path in (
+        "scripts/check_finding_duplicates.py",
+        "scripts/findings_reader.py",
+        "tests/test_finding_duplicates.py",
+    ):
+        rule = probe.rolle(path)
+        assert rule is not None and rule[0] == "mechanismus", path
+        assert rule[1] == path, f"{path} is left to the catch-all {rule[1]}"
+
+
+def test_detached_launcher_travels_with_dependencies() -> None:
+    """Criterion 10 of detached-job-launcher: the launcher, its tests and every repository module it
+    imports travel as mechanism, each by a rule of its own.
+
+    Planted fault: the launcher travels while a module it imports, or its tests, stay behind in a catch-all.
+    """
+    import ast
+
+    source = REPO_ROOT / "scripts" / "jobs.py"
+    imported = {
+        alias.name.split(".")[0]
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Import)
+        for alias in node.names
+    } | {
+        node.module.split(".")[0]
+        for node in ast.walk(ast.parse(source.read_text(encoding="utf-8")))
+        if isinstance(node, ast.ImportFrom) and node.module and node.level == 0
+    }
+    local = sorted(name for name in imported if (REPO_ROOT / "scripts" / f"{name}.py").is_file())
+    for path in ("scripts/jobs.py", "tests/test_jobs.py", *(f"scripts/{name}.py" for name in local)):
+        rule = probe.rolle(path)
+        assert rule is not None and rule[0] == "mechanismus", path
+        assert rule[1] == path, f"{path} is left to the catch-all {rule[1]}"
+    # The tests import the verification module for its constants; it travels as well.
+    assert probe.rolle("scripts/verify_lock.py")[0] == "mechanismus"
+
+
+def test_probe_rewrites_handle_quote_forms(tmp_path: Path) -> None:
+    """Double-quoted, single-quoted and unquoted handles are all replaced; a null handle stays null."""
+    (tmp_path / "provenance.yaml").write_text(
+        "roles:\n"
+        '  a:\n    handle: "@source"\n'
+        "  b:\n    handle: '@source'\n"
+        "  c:\n    handle: source-owner  # unquoted\n"
+        "  d:\n    handle: null\n"
+        "  e:\n    handle: ~\n"
+        "paths: []\n",
+        encoding="utf-8",
+    )
+    probe.schreibe_besitzer(tmp_path)
+    roles = yaml.safe_load((tmp_path / "provenance.yaml").read_text(encoding="utf-8"))["roles"]
+    assert {name: role["handle"] for name, role in roles.items()} == {
+        "a": probe.PROBE_HANDLE,
+        "b": probe.PROBE_HANDLE,
+        "c": probe.PROBE_HANDLE,
+        "d": None,
+        "e": None,
+    }
+
+
+@pytest.mark.parametrize(("outcome", "passed"), [("", True), ("<failure/>", False)], ids=["passed", "failed"])
+def test_probe_junit_case_key_contract(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome: str, passed: bool
+) -> None:
+    """Every spelling the probe declares for the enforcer is a key of the case map it reads from junit.xml."""
+
+    def run(*_args: object, **_kwargs: object) -> None:
+        (tmp_path / "junit.xml").write_text(
+            '<testsuites><testsuite><testcase classname="tests.test_repo_settings" '
+            f'name="test_codeowners_covers_every_human_decided_path">{outcome}</testcase></testsuite></testsuites>',
+            encoding="utf-8",
+        )
+
+    with monkeypatch.context() as patch:
+        patch.setattr(probe.subprocess, "run", run)
+        cases = probe._faelle(tmp_path)
+    spellings = {value for name, value in vars(probe).items() if name.startswith("BESITZER_FALL")}
+    assert spellings and spellings <= set(cases), f"declared {spellings}, the case map holds {set(cases)}"
+    verdict = _blockgruende(probe.pruefe(faelle={**GRUENE_FAELLE, **cases}))
+    assert ("did not pass in the probe" in verdict) is not passed

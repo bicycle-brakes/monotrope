@@ -1,10 +1,23 @@
 {
   "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/scripts/agent_policy_hooks.py\" claude-code",
+            "timeout": 10,
+            "type": "command"
+          }
+        ],
+        "matcher": "Bash|.*merge_pull_request"
+      }
+    ],
     "SessionStart": [
       {
         "hooks": [
           {
-            "command": "\"$CLAUDE_PROJECT_DIR\"/tools/bd prime --hook-json",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/tools/claude-code/hooks/beads-start.sh\"",
+            "timeout": 420,
             "type": "command"
           }
         ],
@@ -13,16 +26,25 @@
     ]
   },
   "permissions": {
+    "allow": [
+      "Bash(python3 scripts/enqueue_pr.py *)",
+      "Bash(.venv/bin/python scripts/enqueue_pr.py *)"
+    ],
     "ask": [
       "Bash(gh pr merge *)",
       "Bash(gh -* pr merge*)",
       "Bash(gh pr -* merge *)",
-      "Bash(gh api *merge*)",
-      "Bash(gh api *Merge*)",
+      "Bash(gh api *PUT*pulls/*/merge*)",
+      "Bash(gh api *pulls/*/merge*PUT*)",
+      "Bash(gh api *query=*mergePullRequest*)",
+      "Bash(gh api *query=*enablePullRequestAutoMerge*)",
+      "Bash(gh api *query=*enqueuePullRequest*)",
       "Bash(gh alias set *)",
       "Bash(git push *main*)",
       "mcp__*__merge_pull_request",
       "Bash(codex *)",
+      "Bash(python3 scripts/enqueue_pr.py * --maintainer*)",
+      "Bash(.venv/bin/python scripts/enqueue_pr.py * --maintainer*)",
       "mcp__omnigent__sys_advise_models"
     ],
     "deny": [
@@ -35,6 +57,7 @@
       "mcp__omnigent__sys_terminal_close",
       "mcp__omnigent__sys_session_create",
       "mcp__omnigent__sys_session_send",
+      "mcp__omnigent__sys_session_message",
       "mcp__omnigent__sys_session_close",
       "mcp__omnigent__sys_session_rename",
       "mcp__omnigent__sys_session_share",
@@ -46,6 +69,7 @@
       "mcp__omnigent__sys_cancel_task",
       "mcp__omnigent__sys_read_inbox",
       "mcp__omnigent__sys_add_policy",
+      "mcp__omnigent__ui_open_file",
       "mcp__omnigent__update_comment",
       "mcp__omnigent__browser_navigate",
       "mcp__omnigent__browser_click",

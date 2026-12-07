@@ -62,11 +62,29 @@ rules:
   - prefix: docs/WORKFLOW.md
     rolle: mechanismus
     reason: "die sieben Phasen, ihre Artefakte, das Modell je Phase und die Sitzungsuebergabe. Nennt keine Domaene ausser im Verbot, eine zu nennen"
+  - prefix: docs/testing.md
+    rolle: mechanismus
+    reason: "the test strategy of the workflow in six layers; links only files that travel, names no count of this repository (bead coding-harness-vxwp)"
 
   # --- der Mechanismus -------------------------------------------------------
+  - prefix: scripts/agent_policy.py
+    rolle: mechanismus
+    reason: "the harness-neutral permission check and the renderer of the host configuration (bead coding-harness-r7zc); travels with the gate agent-policy-drift"
+  - prefix: scripts/agent_policy_hooks.py
+    rolle: mechanismus
+    reason: "the thin hook adapters for Claude Code and Antigravity that call the shared check (bead coding-harness-r7zc)"
+  - prefix: scripts/merge_guard.py
+    rolle: mechanismus
+    reason: "the one list of merge ask rules, read by the agent policy (ADR 0008)"
+  - prefix: scripts/omnigent_policy.py
+    rolle: mechanismus
+    reason: "the Omnigent deny and ask list, read by the agent policy and rendered into the host configuration"
   - prefix: scripts/_verdict.py
     rolle: mechanismus
     reason: "das gemeinsame Exit-Vokabular. Haengt an nichts"
+  - prefix: scripts/venv_guard.py
+    rolle: mechanismus
+    reason: "the startup guard every script with a PyYAML, Jinja2 or pydantic import loads first; it uses the standard library only and leaves a kit instance without a .venv as it was (bead coding-harness-s55e)"
   - prefix: scripts/gate_record.py
     rolle: mechanismus
     reason: "der Abnahme-Automat. 30 von 30 Faellen gruen in der Leerprobe"
@@ -76,15 +94,48 @@ rules:
   - prefix: scripts/ci_gates.py
     rolle: mechanismus
     reason: "liest decisions/gates.yaml als die eine Gate-Liste und leitet ci.yml ab, plus die Sperrklinken (D-10, bead bo0)"
+  - prefix: scripts/mutation_evidence.py
+    rolle: mechanismus
+    reason: "the gate ratchet's analyzer; tests/test_ci.py travels and imports it (bead coding-harness-diic)"
   - prefix: scripts/verify_all.sh
     rolle: mechanismus
     reason: "der lokale Lauf: haelt keine Kommandos, fragt ci_gates.py (bead bo0)"
+  - prefix: scripts/verify_run.py
+    rolle: mechanismus
+    reason: "the two-phase scheduler of the one gate list: cheap gates before admission, one admission for the protected ones; verify_all.sh execs it and scripts.stage2 calls it in-process (bead coding-harness-bxxt.6)"
+  - prefix: scripts/verify_lock.py
+    rolle: mechanismus
+    reason: "die rechnerweite Zulassung des Laufs (Warteschlange, freier Speicher), die scripts.verify_run um die geschuetzten Gates hält; ohne sie ist der exportierte Lauf nicht betretbar (bead coding-harness-p6mu)"
+  - prefix: scripts/jobs.py
+    rolle: mechanismus
+    reason: "the detached job launcher: start, list and stop of a command that outlives the launching session; standard library only, it travels with scripts/job_containment.py (bead coding-harness-a6ns.1)"
+  - prefix: scripts/job_containment.py
+    rolle: mechanismus
+    reason: "the one owner of finding and ending a detached job's processes, which scripts/jobs.py stop imports; standard library only (bead coding-harness-a6ns.1)"
+  - prefix: scripts/verify_duration.py
+    rolle: mechanismus
+    reason: "the runner's measured durations: appended under the shared state root and read by its small reader; a dependency of the shared scheduler (bead coding-harness-1um6)"
+  - prefix: scripts/check_finding_duplicates.py
+    rolle: mechanismus
+    reason: "the finding-duplicates gate travels, so its check must travel with it"
+  - prefix: scripts/findings_reader.py
+    rolle: mechanismus
+    reason: "the finding-duplicates gate imports this shared reader"
   - prefix: scripts/check_docs.py
     rolle: mechanismus
     reason: "Frontmatter-, Link- und Anchor-Pruefung fuer die Dokumentation (bead bo0)"
   - prefix: scripts/check_frontmatter_current.py
     rolle: mechanismus
     reason: "the check behind the gate frontmatter-current — the gate file travels, so its script does (bead coding-harness-qd7)"
+  - prefix: scripts/hooks/stamp_staged.py
+    rolle: mechanismus
+    reason: "the commit hook's stamp of staged held documents; it imports check_frontmatter_current.py, which travels (bead coding-harness-yv9i.2)"
+  - prefix: scripts/hooks/install_stamp_hook.py
+    rolle: mechanismus
+    reason: "the one writer of the stamp call line; a kit instance wires its own hook with it (bead coding-harness-yv9i.2)"
+  - prefix: scripts/check_guard_test_environment.py
+    rolle: mechanismus
+    reason: "the guard-test-environment gate travels, so its presence-check script must travel with it"
   - prefix: scripts/check_research_currency.py
     rolle: mechanismus
     reason: "the list behind the gate research-currency — the gate file travels, so its script does; without docs/research/ it says not measured (bead coding-harness-pu9)"
@@ -97,15 +148,27 @@ rules:
   - prefix: scripts/check_criterion_ledger.py
     rolle: mechanismus
     reason: "the check behind the gate criterion-ledger — the gate file travels, so its script does (ADR 0013)"
+  - prefix: scripts/check_research_handoff.py
+    rolle: mechanismus
+    reason: "the check behind the gate research-handoff - the gate file travels, so its script does (bead coding-harness-icw)"
+  - prefix: scripts/research_handoff.py
+    rolle: mechanismus
+    reason: "the one derivation of the obligation inventory, shared by the research runner and the gate research-handoff, so it travels with the gate (bead coding-harness-icw)"
   - prefix: scripts/check_interview_minimums.py
     rolle: mechanismus
     reason: "the check behind the gate interview-minimums — the gate file travels, so its script does; the day it exempts from comes from the repository's own record (ADR 0014)"
   - prefix: scripts/adoption.py
     rolle: mechanismus
     reason: "the one reader of decisions/adoption.yaml, the day a repository adopted a gate; the record stays, the reader travels (ADR 0014)"
+  - prefix: scripts/check_question_context.py
+    rolle: mechanismus
+    reason: "the check behind the gate question-context — the gate file travels, so its script does; the day it holds from comes from the repository's own record (ADR 0018)"
   - prefix: scripts/harness.py
     rolle: mechanismus
     reason: "the command the gate's finding names"
+  - prefix: scripts/time_records.py
+    rolle: mechanismus
+    reason: "the one writer, parser and inserter of the fixed time records; the harness command imports it, so it travels with the command"
   - prefix: scripts/leakcheck.py
     rolle: mechanismus
     reason: "the barrier before a foreign endpoint: scans the change, the tree and the history against a denylist each machine keeps outside the repository"
@@ -168,21 +231,36 @@ rules:
   - prefix: tests/test_pr_templates.py
     rolle: mechanismus
     reason: "reads only the two templates, which travel"
+  - prefix: tests/test_finding_duplicates.py
+    rolle: mechanismus
+    reason: "the finding-duplicates gate tests build their own repositories and travel with the check"
   - prefix: tests/test_check_adr_answers.py
     rolle: mechanismus
     reason: "builds its own trees; holds in the probe copy"
   - prefix: tests/test_check_criterion_ledger.py
     rolle: mechanismus
     reason: "builds its own trees and reads only files that travel; holds in the probe copy"
+  - prefix: tests/test_research_handoff.py
+    rolle: mechanismus
+    reason: "builds its own trees from fixture records and reads only files that travel; holds in the probe copy"
   - prefix: tests/test_check_interview_minimums.py
     rolle: mechanismus
-    reason: "builds its own git repositories; the half that reads AGENTS.md skips where that file does not travel (ADR 0014)"
+    reason: "builds its own git repositories; the half that reads AGENTS.md or docs/how-it-works.md skips where that file does not travel (ADR 0014)"
+  - prefix: tests/test_check_question_context.py
+    rolle: mechanismus
+    reason: "builds its own trees with their own adoption days; the half that reads AGENTS.md skips where that file does not travel (ADR 0018)"
   - prefix: tests/test_adoption.py
     rolle: mechanismus
     reason: "builds its own trees and holds in the probe copy; the case that reads this repository's own record lives in tests/test_this_repository_adoption.py, which no rule lets travel because the record stays home (ADR 0014)"
   - prefix: tests/test_harness_decide_adr.py
     rolle: mechanismus
     reason: "builds its own trees; holds in the probe copy"
+  - prefix: tests/test_harness_time_log.py
+    rolle: mechanismus
+    reason: "imports only travelling modules and builds its own repositories; holds in the probe copy"
+  - prefix: tests/test_time_records.py
+    rolle: mechanismus
+    reason: "imports only travelling modules and builds its own plans; holds in the probe copy"
   - prefix: tests/test_leakcheck.py
     rolle: mechanismus
     reason: "builds its own repositories and denylists; holds in the probe copy"
@@ -192,6 +270,18 @@ rules:
   - prefix: tests/test_ci.py
     rolle: mechanismus
     reason: "die Ableitung reist; die Scriptmenge dieses Repos ist Bestand (siehe REIST_NICHT)"
+  - prefix: tests/test_jobs.py
+    rolle: mechanismus
+    reason: "the launcher's faults travel with it; its cases use isolated state roots and a tmux socket of their own, and touch no real server (bead coding-harness-a6ns.1)"
+  - prefix: tests/test_verify_lock.py
+    rolle: mechanismus
+    reason: "die Zulassung reist mit dem Lauf, den sie umstellt; ihre Faelle bauen eigene State-Roots und beruehren den echten Rechner-Schloss nicht (bead coding-harness-p6mu)"
+  - prefix: tests/test_verify_before_admission.py
+    rolle: mechanismus
+    reason: "the cheap-before-admission proofs travel with the scheduler they hold: their cases build their own git checkouts, gate lists and state roots and import only travelling modules (bead coding-harness-bxxt.6)"
+  - prefix: tests/test_verify_duration.py
+    rolle: mechanismus
+    reason: "holds the measurement helper beside the runner it travels with; its cases build their own state roots and controlled clocks (bead coding-harness-1um6)"
   - prefix: tests/test_feedback_channel.py
     rolle: mechanismus
     reason: "das Schema reist; die Uebergaben dieses Repos sind Bestand (siehe REIST_NICHT)"
@@ -201,6 +291,9 @@ rules:
   - prefix: tests/test_worktree_state.py
     rolle: mechanismus
     reason: "die Gegenproben des Waechters — je Regel eine Rotation, in Wegwerf-Repos (RB-G7)"
+  - prefix: tests/test_gate_catalog.py
+    rolle: mechanismus
+    reason: "the drift guard of docs/governance/gate-catalog.md travels with the catalog it guards"
   - prefix: tests/test_workflow_entry.py
     rolle: mechanismus
     reason: "der Einstieg misst: Scaffold, geschlossener Vorgang, Waechter-Pflicht samt Gegenprobe (Bead cke)"
@@ -221,12 +314,15 @@ rules:
     reason: "RB-A6: jedes genannte Modell loest gegen einen deklarierten Endpunkt auf. Die Regel ist portabel, die Endpunkte sind es nicht"
   - prefix: tests/test_repo_settings.py
     rolle: mechanismus
-    reason: "RB-M6: asserts the ruleset of whichever repository it runs in; the live part runs only in the gate `ruleset`, the rest checks invented API answers, so it holds in the probe copy (bead coding-harness-bma)"
+    reason: "RB-M6: asserts the ruleset of whichever repository it runs in; the live part runs only in the gate `ruleset`, the other ruleset cases check invented API answers (bead coding-harness-bma). RB-P4: reads the history of whichever repository it runs in and skips with a named reason while that repository records no anchor; its planted-fault cases build their own git trees, so it holds in the probe copy. The demand on this repository's own anchor stays home in tests/test_this_repository_adoption.py (bead coding-harness-5ane.21, S-26)"
 
   # --- Regeln und Vorlagen ---------------------------------------------------
   - prefix: docs/governance/regelwerk.md
     rolle: mechanismus
     reason: "die Regeltabelle mit ihrer Grammatik. Die Domaenen-Nennungen darin sind beim Uebergeben zu pruefen"
+  - prefix: docs/governance/gate-catalog.md
+    rolle: mechanismus
+    reason: "the machine-gate inventory and enabling rule linked by the travelling workflow, ruleset and quality-gates documents"
   - prefix: docs/governance/quality-gates.md
     rolle: mechanismus
     reason: "was eine Unterschrift bedeutet, die vier Human Gates, die vier Bedingungen fuer ACCEPTED"
@@ -251,6 +347,15 @@ rules:
   - prefix: templates/arc42.md
     rolle: mechanismus
     reason: "a skeleton in arc42's sections, in this repository's words, with arc42's credit and licence"
+  - prefix: templates/agents-mergeable-prs.md
+    rolle: mechanismus
+    reason: "the portable AGENTS.md section that keeps pull requests mergeable; a repository copies it and fills its placeholders (maintainer, 2026-10-27)"
+  - prefix: templates/agents-working-pace.md
+    rolle: mechanismus
+    reason: "the portable AGENTS.md section for the working pace: one decision block, busy lanes, the mechanism rule, night runs (maintainer, 2026-10-27)"
+  - prefix: templates/repo-settings.md
+    rolle: mechanismus
+    reason: "the hosting settings the rules rely on: the default-branch ruleset, auto-merge only with it, night-run permissions as a manual step (maintainer, 2026-10-27)"
   - prefix: .github/PULL_REQUEST_TEMPLATE/
     rolle: mechanismus
     reason: "the decision pull request's template — a decision takes effect by its merge"
@@ -271,6 +376,9 @@ rules:
   - prefix: .github/workflows/ci.yml
     rolle: mechanismus
     reason: "die EINE Gate-Liste. ci_gates.py liest sie; ohne sie hat der Ablauf keinen Erzwinger"
+  - prefix: research-swarm-limits.yaml
+    rolle: mechanismus
+    reason: "the research swarm's per-role and run time limits that scripts/stage2_research_limits.py reads and checks; travels with the runner (bead coding-harness-ht1b)"
 
   # --- Bestand ---------------------------------------------------------------
   - prefix: model-endpoints.yaml
@@ -352,6 +460,12 @@ rules:
   - prefix: README.md
     rolle: bestand
     reason: "beschreibt dieses Repository"
+  - prefix: LICENSE
+    rolle: bestand
+    reason: "the licence of this repository (PolyForm Noncommercial 1.0.0); an instance chooses its own"
+  - prefix: COMMERCIAL.md
+    rolle: bestand
+    reason: "the commercial licence route of this repository; an instance chooses its own"
   - prefix: CHANGELOG.md
     rolle: bestand
     reason: "Verlauf dieses Repos"

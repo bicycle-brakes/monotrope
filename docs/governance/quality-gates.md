@@ -5,7 +5,7 @@ subcategory: quality-gates
 status: current
 created: 2026-04-17
 last_reviewed: 2026-08-14
-updated: 2026-10-08
+updated: 2026-10-30
 owner: Data Architect
 provenance: human-decided
 review:
@@ -55,9 +55,11 @@ Wer wissen will, wie eine Unterschrift technisch festgehalten wird: §6.
 Sie nennt **keine Schwellen** — welche Abweichung eine Reconciliation noch
 passieren lässt, steht im Contract der Entity, mit Begründung je Schwelle. Sie
 beschreibt **keine Prozessschritte** — wie man ein Review fährt, steht in
-[Review und Abnahme](../how-to/review-und-abnahme.md). Und sie ersetzt den
-[Gate-Katalog](gate-catalog.md) nicht: der beschreibt zwölf *Familien* von
-Prüfungen und ihre Betriebsregeln, diese Seite die *Tore* eines Liefergegenstands.
+[Review und Abnahme](../how-to/review-und-abnahme.md).
+
+The [gate catalog](gate-catalog.md) lists the declared machine gates and
+their execution and enforcement metadata, with the existing rule for enabling
+a gate. This page describes the delivery gates and what a signature means.
 
 ## 4 · Die Gates
 
@@ -67,16 +69,18 @@ Prüfungen und ihre Betriebsregeln, diese Seite die *Tore* eines Liefergegenstan
 |---|---|---|---|---|
 | **MG-0** | Contract-Schema | bei jedem Contract-Write | Pydantic-Validierung der Contract-YAML | `scripts/validate_contract.py` |
 | **MG-1** | Pre-Commit | vor dem Commit | Lint, YAML-Syntax, Secrets-Guard, Frontmatter | Claude-Code-Hooks |
-| **MG-2** | PR-Verifikation | beim Pull Request | die eine Gate-Liste, gegen den Merge-Ref | `.github/workflows/ci.yml` |
+| **MG-2** | PR-Verifikation | beim Pull Request and for each merge group | die eine Gate-Liste, gegen den Merge-Ref or the merge group's ref | `.github/workflows/ci.yml` |
 | **MG-3** | Merge | vor dem Merge | Required Checks, Code-Owner-Review | GitHub-Ruleset |
 
-MG-2 prüft **`refs/pull/N/merge`**, nicht den Branch-Kopf. Lokal grün und in der
+MG-2 prüft **`refs/pull/N/merge`** (and, in the merge queue, the group's ref), nicht den Branch-Kopf. Lokal grün und in der
 CI rot ist deshalb kein Widerspruch, sondern der Normalfall: die CI baut, was
-nach dem Merge entsteht. Dass dieser Merge-Ref auch der gemergte ist, sichert das Ruleset: es
-verlangt, dass der Branch vor dem Merge auf dem Stand seines Ziels ist
-(RB-G7). Bewegt sich `main`, verweigert GitHub den Merge, bis jemand den
-Branch aktualisiert hat und die CI erneut grün ist; das tut niemand
-automatisch (`prompts/07-commit.md`, Merge-Schritt 7).
+nach dem Merge entsteht. That the tested candidate is the merged one is
+secured by the ruleset, in one of two ways (RB-G7, 6.0.0): with a merge queue
+active, the queue builds each merge group on the current `main`, MG-2 runs on
+that group's ref (`merge_group` event), and only a green group is merged; with
+the up-to-date requirement instead, GitHub refuses the merge of a behind
+branch until it is updated and CI is green again, which nobody does
+automatically (`prompts/07-commit.md`, "The merge", step 8).
 
 ### Human Gates
 
@@ -100,8 +104,8 @@ ein Name stand gegen einen Text, den die Person nie gelesen hatte.
 man von Hand auf `accepted` stellt.
 
 *Kein Agent schließt ein Human Gate.* Er darf einen Antrag stellen, nie eine
-Abnahme erzeugen. Das Verdikt wird aus den Findings gerechnet (Gate-Katalog
-GK-8), und ein Mensch unterschreibt es.
+Abnahme erzeugen. Das Verdikt wird aus den Findings gerechnet, und ein Mensch
+unterschreibt es.
 
 ### Was zwischen HG-2 und dem Schluss der Liefereinheit steht
 
@@ -167,7 +171,7 @@ die diese Seite benennt statt sie zu verschweigen.
 
 ## 7 · Verwandtes
 
-- [Gate-Katalog](gate-catalog.md) — die zwölf Prüf-Familien und ihre sieben Betriebsregeln
+- [Gate catalog](gate-catalog.md) — the declared machine gates and the existing gate-enabling rule
 - [Review und Abnahme](../how-to/review-und-abnahme.md) — wie man ein Review fährt
 - [Änderungsklassen](change-classification.md) — welche Gates eine Änderung braucht
 - [Eskalationsmodell](eskalationsmodell.md) — was passiert, wenn ein Gate hält

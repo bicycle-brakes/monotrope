@@ -15,13 +15,22 @@ Two failure shapes are meant to snag here, both measured:
 from __future__ import annotations
 
 import ast
+import builtins
+import contextlib
 import copy
+import fcntl
+import functools
+import hashlib
+import io
 import json
+import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
-from collections.abc import Callable
+import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -33,7 +42,10 @@ RUNNER = REPO_ROOT / "scripts" / "verify_all.sh"
 
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import ci_gates  # noqa: E402
+import verify_duration  # noqa: E402
+import verify_lock  # noqa: E402
 from ci_gates import gates, misst_in  # noqa: E402
+from mutation_evidence import evidence, pruefling  # noqa: E402
 
 
 def _einschraenkungen() -> dict[str, list[str]]:
@@ -362,6 +374,64 @@ def test_the_schema_rejects_a_non_boolean_needs_history() -> None:
     assert any("frontmatter-current" in f and "needs_history" in f for f in fehler), fehler
 
 
+DOCS_SUBSET = {
+    "plans-registry",
+    "docs-links",
+    "frontmatter-current",
+    "dangling-beads",
+    "decision-continuity",
+    "adr-answers",
+    "interview-minimums",
+    "question-context",
+    "criterion-ledger",
+    "research-handoff",
+    "markdownlint",
+}
+
+
+def test_the_docs_subset_holds_the_document_gates_and_no_code_gate() -> None:
+    """77qj: `--job docs` selects exactly the declared document gates, each still in verify."""
+    done = subprocess.run(
+        [sys.executable, "scripts/ci_gates.py", "--commands", "--job", "docs", "--tsv"],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    chosen = {line.split("\t", 1)[0] for line in done.stdout.splitlines() if line.strip()}
+    assert chosen == DOCS_SUBSET, chosen
+    assert not chosen & {"pytest", "ruff-check", "ruff-format", "leerprobe", "ruleset"}
+    verify = {g["id"] for g in gates() if g["job"] == "verify"}
+    assert verify >= DOCS_SUBSET, "a subset adds a selection; it never moves a gate out of verify"
+
+
+def test_the_docs_subset_derives_no_ci_job() -> None:
+    """77qj: the generated workflow is the same with and without the subset markers."""
+    doc = yaml.safe_load(ci_gates.GATE_FILE.read_text(encoding="utf-8"))
+    assert "docs" not in yaml.safe_load(ci_gates.generate_ci())["jobs"]
+    assert any(g.get("subsets") for g in doc["gates"])
+
+
+@pytest.mark.parametrize(
+    ("gate_id", "value", "words"),
+    [
+        ("question-context", ["nightly"], "subsets must be"),
+        ("question-context", [], "subsets must be"),
+        ("question-context", "docs", "subsets must be"),
+        ("question-context", ["docs", "docs"], "twice"),
+        ("plans-registry-strict", ["docs"], "verify gates only"),
+    ],
+)
+def test_the_schema_rejects_a_malformed_subset(gate_id: str, value: object, words: str) -> None:
+    """77qj: an unknown, empty, scalar or doubled subset, or one on a drift gate, is a schema error."""
+    doc = yaml.safe_load(ci_gates.GATE_FILE.read_text(encoding="utf-8"))
+    assert ci_gates.validate_schema(doc) == [], "the control: the real gate file passes"
+    ziel = next(g for g in doc["gates"] if g["id"] == gate_id)
+    ziel["subsets"] = value
+    fehler = ci_gates.validate_schema(doc)
+    assert any(gate_id in f and words in f for f in fehler), fehler
+
+
 def test_every_gate_step_runs_even_after_a_failing_gate() -> None:
     """bl2: a red gate does not silently switch off the later gates.
 
@@ -454,7 +524,7 @@ def test_the_makefile_runs_what_the_one_list_runs() -> None:
     }
     aus_ci = {g["command"] for g in gates() if g.get("command")}
     verdoppelt = {
-        "python3 -m pytest tests/ -q": "make test",
+        "python3 -m pytest tests/ -q -n auto": "make test",
         "python3 scripts/plans_registry.py --check": "make staleness",
     }
     fehlt = []
@@ -500,8 +570,10 @@ def _merge_ref_findings(doc: dict) -> list[str]:
     """What keeps the workflow from checking the pull request's merge ref; empty when nothing does.
 
     On `pull_request`, `actions/checkout` without `ref:` checks out
-    `refs/pull/<n>/merge` (RB-G7, MG-2). The ruleset's up-to-date requirement
-    (`tests/test_repo_settings.py`) makes that the merge which happens.
+    `refs/pull/<n>/merge` (RB-G7, MG-2). The ruleset's freshness requirement
+    makes that the merge which happens — the up-to-date flag, or, since
+    2026-10-30, the merge queue that checks each group's candidate
+    (`tests/test_repo_settings.py`).
     """
     findings: list[str] = []
     trigger = doc.get("on") or doc.get(True) or {}
@@ -780,8 +852,9 @@ def test_only_pull_request_runs_cancel_superseded_runs() -> None:
 
 
 def test_the_schedule_runs_only_the_drift_job() -> None:
-    """The matrix job and the summary job admit `push` and `pull_request`, never `schedule` or a manual start."""
-    events = "github.event_name == 'push' || github.event_name == 'pull_request'"
+    """The matrix job and the summary job admit `push`, `pull_request` and `merge_group`, never `schedule` or a
+    manual start."""
+    events = "github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group'"
     # Exact conditions, not substrings: an appended `|| true` keeps every event name in place and
     # still runs the matrix on schedule and manual start (phase 6, F-1)
     expected = {ci_gates.MATRIX_JOB: events, ci_gates.SUMMARY_JOB: f"always() && ({events})"}
@@ -821,6 +894,52 @@ def test_every_job_sets_a_declared_interpreter_before_installing() -> None:
         else:
             assert version in declared, f"{name}: python-version {version!r} is not declared ({declared})"
     assert checked >= 2, f"only {checked} job(s) install — this test ran over too few jobs"
+
+
+def test_real_pi_is_provisioned_before_contracts() -> None:
+    """Criterion 12 (pi-pin): both toolchain jobs set up the exact declared Node and install the locked Pi with the shared installer, before pytest runs.
+
+    Planted faults: dropping the Node step, duplicating the runtime version as a
+    literal, a job-local installer instead of `tools/pi/install.sh`, or letting
+    the install fail softly — each turned this red. The order anchor is each
+    job's first gate step: the drift job runs neither pytest nor ramp_valves.
+    """
+    declared_node = (REPO_ROOT / "tools" / "pi" / ".node-version").read_text(encoding="utf-8").strip()
+    assert re.fullmatch(r"\d+\.\d+\.\d+", declared_node), "the Node runtime declaration is not an exact version"
+    checked = 0
+    for name, job in _ci_doc()["jobs"].items():
+        if _install_index(job) is None:
+            continue
+        checked += 1
+        steps = job["steps"]
+        node = next((step for step in steps if step.get("id") == "setup-node"), None)
+        assert node is not None, f"{name}: no declared Node runtime is set up"
+        assert node["uses"] == "actions/setup-node@v4", f"{name}: the Node runtime comes from {node.get('uses')!r}"
+        assert node["with"]["node-version-file"] == "tools/pi/.node-version", (
+            f"{name}: the runtime is not read from the repository's declaration"
+        )
+        assert "if" not in node and "continue-on-error" not in node, f"{name}: the Node setup can fail softly"
+        pi = next((step for step in steps if step.get("id") == "setup-pi"), None)
+        assert pi is not None, f"{name}: the pinned Pi is not installed"
+        assert pi["run"] == "bash tools/pi/install.sh", (
+            f"{name}: the installer is {pi.get('run')!r}, not the shared one"
+        )
+        assert "if" not in pi and "continue-on-error" not in pi, f"{name}: the Pi install can fail softly"
+        # The anchor is the job's first gate-shaped step — one that runs a
+        # command under `!cancelled()`. In the matrix job that is the pytest
+        # step the contracts ride on; the drift job runs neither pytest nor a
+        # ramp_valves step, so its first gate anchors the same order there.
+        first_gate = next(
+            (index for index, step in enumerate(steps) if "run" in step and step.get("if") == "${{ !cancelled() }}"),
+            None,
+        )
+        assert first_gate is not None, f"{name}: the job runs no gate the provisioning must precede"
+        assert steps.index(node) < first_gate, f"{name}: contracts could run before their Node existed"
+        assert steps.index(pi) < first_gate, f"{name}: contracts could run before the pinned Pi existed"
+    assert checked >= 2, f"only {checked} job(s) provision — this test ran over too few jobs"
+    assert ci_gates.generate_ci() == CI_FILE.read_text(encoding="utf-8"), (
+        "the committed ci.yml is not the generated one"
+    )
 
 
 def test_the_summary_check_passes_only_when_every_leg_passed() -> None:
@@ -879,6 +998,190 @@ def test_the_summary_check_passes_only_when_every_leg_passed() -> None:
         assert done.returncode == expected, (
             f"result {result!r}: exit {done.returncode}, expected {expected}\n{done.stdout}"
         )
+
+
+# --------------------------------------------------------------------------
+# 1c · The merge queue checks its group's candidate (bead coding-harness-eh42)
+#
+# On `merge_group` (types: [checks_requested]) GitHub builds the group's merge
+# candidate against current `main` and asks the required check there. The two
+# tests hold the trigger, both jobs' admission and the exact-success summary
+# in place, against the generated and the committed workflow.
+# --------------------------------------------------------------------------
+
+
+def _merge_group_findings(doc: dict) -> list[str]:
+    """What keeps the workflow from checking a merge group's candidate; empty when nothing does.
+
+    The queue builds each group's merge candidate and asks the required check
+    for it: the trigger must admit `checks_requested`, the gate job must run on
+    the event, and no checkout may point at anything but the candidate GitHub
+    prepared.
+    """
+    findings: list[str] = []
+    trigger = doc.get("on") or doc.get(True) or {}
+    if not isinstance(trigger, dict) or "merge_group" not in trigger:
+        findings.append("no `merge_group` trigger")
+    else:
+        # A bare `merge_group:` (None) or an empty mapping admits every activity type (rows L4-1, L4-2).
+        group = trigger["merge_group"]
+        if group is not None and not isinstance(group, dict):
+            findings.append(f"`merge_group` is not a mapping ({type(group).__name__}): its filters cannot be read")
+        elif isinstance(group, dict):
+            for key in ("branches", "branches-ignore"):
+                if key in group:
+                    findings.append(f"`merge_group` sets `{key}`: a group on another branch never starts a run")
+            if "types" in group:
+                types = [str(t) for t in group.get("types") or []]
+                if "checks_requested" not in types:
+                    findings.append(
+                        "`merge_group` narrows `types` without `checks_requested`: "
+                        "the queue's request never starts a run"
+                    )
+
+    jobs = doc.get("jobs") or {}
+    matrix_job = jobs.get(ci_gates.MATRIX_JOB)
+    if not isinstance(matrix_job, dict):
+        findings.append(f"no job `{ci_gates.MATRIX_JOB}`")
+    elif "merge_group" not in str(matrix_job.get("if", "")):
+        findings.append(f"job `{ci_gates.MATRIX_JOB}` does not run on `merge_group` (its `if`)")
+
+    for job_name, job in jobs.items():
+        for step in (job or {}).get("steps") or []:
+            if not str(step.get("uses", "")).startswith("actions/checkout@"):
+                continue
+            for key in ("ref", "repository"):
+                if key in (step.get("with") or {}):
+                    label = f"job `{job_name}`, step `{step.get('name') or step.get('id') or step.get('uses') or '?'}`"
+                    findings.append(f"{label}: the checkout sets `{key}`, so it is not the group's candidate")
+    return findings
+
+
+def _plant_no_merge_group(doc: dict) -> None:
+    del _trigger_of(doc)["merge_group"]
+
+
+def _plant_merge_group_types_without_checks_requested(doc: dict) -> None:
+    _trigger_of(doc)["merge_group"] = {"types": ["destroyed"]}
+
+
+def _plant_merge_group_branch_filter(doc: dict) -> None:
+    _trigger_of(doc)["merge_group"] = {"types": ["checks_requested"], "branches": ["release"]}
+
+
+def _plant_merge_group_not_a_mapping(doc: dict) -> None:
+    _trigger_of(doc)["merge_group"] = ["checks_requested"]
+
+
+def _plant_matrix_job_off_merge_group(doc: dict) -> None:
+    doc["jobs"][ci_gates.MATRIX_JOB]["if"] = "github.event_name == 'push' || github.event_name == 'pull_request'"
+
+
+@pytest.mark.parametrize("value", [None, {}], ids=["bare-trigger", "empty-mapping"])
+def test_a_bare_or_empty_merge_group_trigger_admits_every_type(value: object) -> None:
+    """Row L4-2: `merge_group:` with no value or an empty mapping admits every activity type,
+    so it is not reported as a narrowing."""
+    doc = _ci_doc(ci_gates.generate_ci())
+    _trigger_of(doc)["merge_group"] = value
+    assert _merge_group_findings(doc) == []
+
+
+@pytest.mark.parametrize(
+    "plant",
+    [
+        pytest.param(_plant_no_merge_group, id="no-merge-group-trigger"),
+        pytest.param(_plant_merge_group_types_without_checks_requested, id="types-without-checks-requested"),
+        pytest.param(_plant_merge_group_branch_filter, id="branch-filter-on-merge-group"),
+        pytest.param(_plant_merge_group_not_a_mapping, id="merge-group-not-a-mapping"),
+        pytest.param(_plant_matrix_job_off_merge_group, id="matrix-job-off-merge-group"),
+        pytest.param(_plant_head_sha, id="pull-request-head-on-the-candidate-checkout"),
+        pytest.param(_plant_repository, id="another-repository"),
+    ],
+)
+def test_merge_groups_run_the_gates_on_their_candidate(plant: Callable[[dict], None]) -> None:
+    """Criterion 5: the gates run on the group's merge candidate, not a pull-request head.
+
+    Fault planted: a missing trigger, a `types` list without
+    `checks_requested`, a gate job that skips the event, or a checkout aimed at
+    a pull-request head or another repository.
+    """
+    for source, doc in (("the committed ci.yml", _ci_doc()), ("generate_ci()", _ci_doc(ci_gates.generate_ci()))):
+        assert _merge_group_findings(doc) == [], f"{source} must be clean before a fault is planted"
+        planted = copy.deepcopy(doc)
+        plant(planted)
+        findings = _merge_group_findings(planted)
+        assert findings, f"{plant.__name__} left no finding in {source}"
+
+
+def _merge_group_summary_findings(doc: dict) -> list[str]:
+    """What keeps the check `verify` from gating a merge group; empty when nothing does.
+
+    The queue waits for the required check on the group's candidate: a summary
+    that skips `merge_group` leaves every queued pull request waiting, and one
+    without `always()` would skip a red or cancelled leg into a pass. The step
+    itself must pass only the result `success`, run here through the shell
+    GitHub would use.
+    """
+    findings: list[str] = []
+    job = (doc.get("jobs") or {}).get(ci_gates.SUMMARY_JOB)
+    if not isinstance(job, dict):
+        return [f"no job `{ci_gates.SUMMARY_JOB}`"]
+    condition = str(job.get("if", ""))
+    if "always()" not in condition:
+        findings.append("the summary job loses `always()`: a red leg would skip it into a pass")
+    if "merge_group" not in condition:
+        findings.append(
+            "the summary job does not run on `merge_group`: a queued group waits for a check that never comes"
+        )
+    run = next((str(s.get("run", "")) for s in job.get("steps") or [] if "run" in s), None)
+    placeholder = "${{ needs." + ci_gates.MATRIX_JOB + ".result }}"
+    if run is None or placeholder not in run:
+        findings.append("the summary step does not read the matrix job's result")
+        return findings
+    for result, code in (("success", 0), ("failure", 1), ("cancelled", 1), ("skipped", 1)):
+        done = subprocess.run(["sh", "-c", run.replace(placeholder, result)], capture_output=True, text=True)
+        if done.returncode != code:
+            findings.append(f"the summary step ends {result!r} with exit {done.returncode}, expected {code}")
+    return findings
+
+
+def _plant_summary_off_merge_group(doc: dict) -> None:
+    doc["jobs"][ci_gates.SUMMARY_JOB]["if"] = (
+        "always() && (github.event_name == 'push' || github.event_name == 'pull_request')"
+    )
+
+
+def _plant_summary_without_always(doc: dict) -> None:
+    doc["jobs"][ci_gates.SUMMARY_JOB]["if"] = (
+        "github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group'"
+    )
+
+
+def _plant_summary_passes_a_red_leg(doc: dict) -> None:
+    step = doc["jobs"][ci_gates.SUMMARY_JOB]["steps"][0]
+    step["run"] = step["run"].replace("= success", "!= cancelled")
+
+
+@pytest.mark.parametrize(
+    "plant",
+    [
+        pytest.param(_plant_summary_off_merge_group, id="summary-off-merge-group"),
+        pytest.param(_plant_summary_without_always, id="summary-without-always"),
+        pytest.param(_plant_summary_passes_a_red_leg, id="a-red-leg-passes"),
+    ],
+)
+def test_merge_groups_require_a_successful_summary(plant: Callable[[dict], None]) -> None:
+    """Criterion 6: on `merge_group` the required check runs, and only a green group passes it.
+
+    Fault planted: a summary that skips the event, one that a skipped leg
+    would skip into a pass, and one that passes any result but `cancelled`.
+    """
+    for source, doc in (("the committed ci.yml", _ci_doc()), ("generate_ci()", _ci_doc(ci_gates.generate_ci()))):
+        assert _merge_group_summary_findings(doc) == [], f"{source} must be clean before a fault is planted"
+        planted = copy.deepcopy(doc)
+        plant(planted)
+        findings = _merge_group_summary_findings(planted)
+        assert findings, f"{plant.__name__} left no finding in {source}"
 
 
 def test_no_blocking_gate_step_carries_continue_on_error() -> None:
@@ -946,6 +1249,33 @@ def test_the_schema_rejects_a_malformed_interpreter_list(
     assert "tools.python" in seen.err + seen.out
 
 
+def test_repository_gate_schema_is_v3() -> None:
+    """Final activation test of verify-cheap-first (criteria 1 and 10 of its spec).
+
+    The real gate list declares schema 3 with a cost on every gate: pytest and
+    the kit probe are the minutes class, every other current gate seconds. The
+    obsolete claim that pytest must run first locally is gone — the declared
+    cost order replaced it. And once schema 3 is active, a version-2 list is
+    rejected, not accepted.
+    """
+    doc = yaml.safe_load(ci_gates.GATE_FILE.read_text(encoding="utf-8"))
+    assert doc["schema_version"] == 3, doc.get("schema_version")
+    kosten = {g["id"]: g.get("cost") for g in doc["gates"]}
+    assert set(kosten.values()) == {"seconds", "minutes"}, kosten
+    assert kosten["pytest"] == "minutes", "pytest is the minutes class of the duration baseline (2026-11-05)"
+    assert kosten["leerprobe"] == "minutes", "the kit probe is the minutes class"
+    uebrig = {gid: cost for gid, cost in kosten.items() if gid not in ("pytest", "leerprobe")}
+    assert set(uebrig.values()) == {"seconds"}, uebrig
+    pytest_gate = next(g for g in doc["gates"] if g["id"] == "pytest")
+    assert "runs it first" not in pytest_gate["reason"], "the obsolete pytest-order claim must go with schema 3"
+
+    v2 = copy.deepcopy(doc)
+    v2["schema_version"] = 2
+    for g in v2["gates"]:
+        g.pop("cost", None)
+    assert ci_gates.validate_schema(v2), "with schema 3 active, a version-2 list must be rejected, not accepted"
+
+
 # --------------------------------------------------------------------------
 # 2 · The local runner holds no list of its own
 # --------------------------------------------------------------------------
@@ -955,13 +1285,15 @@ def test_runner_holds_no_command_list_of_its_own() -> None:
     """`verify_all.sh` must not know the check commands itself.
 
     This is pinned negatively: the script must contain no call of the checked
-    scripts — with exactly one exception, the call of `ci_gates.py`, through
-    which it obtains the list.
+    scripts — with exactly two exceptions, the call of `ci_gates.py`, through
+    which it obtains the list, and the shared scheduler `verify_run.py`, which
+    holds no gate command and reads no list of its own; it executes what the
+    one reader selected, in two phases.
     """
     text = RUNNER.read_text(encoding="utf-8")
     aufrufe = set(re.findall(r"scripts/([a-z_]+\.py)", text))
-    assert aufrufe <= {"ci_gates.py"}, (
-        f"verify_all.sh calls scripts directly: {sorted(aufrufe - {'ci_gates.py'})}. "
+    assert aufrufe <= {"ci_gates.py", "verify_run.py"}, (
+        f"verify_all.sh calls scripts directly: {sorted(aufrufe - {'ci_gates.py', 'verify_run.py'})}. "
         "That way it holds a second list — exactly the drift it is written against."
     )
 
@@ -987,29 +1319,70 @@ def test_runner_reports_what_it_cannot_run() -> None:
 # (bead coding-harness-ei0).
 
 
-def _runner_tree(base: Path, gate_command: str) -> Path:
-    tree = base / "tree"
+def _git_in(root: Path, *args: str) -> None:
+    """One git call in a copied tree, with a fixed identity — the tree measurement needs a commit."""
+    env = dict(os.environ)
+    env.update(
+        {
+            "GIT_CONFIG_COUNT": "1",
+            "GIT_CONFIG_KEY_0": "commit.gpgsign",
+            "GIT_CONFIG_VALUE_0": "false",
+            "GIT_AUTHOR_NAME": "t",
+            "GIT_AUTHOR_EMAIL": "t@example.com",
+            "GIT_COMMITTER_NAME": "t",
+            "GIT_COMMITTER_EMAIL": "t@example.com",
+        }
+    )
+    subprocess.run(["git", *args], cwd=root, env=env, check=True, capture_output=True, text=True)
+
+
+def _runner_tree_files(tree: Path) -> Path:
+    """The copied runner, its gate reader, its scheduler, admission module and duration helper — one commit, no gates yet.
+
+    The tree is a real git checkout with a commit: the scheduler measures the
+    tree it runs in, and a checkout without a commit has no measurable tree.
+    """
     (tree / "scripts").mkdir(parents=True)
     (tree / "decisions").mkdir()
     shutil.copy(RUNNER, tree / "scripts" / "verify_all.sh")
     shutil.copy(REPO_ROOT / "scripts" / "ci_gates.py", tree / "scripts" / "ci_gates.py")
+    shutil.copy(REPO_ROOT / "scripts" / "verify_run.py", tree / "scripts" / "verify_run.py")
+    shutil.copy(REPO_ROOT / "scripts" / "venv_guard.py", tree / "scripts" / "venv_guard.py")
+    shutil.copy(REPO_ROOT / "scripts" / "verify_lock.py", tree / "scripts" / "verify_lock.py")
+    shutil.copy(REPO_ROOT / "scripts" / "verify_duration.py", tree / "scripts" / "verify_duration.py")
+    _git_in(tree, "init")
+    _git_in(tree, "add", ".")
+    _git_in(tree, "commit", "--quiet", "-m", "mechanism")
+    return tree
+
+
+def _write_gate_file(tree: Path, gate_list: list[dict]) -> None:
     gate_file = {
-        "schema_version": 2,
+        "schema_version": 3,
         "tools": {"python": ["3.11", "3.12"]},
-        "gates": [
+        "gates": gate_list,
+    }
+    (tree / "decisions" / "gates.yaml").write_text(yaml.safe_dump(gate_file, sort_keys=False), encoding="utf-8")
+
+
+def _runner_tree(base: Path, gate_command: str, *, cost: str = "seconds") -> Path:
+    tree = _runner_tree_files(base / "tree")
+    _write_gate_file(
+        tree,
+        [
             {
                 "id": "probe",
                 "title": "The one gate of the runner tree",
                 "command": gate_command,
                 "job": "verify",
+                "cost": cost,
                 "enforcement": "block",
                 "floor": True,
                 "placement": "both",
                 "reason": "a seed for the runner tests",
             }
         ],
-    }
-    (tree / "decisions" / "gates.yaml").write_text(yaml.safe_dump(gate_file, sort_keys=False), encoding="utf-8")
+    )
     return tree
 
 
@@ -1024,12 +1397,34 @@ def _interpreter_wrapper(path: Path, label: str, log: Path, *, with_pyyaml: bool
     path.chmod(0o755)
 
 
-def _run_runner(tree: Path, home: Path, path_dirs: list[Path], *args: str) -> subprocess.CompletedProcess:
+def _runner_env(tree: Path, home: Path, path_dirs: list[Path], extra: dict[str, str] | None = None) -> dict[str, str]:
     # `PYTHON` is left out on purpose, and so is everything else the outer run set.
-    env = {"HOME": str(home), "PATH": ":".join([*map(str, path_dirs), "/usr/bin", "/bin"])}
+    # Each fake runner queues against its own state root under a floor of zero,
+    # so no copied runner ever reaches the machine lock of the run that started
+    # this suite — it would queue behind its own ancestor and hang.
+    (tree.parent / "tmp").mkdir(parents=True, exist_ok=True)
+    env = {
+        "HOME": str(home),
+        "PATH": ":".join([*map(str, path_dirs), "/usr/bin", "/bin"]),
+        "XDG_STATE_HOME": str(tree.parent / "state"),
+        "PYTEST_DEBUG_TEMPROOT": str(tree.parent / "temproot"),
+        "TMPDIR": str(tree.parent / "tmp"),
+        verify_lock.FLOOR_ENV: "0",
+    }
+    env.update(extra or {})
+    return env
+
+
+def _run_runner(
+    tree: Path, home: Path, path_dirs: list[Path], *args: str, extra_env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess:
     bash = shutil.which("bash") or "/bin/bash"
     return subprocess.run(
-        [bash, str(tree / "scripts" / "verify_all.sh"), *args], cwd=tree, env=env, capture_output=True, text=True
+        [bash, str(tree / "scripts" / "verify_all.sh"), *args],
+        cwd=tree,
+        env=_runner_env(tree, home, path_dirs, extra_env),
+        capture_output=True,
+        text=True,
     )
 
 
@@ -1055,6 +1450,67 @@ def test_the_runner_never_searches_other_environments(tmp_path: Path) -> None:
     assert "home" not in log.read_text(encoding="utf-8").split(), "the runner looked into $HOME/.venvs"
 
 
+@pytest.mark.parametrize("caller", ["tree", "outside"])
+def test_the_runner_exports_a_relative_python_as_an_absolute_path(tmp_path: Path, caller: str) -> None:
+    """A relative `$PYTHON` reaches every gate's children as an absolute path (bead coding-harness-4x2c).
+
+    `PYTHON=.venv/bin/python3 make verify` exported the relative path; a test that starts the runner in
+    another directory (the leerprobe gate's foreign repository) then found no interpreter there. The
+    path is read against the caller's directory, before the runner changes to the repository root.
+    """
+    out = tmp_path / "python-seen"
+    log = tmp_path / "log"
+    tree = _runner_tree(tmp_path, f'printf %s "$PYTHON" > {out}')
+    _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", log)
+    cwd, relative = (tree, ".venv/bin/python3") if caller == "tree" else (tmp_path, "tree/.venv/bin/python3")
+    env = _runner_env(tree, tmp_path, [], {"PYTHON": relative})
+    bash = shutil.which("bash") or "/bin/bash"
+    done = subprocess.run(
+        [bash, str(tree / "scripts" / "verify_all.sh")], cwd=cwd, env=env, capture_output=True, text=True
+    )
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert out.read_text(encoding="utf-8") == str(tree / ".venv" / "bin" / "python3")
+
+
+def test_a_python_path_with_a_space_still_starts_the_gate(tmp_path: Path) -> None:
+    """The absolute `$PYTHON` is quoted where it replaces `python3` in a gate command.
+
+    A relative `.venv/bin/python3` used to reach the gate as one word; made absolute under a directory
+    with a space, it split into two and the gate failed (pre-review row P237-1, 2026-10-25).
+    """
+    base = tmp_path / "with space"
+    base.mkdir()
+    log = tmp_path / "log"
+    out = tmp_path / "gate-ran"
+    tree = _runner_tree(base, f"python3 -c \"open('{out}', 'w').write('ran')\"")
+    _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", log)
+    env = _runner_env(tree, tmp_path, [], {"PYTHON": ".venv/bin/python3"})
+    bash = shutil.which("bash") or "/bin/bash"
+    done = subprocess.run(
+        [bash, str(tree / "scripts" / "verify_all.sh")], cwd=tree, env=env, capture_output=True, text=True
+    )
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert out.read_text(encoding="utf-8") == "ran"
+
+
+@pytest.mark.parametrize("kind", ["absolute", "bare"])
+def test_an_absolute_or_bare_python_reaches_the_gate_unchanged(tmp_path: Path, kind: str) -> None:
+    """Criterion 2: an absolute `$PYTHON` and a bare name looked up on PATH pass through as given."""
+    out = tmp_path / "python-seen"
+    log = tmp_path / "log"
+    tree = _runner_tree(tmp_path, f'printf %s "$PYTHON" > {out}')
+    elsewhere = tmp_path / "elsewhere" / "bin"
+    _interpreter_wrapper(elsewhere / "python3", "elsewhere", log)
+    given = str(elsewhere / "python3") if kind == "absolute" else "python3"
+    env = _runner_env(tree, tmp_path, [elsewhere], {"PYTHON": given})
+    bash = shutil.which("bash") or "/bin/bash"
+    done = subprocess.run(
+        [bash, str(tree / "scripts" / "verify_all.sh")], cwd=tree, env=env, capture_output=True, text=True
+    )
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert out.read_text(encoding="utf-8") == given
+
+
 def test_the_runner_prefers_the_checkouts_own_environment(tmp_path: Path) -> None:
     """`.venv/bin/python3` of the checkout comes before the `python3` on PATH."""
     log = tmp_path / "log"
@@ -1072,7 +1528,7 @@ def test_the_runner_prefers_the_checkouts_own_environment(tmp_path: Path) -> Non
     log.unlink()
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
-    env = {"HOME": str(tmp_path / "home"), "PATH": f"{tmp_path / 'bin'}:/usr/bin:/bin"}
+    env = _runner_env(tree, tmp_path / "home", [tmp_path / "bin"])
     bash = shutil.which("bash") or "/bin/bash"
     again = subprocess.run(
         [bash, str(tree / "scripts" / "verify_all.sh")], cwd=elsewhere, env=env, capture_output=True, text=True
@@ -1108,6 +1564,1705 @@ def test_the_runner_puts_the_chosen_environments_tools_on_the_path(tmp_path: Pat
     done = _run_runner(tree, tmp_path / "home", [])
     assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
     assert "[probe] gruen" in done.stdout, done.stdout
+
+
+# --------------------------------------------------------------------------
+# 2c · The local worker default (bead coding-harness-l7sc)
+# --------------------------------------------------------------------------
+
+# Every test below starts the copied runner with PATH stubs that answer the
+# machine's resource readings from baked-in values, and a gate that copies the
+# inherited PYTEST_XDIST_AUTO_NUM_WORKERS out. `_runner_env` builds the child
+# environment from scratch, so no worker setting of the outer run can leak
+# into a default test.
+
+
+def _probe_action(value: str | None) -> str:
+    """The shell line for one resource reading: print it, or fail like a missing tool."""
+    return "exit 127" if value is None else f"printf '%s\\n' '{value}'"
+
+
+def _resource_stub(path: Path, value: str | None) -> None:
+    """A PATH stub that prints `value` — or, for None, exits like a missing tool."""
+    path.write_text(f"#!/bin/sh\n{_probe_action(value)}\n", encoding="utf-8")
+    path.chmod(0o755)
+
+
+def _fake_resource_tools(bin_dir: Path, *, system: str, cores: str | None, memory: str | None) -> Path:
+    """Controlled machine readings on PATH: `uname -s` names `system`, the
+    platform's own commands answer from `cores` and `memory`.
+
+    The readings travel in each platform's raw unit — bytes on macOS
+    (`sysctl hw.memsize`), KiB on Linux (`awk` over /proc/meminfo). `None`
+    makes a command exit 127; any string is echoed verbatim, malformed
+    readings included, so the runner's validation is measured, not the host.
+    """
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    _resource_stub(bin_dir / "uname", system)
+    if system == "Darwin":
+        (bin_dir / "sysctl").write_text(
+            "#!/bin/sh\n"
+            'case "$*" in\n'
+            f"  *hw.logicalcpu*) {_probe_action(cores)} ;;\n"
+            f"  *hw.memsize*) {_probe_action(memory)} ;;\n"
+            "  *) exit 1 ;;\n"
+            "esac\n",
+            encoding="utf-8",
+        )
+        (bin_dir / "sysctl").chmod(0o755)
+    else:
+        _resource_stub(bin_dir / "nproc", cores)
+        _resource_stub(bin_dir / "awk", memory)
+    return bin_dir
+
+
+def _worker_probe_tree(base: Path, out: Path) -> Path:
+    """A runner tree whose one gate copies the worker setting it inherited to `out`.
+
+    `<out>.value` carries the variable's content and `<out>.declared` carries
+    `declared` when the gate saw the variable at all — so "left unset" and
+    "exported empty" tell themselves apart.
+    """
+    gate = (
+        f'printf %s "$PYTEST_XDIST_AUTO_NUM_WORKERS" > "{out}.value"; '
+        f'printf %s "${{PYTEST_XDIST_AUTO_NUM_WORKERS+declared}}" > "{out}.declared"'
+    )
+    return _runner_tree(base, gate)
+
+
+def _run_with_resources(
+    tmp_path: Path,
+    name: str,
+    *,
+    system: str,
+    cores: str | None,
+    memory: str | None,
+    worker_env: dict[str, str] | None = None,
+) -> subprocess.CompletedProcess:
+    """One runner run under controlled readings; the gate reports what it inherited."""
+    base = tmp_path / name
+    _worker_probe_tree(base, base / "inherited")
+    tree = base / "tree"
+    _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+    tools = _fake_resource_tools(tmp_path / f"{name}-tools", system=system, cores=cores, memory=memory)
+    return _run_runner(tree, tmp_path / "home", [tools], extra_env=worker_env)
+
+
+def _inherited(tmp_path: Path, name: str) -> tuple[str, str]:
+    base = tmp_path / name
+    return (
+        (base / "inherited.value").read_text(encoding="utf-8"),
+        (base / "inherited.declared").read_text(encoding="utf-8"),
+    )
+
+
+@pytest.mark.parametrize(
+    ("system", "cores", "memory", "expected"),
+    [
+        pytest.param("Darwin", "8", "8589934592", "4", id="macos-half-the-cores"),
+        pytest.param("Darwin", "16", "4294967296", "2", id="macos-memory-binds-first"),
+        pytest.param("Darwin", "7", "8589934592", "3", id="macos-odd-cores-floored"),
+        pytest.param("Darwin", "1", "8589934592", "1", id="macos-one-core-still-one"),
+        pytest.param("Darwin", "8", "1073741824", "1", id="macos-under-2-gib-still-one"),
+        pytest.param("Linux", "8", "8388608", "4", id="linux-half-the-cores"),
+        pytest.param("Linux", "16", "4194304", "2", id="linux-memory-binds-first"),
+        pytest.param("Linux", "3", "2097152", "1", id="linux-small-machine-still-one"),
+    ],
+)
+def test_runner_derives_worker_default_from_machine_size(
+    tmp_path: Path, system: str, cores: str, memory: str, expected: str
+) -> None:
+    """Criterion 1: without a caller value the default is the smaller of half
+    the logical cores (floored, at least one) and the 2-GiB memory bound —
+    derived on either platform from controlled readings, not from the host."""
+    done = _run_with_resources(tmp_path, "run", system=system, cores=cores, memory=memory)
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert _inherited(tmp_path, "run") == (expected, "declared")
+
+
+@pytest.mark.parametrize("caller_value", ["8", "not-a-number"])
+def test_runner_preserves_explicit_worker_value(tmp_path: Path, caller_value: str) -> None:
+    """Criterion 2: a non-empty caller value reaches the gate verbatim — never
+    rewritten to the machine's default, never validated, whatever the machine."""
+    # The control: this machine (8 cores, 8 GiB) derives 4 on its own, which
+    # differs from the caller's 8 — so the run below can tell pass-through
+    # from an overwrite.
+    control = _run_with_resources(tmp_path, "control", system="Darwin", cores="8", memory="8589934592")
+    assert control.returncode == 0, f"exit {control.returncode}\n{control.stdout}\n{control.stderr}"
+    assert _inherited(tmp_path, "control") == ("4", "declared")
+    done = _run_with_resources(
+        tmp_path,
+        "run",
+        system="Darwin",
+        cores="8",
+        memory="8589934592",
+        worker_env={"PYTEST_XDIST_AUTO_NUM_WORKERS": caller_value},
+    )
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert _inherited(tmp_path, "run") == (caller_value, "declared")
+
+
+def test_runner_defaults_empty_worker_value(tmp_path: Path) -> None:
+    """Criterion 3: an exported empty value is treated exactly like an unset
+    one — the same readable machine derives the same default for both."""
+    unset_run = _run_with_resources(tmp_path, "unset", system="Darwin", cores="8", memory="8589934592")
+    empty_run = _run_with_resources(
+        tmp_path,
+        "empty",
+        system="Darwin",
+        cores="8",
+        memory="8589934592",
+        worker_env={"PYTEST_XDIST_AUTO_NUM_WORKERS": ""},
+    )
+    for run in (unset_run, empty_run):
+        assert run.returncode == 0, f"exit {run.returncode}\n{run.stdout}\n{run.stderr}"
+    assert _inherited(tmp_path, "unset") == ("4", "declared")
+    assert _inherited(tmp_path, "empty") == ("4", "declared")
+
+
+@pytest.mark.parametrize(
+    ("system", "cores", "memory", "expected"),
+    [
+        pytest.param("Darwin", "8", None, "4", id="macos-cpu-reading-only"),
+        pytest.param("Darwin", None, "8589934592", "4", id="macos-memory-reading-only"),
+        pytest.param("Linux", "8", None, "4", id="linux-cpu-reading-only"),
+        pytest.param("Linux", None, "8388608", "4", id="linux-memory-reading-only"),
+        pytest.param("Darwin", None, None, "", id="macos-nothing-readable"),
+        pytest.param("Linux", None, None, "", id="linux-nothing-readable"),
+        pytest.param("SunOS", "8", "8589934592", "", id="unknown-platform-has-no-commands"),
+        pytest.param("Darwin", "abc", "-3", "", id="macos-malformed-and-negative"),
+        pytest.param("Darwin", "0", "0", "", id="macos-zero-readings"),
+        pytest.param("Darwin", "00", "0000", "", id="macos-multi-digit-zero-readings"),
+        pytest.param("Linux", "0000", "00", "", id="linux-multi-digit-zero-readings"),
+        pytest.param("Darwin", "00", "8589934592", "4", id="macos-zero-cpu-memory-only"),
+        pytest.param("Linux", "00", "8388608", "4", id="linux-zero-cpu-memory-only"),
+        pytest.param("Linux", "abc", "12.5", "", id="linux-malformed-readings"),
+        pytest.param("Darwin", "9223372036854775808", "8589934592", "4", id="macos-oversized-cpu"),
+        pytest.param("Linux", "9" * 100, "8388608", "4", id="linux-oversized-cpu"),
+        pytest.param("Darwin", "8", "9223372036854775808", "4", id="macos-oversized-bytes"),
+        pytest.param("Linux", "8", "18014398509481985", "4", id="linux-kib-conversion-overflows"),
+        pytest.param("Linux", None, "9" * 100, "", id="linux-oversized-memory-only"),
+        pytest.param("Darwin", "9" * 100, "9" * 100, "", id="macos-both-readings-oversized"),
+    ],
+)
+def test_runner_worker_detection_degrades_without_failure(
+    tmp_path: Path, system: str, cores: str | None, memory: str | None, expected: str
+) -> None:
+    """Criterion 4: partial or failed readings degrade to the remaining bound —
+    or to no default at all — and never fail a run that would pass."""
+    done = _run_with_resources(tmp_path, "run", system=system, cores=cores, memory=memory)
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert "[probe] gruen" in done.stdout, done.stdout
+    value, declared = _inherited(tmp_path, "run")
+    assert (value, declared) == (expected, "declared" if expected else "")
+
+
+def test_runner_worker_default_preserves_gate_verdicts(tmp_path: Path) -> None:
+    """Criterion 5: with the default applied the run behaves as before — every
+    gate inherits it, an advisory failure reports without blocking, and a
+    blocking failure turns the run red and stops before the later gates
+    (cheap-first, bead coding-harness-bxxt.1)."""
+    tools = _fake_resource_tools(tmp_path / "tools", system="Darwin", cores="8", memory="8589934592")
+    order = tmp_path / "order.txt"
+    gelaufen: list[str] = []
+
+    def gate(gid: str, enforcement: str, ending: str, cost: str = "seconds") -> dict:
+        return {
+            "id": gid,
+            "title": f"The {gid} gate",
+            "command": (
+                f'printf %s "$PYTEST_XDIST_AUTO_NUM_WORKERS" > "{tmp_path / gid}.inherited"; '
+                f'echo {gid} >> "{order}"; {ending}'
+            ),
+            "job": "verify",
+            "cost": cost,
+            "enforcement": enforcement,
+            "floor": True,
+            "placement": "both",
+            "reason": "a verdict seed for the worker-default test",
+        }
+
+    # gamma is minutes-class in both scenarios: in the advisory run it is the
+    # protected work that follows the cheap failures; in the blocking run it is
+    # the gate the stop must reach first (cheap-first, bead
+    # coding-harness-bxxt.1).
+    for scenario, beta_enforcement, verdict, banner, walked in (
+        ("advisory", "advisory", 0, "rot, aber nur advisory", ("alpha", "beta", "gamma")),
+        ("blocking", "block", 1, "RED (block)", ("alpha", "beta")),
+    ):
+        base = tmp_path / f"{scenario}-run"
+        tree = _runner_tree_files(base / "tree")
+        _write_gate_file(
+            tree,
+            [
+                gate("alpha", "block", "true"),
+                gate("beta", beta_enforcement, "exit 1"),
+                gate("gamma", "block", "true", cost="minutes"),
+            ],
+        )
+        _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+        done = _run_runner(tree, tmp_path / "home", [tools])
+        assert done.returncode == verdict, f"{scenario}: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+        assert banner in done.stdout, done.stdout
+        for gid in walked:
+            assert (tmp_path / f"{gid}.inherited").read_text(encoding="utf-8") == "4", scenario
+        gelaufen.extend(walked)
+        if scenario == "blocking":
+            assert "──   [gamma] not run" in done.stdout, "the stop did not name the gate it did not run"
+    # The advisory run walked its gates in list order — an advisory failure
+    # stops nothing. The blocking run stopped at beta: gamma did not start.
+    assert order.read_text(encoding="utf-8") == "".join(f"{gid}\n" for gid in gelaufen)
+
+
+# Generated per run: a literal token here reads as a key assignment to the leak check and blocks every review prompt
+# whose diff shows this line (bead coding-harness-l7sc, 2026-10-31).
+HOLDER_TOKEN = secrets.token_hex(16)
+
+
+@contextlib.contextmanager
+def _held_holder(state: Path, *, pid: int | None = None) -> Iterator[None]:
+    """Hold the copied tree's machine lock the way a published admission does.
+
+    A local duplicate of tests/test_verify_lock.py's helper: this file travels
+    without it, and these few lines are the whole arrangement.
+    """
+    root = state / "coding-harness"
+    root.mkdir(parents=True, exist_ok=True)
+    descriptor = os.open(root / verify_lock.LOCK_NAME, os.O_RDWR | os.O_CREAT | os.O_NONBLOCK, 0o600)
+    holder = root / verify_lock.HOLDER_NAME
+    holder.write_text(
+        json.dumps(
+            {
+                "pid": os.getpid() if pid is None else pid,
+                "token": HOLDER_TOKEN,
+                "command": ["fake", "holder"],
+                "start": "2026-10-29T00:00:00",
+            }
+        ),
+        encoding="utf-8",
+    )
+    try:
+        fcntl.flock(descriptor, fcntl.LOCK_EX)
+        yield
+    finally:
+        with contextlib.suppress(OSError):
+            holder.unlink()
+        with contextlib.suppress(OSError):
+            fcntl.flock(descriptor, fcntl.LOCK_UN)
+        os.close(descriptor)
+
+
+def test_guarded_runner_preserves_gate_verdicts_and_ci_selection(tmp_path: Path) -> None:
+    """Criterion 13: admission changes no verdict and no selection, and CI buys no bypass.
+
+    Fault this pins: a wrapper that turns a failed check green, a `--ci` run
+    that skips the machine queue, or a nested run that queues behind its own
+    ancestor instead of reusing its admission.
+    """
+    log = tmp_path / "log"
+    green = _runner_tree(tmp_path / "green", "true")
+    _interpreter_wrapper(green / ".venv" / "bin" / "python3", "venv", log)
+    done = _run_runner(green, tmp_path / "home", [])
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert "[probe] gruen" in done.stdout, done.stdout
+
+    red = _runner_tree(tmp_path / "red", "exit 3")
+    _interpreter_wrapper(red / ".venv" / "bin" / "python3", "venv", log)
+    done = _run_runner(red, tmp_path / "home", [])
+    assert done.returncode == 1, f"a red gate came out {done.returncode}: {done.stdout}\n{done.stderr}"
+    assert "RED (block)" in done.stdout, done.stdout
+
+    # `--ci` selects the CI placement, but buys no bypass: while a holder owns
+    # the admission, the run waits and starts no gate of its own. The gate is
+    # minutes-class, so it belongs to the protected work that admission guards
+    # — a seconds-only selection would run without any admission at all.
+    gate_ran = tmp_path / "ci-gate-ran"
+    ci_tree = _runner_tree(tmp_path / "ci", f"touch {gate_ran}", cost="minutes")
+    _interpreter_wrapper(ci_tree / ".venv" / "bin" / "python3", "venv", log)
+    with _held_holder(ci_tree.parent / "state"):
+        bash = shutil.which("bash") or "/bin/bash"
+        queued = subprocess.Popen(
+            [bash, str(ci_tree / "scripts" / "verify_all.sh"), "--ci"],
+            cwd=ci_tree,
+            env=_runner_env(ci_tree, tmp_path / "home", []),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        time.sleep(1.5)
+        assert queued.poll() is None, "a --ci run bypassed a held admission"
+        assert not gate_ran.exists(), "a --ci run started its gates while another admission held the lock"
+    assert queued.wait(timeout=60) == 0, "the queued run did not proceed after the holder released"
+    assert gate_ran.exists(), "the queued run never ran its gates"
+
+    # a valid inherited marker runs inside the holder's admission, without queueing behind it
+    nested_gate_ran = tmp_path / "nested-gate-ran"
+    nested_tree = _runner_tree(tmp_path / "nested", f"touch {nested_gate_ran}")
+    _interpreter_wrapper(nested_tree / ".venv" / "bin" / "python3", "venv", log)
+    with _held_holder(nested_tree.parent / "state", pid=os.getpid()):
+        bash = shutil.which("bash") or "/bin/bash"
+        nested = subprocess.run(
+            [bash, str(nested_tree / "scripts" / "verify_all.sh")],
+            cwd=nested_tree,
+            env=_runner_env(
+                nested_tree,
+                tmp_path / "home",
+                [],
+                {verify_lock.LOCK_ENV: str(os.getpid()), verify_lock.TOKEN_ENV: HOLDER_TOKEN},
+            ),
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+    assert nested.returncode == 0, (
+        f"a validly nested run could not finish inside its ancestor's admission:\n{nested.stdout}\n{nested.stderr}"
+    )
+    assert nested_gate_ran.exists()
+
+
+def _runner_report(stdout: str) -> dict:
+    """The initial JSON report of a runner run, parsed where it starts.
+
+    The report is the first thing the runner prints, but the gate banners and
+    their output follow on the same stream; `raw_decode` takes exactly the one
+    JSON document and never reads later gate output as more of it.
+    """
+    bericht, _ = json.JSONDecoder().raw_decode(stdout, stdout.index("{"))
+    assert isinstance(bericht, dict), f"the runner's report did not parse as JSON: {stdout[:200]!r}"
+    return bericht
+
+
+def _report_gate(
+    base: Path,
+    gid: str,
+    job: str,
+    enforcement: str,
+    *,
+    cost: str = "seconds",
+    subsets: list[str] | None = None,
+    placement: str = "both",
+    action: str | None = None,
+    command: str | None = None,
+) -> dict:
+    """One fixture gate for the runner's report and verdict tests.
+
+    Without `command` or `action` a gate writes its own `{gid}.ran` marker file
+    beside `base` and passes. An `action` gate stands for a selected member the
+    local runner never executes but the membership count still includes.
+    """
+    gate = {
+        "id": gid,
+        "title": f"The {gid} gate",
+        "job": job,
+        "cost": cost,
+        "enforcement": enforcement,
+        "floor": True,
+        "placement": placement,
+        "reason": "a seed for the report and verdict tests",
+    }
+    if action is not None:
+        gate["action"] = action
+    else:
+        gate["command"] = command if command is not None else f"touch {base / f'{gid}.ran'}"
+    if subsets:
+        gate["subsets"] = subsets
+    return gate
+
+
+def test_runner_report_matches_selected_job(tmp_path: Path) -> None:
+    """The initial report names the selected job and counts membership, not execution.
+
+    Ledger criteria 1-3 of docs-job-report-header: a report that names `verify`
+    under a docs or drift selection, confuses the subset, verify, drift and total
+    counts, changes the field set, fills candidate or base from another checkout's
+    refs, or digests other bytes than the gate file's — each goes red here. The
+    fixture's counts are deliberately distinct (docs 2, verify 3, drift 1, total 4),
+    and a selected hosted-only gate keeps the membership count (2) apart from the
+    locally executed commands (1).
+    """
+    known_head = "a" * 40
+    known_base = "b" * 40
+    home = tmp_path / "home"
+
+    def fixture(base: Path) -> list[dict]:
+        return [
+            _report_gate(base, "docs-local", "verify", "block", subsets=["docs"]),
+            _report_gate(
+                base,
+                "docs-hosted",
+                "verify",
+                "report",
+                subsets=["docs"],
+                placement="hosted",
+                action="example/ci-only-action@v1",
+            ),
+            _report_gate(base, "plain-verify", "verify", "block"),
+            _report_gate(base, "drift-only", "drift", "block"),
+        ]
+
+    def fake_git(base: Path, *, answers: str = "all") -> Path:
+        """A git on PATH ahead of the system's: all known answers, HEAD only, or none.
+
+        Only the two report readings are special-cased; every other call — the
+        tree measurement's `ls-files` among them — reaches the real git, so the
+        run's refusal behavior is measured, not a stub's.
+        """
+        real = shutil.which("git") or "/usr/bin/git"
+        bin_dir = base / "bin"
+        bin_dir.mkdir(parents=True)
+        shim = bin_dir / "git"
+        body = "#!/bin/sh\n"
+        if answers == "all":
+            body += f'if [ "$1" = rev-parse ] && [ "$2" = HEAD ]; then echo {known_head}; exit 0; fi\n'
+            body += (
+                f'if [ "$1" = merge-base ] && [ "$2" = origin/main ] && [ "$3" = HEAD ]; '
+                f"then echo {known_base}; exit 0; fi\n"
+            )
+        elif answers == "head-only":
+            body += f'if [ "$1" = rev-parse ] && [ "$2" = HEAD ]; then echo {known_head}; exit 0; fi\n'
+        else:
+            body += 'if [ "$1" = rev-parse ] && [ "$2" = HEAD ]; then exit 1; fi\n'
+            body += 'if [ "$1" = merge-base ] && [ "$2" = origin/main ]; then exit 1; fi\n'
+        body += f'exec "{real}" "$@"\n'
+        shim.write_text(body, encoding="utf-8")
+        shim.chmod(0o755)
+        return bin_dir
+
+    memberships = {"verify": 3, "docs": 2, "drift": 1}
+    selections = [
+        ("default", (), "verify", {"docs-local", "plain-verify"}),
+        ("explicit-verify", ("--job", "verify"), "verify", {"docs-local", "plain-verify"}),
+        ("docs", ("--job", "docs"), "docs", {"docs-local"}),
+        ("drift", ("--job", "drift"), "drift", {"drift-only"}),
+    ]
+    for label, args, job, expected_ran in selections:
+        base = tmp_path / label
+        tree = _runner_tree_files(base / "tree")
+        _write_gate_file(tree, fixture(base))
+        _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+        done = _run_runner(tree, home, [fake_git(base)], *args)
+        assert done.returncode == 0, f"{label}: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+        report = _runner_report(done.stdout)
+        assert set(report) == {"job", "candidate", "base", "config_sha256", "gates_total", "gates_job"}, label
+        assert report["job"] == job, f"{label}: the report named {report['job']!r}, not the {job!r} selection"
+        assert report["gates_job"] == memberships[job], (
+            f"{label}: gates_job said {report['gates_job']}, the {job!r} membership is {memberships[job]}"
+        )
+        assert report["gates_total"] == 4, f"{label}: gates_total said {report['gates_total']}, the list holds 4"
+        assert report["candidate"] == known_head and report["base"] == known_base, label
+        digest = hashlib.sha256((tree / "decisions" / "gates.yaml").read_bytes()).hexdigest()
+        assert report["config_sha256"] == digest, label
+        ran = {gid for gid in ("docs-local", "plain-verify", "drift-only") if (base / f"{gid}.ran").exists()}
+        assert ran == expected_ran, (
+            f"{label}: executed {sorted(ran)}, expected {sorted(expected_ran)} — "
+            "the membership count is not the count of locally executed commands"
+        )
+
+    # An unmeasurable tree repeats cheap gates under admission before protected work.
+    base = tmp_path / "git-unavailable"
+    tree = _runner_tree_files(base / "tree")
+    _write_gate_file(
+        tree,
+        [
+            _report_gate(base, "plain-verify", "verify", "block", cost="minutes") if g["id"] == "plain-verify" else g
+            for g in fixture(base)
+        ],
+    )
+    _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+    done = _run_runner(tree, home, [fake_git(base, answers="none")])
+    assert done.returncode == 0, (done.stdout, done.stderr)
+    assert "cannot be measured" in done.stderr, done.stderr
+    assert done.stdout.count("── [docs-local] $") == 2, done.stdout
+    assert (base / "plain-verify.ran").exists()
+
+    # Per reference: a git that knows HEAD but has no merge base (no origin/main)
+    # keeps the candidate and leaves only the base null.
+    base = tmp_path / "base-unavailable"
+    tree = _runner_tree_files(base / "tree")
+    _write_gate_file(tree, fixture(base))
+    _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+    done = _run_runner(tree, home, [fake_git(base, answers="head-only")], "--job", "docs")
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    report = _runner_report(done.stdout)
+    assert report["candidate"] == known_head and report["base"] is None, report
+    assert report["job"] == "docs" and report["gates_job"] == memberships["docs"], report
+
+
+def test_runner_report_keeps_gate_verdict(tmp_path: Path) -> None:
+    """While the report names the selected job, gate selection and verdict rules hold.
+
+    Ledger criterion 4 of docs-job-report-header, measured on a docs selection —
+    the subset whose report used to name verify: an unselected gate stays out even
+    when it would fail, a blocking failure turns the run red and stops before a
+    later gate (cheap-first, bead coding-harness-bxxt.1), and solely advisory or
+    report failures speak up without blocking.
+    """
+    home = tmp_path / "home"
+    gitless = tmp_path / "bin"
+    gitless.mkdir()
+    shim = gitless / "git"
+    # The merge-base reading fails — the base stays null, never another
+    # checkout's ref — while the tree measurement reaches the real git behind
+    # the shim: a git that cannot name the HEAD would refuse the whole run
+    # (no measurable tree), which is the report test's scenario, not this one.
+    real_git = shutil.which("git") or "/usr/bin/git"
+    shim.write_text(
+        f'#!/bin/sh\nif [ "$1" = merge-base ] && [ "$2" = origin/main ]; then exit 1; fi\nexec "{real_git}" "$@"\n',
+        encoding="utf-8",
+    )
+    shim.chmod(0o755)
+
+    # (gid, enforcement, outcome, cost) — the gate after a blocking failure is
+    # minutes-class, because the cheap class runs to its last diagnostic even
+    # past a blocking red; only the protected phase stops.
+    selected_pass = [("docs-a", "block", "pass", "seconds"), ("docs-b", "block", "pass", "seconds")]
+    blocking = [
+        ("docs-a", "block", "pass", "seconds"),
+        ("docs-b", "block", "fail", "seconds"),
+        ("docs-c", "block", "pass", "minutes"),
+    ]
+    nonblocking = [
+        ("docs-a", "advisory", "fail", "seconds"),
+        ("docs-b", "report", "fail", "seconds"),
+        ("docs-c", "block", "pass", "minutes"),
+    ]
+    # (label, expected exit, expected banner, expected execution order, gate shapes)
+    scenarios = [
+        ("selected-pass", 0, "VERIFY GREEN", ["docs-a", "docs-b"], selected_pass),
+        ("blocking-failure", 1, "VERIFY RED", ["docs-a", "docs-b"], blocking),
+        ("nonblocking-failures", 0, "VERIFY GREEN", ["docs-a", "docs-b", "docs-c"], nonblocking),
+    ]
+    for label, verdict, banner, ordered, listed in scenarios:
+        base = tmp_path / label
+        gates = []
+        for gid, enforcement, outcome, cost in listed:
+            ending = "exit 1" if outcome == "fail" else "true"
+            gates.append(
+                _report_gate(
+                    base,
+                    gid,
+                    "verify",
+                    enforcement,
+                    cost=cost,
+                    subsets=["docs"],
+                    command=f"touch {base / f'{gid}.ran'}; echo {gid} >> {base / 'order.txt'}; {ending}",
+                )
+            )
+        # An unselected gate that would fail: a leak into the verify job turns the run
+        # red and leaves its marker — either one fails these runs.
+        gates.append(
+            _report_gate(
+                base,
+                "verify-other",
+                "verify",
+                "block",
+                command=f"touch {base / 'verify-other.ran'}; exit 1",
+            )
+        )
+        gates.append(
+            _report_gate(
+                base,
+                "docs-hosted",
+                "verify",
+                "report",
+                subsets=["docs"],
+                placement="hosted",
+                action="example/ci-only-action@v1",
+            )
+        )
+        tree = _runner_tree_files(base / "tree")
+        _write_gate_file(tree, gates)
+        _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+        done = _run_runner(tree, home, [gitless], "--job", "docs")
+        assert done.returncode == verdict, f"{label}: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+        assert banner in done.stdout, done.stdout
+        assert (base / "order.txt").read_text(encoding="utf-8") == "".join(f"{gid}\n" for gid in ordered), label
+        for gid in ordered:
+            assert (base / f"{gid}.ran").exists(), f"{label}: {gid} left no marker"
+        assert not (base / "verify-other.ran").exists(), f"{label}: an unselected gate executed"
+        assert _runner_report(done.stdout)["job"] == "docs", f"{label}: the report did not name the docs selection"
+        if label == "blocking-failure":
+            assert not (base / "docs-c.ran").exists(), "a blocking failure did not stop the docs selection"
+            assert "──   [docs-c] not run" in done.stdout, "the stop did not name the gate it did not run"
+        if label == "nonblocking-failures":
+            assert "rot, aber nur advisory" in done.stdout and "rot, aber nur report" in done.stdout, done.stdout
+
+
+# --------------------------------------------------------------------------
+# 2d · Measured durations (bead coding-harness-1um6)
+#
+# The copied runner also carries `scripts/verify_duration.py`: it takes
+# monotonic readings around the gates the runner already executes and appends
+# one JSON line per event to the tree's own state root. `_tree_history` reads
+# exactly what the run recorded, so the assertions measure the history and
+# never the console alone.
+# --------------------------------------------------------------------------
+
+
+def _tree_history(tree: Path) -> list[dict]:
+    """The duration history of one runner tree, as its run recorded it."""
+    path = tree.parent / "state" / "coding-harness" / verify_duration.HISTORY_NAME
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+
+def test_runner_reports_each_gate_duration_and_raw_result(tmp_path: Path) -> None:
+    """Criterion 1: a finished gate shows its measured seconds beside its verdict.
+
+    Fault this pins: an advisory failure reported without a duration or
+    labelled passed, an unexecuted gate presented as measured, or a gate record
+    losing its raw exit status in history. A blocking failure in the cheap
+    class stops the run before the protected work — delta is minutes-class, is
+    named as not run and leaves no history event (cheap-first, bead
+    coding-harness-bxxt.1).
+    """
+    base = tmp_path / "durations"
+    order = base / "order.txt"
+    tree = _runner_tree_files(base / "tree")
+
+    def gate(gid: str, enforcement: str, ending: str, cost: str = "seconds") -> dict:
+        return {
+            "id": gid,
+            "title": f"The {gid} gate",
+            "command": f'echo {gid} >> "{order}"; {ending}',
+            "job": "verify",
+            "cost": cost,
+            "enforcement": enforcement,
+            "floor": True,
+            "placement": "both",
+            "reason": "a duration seed for the runner tree",
+        }
+
+    _write_gate_file(
+        tree,
+        [
+            gate("alpha", "block", "true"),
+            gate("beta", "advisory", "exit 1"),
+            gate("gamma", "block", "exit 1"),
+            gate("delta", "block", "true", cost="minutes"),
+        ],
+    )
+    _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+    done = _run_runner(tree, tmp_path / "home", [])
+    assert done.returncode == 1, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert "VERIFY RED" in done.stdout, done.stdout
+    assert "── [beta] rot, aber nur advisory" in done.stdout, done.stdout
+    assert "── [gamma] RED (block)" in done.stdout, done.stdout
+    # Every executed gate — passing, advisory-failing and blocking-failing
+    # alike — shows its measured seconds beside its verdict. delta is not
+    # executed: gamma's blocking failure stopped the run before it.
+    for gid in ("alpha", "beta", "gamma"):
+        assert re.search(rf"── \[{gid}\] [0-9]+\.[0-9]+s", done.stdout), done.stdout
+    assert order.read_text(encoding="utf-8") == "alpha\nbeta\ngamma\n"
+    assert "──   [delta] not run" in done.stdout, "the stop did not name the gate it did not run"
+
+    events = _tree_history(tree)
+    starts = [e for e in events if e["event"] == "run_start"]
+    assert len(starts) == 1 and starts[0]["job"] == "verify" and starts[0]["placement"] == "local"
+    run_id = starts[0]["run_id"]
+    gate_events = [e for e in events if e["event"] == "gate"]
+    assert len(gate_events) == 3, gate_events
+    gate_rows = {e["gate"]: e for e in gate_events}
+    assert set(gate_rows) == {"alpha", "beta", "gamma"}, gate_rows
+    assert all(row["run_id"] == run_id for row in gate_rows.values())
+    assert gate_rows["beta"]["exit"] == 1 and gate_rows["beta"]["enforcement"] == "advisory", gate_rows["beta"]
+    assert gate_rows["gamma"]["exit"] == 1
+    assert all(isinstance(row["seconds"], int | float) and row["seconds"] >= 0 for row in gate_rows.values())
+    ends = [e for e in events if e["event"] == "run_end"]
+    assert len(ends) == 1 and ends[0]["run_id"] == run_id and ends[0]["verdict"] == "red"
+
+
+def test_runner_list_does_not_record_or_duplicate_runs(tmp_path: Path) -> None:
+    """Criterion 3: `--list` records nothing, and the supervisor's re-exec starts exactly one run.
+
+    Fault this pins: a listing-only invocation appending a run to history, or
+    the admission re-exec creating a second identity so the history holds
+    duplicate starts for one run.
+    """
+    base = tmp_path / "listing"
+    tree = _runner_tree(base, "true")
+    _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+    history = tree.parent / "state" / "coding-harness" / verify_duration.HISTORY_NAME
+
+    done = _run_runner(tree, tmp_path / "home", [], "--list")
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert "probe" in done.stdout, done.stdout
+    assert not history.exists(), "a listing-only invocation recorded a run"
+
+    done = _run_runner(tree, tmp_path / "home", [])
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    events = _tree_history(tree)
+    starts = [e for e in events if e["event"] == "run_start"]
+    gates = [e for e in events if e["event"] == "gate"]
+    ends = [e for e in events if e["event"] == "run_end"]
+    assert len(starts) == 1 and len(gates) == 1 and len(ends) == 1, events
+    assert starts[0]["run_id"] == gates[0]["run_id"] == ends[0]["run_id"]
+    assert ends[0]["verdict"] == "green"
+
+
+def test_runner_start_record_carries_the_full_run_comparison_context(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real shell's start record captures the runner-owned context, and the reader pairs it.
+
+    Fault this pins (loop row L2-4, bead coding-harness-bxxt.7): the copied
+    `verify_all.sh` — not a stub of `make` — drops the comparison variables
+    `full_verify` hands it, through an environment filter, the admission
+    re-exec or another `--job`/`--placement` spelling, so every full run is
+    stored as a legacy row and a real slip reads as not countable.
+    """
+    base = tmp_path / "pairing"
+    tree = _runner_tree(base, "exit 1")
+    # A run belongs to a repository only through its common Git directory (spec
+    # Term "Repository", decisions Q-5): the copied tree must be a Git repository.
+    subprocess.run(["git", "init", "-q", str(tree)], check=True, capture_output=True)
+    _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+    monkeypatch.setenv("XDG_STATE_HOME", str(tree.parent / "state"))
+    receipt = verify_duration.begin_targeted_run(tree, "demo", "tree-x")
+    assert receipt.run_id is not None, receipt.notes
+    assert verify_duration.finish_targeted_run(receipt, "tree-x", "green") == []
+
+    context = verify_duration.full_run_context("tree-x", "demo")
+    done = _run_runner(tree, tmp_path / "home", [], extra_env=context)
+    assert done.returncode == 1, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+
+    starts = [e for e in _tree_history(tree) if e["event"] == "run_start" and e.get("check_kind") != "targeted"]
+    assert len(starts) == 1, starts
+    assert (starts[0]["job"], starts[0]["placement"]) == ("verify", "local"), starts[0]
+    assert (starts[0]["check_kind"], starts[0]["change"], starts[0]["tree_id"]) == ("full", "demo", "tree-x")
+    assert starts[0]["comparison_version"] == verify_duration.COMPARISON_VERSION
+    # The targeted check sits in its own history, never among the full-run durations.
+    assert all(e.get("check_kind") != "targeted" for e in _tree_history(tree))
+
+    read = subprocess.run(
+        [sys.executable, str(tree / "scripts" / "verify_duration.py"), "slips"],
+        cwd=tree,
+        env=_runner_env(tree, tmp_path / "home", []),
+        capture_output=True,
+        text=True,
+    )
+    assert read.returncode == 0, f"exit {read.returncode}\n{read.stdout}\n{read.stderr}"
+    assert "slips: 1; incomplete/not countable runs: 0" in read.stdout, read.stdout
+
+
+def test_duration_storage_failure_warns_without_changing_verdict(tmp_path: Path) -> None:
+    """Criterion 7: unusable measurement storage warns, and gates and verdicts continue unchanged.
+
+    Fault this pins: a failed append suppressing a gate or changing its
+    enforcement, a hidden warning, or an append written through a substituted
+    history symlink to its victim.
+    """
+    for scenario, ending, verdict, banner in (
+        ("green", "true", 0, "VERIFY GREEN"),
+        ("red", "exit 1", 1, "VERIFY RED"),
+    ):
+        base = tmp_path / scenario
+        marker = base / "gate-ran"
+        tree = _runner_tree(base, f"touch {marker}; {ending}")
+        _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+        victim = base / "victim.jsonl"
+        victim.write_text("do not write through me\n", encoding="utf-8")
+        root = tree.parent / "state" / "coding-harness"
+        root.mkdir(parents=True, exist_ok=True)
+        (root / verify_duration.HISTORY_NAME).symlink_to(victim)
+        done = _run_runner(tree, tmp_path / "home", [])
+        assert done.returncode == verdict, f"{scenario}: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+        assert banner in done.stdout, f"{scenario}: {done.stdout}"
+        assert marker.exists(), f"{scenario}: the gate did not run although only measurement storage was broken"
+        assert "measurement storage unusable" in done.stderr, f"{scenario}: {done.stderr}"
+        assert victim.read_text(encoding="utf-8") == "do not write through me\n", scenario
+
+
+def test_timing_preserves_job_selection_enforcement_and_nested_admission(tmp_path: Path) -> None:
+    """Criterion 8: timing changes no selection, no enforcement, no worker forwarding, no admission.
+
+    Fault this pins: a docs selection running verify gates, a later gate
+    running after a local blocking failure (cheap-first, bead
+    coding-harness-bxxt.1), a forwarded worker override rewritten, a
+    seconds-only selection waiting for the machine slot, or a nested run
+    queueing behind its own ancestor or inventing a fresh wait.
+    """
+    # Check the classification boundary itself as well as the copied runners
+    # below: deleting or inverting it must fail even when no gates need a wait.
+    source = (REPO_ROOT / "scripts" / "verify_all.sh").read_text(encoding="utf-8")
+    boundary = re.search(r"^duration_admission_context\(\) \{\n.*?^\}", source, re.MULTILINE | re.DOTALL)
+    assert boundary is not None, "the runner must expose its admission-context boundary"
+    for parent, expected in [("42", "own-id:12.5"), ("43", "unset:unset")]:
+        probe = subprocess.run(
+            [
+                "bash",
+                "-c",
+                boundary.group(0)
+                + '\nduration_admission_context "$1"\n'
+                + 'printf "%s:%s" "${HARNESS_VERIFY_ADMISSION_ID-unset}" "${HARNESS_VERIFY_ADMISSION_WAIT-unset}"',
+                "probe",
+                parent,
+            ],
+            env={
+                **os.environ,
+                verify_lock.LOCK_ENV: "42",
+                verify_lock.ADMISSION_ID_ENV: "own-id",
+                verify_lock.ADMISSION_WAIT_ENV: "12.5",
+            },
+            capture_output=True,
+            text=True,
+            timeout=5,
+        )
+        assert probe.returncode == 0 and probe.stdout == expected, probe
+
+    home = tmp_path / "home"
+    order = tmp_path / "sel-order.txt"
+
+    def subset_gate(
+        base: Path, gid: str, enforcement: str, *, docs: bool, ending: str = "true", cost: str = "seconds"
+    ) -> dict:
+        return _report_gate(
+            base,
+            gid,
+            "verify",
+            enforcement,
+            cost=cost,
+            subsets=["docs"] if docs else None,
+            command=f"echo {gid} >> {order}; touch {base / f'{gid}.ran'}; {ending}",
+        )
+
+    # (A) A seconds-only docs selection with a forwarded worker override: only
+    # the docs subset runs, the advisory failure speaks up without blocking,
+    # the record carries the worker setting verbatim — and no admission is
+    # requested at all, in the record and in words.
+    base = tmp_path / "selection"
+    tree = _runner_tree_files(base / "tree")
+    _write_gate_file(
+        tree,
+        [
+            subset_gate(base, "docs-pass", "block", docs=True),
+            subset_gate(base, "docs-adv", "advisory", docs=True, ending="exit 1"),
+            subset_gate(base, "verify-fail", "block", docs=False, ending="exit 1"),
+        ],
+    )
+    _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+    done = _run_runner(tree, home, [], "--job", "docs", extra_env={"PYTEST_XDIST_AUTO_NUM_WORKERS": "3"})
+    assert done.returncode == 0, f"selection: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert "VERIFY GREEN" in done.stdout and "rot, aber nur advisory" in done.stdout, done.stdout
+    assert order.read_text(encoding="utf-8") == "docs-pass\ndocs-adv\n", order.read_text(encoding="utf-8")
+    assert (base / "docs-pass.ran").exists() and (base / "docs-adv.ran").exists()
+    assert not (base / "verify-fail.ran").exists(), "an unselected gate executed under the docs selection"
+    events = _tree_history(tree)
+    starts = [e for e in events if e["event"] == "run_start"]
+    assert len(starts) == 1 and starts[0]["job"] == "docs" and starts[0]["placement"] == "local"
+    assert starts[0]["workers"] == "3", f"the forwarded worker override was not recorded verbatim: {starts[0]}"
+    assert starts[0]["admission_id"] is None and starts[0]["admission_wait_seconds"] is None, starts[0]
+    # The start record is written before any admission (bead coding-harness-bxxt.6): no context exists yet,
+    # so it reads as the unknown it is; the completion record carries the final context.
+    assert starts[0]["admission_reused"] is None, starts[0]
+    gate_rows = sorted((e["gate"], e["exit"], e["enforcement"]) for e in events if e["event"] == "gate")
+    assert gate_rows == [("docs-adv", 1, "advisory"), ("docs-pass", 0, "block")], gate_rows
+    ends = [e for e in events if e["event"] == "run_end"]
+    assert len(ends) == 1 and ends[0]["verdict"] == "green"
+    assert ends[0]["admission_requested"] is False, ends[0]
+    assert ends[0]["admission_id"] is None and ends[0]["admission_reused"] is None, ends[0]
+    assert "no admission was requested" in done.stdout, done.stdout
+
+    # (B) A blocking failure under the same timing: the run is red and stops
+    # before the gate after it, naming it as not run (cheap-first, bead
+    # coding-harness-bxxt.1). Since bead coding-harness-bxxt.6 the cheap phase
+    # before admission runs through every seconds gate, so the stop is proved
+    # where it still holds: among the protected (minutes) gates.
+    order.unlink()
+    base = tmp_path / "blocking"
+    tree = _runner_tree_files(base / "tree")
+    _write_gate_file(
+        tree,
+        [
+            subset_gate(base, "docs-a", "block", docs=True, cost="minutes"),
+            subset_gate(base, "docs-b", "block", docs=True, ending="exit 1", cost="minutes"),
+            subset_gate(base, "docs-c", "block", docs=True, cost="minutes"),
+        ],
+    )
+    _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+    done = _run_runner(tree, home, [], "--job", "docs")
+    assert done.returncode == 1, f"blocking: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert "VERIFY RED" in done.stdout and "RED (block)" in done.stdout, done.stdout
+    assert order.read_text(encoding="utf-8") == "docs-a\ndocs-b\n", "the run did not stop at the blocking failure"
+    assert not (base / "docs-c.ran").exists(), "the gate after the blocking failure executed anyway"
+    assert "──   [docs-c] not run" in done.stdout, "the stop did not name the gate it did not run"
+    ends = [e for e in _tree_history(tree) if e["event"] == "run_end"]
+    assert len(ends) == 1 and ends[0]["verdict"] == "red"
+
+    # (C) A nested run reuses its ancestor's admission: it finishes without
+    # queueing behind the held lock, and its record marks the wait reused.
+    # The fixture holder predates the context fields, so the id and the wait
+    # read as the unknowns they are — never as a fresh measurement.
+    base = tmp_path / "nested"
+    nested_tree = _runner_tree(base, "true")
+    _interpreter_wrapper(nested_tree / ".venv" / "bin" / "python3", "venv", base / "log")
+    with _held_holder(base / "state", pid=os.getpid()):
+        # Keep an intermediate parent alive: the runner is a descendant, not
+        # the holder's directly admitted child (Bash must not tail-exec it).
+        done = subprocess.run(
+            [
+                "/bin/bash",
+                "-c",
+                'bash "$1"; result=$?; exit "$result"',
+                "nested",
+                str(nested_tree / "scripts" / "verify_all.sh"),
+            ],
+            cwd=nested_tree,
+            capture_output=True,
+            text=True,
+            timeout=20,
+            env=_runner_env(
+                nested_tree,
+                home,
+                [],
+                {
+                    verify_lock.LOCK_ENV: str(os.getpid()),
+                    verify_lock.TOKEN_ENV: HOLDER_TOKEN,
+                    verify_lock.ADMISSION_ID_ENV: "ancestor-admission",
+                    verify_lock.ADMISSION_WAIT_ENV: "123.5",
+                },
+            ),
+        )
+    assert done.returncode == 0, f"nested: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    events = _tree_history(nested_tree)
+    starts = [e for e in events if e["event"] == "run_start"]
+    assert len(starts) == 1, events
+    assert starts[0]["admission_reused"] is True, starts[0]
+    assert starts[0]["admission_id"] is None and starts[0]["admission_wait_seconds"] is None, starts[0]
+    assert len([e for e in events if e["event"] == "run_end"]) == 1
+
+
+# --------------------------------------------------------------------------
+# 2e · The runner-owned temporary area (bead coding-harness-bxxt.3)
+#
+# Every test here copies the runner as in 2/2c/2d and gives the run its own
+# `PYTEST_DEBUG_TEMPROOT`, so the managed parent and its areas live inside the
+# test's tree — no probe ever touches the machine's real temporary root. A
+# live sibling area in these probes is named after this very test process:
+# alive by construction, untouched by the runner's process-id rule.
+# --------------------------------------------------------------------------
+
+
+def _tmp_runner_tree(base: Path, gate: str) -> tuple[Path, Path]:
+    """A runner tree with one block gate, its interpreter, and an isolated temporary root.
+
+    The temporary root is what the probe hands the run as `PYTEST_DEBUG_TEMPROOT`: the runner
+    builds its managed parent under it, so areas never leave this test's own tree.
+    """
+    tree = _runner_tree(base / "tree", gate)
+    _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+    return tree, base / "temproot"
+
+
+def _managed_parent(temproot: Path) -> Path:
+    """Where the runner puts its private per-user parent for one temporary root."""
+    return temproot / f"verify-runs-{os.geteuid()}"
+
+
+def _tmp_run(
+    tree: Path, temproot: Path, tmp_path: Path, *args: str, extra_env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess:
+    """One runner run with the temporary root isolated to this test."""
+    return _run_runner(
+        tree,
+        tmp_path / "home",
+        [],
+        *args,
+        extra_env={**(extra_env or {}), "PYTEST_DEBUG_TEMPROOT": str(temproot)},
+    )
+
+
+def _marker_env(tree: Path, temproot: Path, tmp_path: Path, extra: dict[str, str] | None = None) -> dict[str, str]:
+    """A copied runner's environment with a valid inherited admission, so it runs inline."""
+    return _runner_env(
+        tree,
+        tmp_path / "home",
+        [],
+        {
+            **(extra or {}),
+            "PYTEST_DEBUG_TEMPROOT": str(temproot),
+            verify_lock.LOCK_ENV: str(os.getpid()),
+            verify_lock.TOKEN_ENV: HOLDER_TOKEN,
+        },
+    )
+
+
+def _start_runner(tree: Path, env: dict[str, str], *args: str) -> subprocess.Popen[bytes]:
+    """The runner as its own session leader, so a hard kill can take its whole group."""
+    bash = shutil.which("bash") or "/bin/bash"
+    return subprocess.Popen(
+        [bash, str(tree / "scripts" / "verify_all.sh"), *args],
+        cwd=tree,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def _await_marker(marker: Path, deadline_seconds: float = 10.0) -> None:
+    """Wait until a gate's marker appears — bounded, so a broken run fails fast."""
+    deadline = time.monotonic() + deadline_seconds
+    while time.monotonic() < deadline:
+        if marker.exists():
+            return
+        time.sleep(0.05)
+    pytest.fail(f"the gate never wrote its marker {marker}")
+
+
+def _reaped_pid() -> int:
+    """A pid that exists no more: a child, spawned and waited for.
+
+    A concurrently spawning process could take the freed pid back in between;
+    when that happened the caller would inject a live process's number, so the
+    helper checks and, on an instant reuse, hands out another one.
+    """
+    child = subprocess.Popen(["true"])
+    child.wait()
+    try:
+        os.kill(child.pid, 0)
+    except ProcessLookupError:
+        return child.pid
+    except PermissionError:
+        pass  # The pid was reused by a live process owned by another user.
+    return _reaped_pid()
+
+
+def test_verify_runner_owns_distinct_pid_areas(tmp_path: Path) -> None:
+    """Criterion 1: every admitted run allocates its own process-id-named area, nested included.
+
+    Fault this pins: two live runs sharing one area, a nested run losing the pid naming, or a
+    nested run deleting its parent's area while the parent still runs. The nested run inherits a
+    valid admission from a holder this test keeps alive, so it runs inline exactly as a nested
+    verification would — and carries the managed parent through the inherited environment.
+    """
+    base = tmp_path / "areas"
+    temproot = base / "temproot"
+    outer_recorded = base / "outer-area.txt"
+    nested_recorded = base / "nested-area.txt"
+    parent_area_alive = base / "parent-area-alive"
+    nested_gate = (
+        f'test -d "$OUTER_AREA" && touch "{parent_area_alive}"; '
+        f'printf %s "$PYTEST_DEBUG_TEMPROOT" > "{nested_recorded}"'
+    )
+    nested_tree, _ = _tmp_runner_tree(base / "nested", nested_gate)
+    outer_gate = (
+        f'printf %s "$PYTEST_DEBUG_TEMPROOT" > "{outer_recorded}"; '
+        f'OUTER_AREA="$PYTEST_DEBUG_TEMPROOT" bash "{nested_tree / "scripts" / "verify_all.sh"}"'
+    )
+    tree, _ = _tmp_runner_tree(base / "outer", outer_gate)
+    _write_gate_file(tree, [_report_gate(base, "probe", "verify", "block", command=outer_gate)])
+    with _held_holder(tree.parent / "state", pid=os.getpid()):
+        done = _tmp_run(
+            tree,
+            temproot,
+            tmp_path,
+            extra_env={verify_lock.LOCK_ENV: str(os.getpid()), verify_lock.TOKEN_ENV: HOLDER_TOKEN},
+        )
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert parent_area_alive.exists(), "the nested run deleted its parent's area while the parent still ran"
+    outer_area = Path(outer_recorded.read_text(encoding="utf-8"))
+    nested_area = Path(nested_recorded.read_text(encoding="utf-8"))
+    assert outer_area.name.isdigit(), f"the outer run's area is not pid-named: {outer_area}"
+    assert nested_area.name.isdigit(), f"the nested run's area is not pid-named: {nested_area}"
+    assert outer_area != nested_area, "two live runs shared one area"
+    assert outer_area.parent == nested_area.parent == _managed_parent(temproot), "areas left the managed parent"
+    assert not any(_managed_parent(temproot).iterdir()), "a green run left its area behind"
+
+
+def test_verify_runner_contains_pytest_sessions_and_workers(tmp_path: Path) -> None:
+    """Criterion 2: real pytest sessions and xdist workers keep their roots inside the run area.
+
+    Fault this pins: a serial session, a parallel one, or a second session in the same run
+    reporting a temporary path outside the area, or a second session erasing the first one's root.
+    """
+    base = tmp_path / "sessions"
+    temproot = base / "temproot"
+    area_recorded = base / "area.txt"
+    serial_first = base / "serial-first.txt"
+    serial_second = base / "serial-second.txt"
+    worker_recorded = base / "worker.txt"
+    tree, _ = _tmp_runner_tree(base / "outer", "true")
+    serial_probe = f'''\
+from pathlib import Path
+
+def test_probe(tmp_path):
+    sentinel = tmp_path / "sentinel"
+    sentinel.write_text("keep me", encoding="utf-8")
+    marker = Path("{serial_first}")
+    if marker.exists():
+        previous = Path(marker.read_text(encoding="utf-8"))
+        assert previous.exists(), f"a second session erased an earlier session's sentinel {{previous}}"
+        assert previous.read_text(encoding="utf-8") == "keep me"
+    marker.write_text(str(sentinel), encoding="utf-8")
+    with open({str(serial_second)!r}, "a", encoding="utf-8") as handle:
+        handle.write(f"{{tmp_path}}\\n")
+'''
+    worker_probe = f"""\
+def test_worker(tmp_path):
+    with open({str(worker_recorded)!r}, "a", encoding="utf-8") as handle:
+        handle.write(f"{{tmp_path}}\\n")
+"""
+    (tree / "test_serial_probe.py").write_text(serial_probe, encoding="utf-8")
+    (tree / "test_worker_probe.py").write_text(worker_probe, encoding="utf-8")
+    _write_gate_file(
+        tree,
+        [
+            _report_gate(
+                base,
+                "serial-a",
+                "verify",
+                "block",
+                command=(
+                    f'printf %s "$PYTEST_DEBUG_TEMPROOT" > "{area_recorded}"; python3 -m pytest -q test_serial_probe.py'
+                ),
+            ),
+            _report_gate(base, "serial-b", "verify", "block", command="python3 -m pytest -q test_serial_probe.py"),
+            _report_gate(base, "xdist", "verify", "block", command="python3 -m pytest -q -n 2 test_worker_probe.py"),
+        ],
+    )
+    done = _tmp_run(tree, temproot, tmp_path)
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    area = Path(area_recorded.read_text(encoding="utf-8"))
+    assert area.name.isdigit() and area.parent == _managed_parent(temproot), f"no pid-named area: {area}"
+    serial_lines = serial_second.read_text(encoding="utf-8").splitlines()
+    assert len(serial_lines) == 2 and serial_lines[0] != serial_lines[1], serial_lines
+    worker_lines = worker_recorded.read_text(encoding="utf-8").splitlines()
+    assert worker_lines, "the xdist worker never ran its test"
+    area_resolved = str(area.resolve())
+    for recorded in [*serial_lines, *worker_lines]:
+        assert Path(recorded).resolve().is_relative_to(area_resolved), (
+            f"a pytest temporary path escaped the run area: {recorded}"
+        )
+        assert "pytest-of-" in recorded, recorded
+    for recorded in worker_lines:
+        assert "popen-gw" in recorded, f"the xdist worker did not report its own directory: {recorded}"
+    assert not any(_managed_parent(temproot).iterdir()), "the run left its area behind"
+
+
+def test_verify_runner_cleans_normal_exit(tmp_path: Path) -> None:
+    """Criteria 3 and 6: green and red runs remove their area before returning the verdict, and a
+    successful run removes it even when retention was requested."""
+    for label, ending, keep, expected in (
+        ("green", "true", {}, 0),
+        ("red", "exit 1", {}, 1),
+        ("green-keep", "true", {"HARNESS_VERIFY_KEEP_TMP": "1"}, 0),
+    ):
+        base = tmp_path / label
+        temproot = base / "temproot"
+        area_recorded = base / "area.txt"
+        tree = _runner_tree(base / "tree", f'printf %s "$PYTEST_DEBUG_TEMPROOT" > "{area_recorded}"; {ending}')
+        _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+        done = _tmp_run(tree, temproot, tmp_path, extra_env=keep)
+        assert done.returncode == expected, f"{label}: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+        if expected == 1:
+            assert "VERIFY RED" in done.stdout, done.stdout
+        area = Path(area_recorded.read_text(encoding="utf-8"))
+        assert area.parent == _managed_parent(temproot), label
+        assert not any(_managed_parent(temproot).iterdir()), f"{label}: the run left its area behind"
+
+
+@pytest.mark.parametrize(("name", "number"), [("SIGINT", 2), ("SIGTERM", 15), ("SIGHUP", 1), ("SIGQUIT", 3)])
+def test_verify_runner_cleans_on_interrupt(tmp_path: Path, name: str, number: int) -> None:
+    """Criterion 4: a handled signal still removes the unretained area before the runner exits,
+    with the supervisor's 128-plus-signal status — and the run does not continue afterwards."""
+    base = tmp_path / "interrupt"
+    temproot = base / "temproot"
+    started = base / "first-gate-ran"
+    second_started = base / "second-gate-started"
+    second_done = base / "second-gate-ran"
+    third_never = base / "third-gate-ran"
+    tree = _runner_tree_files(base / "tree")
+    _write_gate_file(
+        tree,
+        [
+            _report_gate(base, "first", "verify", "block", command=f"touch {started}"),
+            _report_gate(
+                base,
+                "second",
+                "verify",
+                "block",
+                command=f"touch {second_started}; sleep 1; touch {second_done}",
+            ),
+            _report_gate(base, "third", "verify", "block", command=f"touch {third_never}"),
+        ],
+    )
+    _interpreter_wrapper(tree / ".venv" / "bin" / "python3", "venv", base / "log")
+    with _held_holder(base / "state", pid=os.getpid()):
+        runner = _start_runner(tree, _marker_env(tree, temproot, tmp_path))
+        try:
+            _await_marker(started)
+            parent = _managed_parent(temproot)
+            live = list(parent.iterdir())
+            assert len(live) == 1 and live[0].name.isdigit(), (
+                f"the run allocated no pid area: {sorted(entry.name for entry in live)}"
+            )
+            # Signal only once the second gate is inside its sleep, so the arrival is
+            # deterministic — during a gate, never in the gap between gates. The
+            # wrapper forwards it to the scheduler, which kills the live gate group
+            # (bead coding-harness-bxxt.6) before the trap removes the area.
+            _await_marker(second_started)
+            runner.send_signal(number)
+            assert runner.wait(timeout=30) == 128 + number, f"{name}: exit {runner.returncode}"
+        finally:
+            if runner.poll() is None:
+                runner.kill()
+                runner.wait(timeout=10)
+        assert not second_done.exists(), f"{name}: the interrupted gate group was not killed"
+        assert not third_never.exists(), f"{name}: the run continued after a handled signal"
+        assert not any(parent.iterdir()), f"{name}: the interrupted run left its area behind"
+
+
+def test_verify_runner_retains_only_on_explicit_request(tmp_path: Path) -> None:
+    """Criterion 5: exactly HARNESS_VERIFY_KEEP_TMP=1 keeps a failed or interrupted run's area,
+    reports its absolute path, and no later start sweeps that evidence; another value removes."""
+    base = tmp_path / "retain"
+    temproot = base / "temproot"
+    parent = _managed_parent(temproot)
+    kept_tree, _ = _tmp_runner_tree(base / "kept", 'touch "$PYTEST_DEBUG_TEMPROOT/payload"; exit 1')
+    done = _tmp_run(kept_tree, temproot, tmp_path, extra_env={"HARNESS_VERIFY_KEEP_TMP": "1"})
+    assert done.returncode == 1, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    kept = list(parent.iterdir())
+    assert len(kept) == 1, f"the requested evidence did not survive: {kept}"
+    kept_area = kept[0]
+    assert not kept_area.name.isdigit(), "a kept area must not carry a name a sweep would take"
+    assert (kept_area / "payload").exists(), "the kept area lost its payload"
+    assert str(kept_area.resolve()) in done.stderr, "the runner did not report the kept area's absolute path"
+
+    # The next start under the same parent must leave the requested evidence alone.
+    later_tree, _ = _tmp_runner_tree(base / "later", "true")
+    done = _tmp_run(later_tree, temproot, tmp_path)
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert kept_area.is_dir() and (kept_area / "payload").exists(), "a later run swept the requested evidence"
+    assert [entry.name for entry in parent.iterdir()] == [kept_area.name], "the later run left its own area behind"
+
+    # Any value other than exactly 1 removes normally.
+    other_tree, _ = _tmp_runner_tree(base / "other", 'touch "$PYTEST_DEBUG_TEMPROOT/payload"; exit 1')
+    done = _tmp_run(other_tree, temproot, tmp_path, extra_env={"HARNESS_VERIFY_KEEP_TMP": "yes"})
+    assert done.returncode == 1, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert [entry.name for entry in parent.iterdir()] == [kept_area.name], "a value other than 1 retained an area"
+
+    # An interrupted run keeps its area on request too — the signal path, not the exit path.
+    signal_started = base / "signal-started"
+    signal_second = base / "signal-second-started"
+    signal_tree = _runner_tree_files(base / "signal" / "tree")
+    _write_gate_file(
+        signal_tree,
+        [
+            _report_gate(base, "first", "verify", "block", command=f"touch {signal_started}"),
+            _report_gate(base, "second", "verify", "block", command=f"touch {signal_second}; sleep 1; true"),
+        ],
+    )
+    _interpreter_wrapper(signal_tree / ".venv" / "bin" / "python3", "venv", base / "log-signal")
+    with _held_holder(base / "signal" / "state", pid=os.getpid()):
+        runner = _start_runner(
+            signal_tree,
+            _marker_env(signal_tree, temproot, tmp_path, {"HARNESS_VERIFY_KEEP_TMP": "1"}),
+        )
+        try:
+            _await_marker(signal_started)
+            _await_marker(signal_second)
+            runner.send_signal(15)
+            assert runner.wait(timeout=30) == 143, f"exit {runner.returncode}"
+        finally:
+            if runner.poll() is None:
+                runner.kill()
+                runner.wait(timeout=10)
+    remaining = list(parent.iterdir())
+    assert len(remaining) == 2 and all(not entry.name.isdigit() for entry in remaining), remaining
+    assert kept_area.name in {entry.name for entry in remaining}, "the earlier kept evidence disappeared"
+
+
+def test_verify_runner_reclaims_dead_pid_areas(tmp_path: Path) -> None:
+    """Criterion 7: a later start removes unretained areas whose process is gone — including one
+    left by a hard-killed and reaped runner — and never touches a live process's area."""
+    base = tmp_path / "reclaim"
+    temproot = base / "temproot"
+    parent = _managed_parent(temproot)
+    parent.mkdir(parents=True)
+    live_area = parent / str(os.getpid())
+    live_area.mkdir()
+    (live_area / "payload").write_text("a live sibling stays", encoding="utf-8")
+    # Invalid numeric-looking names must refuse with a path and reason, never a traceback.
+    validation_tree, _ = _tmp_runner_tree(base / "validation", "true")
+    for name in ("²", "99999999999", "0"):
+        invalid = parent / name
+        invalid.mkdir()
+        done = _tmp_run(validation_tree, temproot, tmp_path)
+        assert done.returncode == 2, f"{name}: {done.stdout}\n{done.stderr}"
+        assert str(invalid) in done.stderr and "pid" in done.stderr.lower(), done.stderr
+        assert "Traceback" not in done.stderr, done.stderr
+        invalid.rmdir()
+    killed_started = base / "killed-started"
+    killed_tree, _ = _tmp_runner_tree(base / "killed", f"touch {killed_started}; sleep 30")
+    with _held_holder(killed_tree.parent / "state", pid=os.getpid()):
+        runner = _start_runner(killed_tree, _marker_env(killed_tree, temproot, tmp_path))
+        try:
+            _await_marker(killed_started)
+            os.killpg(runner.pid, 9)
+            runner.wait(timeout=10)
+        finally:
+            if runner.poll() is None:
+                runner.kill()
+                runner.wait(timeout=10)
+    assert runner.returncode == -9, "the hard kill did not reach the runner"
+    dead = [entry for entry in parent.iterdir() if entry.name != str(os.getpid())]
+    assert len(dead) == 1 and dead[0].name.isdigit(), f"the killed runner left no reclaimable area: {dead}"
+    sweeper_tree, _ = _tmp_runner_tree(base / "sweeper", "true")
+    dead_area = dead[0]
+    # With inherited admission the Popen pid is the allocating shell's pid.
+    # Retry an actual collision rather than predicting that a pid stays dead.
+    with _held_holder(sweeper_tree.parent / "state", pid=os.getpid()):
+        for _ in range(10):
+            sweeper = subprocess.Popen(
+                ["bash", str(sweeper_tree / "scripts" / "verify_all.sh")],
+                cwd=sweeper_tree,
+                env=_marker_env(sweeper_tree, temproot, tmp_path),
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            try:
+                stdout, stderr = sweeper.communicate(timeout=20)
+            finally:
+                if sweeper.poll() is None:
+                    sweeper.kill()
+                    sweeper.communicate(timeout=10)
+            if str(sweeper.pid) != dead_area.name:
+                assert sweeper.returncode == 0, f"exit {sweeper.returncode}\n{stdout}\n{stderr}"
+                break
+        else:
+            pytest.fail("the sweeper repeatedly reused the dead runner's pid")
+    assert not dead_area.exists(), "the next start did not reclaim the hard-killed runner's area"
+    assert (live_area / "payload").read_text(encoding="utf-8") == "a live sibling stays", (
+        "a live pid's area was touched"
+    )
+    assert [entry.name for entry in parent.iterdir()] == [str(os.getpid())], "the sweeping run left its own area behind"
+
+
+def test_verify_runner_preserves_unrelated_paths(tmp_path: Path) -> None:
+    """Criterion 8: while managing run areas, verification changes no unrelated path — the
+    caller's own temporary root, non-managed entries, a live sibling — and refuses, before any
+    gate and without touching anything, when a symlink substitutes a run area."""
+    base = tmp_path / "unrelated"
+    temproot = base / "temproot"
+    parent = _managed_parent(temproot)
+    parent.mkdir(parents=True)
+    sentinel = temproot / "caller-sentinel"
+    sentinel.write_text("the caller's own file", encoding="utf-8")
+    historical = parent / "pytest-of-historical"
+    historical.mkdir()
+    (historical / "root").write_text("history", encoding="utf-8")
+    kept = parent / "keep-4711"
+    kept.mkdir()
+    (kept / "evidence").write_text("requested evidence", encoding="utf-8")
+    loose = parent / "notes.txt"
+    loose.write_text("not an area", encoding="utf-8")
+    live_area = parent / str(os.getpid())
+    live_area.mkdir()
+    (live_area / "payload").write_text("live sibling", encoding="utf-8")
+
+    tree, _ = _tmp_runner_tree(base / "tree", "true")
+    caller_parent = base / "caller-parent"
+    caller_parent.mkdir()
+    unrelated_numeric = caller_parent / str(_reaped_pid())
+    unrelated_numeric.mkdir()
+    done = _tmp_run(tree, temproot, tmp_path, extra_env={"HARNESS_VERIFY_TMP_PARENT": str(caller_parent)})
+    assert unrelated_numeric.is_dir(), "a caller-named parent was swept"
+    assert done.returncode == 2 and str(caller_parent) in done.stderr, done.stderr
+    assert "managed parent" in done.stderr, done.stderr
+
+    done = _tmp_run(tree, temproot, tmp_path)
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert parent.stat().st_mode & 0o777 == 0o700, "the existing managed parent must be private"
+    assert sentinel.read_text(encoding="utf-8") == "the caller's own file", "the caller's root was changed"
+    assert (historical / "root").read_text(encoding="utf-8") == "history", "a non-managed entry was changed"
+    assert (kept / "evidence").read_text(encoding="utf-8") == "requested evidence", "a kept entry was changed"
+    assert loose.read_text(encoding="utf-8") == "not an area", "an unrelated file was changed"
+    assert (live_area / "payload").read_text(encoding="utf-8") == "live sibling", "a live sibling was changed"
+    assert {entry.name for entry in parent.iterdir()} == {
+        "pytest-of-historical",
+        "keep-4711",
+        "notes.txt",
+        str(os.getpid()),
+    }, "the sweep removed something it must skip"
+
+    # A symlink named like an area is refused before any gate, target untouched.
+    victim = temproot / "victim"
+    victim.mkdir()
+    (victim / "payload").write_text("do not delete", encoding="utf-8")
+    substituted = parent / str(_reaped_pid())
+    substituted.symlink_to(victim)
+    refusing_tree, _ = _tmp_runner_tree(base / "refusing", f"touch {base / 'gate-ran'}")
+    done = _tmp_run(refusing_tree, temproot, tmp_path)
+    assert done.returncode == 2, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert not (base / "gate-ran").exists(), "gates started although an area entry was unsafe"
+    assert str(substituted) in done.stderr and "symlink" in done.stderr, done.stderr
+    assert (victim / "payload").exists(), "the sweep followed the substituted symlink"
+    assert substituted.is_symlink(), "the sweep removed the substituted entry itself"
+
+
+def test_verify_runner_makes_existing_parent_private(tmp_path: Path) -> None:
+    """An existing 0755 managed parent must become private before gates run."""
+    tree, temproot = _tmp_runner_tree(tmp_path / "privacy", "true")
+    parent = _managed_parent(temproot)
+    parent.mkdir(parents=True, mode=0o755)
+    parent.chmod(0o755)
+    done = _tmp_run(tree, temproot, tmp_path)
+    assert done.returncode == 0, f"{done.stdout}\n{done.stderr}"
+    assert parent.stat().st_mode & 0o777 == 0o700, "the managed parent remains accessible to other users"
+
+
+def test_verify_runner_reports_temp_storage_failures(tmp_path: Path) -> None:
+    """Criterion 9: an allocation or sweep failure reports the path and the reason and returns
+    unsuccessful before any gate, and a failed end-of-run cleanup never reads as green."""
+    if os.geteuid() == 0:
+        pytest.skip("the failure injections of this change need an unprivileged user")
+    base = tmp_path / "storage"
+
+    # (A) Parent allocation fails beneath an unwritable directory, before any gate starts.
+    readonly_base = base / "readonly-base"
+    readonly_base.mkdir(parents=True)
+    readonly_base.chmod(0o555)
+    readonly_parent = _managed_parent(readonly_base)
+    allocation_gate_ran = base / "allocation-gate-ran"
+    tree_a, _ = _tmp_runner_tree(base / "allocation", f"touch {allocation_gate_ran}")
+    done = _tmp_run(
+        tree_a,
+        base / "unused-temproot",
+        tmp_path,
+        extra_env={"HARNESS_VERIFY_TMP_PARENT": str(readonly_parent)},
+    )
+    readonly_base.chmod(0o755)
+    assert done.returncode == 2, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert not allocation_gate_ran.exists(), "gates started after a failed allocation"
+    assert str(readonly_parent) in done.stderr and "Permission denied" in done.stderr, done.stderr
+
+    # (B) Sweep failure: a dead sibling that cannot be removed stops the run before any gate.
+    temproot_b = base / "sweep-temproot"
+    parent_b = _managed_parent(temproot_b)
+    parent_b.mkdir(parents=True)
+    stuck = parent_b / str(_reaped_pid())
+    stuck.mkdir()
+    (stuck / "locked").mkdir()
+    (stuck / "locked" / "payload").write_text("undeletable", encoding="utf-8")
+    (stuck / "locked").chmod(0o000)
+    sweep_gate_ran = base / "sweep-gate-ran"
+    tree_b, _ = _tmp_runner_tree(base / "sweep", f"touch {sweep_gate_ran}")
+    done = _tmp_run(tree_b, temproot_b, tmp_path)
+    assert stuck.is_dir() and (stuck / "locked").is_dir(), (
+        f"the start-up sweep removed the unreadable dead area instead of refusing it — exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    )
+    (stuck / "locked").chmod(0o755)
+    assert done.returncode == 2, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert not sweep_gate_ran.exists(), "gates started although the sweep could not reclaim a dead area"
+    assert str(stuck) in done.stderr, done.stderr
+
+    # (C) A green run whose area cannot be removed reports the failure and returns 2, not green.
+    temproot_c = base / "cleanup-temproot"
+    lock_the_area = (
+        'mkdir "$PYTEST_DEBUG_TEMPROOT/locked"; '
+        'touch "$PYTEST_DEBUG_TEMPROOT/locked/payload"; '
+        'chmod 000 "$PYTEST_DEBUG_TEMPROOT/locked"'
+    )
+    tree_c, _ = _tmp_runner_tree(base / "cleanup", f"{lock_the_area}; true")
+    done = _tmp_run(tree_c, temproot_c, tmp_path)
+    assert done.returncode == 2, f"a failed cleanup came out {done.returncode}: {done.stdout}\n{done.stderr}"
+    assert "could not remove the run area" in done.stderr and "Permission denied" in done.stderr, done.stderr
+    leftovers = list(_managed_parent(temproot_c).iterdir())
+    assert len(leftovers) == 1, (
+        f"expected exactly the unremovable run area, found {leftovers}: {done.stdout}\n{done.stderr}"
+    )
+    assert (leftovers[0] / "locked").is_dir(), (
+        f"the leftover run area lost its locked subtree: {sorted(entry.name for entry in leftovers[0].iterdir())}"
+    )
+    leftovers[0].joinpath("locked").chmod(0o755)
+
+    # (D) A red run keeps its red verdict when the cleanup also fails.
+    temproot_d = base / "cleanup-red-temproot"
+    tree_d, _ = _tmp_runner_tree(base / "cleanup-red", f"{lock_the_area}; exit 1")
+    done = _tmp_run(tree_d, temproot_d, tmp_path)
+    assert done.returncode == 1, f"a red run's verdict changed to {done.returncode}: {done.stdout}\n{done.stderr}"
+    assert "VERIFY RED" in done.stdout and "could not remove the run area" in done.stderr, done.stderr
+    leftovers = list(_managed_parent(temproot_d).iterdir())
+    assert len(leftovers) == 1, (
+        f"expected exactly the unremovable run area, found {leftovers}: {done.stdout}\n{done.stderr}"
+    )
+    assert (leftovers[0] / "locked").is_dir(), (
+        f"the leftover run area lost its locked subtree: {sorted(entry.name for entry in leftovers[0].iterdir())}"
+    )
+    leftovers[0].joinpath("locked").chmod(0o755)
+
+
+def test_verify_runner_preserves_entry_contracts(tmp_path: Path) -> None:
+    """Criterion 10: with run-area management active, `--list` allocates nothing and enters no
+    admission, job and CI selection stay exact, a nested run reuses its ancestor's admission
+    instead of queueing behind it, and worker forwarding and duration ownership keep their
+    contracts."""
+    base = tmp_path / "contracts"
+    temproot = base / "temproot"
+    bash = shutil.which("bash") or "/bin/bash"
+
+    # --list: no managed parent, no area.
+    list_tree, _ = _tmp_runner_tree(base / "list", "true")
+    done = _tmp_run(list_tree, temproot, tmp_path, "--list")
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert "probe" in done.stdout, done.stdout
+    assert not temproot.exists(), "--list created the temporary infrastructure"
+
+    # Job selection still decides what runs.
+    selection_base = base / "selection"
+    selection_tree = _runner_tree_files(selection_base / "tree")
+    _write_gate_file(
+        selection_tree,
+        [
+            _report_gate(selection_base, "docs-only", "verify", "block", subsets=["docs"]),
+            _report_gate(selection_base, "verify-only", "verify", "block"),
+        ],
+    )
+    _interpreter_wrapper(selection_tree / ".venv" / "bin" / "python3", "venv", selection_base / "log")
+    done = _tmp_run(selection_tree, temproot, tmp_path, "--job", "docs")
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert (selection_base / "docs-only.ran").exists(), "the docs selection did not run its own gate"
+    assert not (selection_base / "verify-only.ran").exists(), "an unselected gate executed"
+
+    # `--ci` stays exhaustive: a blocking failure reports but stops nothing.
+    ci_base = base / "ci"
+    ci_tree = _runner_tree_files(ci_base / "tree")
+    _write_gate_file(
+        ci_tree,
+        [
+            _report_gate(ci_base, "alpha", "verify", "block"),
+            _report_gate(ci_base, "beta", "verify", "block", command=f"touch {ci_base / 'beta.ran'}; exit 1"),
+            _report_gate(ci_base, "gamma", "verify", "block"),
+        ],
+    )
+    _interpreter_wrapper(ci_tree / ".venv" / "bin" / "python3", "venv", ci_base / "log")
+    done = _tmp_run(ci_tree, temproot, tmp_path, "--ci")
+    assert done.returncode == 1, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert all((ci_base / f"{gid}.ran").exists() for gid in ("alpha", "beta", "gamma")), "--ci stopped early"
+
+    # A nested run reuses its ancestor's admission instead of queueing behind it.
+    nested_base = base / "nested"
+    nested_tree, _ = _tmp_runner_tree(nested_base, "true")
+    with _held_holder(nested_tree.parent / "state", pid=os.getpid()):
+        done = subprocess.run(
+            [bash, str(nested_tree / "scripts" / "verify_all.sh")],
+            cwd=nested_tree,
+            env=_marker_env(nested_tree, temproot, tmp_path),
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+    assert done.returncode == 0, f"a nested run queued behind its own ancestor: {done.stdout}\n{done.stderr}"
+
+    # The forwarded worker override reaches the gate verbatim, and the run keeps its duration history.
+    worker_base = base / "worker"
+    worker_seen = worker_base / "workers.txt"
+    worker_tree, _ = _tmp_runner_tree(worker_base, f'printf %s "$PYTEST_XDIST_AUTO_NUM_WORKERS" > "{worker_seen}"')
+    done = _tmp_run(worker_tree, temproot, tmp_path, extra_env={"PYTEST_XDIST_AUTO_NUM_WORKERS": "3"})
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+    assert worker_seen.read_text(encoding="utf-8") == "3", "the worker override was rewritten"
+    events = _tree_history(worker_tree)
+    assert len([e for e in events if e["event"] == "run_start"]) == 1, events
+    assert len([e for e in events if e["event"] == "gate"]) == 1, events
+    assert len([e for e in events if e["event"] == "run_end"]) == 1, events
+
+
+@pytest.mark.parametrize(
+    ("addopts", "reason"),
+    [
+        ("--basetemp={outside}", "value form"),
+        ("--basetemp {outside}", "separate value"),
+        ("--basetem {outside}", "abbreviated option"),
+        ("--base={outside}", "short prefix"),
+        ("-o addopts=--basetemp={outside}", "ini override"),
+        ("-oaddopts=--basetemp={outside}", "attached ini override"),
+        ("-o=addopts=--basetemp={outside}", "equals ini override"),
+        ("--override-ini='addopts=--basetemp {outside}'", "long ini override"),
+        ("@{args_file}", "argument file"),
+        ("'unbalanced", "malformed quoting"),
+        ("-q -x", "ordinary run"),
+    ],
+)
+def test_verify_runner_refuses_conflicting_pytest_options(tmp_path: Path, addopts: str, reason: str) -> None:
+    """Ask real pytest to resolve all option sources, refusing an escape before tests run."""
+    base = tmp_path / "addopts"
+    temproot = base / "temproot"
+    test_ran = base / "test-ran"
+    outside = base / "outside"
+    outside.mkdir(parents=True)
+    sentinel = outside / "sentinel"
+    sentinel.write_text("untouched", encoding="utf-8")
+    args_file = base / "args.txt"
+    args_file.write_text(f"--basetemp={outside}\n", encoding="utf-8")
+    tree, _ = _tmp_runner_tree(base / "tree", "python3 -m pytest -q test_probe.py")
+    (tree / "test_probe.py").write_text(
+        f"from pathlib import Path\ndef test_probe(tmp_path):\n    Path({str(test_ran)!r}).touch()\n",
+        encoding="utf-8",
+    )
+    # A test-free gate before the pytest gate measures the moment of refusal (decision Q-7):
+    # the guard lives in pytest's own configuration, so a gate that starts no pytest runs,
+    # and pytest is refused before any test runs or any temporary test folder is created.
+    test_free_ran = base / "test-free.ran"
+    _write_gate_file(
+        tree,
+        [
+            _report_gate(base, "test-free", "verify", "block", subsets=["docs"]),
+            _report_gate(base, "pytest", "verify", "block", command="python3 -m pytest -q test_probe.py"),
+        ],
+    )
+    options = addopts.format(outside=outside, args_file=args_file)
+    docs = _tmp_run(tree, temproot, tmp_path, "--job", "docs", extra_env={"PYTEST_ADDOPTS": options})
+    assert docs.returncode == 0, f"a run that starts no pytest was refused: {docs.stdout}\n{docs.stderr}"
+    assert test_free_ran.exists(), "the test-free gate did not run"
+    assert not test_ran.exists(), "the docs selection started pytest"
+    test_free_ran.unlink()
+    done = _tmp_run(tree, temproot, tmp_path, extra_env={"PYTEST_ADDOPTS": options})
+    assert test_free_ran.exists(), "the options were refused before the test-free gate ran"
+    if reason == "ordinary run":
+        assert done.returncode == 0, f"{done.stdout}\n{done.stderr}"
+        assert test_ran.exists(), "an ordinary pytest run was blocked"
+    else:
+        assert done.returncode != 0, f"{reason}: exit {done.returncode}\n{done.stdout}\n{done.stderr}"
+        assert not test_ran.exists(), f"{reason}: tests ran despite the conflicting option"
+        assert any(text in done.stderr for text in ("basetemp", "quotation", "unrecognized arguments")), done.stderr
+        assert sentinel.read_text(encoding="utf-8") == "untouched", "pytest touched the escaped root"
+        assert list(outside.iterdir()) == [sentinel], f"{reason}: pytest created a temporary test folder"
+    parent = _managed_parent(temproot)
+    assert not parent.exists() or not list(parent.iterdir()), "the run left its area behind"
+
+
+@pytest.mark.parametrize("ending", ["true", "kill -TERM $$"])
+@pytest.mark.parametrize("replacement", ["symlink", "directory"])
+def test_verify_runner_refuses_substituted_cleanup_parent(tmp_path: Path, ending: str, replacement: str) -> None:
+    """Both cleanup handlers must leave a substituted parent's unrelated child intact."""
+    base = tmp_path / "substitution"
+    temproot = base / "temproot"
+    parent = _managed_parent(temproot)
+    moved = base / "original-parent"
+    victim = base / "victim"
+    victim.mkdir(parents=True)
+    record = base / "area-name"
+    gate = (
+        f'area_name=$(basename "$PYTEST_DEBUG_TEMPROOT"); printf %s "$area_name" > "{record}"; '
+        f'mv "{parent}" "{moved}"; '
+        + (f'ln -s "{victim}" "{parent}"; ' if replacement == "symlink" else f'mkdir "{parent}"; ')
+        + f'mkdir "{parent}/$area_name"; echo untouched > "{parent}/$area_name/sentinel"; '
+        + ending
+    )
+    tree, _ = _tmp_runner_tree(base / "tree", gate)
+    # $$ in a gate names the gate shell: signal the runner itself via the PID area name.
+    if ending != "true":
+        gate = gate.replace("kill -TERM $$", 'kill -TERM "$area_name"')
+        _write_gate_file(tree, [_report_gate(base, "swap", "verify", "block", command=gate)])
+    done = _tmp_run(tree, temproot, tmp_path)
+    assert done.returncode != 0, f"unsafe cleanup reported success: {done.stdout}\n{done.stderr}"
+    name = record.read_text(encoding="utf-8")
+    assert (parent / name / "sentinel").is_file(), "cleanup followed the substituted parent"
+    assert (moved / name).is_dir(), "cleanup changed the original area after substitution"
+    assert str(parent) in done.stderr and "parent" in done.stderr, done.stderr
+    assert "changed" in done.stderr or "symlink" in done.stderr, done.stderr
 
 
 def test_no_second_verification_workflow() -> None:
@@ -1376,8 +3531,13 @@ def test_the_archived_landing_page_is_not_wired_to_anything() -> None:
 # --------------------------------------------------------------------------
 
 
-def _scripts() -> list[Path]:
-    ordner = REPO_ROOT / "scripts"
+def _scripts(root: Path = REPO_ROOT) -> list[Path]:
+    """The script inventory: top-level `*.py` and `*.sh` under `<root>/scripts/`, without `test_*`, not recursive.
+
+    `root` exists for the orphan control test, which aims the real glob at a
+    temporary tree; every real check uses the default, the checkout itself.
+    """
+    ordner = root / "scripts"
     kandidaten = list(ordner.glob("*.py")) + list(ordner.glob("*.sh"))
     return sorted(p for p in kandidaten if not p.name.startswith("test_"))
 
@@ -1412,7 +3572,9 @@ def test_every_script_has_a_caller_or_a_declared_reason() -> None:
     ci = CI_FILE.read_text(encoding="utf-8")
     runner = RUNNER.read_text(encoding="utf-8")
 
-    heimatlos = _heimatlose_namen([p.name for p in _scripts()], ci, runner, OHNE_AUFRUFER)
+    inventar = _scripts()
+    assert inventar, "the script inventory is empty — this check ran over the empty set"
+    heimatlos = _heimatlose_namen([p.name for p in inventar], ci, runner, OHNE_AUFRUFER)
     assert not heimatlos, (
         "Without a caller and without a reason:\n  "
         + "\n  ".join(heimatlos)
@@ -1449,7 +3611,7 @@ def test_an_orphan_shell_script_gets_flagged() -> None:
     )
 
 
-def test_the_glob_itself_finds_a_real_orphan_shell_script() -> None:
+def test_the_glob_itself_finds_a_real_orphan_shell_script(tmp_path: Path) -> None:
     """The second half of the control test: not only the derivation, also the glob.
 
     The previous test sends an invented name directly through
@@ -1458,26 +3620,341 @@ def test_the_glob_itself_finds_a_real_orphan_shell_script() -> None:
     (round 2), `_scripts()` globbed only `*.py`; a `.sh` would never have
     reached the candidate list, however the decision would have turned out.
 
-    Hence a real `.sh` without a caller under `scripts/` here — created and
-    deleted again within this test, so that none of it is committed and the kit
-    probe (`scripts/kit/probe.py`) never gets a look at it: the probe copies
-    according to `git ls-files`, and an untracked file does not exist for it.
+    Hence a real `.sh` without a caller — under `scripts/` of a temporary tree
+    outside the checkout (bead coding-harness-bxxt.12). Until 2026-11-25 it was
+    created in the checkout's own `scripts/`, and parallel tests enumerating
+    that directory, among them the kit probe, could see it in the window before
+    it was deleted. The glob and the classification are the real ones; only the
+    tree the glob is aimed at is temporary. The caller inputs stay the
+    checkout's `ci.yml`, `verify_all.sh` and `OHNE_AUFRUFER`, read only.
     """
-    ziel = REPO_ROOT / "scripts" / "verwaistes_werkzeug__test_ci_nie_committen.sh"
-    ziel.write_text("#!/bin/sh\necho nie aufgerufen\n", encoding="utf-8")
-    try:
-        from ci_gates import OHNE_AUFRUFER
+    assert not _inside(tmp_path, REPO_ROOT), f"the temporary tree {tmp_path} lies inside the checkout"
+    ziel, heimatlos = _run_orphan_control(tmp_path)
+    assert not _inside(ziel, REPO_ROOT), f"the orphan {ziel} was created inside the checkout"
+    assert ziel.name in heimatlos, (
+        f"{ziel.name} lies under scripts/, has no caller and no "
+        "declared reason — yet the check does not report it. The "
+        "glob in _scripts() sees no *.sh files."
+    )
 
-        ci = CI_FILE.read_text(encoding="utf-8")
-        runner = RUNNER.read_text(encoding="utf-8")
-        heimatlos = _heimatlose_namen([p.name for p in _scripts()], ci, runner, OHNE_AUFRUFER)
-        assert ziel.name in heimatlos, (
-            f"{ziel.name} lies under scripts/, has no caller and no "
-            "declared reason — yet the check does not report it. The "
-            "glob in _scripts() sees no *.sh files."
-        )
+
+_ORPHAN_NAME = "verwaistes_werkzeug__test_ci_nie_committen.sh"
+_THIS_MODULE = sys.modules[__name__]
+
+
+def _run_orphan_control(tree: Path) -> tuple[Path, list[str]]:
+    """Plant the orphan under `<tree>/scripts/`, glob that tree, classify against the checkout's caller inputs.
+
+    `_scripts` and `_heimatlose_namen` are looked up at call time, so a test can
+    swap either for a faulty one and see the control test fail.
+    """
+    from ci_gates import OHNE_AUFRUFER
+
+    ordner = tree / "scripts"
+    ordner.mkdir(parents=True, exist_ok=True)
+    ziel = ordner / _ORPHAN_NAME
+    ziel.write_text("#!/bin/sh\necho nie aufgerufen\n", encoding="utf-8")
+    ci = CI_FILE.read_text(encoding="utf-8")
+    runner = RUNNER.read_text(encoding="utf-8")
+    return ziel, _heimatlose_namen([p.name for p in _scripts(tree)], ci, runner, OHNE_AUFRUFER)
+
+
+def _inside(path: Path, root: Path) -> bool:
+    """Whether `path` is `root` or lies below it, after symlinks (macOS: /var is /private/var)."""
+    echt = Path(os.path.realpath(path))
+    wurzel = Path(os.path.realpath(root))
+    return echt == wurzel or wurzel in echt.parents
+
+
+_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
+
+
+@contextlib.contextmanager
+def _write_watcher() -> Iterator[list[tuple[str, Path]]]:
+    """Record every attempted write or creation through Python's file operations, as (operation, real path).
+
+    Watched: `Path.write_text`, `Path.write_bytes`, built-in and `io.open` in a
+    write mode, `os.open` with a write or create flag, `os.replace`,
+    `os.rename`, `Path.touch` and `Path.mkdir`. An attempt is recorded before it
+    runs, so a file removed later is still seen. Native writes outside these
+    Python file APIs are not seen — a limit of this watcher.
+    """
+    gesehen: list[tuple[str, Path]] = []
+
+    def notiere(operation: str, ziel: object, dir_fd: object = None) -> None:
+        if isinstance(ziel, int):
+            return
+        try:
+            roh = os.fsdecode(os.fspath(ziel))  # type: ignore[arg-type]
+        except TypeError:
+            return
+        if dir_fd is not None:
+            operation += " (unresolved dir_fd)"
+        gesehen.append((operation, Path(os.path.realpath(roh))))
+
+    def schreibmodus(mode: object) -> bool:
+        return isinstance(mode, str) and any(zeichen in mode for zeichen in "wax+")
+
+    builtin_open = builtins.open
+    io_open = io.open
+    os_open = os.open
+    os_replace = os.replace
+    os_rename = os.rename
+    write_text = Path.write_text
+    write_bytes = Path.write_bytes
+    touch = Path.touch
+    mkdir = Path.mkdir
+
+    def watched_builtin_open(file: object, mode: str = "r", *args: object, **kwargs: object) -> object:
+        if schreibmodus(mode):
+            notiere(f"open({mode!r})", file)
+        return builtin_open(file, mode, *args, **kwargs)  # type: ignore[call-overload]
+
+    def watched_io_open(file: object, mode: str = "r", *args: object, **kwargs: object) -> object:
+        if schreibmodus(mode):
+            notiere(f"io.open({mode!r})", file)
+        return io_open(file, mode, *args, **kwargs)  # type: ignore[call-overload]
+
+    def watched_os_open(path: object, flags: int, *args: object, **kwargs: object) -> int:
+        if flags & _WRITE_FLAGS:
+            notiere("os.open", path, kwargs.get("dir_fd"))
+        return os_open(path, flags, *args, **kwargs)  # type: ignore[arg-type]
+
+    def watched_os_replace(src: object, dst: object, *args: object, **kwargs: object) -> None:
+        notiere("os.replace", src, kwargs.get("src_dir_fd"))
+        notiere("os.replace", dst, kwargs.get("dst_dir_fd"))
+        os_replace(src, dst, *args, **kwargs)  # type: ignore[arg-type]
+
+    def watched_os_rename(src: object, dst: object, *args: object, **kwargs: object) -> None:
+        notiere("os.rename", src, kwargs.get("src_dir_fd"))
+        notiere("os.rename", dst, kwargs.get("dst_dir_fd"))
+        os_rename(src, dst, *args, **kwargs)  # type: ignore[arg-type]
+
+    def watched_write_text(self: Path, *args: object, **kwargs: object) -> int:
+        notiere("Path.write_text", self)
+        return write_text(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    def watched_write_bytes(self: Path, *args: object, **kwargs: object) -> int:
+        notiere("Path.write_bytes", self)
+        return write_bytes(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    def watched_touch(self: Path, *args: object, **kwargs: object) -> None:
+        notiere("Path.touch", self)
+        touch(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    def watched_mkdir(self: Path, *args: object, **kwargs: object) -> None:
+        notiere("Path.mkdir", self)
+        mkdir(self, *args, **kwargs)  # type: ignore[arg-type]
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(builtins, "open", watched_builtin_open)
+        mp.setattr(io, "open", watched_io_open)
+        mp.setattr(os, "open", watched_os_open)
+        mp.setattr(os, "replace", watched_os_replace)
+        mp.setattr(os, "rename", watched_os_rename)
+        mp.setattr(Path, "write_text", watched_write_text)
+        mp.setattr(Path, "write_bytes", watched_write_bytes)
+        mp.setattr(Path, "touch", watched_touch)
+        mp.setattr(Path, "mkdir", watched_mkdir)
+        yield gesehen
+
+
+def _writes_inside(gesehen: list[tuple[str, Path]], root: Path) -> list[str]:
+    """The watcher's report: every recorded attempt whose target lies in `root`."""
+    return [
+        f"{operation} {ziel}"
+        for operation, ziel in gesehen
+        if " (unresolved dir_fd)" in operation or _inside(ziel, root)
+    ]
+
+
+def _standin_target_problems(ziel: Path, standin: Path) -> list[str]:
+    """Why a planted target is unsafe: it must lie in the stand-in and outside the real checkout."""
+    probleme: list[str] = []
+    if not _inside(ziel, standin):
+        probleme.append(f"{ziel} lies outside the stand-in {standin}")
+    if _inside(ziel, REPO_ROOT):
+        probleme.append(f"{ziel} lies inside the real checkout")
+    return probleme
+
+
+def test_orphan_control_does_not_write_to_checkout(tmp_path: Path) -> None:
+    """Criteria 1 and 5 (bead coding-harness-bxxt.12): the control test writes nothing into the checkout.
+
+    Not only `scripts/`: any watched write anywhere in the checkout counts,
+    including a temporary directory and a file removed before the test ends.
+    """
+    with _write_watcher() as gesehen:
+        test_the_glob_itself_finds_a_real_orphan_shell_script(tmp_path)
+    assert any(ziel.name == _ORPHAN_NAME for _, ziel in gesehen), (
+        "the watcher saw not even the orphan's own write — it was not active, and this test proves nothing"
+    )
+    im_checkout = _writes_inside(gesehen, REPO_ROOT)
+    assert not im_checkout, "the control test writes into the checkout:\n  " + "\n  ".join(im_checkout)
+
+
+@pytest.mark.parametrize("operation", ["open", "rename_src", "rename_dst", "replace_src", "replace_dst"])
+def test_orphan_write_watcher_rejects_dir_fd_writes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, operation: str
+) -> None:
+    """A descriptor-relative write cannot be located reliably and must fail closed."""
+    standin = tmp_path / "standin"
+    standin.mkdir()
+    (standin / "source").write_text("source", encoding="utf-8")
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "source").write_text("source", encoding="utf-8")
+    monkeypatch.chdir(outside)
+    fd = os.open(standin, os.O_RDONLY)
+    try:
+        with _write_watcher() as gesehen:
+            if operation == "open":
+                os.close(os.open("created", os.O_WRONLY | os.O_CREAT, 0o644, dir_fd=fd))
+            elif operation.endswith("src"):
+                getattr(os, operation.split("_")[0])("source", "destination", src_dir_fd=fd)
+            else:
+                getattr(os, operation.split("_")[0])("source", "destination", dst_dir_fd=fd)
+        assert _writes_inside(gesehen, standin), f"descriptor-relative {operation} was not reported"
     finally:
-        ziel.unlink(missing_ok=True)
+        os.close(fd)
+
+
+def test_orphan_write_watcher_detects_standin_write(tmp_path: Path) -> None:
+    """Criteria 6 and 7: a control aimed at a stand-in repository's `scripts/` is reported by the watcher.
+
+    The stand-in plays the checkout; the planted fault is the control writing
+    its orphan into the stand-in's own `scripts/`. Before it runs, the target is
+    checked to lie inside the stand-in and outside the real checkout.
+    """
+    standin = tmp_path / "standin"
+    standin.mkdir()
+    ziel = standin / "scripts" / _ORPHAN_NAME
+    probleme = _standin_target_problems(ziel, standin)
+    assert probleme == [], probleme
+    # The safety check itself refuses a target in the real checkout and one outside the stand-in.
+    assert _standin_target_problems(REPO_ROOT / "scripts" / _ORPHAN_NAME, standin)
+    assert _standin_target_problems(tmp_path / "elsewhere" / _ORPHAN_NAME, standin)
+
+    with _write_watcher() as gesehen:
+        geplant, _ = _run_orphan_control(standin)
+    assert geplant == ziel
+    assert any(ziel.name in eintrag for eintrag in _writes_inside(gesehen, standin)), (
+        f"the watcher missed the planted write to {ziel}: {gesehen}"
+    )
+
+    # Every watched operation is reported on its own, and a read is not.
+    ablage = standin / "ops"
+    with _write_watcher() as gesehen:
+        ablage.mkdir()
+        (ablage / "a.txt").write_text("a", encoding="utf-8")
+        (ablage / "b.bin").write_bytes(b"b")
+        with open(ablage / "c.txt", "w", encoding="utf-8") as handle:  # noqa: PTH123
+            handle.write("c")
+        with io.open(ablage / "d.txt", "a", encoding="utf-8") as handle:  # noqa: UP020, PTH123
+            handle.write("d")
+        os.close(os.open(ablage / "e.txt", os.O_WRONLY | os.O_CREAT, 0o644))
+        (ablage / "f.txt").touch()
+        os.replace(ablage / "a.txt", ablage / "g.txt")  # noqa: PTH105
+        os.rename(ablage / "b.bin", ablage / "h.bin")  # noqa: PTH104
+        nur_gelesen = len(gesehen)
+        (ablage / "c.txt").read_text(encoding="utf-8")
+        with open(ablage / "d.txt", encoding="utf-8") as handle:  # noqa: PTH123
+            handle.read()
+        os.close(os.open(ablage / "e.txt", os.O_RDONLY))
+    operationen = {operation.split("(")[0] for operation, ziel in gesehen if _inside(ziel, ablage)}
+    assert operationen >= {
+        "Path.mkdir",
+        "Path.write_text",
+        "Path.write_bytes",
+        "open",
+        "io.open",
+        "os.open",
+        "Path.touch",
+        "os.replace",
+        "os.rename",
+    }, operationen
+    assert len(gesehen) == nur_gelesen, f"the watcher reports reads as writes: {gesehen[nur_gelesen:]}"
+
+
+def _caller_input_problems(ci: str, runner: str, ohne_aufrufer: object) -> list[str]:
+    """Where the classification's caller inputs differ from the checkout's real ones."""
+    probleme: list[str] = []
+    if ci != CI_FILE.read_text(encoding="utf-8"):
+        probleme.append("the CI text is not the checkout's ci.yml")
+    if runner != RUNNER.read_text(encoding="utf-8"):
+        probleme.append("the runner text is not the checkout's verify_all.sh")
+    if ohne_aufrufer is not ci_gates.OHNE_AUFRUFER:
+        probleme.append("the reasons are not ci_gates.OHNE_AUFRUFER")
+    return probleme
+
+
+def test_orphan_control_uses_real_caller_inputs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criteria 2 and 8: the control classifies against the checkout's CI, runner and `OHNE_AUFRUFER`.
+
+    A spy records the classification's inputs; the spy check itself refuses
+    blank and substituted inputs. A classification that treats the orphan as
+    called makes the control test fail.
+    """
+    echte = _heimatlose_namen
+    aufrufe: list[tuple[list[str], str, str, object]] = []
+
+    def spion(namen: list[str], ci: str, runner: str, ohne_aufrufer: dict[str, str]) -> list[str]:
+        aufrufe.append((list(namen), ci, runner, ohne_aufrufer))
+        return echte(namen, ci, runner, ohne_aufrufer)
+
+    monkeypatch.setattr(_THIS_MODULE, "_heimatlose_namen", spion)
+    test_the_glob_itself_finds_a_real_orphan_shell_script(tmp_path / "spy")
+    assert len(aufrufe) == 1, f"the control classified {len(aufrufe)} times"
+    namen, ci, runner, ohne_aufrufer = aufrufe[0]
+    assert namen == [_ORPHAN_NAME], namen
+    probleme = _caller_input_problems(ci, runner, ohne_aufrufer)
+    assert probleme == [], probleme
+
+    assert _caller_input_problems("", "", {}), "blank caller inputs pass the spy check"
+    assert _caller_input_problems(ci + "\n# scripts/" + _ORPHAN_NAME, runner, ohne_aufrufer)
+    assert _caller_input_problems(ci, runner + "\n", ohne_aufrufer)
+    assert _caller_input_problems(ci, runner, dict(ci_gates.OHNE_AUFRUFER))
+
+    monkeypatch.setattr(_THIS_MODULE, "_heimatlose_namen", lambda *_args, **_kwargs: [])
+    with pytest.raises(AssertionError):
+        test_the_glob_itself_finds_a_real_orphan_shell_script(tmp_path / "bypassed")
+
+
+def test_scripts_defaults_to_checkout_inventory(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 3: the default inventory is the checkout's top-level scripts, and the glob sees `.sh`."""
+    wurzel = tmp_path / "root"
+    ordner = wurzel / "scripts"
+    (ordner / "nested").mkdir(parents=True)
+    for name in ("a.py", "b.sh", "test_c.py", "test_d.sh", "e.txt", "nested/f.py", "nested/g.sh"):
+        (ordner / name).write_text("", encoding="utf-8")
+    assert _scripts(wurzel) == [ordner / "a.py", ordner / "b.sh"]
+
+    qualifiziert = {".py", ".sh"}
+    erwartet = sorted(
+        p for p in (REPO_ROOT / "scripts").iterdir() if p.suffix in qualifiziert and not p.name.startswith("test_")
+    )
+    assert erwartet, "the checkout holds no top-level script — the comparison would run over the empty set"
+    assert _scripts() == erwartet
+    assert _scripts() == _scripts(REPO_ROOT)
+
+    def nur_py(root: Path = REPO_ROOT) -> list[Path]:
+        return sorted(p for p in (root / "scripts").glob("*.py") if not p.name.startswith("test_"))
+
+    monkeypatch.setattr(_THIS_MODULE, "_scripts", nur_py)
+    with pytest.raises(AssertionError):
+        test_the_glob_itself_finds_a_real_orphan_shell_script(tmp_path / "py-only")
+
+
+def test_inventory_checks_reject_empty_inventory(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 4: both real inventory checks fail on an empty inventory instead of passing over it."""
+    monkeypatch.setattr(_THIS_MODULE, "_scripts", lambda *_args, **_kwargs: [])
+    checks = (
+        test_every_script_has_a_caller_or_a_declared_reason,
+        test_every_script_has_a_test_or_a_declared_reason,
+    )
+    for check in checks:
+        with pytest.raises(AssertionError, match="inventory is empty"):
+            check()
 
 
 def test_no_declared_reason_stands_for_a_script_that_has_a_caller() -> None:
@@ -1535,6 +4012,12 @@ def _zeichenketten(baum: ast.Module) -> set[str]:
     }
 
 
+@functools.cache
+def _zeichenketten_von(text: str) -> frozenset[str]:
+    """The string literals of one source text, parsed once (the check below asks per script)."""
+    return frozenset(_zeichenketten(ast.parse(text)))
+
+
 def _belegt(script: Path) -> list[str]:
     """Which test files execute this script?
 
@@ -1552,7 +4035,7 @@ def _belegt(script: Path) -> list[str]:
         if muster.search(text):
             treffer.append(datei.name)
             continue
-        if erwartet & _zeichenketten(ast.parse(text)):
+        if erwartet & _zeichenketten_von(text):
             treffer.append(datei.name)
     return treffer
 
@@ -1567,7 +4050,9 @@ def test_every_script_has_a_test_or_a_declared_reason() -> None:
     """
     from ci_gates import OHNE_TEST
 
-    ungehalten = [p.name for p in _scripts() if p.name not in OHNE_TEST and not _belegt(p)]
+    inventar = _scripts()
+    assert inventar, "the script inventory is empty — this check ran over the empty set"
+    ungehalten = [p.name for p in inventar if p.name not in OHNE_TEST and not _belegt(p)]
     assert not ungehalten, (
         "Without a test and without a reason:\n  "
         + "\n  ".join(ungehalten)
@@ -1764,8 +4249,8 @@ def test_the_drift_job_holds_only_steps_that_can_run() -> None:
     drift_gates = [g for g in gates() if g["job"] == "drift" and not g["id"].startswith("drift-setup")]
     assert drift_gates, "the drift job has not a single check step"
     for g in drift_gates:
-        assert "oracle-source-inventory" not in g["command"], (
-            f"{g['id']} needs the project instance, which is not checked out here"
+        assert "../" not in g["command"] and "~/" not in g["command"], (
+            f"{g['id']} reads a sibling checkout (a project instance), which is not checked out here"
         )
         assert "--project-path" not in g["command"], f"{g['id']} needs an instance path"
 
@@ -1778,15 +4263,6 @@ def test_the_drift_job_holds_only_steps_that_can_run() -> None:
 # gate. Only the mutation test says something about the gate: **does it go red
 # if you break what it is meant to protect against?**
 #
-# These name forms count as mutation evidence. The list is deliberately bound to
-# names and not to comments: a name is carried along when something is renamed,
-# a comment is not.
-MUTATIONS_NAMEN = re.compile(
-    r"^def (test_\w*(?:goes_red|red_on|detects_tampering|refuses|is_caught|catches|"
-    r"not_a_write|is_an_error|is_exit_2|never_writes|is_not_a_pass|notices)\w*)\(",
-    re.M,
-)
-
 # Gates without mutation evidence — with the reason and the intent.
 #
 # This list is a **ratchet**: it may shrink, never grow. Whoever adds a gate
@@ -1824,25 +4300,6 @@ def _testdateien() -> list[Path]:
     return sorted((REPO_ROOT / "tests").glob("test_*.py"))
 
 
-def _pruefling(gate: dict) -> str:
-    """The subject of this gate — the script it runs."""
-    befehl = gate.get("command") or ""
-    # The subfolder has to be included: until 2026-09-08 the pattern ended before
-    # the second `/`, and a script under `scripts/kit/` was invisible to the
-    # ratchet — it reported "no script recognisable" and demanded an exception
-    # for a gate that had long had its mutation evidence.
-    m = re.search(r"(?:scripts|docs/patterns)/(?:[A-Za-z_]+/)*([A-Za-z_]+\.py)", befehl)
-    if m:
-        return m.group(1)
-    # A gate can also run a test file itself — `ruleset-drift` checks a statement
-    # about the repo configuration for which there is no script and there should
-    # be none: a tool that can change rulesets would be a greater risk than the
-    # finding it makes. Its mutation evidence then lies in exactly that file, and
-    # that is where the ratchet looks for it too.
-    m = re.search(r"(tests/[A-Za-z_]+\.py)", befehl)
-    return m.group(1) if m else ""
-
-
 def test_every_gate_step_has_a_mutation_test() -> None:
     """Every gate has a run that turns it red — or a reason in the ratchet.
 
@@ -1856,23 +4313,12 @@ def test_every_gate_step_has_a_mutation_test() -> None:
         gid = g["id"]
         if gid.endswith("setup-deps"):
             continue
-        ziel = _pruefling(g)
+        ziel = pruefling(g)
         if not ziel:
             if gid not in OHNE_MUTATIONSTEST:
                 ohne.append(f"{gid} (no script recognisable)")
             continue
-        if ziel.startswith("tests/"):
-            # If the gate runs a test file, its evidence lies IN that file. The
-            # search below would instead accept every file that merely MENTIONS
-            # the path — on 2026-09-08 that made `test_workflow_entry.py` the
-            # evidence for `ruleset-drift`, because it names the name in a list
-            # and has some mutation evidence of its own. A coverage that assumes
-            # from a mention covers nothing.
-            datei = REPO_ROOT / ziel
-            belegt = datei.is_file() and bool(MUTATIONS_NAMEN.search(datei.read_text(encoding="utf-8")))
-        else:
-            belegt = any(MUTATIONS_NAMEN.search(text) for p, text in quellen.items() if ziel in text)
-        if not belegt and gid not in OHNE_MUTATIONSTEST:
+        if not evidence(ziel, quellen) and gid not in OHNE_MUTATIONSTEST:
             ohne.append(f"{gid} → {ziel}")
 
     assert not ohne, (
@@ -1897,10 +4343,369 @@ def test_the_mutation_ratchet_only_turns_one_way() -> None:
 
     ueberholt = []
     for gid in OHNE_MUTATIONSTEST:
-        ziel = _pruefling(bekannt[gid])
-        if ziel and any(MUTATIONS_NAMEN.search(t) for p, t in quellen.items() if ziel in t):
+        ziel = pruefling(bekannt[gid])
+        if ziel and evidence(ziel, quellen):
             ueberholt.append(gid)
     assert not ueberholt, f"long since covered, but still in the ratchet: {ueberholt}"
 
     ohne_grund = [g for g, grund in OHNE_MUTATIONSTEST.items() if len(grund.strip()) < 10]
     assert not ohne_grund, f"Exception without a reason: {ohne_grund}"
+
+
+GUARD_GATE_SCRIPT = "scripts/check_guard_test_environment.py"
+GUARD_GATE_ID = "guard-test-environment"
+# A value that must never reach the gate's output: the gate names the variable,
+# never the environment or the value it found (spec, criterion 11's refusal rule).
+_GUARD_GATE_MARKER = "guard-marker-7f3a-not-printed"
+
+
+def _guard_gate_run(value: str | None) -> subprocess.CompletedProcess[str]:
+    """Run the presence gate in a child environment that carries `value` or nothing."""
+    base = {name: text for name, text in os.environ.items() if name != "STAGE2_PLANT_FAULT"}
+    if value is not None:
+        base["STAGE2_PLANT_FAULT"] = value
+    return subprocess.run(
+        [sys.executable, GUARD_GATE_SCRIPT],
+        capture_output=True,
+        text=True,
+        env=base,
+        timeout=120,
+        check=False,
+    )
+
+
+def test_guard_environment_gate_goes_red_when_the_switch_is_present() -> None:
+    """The presence gate rejects a set switch and has blocking CI wiring and local metadata.
+
+    The switch `STAGE2_PLANT_FAULT` belongs to the repair runner's planted proof
+    run alone; verification with it set would count planted faults as passing
+    proof. Any present value fails the gate - empty and `0` included - and the
+    gate must have blocking metadata for both verification paths. The generated
+    and committed hosted workflows carry it; this test does not execute the
+    local `make verify` path.
+    """
+    assert _guard_gate_run(None).returncode == 0, "the gate fails although the switch is absent"
+    for value in ("1", "", "0", _GUARD_GATE_MARKER):
+        done = _guard_gate_run(value)
+        assert done.returncode != 0, f"a present value passed the gate: {value!r}"
+        output = done.stdout + done.stderr
+        assert "STAGE2_PLANT_FAULT" in output, f"the gate does not name the switch for value {value!r}"
+        assert _GUARD_GATE_MARKER not in output, "the gate printed the value it found"
+
+    listed = [g for g in gates() if g["id"] == GUARD_GATE_ID]
+    assert listed, f"decisions/gates.yaml declares no {GUARD_GATE_ID} gate"
+    gate = listed[0]
+    assert gate["command"] == f"python3 {GUARD_GATE_SCRIPT}"
+    assert gate["job"] == "verify"
+    assert gate["enforcement"] == "block"
+    assert gate["floor"] is False
+    assert gate["placement"] == "both"
+    assert misst_in(gate, "lokal"), "the gate does not measure in local verification"
+    assert misst_in(gate, "ci"), "the gate does not measure in hosted verification"
+    assert GUARD_GATE_SCRIPT in gate["command"] and gate["reason"].strip(), "the gate carries no reason"
+
+    for where, doc in (("generated", _ci_doc(ci_gates.generate_ci())), ("committed", _ci_doc())):
+        job = doc["jobs"][ci_gates.MATRIX_JOB]
+        steps = [s for s in job["steps"] if s.get("id") == GUARD_GATE_ID]
+        assert steps, f"the {where} verify job carries no {GUARD_GATE_ID} step"
+        assert not any(s.get("continue-on-error") for s in steps), f"the {where} step is not blocking"
+
+
+# Test files that name a gate's script without seeding a fault into it. Each
+# holds a mutation-named test that has nothing to do with the script (bead
+# coding-harness-a05). The second is the shape of the call-site test of
+# 2026-10-20 (PR #188), which made the plans-registry exceptions look stale.
+BARE_MENTIONS = {
+    "a mention in another test": """
+def test_the_drift_job_names_the_registry() -> None:
+    assert "plans_registry.py" in COMMAND
+
+
+def test_the_lock_goes_red_when_it_is_held() -> None:
+    assert lock.held()
+""",
+    "a call site that only identifies the script": """
+import plans_registry
+
+
+def test_the_runner_refuses_a_planted_renderer(tmp_path) -> None:
+    script = Path("scripts") / Path(plans_registry.__file__).name
+    command = run_the_runner(tmp_path)
+    name = "renderer" if "plans_registry.py" in command[-2] else command[0]
+    assert name != "renderer"
+""",
+}
+
+
+@pytest.mark.parametrize("case", sorted(BARE_MENTIONS))
+def test_a_bare_mention_of_a_gate_script_is_no_mutation_evidence(case: str) -> None:
+    """Naming a gate's script is not seeding a fault into it (bead coding-harness-a05).
+
+    Until 2026-10-25 any test file that contained the script's file name and
+    some mutation-named test counted as evidence for that gate, so a mention
+    could empty the ratchet without a single seeded red run.
+    """
+    sources = {REPO_ROOT / "tests" / "test_foreign.py": BARE_MENTIONS[case]}
+    assert evidence("plans_registry.py", sources) == [], f"{case} counted as mutation evidence"
+
+
+def test_a_string_comparison_is_no_gate_evidence() -> None:
+    source = """
+def test_the_command_goes_red(command):
+    assert command[0].endswith("plans_registry.py")
+"""
+    assert evidence("plans_registry.py", {Path("test_command.py"): source}) == []
+
+
+def test_a_helper_reference_is_no_helper_call() -> None:
+    source = """
+import plans_registry
+
+def _run():
+    return plans_registry.main()
+
+def test_the_gate_goes_red():
+    assert callable(_run)
+"""
+    assert evidence("plans_registry.py", {Path("test_reference.py"): source}) == []
+
+
+def test_an_import_in_another_test_binds_nothing_here() -> None:
+    source = """
+def test_unrelated():
+    from plans_registry import main
+    assert main() == 0
+
+def test_the_gate_goes_red(main):
+    assert main() == 1
+"""
+    assert evidence("plans_registry.py", {Path("test_scope.py"): source}) == []
+
+
+def test_a_compared_path_constant_is_no_gate_evidence() -> None:
+    source = """
+SCRIPT = Path("scripts") / "plans_registry.py"
+
+def test_x_goes_red(cmd):
+    assert cmd[0] == SCRIPT
+"""
+    assert evidence("plans_registry.py", {Path("test_constant.py"): source}) == []
+
+
+def test_a_path_string_outside_a_run_call_is_no_gate_evidence() -> None:
+    shapes = [
+        'assert "a" in set(["scripts/plans_registry.py"])',
+        'assert ", ".join(["scripts/plans_registry.py"]) in cmd',
+        'assert Path(cmd[0]) == Path("scripts/plans_registry.py")',
+    ]
+    for shape in shapes:
+        source = f"def test_x_goes_red(cmd):\n    {shape}\n"
+        assert evidence("plans_registry.py", {Path("test_shape.py"): source}) == [], shape
+
+
+def test_a_parameter_shadowing_the_gate_entry_is_no_gate_evidence() -> None:
+    entry = """
+from plans_registry import main
+
+def test_x_goes_red(main):
+    assert main() == 1
+"""
+    helper = """
+import plans_registry
+
+def _run():
+    return plans_registry.main()
+
+def test_x_goes_red(_run):
+    assert _run() == 1
+"""
+    assert evidence("plans_registry.py", {Path("test_entry.py"): entry}) == []
+    assert evidence("plans_registry.py", {Path("test_helper.py"): helper}) == []
+
+
+@pytest.mark.parametrize(
+    "imports, call, params",
+    [
+        ("import asyncio", "asyncio.run", ""),
+        ("", "parser.run", "parser"),
+        ("", "runner.run", "runner"),
+        ("def run(c): return c", "run", ""),
+        ("from unrelated import run", "run", ""),
+        ("", "subprocess.run", ""),
+        ("import subprocess", "subprocess.run", "subprocess"),
+    ],
+)
+def test_a_run_named_call_outside_subprocess_is_no_gate_evidence(imports, call, params) -> None:
+    source = f'{imports}\ndef test_x_goes_red({params}):\n    {call}(["python", "scripts/plans_registry.py"])\n'
+    assert evidence("plans_registry.py", {Path("t.py"): source}) == []
+
+
+@pytest.mark.parametrize(
+    "command",
+    [
+        "['echo', 'see scripts/plans_registry.py']",
+        "['grep', 'x', 'scripts/plans_registry.py']",
+        "['cat', S]",
+        "['ls'], cwd=S",
+        "['python', 'other.py', S]",
+        "['scripts/plans_registry.py.backup']",
+    ],
+)
+def test_a_script_path_that_is_not_the_program_run_is_no_gate_evidence(command) -> None:
+    source = f"""import subprocess
+S = 'scripts/plans_registry.py'
+def test_x_goes_red():
+    subprocess.run({command})
+"""
+    assert evidence("plans_registry.py", {Path("t.py"): source}) == []
+
+
+@pytest.mark.parametrize(
+    "body, counts",
+    [
+        ("cmd=['python', 'scripts/plans_registry.py']\ncmd=['ls']\nsubprocess.run(cmd)", False),
+        ("subprocess.run(cmd)\ncmd=['python', 'scripts/plans_registry.py']", False),
+        ("cmd=['python', 'scripts/plans_registry.py']\nsubprocess.run(cmd)\ncmd=['ls']", True),
+        ("cmd=['ls']\ncmd=['python', 'scripts/plans_registry.py']\nsubprocess.run(cmd)", True),
+    ],
+)
+def test_a_reassigned_command_counts_by_its_last_value(body, counts) -> None:
+    source = "import subprocess\nS='scripts/plans_registry.py'\ndef test_x_goes_red():\n"
+    source += "\n".join("    " + line for line in body.splitlines())
+    assert bool(evidence("plans_registry.py", {Path("t.py"): source})) is counts
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        """import subprocess
+def _go(c):
+    return subprocess.run(c)
+def _forward(c):
+    return _go(c)
+def test_x_goes_red():
+    assert _forward(['python', 'scripts/plans_registry.py'])
+""",
+        """import plans_registry
+class T:
+    def test_x_goes_red(self):
+        plans_registry.main()
+""",
+        """from scripts import plans_registry
+def test_x_goes_red():
+    plans_registry.main()
+""",
+        """from subprocess import call as execute
+def test_x_goes_red():
+    execute(['python', 'scripts/plans_registry.py'])
+""",
+        """import subprocess as process
+def test_x_goes_red():
+    process.check_output(args=['scripts/plans_registry.py'])
+""",
+    ],
+)
+def test_a_helper_running_its_parameter_and_a_class_test_are_gate_evidence(source) -> None:
+    assert evidence("plans_registry.py", {Path("t.py"): source})
+
+
+def test_a_command_list_bound_to_a_local_then_run_is_gate_evidence() -> None:
+    local = """
+import subprocess
+def test_x_goes_red():
+    cmd = ["python3", "scripts/plans_registry.py"]
+    assert subprocess.run(cmd).returncode == 1
+"""
+    fstring = """
+import subprocess
+def test_x_goes_red(root):
+    assert subprocess.run([f"{root}/scripts/plans_registry.py"]).returncode == 1
+"""
+    assert evidence("plans_registry.py", {Path("test_local.py"): local})
+    assert evidence("plans_registry.py", {Path("test_fstring.py"): fstring})
+
+
+# Test files whose mutation-named test reaches the script it is evidence for:
+# a call into the module, a name imported from it, or a path to the file that a
+# call runs — in the test itself or through a helper of the same file.
+GENUINE_EVIDENCE = {
+    "a call into the imported module": """
+def test_the_gate_goes_red_when_a_link_is_broken(tmp_path) -> None:
+    import check_docs
+
+    assert check_docs.main(["--root", str(tmp_path)]) == 1
+""",
+    "a call through an alias": """
+import check_docs as gate
+
+
+def test_a_broken_link_goes_red(tmp_path) -> None:
+    assert gate.main(["--root", str(tmp_path)]) == 1
+""",
+    "a name imported from the module": """
+from check_docs import main
+
+
+def test_a_broken_link_goes_red(tmp_path) -> None:
+    assert main(["--root", str(tmp_path)]) == 1
+""",
+    "a script path run through a helper": """
+import subprocess
+import sys
+SCRIPT = REPO_ROOT / "scripts" / "check_docs.py"
+
+
+def _run(root):
+    return subprocess.run([sys.executable, str(SCRIPT), "--root", str(root)])
+
+
+def _broken(root):
+    return _run(root)
+
+
+def test_a_broken_link_goes_red(tmp_path) -> None:
+    assert _broken(tmp_path).returncode == 1
+""",
+    "a script path in the command itself": """
+import subprocess
+import sys
+def test_a_broken_link_goes_red(tmp_path) -> None:
+    erg = subprocess.run([sys.executable, "scripts/check_docs.py", "--root", str(tmp_path)])
+    assert erg.returncode == 1
+""",
+}
+
+
+@pytest.mark.parametrize("case", sorted(GENUINE_EVIDENCE))
+def test_a_mutation_test_that_reaches_the_gate_script_is_evidence(case: str) -> None:
+    """The stricter rule still sees the forms the existing evidence takes."""
+    sources = {REPO_ROOT / "tests" / "test_own.py": GENUINE_EVIDENCE[case]}
+    assert evidence("check_docs.py", sources), f"{case} no longer counts as mutation evidence"
+
+
+def test_pi_provisioning_only_in_repositories_with_pi(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Kit recipients without tools/pi must not receive an unusable installer step."""
+    monkeypatch.setattr(ci_gates, "REPO_ROOT", tmp_path)
+    assert "setup-node" not in "\n".join(ci_gates._toolchain('"3.12"'))
+    assert "setup-pi" not in "\n".join(ci_gates._toolchain('"3.12"'))
+    (tmp_path / "tools" / "pi").mkdir(parents=True)
+    steps = "\n".join(ci_gates._toolchain('"3.12"'))
+    assert "actions/setup-node@v4" in steps
+    assert "bash tools/pi/install.sh" in steps
+
+
+def test_research_handoff_blocks_local_and_hosted_verification() -> None:
+    """Criterion 32 of research-swarm: the handoff gate is one entry of the one list, blocking in both places.
+
+    Planted fault: the gate is absent from the list, only advisory, placed on one runner, or the derived
+    workflow does not run its command.
+    """
+    import ci_gates
+
+    (entry,) = [g for g in ci_gates.gates() if g["id"] == "research-handoff"]
+    assert entry["command"] == "python3 scripts/check_research_handoff.py"
+    assert entry["enforcement"] == "block" and entry["placement"] == "both" and entry["job"] == "verify"
+    assert entry["floor"] is False
+    ci = ci_gates.generate_ci()
+    assert "id: research-handoff" in ci and "python3 scripts/check_research_handoff.py" in ci
+    assert (REPO_ROOT / "scripts" / "check_research_handoff.py").is_file()

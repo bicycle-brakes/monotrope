@@ -7,6 +7,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+    types: [checks_requested]
   schedule:
     - cron: "23 4 * * *"
   workflow_dispatch:
@@ -17,7 +19,7 @@ concurrency:
 
 jobs:
   gates:
-    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group'
     strategy:
       fail-fast: false
       matrix:
@@ -35,6 +37,14 @@ jobs:
       - name: Install the pinned toolchain
         id: setup-deps
         run: python3 -m pip install --require-hashes -r requirements-ci.txt
+      - name: Set up the declared Node runtime
+        id: setup-node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: tools/pi/.node-version
+      - name: Install the pinned Pi
+        id: setup-pi
+        run: bash tools/pi/install.sh
       - name: Hydrate the tracker (pinned bd, checksum-verified)
         id: setup-tracker
         run: |
@@ -57,6 +67,7 @@ jobs:
           globs: |
             **/*.md
             !docs/journal/**
+            !tools/pi/node_modules/**
         continue-on-error: true
       - name: External links resolve
         id: lychee
@@ -68,7 +79,7 @@ jobs:
       - name: The test suite passes
         id: pytest
         if: ${{ !cancelled() }}
-        run: python3 -m pytest tests/ -q
+        run: python3 -m pytest tests/ -q -n auto
       - name: The linter finds nothing
         id: ruff-check
         if: ${{ !cancelled() }}
@@ -102,6 +113,10 @@ jobs:
         id: dangling-beads
         if: ${{ !cancelled() }}
         run: python3 scripts/check_dangling_bead_ids.py
+      - name: New or changed duplicate rows use the one canonical form
+        id: finding-duplicates
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check_finding_duplicates.py
       - name: Every interview decision stays mapped; every amendment has its ADR
         id: decision-continuity
         if: ${{ !cancelled() }}
@@ -114,14 +129,30 @@ jobs:
         id: interview-minimums
         if: ${{ !cancelled() }}
         run: python3 scripts/check_interview_minimums.py
+      - name: Every new answered interview record keeps its context
+        id: question-context
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check_question_context.py
       - name: Every test a plan names for an acceptance criterion still exists
         id: criterion-ledger
         if: ${{ !cancelled() }}
         run: python3 scripts/check_criterion_ledger.py
+      - name: What a research run hands to the interview and the spec stays measured
+        id: research-handoff
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check_research_handoff.py
+      - name: Verification never runs with a guard test's planting switch present
+        id: guard-test-environment
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check_guard_test_environment.py
       - name: This gate file satisfies its own schema
         id: gate-schema
         if: ${{ !cancelled() }}
         run: python3 scripts/ci_gates.py --check-schema
+      - name: Claude Code permissions and the hook registrations are what the agent policy renders
+        id: agent-policy-drift
+        if: ${{ !cancelled() }}
+        run: python3 scripts/agent_policy.py check
       - name: ci.yml is exactly what the gate file generates
         id: ci-drift
         if: ${{ !cancelled() }}
@@ -132,7 +163,7 @@ jobs:
         run: python3 scripts/ramp_valves.py
   verify:
     needs: gates
-    if: always() && (github.event_name == 'push' || github.event_name == 'pull_request')
+    if: always() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group')
     runs-on: ubuntu-latest
     steps:
       - name: Every leg of the gates passed
@@ -152,6 +183,14 @@ jobs:
       - name: Install the pinned toolchain
         id: setup-deps
         run: python3 -m pip install --require-hashes -r requirements-ci.txt
+      - name: Set up the declared Node runtime
+        id: setup-node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: tools/pi/.node-version
+      - name: Install the pinned Pi
+        id: setup-pi
+        run: bash tools/pi/install.sh
       - name: Hydrate the tracker (pinned bd, checksum-verified)
         id: setup-tracker
         run: |
@@ -169,7 +208,7 @@ jobs:
       - name: Plans hygiene holds strictly against the outside world
         id: plans-registry-strict
         if: ${{ !cancelled() }}
-        run: python3 scripts/plans_registry.py --check --strict
+        run: git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*' && python3 scripts/plans_registry.py --check --strict --branches
       - name: Research notes not reviewed for more than 90 days are listed
         id: research-currency
         if: ${{ !cancelled() }}

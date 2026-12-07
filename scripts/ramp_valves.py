@@ -18,8 +18,9 @@ This file is the answer. Every valve names
   * **how it is measured** — as a predicate a test runs,
   * **what happens once it holds** — the target state.
 
-`tests/test_ramp_valves.py` fails as soon as a valve is due and still open. So
-the switch-up hangs on a test, not on memory.
+`tests/test_gate_machinery.py::test_the_ramp_valve_check_runs_green_here`
+fails as soon as a valve is due and still open. So the switch-up hangs on a
+test, not on memory.
 
 Why the lint rules are listed here and not only in `ruff.toml`: the selection
 there says what is checked today. It does not say what comes next or what that
@@ -118,9 +119,10 @@ def _roster_handles() -> set[str]:
     karte = REPO_ROOT / "provenance.yaml"
     if not karte.exists():
         return set()
-    try:
-        import yaml
+    import venv_guard  # noqa: F401
+    import yaml
 
+    try:
         daten = yaml.safe_load(karte.read_text(encoding="utf-8")) or {}
     except Exception:
         return set()
@@ -168,9 +170,9 @@ def provenance_review_valve() -> Ramp:
 # So every such rule carries a valve, and the valve measures **not** the
 # existing stock but the work on it: its predicate is "the enforcer exists".
 # Once someone writes the named test, the valve becomes due, and
-# `tests/test_ramp_valves.py::test_no_valve_is_due_and_still_open` demands that
-# the rule be raised in the rule set. The date beside it is the second half: a
-# rule nobody works on becomes due anyway.
+# `tests/test_gate_machinery.py::test_the_ramp_valve_check_runs_green_here`
+# demands that the rule be raised in the rule set. The date beside it is the
+# second half: a rule nobody works on becomes due anyway.
 
 
 def _enforcer_exists(ref: str) -> bool:
@@ -190,34 +192,54 @@ def _enforcer_exists(ref: str) -> bool:
 
 # name -> (what is missing, which enforcer would close it, deadline)
 REGEL_VENTILE: dict[str, tuple[str, str, str]] = {
-    "agent-writes-allowlist": (
-        "RB-A4: a writing agent declares where it may write",
-        "tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write",
-        "2026-11-30",
+    # "agent-writes-allowlist" (RB-A4) closed on 2026-11-30: the guard
+    # tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write holds the write
+    # declaration (bead coding-harness-5ane.20); the rest of RB-A4 stays under the valve below.
+    "agent-report-contract": (
+        "RB-A4: a writing agent's result carries the section 'was ein Mensch prüft', may be UNKNOWN, "
+        "and never lands in its own acceptance report",
+        "tests/test_agents.py::test_agent_results_carry_the_human_check_section",
+        "2026-12-31",
     ),
     # "merge-freshness" (RB-G7) closed on 2026-10-08: tests/test_ci.py asserts the
-    # merge ref, the gate `ruleset` the up-to-date requirement; rule set 5.0.0.
+    # merge ref and the merge group's run, the gate `ruleset` the freshness
+    # requirement — a merge queue or the up-to-date flag; rule set 6.0.0.
+    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer
+    # travels with the kit transfer to LakeSwitch (valve kit-transfer, also 2026-12-31), not built here alone.
     "signature-transcription": (
         "RB-M2: a signature is transcribed from the pull request, never set",
         "tests/test_validators.py::test_a_signature_is_transcribed_not_typed",
-        "2026-11-30",
+        "2026-12-31",
     ),
+    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer
+    # travels with the kit transfer to LakeSwitch (valve kit-transfer, also 2026-12-31), not built here alone.
     "adversarial-record": (
         "RB-M3: an accepted contract presupposes an adversarial source verification",
         "tests/test_validators.py::test_an_accepted_contract_names_a_verification_record",
-        "2026-11-30",
+        "2026-12-31",
     ),
+    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer
+    # travels with the kit transfer to LakeSwitch (valve kit-transfer, also 2026-12-31), not built here alone.
     "boundary-before-close": (
         "RB-M5: all gates of a delivery unit close before the delivery unit",
         "tests/test_human_gates.py::test_a_unit_cannot_close_while_a_gate_is_open",
-        "2026-11-30",
+        "2026-12-31",
     ),
     # "ruleset-assert" (RB-M6) closed on 2026-10-05: the gate `ruleset` asserts the
     # branch ruleset (tests/test_repo_settings.py); rule set 4.0.0 records it.
+    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer is
+    # not written yet; it is built as its own bounded bead in the 72-hour run of 2026-11-25.
+    # The commit-identity ramp was retargeted on 2026-12-05 (rule set 10.0.0, bead
+    # coding-harness-5ane.21): RB-P4, narrowed to commits on decision paths, was raised
+    # to level 4 with its enforcer
+    # `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers`.
+    # The entry below keeps the ramp open for the unchecked remainder, RB-P6 at level 2
+    # (spec criterion 11); the test it names is that remainder's reserved enforcer, not
+    # written yet, so the valve falls due when it is written or on its deadline.
     "commit-identity": (
-        "RB-P4: real identity and trailers on commits that touch decisions",
-        "tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers",
-        "2026-11-30",
+        "RB-P6: real identity and assistant trailers on commits outside the decision paths",
+        "tests/test_repo_settings.py::test_commits_outside_decision_paths_carry_a_real_identity",
+        "2026-12-31",
     ),
     "closed-vocabulary": (
         "RB-A5: where an agent decides, a closed vocabulary stands, not free text",
@@ -240,31 +262,43 @@ REGEL_VENTILE: dict[str, tuple[str, str, str]] = {
         "2026-12-31",
     ),
     # --- 2ee triage 2026-09-19: demotions from the mapping (wave 2) --------
-    "agents-evidence-contract": (
-        "RB-A1: the evidence clause is byte-identical in every agent definition",
-        "tests/test_agents.py::test_every_agent_carries_the_evidence_contract",
-        "2026-11-30",
-    ),
+    # "agents-evidence-contract" (RB-A1) closed on 2026-11-18: the clause test in
+    # tests/test_regelwerk.py compares section 6 with every agent definition; rule
+    # set 7.0.0 records it.
+    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer is
+    # not written yet; it is built as its own bounded bead in the 72-hour run of 2026-11-25.
+    # Narrowed on 2026-12-03 (bead coding-harness-5ane.22): the read-only no-shell clause is enforced by
+    # tests/test_agents.py::test_read_only_agents_have_no_bash over the five identified definitions
+    # (explorer, reviewer, consistency-auditor, migration-supervisor, preconditions-gate-runner). The valve
+    # stays open for RB-A2's remaining clauses — executor shell-scope declarations and the four
+    # permissions.deny entries (follow-up bead coding-harness-1ecn) — and points at their future enforcer.
+    # Future read-only roles beyond the five named files are not covered yet; they must be covered before
+    # RB-A2 can reach level 4.
     "agents-tool-scopes": (
-        "RB-A2: read-only agents carry no shell, executors declare their scope",
-        "tests/test_agents.py::test_read_only_agents_have_no_bash",
-        "2026-11-30",
+        "RB-A2 (remaining clauses): executor shell scopes and four permissions.deny entries "
+        "(read-only no-shell enforced by coding-harness-5ane.22)",
+        "tests/test_agents.py::test_read_only_agents_scope_and_deny_clauses",
+        "2026-12-31",
     ),
     "skill-outputs-transfer": (
         "RB-A3: a self-asserted verdict is recomputed by a second reader",
         "tests/test_skill_outputs.py::test_a_self_asserted_verdict_is_recomputed",
         "2026-12-31",
     ),
+    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1); narrowed on
+    # 2026-12-03 to RB-H2 alone (bead coding-harness-5ane.23): RB-H1 (no silencers, report hooks included)
+    # and RB-H3 (matchers are tool names, the parser filters arguments) are enforced since then by
+    # tests/test_hook_behaviour.py; the valve stays open only for RB-H2, the fail-closed rule, whose
+    # enforcer is built with coding-harness-2l9y (deferred test, deadline unchanged).
     "hook-behaviour-tests": (
-        "RB-H1/H2/H3: guards fail closed, matchers are tool names, no silencers",
-        "tests/test_hook_behaviour.py::test_no_guard_is_registered_with_a_silencer",
-        "2026-11-30",
+        "RB-H2: guards fail closed on unreadable input or missing interpreter "
+        "(RB-H1/RB-H3 enforced by coding-harness-5ane.23)",
+        "tests/test_hook_behaviour.py::test_guards_fail_closed_with_exit_2_on_missing_interpreter_or_unreadable_input",
+        "2026-12-31",
     ),
-    "hooks-registered-tests": (
-        "RB-H4: every hook script is registered and every registration runs",
-        "tests/test_hooks_registered.py::test_every_hook_script_here_is_registered",
-        "2026-11-30",
-    ),
+    # "hooks-registered-tests" (RB-H4) closed on 2026-11-30: the enforcer
+    # tests/test_hooks_registered.py::test_every_hook_script_here_is_registered runs the whole
+    # hooks-and-registrations check on the real repository; rule set 8.0.0 records the raise to level 4.
     "fehler-katalog-transfer": (
         "RB-G2: the gate level follows from the significance in the error catalogue",
         "tests/test_fehler_katalog.py::test_every_gate_reference_matches_the_significance_level",
@@ -280,25 +314,29 @@ REGEL_VENTILE: dict[str, tuple[str, str, str]] = {
         "tests/test_human_gates.py::test_a_recon_report_without_a_signer_is_unsigned",
         "2026-12-31",
     ),
-    "codeowners-here": (
-        "RB-M7: CODEOWNERS covers every decision path with a line of its own",
-        "tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path",
-        "2026-11-30",
-    ),
+    # "codeowners-here" (RB-M7) closed on 2026-12-07 (bead coding-harness-5ane.25): the enforcer
+    # tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path checks every decision
+    # path for an own, effective entry with a roster owner; rule set records the raise to level 4.
+    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer
+    # travels with the kit transfer to LakeSwitch (valve kit-transfer, also 2026-12-31), not built here alone.
     "owner-roles-here": (
         "RB-M8: the roster resolves role to handle, never the reverse",
         "tests/test_provenance.py::test_owner_is_a_role_not_a_person",
-        "2026-11-30",
+        "2026-12-31",
     ),
+    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer
+    # travels with the kit transfer to LakeSwitch (valve kit-transfer, also 2026-12-31), not built here alone.
     "provenance-validators": (
         "RB-P1/P2: artifact classes, sign-offs and the directory map are checked",
         "tests/test_provenance.py::test_every_in_scope_file_declares_a_class",
-        "2026-11-30",
+        "2026-12-31",
     ),
+    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer
+    # travels with the kit transfer to LakeSwitch (valve kit-transfer, also 2026-12-31), not built here alone.
     "gate-record-validators": (
         "RB-M1: the record template is checked by a validator",
         "tests/test_validators.py::test_gate_record_template_validates",
-        "2026-11-30",
+        "2026-12-31",
     ),
 }
 

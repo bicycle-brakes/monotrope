@@ -28,12 +28,13 @@ def test_gate_schema_gate_goes_red_when_an_entry_has_no_command() -> None:
     import ci_gates
 
     schlecht = {
-        "schema_version": 2,
+        "schema_version": 3,
         "gates": [
             {
                 "id": "kaputt",
                 "title": "weder Kommando noch Action",
                 "job": "verify",
+                "cost": "seconds",
                 "enforcement": "block",
                 "floor": True,
                 "placement": "both",
@@ -58,13 +59,14 @@ def test_gate_schema_gate_rejects_a_non_boolean_needs_tracker() -> None:
     import ci_gates
 
     schlecht = {
-        "schema_version": 2,
+        "schema_version": 3,
         "gates": [
             {
                 "id": "kaputt",
                 "title": "needs_tracker als Text",
                 "command": "python3 -c 'print(1)'",
                 "job": "verify",
+                "cost": "seconds",
                 "enforcement": "block",
                 "floor": True,
                 "placement": "both",
@@ -83,13 +85,14 @@ def test_gate_schema_gate_rejects_an_unknown_placement() -> None:
     import ci_gates
 
     schlecht = {
-        "schema_version": 2,
+        "schema_version": 3,
         "gates": [
             {
                 "id": "kaputt",
                 "title": "placement als Freitext",
                 "command": "python3 -c 'print(1)'",
                 "job": "verify",
+                "cost": "seconds",
                 "enforcement": "block",
                 "floor": True,
                 "placement": "manchmal",
@@ -107,13 +110,14 @@ def test_gate_schema_gate_requires_a_placement() -> None:
     import ci_gates
 
     schlecht = {
-        "schema_version": 2,
+        "schema_version": 3,
         "gates": [
             {
                 "id": "kaputt",
                 "title": "ohne placement",
                 "command": "python3 -c 'print(1)'",
                 "job": "verify",
+                "cost": "seconds",
                 "enforcement": "block",
                 "floor": True,
                 "reason": "a seed that demonstrates the schema error",
@@ -132,7 +136,7 @@ def test_the_generated_workflow_leaves_writer_only_gates_out(tmp_path: Path, mon
     import ci_gates
 
     doc = {
-        "schema_version": 2,
+        "schema_version": 3,
         "tools": {"python": ["3.11", "3.12"]},
         "gates": [
             {
@@ -140,6 +144,7 @@ def test_the_generated_workflow_leaves_writer_only_gates_out(tmp_path: Path, mon
                 "title": "misst ueberall",
                 "command": "python3 -c 'print(1)'",
                 "job": "verify",
+                "cost": "seconds",
                 "enforcement": "block",
                 "floor": True,
                 "placement": "both",
@@ -150,6 +155,7 @@ def test_the_generated_workflow_leaves_writer_only_gates_out(tmp_path: Path, mon
                 "title": "misst nur an der Schreibmaschine",
                 "command": "python3 -c 'print(2)'",
                 "job": "verify",
+                "cost": "seconds",
                 "enforcement": "block",
                 "floor": True,
                 "placement": "writer",
@@ -176,7 +182,7 @@ def test_the_local_command_list_skips_hosted_only_gates(tmp_path: Path, monkeypa
     import ci_gates
 
     doc = {
-        "schema_version": 2,
+        "schema_version": 3,
         "tools": {"python": ["3.11", "3.12"]},
         "gates": [
             {
@@ -184,6 +190,7 @@ def test_the_local_command_list_skips_hosted_only_gates(tmp_path: Path, monkeypa
                 "title": "misst ueberall",
                 "command": "python3 -c 'print(1)'",
                 "job": "verify",
+                "cost": "seconds",
                 "enforcement": "block",
                 "floor": True,
                 "placement": "both",
@@ -194,6 +201,7 @@ def test_the_local_command_list_skips_hosted_only_gates(tmp_path: Path, monkeypa
                 "title": "misst nur in der gehosteten CI",
                 "command": "python3 -c 'print(2)'",
                 "job": "verify",
+                "cost": "seconds",
                 "enforcement": "block",
                 "floor": True,
                 "placement": "hosted",
@@ -341,6 +349,26 @@ def test_the_ramp_valve_check_runs_green_here() -> None:
     assert erg.returncode == 0, erg.stdout + erg.stderr
 
 
+def test_the_ramp_valve_gate_goes_red_when_a_valve_is_due(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A valve whose condition holds and still sits open turns the gate red.
+
+    Until 2026-10-25 the `ramp-valves` gate counted as covered because files
+    named its script beside unrelated mutation tests; none seeded a fault into
+    it (bead coding-harness-a05).
+    """
+    import ramp_valves
+    from _verdict import Ramp
+
+    waiting = Ramp(name="seeded-waiting", condition="a condition that does not hold", predicate=lambda: False)
+    due = Ramp(name="seeded-due", condition="a condition that holds", predicate=lambda: True)
+    monkeypatch.setattr(sys, "argv", ["ramp_valves.py"])
+
+    monkeypatch.setattr(ramp_valves, "valves", lambda: [waiting])
+    assert ramp_valves.main() == 0, "precondition: a valve that still waits keeps the gate green"
+    monkeypatch.setattr(ramp_valves, "valves", lambda: [waiting, due])
+    assert ramp_valves.main() == 1, "a due valve left open did not turn the gate red"
+
+
 # --------------------------------------------------------------------------
 # dangling-beads — cited ticket IDs resolve in the export
 # --------------------------------------------------------------------------
@@ -383,9 +411,9 @@ def test_decision_continuity_gate_goes_red_when_an_id_is_missing(tmp_path: Path)
         encoding="utf-8",
     )
     befunde = check_decision_continuity.run(ziel, tmp_path)
-    assert any("D-17 fehlt" in b for b in befunde), befunde
-    assert any("D-2 fehlt" in b for b in befunde), befunde
-    assert any("ADR fehlt" in b for b in befunde), befunde
+    assert any("D-17 missing" in b for b in befunde), befunde
+    assert any("D-2 missing" in b for b in befunde), befunde
+    assert any("ADR missing" in b for b in befunde), befunde
 
 
 def test_the_real_decision_continuity_check_runs_green_here() -> None:
@@ -467,12 +495,12 @@ def test_the_render_refuses_a_line_it_cannot_reproduce(tmp_path: Path, monkeypat
     monkeypatch.setattr(rbe, "EXPORT", committed)
 
     def wirft(_p: Path) -> None:
-        raise rbe.NichtReproduzierbar("Zeile 1 (x-3)")
+        raise rbe.NichtReproduzierbar("Line 1 (x-3)")
 
     monkeypatch.setattr(rbe, "_render_nach", wirft)
     assert rbe.main([]) == 1
     assert committed.read_text(encoding="utf-8") == _ZEILE_OHNE_LEASE + "\n", "a discarded render has written"
-    assert "verworfen" in capsys.readouterr().out
+    assert "discarded" in capsys.readouterr().out
 
 
 def test_the_omitted_keys_are_named_once() -> None:
@@ -533,7 +561,7 @@ def test_gate_schema_gate_holds_an_action_without_local_equivalent_to_hosted() -
 
     def doc(placement: str) -> dict:
         return {
-            "schema_version": 2,
+            "schema_version": 3,
             "tools": {"python": ["3.11", "3.12"]},
             "gates": [
                 {
@@ -541,6 +569,7 @@ def test_gate_schema_gate_holds_an_action_without_local_equivalent_to_hosted() -
                     "title": "Marketplace-Action ohne lokale Entsprechung",
                     "action": "example/no-local-equivalent@v1",
                     "job": "verify",
+                    "cost": "seconds",
                     "enforcement": "advisory",
                     "floor": False,
                     "placement": placement,
@@ -564,3 +593,161 @@ def test_placement_rule_lives_in_one_predicate() -> None:
     assert ci_gates.misst_in({"placement": "hosted"}, "ci")
     assert ci_gates.misst_in({"placement": "writer"}, "lokal")
     assert not ci_gates.misst_in({"placement": "writer"}, "ci")
+
+
+def test_a_verdict_repeats_its_blocking_lines_after_the_noise() -> None:
+    """A tail of the report names what blocks, however many drift lines follow (bead coding-harness-2g7y)."""
+    import _verdict
+
+    verdict = _verdict.Verdict()
+    verdict.block("plans/changes/x/spec.md: status 'in-review' is none of ['accepted', 'draft', 'superseded']")
+    for number in range(300):
+        verdict.drift(f"bead {number} is closed, the artefact is not archived")
+    tail = verdict.render().splitlines()[-2:]
+    assert tail == [
+        "BLOCK (1), repeated last:",
+        "  - plans/changes/x/spec.md: status 'in-review' is none of ['accepted', 'draft', 'superseded']",
+    ]
+    only_blocks = _verdict.Verdict()
+    only_blocks.block("one block")
+    assert "repeated last" not in only_blocks.render()
+
+
+# --------------------------------------------------------------------------
+# plans-registry-strict — fetch every branch head, then check with branch search
+# --------------------------------------------------------------------------
+
+STRICT_DRIFT_COMMAND = (
+    "git fetch --prune origin '+refs/heads/*:refs/remotes/origin/*' "
+    "&& python3 scripts/plans_registry.py --check --strict --branches"
+)
+
+
+def _strict_drift_commands(tmp_path: Path, monkeypatch, capsys) -> dict[str, str]:
+    """The strict drift command as the generated workflow and the local run carry it."""
+    import ci_gates
+
+    doc = {
+        "schema_version": 3,
+        "tools": {"python": ["3.11", "3.12"]},
+        "gates": [
+            {
+                "id": "plans-registry-strict",
+                "title": "strict drift seed",
+                "command": STRICT_DRIFT_COMMAND,
+                "job": "drift",
+                "cost": "seconds",
+                "enforcement": "block",
+                "floor": True,
+                "placement": "both",
+                "needs_tracker": True,
+                "reason": "seed for the fetch-then-check order",
+            },
+        ],
+    }
+    gate_file = tmp_path / "gates.yaml"
+    gate_file.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    monkeypatch.setattr(ci_gates, "GATE_FILE", gate_file)
+
+    workflow = yaml.safe_load(ci_gates.generate_ci())
+    generated = [
+        step["run"]
+        for job in workflow["jobs"].values()
+        for step in job.get("steps", [])
+        if step.get("id") == "plans-registry-strict"
+    ]
+    assert len(generated) == 1, "the generated workflow must carry the strict drift gate once"
+
+    argv = ["ci_gates.py", "--commands", "--job", "drift", "--placement", "lokal", "--tsv"]
+    monkeypatch.setattr(sys, "argv", argv)
+    assert ci_gates.main() == 0
+    local = [
+        line.split("\t", 2)[2]
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("plans-registry-strict\t")
+    ]
+    assert len(local) == 1, "the local run must carry the strict drift gate once"
+    return {"generated": generated[0], "local": local[0]}
+
+
+def _run_with_fake_tools(command: str, tmp_path: Path, fetch_exit: int) -> tuple[int, list[str]]:
+    """Run a command against fixture `git` and `python3` that only log their calls."""
+    fake_bin = tmp_path / "fake-bin"
+    fake_bin.mkdir()
+    log = tmp_path / "calls.log"
+    (fake_bin / "git").write_text(
+        f'#!/bin/sh\necho "git $*" >> "{log}"\nexit {fetch_exit}\n',
+        encoding="utf-8",
+    )
+    (fake_bin / "python3").write_text(f'#!/bin/sh\necho "python3 $*" >> "{log}"\nexit 0\n', encoding="utf-8")
+    for tool in ("git", "python3"):
+        (fake_bin / tool).chmod(0o755)
+    work = tmp_path / "work"
+    work.mkdir()
+    done = subprocess.run(
+        ["/bin/bash", "-c", command],
+        cwd=work,
+        env={"PATH": f"{fake_bin}:/usr/bin:/bin"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    calls = log.read_text(encoding="utf-8").splitlines() if log.exists() else []
+    return done.returncode, calls
+
+
+FETCH_CALL = "git fetch --prune origin +refs/heads/*:refs/remotes/origin/*"
+CHECK_CALL = "python3 scripts/plans_registry.py --check --strict --branches"
+
+
+def test_strict_drift_gate_fetches_all_branches_before_registry(tmp_path: Path, monkeypatch, capsys) -> None:
+    commands = _strict_drift_commands(tmp_path, monkeypatch, capsys)
+    for route, command in commands.items():
+        route_dir = tmp_path / route
+        route_dir.mkdir()
+        code, calls = _run_with_fake_tools(command, route_dir, fetch_exit=0)
+        assert code == 0, route
+        # fetch of every head with pruning, then the strict check with branch search
+        assert calls == [FETCH_CALL, CHECK_CALL], route
+
+
+def test_failed_branch_fetch_prevents_strict_registry(tmp_path: Path, monkeypatch, capsys) -> None:
+    commands = _real_strict_drift_commands(monkeypatch, capsys)
+    for route, command in commands.items():
+        route_dir = tmp_path / route
+        route_dir.mkdir()
+        code, calls = _run_with_fake_tools(command, route_dir, fetch_exit=1)
+        assert code != 0, route
+        # the registry check must not run after a failed fetch
+        assert calls == [FETCH_CALL], route
+
+
+def _real_strict_drift_commands(monkeypatch, capsys) -> dict[str, str]:
+    import ci_gates
+
+    workflow = yaml.safe_load((REPO_ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
+    generated = [
+        step["run"]
+        for job in workflow["jobs"].values()
+        for step in job.get("steps", [])
+        if step.get("id") == "plans-registry-strict"
+    ]
+    monkeypatch.setattr(sys, "argv", ["ci_gates.py", "--commands", "--job", "drift", "--placement", "lokal", "--tsv"])
+    assert ci_gates.main() == 0
+    local = [
+        line.split("\t", 2)[2]
+        for line in capsys.readouterr().out.splitlines()
+        if line.startswith("plans-registry-strict\t")
+    ]
+    assert len(generated) == len(local) == 1
+    return {"generated": generated[0], "local": local[0]}
+
+
+def test_real_strict_drift_gate_fetches_before_check(tmp_path: Path, monkeypatch, capsys) -> None:
+    commands = _real_strict_drift_commands(monkeypatch, capsys)
+    for route, command in commands.items():
+        route_dir = tmp_path / route
+        route_dir.mkdir()
+        code, calls = _run_with_fake_tools(command, route_dir, fetch_exit=0)
+        assert code == 0
+        assert calls == [FETCH_CALL, CHECK_CALL], route

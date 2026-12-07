@@ -3,10 +3,10 @@ title: "Regelwerk — die normativen Regeln für Agents, Hooks, Gates, Human Gat
 category: governance
 subcategory: regelwerk
 status: current
-version: 5.0.0
+version: 12.0.0
 created: 2026-08-14
 last_reviewed: 2026-09-19
-updated: 2026-10-08
+updated: 2026-12-07
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-08-14"}
@@ -109,10 +109,10 @@ neue Regel · PATCH = Wortlaut oder Testname.
 
 | ID | Regel | Stufe | Erzwingender Test/Gate | Gilt in |
 |---|---|---|---|---|
-| **RB-A1** | Ein Agent berichtet nur, was er in dieser Sitzung beobachtet hat; Nicht-Beobachtetes ist `UNKNOWN`, nie `NO`; jede Behauptung trägt `evidence:`; Proxys heißen Proxys; negative Antworten sind nicht symmetrisch; vor einem „liest nichts"-Urteil folgt er den Imports; er nimmt seine eigene Arbeit nie ab (§6) | 2 | `Ramp:agents-evidence-contract` | P L I |
-| **RB-A2** | Read-only-Agents führen kein `Bash`, `Write` oder `Edit`; wer eine Shell hat, deklariert ihren Umfang; `permissions.deny` enthält mindestens Prod-Deploy, `bundle destroy`, Force-Push und `rm -rf` | 2 | `Ramp:agents-tool-scopes` | P L I |
+| **RB-A1** | Ein Agent berichtet nur, was er in dieser Sitzung beobachtet hat; Nicht-Beobachtetes ist `UNKNOWN`, nie `NO`; jede Behauptung trägt `evidence:`; Proxys heißen Proxys; negative Antworten sind nicht symmetrisch; vor einem „liest nichts"-Urteil folgt er den Imports; er nimmt seine eigene Arbeit nie ab (§6) | 4 | `tests/test_regelwerk.py::test_rb_a1_clause_is_present_verbatim` | P L I |
+| **RB-A2** | Read-only-Agents führen kein `Bash`, `Write` oder `Edit`; wer eine Shell hat, deklariert ihren Umfang; `permissions.deny` enthält mindestens Prod-Deploy, `bundle destroy`, Force-Push und `rm -rf` | 2 | `tests/test_agents.py::test_read_only_agents_have_no_bash` · `Ramp:agents-tool-scopes` | P L I |
 | **RB-A3** | Eine selbst erklärte Verifikation ist keine: ein Verdikt gilt erst, wenn ein zweiter unabhängiger Leser oder ein Script es aus den Findings nachgerechnet hat | 2 | `Ramp:skill-outputs-transfer` | P L I |
-| **RB-A4** | Ein schreibender Agent deklariert, wohin er schreiben darf — nie in den Entscheidungs-Baum, nie in seinen eigenen Abnahmebericht —, führt einen Abschnitt „was ein Mensch prüft" und liefert ein Ergebnis, in dem `UNKNOWN` vorkommen darf | 2 | `Ramp:agent-writes-allowlist` | P L I |
+| **RB-A4** | Ein schreibender Agent deklariert, wohin er schreiben darf — nie in den Entscheidungs-Baum, nie in seinen eigenen Abnahmebericht —, führt einen Abschnitt „was ein Mensch prüft" und liefert ein Ergebnis, in dem `UNKNOWN` vorkommen darf | 4 | `tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write` · `Ramp:agent-report-contract` | P L I |
 | **RB-A5** | Wo ein Agent entscheidet, steht ein geschlossenes Vokabular, kein Freitext. Ein Freitextfeld lässt ihn das Ergebnis umdefinieren, statt es zu melden | 2 | `Ramp:closed-vocabulary` | P L I |
 | **RB-A6** | Jedes Modell, das hier genannt wird, löst gegen einen deklarierten Endpunkt auf — mit Betreiber, Datenresidenz und Abrechnungsart. Kundencode geht nur an einen Endpunkt mit erklärter Residenz; Kundendaten an keinen. Nicht gelistet ist BLOCK, nicht „vermutlich in Ordnung" | 4 | `tests/test_model_endpoints.py`::test_every_agent_model_resolves_to_a_declared_endpoint · ::test_customer_code_never_reaches_an_endpoint_without_stated_residency · ::test_no_endpoint_is_cleared_for_customer_rows | P L I |
 
@@ -120,10 +120,10 @@ neue Regel · PATCH = Wortlaut oder Testname.
 
 | ID | Regel | Stufe | Erzwingender Test/Gate | Gilt in |
 |---|---|---|---|---|
-| **RB-H1** | Auf einer Guard-Registrierung oder in ihrem Script steht weder `\|\| true` noch `2>/dev/null`; Report-Hooks werden nicht stummgeschaltet | 2 | `Ramp:hook-behaviour-tests` | P L I |
+| **RB-H1** | Auf einer Guard-Registrierung steht weder `\|\| true` noch `2>/dev/null`, und ein Guard-Script startet kein anderes Programm; Report-Hooks werden nicht stummgeschaltet | 4 | `tests/test_hook_behaviour.py::test_no_guard_is_registered_with_a_silencer` | P L I |
 | **RB-H2** | Ein Guard fällt geschlossen aus: fehlender Interpreter oder unlesbare Eingabe → Exit 2 mit Begründung auf stderr | 2 | `Ramp:hook-behaviour-tests` | P L I |
-| **RB-H3** | Der Matcher ist ein Tool-Name; Argumente filtert ein Parser, nie `grep` in der Shell | 2 | `Ramp:hook-behaviour-tests` | P L I |
-| **RB-H4** | Jedes Hook-Script ist registriert und jede Registrierung zeigt auf ein lauffähiges Script — bidirektional, auch in Vorlage und Skelett | 2 | `Ramp:hooks-registered-tests` | P L I |
+| **RB-H3** | Der Matcher ist ein Tool-Name; Argumente filtert ein Parser, nie `grep` in der Shell | 4 | `tests/test_hook_behaviour.py::test_guard_matchers_cover_tools_without_arguments` · `tests/test_hook_behaviour.py::test_guard_commands_delegate_argument_filtering` | P L I |
+| **RB-H4** | Jedes Hook-Script ist registriert und jede Registrierung zeigt auf ein lauffähiges Script — bidirektional, auch in Vorlage und Skelett | 4 | `tests/test_hooks_registered.py::test_every_hook_script_here_is_registered` | P L I |
 
 ### G — Gates (Maschine)
 
@@ -135,7 +135,7 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | **RB-G4** | Jedes Gate hat einen Mutationstest: einen Lauf, der rot wird, wenn man das kaputtmacht, wovor das Gate schützt — oder einen Grund in der Sperrklinke, die nur schrumpfen darf | 4 | `tests/test_ci.py`::test_every_gate_step_has_a_mutation_test · ::test_the_mutation_ratchet_only_turns_one_way | P L I |
 | **RB-G5** | Fehlender Input ist nicht „veraltet". Prüfer melden über das gemeinsame Vokabular, Schreiber über `check_verdict` — aktuell, veraltet, fehlend sind drei Zustände | 2 | `Ramp:kit-transfer` | P L I |
 | **RB-G6** | `--check` ist ein deklariertes Flag; ein unbekanntes Flag ist ein Fehler und kein Lauf; `--check` schreibt nie | 2 | `Ramp:kit-transfer` | P L I |
-| **RB-G7** | Eine leere Menge ist kein Ergebnis: jedes Gate behauptet seine Schlüsselmenge als nicht leer. Geprüft wird der Merge-Stand, nicht der Branch-Kopf. Die CI prüft den Merge-Ref des Pull Requests, und das Ruleset verlangt, dass der Branch vor dem Merge auf dem Stand seines Ziels ist. Ob das Ruleset das verlangt, misst nur die Maschine des Maintainers (Gate `ruleset`, `placement: writer`): wird die Einstellung abgeschaltet, hält das einen Merge über GitHub nicht auf, nur den nächsten lokalen `make verify` | 4 | `tests/test_ramp_valves.py`::test_the_valve_list_is_not_empty · `tests/test_regelwerk.py`::test_the_list_is_not_empty · `tests/test_ci.py`::test_the_verification_runs_against_the_merge_ref · `tests/test_repo_settings.py`::test_master_has_a_ruleset_with_required_checks | P L I |
+| **RB-G7** | Eine leere Menge ist kein Ergebnis: jedes Gate behauptet seine Schlüsselmenge als nicht leer. Geprüft wird der Merge-Stand, nicht der Branch-Kopf. CI checks the merge candidate: the pull request's merge ref, and in a merge queue the merge group's ref. The ruleset makes the tested candidate the merged one: either by a merge queue that tests each group against the current target, or by requiring the branch to be up to date with its target before the merge. Ob das Ruleset das verlangt, misst nur die Maschine des Maintainers (Gate `ruleset`, `placement: writer`): wird die Einstellung abgeschaltet, hält das einen Merge über GitHub nicht auf, nur den nächsten lokalen `make verify` | 4 | `tests/test_ramp_valves.py`::test_the_valve_list_is_not_empty · `tests/test_regelwerk.py`::test_the_list_is_not_empty · `tests/test_ci.py`::test_the_verification_runs_against_the_merge_ref · `tests/test_ci.py`::test_merge_groups_run_the_gates_on_their_candidate · `tests/test_ci.py`::test_merge_groups_require_a_successful_summary · `tests/test_repo_settings.py`::test_merge_queue_supplies_freshness · `tests/test_repo_settings.py`::test_queue_supplier_is_measured_without_bypass · `tests/test_repo_settings.py`::test_queue_preserves_the_other_ruleset_requirements · `tests/test_repo_settings.py`::test_master_has_a_ruleset_with_required_checks | P L I |
 
 ### M — Human Gates
 
@@ -147,7 +147,7 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | **RB-M4** | Das Reconciliation-Ergebnis hat einen benannten Unterzeichner, und jede Toleranz trägt ihre Begründung. Eine nackte Prozentzahl ist keine Schwelle, sondern eine Vermutung | 2 | `Ramp:human-gates-transfer` | P L I |
 | **RB-M5** | Alle Gates einer Liefereinheit schließen **vor** der Liefereinheit. Die Grenze ist keine Warteschlange. Die Reihenfolge selbst ist der Mechanismus: Protokoll vor Ergebnis, Duplikat-Befund vor Deduplizierung, Erwartung vor Verdikt, Generalprobe vor dem ersten Lauf | 2 | `Ramp:boundary-before-close` | P L I |
 | **RB-M6** | Die Branch-Regeln werden aus dem Repository heraus behauptet und fordern, was ein Konto halten kann: Pull Request erforderlich, geforderte Prüfung `verify` (der Job, der die Gate-Liste fährt, gebunden an GitHub Actions), kein Force-Push, kein Löschen, kein Bypass. Die zweite Zustimmung — Code-Owner-Review und Zustimmung nicht vom letzten Pusher — kehrt zurück, sobald eine zweite Identität existiert, etwa eine GitHub App. Eine unerreichbare Verwaltungs-Schnittstelle ist BLOCK, nicht grün. Gemessen nur auf der Maschine des Maintainers (Gate `ruleset`, `placement: writer`): ein Merge über GitHub ohne lokalen `make verify` wird davon nicht blockiert | 4 | `tests/test_repo_settings.py`::test_master_has_a_ruleset_with_required_checks · ::test_an_unreachable_api_is_not_a_pass | P L I |
-| **RB-M7** | Die Eigentümer-Datei deckt jeden Entscheidungs-Pfad ab Tag eins — mit einer **eigenen** Zeile. Ein Auffangeintrag benennt niemanden für einen Pfad, sondern jemanden für alles | 2 | `Ramp:codeowners-here` | P L I |
+| **RB-M7** | Die Eigentümer-Datei deckt jeden Entscheidungs-Pfad ab Tag eins — mit einer **eigenen** Zeile, die eine Person aus der Rollenliste in `provenance.yaml` nennt. Ein Auffangeintrag benennt niemanden für einen Pfad, sondern jemanden für alles; eine Rollenliste ohne Entscheidungs-Pfad ist ein Fehler | 4 | `tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path` | P L I |
 | **RB-M8** | Rollen sind Rollen. Der Roster löst Rolle auf Handle auf, nie umgekehrt; eine unbesetzte Rolle ist ein sichtbarer Befund mit Fälligkeit, keine Leerstelle | 2 | `Ramp:owner-roles-here` | P L I |
 
 ### P — Provenienz
@@ -157,8 +157,9 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | **RB-P1** | Jedes Artefakt nennt seine Klasse und die Hand, die es erzeugt hat; abgenommene Klassen nennen zusätzlich, wer abgenommen hat und wann; maschinell gerenderte nennen ihren Generator und die Prüfsumme ihrer Eingaben | 2 | `Ramp:provenance-validators` | P L I |
 | **RB-P2** | Klasse und Verzeichnis entsprechen einander eins zu eins, und die Karte steht neben dem Prüfer, nicht in ihm. Jede aktive Ebene hat einen Eintrag | 2 | `Ramp:provenance-validators` | P L I |
 | **RB-P3** | Generierte Blöcke tragen ihre Marker samt Eingabe-Prüfsumme, die CI rendert neu und vergleicht; außerhalb steht keine handgetippte Bestandszahl. **Was gegen einen Fehler schützen soll, wird bei jedem Lauf erzeugt und geprüft — oder gar nicht geführt** | 2 | `ci.yml#export-identity` · `Ramp:kit-transfer` | P L I |
-| **RB-P4** | Commits tragen eine echte Identität und, wo ein Assistent beigetragen hat, den entsprechenden Trailer. Auf Entscheidungs-Pfaden lehnt die CI Verstöße ab | 2 | `Ramp:commit-identity` | P L I |
+| **RB-P4** | Commits auf Entscheidungs-Pfaden tragen eine echte Identität aus der Rollenliste (oder die des Runners `stage2-runner`, oder GitHubs Merge-Identität, wenn der Autor in der Rollenliste steht), und ein Commit des Runners trägt einen Assistenz-Trailer (`Assisted-by`); die CI lehnt Verstöße ab | 4 | `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |
 | **RB-P5** | Der Verlauf ist append-only und wird nie ohne sein Datum zitiert. Ein Befundblock ist unveränderlich; Widerspruch kommt darunter, nie hinein | 4 | `tests/test_feedback_channel.py`::test_handover_records_are_immutable · `tests/test_provenance.py`::test_journal_is_never_cited_without_a_date | P L I |
+| **RB-P6** | Alle übrigen Commits tragen eine echte Identität, und jeder Commit, zu dem ein Assistent beigetragen hat, trägt den entsprechenden Trailer — auch auf Entscheidungs-Pfaden unter einer Identität der Rollenliste, wo keine Prüfung den Beitrag sehen kann, und je beitragendem Modell einer in einem Commit des Runners | 2 | `Ramp:commit-identity` | P L I |
 
 ### S — Struktur
 
@@ -193,6 +194,129 @@ Vier Teile, einzeln referenzierbar:
 ## 7 Änderungsverlauf
 
 Append-only. Jeder Eintrag trägt die vier Pflichtzeilen aus §4.
+
+### 12.0.0 — 2026-12-07
+
+**RB-M7** moves from level 2 to 4: a new test reads the decision paths from
+`provenance.yaml` (exactly `human-decided`) and the roster handles there, and
+rejects a CODEOWNERS file without an own, effective entry for each such path
+with a roster owner. A later line over a decision path may name the same owner
+(maintainer, 2026-12-06, decisions.md Q-4). The valve `codeowners-here` closes.
+
+MAJOR, because the promise of enforcement changes.
+
+- **Geändert:** RB-M7 — level 2 → 4, names its enforcer; its wording now says what the check holds: the own line names a handle from the roster in `provenance.yaml`, and a provenance map without a decision path fails. No id changed, none removed
+- **Tests:** `tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path` added; the valve `codeowners-here` in `scripts/ramp_valves.py` is closed; `tests/test_regelwerk.py::test_a_level_four_rule_without_an_enforcer_is_caught` now takes RB-M8 with `Ramp:owner-roles-here` as its mutation victim instead of RB-M7
+- **Agents/Hooks/Templates:** `.github/CODEOWNERS` added with an own entry per decision path; `templates/repo-settings.md` tells an instance to set its roles first and then write its owners file from that roster
+- **lakeswitch-ai:** the test travels with the kit; the kit probe writes its own roster with another handle (decisions.md Q-2), so a receiving repository is checked against its own `provenance.yaml`
+
+### 11.0.0 — 2026-12-05
+
+**RB-P4** is narrowed to commits on decision paths and moves from level 2 to 4: a new test
+reads the history after a fixed anchor and rejects an identity outside the
+roster or a runner commit without an assistant trailer. The new **RB-P6** keeps
+all other commits at level 2 behind the ramp `commit-identity`, and with them the
+trailer of an assistant that contributed under a roster identity: no check can
+see that contribution, so RB-P4 does not promise it (phase-6 row F-1). RB-P4
+checks that a runner commit carries an assistant trailer; one trailer per
+contributing model stays in RB-P6, since the check cannot count the models
+(phase-6 round 2, row F-1).
+
+MAJOR, because the meaning of RB-P4 changes.
+
+- **Geändert:** RB-P4 — narrowed to decision paths, level 2 → 4; RB-P6 added for the remainder at level 2. No id removed
+- **Tests:** `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` added; the ramp `commit-identity` now covers the remainder only
+- **Agents/Hooks/Templates:** the runner's checkpoint commits carry one `Assisted-by` trailer per model; the anchor stands in `decisions/adoption.yaml`, set by the maintainer
+- **lakeswitch-ai:** LakeSwitch sets its own anchor in its `decisions/adoption.yaml`; until then the check skips with a named reason
+
+### 10.0.0 — 2026-12-04
+
+**RB-H1** and **RB-H3** move from level 2 to 4. RB-H1 now forbids a guard script
+to start another program (maintainer, 2026-12-04), because a silencer inside such
+a call can be written in too many ways to search for. **RB-H2** stays at level 2
+behind its valve.
+
+MAJOR, because the meaning of RB-H1 and the promise of enforcement change.
+
+- **Geändert:** RB-H1, RB-H3 — level 2 → 4; RB-H1 reworded. RB-H2 unchanged. No id changed, none removed
+- **Tests:** `tests/test_hook_behaviour.py` added; the valve `hook-behaviour-tests` now waits for the RB-H2 test only
+- **Agents/Hooks/Templates:** no hook, agent or template changes; all four guard modules already hold
+- **lakeswitch-ai:** LakeSwitch checks its own guard registrations; the test stays `bestand` and does not travel with the kit
+
+### 9.0.1 — 2026-12-04
+
+- **Geändert:** RB-A2 remains level 2; partial enforcement names `tests/test_agents.py::test_read_only_agents_have_no_bash` and retains `Ramp:agents-tool-scopes` for the remaining obligations.
+- **Tests:** `tests/test_agents.py::test_read_only_agents_have_no_bash` added for the five identified read-only agents.
+- **Agents/Hooks/Templates:** No definitions, hooks or templates change.
+- **lakeswitch-ai:** keine Nachführung nötig — Enforcer prüft Framework-Agenten unter .claude/agents/; der Test bleibt hier, bis das Kit ihn mitliefert
+
+### 9.0.0 — 2026-12-01
+
+**RB-H4** moves from level 2 to 4. A new test reads every hook registration of
+the four hosts (Claude Code project and user settings, Antigravity, Codex) and
+the tracked Git hooks, compares them with a pinned inventory, and checks that
+every hook script is registered or a declared helper and every target runs.
+
+MAJOR, because the promise of enforcement changes: `make verify` holds the rule
+from now on, not a second look.
+
+- **Geändert:** RB-H4 — level 2 → 4; enforcer `Ramp:hooks-registered-tests` replaced by `tests/test_hooks_registered.py::test_every_hook_script_here_is_registered`; the valve `hooks-registered-tests` is closed, not silently removed. No id changed, none removed
+- **Tests:** `tests/test_hooks_registered.py` added, with planted-fault tests on fixture trees for each registration form
+- **Agents/Hooks/Templates:** no hook changed; no template or skeleton holds hooks, and the test fails if `templates/` or `skeleton/` gains one
+- **lakeswitch-ai:** LakeSwitch adds the same check for its own hook locations; the test stays `bestand` and does not travel with the kit
+
+### 8.0.0 — 2026-11-30
+
+**RB-A4** moves from level 2 to 4 for its first obligation. Every agent
+definition that carries a write-capable tool declares in its front matter
+(`writes:`) where it may write, and a guard test holds the form: no
+unrestricted entry, no entry into a decision path or `plans/changes/`.
+
+MAJOR, because the promise of enforcement changes for the write declaration.
+The rest of the row (the section „was ein Mensch prüft", a result that may be
+`UNKNOWN`, never landing in its own acceptance report) is not enforced yet and
+stays under the new valve `agent-report-contract`, following the RB-M1
+precedent of a level-4 row with a remaining valve.
+
+- **Geändert:** RB-A4 — level 2 → 4; enforcer `Ramp:agent-writes-allowlist` replaced by `tests/test_agents.py::test_agents_declare_writes_allowlist_when_they_can_write` plus the new valve `Ramp:agent-report-contract` (due 2026-12-31); the valve `agent-writes-allowlist` is closed, not silently removed. No id changed, none removed
+- **Tests:** `tests/test_agents.py` added; in `tests/test_regelwerk.py`, `test_a_level_four_rule_without_an_enforcer_is_caught` takes RB-M7 with `Ramp:codeowners-here` as its mutation victim instead of RB-A4
+- **Agents/Hooks/Templates:** the four write-capable definitions gain `writes:` — `code-generation-orchestrator`, `entity-builder` and `reconciliation-orchestrator` `[src/, tests/]`, `entity-deployer` `none`
+- **lakeswitch-ai:** LakeSwitch adds the same guard over its own agent definitions; the test stays `bestand` and does not travel with the kit
+
+### 7.0.0 — 2026-11-18
+
+**RB-A1** moves from level 2 to 4. The clause comparison already ran in
+`tests/test_regelwerk.py::test_rb_a1_clause_is_present_verbatim`, over every
+agent definition; the valve, by contrast, named a file that never existed. The
+test was there; the assignment was missing.
+
+MAJOR, because the promise of enforcement changes: a run holds the rule from
+now on, not a second look.
+
+- **Geändert:** RB-A1 — level 2 → 4; enforcer `Ramp:agents-evidence-contract` replaced by `tests/test_regelwerk.py::test_rb_a1_clause_is_present_verbatim`; the valve `agents-evidence-contract` is closed, not silently removed. No id changed, none removed
+- **Tests:** no new test — the existing clause comparison becomes the named enforcer; `tests/test_ramp_valves.py` unchanged
+- **Agents/Hooks/Templates:** the nine Markdown definitions already carry the clause byte-identically, and the test holds them. When the Codex definitions under `.codex/agents/*.toml` land, the enforcer must grow a TOML branch: they embed the clause in `developer_instructions`, and the current paragraph parser reads Markdown only. That extension belongs to the change that commits them, so section 6 does not claim more than the test measures
+- **lakeswitch-ai:** nothing; the clause travels with the kit transfer
+
+### 6.0.0 — 2026-10-30
+
+**RB-G7** accepts a merge queue as the freshness requirement. Updating every
+behind branch before its merge changed the heads against which merges were
+armed and cost one CI run per merge (eight sequential merges on 2026-10-30).
+A merge queue tests each group on GitHub's merge candidate against the
+current `main` and merges exactly that. Decided by the maintainer on
+2026-10-28 (change `merge-queue`, bead `coding-harness-eh42`). The rule text
+takes effect with the merge of its decision pull request; the queue itself is
+switched on afterwards, by a separate step on GitHub, and until then the
+up-to-date alternative carries RB-G7.
+
+MAJOR, because §4 says so: the rule's meaning changes — freshness may now come
+from either of two alternatives, and CI must also run on merge groups.
+
+- **Geändert:** RB-G7 — its second and third sentences: CI checks the pull request's merge ref and, in a queue, the merge group's ref; freshness comes from a merge queue or from the up-to-date requirement. enforcers extended by `tests/test_ci.py::test_merge_groups_run_the_gates_on_their_candidate`, `tests/test_ci.py::test_merge_groups_require_a_successful_summary`, `tests/test_repo_settings.py::test_merge_queue_supplies_freshness`, `::test_queue_supplier_is_measured_without_bypass` and `::test_queue_preserves_the_other_ruleset_requirements`; level (4) and scope unchanged. No id changed, none removed
+- **Tests:** `tests/test_repo_settings.py` accepts either alternative, holds a queue-only ruleset to the same fail-closed bypass measurement, and keeps every other floor requirement; `tests/test_ci.py` requires the `merge_group` trigger and the gate and summary jobs to run on it
+- **Agents/Hooks/Templates:** `prompts/07-commit.md`, "The merge", admits to the queue when it is active and keeps the branch update only for the strict alternative; `templates/repo-settings.md` describes both alternatives; `docs/governance/quality-gates.md` explains MG-2 for both; `docs/WORKFLOW.md`, "Pull requests stay mergeable", has the queue admission procedure, and its one-line summary in `AGENTS.md` names the queue
+- **lakeswitch-ai:** nothing required — its ruleset still meets RB-G7 by the up-to-date alternative; adopting the queue there is a follow-up for that repository, not done here
 
 ### 5.0.0 — 2026-10-08
 
@@ -334,7 +458,7 @@ Dauerzustand werden, der es sonst immer wird.
 ## 8 Verwandte Seiten
 
 - [Quality Gates](quality-gates.md) — was HG-1…HG-4 und MG-0…MG-3 bedeuten und wer unterschreibt
-- [Gate-Katalog](gate-catalog.md) — die zwölf Gate-Familien, nach *was findet es* sortiert
+- [Gate catalog](gate-catalog.md) — the declared machine gates, their execution and enforcement metadata, and the existing rule for enabling a gate
 - [Fehler-Katalog](fehler-katalog.md) — die Befunde, aus denen diese Regeln entstanden sind
 - [Component Guardrails](component-guardrails.md) — die Leiter aus §3 und was eine Kontrolle kostet
 - [ADR-027](../adr/027-evidenz-und-provenienz.md) · [ADR-028](../adr/028-gate-und-guard-design.md)
