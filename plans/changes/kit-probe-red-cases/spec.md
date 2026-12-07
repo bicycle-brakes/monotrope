@@ -30,16 +30,16 @@ The kit probe accounts for the two named runner-list tests without hiding a loss
 
 ## Acceptance criteria
 
-1. When the strict kit probe runs in both the gate form with an absolute `PYTHON` and the bare form with `PYTHON` unset under Python 3.12 or newer, each named case is present in the probe's case map and passes.
-   *Refuted by:* either case is absent, skipped, or red in either form.
-2. When the caller leaves `PYTHON` unset, the probe's child suite receives the interpreter running the probe as `PYTHON`.
+1. When the strict kit probe runs in the gate form with an absolute `PYTHON` and in the bare form with `PYTHON` unset, each named case is present and passes in its case map if the interpreter after the venv guard (`sys.executable`) is Python 3.12 or newer.
+   *Refuted by:* either case is absent, skipped, or red in either qualifying form. The measurement reads the case map in process without changing probe output.
+2. When `PYTHON` is absent or empty, the probe's child suite receives the interpreter running the probe after the venv guard as `PYTHON`.
    *Refuted by:* the child receives no `PYTHON` or a different interpreter.
-3. When the caller sets `PYTHON`, the probe preserves that value for the child suite.
-   *Refuted by:* the child receives a changed or missing value.
-4. When a fixture runner list conceals a gate that cannot run locally, each named runner-list test fails, with its non-empty guard retained.
-   *Refuted by:* either test passes the concealed gate or accepts an empty set of such gates.
-5. When the base and head measurements are recorded in `research.md`, each identifies its commit, invocation form, interpreter and result, and records the failure messages and cause where available.
-   *Refuted by:* a measurement omits its commit, form, interpreter or result, or an available failure message or cause is unrecorded.
+3. When `PYTHON` is non-empty, the probe's child suite receives the same interpreter, with a relative path resolved to an absolute path from the caller's working directory.
+   *Refuted by:* the child receives a missing or different interpreter, or a relative path.
+4. When the base and last code commit are measured, `research.md` records each form's invoked command, post-guard `sys.executable`, commit, each named case's presence and outcome, exit status, and verdict.
+   *Refuted by:* any field is missing for either form or commit, or a later code repair is not measured again. Documentation-only commits do not require a new measurement.
+5. When the original failure at base `122dfd932` is investigated, `research.md` records its cause and the messages reproduced by running `bash scripts/verify_all.sh --list` with `PYTHON` unset in a copy of the kit without `.venv`.
+   *Refuted by:* the cause or reproducible messages are missing, or an unavailable message is recorded without the command tried.
 
 ## Non-goals
 
@@ -53,11 +53,11 @@ The kit manifest and gate definitions stay unchanged: neither what the kit carri
 ## Definition of Done
 
 - `make verify` is green. If an unrelated probe failure prevents it, record the failure, arrange a separate bead through the tracker owner, stop and report it; do not waive the gate or repair it here.
-- Record both forms at the branch base and the pull request head in `research.md`, naming their commits. A bare run below Python 3.12 is recorded with its interpreter but does not refute criterion 1. Capture the original case messages if reproducible; otherwise explicitly record that they were unavailable.
+- Record both forms at the branch base and the last code commit in `research.md`; record a later code repair again in a following documentation commit. A run whose post-guard interpreter is below Python 3.12 does not refute criterion 1. Reproduce the base failure messages as criterion 5 specifies.
 - Documents moving with the code: this change's `research.md`, `spec.md`, `plan.md` and `findings.md`; no models or ADRs.
 - The protected areas remain untouched and the non-goals unbuilt, shown by the pull request's file list.
 - The pull request closes bead `coding-harness-f921` and its last commit carries `Closes-Bead: coding-harness-f921`.
 
 ## Open decisions
 
-[DETAIL] Pass the probe's interpreter only when `PYTHON` is unset: the measured cause supports this bounded repair and preserving an explicit caller choice avoids changing the gate form (`decisions.md`, S-10). The two-hour phase-4 appetite bounds implementation and repair.
+[DETAIL] Treat an empty `PYTHON` as unset and resolve a relative explicit path at the caller: this matches the runner and preserves the selected interpreter (`decisions.md`, S-10–S-13). The two-hour phase-4 appetite bounds implementation and repair. The fixture runner-list criterion was withdrawn because the named tests remain unchanged (S-16).
