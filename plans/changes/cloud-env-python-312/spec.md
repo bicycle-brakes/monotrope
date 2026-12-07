@@ -43,12 +43,14 @@ coding-harness environment.
    *Refuted by:* Its virtual environment command selects another version.
 4. While `tools/cloud-env/README.md` and the Python step comment in `tools/cloud-env/setup.sh` describe the Python versions and requirements, they state Python 3.12 for both environments and the measured requirements `>=3.12,<3.13` for lakeswitch-ai and `>=3.12` for coding-harness.
    *Refuted by:* Either description omits a version, states either requirement incorrectly, or describes an interpreter version or install request that setup no longer makes.
-5. When the lakeswitch-ai checkout has `requirements-ci.txt` and its virtual environment already exists with an interpreter other than Python 3.12, setup removes it and creates a new Python 3.12 environment.
+5. When the lakeswitch-ai checkout has `requirements-ci.txt` and its virtual environment already exists with an interpreter other than Python 3.12, successful setup removes it and creates a new Python 3.12 environment.
    *Refuted by:* Setup retains the old environment or writes the new environment into it without first removing it.
 6. When the lakeswitch-ai checkout has `requirements-ci.txt` and its virtual environment already uses Python 3.12, setup retains its directory and installed packages without running `uv venv` over it.
    *Refuted by:* Setup removes the environment, changes its installed packages during the venv step, or runs `uv venv` over it.
 7. When the lakeswitch-ai checkout lacks `requirements-ci.txt`, setup leaves its virtual environment untouched.
    *Refuted by:* Setup checks, removes, creates, or changes that virtual environment.
+8. If removal of a mismatched lakeswitch-ai environment or creation of its replacement fails, setup reports the failure and skips dependency installation for that checkout.
+   *Refuted by:* Setup omits the failure report or runs either dependency installation command after either failure.
 
 ## Non-goals
 
@@ -58,7 +60,7 @@ coding-harness environment.
 
 ## Protected areas
 
-The bd installation, checksum, tracker bootstrap, PATH and dependency installation remain unchanged because this change concerns Python selection.
+The bd installation, checksum, tracker bootstrap, PATH and dependency installation commands remain unchanged because this change concerns Python selection; the installation commands may be guarded as criterion 8 requires.
 
 ## Definition of Done
 
@@ -72,4 +74,5 @@ The bd installation, checksum, tracker bootstrap, PATH and dependency installati
 
 - [DETAIL] Install only Python 3.12 in this setup: both documented environments use it, so keeping the unused 3.11 request would add an unnecessary install.
 - [DETAIL] An unreadable or missing interpreter in an existing environment is treated as not confirmed to be Python 3.12, because reuse cannot establish the required version.
+- [DETAIL] On removal or creation failure, report it and skip dependency installation for that checkout, while preserving the existing final `exit 0`; this prevents installation into the wrong environment (decisions.md, S-10).
 - [DETAIL] A two-hour phase-4 appetite includes repairs and bounds this small update.
