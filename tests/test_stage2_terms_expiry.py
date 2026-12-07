@@ -495,8 +495,7 @@ def test_non_deepseek_records_receive_reading_plus_thirty_days() -> None:
         assert isinstance(record.get("gelesen"), str) and record["gelesen"], model
         assert isinstance(record.get("valid_until"), str), f"{model}: the expiry is not the quoted string"
         read = dt.date.fromisoformat(record["gelesen"])
-        month = read.replace(year=read.year + (read.month == 12), month=read.month % 12 + 1)
-        accepted = {(read + dt.timedelta(days=30)).isoformat(), month.isoformat()}
+        accepted = {(read + dt.timedelta(days=30)).isoformat()}
         stated = f"valid through {record['valid_until']}" in str(record.get("aufbewahrung", ""))
         assert record["valid_until"] in accepted or stated, (
             f"{model}: {record['valid_until']} is neither the reading plus 30 days nor an end date the record states"
