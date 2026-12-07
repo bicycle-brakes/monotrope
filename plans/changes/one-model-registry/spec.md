@@ -40,7 +40,7 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Basis:* `decisions.md#Q-1`.
 
 3. When a model call is attempted, one shared admission decision applies the endpoint declaration, model exclusion and applicable data-class and terms rules to that call; `openai-codex` and `claude-code-plan` need no per-model terms reading, free review and free research models retain their terms-reading exemption, and online public-data research retains its allowlist exemption.
-   *Refuted by:* A runner, research seat, availability probe or fallback calls a provider without the shared admission decision.
+   *Refuted by:* A call bypasses admission; an eligible exempt call is refused for its exemption; an excluded model or disallowed private data class is admitted; or online public research is refused solely by the data-class allowlist.
    *Basis:* `decisions.md#Q-3`, `decisions.md#Q-16`, `decisions.md#Q-17`, `decisions.md#Q-23`, `decisions.md#Q-26`, `decisions.md#Q-27`.
 
 4. If an endpoint or applicable model terms record is missing, unreadable, invalid or expired, the call is refused before dispatch.
@@ -67,7 +67,7 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* A fixed registry list overrides the cost-derived order.
    *Basis:* `decisions.md#Q-8`.
 
-10. When a runner resolves a route, a blocking test detects a model-id literal declared in the registry and planted under `scripts/` outside its reader, or a failure to follow a changed registry value; tests and dated history are excluded.
+10. When a runner resolves a route, a blocking test detects a model-id literal declared in the registry and planted under `scripts/` outside its reader, or a failure to follow a changed registry value; tests, kit-probe test identifiers maintained by catalog-sync, and dated history are excluded.
    *Refuted by:* A planted independent route or an ignored registry change passes the blocking test.
    *Basis:* `decisions.md#Q-6`, `decisions.md#Q-20`.
 
@@ -75,15 +75,15 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* A deliberately changed current model line in a prompt or workflow document passes the check.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-22`, `decisions.md#Q-29`.
 
-12. While the registry is used, it remains a fixed version-controlled file without a new routing service or automatic routing beyond the existing cost- and availability-filled research and review seats declared there.
-   *Refuted by:* A new automatic router selects a model, or existing cost-filled seats ignore the registry policy. The registry declares the policy and endpoint; candidates are the endpoint’s admitted models, and the legacy `flash_swarm` list is removed.
+12. While the registry is used, it remains a fixed version-controlled file without a new routing service or automatic routing beyond the existing cost- and availability-filled research and review seats declared there, subject to the per-run override in criterion 22.
+   *Refuted by:* A new automatic router selects a model, or existing cost-filled seats ignore the registry policy.
    *Basis:* `decisions.md#Q-10`, `decisions.md#Q-19`, `decisions.md#Q-25`.
 
 13. When the architecture decision is proposed, one new decision record and amendments to the six existing routing records describe the new authority without rewriting historical model names.
    *Refuted by:* An affected record omits the amendment, or its historical model names are replaced.
    *Basis:* `decisions.md#Q-5`, `decisions.md#Q-13`.
 
-14. If the implementation diff exceeds the hard limit of 1,000 added plus deleted lines excluding tests and generated files, the work is split into two pull requests; 800 lines by the same count is the soft limit.
+14. If the implementation diff exceeds 800 added plus deleted lines excluding tests and generated files, the work is split into two pull requests.
    *Refuted by:* A single implementation pull request carries the entire larger diff.
    *Basis:* `decisions.md#Q-14`.
 
@@ -99,8 +99,8 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* Such exploration uses any model other than Haiku.
    *Basis:* `decisions.md#Q-21`.
 
-18. When the final draft fallback runs, it uses Sonnet.
-   *Refuted by:* The final draft fallback uses any model other than Sonnet.
+18. When the final draft fallback runs, it uses Sonnet at medium effort.
+   *Refuted by:* The final draft fallback uses another model or effort.
    *Basis:* `decisions.md#Q-21`.
 
 19. When Codex implements, its declared effort is medium.
@@ -108,8 +108,28 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-9`.
 
 20. When the kit is installed in an empty repository, the kit supplies a registry skeleton for that repository to fill, and its manifest and probe cover the local declarations without a model name or home path fixed in code.
-   *Refuted by:* The probe omits the registry, or requires a hard-coded model name or home path.
+   *Refuted by:* The probe omits the registry, or requires a hard-coded model name or home path other than catalog-sync-maintained test identifiers.
    *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-30`.
+
+21. When an agent under `.claude/agents/` declares a model, the registry lists that agent and a blocking test compares its frontmatter model to the registry.
+   *Refuted by:* An agent is missing from the registry or a changed frontmatter model passes the test.
+   *Basis:* `decisions.md#Q-31`.
+
+22. When `prepare-explore --seats` overrides research seats, the selection applies to one run, is recorded in its run record, and accepts only registry-declared models with read and valid terms.
+   *Refuted by:* The selection persists to another run, is missing from the run record, or an undeclared model or one without read and valid terms is accepted.
+   *Basis:* `decisions.md#Q-33`.
+
+23. When catalog-sync changes model identifiers, it updates the model-bearing kit-probe exemption keys and their cap in the same catalog pull request.
+   *Refuted by:* A changed model identifier leaves a stale applicable probe key or cap in that pull request.
+   *Basis:* `decisions.md#Q-32`.
+
+24. While research and review seats are cost-filled, their candidate set is the endpoint's admitted models under the registry policy.
+   *Refuted by:* A cost-filled seat includes an unadmitted candidate or omits an admitted candidate from its candidate set.
+   *Basis:* `decisions.md#Q-19`, `decisions.md#Q-25`.
+
+25. When the registry replaces the legacy Flash swarm declaration, the `flash_swarm` block is removed.
+   *Refuted by:* The block remains in `model-endpoints.yaml`.
+   *Basis:* `decisions.md#Q-25`.
 
 ## Non-goals
 
@@ -125,7 +145,7 @@ The workflow has one maintainer-held source for model routes and one admission d
 
 ## Definition of Done
 
-- Pull request #504 supplies the independently delivered work routes; the registry adopts its values unchanged (decisions Q-28).
+- Pull request #504 supplies the independently delivered implement, repair and exploration routes; the registry adopts its values unchanged. This change builds the Sonnet draft fallback (decisions Q-28 and round-3 S-29).
 - `make verify` is green on the final head; planted-fault tests demonstrate drift and admission failures.
 - The registry, affected prompts and workflow documents, the new ADR and the six amended ADRs move with the implementation, subject to the two-PR split if triggered.
 - Protected areas and non-goals are checked against the pull request file lists.
@@ -138,4 +158,6 @@ The workflow has one maintainer-held source for model routes and one admission d
 
 [DETAIL] Use a separate `model-registry.yaml`: the maintainer explicitly left the file placement to the spec, and separating workflow routes from provider terms makes the human-held boundary clear and remains reversible.
 
-[DETAIL] Existing reviewer, availability-probe and spec-review limits and retry intervals retain their values when declared; research limits remain in their current file. Endpoint-specific failure patterns use exit status and output; unmatched failures retain existing retries. Manual phases have no execution limits, swarm limits stay in `research-swarm-limits.yaml`, and the drift check excludes tests and dated history. Diff size counts additions plus deletions excluding tests and generated files, with 800 soft and 1,000 hard, as recorded in `decisions.md` (round 2).
+[DETAIL] Existing reviewer, availability-probe and spec-review limits and retry intervals retain their values when declared; research limits remain in their current file. Endpoint-specific failure patterns use exit status and output; unmatched failures retain existing retries. Manual phases have no execution limits, swarm limits stay in `research-swarm-limits.yaml`, and the drift check excludes tests and dated history. Diff size counts additions plus deletions excluding tests and generated files; above 800 the work is split, as corrected in `decisions.md` (round 3).
+
+[DETAIL] The Sonnet draft fallback uses the existing Sonnet work route at `medium` effort, a reversible choice that avoids inventing another Sonnet setting (round-3 S-29).
