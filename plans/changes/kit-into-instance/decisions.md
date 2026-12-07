@@ -170,3 +170,18 @@ context: |
   Architecture change: none; the gate list in the kit's format is the one interface. Open consequence: the kit's gate list and a project's own file can collide at the same path (lakeswitch-ai holds decisions/gates.yaml for its product) — where kit-owned files live in a target is asked next.
 
 In the context of a runner that must verify in different projects, facing a target whose own gate file has another format at the same path, we decided that the gate list in the kit's format is the one contract and each project enters its commands there, to build nothing specially for one project, accepting that a project whose own file occupies the path needs the kit's files somewhere they cannot collide — 2026-12-07
+
+## Q-11 · K11: where the kit's files live in a target
+
+asked: 2026-12-07
+answer: "A — one folder of its own for everything the kit owns; only what must technically sit at the root stays there (AGENTS.md, .claude/, the CI file under .github/)."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the place of everything the kit owns in a target — runner, prompts, gate list, kit tests, change folders.
+  Intention: follows from Q-10 and from Q-5 (a reference folder layout travels). Today the kit puts its files into general root folders (scripts/, tests/, prompts/, decisions/); lakeswitch-ai already holds its product's decisions/gates.yaml in another format and its own tests/, into which the kit's 30 travelling tests would mix; any other project would collide the same way.
+  Today: in this repository everything lies at the root, because the repository is the kit.
+  Repository change: in a target everything kit-owned lies under one folder; install and update write only there and at the few root paths named above.
+  Architecture change: a border in the file system — what lies in the kit folder belongs to the kit and is replaced on update, everything else belongs to the project. The scripts must know two places, the kit folder and the project root; how much rebuilding that is was not measured when the answer was given.
+
+In the context of a kit that writes into general root folders, facing collisions with any project's own files, we decided that the kit lives in one folder of its own in a target, to collide with nothing and to let update know exactly what it may touch, accepting that the scripts must tell the kit folder from the project root — 2026-12-07
