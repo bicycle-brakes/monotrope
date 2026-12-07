@@ -44,7 +44,10 @@ and nothing else**:
    Every one of these is `[AMBIGUITY]`, and you never settle it: from round
    two the orchestrator may answer a row whose Severity cell is exactly
    `[AMBIGUITY]` or `MINOR` as a `[DETAIL] <row id>:` line in the spec's Open
-   decisions; otherwise the maintainer settles it.
+   decisions; otherwise the maintainer settles it. Such an answer releases
+   the row for admission and keeps the review current; it settles nothing
+   beyond the row it names, and a reading that changes the spec still goes
+   to the maintainer.
 
 2. **What is missing that would have to be decided while building?**
    The test: could someone implement this without inventing something the spec
