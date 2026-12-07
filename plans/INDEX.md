@@ -708,9 +708,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/ci-bead-summary/research.md`](changes/ci-bead-summary/research.md) | draft | none | 2026-10-14 | coding-harness-1jg.4 |
 | [`changes/codeowners-coverage/decisions.md`](changes/codeowners-coverage/decisions.md) | draft | none | 2026-11-29 | coding-harness-5ane.25 |
 | [`changes/codeowners-coverage/findings.md`](changes/codeowners-coverage/findings.md) | draft | none | 2026-11-29 | coding-harness-5ane.25 |
-| [`changes/codeowners-coverage/plan.md`](changes/codeowners-coverage/plan.md) | draft | none | 2026-12-04 | coding-harness-5ane.25 |
+| [`changes/codeowners-coverage/plan.md`](changes/codeowners-coverage/plan.md) | draft | none | 2026-12-07 | coding-harness-5ane.25 |
 | [`changes/codeowners-coverage/research.md`](changes/codeowners-coverage/research.md) | draft | none | 2026-11-29 | coding-harness-5ane.25 |
-| [`changes/codeowners-coverage/spec.md`](changes/codeowners-coverage/spec.md) | draft | none | 2026-12-04 | coding-harness-5ane.25 |
+| [`changes/codeowners-coverage/spec.md`](changes/codeowners-coverage/spec.md) | draft | none | 2026-12-07 | coding-harness-5ane.25 |
 | [`changes/commit-hook-stamp/decisions.md`](changes/commit-hook-stamp/decisions.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
 | [`changes/commit-hook-stamp/findings.md`](changes/commit-hook-stamp/findings.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |
 | [`changes/commit-hook-stamp/plan.md`](changes/commit-hook-stamp/plan.md) | draft | none | 2026-11-23 | coding-harness-yv9i.2 |

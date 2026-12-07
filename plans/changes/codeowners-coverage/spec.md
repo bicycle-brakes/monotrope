@@ -3,14 +3,14 @@ title: "Spec — codeowners-coverage"
 status: draft
 implementation_status: none
 date: 2026-11-29
-last_reviewed: 2026-12-04
-updated: 2026-12-05
+last_reviewed: 2026-12-07
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-5ane.25
 owner: Data Architect
 provenance: ai-drafted-reviewed
-produced_by: {kind: llm-session, name: codex, version: "2026-12-04"}
+produced_by: {kind: llm-session, name: codex, version: "2026-12-07"}
 review: {status: pending, approved_by: null, approved_at: null}
 tags: [spec, gates]
 class: bounded
@@ -38,8 +38,8 @@ On 2026-11-29, `research.md` found no repository CODEOWNERS file or named covera
 
 1. When the check runs on this repository, every decision path has its own entry with at least one roster owner.
    *Refuted by:* a path lacks an own entry or its entry names no roster owner and the check passes.
-2. When a later matching entry overrides an own entry for a decision path, the check fails unless that later entry is itself an own entry with a roster owner.
-   *Refuted by:* a later catch-all or broader pattern takes ownership away and the check passes.
+2. When a later entry matches a file within a decision path, the check fails if it removes the roster owner named by that path’s own entry.
+   *Refuted by:* a later pattern assigns the file to another owner and the check passes, or a later pattern retaining the same owner causes failure.
 3. When a decision path's own entry is removed while a catch-all remains, the check fails.
    *Refuted by:* the planted omission passes.
 4. When a new decision path is added without an own entry, the check fails.
@@ -52,10 +52,12 @@ On 2026-11-29, `research.md` found no repository CODEOWNERS file or named covera
    *Refuted by:* verification succeeds with an uncovered decision path.
 8. When the enforcer exists, rule RB-M7 names it at blocking level 4 and the `codeowners-here` valve is closed in the same change.
    *Refuted by:* the rule names another level or the valve, omits the enforcer, or the valve remains registered.
-9. When the kit's empty-instance probe runs, it executes and passes the coverage check using a probe-written owners file and roster with a handle different from this repository's.
+9. When the kit's empty-instance probe runs, it executes and passes the coverage check using a probe-written owners file and a local `provenance.yaml` roster with a handle different from this repository's.
    *Refuted by:* the check fails, is skipped or exempted, or passes using only this repository's owner identity.
-10. When an instance uses the kit, its repository-settings guidance describes creating an owners file for its own roster.
-    *Refuted by:* the travelling guidance omits that setup or instructs the instance to use this repository's owner.
+10. When an instance uses the kit, its repository-settings guidance instructs it to set its own roles in `provenance.yaml` before creating an owners file using those handles.
+    *Refuted by:* the travelling guidance omits either step or instructs the instance to use this repository's owner.
+11. When the provenance map has no decision paths, including when `allowed` is missing or reshaped, the check fails.
+    *Refuted by:* an empty or malformed decision-path set passes.
 
 ## Non-goals
 
@@ -68,7 +70,7 @@ The provenance map and branch protection settings remain unchanged; they define 
 ## Definition of Done
 
 - `make verify` green.
-- The coverage check, owners file, rule set and kit guidance move together in the pull request.
+- The coverage check, `.github/CODEOWNERS`, `scripts/ramp_valves.py`, `docs/governance/regelwerk.md`, `scripts/kit/probe.py`, kit probe tests and `templates/repo-settings.md` move together in the pull request.
 - Protected areas remain untouched and non-goals unbuilt, as shown by the pull request's file list.
 - This is a decision pull request: `decide(governance):` title, `decision` label and decision template; the orchestrator commits exactly the planned rule-set edit on the branch (maintainer, 2026-12-04), and the maintainer decides it with the merge.
 - The pull request closes `coding-harness-5ane.25`; its last commit carries `Closes-Bead: coding-harness-5ane.25`.
@@ -76,4 +78,4 @@ The provenance map and branch protection settings remain unchanged; they define 
 
 ## Open decisions
 
-None open. [DETAIL] The strict reserved-path definition matches existing consumers; GitHub's file precedence and last-match behavior make the check reflect the file GitHub uses. Equivalent root-anchored patterns, roster handles, and probe-specific inputs are used so formatting and the source repository's identity do not dictate instance ownership. The maintainer chose blocking level 4 and instance-specific ownership guidance on 2026-12-02.
+None open. [DETAIL] The strict reserved-path definition matches existing consumers; GitHub's file precedence and last-match behavior make the check reflect the file GitHub uses. Equivalent root-anchored patterns and roster handles avoid binding instance ownership to formatting or the source identity. The coverage test runs without skipping in the probe, which verifies that it actually passed; this makes skipped or exempted coverage visible. The maintainer chose blocking level 4 and instance-specific ownership guidance on 2026-12-02.
