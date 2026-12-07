@@ -695,3 +695,18 @@ context: |
   Architecture change: none.
 
 In the context of a part-1 spec that changed after the third review round, facing a runner that will not implement an unreviewed spec, we decided to authorize one fourth spec-review round, to let implement start on a reviewed spec, accepting about half an hour of review before implementation — 2026-12-07
+
+## Q-37 · Reading S-32 (round 4): a recognized usage limit on the first of two routes of one endpoint
+
+asked: 2026-12-07
+answer: "A — the list is worked through as declared: after a recognized limit the next list entry runs, also when it is the same endpoint; against the orchestrator's recommendation B (skip the remaining entries of the limited endpoint)."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the fallback order when a provider reports that its limit is reached.
+  Intention: for draft and repair the declared order is Codex, Codex again, then Sonnet; the second Codex attempt is meant for a first attempt that fails in substance. The spec did not say what happens when Codex is at its limit on the first attempt, which happened several times in recent nights.
+  Today: the runner follows the list; Sonnet comes after the second failed Codex attempt.
+  Repository change: none against today — criterion 6's order and count hold without an exception; criterion 16's "next declared route" is the next list entry.
+  Architecture change: none.
+
+In the context of a recognized usage limit on the first of two routes of the same endpoint, facing a choice between working the list through and skipping the limited endpoint, we decided that the list is worked through as declared, to keep the order simple and predictable, accepting one call and its wait spent on a known limit — 2026-12-07
