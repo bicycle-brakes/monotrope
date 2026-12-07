@@ -1851,6 +1851,8 @@ def _adoption_tree(root: Path, *, anchor: str | None, drop: bool = False) -> Pat
     """
     root.mkdir(parents=True)
     _git(root, "init", "--quiet", "--initial-branch=main")
+    _git(root, "config", "user.name", ROSTER_NAME)  # CI has no global identity
+    _git(root, "config", "user.email", ROSTER_EMAIL)
     (root / "note.md").write_text("seed\n", encoding="utf-8")
     _git(root, "add", "-A")
     _git(root, "commit", "--quiet", "-m", "seed")
@@ -2183,6 +2185,8 @@ def test_missing_anchor_skips_with_reason(tmp_path: Path) -> None:
     bare = tmp_path / "bare"
     bare.mkdir()
     _git(bare, "init", "--quiet", "--initial-branch=main")
+    _git(bare, "config", "user.name", "Probe Tester")  # CI has no global identity
+    _git(bare, "config", "user.email", "probe@example.invalid")
     (bare / "note.md").write_text("probe\n", encoding="utf-8")
     _git(bare, "add", "-A")
     _git(bare, "commit", "--quiet", "-m", "seed: a probe copy has no decisions record")
