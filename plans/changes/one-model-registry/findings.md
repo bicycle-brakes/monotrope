@@ -87,3 +87,69 @@ Spec review commit: 3bdf8ff93a4169d90033a49a6f9017625cf23546
 | S-31 | MINOR | SPEC | base | spec.md, AC12 (Refuted by) | Two requirements stand in the refutation instead of the claim: removing the legacy `flash_swarm` list, and "candidates are the endpoint's admitted models". Neither has a refuting case. A `flash_swarm` block left unread in `model-endpoints.yaml` does not make cost-filled seats ignore the registry policy, so it satisfies AC12. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-07: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1445 files, 6900 commits, 12 rules.
+
+Stage-2 call, 2026-12-07: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1445 files, 6908 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_kit_probe.py::test_catalog_sync_updates_model_keys_and_cap` (not yet written)
+> `tests/test_kit_probe.py::test_empty_repository_registry_uses_local_declarations` (not yet written)
+> `tests/test_model_registry.py::test_agent_frontmatter_matches_registry` (not yet written)
+> `tests/test_model_registry.py::test_all_call_paths_use_shared_admission` (not yet written)
+> `tests/test_model_registry.py::test_all_step_and_swarm_routes_resolve_from_registry` (not yet written)
+> `tests/test_model_registry.py::test_bounded_and_spike_explore_use_haiku` (not yet written)
+> `tests/test_model_registry.py::test_codex_draft_and_review_effort` (not yet written)
+> `tests/test_model_registry.py::test_codex_implement_effort` (not yet written)
+> `tests/test_model_registry.py::test_codex_repair_effort` (not yet written)
+> `tests/test_model_registry.py::test_cost_filled_candidates_match_admitted_endpoint_models` (not yet written)
+> `tests/test_model_registry.py::test_every_attempt_runs_leak_check` (not yet written)
+> `tests/test_model_registry.py::test_implement_and_repair_fallback_order` (not yet written)
+> `tests/test_model_registry.py::test_last_draft_fallback_is_sonnet` (not yet written)
+> `tests/test_model_registry.py::test_legacy_flash_swarm_block_removed` (not yet written)
+> `tests/test_model_registry.py::test_limit_and_unreachable_failures_advance_preserving_retries` (not yet written)
+> `tests/test_model_registry.py::test_missing_invalid_and_expired_terms_refuse_all_routes` (not yet written)
+> `tests/test_model_registry.py::test_planted_documentation_drift_blocks` (not yet written)
+> `tests/test_model_registry.py::test_planted_runner_drift_blocks` (not yet written)
+> `tests/test_model_registry.py::test_refusal_notifies_and_advances` (not yet written)
+> `tests/test_model_registry.py::test_registry_is_human_decided` (not yet written)
+> `tests/test_model_registry.py::test_review_ladder_uses_declared_cost` (not yet written)
+> `tests/test_model_registry.py::test_seat_override_is_recorded_and_admitted` (not yet written)
+> ```
+
+Stage-2 call, 2026-12-07: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1445 files, 6908 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_kit_probe.py::test_catalog_sync_updates_model_keys_and_cap` (not yet written)
+> `tests/test_kit_probe.py::test_empty_repository_registry_uses_local_declarations` (not yet written)
+> `tests/test_model_registry.py::test_agent_frontmatter_matches_registry` (not yet written)
+> `tests/test_model_registry.py::test_all_call_paths_use_shared_admission` (not yet written)
+> `tests/test_model_registry.py::test_all_step_and_swarm_routes_resolve_from_registry` (not yet written)
+> `tests/test_model_registry.py::test_bounded_and_spike_explore_use_haiku` (not yet written)
+> `tests/test_model_registry.py::test_codex_draft_and_review_effort` (not yet written)
+> `tests/test_model_registry.py::test_codex_implement_effort` (not yet written)
+> `tests/test_model_registry.py::test_codex_repair_effort` (not yet written)
+> `tests/test_model_registry.py::test_cost_filled_candidates_match_admitted_endpoint_models` (not yet written)
+> `tests/test_model_registry.py::test_every_attempt_runs_leak_check` (not yet written)
+> `tests/test_model_registry.py::test_implement_and_repair_fallback_order` (not yet written)
+> `tests/test_model_registry.py::test_last_draft_fallback_is_sonnet` (not yet written)
+> `tests/test_model_registry.py::test_legacy_flash_swarm_block_removed` (not yet written)
+> `tests/test_model_registry.py::test_limit_and_unreachable_failures_advance_preserving_retries` (not yet written)
+> `tests/test_model_registry.py::test_missing_invalid_and_expired_terms_refuse_all_routes` (not yet written)
+> `tests/test_model_registry.py::test_planted_documentation_drift_blocks` (not yet written)
+> `tests/test_model_registry.py::test_planted_runner_drift_blocks` (not yet written)
+> `tests/test_model_registry.py::test_refusal_notifies_and_advances` (not yet written)
+> `tests/test_model_registry.py::test_registry_is_human_decided` (not yet written)
+> `tests/test_model_registry.py::test_review_ladder_uses_declared_cost` (not yet written)
+> `tests/test_model_registry.py::test_seat_override_is_recorded_and_admitted` (not yet written)
+> ```
