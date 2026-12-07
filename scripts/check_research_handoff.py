@@ -220,10 +220,6 @@ def _parsed(text: str, label: str, folder: Path | None) -> list[ParsedRun]:
     seen: dict[str, str] = {}
     for envelope in research_records.parse_envelopes(text, label):
         refs = research_records.reference_lines(envelope.text)
-        if envelope.blocks and refs:
-            raise research_records.EvidenceProblem(
-                f"{label}: run {envelope.run_id} carries inline records and an evidence reference"
-            )
         if refs:
             if folder is None:
                 raise research_records.EvidenceProblem(

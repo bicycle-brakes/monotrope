@@ -47,6 +47,12 @@ def publication_evidence(body: str, folder: Path | None = None) -> tuple[str | N
     singles = list(SINGLE_PUBLICATION.finditer(visible))
     try:
         envelopes = research_records.parse_envelopes(visible, "census")
+        # Visibility masks fenced examples, including records in real envelopes. Re-read only
+        # the visible envelope spans from the original text so mixed publications remain visible.
+        for index, envelope in enumerate(envelopes):
+            original = research_records.parse_envelopes(body[envelope.start : envelope.end], "census")[0]
+            original.start, original.end = envelope.start, envelope.end
+            envelopes[index] = original
         evidence_texts = {}
         if folder is not None:
             seen = {}

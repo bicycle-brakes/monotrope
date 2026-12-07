@@ -301,6 +301,8 @@ def read_sidecar(envelope: Envelope, folder: Path, label: str) -> Publication:
     refs = reference_lines(envelope.text)
     if len(refs) != 1:
         raise EvidenceProblem(f"{label}: run {envelope.run_id} carries {len(refs)} evidence reference lines")
+    if envelope.blocks:
+        raise EvidenceProblem(f"{label}: run {envelope.run_id} carries inline records and an evidence reference")
     ref = refs[0]
     if ref.path != f"{EVIDENCE_DIR}/{envelope.run_id}.md":
         raise EvidenceProblem(

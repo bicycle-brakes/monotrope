@@ -1454,3 +1454,42 @@ def test_invalid_sidecar_manifest_refused_by_every_consumer(
         monkeypatch.setattr(gate, "_build", unexpected_build)
         with pytest.raises(gate.CannotMeasure, match="manifest|JSON"):
             gate.parse_text(slim, "research.md", folder=folder)
+
+
+@pytest.mark.parametrize("consumer", ["reader", "handoff", "census", "runner"])
+def test_mixed_publication_refused_by_shared_reader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, consumer: str
+) -> None:
+    folder, slim = write_publication(tmp_path, RUN)
+    record = re.search(r"```research-swarm/v2 manifest\n.*?\n```", run_text(RUN), re.S)
+    assert record is not None
+    mixed = slim.replace("<!-- /research-swarm/v2 -->", record.group() + "\n<!-- /research-swarm/v2 -->")
+    seen = []
+    real_reader = research_records.read_sidecar
+
+    def observe(*args: object, **kwargs: object) -> object:
+        seen.append(True)
+        return real_reader(*args, **kwargs)
+
+    monkeypatch.setattr(research_records, "read_sidecar", observe)
+    try:
+        if consumer == "reader":
+            real_reader(research_records.parse_envelopes(mixed, "research.md")[0], folder, "research.md")
+        elif consumer == "handoff":
+            gate.parse_text(mixed, "research.md", folder=folder)
+        elif consumer == "census":
+            research_census.publication_evidence(mixed, folder)
+        else:
+            run = object.__new__(stage2_research_run.Run)
+            run.research_bytes = mixed.encode()
+            run.research_rel = "research.md"
+            run.root = tmp_path
+            run.folder_rel = str(folder.relative_to(tmp_path))
+            run.runner = stage2
+            run.verify_evidence()
+    except (research_records.EvidenceProblem, gate.CannotMeasure, ValueError, stage2.CallFailed) as error:
+        assert "inline records and an evidence reference" in str(error)
+    else:
+        pytest.fail(f"{consumer} must refuse mixed inline and referenced records")
+    if consumer == "handoff":
+        assert seen, "the handoff must delegate the mixed-publication verdict to the shared reader"

@@ -1293,7 +1293,7 @@ Stage-2 call, 2026-12-07: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-R1 | MAJOR | SPEC | base | `scripts/check_research_handoff.py::_parsed`, `scripts/research_records.py::read_sidecar`, `scripts/research_census.py::publication_evidence`, `scripts/stage2_research_run.py::Run.verify_evidence` | If a run envelope contains both inline records and a valid sidecar reference, the handoff gate refuses it, but the census attributes the publication and the runner accepts it before model calls. All three consumers must refuse the same ambiguous publication. Mechanism: mixed-publication-validation; Choke point: `research_records.read_sidecar` (criterion 9) | Codex | taken | — |
+| P6-R1 | MAJOR | SPEC | base | `scripts/check_research_handoff.py::_parsed`, `scripts/research_records.py::read_sidecar`, `scripts/research_census.py::publication_evidence`, `scripts/stage2_research_run.py::Run.verify_evidence` | If a run envelope contains both inline records and a valid sidecar reference, the handoff gate refuses it, but the census attributes the publication and the runner accepts it before model calls. All three consumers must refuse the same ambiguous publication. Mechanism: mixed-publication-validation; Choke point: `research_records.read_sidecar` (criterion 9) | Codex | fixed — tests/test_research_synthesis.py::test_mixed_publication_refused_by_shared_reader | — |
 
 Reviewed commit: 5985b7d06edde96dac4879ce2e4401885ab9032f
 
@@ -1305,3 +1305,7 @@ P6-R1 is repaired in this pull request before it merges (maintainer, 2026-12-07)
 reference, so the runner, the census and the handoff gate refuse alike, the
 runner before any model call. The wider shared validation stays with the
 follow-up bead `coding-harness-n387`.
+
+Stage-2 call, 2026-12-07: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1453 files, 6902 commits, 12 rules.
+
+Runner restoration, 2026-12-07: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
