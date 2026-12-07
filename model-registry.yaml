@@ -212,3 +212,20 @@ agents:
   preconditions-gate-runner: claude-sonnet-5
   reconciliation-orchestrator: claude-sonnet-5
   reviewer: claude-opus-5-5
+
+# ---------------------------------------------------------------------------
+# Failure patterns per endpoint (criterion 16): a matching failure advances to
+# the next declared route; an unmatched failure keeps the runner's existing
+# retry and fallback rules. Only patterns the runner already recognizes are
+# listed (scripts/stage2.py `_RATE_LIMITED`, free review rounds). An endpoint
+# with an empty list has no measured pattern yet: add one from an observed
+# failure in a decision pull request, never from guesswork.
+# ---------------------------------------------------------------------------
+failure_patterns:
+  opencode-go:
+    limit_or_unreachable:
+      - '(?<![\w-])429(?![\w-])|rate[ _-]?limit|too many requests|\bunavailable\b'
+  openai-codex:
+    limit_or_unreachable: []
+  claude-code-plan:
+    limit_or_unreachable: []

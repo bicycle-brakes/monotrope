@@ -67,21 +67,18 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* A fixed registry list overrides the cost-derived order.
    *Basis:* `decisions.md#Q-8`.
 
-10. When a runner resolves a route, a blocking test detects a model-id literal declared in the registry and planted under `scripts/` outside its reader, or a failure to follow a changed registry value; tests, kit-probe test identifiers maintained by catalog-sync, and dated history are excluded.
-   *Refuted by:* A planted independent route or an ignored registry change passes the blocking test.
-   *Basis:* `decisions.md#Q-6`, `decisions.md#Q-20`.
+10. Moved to part 2 (bead `coding-harness-1nuy`, `decisions.md#Q-35`): When a runner resolves a route, a blocking test detects a model-id literal declared in the registry and planted under `scripts/` outside its reader, or a failure to follow a changed registry value; tests, kit-probe test identifiers maintained by catalog-sync, and dated history are excluded. This change does not prove it.
+   *Basis:* `decisions.md#Q-6`, `decisions.md#Q-20`, `decisions.md#Q-35`.
 
-11. When a prompt Model line, current routing table or current effort clause states an in-scope model or effort, a blocking check detects disagreement with the registry, including statements for manual phases.
-   *Refuted by:* A deliberately changed current model line in a prompt or workflow document passes the check.
-   *Basis:* `decisions.md#Q-2`, `decisions.md#Q-22`, `decisions.md#Q-29`.
+11. Moved to part 2 (bead `coding-harness-1nuy`, `decisions.md#Q-35`): When a prompt Model line, current routing table or current effort clause states an in-scope model or effort, a blocking check detects disagreement with the registry, including statements for manual phases. This change does not prove it.
+   *Basis:* `decisions.md#Q-2`, `decisions.md#Q-22`, `decisions.md#Q-29`, `decisions.md#Q-35`.
 
 12. While the registry is used, it remains a fixed version-controlled file without a new routing service or automatic routing beyond the existing cost- and availability-filled research and review seats declared there, subject to the per-run override in criterion 22.
    *Refuted by:* A new automatic router selects a model, or existing cost-filled seats ignore the registry policy.
    *Basis:* `decisions.md#Q-10`, `decisions.md#Q-19`, `decisions.md#Q-25`.
 
-13. When the architecture decision is proposed, one new decision record and amendments to the six existing routing records describe the new authority without rewriting historical model names.
-   *Refuted by:* An affected record omits the amendment, or its historical model names are replaced.
-   *Basis:* `decisions.md#Q-5`, `decisions.md#Q-13`.
+13. Moved to part 2 (bead `coding-harness-1nuy`, `decisions.md#Q-35`): When the architecture decision is proposed, one new decision record and amendments to the six existing routing records describe the new authority without rewriting historical model names. This change does not prove it.
+   *Basis:* `decisions.md#Q-5`, `decisions.md#Q-13`, `decisions.md#Q-35`.
 
 14. If the implementation diff exceeds 800 added plus deleted lines excluding tests and generated files, the work is split into two pull requests.
    *Refuted by:* A single implementation pull request carries the entire larger diff.
@@ -107,9 +104,8 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* Implement dispatches Codex at another effort.
    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-9`.
 
-20. When the kit is installed in an empty repository, the kit supplies a registry skeleton for that repository to fill, and its manifest and probe cover the local declarations without a model name or home path fixed in code.
-   *Refuted by:* The probe omits the registry, or requires a hard-coded model name or home path other than catalog-sync-maintained test identifiers.
-   *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-30`.
+20. Moved to part 2 (bead `coding-harness-1nuy`, `decisions.md#Q-35`): When the kit is installed in an empty repository, the kit supplies a registry skeleton for that repository to fill, and its manifest and probe cover the local declarations without a model name or home path fixed in code. This change does not prove it.
+   *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-30`, `decisions.md#Q-35`.
 
 21. When an agent under `.claude/agents/` declares a model, the registry lists that agent and a blocking test compares its frontmatter model to the registry.
    *Refuted by:* An agent is missing from the registry or a changed frontmatter model passes the test.
@@ -126,9 +122,8 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* A cost-filled seat includes an unadmitted candidate or omits an admitted candidate from its candidate set.
    *Basis:* `decisions.md#Q-19`, `decisions.md#Q-25`.
 
-25. When the registry replaces the legacy Flash swarm declaration, the `flash_swarm` block is removed.
-   *Refuted by:* The block remains in `model-endpoints.yaml`.
-   *Basis:* `decisions.md#Q-25`.
+25. Moved to part 2 (bead `coding-harness-1nuy`, `decisions.md#Q-35`): When the registry replaces the legacy Flash swarm declaration, the `flash_swarm` block is removed. This change does not prove it.
+   *Basis:* `decisions.md#Q-25`, `decisions.md#Q-35`.
 
 ## Non-goals
 

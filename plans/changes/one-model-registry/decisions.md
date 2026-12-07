@@ -665,3 +665,18 @@ context: |
   Architecture change: none — one writer for those entries stays.
 
 In the context of an implement attempt that owes a test for a command no change has built yet, facing a blocked lane, we decided that criterion 23 and its test move to the catalog-sync change, to let the registry be built now, accepting that a kit-probe entry can go stale until catalog-sync lands — 2026-12-07
+
+## Q-35 · The change is split in two
+
+asked: 2026-12-07
+answer: "Ja — maintainer answered on 2026-12-07 (chat): one-model-registry is split. Part 1 (this change, bead coding-harness-wq1m): registry reader, shared admission, every runner and swarm route resolved from the registry, fallback orders, agent and --seats checks (criteria 1-9, 12, 14-19, 21, 22, 24). Part 2 (bead coding-harness-1nuy): runner and documentation drift checks, ADR 0027 and the routing-ADR amendments, the kit registry skeleton, the flash_swarm removal (criteria 10, 11, 13, 20, 25). Accepted downside: a second change folder with its own spec."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the size of `one-model-registry` for one implement attempt.
+  Intention: two attempts stopped without work on 2026-12-07; one attempt owed 24 ledger tests, some of which need held edits (flash_swarm removal, held prompt and AGENTS.md lines) that an attempt may not make, and the ledger has no form for a second-PR slice.
+  Today: one change folder with 24 open criteria; plan step 8 already foresaw two pull requests above 800 lines.
+  Repository change: criteria 10, 11, 13, 20 and 25 move to bead coding-harness-1nuy; plan steps 4, 6 and 7 move with them.
+  Architecture change: none — the target stays; only the order changes.
+
+In the context of an implement attempt that owes more tests than one attempt can honestly prove, facing a blocked lane and a Z.ai fallback that ends on 2026-12-08, we decided to split the change into a part 1 that builds the registry, shared admission and route resolution and a part 2 that adds drift checks, the kit skeleton, the flash_swarm removal and the ADRs, to let part 1 run now, accepting a second change folder with its own spec — 2026-12-07
