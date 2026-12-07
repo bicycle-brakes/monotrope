@@ -873,6 +873,8 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/review-mechanism/research.md`](changes/review-mechanism/research.md) | draft | none | 2026-12-01 | coding-harness-har2.1 |
 | [`changes/review-mechanism/spec.md`](changes/review-mechanism/spec.md) | draft | none | 2026-12-03 | coding-harness-har2.1 |
 | [`changes/rules-not-enforced/research.md`](changes/rules-not-enforced/research.md) | draft | none | 2026-12-05 | coding-harness-eh3w |
+| [`changes/runner-modules/research-evidence/c9f37d5ca435b7f494993dc101bc8840.md`](changes/runner-modules/research-evidence/c9f37d5ca435b7f494993dc101bc8840.md) | draft | none | 2026-12-07 | coding-harness-vg9 |
+| [`changes/runner-modules/research-evidence/e32b09d0ecf4c28c13f27d0df2751ac0.md`](changes/runner-modules/research-evidence/e32b09d0ecf4c28c13f27d0df2751ac0.md) | draft | none | 2026-12-07 | coding-harness-vg9 |
 | [`changes/runner-modules/research.md`](changes/runner-modules/research.md) | draft | none | 2026-12-07 | coding-harness-vg9 |
 | [`changes/runner-preflight-gates/decisions.md`](changes/runner-preflight-gates/decisions.md) | draft | none | 2026-11-23 | coding-harness-yv9i.3 |
 | [`changes/runner-preflight-gates/findings.md`](changes/runner-preflight-gates/findings.md) | draft | none | 2026-11-23 | coding-harness-yv9i.3 |
