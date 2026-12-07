@@ -783,7 +783,12 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/implement-without-zai/plan.md`](changes/implement-without-zai/plan.md) | draft | none | 2026-12-04 | coding-harness-364q |
 | [`changes/implement-without-zai/research.md`](changes/implement-without-zai/research.md) | draft | none | 2026-12-04 | coding-harness-364q |
 | [`changes/implement-without-zai/spec.md`](changes/implement-without-zai/spec.md) | draft | none | 2026-12-04 | coding-harness-364q |
+| [`changes/kit-into-instance/decisions.md`](changes/kit-into-instance/decisions.md) | draft | none | 2026-12-07 | coding-harness-2uk |
+| [`changes/kit-into-instance/design.md`](changes/kit-into-instance/design.md) | draft | none | 2026-12-08 | coding-harness-2uk |
+| [`changes/kit-into-instance/findings.md`](changes/kit-into-instance/findings.md) | draft | none | 2026-12-07 | coding-harness-2uk |
+| [`changes/kit-into-instance/plan.md`](changes/kit-into-instance/plan.md) | draft | none | 2026-12-08 | coding-harness-2uk |
 | [`changes/kit-into-instance/research.md`](changes/kit-into-instance/research.md) | draft | none | 2026-12-07 | coding-harness-2uk |
+| [`changes/kit-into-instance/spec.md`](changes/kit-into-instance/spec.md) | draft | none | 2026-12-08 | coding-harness-2uk |
 | [`changes/ladder-next-step/decisions.md`](changes/ladder-next-step/decisions.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/findings.md`](changes/ladder-next-step/findings.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/ladder-next-step/plan.md`](changes/ladder-next-step/plan.md) | draft | none | 2026-11-24 | coding-harness-hwll |
