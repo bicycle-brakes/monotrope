@@ -326,3 +326,59 @@ Stage-2 call, 2026-12-07: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-12-07: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1444 files, 6876 commits, 12 rules.
 
 Runner restoration, 2026-12-07: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/codeowners-coverage/plan.md, plans/changes/codeowners-coverage/spec.md — unchanged
+
+Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1444 files, 6879 commits, 12 rules.
+
+Loop attempt: 2026-12-07 — no round was written; the review-loop calls above consumed no stage; audit calls: 1
+
+Notice: the data terms of glm-5.3-flash expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of qwen3.8-flash expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of gpt-6-luna expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of claude-haiku-5-5 expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of minimax-m3 expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of mimo-v2.6-pro expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of glm-5.2 expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of glm-5.3 expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of hy3 expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of hy4-preview expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of mimo-v2.5 expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of mimo-v2.5-pro expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of mimo-v2.6-flash expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of qwen3.7-plus expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of qwen3.8-max expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of kimi-k3 expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of kimi-k2.7-code expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of grok-4.7 expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of gpt-5.6-luna expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of gemini-4-argon expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of kimi-k3.1-pro expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of minimax-m3.1-flash expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of step-5-preview expire on 2026-12-14 (7 days left).
+
+Notice: the data terms of beam-free expire on 2026-12-14 (7 days left).
+
+Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1444 files, 6881 commits, 12 rules.
