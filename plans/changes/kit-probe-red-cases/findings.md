@@ -158,3 +158,91 @@ Stage-2 call, 2026-12-07: implement · attempt 2 · route codex · endpoint open
 > ```
 
 Orchestrator note, 2026-12-07: both attempts made the intended change (seven lines in `scripts/kit/probe.py`, tests for criteria 2 and 3). Attempt 1 failed because its test file named the probe's switch, which `tests/test_workflow_entry.py::test_only_the_workflow_entry_test_reads_the_kit_probe_switch` allows only in two files. Attempt 2 failed because the new comment in `scripts/kit/probe.py` names `verify_all.sh`: the word "verify" is the fifth phase name in that kit file, and `tests/test_kit.py::test_the_kit_does_not_describe_the_phases` allows fewer than five (measured: the phase names in the file before and after the change). The next attempt words the comment without a phase name and names the switch nowhere outside the two allowed files.
+
+Stage-2 call, 2026-12-07: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1467 files, 6963 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/kit/probe.py` +7 -0
+> - `tests/test_kit_probe.py` +59 -3
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> scripts/kit/probe.py:512:30: PTH117 `os.path.isabs()` should be replaced by `Path.is_absolute()`
+>     |
+> 510 |     # environment stays one. A bare name stays a PATH lookup.
+> 511 |     python = umgebung.get("PYTHON") or sys.executable
+> 512 |     if "/" in python and not os.path.isabs(python):
+>     |                              ^^^^^^^^^^^^^ PTH117
+> 513 |         python = os.path.join(os.getcwd(), python)
+> 514 |     umgebung["PYTHON"] = python
+>     |
+>
+> scripts/kit/probe.py:513:18: PTH118 `os.path.join()` should be replaced by `Path` with `/` operator
+>     |
+> 511 |     python = umgebung.get("PYTHON") or sys.executable
+> 512 |     if "/" in python and not os.path.isabs(python):
+> 513 |         python = os.path.join(os.getcwd(), python)
+>     |                  ^^^^^^^^^^^^ PTH118
+> 514 |     umgebung["PYTHON"] = python
+> 515 |     subprocess.run(
+>     |
+>
+> scripts/kit/probe.py:513:31: PTH109 `os.getcwd()` should be replaced by `Path.cwd()`
+>     |
+> 511 |     python = umgebung.get("PYTHON") or sys.executable
+> 512 |     if "/" in python and not os.path.isabs(python):
+> 513 |         python = os.path.join(os.getcwd(), python)
+>     |                               ^^^^^^^^^ PTH109
+> 514 |     umgebung["PYTHON"] = python
+> 515 |     subprocess.run(
+>     |
+>
+> tests/test_kit_probe.py:91:44: PTH117 `os.path.isabs()` should be replaced by `Path.is_absolute()`
+>    |
+> 89 |     environment = _child_environment(tmp_path, monkeypatch)
+> 90 |
+> 91 |     relative = "/" in caller_value and not os.path.isabs(caller_value)
+>    |                                            ^^^^^^^^^^^^^ PTH117
+> 92 |     expected = os.path.join(os.getcwd(), caller_value) if relative else caller_value
+> 93 |     assert environment.get("PYTHON") == expected
+>    |
+>
+> tests/test_kit_probe.py:92:16: PTH118 `os.path.join()` should be replaced by `Path` with `/` operator
+>    |
+> 91 |     relative = "/" in caller_value and not os.path.isabs(caller_value)
+> 92 |     expected = os.path.join(os.getcwd(), caller_value) if relative else caller_value
+>    |                ^^^^^^^^^^^^ PTH118
+> 93 |     assert environment.get("PYTHON") == expected
+> 94 |     assert "BEAD_RENDER" not in environment, "the child suite must not see this repository's tracker"
+>    |
+>
+> tests/test_kit_probe.py:92:29: PTH109 `os.getcwd()` should be replaced by `Path.cwd()`
+>    |
+> 91 |     relative = "/" in caller_value and not os.path.isabs(caller_value)
+> 92 |     expected = os.path.join(os.getcwd(), caller_value) if relative else caller_value
+>    |                             ^^^^^^^^^ PTH109
+> 93 |     assert environment.get("PYTHON") == expected
+> 94 |     assert "BEAD_RENDER" not in environment, "the child suite must not see this repository's tracker"
+>    |
+>
+> Found 6 errors.
+> ```
+
+Stage-2 call, 2026-12-07: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1467 files, 6963 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/kit/probe.py` +2 -2
+> - `tests/test_kit_probe.py` +7 -6
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_adoption.py`, `tests/test_check_adr_answers.py`, `tests/test_check_criterion_ledger.py`, `tests/test_commit_hook_stamp.py`, `tests/test_kit_probe.py`, `tests/test_lock.py`, `tests/test_research_currency.py`, `tests/test_this_repository_adoption.py`, `tests/test_touch_map.py`, `tests/test_venv_guard.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: gate `leerprobe` (block) did not run to the end: sh was stopped by the runner's tool limit after 5 minutes
+> ```
