@@ -9,6 +9,9 @@ supersedes: null
 superseded_by: null
 bead: coding-harness-har2
 class: feature
+neighbours:
+  - plans/changes/review-mechanism/spec.md
+  - plans/changes/adr-0021-consumed-ladder/spec.md
 owner: Data Architect
 provenance: human-written
 tags: [research]
