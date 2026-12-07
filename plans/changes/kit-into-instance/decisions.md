@@ -200,3 +200,18 @@ context: |
   Architecture change: none beyond Q-11.
 
 In the context of a kit folder that every project will carry, facing a choice between a hidden folder, a visible one with the product name and a neutral name, we decided on the visible folder `monotrope/`, to keep the working documents easy for people to find, accepting that the folder stands among the project's code — 2026-12-07
+
+## Q-13 · K6: whether the runner travels before the model registry
+
+asked: 2026-12-07
+answer: "B — first the model registry, then the runner travels; against the orchestrator's recommendation A (travel now with the names in code, registry afterwards)."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the model names fixed in the runner's code (Codex gpt-6.1-terra, Sonnet, Opus, Haiku, the GLM access).
+  Intention: the maintainer decided that each repository chooses its models (Q-4); the model registry (coding-harness-wq1m) makes that possible and is parked with ten open spec rows; the research asked whether the runner may travel before it.
+  Today: the runner runs everywhere with the same built-in models; only the review-loop reviewers and the research seats are chosen per repository through model-endpoints.yaml.
+  Repository change: the model registry (part 1: reader, shared admission, routes from the registry) lands before the runner's files become travelling entries.
+  Architecture change: the registry becomes part of the path to the proof.
+
+In the context of a runner with model names in its code, facing a parked model registry, we decided that the registry lands first and the runner travels after it, to keep the rule that each repository chooses its models from the first installed kit on, accepting that the registry's ten open points and its build come before the proof of 2026-12-21 — 2026-12-07
