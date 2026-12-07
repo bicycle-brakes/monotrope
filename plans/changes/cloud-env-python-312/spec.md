@@ -42,11 +42,13 @@ coding-harness environment.
 3. When cloud setup creates the coding-harness virtual environment, it selects Python 3.12.
    *Refuted by:* Its virtual environment command selects another version.
 4. While `tools/cloud-env/README.md` and the Python step comment in `tools/cloud-env/setup.sh` describe the Python versions and requirements, they state Python 3.12 for both environments and the measured requirements `>=3.12,<3.13` for lakeswitch-ai and `>=3.12` for coding-harness.
-   *Refuted by:* Either description omits a version or states either requirement incorrectly.
-5. When the lakeswitch-ai virtual environment already exists with an interpreter other than Python 3.12, setup removes it and creates a new Python 3.12 environment.
+   *Refuted by:* Either description omits a version, states either requirement incorrectly, or describes an interpreter version or install request that setup no longer makes.
+5. When the lakeswitch-ai checkout has `requirements-ci.txt` and its virtual environment already exists with an interpreter other than Python 3.12, setup removes it and creates a new Python 3.12 environment.
    *Refuted by:* Setup retains the old environment or writes the new environment into it without first removing it.
-6. When the lakeswitch-ai virtual environment already uses Python 3.12, setup retains it on a repeated run.
-   *Refuted by:* Setup removes or recreates that environment.
+6. When the lakeswitch-ai checkout has `requirements-ci.txt` and its virtual environment already uses Python 3.12, setup retains its directory and installed packages without running `uv venv` over it.
+   *Refuted by:* Setup removes the environment, changes its installed packages during the venv step, or runs `uv venv` over it.
+7. When the lakeswitch-ai checkout lacks `requirements-ci.txt`, setup leaves its virtual environment untouched.
+   *Refuted by:* Setup checks, removes, creates, or changes that virtual environment.
 
 ## Non-goals
 
@@ -62,7 +64,7 @@ The bd installation, checksum, tracker bootstrap, PATH and dependency installati
 
 - `make verify` green.
 - `tools/cloud-env/README.md` moves with `tools/cloud-env/setup.sh` in the same pull request; no ADR changes.
-- The protected areas remain untouched and the non-goals unbuilt, as shown by the pull request's file list.
+- The protected areas remain untouched, as shown by the `tools/cloud-env/setup.sh` diff, and the non-goals remain unbuilt, as shown by the pull request diff.
 - The pull request closes `coding-harness-uxx` and its last commit carries `Closes-Bead: coding-harness-uxx`.
 - Special runs: none.
 
