@@ -785,3 +785,18 @@ context: |
   Architecture change: the registry is the one source for limits as well.
 
 In the context of the same limit declared in two places, facing a registry meant to end such drift, we decided that the registry governs limits, attempts and pauses, to have central solutions and let each project set its limits where it sets its models, accepting that part 1 touches more of the runner — 2026-12-07
+
+## Q-43 · Row S-39 (round 4): who supplies the limit patterns for Codex and Claude
+
+asked: 2026-12-07
+answer: "A — part 1 delivers measured patterns for openai-codex and claude-code-plan, read from the logs of recent runs, each with the run it was seen in; an endpoint for which no log shows a limit keeps an empty list, and that is reported."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: recognizing "limit reached" from a provider's failure text, which Q-37 needs to skip a limited endpoint.
+  Intention: only opencode-go has a pattern today; the bootstrapped registry holds empty lists for Codex and Claude, so Q-37's rule would never run on draft, implement and repair — where Codex reaches its limit at night.
+  Today: the runner does not recognize a Codex or Claude limit as such.
+  Repository change: the registry gains patterns taken from real failure texts in the retained run logs, each with its evidence.
+  Architecture change: none — the patterns stand centrally in the registry, per endpoint.
+
+In the context of a skip rule that needs to recognize a limit, facing empty pattern lists for the two endpoints that matter most, we decided that part 1 delivers patterns measured from real logs, to make the rule work from the start without guessing, accepting an empty list where no log shows a limit — 2026-12-07
