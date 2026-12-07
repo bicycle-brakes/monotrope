@@ -207,6 +207,7 @@ import leakcheck  # noqa: E402
 import merge_guard  # noqa: E402
 import next_step  # noqa: E402
 import plans_registry  # noqa: E402
+import research_records  # noqa: E402
 import stage2_free  # noqa: E402
 import stage2_go  # noqa: E402
 import time_records  # noqa: E402
@@ -6946,6 +6947,46 @@ def change_diff(root: Path) -> str:
     return "".join(parts)
 
 
+_DIFF_GIT_HEADER = re.compile(r"a/(.*) b/(.*)")
+
+
+def _diff_header_paths(header: str) -> list[str]:
+    """The two paths a `diff --git` header names, without quotes or combined-diff mode metadata."""
+    matched = _DIFF_GIT_HEADER.fullmatch(header)
+    if matched is None:
+        return []
+    paths = []
+    for side in matched.groups():
+        side = side.split(" ", 1)[0]
+        if len(side) > 1 and side.startswith('"') and side.endswith('"'):
+            side = side[1:-1]
+        paths.append(side)
+    return paths
+
+
+def drop_evidence_files(diff: str) -> str:
+    """The diff with every evidence sidecar's whole file section removed (criterion 19).
+
+    Research evidence never travels to a paid review: its hunks leave the diff before any bound is
+    applied, so a publication can neither occupy the review prompt nor push another eligible change's
+    lines out of it. Sections split on the `diff --git ` line starts; the header's a/ and b/ paths
+    decide, so additions, modifications, deletions and untracked no-index sections all count.
+    """
+    sections = re.split(r"(?m)^diff --git ", diff)
+    head = sections[0]
+    kept = [head] if head else []
+    for section in sections[1:]:
+        paths = _diff_header_paths(section.split("\n", 1)[0])
+        if not any(research_records.is_evidence_path(path) for path in paths):
+            kept.append("diff --git " + section)
+    return "".join(kept)
+
+
+def paid_review_diff(root: Path) -> tuple[str, str | None]:
+    """The paid review's diff: evidence sidecars excluded first, then the prompt's line bound."""
+    return bounded_review_diff(drop_evidence_files(change_diff(root)))
+
+
 # ---------------------------------------------------------------------------
 # Claude Code work phases (the runner's explore and implement routes)
 # ---------------------------------------------------------------------------
@@ -12730,7 +12771,10 @@ def quote_research_records(text: str) -> str:
     quoted: the marker no longer matches the gate's envelope or record syntax and is read as plain text.
     """
     text = re.sub(r"<!--(\s*/?)research-swarm/v2", r"<!--\1research-swarm/v2 (quoted)", text)
-    return re.sub(r"(?m)^([ \t]*`{3,}[ \t]*)research-swarm/v2", r"\1quoted-research-swarm/v2", text)
+    text = re.sub(r"(?m)^([ \t]*`{3,}[ \t]*)research-swarm/v2", r"\1quoted-research-swarm/v2", text)
+    # An evidence reference line (column 0, after any line break the reader honours) is quoted too, so
+    # model prose never forges a reference (L2-10).
+    return re.sub(r"(?:\A|(?<=[\r\n]))(evidence: research-evidence/)", r"\\\1", text)
 
 
 def implementation_prompt(
@@ -15877,7 +15921,7 @@ def _review_round(
         # The free diff's own bounds cut before the prompt's bound does; both cuts belong to the round.
         cut_note = "; ".join(note for note in (free_cut, cut_note) if note) or None
     else:
-        diff, cut_note = bounded_review_diff(change_diff(root))
+        diff, cut_note = paid_review_diff(root)
     body = "" if free else (root / "prompts" / "04b-review-loop.md").read_text(encoding="utf-8")
     prompts: dict[str, str] = {}
     endpoints: dict[str, tuple[str, str, str]] = {}

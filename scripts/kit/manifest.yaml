@@ -151,6 +151,9 @@ rules:
   - prefix: scripts/check_research_handoff.py
     rolle: mechanismus
     reason: "the check behind the gate research-handoff - the gate file travels, so its script does (bead coding-harness-icw)"
+  - prefix: scripts/research_records.py
+    rolle: mechanismus
+    reason: "the one strict reader of research envelopes and evidence sidecars, imported by the gate research-handoff, so it travels with the gate (bead coding-harness-0yui)"
   - prefix: scripts/research_handoff.py
     rolle: mechanismus
     reason: "the one derivation of the obligation inventory, shared by the research runner and the gate research-handoff, so it travels with the gate (bead coding-harness-icw)"

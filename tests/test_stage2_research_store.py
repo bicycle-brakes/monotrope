@@ -767,7 +767,7 @@ def test_a_complete_run_clears_the_store_and_a_cleared_store_has_no_source(store
     assert source.usable and set(plan.reused) == {"s1"}
     # published: its record carries the marker
     with (repo / RESEARCH).open("ab") as handle:
-        handle.write(f"\n<!-- research-swarm/v2 run {run} -->\n".encode())
+        handle.write(f"\n<!-- research-swarm/v2 run {run} -->\n<!-- /research-swarm/v2 -->\n".encode())
     source, plan = resume(store, repo, [k])
     assert not source.usable and plan.reused == {}
     assert any("published complete" in reason for reason in source.reasons)
