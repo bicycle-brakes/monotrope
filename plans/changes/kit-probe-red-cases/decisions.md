@@ -43,3 +43,10 @@ reason: bounded bug with a fixed scope in the bead — two named test cases are 
 - **[DETAIL] S-14:** the head measurement is taken at the last code commit and recorded in a following documentation commit that names it. A later repair that changes code is measured again; one that changes only documents is not.
 - **[DETAIL] S-15:** "the original result" is form C at the branch base `122dfd932`. The failure messages are reproduced by hand at the base — `bash scripts/verify_all.sh --list` with `PYTHON` unset in a copy of the kit without `.venv` — and recorded; "unavailable" is accepted only with the command that was tried.
 - **[DETAIL] S-16:** S-8 is withdrawn. With the cause in the probe (S-10) the two tests of `tests/test_ci.py` are not changed, so the criterion on a fixture runner list (criterion 4 of the redraft) is dropped. Criteria 2 and 3 are shown by unit tests that double `subprocess.run`, as `tests/test_kit_probe.py` already does.
+
+## Spec review round 3 — settled as details for the final draft (orchestrator, 2026-12-07)
+
+- **[DETAIL] S-17:** a bare name (`PYTHON=python3`) is no relative path: it is handed down unchanged and stays a PATH lookup in the child, as `scripts/verify_all.sh` and `choose_interpreter` treat it. Only a value that contains a slash and is not absolute is made absolute.
+- **[DETAIL] S-18:** "made absolute" means joined to the caller's working directory, nothing more. Symbolic links are not resolved: a virtual environment's `bin/python3` keeps its path, so the child still runs inside that environment.
+- **[DETAIL] S-19:** the bare measurement that counts is form C at the head — `python3.12 scripts/kit/probe.py --strict` with `PYTHON` unset, the interpreter after the guard at 3.12 or newer — with both named cases present and green; that run is required. A bare run under an interpreter below the floor may be recorded beside it and shows nothing.
+- **[DETAIL] S-20:** the reproduction of the failure messages uses form C's environment: the first `python3` on PATH is one without PyYAML (3.9.6 on the measuring machine). The record names that interpreter (`command -v python3` and its version) with the command.
