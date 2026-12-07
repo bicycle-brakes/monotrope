@@ -108,3 +108,18 @@ context: |
   Architecture change: the border between kit and target is drawn in the manifest as the documents describe it — a decision pull request the maintainer merges.
 
 In the context of a kit manifest that copies decisions/ against the documents that place it with the target, facing an install that would overwrite a target's own gates, we decided that gates and responsibilities belong to the target and install never overwrites them, to let lakeswitch-ai keep its own gates and verification, accepting that a fresh repository gets only an empty skeleton and fills its gate list itself — 2026-12-07
+
+## Q-7 · K2: which list decides what is installed
+
+asked: 2026-12-07
+answer: "B: Jetzt vereinen. Eine Liste, das Export-Manifest entfällt. Das ist sauberer, aber mehr Umbau vor dem 21.12. — against the orchestrator's recommendation A (install reads the kit manifest, the export manifest stays until after the proof)."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: two lists that both say what travels — the kit manifest (scripts/kit/manifest.yaml: a role for every file, 129 travelling files) and the export manifest (scripts/export/manifest.yaml: the narrow core that produced lakeswitch-ai in September).
+  Intention: the install command needs exactly one list; the two contradict each other on purpose (maintainer, 2026-09-20), a test holds that neither is derivable from the other, and the roadmap plans to unify them.
+  Today: no install command; the export uses the narrow list, the kit's self-test the wide one.
+  Repository change: one list; scripts/export/manifest.yaml and the test that keeps the two apart are removed, and what the export decided per prefix moves into the one manifest.
+  Architecture change: one declared source for what travels instead of two.
+
+In the context of two lists for what travels with the kit, facing an install command that needs one, we decided to unify them now into one list and drop the export manifest, to have one source before the proof, accepting more rebuilding before 2026-12-21 — 2026-12-07
