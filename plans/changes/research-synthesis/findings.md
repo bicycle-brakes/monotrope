@@ -1293,7 +1293,7 @@ Stage-2 call, 2026-12-07: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-R1 | MAJOR | SPEC | base | `scripts/check_research_handoff.py::_parsed`, `scripts/research_records.py::read_sidecar`, `scripts/research_census.py::publication_evidence`, `scripts/stage2_research_run.py::Run.verify_evidence` | If a run envelope contains both inline records and a valid sidecar reference, the handoff gate refuses it, but the census attributes the publication and the runner accepts it before model calls. All three consumers must refuse the same ambiguous publication. Mechanism: mixed-publication-validation; Choke point: `research_records.read_sidecar` (criterion 9) | Codex | open | — |
+| P6-R1 | MAJOR | SPEC | base | `scripts/check_research_handoff.py::_parsed`, `scripts/research_records.py::read_sidecar`, `scripts/research_census.py::publication_evidence`, `scripts/stage2_research_run.py::Run.verify_evidence` | If a run envelope contains both inline records and a valid sidecar reference, the handoff gate refuses it, but the census attributes the publication and the runner accepts it before model calls. All three consumers must refuse the same ambiguous publication. Mechanism: mixed-publication-validation; Choke point: `research_records.read_sidecar` (criterion 9) | Codex | taken | — |
 
 Reviewed commit: 5985b7d06edde96dac4879ce2e4401885ab9032f
 
