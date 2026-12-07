@@ -1286,3 +1286,16 @@ Reviewer session: codex 01a24e88-74e8-70b0-9eed-febff5778c0f — a fresh session
 Stage-2 call, 2026-12-07: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1446 files, 6839 commits, 12 rules.
 
 Runner restoration, 2026-12-07: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+
+Stage-2 call, 2026-12-07: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1446 files, 6849 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-07
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-R1 | MAJOR | SPEC | base | `scripts/check_research_handoff.py::_parsed`, `scripts/research_records.py::read_sidecar`, `scripts/research_census.py::publication_evidence`, `scripts/stage2_research_run.py::Run.verify_evidence` | If a run envelope contains both inline records and a valid sidecar reference, the handoff gate refuses it, but the census attributes the publication and the runner accepts it before model calls. All three consumers must refuse the same ambiguous publication. Mechanism: mixed-publication-validation; Choke point: `research_records.read_sidecar` (criterion 9) | Codex | deferred — follow-up bead coding-harness-n387 (appetite cut at about 16 h runner time, maintainer rule of 2026-12-06; the same mechanism as rounds 7 to 9) | — |
+
+Reviewed commit: 5985b7d06edde96dac4879ce2e4401885ab9032f
+
+Phase 6 verdict: codex 01a24ea9-11e9-7ad2-b950-7a68e0039c4e, 2026-12-07
+Reviewer session: codex 01a24ea9-11e9-7ad2-b950-7a68e0039c4e — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
