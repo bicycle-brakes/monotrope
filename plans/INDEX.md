@@ -10,6 +10,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/adr-0021-consumed-ladder/decisions.md`](changes/adr-0021-consumed-ladder/decisions.md) | draft | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/adr-0021-consumed-ladder/spec.md`](changes/adr-0021-consumed-ladder/spec.md) | accepted | none | 2026-11-20 | coding-harness-hwll |
 | [`changes/adr-criteria/research.md`](changes/adr-criteria/research.md) | draft | none | 2026-12-05 | coding-harness-iabh |
+| [`changes/affected-tests-only/research-evidence/12f270f7943bb3df742be2bf1c5d9c37.md`](changes/affected-tests-only/research-evidence/12f270f7943bb3df742be2bf1c5d9c37.md) | draft | none | 2026-12-07 | coding-harness-s3kf |
 | [`changes/affected-tests-only/research.md`](changes/affected-tests-only/research.md) | draft | none | 2026-12-07 | coding-harness-s3kf |
 | [`changes/agent-policy-list/decisions.md`](changes/agent-policy-list/decisions.md) | draft | none | 2026-11-25 | coding-harness-r7zc |
 | [`changes/agent-policy-list/findings.md`](changes/agent-policy-list/findings.md) | draft | none | 2026-11-25 | coding-harness-r7zc |
