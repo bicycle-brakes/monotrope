@@ -314,13 +314,9 @@ REGEL_VENTILE: dict[str, tuple[str, str, str]] = {
         "tests/test_human_gates.py::test_a_recon_report_without_a_signer_is_unsigned",
         "2026-12-31",
     ),
-    # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer is
-    # not written yet; it is built as its own bounded bead in the 72-hour run of 2026-11-25.
-    "codeowners-here": (
-        "RB-M7: CODEOWNERS covers every decision path with a line of its own",
-        "tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path",
-        "2026-12-31",
-    ),
+    # "codeowners-here" (RB-M7) closed on 2026-12-07 (bead coding-harness-5ane.25): the enforcer
+    # tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path checks every decision
+    # path for an own, effective entry with a roster owner; rule set records the raise to level 4.
     # Re-dated 2026-11-30 -> 2026-12-31 (maintainer, 2026-11-25, bead coding-harness-5ane.1): the enforcer
     # travels with the kit transfer to LakeSwitch (valve kit-transfer, also 2026-12-31), not built here alone.
     "owner-roles-here": (

@@ -31,6 +31,22 @@ Create one active ruleset that targets the default branch with these rules:
 
 Check it with `gh api repos/<owner>/<repo>/rulesets` and the ruleset's id.
 
+## Owners of the decision paths — roles first, then CODEOWNERS
+
+Rule RB-M7 checks that every decision path has an own entry in the owners file
+with a handle from this repository's roster.
+
+1. Set this repository's roles in `provenance.yaml` first: replace the copied
+   handles under `roles:` with the people who decide here, and each role's
+   `identities:` with their git names and addresses.
+2. Then write `.github/CODEOWNERS` from that roster: one line of its own for each
+   path whose `allowed` is exactly `[human-decided]` in `provenance.yaml`, naming
+   a handle from the roster. A catch-all line names no one for a path.
+3. A later line over a decision path must still name the same owner; it may name further owners beside it.
+
+`tests/test_repo_settings.py::test_codeowners_covers_every_human_decided_path`
+reads both files and fails until each decision path is covered.
+
 ## Auto-merge — only together with the ruleset
 
 Switch on "Allow auto-merge" (`gh api -X PATCH repos/<owner>/<repo> -F
