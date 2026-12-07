@@ -740,3 +740,18 @@ context: |
   Architecture change: none.
 
 In the context of a seat override that asks for read terms, facing free research models that are exempt from terms reading, we decided that the existing exemption holds for --seats too, to apply one rule whether the system or the maintainer picks the model, accepting that a free model without a terms record can be chosen by hand within today's exemption — 2026-12-07
+
+## Q-40 · Reading S-35 (round 4): one admission list or one per purpose
+
+asked: 2026-12-07
+answer: "Ich hätte gerne eine zentrale Liste, in der sollen aber die unterschiedlichen Zwecke als Untergruppen möglich sein — a third way beside the two offered: one central list of admitted models, with the purposes as subgroups."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: which Go models come into question for which task.
+  Intention: the spec speaks of "the endpoint's admitted models" as one set, while opencode-go has three today — the review ladder (the list modelle with a terms reading), research (any model with a modelle_terms record) and the free round (ids ending in -free minus exclusions); the free and Flash rounds are deliberate subsets (ADR 0021). Offered: A one shared set for everything, B one set per purpose as today (recommended).
+  Today: three lists in different places of model-endpoints.yaml, read by different code.
+  Repository change (the orchestrator's reading of the answer, to confirm in the draft): one list per endpoint in the endpoint declaration, each model once with its data terms and the purposes it is admitted for (review ladder, research, free round, Flash round); the purpose sets are derived from that one list, and the registry names purposes, not models, for its cost-filled seats. Which models serve which purpose does not change.
+  Architecture change: one declared source for admission per endpoint instead of three; its readers (ladder, research admission, free stage) read the purposes.
+
+In the context of three admission lists for one endpoint, facing a criterion that assumed one, we decided on one central list with the purposes as subgroups, to have one place where a model is admitted and still keep purpose-specific sets, accepting that the endpoint declaration and its three readers are restructured — 2026-12-07
