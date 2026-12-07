@@ -5,7 +5,7 @@ status: draft
 implementation_status: none
 date: 2026-12-03
 last_reviewed: 2026-12-03
-updated: 2026-12-05
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-wq1m
@@ -483,3 +483,116 @@ In the context of S-8 of the first spec review, facing two readings, we decided 
 - **[DETAIL] S-11:** repair stays Codex, then Sonnet (maintainer, 2026-12-04, question 2 of 12); the registry changes no repair route.
 - **[DETAIL] S-12:** the Z.ai deadline is met by `coding-harness-364q` on its own; this change carries no deadline.
 - **[DETAIL] Kit (maintainer, 2026-12-04):** models and routes are declared per repository; no model name or home path is fixed in code; the kit manifest and the empty-repository probe cover the registry.
+
+## Q-24 · Ambiguity S-13 (round 2): failures that are neither a limit nor an unreachable provider
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): the existing retries stay (draft Codex, Codex, fallback; repair Codex, Codex, Sonnet); the new rule only adds moving on after a limit or an unreachable provider."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-13 of the second spec review, facing two readings, we decided that the existing retries stay and the new rule only adds moving on after a limit, to keeps what works tonight, accepting two kinds of moving on — 2026-12-06
+
+## Q-25 · Ambiguity S-16 (round 2): where cost-filled seats come from
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): the registry names the policy per seat (cost-filled on opencode-go); the candidates are that endpoint's admitted models; the legacy flash_swarm list goes."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-16 of the second spec review, facing two readings, we decided that the registry names the policy per seat and the candidates are the endpoint's admitted models, to one list less to keep in step, accepting a seat follows the catalog — 2026-12-06
+
+## Q-26 · Ambiguity S-17 (round 2): free research seats
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): free research seats belong to the free class like the free review models and keep its exemption."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-17 of the second spec review, facing two readings, we decided that free research seats keep the free class exemption, to keep the public seats running, accepting an unread terms record for public data — 2026-12-06
+
+## Q-27 · Ambiguity S-18 (round 2): Haiku on OpenCode Go
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): the exemption follows the endpoint, so Haiku on Go needs a Go terms record."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-18 of the second spec review, facing two readings, we decided that the exemption follows the endpoint, to the operator decides what happens to the data, accepting a terms record per route — 2026-12-06
+
+## Q-28 · Ambiguity S-19 (round 2): routes coding-harness-364q builds
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): #504 has merged; the registry takes over its route values unchanged."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-19 of the second spec review, facing two readings, we decided that the registry takes over the #504 route values unchanged, to one source and nothing built twice, accepting the values move once — 2026-12-06
+
+## Q-29 · Ambiguity S-22 (round 2): what the guide check covers
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): the Model lines of the prompts, the routing tables and current effort clauses; dated history stays out."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-22 of the second spec review, facing two readings, we decided that the guide check covers Model lines, routing tables and current effort clauses, to catch what misleads without false alarms on history, accepting old names stay in dated records — 2026-12-06
+
+## Q-30 · Ambiguity S-23 (round 2): the registry and the kit
+
+asked: 2026-12-05
+answer: "Settled by the maintainer's kit rule of 2026-12-06 (chat, coding-harness-coaa: every central YAML travels into a receiving repository and is defined there), proposed for S-23 and not objected: the registry travels with the kit as a skeleton each repository fills."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-23 of the second spec review, facing two readings, we decided that the registry travels with the kit as a skeleton each repository fills, to follow the rule for every central YAML, accepting a receiving repository must fill it — 2026-12-06
+
+## Orchestrator `[DETAIL]` resolutions for round-2 spec review (S-14, S-15, S-20, S-21, S-24, 2026-12-07)
+
+- **[DETAIL] S-14:** a usage limit or an unreachable endpoint is recognised per endpoint by the patterns the registry declares for it (exit status and output text of the Codex CLI, Claude Code and Pi); a failure no pattern matches follows the retries of Q-24.
+- **[DETAIL] S-15:** a phase done by hand records `manual` and carries no time limit or attempt count; a research-swarm seat takes its limits from `research-swarm-limits.yaml`.
+- **[DETAIL] S-20:** the refutations name the route, not Z.ai: AC17 is refuted when exploration runs any model other than the declared one; the same for AC18 and AC6.
+- **[DETAIL] S-21:** the detector catches a model-id literal under `scripts/` outside the registry reader, drawn from the ids the registry declares; tests and dated history are out; the planted case uses an id from the registry, not one the test author chooses.
+- **[DETAIL] S-24:** lines count as added plus deleted in the diff, without tests and generated files; about 800 means a soft limit of 800 and a hard limit of 1,000.
