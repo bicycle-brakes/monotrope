@@ -331,6 +331,8 @@ def read_sidecar(envelope: Envelope, folder: Path, label: str) -> Publication:
     if len(subs) != 1:
         raise EvidenceProblem(f"{sub_label}: holds {len(subs)} run envelopes, exactly one expected")
     sub = subs[0]
+    if sub.start != 0 or decoded[sub.end :] not in ("", "\n", "\r\n", "\r"):
+        raise EvidenceProblem(f"{sub_label}: text outside the run envelope")
     if sub.run_id != envelope.run_id:
         raise EvidenceProblem(f"{sub_label}: holds run {sub.run_id}, not run {envelope.run_id}")
     if reference_lines(sub.text):

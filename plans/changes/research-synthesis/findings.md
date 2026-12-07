@@ -1268,3 +1268,21 @@ Reviewer session: codex 01a24e5a-6afe-78c0-8bc7-4549df1a1887 — a fresh session
 Stage-2 call, 2026-12-07: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1446 files, 6834 commits, 12 rules.
 
 Runner restoration, 2026-12-07: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged
+
+Stage-2 call, 2026-12-07: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1446 files, 6839 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-07
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | base | scripts/stage2.py::_diff_header_paths, scripts/stage2.py::drop_evidence_files | An evidence sidecar under a change folder containing a space is not excluded from the paid review diff: the header parser truncates both paths at the space. The evidence file section then occupies the bounded diff and can displace eligible changes. Mechanism: diff-path-truncation; Choke point: _diff_header_paths (criterion 19) | Codex | rejected — unreachable: a change folder name cannot hold a space; scripts/new_change.py admits only ^[a-z0-9]+(-[a-z0-9]+)*$, and the evidence path below it is runner-generated hex (orchestrator, 2026-12-07) | — |
+| P6-2 | MAJOR | SPEC | base | scripts/research_records.py::read_sidecar | A sidecar can contain arbitrary text before or after its single valid run envelope and still pass validation when the reference digest matches those bytes. The reader counts the envelope but never requires it to cover the sidecar body, so malformed evidence is measured. Mechanism: sidecar-envelope-boundary; Choke point: read_sidecar (criterion 10) | Codex | fixed — tests/test_research_synthesis.py::test_sidecar_rejects_text_outside_envelope | — |
+
+Reviewed commit: da66f2db24e710562a8ad5ebe0ad22f5906371c0
+
+Phase 6 verdict: codex 01a24e88-74e8-70b0-9eed-febff5778c0f, 2026-12-07
+Reviewer session: codex 01a24e88-74e8-70b0-9eed-febff5778c0f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-07: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1446 files, 6839 commits, 12 rules.
+
+Runner restoration, 2026-12-07: repair · attempt 1 · route codex — lifecycle fields: plans/changes/research-synthesis/plan.md, plans/changes/research-synthesis/spec.md — unchanged

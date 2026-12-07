@@ -311,6 +311,19 @@ def test_shared_reader(tmp_path: Path) -> None:
     assert program == "stage2-research-swarm" and day == DAY
 
 
+@pytest.mark.parametrize("prefix,suffix", [("extra before\n", ""), ("", "extra after\n")])
+def test_sidecar_rejects_text_outside_envelope(tmp_path: Path, prefix: str, suffix: str) -> None:
+    body = prefix + run_text(RUN).rstrip() + "\n" + suffix
+    folder, slim = write_publication(tmp_path, RUN, envelope_text=body)
+    envelope = research_records.parse_envelopes(slim, "test")[0]
+    try:
+        research_records.read_sidecar(envelope, folder, "test")
+    except research_records.EvidenceProblem as error:
+        assert "outside" in str(error)
+    else:
+        pytest.fail("sidecar text outside its envelope must be refused even with a matching digest")
+
+
 def test_invalid_sidecars(tmp_path: Path) -> None:
     # Criterion 10. Planted fault: a missing, altered, malformed, duplicated or misplaced sidecar measures.
     good, digest = sidecar_bytes(RUN, run_text(RUN))
