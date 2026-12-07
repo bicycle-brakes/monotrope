@@ -135,6 +135,25 @@ superseded and reset 27 stale in-progress beads to open (their branches kept).
   latest claim. Still open there: S-34 (a recorded branch missing on origin is a
   stale claim at once; recommended yes), asked in chat as question 4 of 10.
 
+## Addendum — 2026-12-07 13:57 CET
+
+**Next step for the next session:** put the P6-R1 fix into #510 before it merges
+(maintainer, 2026-12-07): `read_sidecar` refuses an envelope that holds both
+inline records and a sidecar reference, so runner, census and handoff gate refuse
+alike, the runner before any model call; with a red/green test; then CI, then the
+merge. The code of the three readers is not read yet, only the finding.
+
+- #510: main merged, P6-R1 reads `open`, pushed at `32f1df88d` and marked ready;
+  local `make verify` hit the 15-minute limit with no gate red so far.
+- #516 waits for CI; a Haiku sub-agent enqueues it on the maintainer's order.
+- Answers recorded in bead notes: `coding-harness-3npe` S-34 C (a missing branch
+  is its own finding, the lane is not parked) — all its questions answered, next
+  the final draft; `coding-harness-wq1m` S-26 A, S-27 A, S-28 A revised (`--seats`
+  only for one run and only registry models with valid terms) — all answered,
+  next the final draft; `coding-harness-x8q6` B (the nine routing ADRs are
+  rewritten into Q-records and archived; the maintainer merges that);
+  `coding-harness-gji9` A (a generated, tested system map).
+
 ## Validation
 
 `make verify` green before the last phase-6 review of each open pull request:
