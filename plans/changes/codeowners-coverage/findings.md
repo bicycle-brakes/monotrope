@@ -555,3 +555,16 @@ Reviewed commit: 6b843b68b23d4934c6f629ec07cd51365713aa35
 
 Phase 6 verdict: codex 01a2502c-1757-7cd2-811b-ffbfaf2fc984, 2026-12-07
 Reviewer session: codex 01a2502c-1757-7cd2-811b-ffbfaf2fc984 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-07: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1451 files, 6885 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-07
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| R-1 | MAJOR | SPEC | base | `tests/test_repo_settings.py::_candidate_inside`, `codeowners_findings` | With `/docs/adr/ @owner` followed by `*.rst @other`, the check passes if the directory contains no `.rst` file, although a later `docs/adr/future.rst` would belong to `@other`. The candidate generator produces `x.rst` outside the decision path, and the fixed probe files do not include `.rst`. Mechanism: unanchored-wildcard-coverage; Choke point: `_candidate_inside` (criterion 2) | Codex | fixed — tests/test_repo_settings.py::test_a_later_wildcard_line_reaching_into_a_decision_path_goes_red | yes — the *.rst case red with only the aligned candidate, green with the in-path and one-below candidates (orchestrator hand check, 2026-12-07) |
+
+Reviewed commit: 7fbfdc061afd9dcd1d86102cc20dd395fece8f60
+
+Phase 6 verdict: codex 01a25040-cd7a-7e53-87fa-3a0c7f2eb6ea, 2026-12-07
+Reviewer session: codex 01a25040-cd7a-7e53-87fa-3a0c7f2eb6ea — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check

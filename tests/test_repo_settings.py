@@ -1456,9 +1456,12 @@ def _candidate_inside(pattern: str, prefix: str) -> str | None:
             built.append(segment.replace("**", "x").replace("*", "x").replace("?", "x"))
     if body.endswith("/") or len(built) <= len(base):
         built.append("x.md")
-    candidate = "/".join(built)
-    if candidate.startswith(prefix) and _pattern_regex(pattern).match(candidate):
-        return candidate
+    leaf = (segments[-1] if segments else "x").replace("**", "x").replace("*", "x").replace("?", "x")
+    # The aligned path, and the pattern's last segment directly in and one level below the
+    # decision path: an unanchored pattern such as `*.rst` matches at any depth.
+    for candidate in ("/".join(built), prefix + leaf, prefix + "x/" + leaf):
+        if candidate.startswith(prefix) and _pattern_regex(pattern).match(candidate):
+            return candidate
     return None
 
 
@@ -1513,6 +1516,9 @@ def test_a_later_wildcard_line_reaching_into_a_decision_path_goes_red(tmp_path: 
     assert any("docs/adr/" in finding for finding in codeowners_findings(root)), codeowners_findings(root)
     (tmp_path / "outside").mkdir()
     outside = _instance(tmp_path / "outside", "/docs/adr/ @owner\n/decisions/gates.yaml @owner\n/tools/*.md @other\n")
+    (tmp_path / "anywhere").mkdir()
+    anywhere = _instance(tmp_path / "anywhere", "/docs/adr/ @owner\n/decisions/gates.yaml @owner\n*.rst @other\n")
+    assert any("docs/adr/" in finding for finding in codeowners_findings(anywhere)), codeowners_findings(anywhere)
     assert codeowners_findings(outside) == []
 
 
