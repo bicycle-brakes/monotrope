@@ -804,6 +804,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/model-catalog-catch-up/plan.md`](changes/model-catalog-catch-up/plan.md) | draft | none | 2026-12-06 | coding-harness-xzjs |
 | [`changes/model-catalog-catch-up/research.md`](changes/model-catalog-catch-up/research.md) | draft | none | 2026-12-05 | coding-harness-xzjs |
 | [`changes/model-catalog-catch-up/spec.md`](changes/model-catalog-catch-up/spec.md) | draft | none | 2026-12-06 | coding-harness-xzjs |
+| [`changes/model-registry-core/research.md`](changes/model-registry-core/research.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
 | [`changes/one-model-registry/decisions.md`](changes/one-model-registry/decisions.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
 | [`changes/one-model-registry/design.md`](changes/one-model-registry/design.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
 | [`changes/one-model-registry/findings.md`](changes/one-model-registry/findings.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
