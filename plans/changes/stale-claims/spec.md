@@ -3,8 +3,8 @@ title: "Spec — stale-claims"
 status: draft
 implementation_status: none
 date: 2026-12-06
-last_reviewed: 2026-12-06
-updated: 2026-12-06
+last_reviewed: 2026-12-07
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-3npe
@@ -32,8 +32,8 @@ Make abandoned claims visible and keep lane status aligned with actual work (bea
 
 - **Lane:** a worktree and its change; its recorded branch is the `branch: <name>` note written when the lane opens.
 - **Parked lane:** an open bead labelled `parked`. Parking applies when the orchestrator stops working an idle lane in this session, including for a maintainer question, a denied step or session end; appetite alone does not park it.
-- **Age:** elapsed time since the committer date of the newest branch commit absent from `origin/main`, or, when there is no such commit or recorded branch, since `in_progress_since` in the claim note; legacy claims without that time use `updated_at` and disclose that fallback. Seven days means 168 hours.
-- **N:** `lanes` in the root `harness-limits.yaml`, default 3, changed by commit. A running job has a running `scripts/jobs.py` record whose working directory is the lane worktree; an interactive session without such a record counts as having no running job. An eligible lane has no running job and its bead is writable by the invoker.
+- **Age:** elapsed time since the committer date of the newest branch commit absent from `origin/main`, or, when there is no such commit or recorded branch, since the newest `in_progress_since` claim line, retaining older lines as history; legacy claims without that time use `updated_at` and disclose that fallback. Seven days means 168 hours.
+- **N:** `lanes` in the root `harness-limits.yaml`, default 3, changed by commit. A running job has a running `scripts/jobs.py` record whose working directory is the lane worktree; an interactive session without such a record counts as having no running job. An eligible lane has no running job, its recorded branch is not missing from origin, and no other actor holds its bead claim. A session is non-first when the session-start marker registers another writing session in this repository; claims use the session actor.
 
 ## Acceptance criteria
 
@@ -65,18 +65,18 @@ Make abandoned claims visible and keep lane status aligned with actual work (bea
     *Refuted by:* an empty reason is accepted, a later invocation inherits the exception, or a required note lacks the reason.
 14. When an exception is used because the N cap blocks, the oldest eligible lane by the age above is parked and the handover shows the exception and parking.
     *Refuted by:* a younger eligible lane is parked or the handover omits the exception.
-15. If parking is refused or every in-progress lane has a running job, the exception does not start the new lane.
-    *Refuted by:* a new claim is made despite a refused parking write or a running job.
+15. If the N cap blocks and parking is refused or no in-progress lane is eligible, the exception does not start the new lane.
+    *Refuted by:* a new claim is made when the N cap blocks despite a refused parking write or no eligible lane.
 
-16. When the orchestrator stops working an idle lane in this session, the session-end and night-run procedures call `scripts/new_change.py --park <bead>`.
+16. When the first writer stops working an idle lane in this session, the session-end and night-run procedures call `scripts/new_change.py --park <bead>`.
     *Refuted by:* either procedure omits the park step for a stopped idle lane.
 17. When a new lane is created, its branch is pushed to origin immediately.
     *Refuted by:* creation reports success while its branch has not been pushed.
-18. If a recorded branch is absent from origin, the check reports it immediately as missing on origin, regardless of its age or a local copy.
+18. If a recorded branch is absent from origin, the check reports a separate “branch missing on origin” finding immediately, excludes it from stale counts and parking, and retains its lane slot, regardless of age or a local copy.
     *Refuted by:* an absent origin branch is silently treated as fresh.
 19. When a lane is claimed, one claim note records `branch: <name>` and `in_progress_since: <UTC time>`.
     *Refuted by:* either line is absent from the claim note.
-20. If the invoker is a non-first writing session, parking and over-limit operations are refused with a notice and its tracker write is limited to its own claim and its single branch-and-time note.
+20. If the invoker is a non-first writing session, parking and over-limit operations are refused with a notice and its tracker writes are limited to its own claim and its single branch-and-time note; removing `parked` on resume is part of the claim write.
     *Refuted by:* a non-first session parks, uses an exception, or writes other tracker data.
 21. If the tracker tool is unavailable, the limit and resume use the bead export, disclose that it may lag, and skip tracker writes with a notice.
     *Refuted by:* an unavailable export is treated as empty, a skipped write is silent, or the limit is bypassed.
@@ -86,6 +86,25 @@ Make abandoned claims visible and keep lane status aligned with actual work (bea
     *Refuted by:* an unnecessary exception starts a lane or parks one.
 24. If only the 2N cap blocks and fewer than N lanes are in progress, an authorised exception starts the lane without parking another.
     *Refuted by:* an eligible exception parks a lane or is refused solely for that cap.
+
+25. When a non-first session ends with an idle lane, it writes a handover comment naming the lane for the first writer.
+    *Refuted by:* the session ends without that comment.
+26. When the first writer next runs the stale check after that comment, the check lists the lane for the first writer to park.
+    *Refuted by:* the lane is omitted or is silently parked by the check.
+27. When a branchless bead is parked, its note says `no branch recorded`.
+    *Refuted by:* parking fails solely for the absent branch or invents a branch.
+28. When a branchless bead is resumed, it uses `--branch <name>` or the branch of the change folder whose header names the bead; if neither is available it refuses and identifies the missing branch.
+    *Refuted by:* it guesses a branch or proceeds without one.
+29. When a new lane is created, the change folder and regenerated index are committed before the branch is pushed.
+    *Refuted by:* a successful push lacks that commit.
+30. If the branch push fails, creation reports failure without claiming the bead and preserves the worktree, branch and folder for `--resume` to retry the push.
+    *Refuted by:* a claim is made, assets are removed, or retry cannot push them.
+31. When a session handover is prepared, it lists open beads labelled `parked` and exceptions recorded in the preceding seven days.
+    *Refuted by:* a parked bead or a qualifying exception is absent.
+32. When a parking or exception is recorded, its note starts respectively with `parked: <UTC> branch: <name> reason: <text>` or `over-limit: <UTC> reason: <text>`.
+    *Refuted by:* the relevant note lacks the required prefix or fields.
+33. When the stale check reads tracker data, it uses the live tracker if available, otherwise the export with a lag notice.
+    *Refuted by:* it uses an export despite an available tracker or silently falls back.
 
 ## Non-goals
 
