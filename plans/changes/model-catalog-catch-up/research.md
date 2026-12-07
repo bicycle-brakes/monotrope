@@ -137,7 +137,7 @@ ids it reads: GLM-5.3-Flash No / 0 days; Qwen3.8 Flash No / 0 days;
 MiniMax-M3 No / 0 days; GPT-6 Luna No / Not ZDR; Claude Haiku 5.5 No / Not ZDR
 (docs/go gives 30 days for the last two). No longer retention and no training
 use: criterion 9 does not stop the change, and the five records carry the
-re-reading (gelesen 2026-12-06, valid_until 2027-01-06).
+re-reading (gelesen 2026-12-06, valid_until 2027-01-05, the reading plus 30 days; corrected on 2026-12-07 from 2027-01-06).
 
 The console table names one LongCat model, "LongCat-2.5" (No / 0 days), and
 "Hy4 flash" (new). Ids are not printed there. Pi's live Go catalog was read
