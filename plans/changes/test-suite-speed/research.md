@@ -110,3 +110,61 @@ Matched by search; the runner adds what its finders propose.
 - Only if per-slot production costs (declaration parse, leak-check scope, `TICK`) are in scope: `scripts/stage2_research_run.py`, `scripts/stage2_research_dispatch.py`, `scripts/stage2_availability.py`, `scripts/stage2_research_store.py`. This would go beyond a test-only bounded change and should be named in the interview.
 
 Nothing was designed, recommended, rated or changed in this phase.
+
+## Measurement — 2026-12-07 (orchestrator, step 1 of the maintainer's decision Q-1)
+
+One full run with `--durations=50` on this branch (cut from `origin/main` 122dfd932), 6 xdist workers, detached job `20261207T153800Z-4c5bc4`: 8,440 passed, 4 failed, 17 skipped in 1,890 s wall time. The 50 slowest calls sum to 1,656 s of worker time; 49 of them are in `tests/test_stage2.py`, one in `tests/test_stage2_fail_fast.py`. The four failures are three process-timing tests (bead coding-harness-oag7's family) and `test_the_plans_registry_staleness_check_runs_green_here`; they are not this change's topic.
+
+```text
+102.12s call tests/test_stage2.py::test_guard_proof_requires_clean_green_without_the_switch
+77.77s call tests/test_stage2.py::test_guard_repairs_write_statuses_and_marks_only_after_complete_proof
+57.22s call tests/test_stage2.py::test_repair_prose_alone_still_needs_fixed_lines
+54.22s call tests/test_stage2.py::test_guard_proof_uses_attempt_code_and_planted_switch
+45.00s call tests/test_stage2.py::test_guard_form_keeps_other_repair_forms_and_environments_strict
+41.94s call tests/test_stage2.py::test_a_failed_repair_puts_every_status_back_as_it_stood
+34.74s call tests/test_stage2.py::test_guard_switch_must_appear_in_the_named_test
+33.44s call tests/test_stage2_fail_fast.py::test_claimed_unwritten_missing_ledger_proof_is_rejected_later
+33.32s call tests/test_stage2.py::test_repair_rejects_unknown_claimed_fixes[{id}:
+32.99s call tests/test_stage2.py::test_repair_rejects_unknown_claimed_fixes[-
+32.86s call tests/test_stage2.py::test_repair_rejects_unknown_claimed_fixes[-
+32.68s call tests/test_stage2.py::test_repair_rejects_unknown_finding_shaped_identifiers[L]
+32.39s call tests/test_stage2.py::test_repair_marks_no_proof_when_the_named_test_does_not_pass_fixed_code[fail]
+32.25s call tests/test_stage2.py::test_repair_rejects_unknown_claimed_fixes[{id}:
+32.22s call tests/test_stage2.py::test_repair_refuses_environment_only_red_first_evidence
+32.12s call tests/test_stage2.py::test_nonempty_repair_still_requires_answer_proof
+31.86s call tests/test_stage2.py::test_repair_rejects_unknown_claimed_fixes[**{id}:**
+31.69s call tests/test_stage2.py::test_repair_marks_no_proof_when_the_named_test_does_not_pass_fixed_code[skip]
+31.52s call tests/test_stage2.py::test_repair_marks_no_proof_when_the_named_test_does_not_pass_fixed_code[xfail]
+31.51s call tests/test_stage2.py::test_each_taken_row_needs_exactly_one_fixed_line[unknown]
+31.37s call tests/test_stage2.py::test_repair_rejects_unknown_claimed_fixes[**{id}:**
+31.22s call tests/test_stage2.py::test_repair_rejects_unknown_finding_shaped_identifiers[QA]
+30.78s call tests/test_stage2.py::test_repair_rejects_unknown_claimed_fixes[-
+30.59s call tests/test_stage2.py::test_repair_rejects_unknown_claimed_fixes[**{id}:**
+30.53s call tests/test_stage2.py::test_each_taken_row_needs_exactly_one_fixed_line[missing]
+29.88s call tests/test_stage2.py::test_repair_scope_uses_pre_attempt_rows
+29.88s call tests/test_stage2.py::test_each_taken_row_needs_exactly_one_fixed_line[doubled]
+29.72s call tests/test_stage2.py::test_repair_rejects_unknown_finding_shaped_identifiers[F]
+29.34s call tests/test_stage2.py::test_repair_scope_refusal_restores_attempt_and_keeps_diagnostic
+28.69s call tests/test_stage2.py::test_repair_retry_restores_aliased_and_directory_inputs_without_following
+28.65s call tests/test_stage2.py::test_guard_answer_requires_explicit_row_authorisation[empty-reason]
+28.28s call tests/test_stage2.py::test_repair_rejects_unknown_claimed_fixes[{id}:
+27.57s call tests/test_stage2.py::test_each_repair_attempt_leaves_an_audit_line_the_count_reads
+27.34s call tests/test_stage2.py::test_neutralized_whole_lines_survive_quote_cut
+27.32s call tests/test_stage2.py::test_guard_answer_requires_explicit_row_authorisation[single-quoted-reason]
+27.17s call tests/test_stage2.py::test_guard_answer_requires_explicit_row_authorisation[only-quoted-reasons]
+26.50s call tests/test_stage2.py::test_no_work_attempt_is_rejected[repair-time-body-only]
+26.35s call tests/test_stage2.py::test_a_red_first_interpreter_that_cannot_start_pytest_fails_the_attempt
+25.83s call tests/test_stage2.py::test_guard_answer_requires_explicit_row_authorisation[quoted-reason]
+25.70s call tests/test_stage2.py::test_guard_answer_requires_explicit_row_authorisation[double-quoted-reason]
+25.46s call tests/test_stage2.py::test_a_failed_repair_writes_no_fixed_status
+25.39s call tests/test_stage2.py::test_repair_never_reads_the_glm_key
+25.12s call tests/test_stage2.py::test_guard_answer_requires_explicit_row_authorisation[text-row]
+25.09s call tests/test_stage2.py::test_guard_source_reads_the_definition_pytest_collected
+24.93s call tests/test_stage2.py::test_no_work_attempt_is_rejected[repair-same-bytes]
+24.89s call tests/test_stage2.py::test_repair_routes_glm_5_3_then_its_repair_then_sonnet
+24.74s call tests/test_stage2.py::test_no_work_attempt_is_rejected[repair-findings-only]
+24.66s call tests/test_stage2.py::test_repair_rejects_unknown_loop_id_without_loop_rows
+24.66s call tests/test_stage2.py::test_no_work_attempt_is_rejected[repair-no-edit]
+24.52s call tests/test_stage2.py::test_guard_answer_requires_explicit_row_authorisation[without-a-reason]
+=========================== short test
+```
