@@ -1,0 +1,90 @@
+---
+title: "Plan — model-registry-core"
+status: draft
+implementation_status: none
+date: 2026-12-08
+last_reviewed: 2026-12-08
+updated: 2026-12-08
+supersedes: null
+superseded_by: null
+bead: coding-harness-wq1m
+owner: Data Architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: codex, version: "2026-12-08"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [plan, model-routing]
+---
+
+# Plan — model-registry-core
+
+```text
+For you:     Workflow models have one maintainer-held registry and every call is checked against provider terms.
+Done when:   Route, fallback and admission fault tests pass and make verify is green.
+Appetite:    16 hours of phase 4 including repair; stop at the limit.
+Not now:     Hermes configuration, a graphical editor and automatic model selection.
+Pre-mortem:  suppose it failed: most likely because one call path bypassed the shared admission check.
+Starts unless you say stop.
+```
+
+## Files and steps
+
+1. Done before this attempt (orchestrator, commit 9f71b42a5 and its follow-up): `model-registry.yaml` (held; orchestrator): declare versioned step and swarm-role routes with endpoint, model, transport, effort, data class, timeout, attempts and ordered fallbacks, adopting pull request #504 routes unchanged; manual phases have no timeout or attempt count, and research roles including topic author, finders, finder merge and judge retain `research-swarm-limits.yaml`; preserve current reviewer, availability-probe and spec-review limits and retry intervals, and represent existing unlimited work calls explicitly. Declare endpoint-specific exit-status and output patterns for limits and unreachable failures; cost-filled seats draw candidates from the declared endpoint’s admitted models; include every `.claude/agents/` model and the Sonnet draft fallback at medium effort. `provenance.yaml` (held; orchestrator): reserve the registry as `human-decided`.
+2. `scripts/model_registry.py` (new): validate and resolve the complete registry, rejecting missing or malformed route records. `scripts/model_admission.py` (new): consolidate endpoint, allowlist, exclusion, reading and expiry checks into one fail-closed call boundary; preserve the terms and public-data exceptions in spec criterion 3 and the documented interactive-session limitation. Announce a refused route and advance; advance on usage limits or an unreachable provider, and retain existing retry and fallback triggers for unmatched failures.
+3. `scripts/stage2.py`, `scripts/stage2_go.py`, `scripts/stage2_availability.py`, `scripts/stage2_swarm.py`, `scripts/stage2_free.py`, `scripts/stage2_research_dispatch.py`, `scripts/stage2_research_run.py`, and `scripts/stage2_research_judge.py`: replace independent choices and admission paths with registry resolution and shared admission; preserve call retries, leak checks, snapshots and cost ordering. Enumerate every dispatch in these files before editing; pass every primary, retry, fallback, probe and swarm call through the same boundary. A route unavailable or refused must not become an unchecked call. `scripts/stage2_availability.py` and `scripts/stage2_research_run.py` validate the one-run `--seats` override against endpoint research-purpose admission and applicable terms, including the free exemption, and record it in the run record.
+4. Moved to part 2 (bead `coding-harness-1nuy`): the kit registry skeleton and empty-repository probe.
+5. `tests/test_model_registry.py` (new): compare all agent frontmatter models with their registry entries and exercise schema, every verb and role, routing, cost order and planted faults (drift tests: part 2). `tests/test_model_endpoints.py`, `tests/test_stage2.py`, `tests/test_stage2_declaration.py`, `tests/test_stage2_terms_expiry.py`, `tests/test_stage2_zai_terms.py`, `tests/test_stage2_go_access.py`, `tests/test_stage2_availability.py`, `tests/test_stage2_swarm.py`, `tests/test_stage2_research_dispatch.py`, and `tests/test_stage2_research_judge.py`: adapt existing fixtures and add cross-route admission, fallback and leak-check regressions.
+6. Moved to part 2 (bead `coding-harness-1nuy`): the broader WORKFLOW and AGENTS.md alignment and the blocking documentation check; the three draft prompt corrections are in step 10.
+7. Moved to part 2 (bead `coding-harness-1nuy`): ADR 0027, the amendments of the routing ADRs, the `flash_swarm` removal and the runner drift test.
+8. `plans/changes/model-registry-core/spec.md`, `plans/changes/model-registry-core/design.md`, `plans/changes/model-registry-core/plan.md`, and `plans/changes/model-registry-core/findings.md`: maintain review dispositions and evidence. Count added plus deleted implementation lines excluding tests and generated files: above 800 requires two independently reviewable pull requests with a verified boundary: registry reader and shared admission first, runner routes second; the final one closes the bead.
+
+Held files are orchestrator bootstrap edits after the accepted implementation attempt, never assigned to the Stage-2 implement or repair attempt. The orchestrator supplies the registry and provenance edits as input before dependent integration verification, without making the attempt commit held paths. This change depends on the independently delivered Z.ai replacement (bead `coding-harness-364q`); verify its actual merged behavior before integration. This change builds the Sonnet draft fallback at medium effort; before it merges, two failed Codex drafts stop with a named reason instead of dispatching GLM. The OpenCode Go write route is deferred until a confined write-capable route exists. Split (maintainer, 2026-12-08, decisions.md#Q-35): this change is part 1 — a working registry, shared admission and every runner and swarm route resolved from it; the legacy `flash_swarm` block stays in `model-endpoints.yaml` until part 2 removes it, and part 1 removes every code read of it (Q-41). Part 2 (bead `coding-harness-1nuy`) carries criteria 10, 11, 13, 20 and 25.
+
+9. `model-endpoints.yaml` (held; orchestrator): consolidate each endpoint's models into one list with research, ladder, free and Flash purpose membership, preserving the existing sets and terms; remove obsolete spec-review limit declarations. `model-registry.yaml` (held; orchestrator): add log-evidenced Codex and Claude limit patterns, recording the run for each, or report an empty list when no limit was observed. The implement attempt must not edit either held file.
+10. `prompts/02-spec.md`, `prompts/02b-design.md`, and `prompts/03-plan.md` (held; orchestrator): correct the draft fallback to Sonnet after the accepted attempt. The attempt does not edit these files.
+11. Runner and swarm readers named above derive purpose sets from the endpoint list; remove every read of `flash_swarm`, read time limits, attempt counts and retry pauses only from the registry except research-swarm limits, and skip remaining routes on a recognized limit for their endpoint.
+
+## Verification
+
+```sh
+.venv/bin/python -m pytest -q -p no:cacheprovider tests/test_model_registry.py tests/test_model_endpoints.py tests/test_stage2_terms_expiry.py tests/test_stage2_go_access.py tests/test_stage2_research_dispatch.py tests/test_kit.py tests/test_kit_probe.py
+python3 scripts/jobs.py start -- make verify
+```
+
+Check the detached job's exit using `python3 scripts/jobs.py list`; starting it is not evidence that it passed.
+
+## Criterion ledger
+
+- 1: not yet written tests/test_model_registry.py::test_all_step_and_swarm_routes_resolve_from_registry — a route still uses an independent value.
+- 2: not yet written tests/test_model_registry.py::test_registry_is_human_decided — an agent-editable registry is accepted.
+- 3: not yet written tests/test_model_registry.py::test_all_call_paths_use_shared_admission — a call bypasses admission or an explicit exception is lost.
+- 4: not yet written tests/test_model_registry.py::test_missing_invalid_and_expired_terms_refuse_all_routes — an invalid record dispatches.
+- 5: not yet written tests/test_model_registry.py::test_every_attempt_runs_leak_check — a retry or fallback dispatches without a scan.
+- 6: not yet written tests/test_model_registry.py::test_implement_and_repair_fallback_order — implement differs from Sonnet then Codex, repair differs from Codex twice then Sonnet, or an unconfined Go write route is tried.
+- 7: not yet written tests/test_model_registry.py::test_codex_draft_and_review_effort — either dispatch uses another effort.
+- 8: not yet written tests/test_model_registry.py::test_codex_repair_effort — repair uses another effort.
+- 9: not yet written tests/test_model_registry.py::test_review_ladder_uses_declared_cost — list order overrides cost.
+- 12: not a test — phase-6 review inspects the fixed registry and dispatch architecture; a new routing service or selection outside the declared cost policy refutes it.
+- 14: not a test — pull request review measures the implementation diff and verifies the split when it exceeds 800 added plus deleted lines excluding tests and generated files; one larger pull request refutes it.
+
+- 15: not yet written tests/test_model_registry.py::test_refusal_notifies_and_advances — a refused route dispatches or the next route is skipped without notice.
+- 16: not yet written tests/test_model_registry.py::test_limit_and_unreachable_failures_advance_preserving_retries — a recognized limit stops or an unmatched failure bypasses existing retries.
+- 17: not yet written tests/test_model_registry.py::test_bounded_and_spike_explore_use_haiku — any model other than Haiku is selected.
+- 18: not yet written tests/test_model_registry.py::test_last_draft_fallback_is_sonnet — a model other than Sonnet or an effort other than medium is selected last.
+- 19: not yet written tests/test_model_registry.py::test_codex_implement_effort — implement uses a value other than medium.
+
+- 21: not yet written tests/test_model_registry.py::test_agent_frontmatter_matches_registry — an omitted agent or changed model passes.
+- 22: not yet written tests/test_model_registry.py::test_seat_override_is_recorded_and_admitted — an research-ineligible or terms-invalid model is accepted, an eligible free model is refused, a selection persists, or the run record omits it.
+- 24: not yet written tests/test_model_registry.py::test_cost_filled_candidates_match_admitted_endpoint_models — the candidate set differs from admitted endpoint models.
+
+- 26: not yet written tests/test_model_registry.py::test_purpose_membership_uses_one_endpoint_list — separate lists govern membership or a purpose set changes.
+- 27: not yet written tests/test_model_registry.py::test_flash_swarm_block_is_not_read — loop startup or skipped models depend on the block.
+- 28: not a test — review each declared limit pattern against its retained run log and confirm empty lists are reported where no limit was observed.
+- 29: not a test — review the three prompt lines for the Sonnet draft fallback.
+
+## Not touched
+
+Hermes configuration, customer instances, provider data restrictions, leak-check policy, historical model names, graphical interfaces and per-project selection stay outside this change.
+
+## Time used
+
+2026-12-07 23:47:44–23:50:22 UTC, 158 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
