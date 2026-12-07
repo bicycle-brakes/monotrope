@@ -1300,6 +1300,8 @@ Reviewed commit: 5985b7d06edde96dac4879ce2e4401885ab9032f
 Phase 6 verdict: codex 01a24ea9-11e9-7ad2-b950-7a68e0039c4e, 2026-12-07
 Reviewer session: codex 01a24ea9-11e9-7ad2-b950-7a68e0039c4e — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
 
-P6-R1 stays open: the change was cut at twice its appetite (maintainer rule of
-2026-12-06) and this draft pull request lists it; the follow-up bead
-`coding-harness-n387` carries it.
+P6-R1 is repaired in this pull request before it merges (maintainer, 2026-12-07):
+`read_sidecar` refuses an envelope that holds both inline records and a sidecar
+reference, so the runner, the census and the handoff gate refuse alike, the
+runner before any model call. The wider shared validation stays with the
+follow-up bead `coding-harness-n387`.
