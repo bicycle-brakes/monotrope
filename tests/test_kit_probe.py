@@ -92,6 +92,8 @@ def test_probe_preserves_explicit_python(
 
     environment = _child_environment(tmp_path / "target", monkeypatch)
 
-    expected = str(Path.cwd() / caller_value) if is_relative_path else caller_value
+    # The caller stood in tmp_path; the expectation names that directory literally instead of reading the
+    # process's cwd again, so a probe that joins to any other directory goes red (loop row L1-5).
+    expected = str(tmp_path / caller_value) if is_relative_path else caller_value
     assert environment.get("PYTHON") == expected
     assert "BEAD_RENDER" not in environment, "the child suite must not see this repository's tracker"

@@ -69,3 +69,18 @@ The probe was run in three forms on the same tree:
 | C, bare, floor interpreter | `python3.12 scripts/kit/probe.py --strict`, `PYTHON` unset | exit 2: `BLOCK` — 2 red cases without a declared reason |
 
 Cause (read in the code, consistent with the three results): the probe starts the throwaway repository's suite with its own interpreter (`sys.executable`, `scripts/kit/probe.py` line 509) but hands down the caller's environment without `PYTHON` (line 505). The two cases run `bash scripts/verify_all.sh --list` inside the throwaway repository, which has no `.venv`; `verify_all.sh` then takes the `python3` on PATH that imports PyYAML, or exits 2 with "no python3 with PyYAML" (lines 53–65) — on this machine PATH's `python3` is 3.9.6. With `PYTHON` exported (form A, `make verify`, CI) the same two cases are green. `verify_all.sh` behaves as its comment says ("Whoever needs another place sets $PYTHON"); the probe is the caller that knows the interpreter and does not pass it on. The failure messages of the two cases themselves were not captured (the probe runs pytest with `--tb=no`).
+
+## Measurement at base and head — 2026-12-07 (orchestrator, detached job `20261207T231122Z-6af66e`)
+
+The probe runs in process (`probe.fahre()` and `probe.pruefe()`, script `measure_case.py` in the session scratchpad), so each named case's presence and outcome is read from the case map. Base is `122dfd932` (the branch base, `origin/main`); head is `7fc7dd737` (the last code commit, the accepted implement attempt). Both checkouts use the same locked `.venv`.
+
+| Commit | Form | Invoked | `sys.executable` after the guard | `test_runner_reports_what_it_cannot_run` | `test_the_runner_still_admits_what_it_cannot_do_at_all` | Cases (red) | Verdict |
+|---|---|---|---|---|---|---|---|
+| base `122dfd932` | A, gate form | `PYTHON=<checkout>/.venv/bin/python .venv/bin/python` | `<checkout>/.venv/bin/python`, 3.12.15 | present, green | present, green | 1,806 (52) | no BLOCK |
+| base `122dfd932` | C, bare, floor interpreter | `env -u PYTHON python3.12` | `<checkout>/.venv/bin/python3`, 3.12.15 (re-executed by the venv guard) | present, **red** | present, **red** | 1,806 (54) | **BLOCK: 2 red cases without a declared reason** |
+| head `7fc7dd737` | A, gate form | as above | `<checkout>/.venv/bin/python`, 3.12.15 | present, green | present, green | 1,806 (52) | no BLOCK |
+| head `7fc7dd737` | C, bare, floor interpreter | as above | `<checkout>/.venv/bin/python3`, 3.12.15 | present, **green** | present, **green** | 1,806 (52) | no BLOCK |
+
+Form B (bare, PATH's `python3`, 3.9.6, `env -u PYTHON python3 scripts/kit/probe.py --strict`) stops at import at both commits: `ModuleNotFoundError: No module named 'yaml'`, and the venv guard cannot re-execute under 3.9 (`venv-guard: the dependency 'yaml' is missing ... run make venv`). It is recorded and shows nothing, as decided (S-19).
+
+**Reproduction of the failure (criterion 5), at base `122dfd932`:** a kit copy built by `probe._baue()` into an empty directory (no `.venv`); the first `python3` on PATH is `/usr/bin/python3`, Python 3.9.6, which does not import PyYAML. Command: `env -u PYTHON bash scripts/verify_all.sh --list`. Output: `no python3 with PyYAML — build the locked environment with make venv, or set $PYTHON` (`scripts/verify_all.sh` exits 2 at that line; the recorded `exit 0` in the job log is the pipe's `tail`). This is the message both named cases meet in the throwaway repository when the probe hands no `PYTHON` down; with the fix the probe hands its own interpreter down and both cases are green in form C.
