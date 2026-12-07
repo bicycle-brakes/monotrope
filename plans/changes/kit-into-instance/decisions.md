@@ -155,3 +155,18 @@ context: |
 In the context of a target that must keep receiving improvements, facing a choice between a simple pin with update later, update with a three-way merge now, and no pin, we decided to build the update mechanics with a three-way merge now, to have install and update before the proof, accepting that the date of 2026-12-21 is harder to hold — 2026-12-07
 
 Consequence for earlier records: Q-6 of the change kit-install (2026-10-13, install and update split, update in coding-harness-66q) no longer holds for the order; coding-harness-66q's update rulings move into this change.
+
+## Q-10 · K5: how the runner verifies in a target — one contract for every project
+
+asked: 2026-12-07
+answer: "Ja — the same contract everywhere: the runner verifies through the gate list in the kit's format, and each project enters its own verification commands there; no second way. Said before it, as the principle: 'Ziel ist es, das Framework und den Runner für verschiedene Projekte nutzen zu können, ich möchte nicht, dass für lakeswitch sonderlocken gebaut werden.'"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the verification step the runner runs after every implementation and repair, in a repository that is not this one.
+  Intention: lakeswitch-ai has no make verify; its own decisions/gates.yaml is schema_version 1 (gates by kind, no command entries, read by its product command lakeswitch verify), while the runner executes the command entries of this repository's schema_version 3 list. The orchestrator first recommended the target's own list (not checked, wrong), then a verify_command entry (a second way only lakeswitch-ai needed); the maintainer's principle ruled both out.
+  Today: the runner runs the gate list at the root it is given, in process; its messages say make verify.
+  Repository change: none in the mechanism — a project with one verification command enters one gate (npm test, cargo test, lakeswitch verify); the runner's messages say verify. No reader for another gate schema, no extra parameter.
+  Architecture change: none; the gate list in the kit's format is the one interface. Open consequence: the kit's gate list and a project's own file can collide at the same path (lakeswitch-ai holds decisions/gates.yaml for its product) — where kit-owned files live in a target is asked next.
+
+In the context of a runner that must verify in different projects, facing a target whose own gate file has another format at the same path, we decided that the gate list in the kit's format is the one contract and each project enters its commands there, to build nothing specially for one project, accepting that a project whose own file occupies the path needs the kit's files somewhere they cannot collide — 2026-12-07
