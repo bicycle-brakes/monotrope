@@ -80,6 +80,13 @@ def test_guard_environment_gate_script_travels_with_its_gate() -> None:
     assert probe.rolle(script)[0] == "mechanismus", "the kit carries the gate without its script"
 
 
+def test_the_lane_limit_file_travels_with_its_readers() -> None:
+    """An adopter receives the limit file and the check that fails without it."""
+    assert (REPO_ROOT / "harness-limits.yaml").is_file()
+    for path in ("harness-limits.yaml", "scripts/stale_claims.py", "scripts/new_change.py"):
+        assert probe.rolle(path)[0] == "mechanismus", f"{path} does not travel"
+
+
 def test_every_rule_carries_a_reason() -> None:
     """The reason stands in the rule, not in the head of the person handing over."""
     ohne = [r["prefix"] for r in probe.regeln() if not r.get("reason", "").strip()]

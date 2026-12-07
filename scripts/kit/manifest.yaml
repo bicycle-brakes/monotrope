@@ -202,6 +202,12 @@ rules:
   - prefix: scripts/new_change.py
     rolle: mechanismus
     reason: "der Einstieg. Gehoert wp-p1-verbesserung-wei1; hier nur klassifiziert, nicht kopiert bearbeitet"
+  - prefix: scripts/stale_claims.py
+    rolle: mechanismus
+    reason: "the stale-claim check that scripts/new_change.py imports for the tracker read and the lane limit (bead coding-harness-3npe)"
+  - prefix: harness-limits.yaml
+    rolle: mechanismus
+    reason: "a skeleton each repository fills with its own lane count; scripts/new_change.py and scripts/stale_claims.py read it and fail visibly without it (bead coding-harness-3npe)"
   - prefix: scripts/check_worktree_state.sh
     rolle: mechanismus
     reason: "der Waechter, den new_change.py als Vorbedingung aufruft (Bead cke) — ohne ihn blockt der Einstieg in Phase 1"

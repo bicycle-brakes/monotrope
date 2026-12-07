@@ -90,3 +90,5 @@ Spec review commit: c3d90f975166980c0dfb7b724a3633b8520aae1f
 | S-34 | [AMBIGUITY] | SPEC | base | spec.md:75 (AC18), spec.md:40 (AC1), spec.md:42 (AC2), spec.md:52 (AC7) | Example: a recorded branch is missing on origin, and its `in_progress_since` is less than 168 hours old. Reading A: "missing on origin" is one of the stale claims. The `lane-watch.log` summary counts it, and the handover marks it stale. Reading B: it is a separate report next to the stale list. The bead becomes stale only when its fallback age reaches 168 hours, so the handover shows it unmarked and the summary count leaves it out. AC2's refutation, "count differs from the shared check", then compares different numbers depending on the reading. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-07: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1436 files, 6899 commits, 12 rules.
+
+Stage-2 call, 2026-12-07: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1436 files, 6908 commits, 12 rules.

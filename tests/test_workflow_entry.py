@@ -66,21 +66,35 @@ def _init_git(repo: Path) -> None:
     run("config", "user.email", "test@example.invalid")
     run("config", "user.name", "Test")
     (repo / ".gitkeep").write_text("", encoding="utf-8")
+    (repo / "harness-limits.yaml").write_text("lanes: 3\n", encoding="utf-8")
     run("add", "-A")
     run("commit", "-m", "fixture", "--quiet")
+    # A new lane starts from origin/main and pushes its branch there.
+    origin = repo.parent / f"{repo.name}-origin.git"
+    run("init", "--bare", "--quiet", str(origin))
+    run("remote", "add", "origin", str(origin))
+    run("push", "--quiet", "origin", "main")
+
+
+def _lane_plans(repo: Path, name: str = "probe") -> Path:
+    """The plans/ tree of the lane's own worktree."""
+    return repo / ".claude" / "worktrees" / name / "plans"
 
 
 @pytest.fixture
 def workflow(tmp_path, monkeypatch):
     """Own plans/ tree, own bead export — never this repo's real tree."""
-    _init_git(tmp_path)
-    root = tmp_path / "plans"
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    _init_git(repo)
+    root = repo / "plans"
     (root / "changes").mkdir(parents=True)
     (root / "specs").mkdir()
-    monkeypatch.setattr(reg, "REPO", tmp_path)
+    monkeypatch.setattr(reg, "REPO", repo)
     monkeypatch.setattr(reg, "PLANS", root)
     monkeypatch.setattr(reg, "INDEX", root / "INDEX.md")
-    _write_bead_export(tmp_path, {OPEN_BEAD: "open", CLOSED_BEAD: "closed"})
+    _write_bead_export(repo, {OPEN_BEAD: "open", CLOSED_BEAD: "closed"})
     return root
 
 
@@ -103,10 +117,11 @@ def test_new_change_creates_the_folder_and_a_current_index(workflow, monkeypatch
     monkeypatch.setattr(new_change.dt, "date", PinnedDate)
     exit_code = new_change.main(["probe", "--bead", OPEN_BEAD])
     assert exit_code == 0
-    assert (workflow / "changes" / "probe" / "research.md").is_file()
-    assert reg.INDEX.is_file(), "the index was not rendered along"
+    lane = _lane_plans(workflow.parent)
+    assert (lane / "changes" / "probe" / "research.md").is_file()
+    assert (lane / "INDEX.md").is_file(), "the index was not rendered along"
     # qd7: a new document is born current, or the check behind `frontmatter-current` would report it.
-    scaffold = (workflow / "changes" / "probe" / "research.md").read_text(encoding="utf-8")
+    scaffold = (lane / "changes" / "probe" / "research.md").read_text(encoding="utf-8")
     assert f"\nupdated: {day.isoformat()}\n" in scaffold.split("\n---\n", 1)[0] + "\n"
 
 
@@ -115,9 +130,10 @@ def test_new_change_refuses_a_closed_bead(workflow) -> None:
     exit_code = new_change.main(["probe", "--bead", CLOSED_BEAD])
     assert exit_code == 2
     assert not (workflow / "changes" / "probe").exists(), "written despite a closed item"
+    assert not _lane_plans(workflow.parent).exists(), "a lane was opened despite a closed item"
 
 
-def test_new_change_refuses_a_detached_head(workflow, tmp_path) -> None:
+def test_new_change_refuses_a_detached_head(workflow) -> None:
     """The counter-check to the precondition from step 2a.
 
     A folder created on a detached HEAD hangs on a commit that no branch holds.
@@ -126,14 +142,14 @@ def test_new_change_refuses_a_detached_head(workflow, tmp_path) -> None:
     """
     subprocess.run(
         ["git", "checkout", "--detach", "--quiet", "HEAD"],
-        cwd=tmp_path,
+        cwd=workflow.parent,
         check=True,
         capture_output=True,
         text=True,
     )
     exit_code = new_change.main(["probe", "--bead", OPEN_BEAD])
     assert exit_code == 2
-    assert not (workflow / "changes" / "probe").exists(), "written despite BLOCK"
+    assert not _lane_plans(workflow.parent).exists(), "written despite BLOCK"
 
 
 @pytest.mark.usefixtures("workflow")
@@ -186,6 +202,7 @@ COMMAND_SKIP = pytest.mark.skipif(
 # real recipes carries its own copies.
 ENTRY_SCRIPTS = (
     "new_change.py",
+    "stale_claims.py",
     "plans_registry.py",
     "_verdict.py",
     "bead_render.py",
@@ -291,12 +308,13 @@ def test_make_change_delegates_to_scaffold(tmp_path: Path) -> None:
     direkt = _run_entry(direct_tree, "probe", "--bead", OPEN_BEAD)
     assert direkt.returncode == 0, direkt.stderr + direkt.stdout
 
-    research = make_tree / "plans" / "changes" / "probe" / "research.md"
+    made, direct = _lane_plans(make_tree), _lane_plans(direct_tree)
+    research = made / "changes" / "probe" / "research.md"
     assert research.is_file(), "the recipe created no scaffold"
-    assert sorted(p.name for p in (make_tree / "plans" / "changes" / "probe").iterdir()) == ["research.md"]
-    assert research.read_bytes() == (direct_tree / "plans" / "changes" / "probe" / "research.md").read_bytes()
-    index_bytes = make_tree.joinpath("plans", "INDEX.md").read_bytes()
-    assert index_bytes == direct_tree.joinpath("plans", "INDEX.md").read_bytes(), "the recipe left a stale index"
+    assert sorted(p.name for p in (made / "changes" / "probe").iterdir()) == ["research.md"]
+    assert research.read_bytes() == (direct / "changes" / "probe" / "research.md").read_bytes()
+    index_bytes = (made / "INDEX.md").read_bytes()
+    assert index_bytes == (direct / "INDEX.md").read_bytes(), "the recipe left a stale index"
 
     scaffold = research.read_text(encoding="utf-8")
     assert OPEN_BEAD in scaffold, "the scaffold lost its bead link"
@@ -376,7 +394,11 @@ def test_make_index_delegates_to_registry(tmp_path: Path) -> None:
     direkt = _run_entry(tree, "probe", "--bead", OPEN_BEAD)
     assert direkt.returncode == 0, direkt.stderr + direkt.stdout
 
+    # The lane's folder and index, brought into this tree as a merge would.
+    lane = _lane_plans(tree)
+    shutil.copytree(lane / "changes" / "probe", tree / "plans" / "changes" / "probe")
     index = tree / "plans" / "INDEX.md"
+    shutil.copy(lane / "INDEX.md", index)
     aktuell = index.read_bytes()
     index.write_text("# stale\n", encoding="utf-8")
 
@@ -434,7 +456,7 @@ def test_workflow_start_delegates_to_scaffold(workflow) -> None:
 
     # The documented invocation, run against the scaffold fixture.
     assert new_change.main(["probe", "--bead", OPEN_BEAD]) == 0
-    assert (workflow / "changes" / "probe" / "research.md").is_file()
+    assert (_lane_plans(workflow.parent) / "changes" / "probe" / "research.md").is_file()
 
     # Missing input: usage, never an inferred identifier, no folder.
     with pytest.raises(SystemExit) as auf:

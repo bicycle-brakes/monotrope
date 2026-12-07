@@ -309,6 +309,11 @@ OHNE_AUFRUFER: dict[str, str] = {
         "einem Menschen mit einer Vorgangs-ID gerufen; tests/test_workflow_entry.py "
         "faehrt es (Bead cke)"
     ),
+    "stale_claims.py": (
+        "Entry point and library, not a gate: it reads the machine's live tracker and origin refs for session "
+        "start, night-run wake and handover, and scripts/new_change.py imports it; "
+        "tests/test_stale_claims.py runs it"
+    ),
     "check_worktree_state.sh": (
         "Vorbedingung — new_change.py ruft es vor dem Schreiben auf; ein "
         "eigenes Gate haette keinen Gegenstand, denn die CI faehrt ohnehin "

@@ -2876,6 +2876,16 @@ def change_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rows: list[dic
         ("commit", "-m", "fixture", "--quiet"),
     ):
         subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True)
+    # A lane starts from origin/main and is pushed back; the limit file is required.
+    origin = tmp_path / "origin.git"
+    for args in (
+        ("init", "--bare", "--quiet", str(origin)),
+        ("remote", "add", "origin", str(origin)),
+        ("push", "--quiet", "origin", "main"),
+    ):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True)
+    (repo / "harness-limits.yaml").write_text("lanes: 3\n", encoding="utf-8")
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     root = repo / "plans"
     (root / "changes").mkdir(parents=True)
     (root / "specs").mkdir()
@@ -2893,7 +2903,8 @@ def change_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rows: list[dic
             return dt.date(2026, 11, 28)
 
     monkeypatch.setattr(new_change.dt, "date", PinnedDate)
-    return root
+    # Where the new lane's plans/ tree appears: in its own worktree.
+    return repo / ".claude" / "worktrees" / "probe" / "plans"
 
 
 def test_new_change_copies_bead_description(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
