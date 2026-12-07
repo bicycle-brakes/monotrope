@@ -40,6 +40,11 @@ asked: 2026-12-07
 answer: "der runner sollte mitreisen — and 'ja' to: the runner travels as code, its large test file stays here."
 answered_by: maintainer
 status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-37
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-46
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-66
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-8
 context: |
   Topic: the stage-2 runner (scripts/stage2*.py), which starts Codex, Sonnet and the review loop.
   Intention: the kit manifest leaves scripts/ home by its catch-all rule, so an installed kit carries the phases as prompts without the automation.
@@ -70,6 +75,9 @@ asked: 2026-12-07
 answer: "die mechanik muss mitreisen, welche modelle genau genutzt werden muss dann in der jeweiligen repo entschieden werden"
 answered_by: maintainer
 status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-22
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-55
 context: |
   Topic: models in a repository that receives the kit.
   Intention: stated by the maintainer unasked, after the runner question.
@@ -100,6 +108,15 @@ asked: 2026-12-07
 answer: "Ja — decisions/ with decisions/gates.yaml, the responsibilities in provenance.yaml and .github/CODEOWNERS belong to the target repository; install never overwrites them, and the kit's own probe gate does not run in a target."
 answered_by: maintainer
 status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-7
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-19
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-38
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-40
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-49
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-52
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-75
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-76
 context: |
   Topic: the folder decisions/ with the gate list decisions/gates.yaml, the responsibilities in provenance.yaml and .github/CODEOWNERS.
   Intention: the research found a contradiction — the architecture documents place these files on the target's side, while the kit manifest copies decisions/ as travelling and the probe's ownership code overwrites responsibilities and CODEOWNERS.
@@ -115,6 +132,15 @@ asked: 2026-12-07
 answer: "B: Jetzt vereinen. Eine Liste, das Export-Manifest entfällt. Das ist sauberer, aber mehr Umbau vor dem 21.12. — against the orchestrator's recommendation A (install reads the kit manifest, the export manifest stays until after the proof)."
 answered_by: maintainer
 status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-6
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-16
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-23
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-28
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-45
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-53
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-71
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-80
 context: |
   Topic: two lists that both say what travels — the kit manifest (scripts/kit/manifest.yaml: a role for every file, 129 travelling files) and the export manifest (scripts/export/manifest.yaml: the narrow core that produced lakeswitch-ai in September).
   Intention: the install command needs exactly one list; the two contradict each other on purpose (maintainer, 2026-09-20), a test holds that neither is derivable from the other, and the roadmap plans to unify them.
@@ -130,6 +156,13 @@ asked: 2026-12-07
 answer: "A — `python3 scripts/harness.py kit install <target>`; the logic lives in a module under scripts/kit/."
 answered_by: maintainer
 status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-4
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-17
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-18
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-21
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-44
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-88
 context: |
   Topic: the call that brings the kit into a repository.
   Intention: house rule 9 names one entry point for commands, scripts/harness.py (today: decide and log); scripts/kit/ already holds the probe and the manifest.
@@ -145,6 +178,22 @@ asked: 2026-12-07
 answer: "B — build the update mechanics now, with a three-way merge; against the orchestrator's recommendation A (a simple pin now, update after the proof)."
 answered_by: maintainer
 status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-3
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-9
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-10
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-11
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-14
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-35
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-36
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-41
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-61
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-64
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-82
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-84
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-85
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-87
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-93
 context: |
   Topic: how a repository knows which kit version it has, and how later improvements reach it.
   Intention: on 2026-09-28 the maintainer decided that LakeSwitch takes the workflow over by a version pin (harness.lock.yaml); the release builder planned for it (coding-harness-dj9) does not exist, the superseded architecture document says copy and measure, and the research asks whether a three-way merge or a look at Copier, cruft and Spec Kit is needed.
@@ -162,6 +211,19 @@ asked: 2026-12-07
 answer: "Ja — the same contract everywhere: the runner verifies through the gate list in the kit's format, and each project enters its own verification commands there; no second way. Said before it, as the principle: 'Ziel ist es, das Framework und den Runner für verschiedene Projekte nutzen zu können, ich möchte nicht, dass für lakeswitch sonderlocken gebaut werden.'"
 answered_by: maintainer
 status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-5
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-20
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-24
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-30
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-39
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-42
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-67
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-70
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-73
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-77
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-79
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-86
 context: |
   Topic: the verification step the runner runs after every implementation and repair, in a repository that is not this one.
   Intention: lakeswitch-ai has no make verify; its own decisions/gates.yaml is schema_version 1 (gates by kind, no command entries, read by its product command lakeswitch verify), while the runner executes the command entries of this repository's schema_version 3 list. The orchestrator first recommended the target's own list (not checked, wrong), then a verify_command entry (a second way only lakeswitch-ai needed); the maintainer's principle ruled both out.
@@ -177,6 +239,8 @@ asked: 2026-12-07
 answer: "A — one folder of its own for everything the kit owns; only what must technically sit at the root stays there (AGENTS.md, .claude/, the CI file under .github/)."
 answered_by: maintainer
 status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-12
 context: |
   Topic: the place of everything the kit owns in a target — runner, prompts, gate list, kit tests, change folders.
   Intention: follows from Q-10 and from Q-5 (a reference folder layout travels). Today the kit puts its files into general root folders (scripts/, tests/, prompts/, decisions/); lakeswitch-ai already holds its product's decisions/gates.yaml in another format and its own tests/, into which the kit's 30 travelling tests would mix; any other project would collide the same way.
@@ -207,6 +271,13 @@ asked: 2026-12-07
 answer: "B — first the model registry, then the runner travels; against the orchestrator's recommendation A (travel now with the names in code, registry afterwards)."
 answered_by: maintainer
 status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-2
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-48
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-50
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-54
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-63
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-65
 context: |
   Topic: the model names fixed in the runner's code (Codex gpt-6.1-terra, Sonnet, Opus, Haiku, the GLM access).
   Intention: the maintainer decided that each repository chooses its models (Q-4); the model registry (coding-harness-wq1m) makes that possible and is parked with ten open spec rows; the research asked whether the runner may travel before it.
@@ -222,6 +293,13 @@ asked: 2026-12-07
 answer: "a — a small start test travels with the runner; where a travelling test cannot run in a foreign project, the cap may be raised visibly with its reason."
 answered_by: maintainer
 status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-62
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-68
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-69
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-72
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-81
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-92
 context: |
   Topic: the tests a project receives together with the runner.
   Intention: the large test file (tests/test_stage2.py, 38,540 lines) stays home (Q-2); the research asked what travels instead and noted that the exemption list of the kit's self-test stands exactly at its cap (DECKEL).
@@ -237,6 +315,16 @@ asked: 2026-12-07
 answer: "A — architectural, with an ADR of its own; the ADR takes the next free number when it merges."
 answered_by: maintainer
 status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-25
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-26
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-27
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-29
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-31
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-32
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-33
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-89
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-91
 context: |
   Topic: the class of the change that brings the kit into a repository.
   Intention: the class decides the procedure; the answers of 2026-12-07 changed the extent — the kit folder monotrope/, one list, update with a three-way merge, the runner travels.
@@ -245,3 +333,42 @@ context: |
   Architecture change: the border between kit and project is drawn anew.
 
 In the context of a change that redraws the border between kit and project, facing a provisional class feature, we decided on class architectural with an ADR of its own, to keep the decision about what travels and where it lies on record for a product others will use, accepting the heavier procedure — 2026-12-07
+
+## Q-16 · K10: which of the earlier kit-install decisions of 2026-10-13 still stand
+
+asked: 2026-12-08
+answer: "Ja — Q-2 (a pinned version in harness.lock.yaml, extended by Q-9's three-way merge), Q-3 (files both hold travel once as templates and then belong to the target; now exactly the files outside monotrope/, e.g. AGENTS.md), Q-4 (install writes files and lock, runs the target's verification — its gate list, Q-10 — and never commits) and Q-5 (an ADR) stand; Q-1 (fresh repositories first, an existing one gets only a report) is superseded, because the kit folder monotrope/ collides with nothing; Q-6 (update later) is superseded by Q-9. The earlier draft on feat/kit-install is source material, not a base."
+answered_by: maintainer
+status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-56
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-59
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-60
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-83
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-90
+context: |
+  Topic: the six answers of the earlier change kit-install (2026-10-13) against today's answers.
+  Intention: the research asked whether the earlier draft, its answers and its 'Not now' list still bind.
+  Today: the draft lives only on feat/kit-install (main merged into that branch at 5c48054ee; the draft is not on main).
+  Repository change: none beyond the answers named.
+  Architecture change: none beyond Q-9 and Q-11.
+
+In the context of an earlier draft whose answers partly contradict today's, facing a research run that asked which bind, we decided that four stand and two are superseded, to keep one consistent set of decisions for the kit, accepting that the earlier draft is source material only — 2026-12-08
+
+## Q-17 · K8: a missing kit file, and state shared on one machine
+
+asked: 2026-12-08
+answer: "Ja — (a) when a mechanism file the manifest names is missing from the kit, install and update refuse with exit 2 and write nothing; (b) the verify admission stays one limit per machine, run records stay separate per repository; an install or update is a writing session like any other and follows the same rules for a second session."
+answered_by: maintainer
+status: answered
+research_items:
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-74
+  - c3e6a14dacfa79ad98a290b1c0ec571d/H-78
+context: |
+  Topic: install behaviour when the kit itself is incomplete, and shared state when two projects run on one machine.
+  Intention: the probe's copy routine skips a missing file and continues; the state under ~/.local/state/coding-harness/ is shared by every checkout of a machine.
+  Today: no install exists; the verify admission is machine-wide on purpose, run records are keyed per repository (scripts/verify_lock.py, scripts/jobs.py, stage2.record_dir).
+  Repository change: install refuses on an incomplete kit; no change to the state layout.
+  Architecture change: none.
+
+In the context of an install that must not leave a half-installed kit, facing a machine shared by several projects, we decided that an incomplete kit makes install refuse and the verify limit stays per machine, to keep targets whole and the machine from overload, accepting that one missing file stops the whole install — 2026-12-08
