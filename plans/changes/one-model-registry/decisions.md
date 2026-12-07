@@ -699,14 +699,14 @@ In the context of a part-1 spec that changed after the third review round, facin
 ## Q-37 · Reading S-32 (round 4): a recognized usage limit on the first of two routes of one endpoint
 
 asked: 2026-12-07
-answer: "A — the list is worked through as declared: after a recognized limit the next list entry runs, also when it is the same endpoint; against the orchestrator's recommendation B (skip the remaining entries of the limited endpoint)."
+answer: "B (Empfehlung): Anbieter am Limit überspringen. Nach 'Limit erreicht' geht es direkt zu Sonnet. — after a recognized limit the runner skips the remaining entries of the same endpoint and goes to the next endpoint. (The orchestrator first recorded A from a bare 'A' sent before an interruption; the maintainer corrected it the same evening.)"
 answered_by: maintainer
 status: answered
 context: |
   Topic: the fallback order when a provider reports that its limit is reached.
   Intention: for draft and repair the declared order is Codex, Codex again, then Sonnet; the second Codex attempt is meant for a first attempt that fails in substance. The spec did not say what happens when Codex is at its limit on the first attempt, which happened several times in recent nights.
   Today: the runner follows the list; Sonnet comes after the second failed Codex attempt.
-  Repository change: none against today — criterion 6's order and count hold without an exception; criterion 16's "next declared route" is the next list entry.
-  Architecture change: none.
+  Repository change: after a recognized limit the runner skips every further entry of the same endpoint and takes the next endpoint's route; criterion 6's order gains this stated exception, criterion 16's "next declared route" is the next entry of another endpoint.
+  Architecture change: none — a rule inside route selection.
 
-In the context of a recognized usage limit on the first of two routes of the same endpoint, facing a choice between working the list through and skipping the limited endpoint, we decided that the list is worked through as declared, to keep the order simple and predictable, accepting one call and its wait spent on a known limit — 2026-12-07
+In the context of a recognized usage limit on the first of two routes of the same endpoint, facing a choice between working the list through and skipping the limited endpoint, we decided that a recognized limit skips the remaining entries of that endpoint, to keep a night run from waiting on an exhausted quota, accepting a stated exception to the order rule — 2026-12-07
