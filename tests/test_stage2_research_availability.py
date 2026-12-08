@@ -27,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import atomic_test_log  # noqa: E402
 import stage2  # noqa: E402
 import stage2_availability as availability  # noqa: E402
+import stage2_research_run as research_run  # noqa: E402
 import stage2_swarm as swarm  # noqa: E402
 from terms_fixtures import admissible_terms  # noqa: E402
 from test_stage2 import OKEY, World  # noqa: E402
@@ -717,12 +718,15 @@ def test_relative_profile_resolves_at_runner_start(fx: Fixture, monkeypatch: pyt
     must arrive resolved against the runner's startup directory - never the child's, and never
     relative at all.
     """
+    startup = fx.w.root.parent / "startup"
+    (startup / "selected-profile").mkdir(parents=True)
+    monkeypatch.setattr(stage2, "STARTUP_CWD", startup)
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", "selected-profile")
     assert fx.prepare() == 0
     probe = [call for call in fx.w.calls() if call["name"] == "claude"][0]
     received = probe["env"]["CLAUDE_CONFIG_DIR"]
     assert Path(received).is_absolute(), "the child received the relative path"
-    assert received == str((stage2.STARTUP_CWD / "selected-profile").resolve()), received
+    assert received == str((startup / "selected-profile").resolve()), received
     scratch_choice = str((Path(probe["cwd"]) / "selected-profile").resolve())
     assert received != scratch_choice, "the child's own working directory chose the profile"
 
@@ -735,6 +739,53 @@ def test_research_receipt_records_profile(fx: Fixture, monkeypatch: pytest.Monke
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
     assert fx.prepare() == 0
     assert fx.receipt()["binding"]["claude_profile"] is None, "the unset state was not recorded"
+
+
+def test_research_receipt_version_names_the_profile_binding(fx: Fixture) -> None:
+    """Planted fault: the binding gains a required key while the receipt's version stays."""
+    assert fx.prepare() == 0
+    receipt = fx.receipt()
+    assert receipt["version"] == 2, "the profile-bound receipt still carries the unbound version"
+    old = {**receipt, "version": 1}
+    old["report_id"] = availability.seal(old)
+    path = availability.research_receipt_path("demo", stage2, fx.w.root)
+    path.write_text(json.dumps(old), encoding="utf-8")
+    with pytest.raises(stage2.Refused):
+        availability.consume_research(fx.w.root, "demo", old["report_id"], stage2, "feature")
+    assert path.exists(), "a refused receipt was consumed"
+
+
+def test_every_claude_call_carries_the_isolation_flags(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The work call, a research seat and the probe keep the profile's customizations out.
+
+    The three flags are why a passed-through profile brings its login and no hooks or
+    instruction files (research.md, measured 2026-12-08). Planted fault: a call loses one.
+    """
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    planted = os.environ.get("STAGE2_PLANT_FAULT") == "1"
+    commands: list[list[str]] = []
+
+    def built(command: list[str]) -> None:
+        commands.append([part for part in command if not (planted and part == "--safe-mode")])
+
+    def launch(command: list[str], *_args: object, **_kwargs: object) -> types.SimpleNamespace:
+        built(command)
+        return types.SimpleNamespace(returncode=0, stdout="OK", stderr="")
+
+    monkeypatch.setattr(stage2, "launch", launch)
+    monkeypatch.setattr(availability, "_checked_probe", lambda *_args: None)
+    ctx = types.SimpleNamespace(change="demo", root=tmp_path)
+    stage2.run_work_model(ctx, "prompt", (CLAUDE, HAIKU, None), writable=False)
+    availability.probe_claude(stage2, tmp_path, "demo", HAIKU, [])
+    seat = types.SimpleNamespace(change="demo", root=tmp_path, runner=stage2, locator_schema_text="{}")
+    entry = {"model": HAIKU, "tools": "none", "stage": "finders"}
+    built(research_run.Run.claude_command(seat, entry, "prompt", tmp_path)[0])
+
+    assert len(commands) == 3, "not all three Claude calls were built"
+    for command in commands:
+        assert command[0] == "claude"
+        for flag in ("--restricted", "--safe-mode", "--strict-mcp-config"):
+            assert flag in command, f"{flag} is missing: {command}"
 
 
 def test_research_receipt_rejects_profile_mismatch(fx: Fixture, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -750,7 +801,9 @@ def test_research_receipt_rejects_profile_mismatch(fx: Fixture, monkeypatch: pyt
     token = receipt["report_id"]
     path = availability.research_receipt_path("demo", stage2, fx.w.root)
     before = len(fx.w.calls())
-    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(fx.w.root / "other-profile"))
+    other = fx.w.root.parent / "other-profile"
+    other.mkdir()
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(other))
     with pytest.raises(stage2.Refused):
         availability.consume_research(fx.w.root, "demo", token, stage2, "feature")
     monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)

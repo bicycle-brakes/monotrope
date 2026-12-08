@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-m77s
@@ -53,9 +53,16 @@ Starts unless you say stop.
 
 Leave model routing, retries, credentials, actual profiles, GLM isolation and held paths alone. No ADR or design is due for this bounded change.
 
+## Runner route — 2026-12-08
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-12-05 05:15:09–05:17:05 UTC, 116 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-05 05:22:27–05:24:23 UTC, 116 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-05 05:32:55–05:46:33 UTC, 818 s — implement · attempt 1 · route flash · model glm-5.3-flash · rejected · measured by the runner
 2026-12-05 05:46:53–06:15:54 UTC, 1741 s — implement · attempt 2 · route flash-repair · model glm-5.3-flash · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
+2026-12-08 12:41:40–12:43:37 UTC, 117 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-08 12:44:14–12:46:41 UTC, 147 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-08 12:47:44–12:50:00 UTC, 136 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

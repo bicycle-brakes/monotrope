@@ -736,6 +736,10 @@ def given_neighbours(root: Path, change: str, runner) -> list[str]:
         raise runner.Refused(str(error)) from error
 
 
+# Version 2 added the required binding key `claude_profile`, so one version has one shape.
+RESEARCH_RECEIPT_VERSION = 2
+
+
 def research_binding(root: Path, change: str, klass: str, neighbours: list[str], runner) -> dict:
     """The inputs an explore receipt is bound to, the selected Claude profile among them.
 
@@ -1311,7 +1315,7 @@ def prepare_research(
             f"seat-unavailable: {names} has no reachable admitted candidate; no receipt, no research call."
         )
     receipt = {
-        "version": 1,
+        "version": RESEARCH_RECEIPT_VERSION,
         "nonce": uuid4().hex,
         "binding": research_binding(root, change, klass, neighbours, runner),
         "state": state,
@@ -1338,7 +1342,7 @@ def consume_research(root: Path, change: str, token: str | None, runner, klass: 
         checked = dt.datetime.fromisoformat(state["checked_at"])
         age = (now() - checked).total_seconds()
         valid = (
-            receipt["version"] == 1
+            receipt["version"] == RESEARCH_RECEIPT_VERSION
             and verify(receipt, token)
             and receipt["binding"] == research_binding(root, change, klass, neighbours, runner)
             and checked.tzinfo is not None

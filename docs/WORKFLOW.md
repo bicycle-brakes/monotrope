@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-05
+updated: 2026-12-08
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1477,7 +1477,9 @@ below.
 
 What every call then carries: one audit line (in `research.md` for Explore,
 otherwise `findings.md`), an empty standard input and an environment built
-from an allow-list, not the caller's. The runner starts Codex with the
+from an allow-list, not the caller's; the one deliberate pass-through is the
+caller's selected Claude profile (`CLAUDE_CONFIG_DIR`) for subscription Claude
+calls, described below. The runner starts Codex with the
 read-only sandbox for a review call, its session kept and its hooks and
 memories switched off. A draft's Codex call runs in the `workspace-write`
 sandbox; the runner puts back its writes outside the change folder before it
@@ -1539,7 +1541,14 @@ Claude availability probe. Those calls then run on the account the calling
 session chose and share its usage limit, instead of always running on the
 default profile — the 2026-11-24 failure this closes, when spec-review calls
 hit the default profile's exhausted limit. An unset or empty value passes
-nothing. The explore availability receipt binds that resolved profile beside
+nothing. A leading `~` is expanded, and a path that is not an existing
+directory is refused by name before the call starts. Under the runner's flags
+(`--restricted --safe-mode --strict-mcp-config`) the profile brings its login:
+measured on 2026-12-08 with Claude Code 2.1.336, no hook started, no
+instruction file reached the model and only the built-in skills and agents
+remained. Not measured: an instruction file inside the profile directory
+itself, and settings keys other than hooks
+(`plans/changes/runner-caller-profile/research.md`). The explore availability receipt binds that resolved profile beside
 its other inputs (`claude_profile`, `None` when none is selected): a receipt
 prepared under one profile refuses under another, and an older receipt
 without the binding refuses too, before any research call starts. The keyed

@@ -197,3 +197,61 @@ Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model deepseek-
 Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1414 files, 6700 commits, 12 rules.
 
 Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1414 files, 6700 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 7012 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-caller-profile/plan.md, plans/changes/runner-caller-profile/spec.md — unchanged
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/runner-caller-profile/attempt-1-20261208T124115784297Z-d37364b9.md
+> ```
+
+Stage-2 call, 2026-12-08: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1414 files, 7013 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-caller-profile/plan.md, plans/changes/runner-caller-profile/spec.md — unchanged
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/runner-caller-profile/attempt-2-20261208T124115784297Z-d37364b9.md
+> ```
+
+Stage-2 call, 2026-12-08: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1414 files, 7013 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +11 -2
+> - `scripts/stage2.py` +11 -4
+> - `scripts/stage2_availability.py` +6 -2
+> - `tests/test_stage2.py` +37 -7
+> - `tests/test_stage2_research_availability.py` +55 -2
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-caller-profile/plan.md, plans/changes/runner-caller-profile/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> scripts/stage2.py:1081:30: PTH111 `os.path.expanduser()` should be replaced by `Path.expanduser()`
+>      |
+> 1079 |     if not raw:
+> 1080 |         return None
+> 1081 |     profile = (STARTUP_CWD / os.path.expanduser(raw)).resolve()
+>      |                              ^^^^^^^^^^^^^^^^^^ PTH111
+> 1082 |     if not profile.is_dir():
+> 1083 |         raise Refused(
+>      |
+>
+> Found 1 error.
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/runner-caller-profile/attempt-3-20261208T124115784297Z-d37364b9.md
+> ```

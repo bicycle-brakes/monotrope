@@ -2490,20 +2490,50 @@ def test_glm_keeps_temporary_profile(world: World) -> None:
     assert glm["config_listing"] == [], "the GLM configuration directory was not a fresh empty one"
 
 
-def test_other_children_do_not_inherit_claude_profile(world: World) -> None:
+@pytest.mark.parametrize("kind", ["missing", "file"])
+def test_subscription_claude_refuses_a_profile_that_is_no_directory(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], kind: str
+) -> None:
+    """Planted fault: a typo or a stale value silently selects an empty profile."""
+    profile = world.root.parent / "no-profile"
+    if kind == "file":
+        profile.write_text("not a directory\n", encoding="utf-8")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(profile))
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 2, "a profile that is no directory was accepted"
+    assert str(profile.resolve()) in capsys.readouterr().err, "the refusal does not name the path"
+    assert world.calls("claude") == [], "a call started on a profile that is no directory"
+
+
+def test_subscription_claude_expands_a_leading_tilde(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Planted fault: a literal `~/...` resolves below the runner's startup directory."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "~/.claude")
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0, "the home-relative profile was not found"
+    received = world.calls("claude")[0]["env"]["CLAUDE_CONFIG_DIR"]
+    assert received == str((Path(os.environ["HOME"]) / ".claude").resolve()), received
+
+
+def test_other_children_do_not_inherit_claude_profile(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """Criterion 7. Planted fault: a Codex, Pi or verification child newly receives the caller's profile.
 
     The full flow runs every other child: the loop's Pi members, the phase-6 Codex review and
     the runner-owned verification gates between them. Only the subscription Claude call itself
-    carries the profile (criterion 1); nothing else in the record does. The catalog refresh
-    and listing records observe no environment, so they stay out of the assertion; every
-    record that observes one is checked.
+    carries the profile (criterion 1); nothing else in the record does. Only Pi's catalog
+    refresh and listing are exempt, by name, because their records observe no environment;
+    any other record without one fails the test.
     """
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(stage2, "ENV_ALLOW", (*stage2.ENV_ALLOW, "CLAUDE_CONFIG_DIR"))
     full_flow(world)
     assert world.calls("claude"), "the flow started no subscription call"
-    observed = [call for call in world.calls() if call["name"] != "claude" and "env" in call]
-    assert observed, "no other child's environment was recorded"
-    for call in observed:
+    exempt = {("pi", "refresh"), ("pi", "list")}
+    others = [
+        call for call in world.calls() if call["name"] != "claude" and (call["name"], call.get("kind")) not in exempt
+    ]
+    assert {"codex", "pi", "make"} <= {call["name"] for call in others}, "a child the criterion names never ran"
+    for call in others:
+        assert "env" in call, f"{call['name']} recorded no environment and is not exempt"
         assert "CLAUDE_CONFIG_DIR" not in call["env"], call["name"]
 
 

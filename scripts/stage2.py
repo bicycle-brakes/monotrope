@@ -1070,14 +1070,21 @@ def caller_claude_profile() -> Path | None:
     `CLAUDE_CONFIG_DIR` names the profile of the session that started this runner. Every
     subscription Claude call the runner starts receives it, so the runner's Claude calls run
     on the account the calling session chose and share its usage limit. An unset or empty
-    value selects no profile, and none is passed. A relative value is resolved against the
-    runner's startup working directory - once, here, never inside a child, whose own scratch
-    working directory would otherwise select a different profile (bead coding-harness-m77s).
+    value selects no profile, and none is passed. A leading `~` is expanded. A relative value is
+    resolved against the runner's startup working directory - once, here, never inside a child,
+    whose own scratch working directory would otherwise select a different profile (bead
+    coding-harness-m77s). A path that is not an existing directory is refused by name.
     """
     raw = os.environ.get("CLAUDE_CONFIG_DIR", "")
     if not raw:
         return None
-    return (STARTUP_CWD / raw).resolve()
+    profile = (STARTUP_CWD / Path(raw).expanduser()).resolve()
+    if not profile.is_dir():
+        raise Refused(
+            f"CLAUDE_CONFIG_DIR selects the Claude profile {profile}, which is not an existing directory; "
+            "no subscription Claude call starts on it. Name an existing profile directory or unset the variable."
+        )
+    return profile
 
 
 def subscription_claude_env() -> dict[str, str]:
