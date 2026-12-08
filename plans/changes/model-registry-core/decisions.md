@@ -835,3 +835,15 @@ context: |
   Architecture change: none.
 
 In the context of a spec review made stale by a final draft after the third round, facing a refused implement step and a kit change that waits for the registry, we decided for one fourth spec-review round and against re-slicing the change, to start the implementation without up to three new rounds, accepting that rows the fourth round opens must be settled before it starts — 2026-12-08
+
+## Spec review round 4 — details settled by the orchestrator (2026-12-08)
+
+Five rows, all detail-eligible (four ambiguities, one MINOR); no redraft follows — the answers stand as detail lines in the spec.
+
+- **[DETAIL] S-20:** Reading A for this part: code checks that limit which model a role may name (the Opus-only roles, online seats on `opencode-go`, the spec-review fallback endpoint, the judge's capacity sizing) stay; they select nothing, and a registry value outside one of them is refused at run time with a message that names the check. Whether they become registry-declared constraints is a question for part 2 (bead `coding-harness-1nuy`).
+- **[DETAIL] S-21:** A failure pattern is a regular expression matched against the failed call's standard output and standard error together; an optional `exit_status` list beside it narrows the match and never matches alone, because exit 1 alone does not identify a limit.
+- **[DETAIL] S-22:** One shared `include` list under `free_stage`, with the adding meaning for both free selections; the research swarm's limiting include goes with its separate list, both are empty today, and a run narrows its free seats through the shared exclusion list or `--seats`.
+- **[DETAIL] S-23:** Reading A: every record of the central list counts as paid for the free selections, whatever its purposes or its `uebersprungen` mark, so `beam-free` stays out of both free rounds as it does today.
+- **[DETAIL] S-24:** Reading B: Flash membership is derived from the admitted `review_ladder` subgroup, as criterion 26 states; the `flash` tag is only checked for agreement, and a record whose `flash` and `review_ladder` tags differ is refused when the declaration is read.
+
+S-20 is settled for this part only: the direction of 2026-12-07 (every repository chooses its models itself) speaks for registry-declared constraints, which part 2 (bead `coding-harness-1nuy`) puts to the maintainer.
