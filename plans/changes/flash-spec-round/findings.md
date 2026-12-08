@@ -22,6 +22,7 @@ tags: [findings, stage-2]
 Stage-2 call, 2026-12-07: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1479 files, 6985 commits, 12 rules.
 
 Stage-2 call, 2026-12-07: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1483 files, 6923 commits, 12 rules.
+
 ## Phase 2a — Opus 5.5, 2026-12-07
 
 Spec fingerprint: sha256:a3f9380bcb152916a97bfc10084034c035f306df1ad15c8eb5e08bd642f4bef3
@@ -44,6 +45,7 @@ Spec review commit: 36346d729079a73398e3daf506e091c73cc94406
 Stage-2 call, 2026-12-08: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 6929 commits, 12 rules.
 
 Stage-2 call, 2026-12-08: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1483 files, 6936 commits, 12 rules.
+
 ## Phase 2a — Opus 5.5, 2026-12-08
 
 Spec fingerprint: sha256:5f6e0d8b5f0e4e8021fa7d057b3df399aeeb3d0e6b3ad6e7f67a93a376bba451
@@ -67,6 +69,7 @@ Spec review commit: 5b82018c7bcb37529f9aed8e51df950bd0db62e7
 Stage-2 call, 2026-12-08: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 6943 commits, 12 rules.
 
 Stage-2 call, 2026-12-08: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1483 files, 6952 commits, 12 rules.
+
 ## Phase 2a — Opus 5.5, 2026-12-08
 
 Spec fingerprint: sha256:9d2918b32eeefce5a268d33a9a16685a39aa9736c02c3080da62bffa2a7f07b7
@@ -85,6 +88,7 @@ Spec review commit: 270f3562315b812136ee8afcea754da961eed043
 Stage-2 call, 2026-12-08: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 6961 commits, 12 rules.
 
 Stage-2 call, 2026-12-08: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1483 files, 6984 commits, 12 rules.
+
 ## Phase 2a — Opus 5.5, 2026-12-08
 
 Spec fingerprint: sha256:55ffeb3e2e4938868bf0e3db79a119a4e9878a7bf7e8864e76a90eb36386c023
@@ -93,10 +97,10 @@ Spec review commit: 381936d00d382291f220a965795bf081b19ea8fc
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| S-28 | [AMBIGUITY] | SPEC | base | spec.md AC 13, AC 14, Open decisions S-16; scripts/stage2.py:4489-4499 | AC 13 lets a reasoned detail settle "an ambiguity or MINOR row". The base prompt calls a row an ambiguity when `[AMBIGUITY]` starts either its Severity cell or its Finding cell. Open decisions S-16 says MAJOR and BLOCKER rows need `taken` or a reasoned `rejected`. A MAJOR or BLOCKER Flash row whose Finding begins with `[AMBIGUITY]` falls under both rules. Reading A: it is an ambiguity row. A `[DETAIL] F<p>-<n>:` line in decisions.md settles it, and Opus starts. Reading B: it is a MAJOR row, as the existing detail rule reads it (Severity cell exactly MINOR or `[AMBIGUITY]`). With only a detail answer it stays untriaged, and spec-review exits 2. Also unstated: whether the runner enforces S-16 at all. Suppose Opus starts after a plain MAJOR or BLOCKER row was answered only by a detail line: no criterion goes red. So an implementation that counts any detail line as triage passes every criterion. | Opus | open | — |
-| S-29 | MAJOR | SPEC | base | spec.md AC 13-15, Open decisions S-15; scripts/stage2.py:1989, 4418, 5945-5957 | AC 14 and AC 15 depend on "untriaged" and "taken", but the spec does not say which Status cell values the runner reads as which. The runner writes `open` into each row. This change's own Opus rows were moved to `in spec`. The loop accepts `taken — <reason>`, and a bare `rejected` too. Not stated: whether `in spec` or any other value besides `open` counts as triaged. If it does, a row marked `in spec` is triaged but not taken. AC 15's repair check then never applies, and Opus starts on the unchanged body. Also not stated: whether a bare `rejected` meets AC 13's "with a reason". Nor whether a row whose Status is still `open` counts as triaged when decisions.md holds its detail line. Nor where in decisions.md that line must stand, or in which form. That file's own records use `- **[DETAIL] S-1:** …` bullets, which the existing one-line form does not match. Until one value set is fixed, AC 14 has no state that refutes it. | Opus | open | — |
-| S-30 | [AMBIGUITY] | SPEC | base | spec.md AC 29, AC 6; decisions.md Q-9, S-17 | Q-9 defines three of the four default roles exactly as the base prompt's three questions. Ambiguity ("where a sentence reads two ways") is question 1. Gap ("which case is not ruled") is question 2. Testability ("whether each criterion can go red") is question 3. Only contradiction lies outside them. AC 29 requires each shipped role text to ask explicitly for findings beyond those questions "in its declared aspect". Reading A: every role text must name a kind of finding outside the three questions. The implementer then has to invent extra scope for the ambiguity, gap and testability roles that Q-9 does not name. A text that only focuses its pass turns AC 29 red in phase 6. Reading B: "beyond" only lifts "three questions and nothing else" for the role's own aspect. For the three matching roles that changes nothing, so a focusing text passes and only the contradiction role widens its pass. The readings produce different shipped texts, and phase 6 judges the same text in opposite ways. | Opus | open | — |
-| S-31 | MINOR | SPEC | base | spec.md AC 18, AC 24, AC 28; scripts/stage2.py:2253-2261, 5261, 16323 | AC 24 and AC 28 put every leak check and terms check before any model call. The runner checks again before each retry (5261), and the review loop before its format-reminder call (16323), so that an admission from before UTC midnight cannot authorize a later call (2253-2261). Under AC 18 a pass can retry or get a format reminder after other passes have already answered. The spec does not say whether those later prompts are checked up front, which drops the midnight rule, or when they are sent. If they are checked when sent, the spec does not say what a BLOCK or lapsed terms does at that point. One option: exit 2 and throw away the answered passes, which AC 24's "without starting any pass" cannot describe. The other: record only that pass as failed under AC 18, and keep the rows already returned. | Opus | open | — |
+| S-28 | [AMBIGUITY] | SPEC | base | spec.md AC 13, AC 14, Open decisions S-16; scripts/stage2.py:4489-4499 | AC 13 lets a reasoned detail settle "an ambiguity or MINOR row". The base prompt calls a row an ambiguity when `[AMBIGUITY]` starts either its Severity cell or its Finding cell. Open decisions S-16 says MAJOR and BLOCKER rows need `taken` or a reasoned `rejected`. A MAJOR or BLOCKER Flash row whose Finding begins with `[AMBIGUITY]` falls under both rules. Reading A: it is an ambiguity row. A `[DETAIL] F<p>-<n>:` line in decisions.md settles it, and Opus starts. Reading B: it is a MAJOR row, as the existing detail rule reads it (Severity cell exactly MINOR or `[AMBIGUITY]`). With only a detail answer it stays untriaged, and spec-review exits 2. Also unstated: whether the runner enforces S-16 at all. Suppose Opus starts after a plain MAJOR or BLOCKER row was answered only by a detail line: no criterion goes red. So an implementation that counts any detail line as triage passes every criterion. | Opus | in spec | — |
+| S-29 | MAJOR | SPEC | base | spec.md AC 13-15, Open decisions S-15; scripts/stage2.py:1989, 4418, 5945-5957 | AC 14 and AC 15 depend on "untriaged" and "taken", but the spec does not say which Status cell values the runner reads as which. The runner writes `open` into each row. This change's own Opus rows were moved to `in spec`. The loop accepts `taken — <reason>`, and a bare `rejected` too. Not stated: whether `in spec` or any other value besides `open` counts as triaged. If it does, a row marked `in spec` is triaged but not taken. AC 15's repair check then never applies, and Opus starts on the unchanged body. Also not stated: whether a bare `rejected` meets AC 13's "with a reason". Nor whether a row whose Status is still `open` counts as triaged when decisions.md holds its detail line. Nor where in decisions.md that line must stand, or in which form. That file's own records use `- **[DETAIL] S-1:** …` bullets, which the existing one-line form does not match. Until one value set is fixed, AC 14 has no state that refutes it. | Opus | settled — decisions.md "Spec review round 4" binds the implementation and plan.md; the spec body stays as reviewed | — |
+| S-30 | [AMBIGUITY] | SPEC | base | spec.md AC 29, AC 6; decisions.md Q-9, S-17 | Q-9 defines three of the four default roles exactly as the base prompt's three questions. Ambiguity ("where a sentence reads two ways") is question 1. Gap ("which case is not ruled") is question 2. Testability ("whether each criterion can go red") is question 3. Only contradiction lies outside them. AC 29 requires each shipped role text to ask explicitly for findings beyond those questions "in its declared aspect". Reading A: every role text must name a kind of finding outside the three questions. The implementer then has to invent extra scope for the ambiguity, gap and testability roles that Q-9 does not name. A text that only focuses its pass turns AC 29 red in phase 6. Reading B: "beyond" only lifts "three questions and nothing else" for the role's own aspect. For the three matching roles that changes nothing, so a focusing text passes and only the contradiction role widens its pass. The readings produce different shipped texts, and phase 6 judges the same text in opposite ways. | Opus | in spec | — |
+| S-31 | MINOR | SPEC | base | spec.md AC 18, AC 24, AC 28; scripts/stage2.py:2253-2261, 5261, 16323 | AC 24 and AC 28 put every leak check and terms check before any model call. The runner checks again before each retry (5261), and the review loop before its format-reminder call (16323), so that an admission from before UTC midnight cannot authorize a later call (2253-2261). Under AC 18 a pass can retry or get a format reminder after other passes have already answered. The spec does not say whether those later prompts are checked up front, which drops the midnight rule, or when they are sent. If they are checked when sent, the spec does not say what a BLOCK or lapsed terms does at that point. One option: exit 2 and throw away the answered passes, which AC 24's "without starting any pass" cannot describe. The other: record only that pass as failed under AC 18, and keep the rows already returned. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-08: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1483 files, 6988 commits, 12 rules.
 
@@ -135,3 +139,82 @@ Stage-2 call, 2026-12-08: implement · attempt 1 · route sonnet · endpoint cla
 > ```
 
 Stage-2 call, 2026-12-08: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1483 files, 6991 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1483 files, 7011 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1483 files, 7012 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1483 files, 7013 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1483 files, 7013 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1483 files, 7013 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1483 files, 7013 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1483 files, 7013 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1483 files, 7013 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1483 files, 7013 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1483 files, 7013 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1483 files, 7013 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1483 files, 7013 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1483 files, 7013 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1483 files, 7013 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 7022 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/flash-spec-round/decisions.md` +8 -8
+> - `plans/changes/flash-spec-round/plan.md` +7 -7
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L1-3: no fixed line
+> - L1-5: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-1-20261208T144331917116Z-84028f0f.md
+> ```
+
+Stage-2 call, 2026-12-08: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1483 files, 7023 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/flash-spec-round/decisions.md` +6 -6
+> - `plans/changes/flash-spec-round/plan.md` +8 -8
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L1-3: no fixed line
+> - L1-5: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-2-20261208T144331917116Z-84028f0f.md
+> ```
+
+Stage-2 call, 2026-12-08: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1483 files, 7023 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/flash-spec-round/decisions.md` +7 -7
+> - `plans/changes/flash-spec-round/plan.md` +8 -8
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L1-3: no fixed line
+> - L1-5: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-3-20261208T144331917116Z-84028f0f.md
+> ```
