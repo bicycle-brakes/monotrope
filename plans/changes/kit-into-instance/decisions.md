@@ -418,3 +418,18 @@ In the context of nine research items left open after the interview, facing a dr
 - **[DETAIL] S-21:** one classification (Q-7): each prefix carries one role; the export's output is the kit's travelling set; `AGENTS.md` takes the role `vorlage`.
 - **[DETAIL] S-22:** exit status 0 success, 1 the target's verification failed or did not run, 2 refusal (bad input, an escaping path, an existing kit, an incomplete kit, uncommitted changes, missing commit) with nothing written, 3 a merge conflict.
 - **[DETAIL] S-23:** the lock records the checksum of the kit content at the pinned commit (the merge base); write-once templates outside `monotrope/` are recorded with the flag `vorlage` and never updated.
+
+## Q-19 · K14: what update does with files inside the kit folder
+
+asked: 2026-12-08
+answer: "A — merge: update three-way merges every file under monotrope/ (old kit version, new kit version, the project's state); a project's change to a kit file survives, and a collision shows as a conflict. 'Belongs to the kit' (Q-11) means the kit may write there, not that the folder is overwritten."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the files under monotrope/ in a project when a new kit version is brought in (spec-review row S-1).
+  Intention: two answers read two ways — Q-9 says update works by a three-way merge, Q-11 says what lies in the kit folder belongs to the kit and is replaced on update; if it is simply replaced, the merge has nothing to act on.
+  Today: no update exists.
+  Repository change: update merges each file under monotrope/ from three states.
+  Architecture change: none beyond Q-9 and Q-11; it settles what "belongs to the kit" means.
+
+In the context of a kit folder the kit owns, facing an update that could either merge or replace its files, we decided that update three-way merges every file under monotrope/, to let a project adapt the kit without the next update undoing it, accepting that someone resolves a conflict when both sides changed a file — 2026-12-08
