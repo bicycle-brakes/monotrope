@@ -579,3 +579,62 @@ context: |
   Architecture change: none against Q-18 — the watchdog stays a module of its own that starts sessions only through the launcher; it is built in its own change, after this one.
 
 In the context of a spec that grew past what three review rounds could settle, facing a choice between a fourth round and a smaller change, we decided to move the watchdog into a change of its own (bead `coding-harness-a6ns.8`), to keep each spec reviewable, accepting that this change ships without a restart of stalled sessions. This narrows Q-18: the watchdog is still built as its own module, but not in this change. — 2026-12-08
+
+## Q-26 · Where the self-edit denial applies (row S-45)
+
+asked: 2026-12-08
+answer: "C"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: which copies of the protected files (rule list, launcher, host adapters, hook adapters, `monotrope/config/`) an unattended session may not edit, and which marked processes the denial binds (row S-45, criterion 30, Q-23).
+  Intention: a night session cannot rewrite what bounds it, and night lanes can still build changes to these files.
+  Today: every headless runner call carries the unattended marker (criterion 5), and a hook loads the rule list from the checkout it runs in. Offered: A — every checkout and every marked process; B — the main checkout only; C — every checkout for night sessions, with the runner's own implement and repair calls in a lane exempt (the orchestrator's recommendation).
+  Repository change: the denial matches the repository-relative paths in every checkout. A writing runner attempt in a lane worktree is exempt, because the runner already bounds it: it puts held paths back and checks every result. A session started through the launcher is never exempt.
+  Architecture change: the rule list tells a launcher-started session from a runner attempt; how the two are told apart is the design's matter and must not rest on a value the session can set for itself.
+
+In the context of a denial that either leaves a hole or stops night work on the guarded files, facing a choice between every process, the main checkout only and every checkout with the runner's attempts exempt, we decided for the third, to keep the guard closed for the session itself while lanes stay buildable at night, accepting that the exemption trusts the runner's own guards. — 2026-12-08
+
+## Q-27 · What "nothing else is writable" means (row S-51)
+
+asked: 2026-12-08
+answer: "C"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the limits of criterion 26's "nothing else" beside the three writable places of Q-21 (row S-51).
+  Intention: tests and `make verify` run in a night session, and the main checkout stays unwritable.
+  Today: Codex's `workspace-write` mode makes its working directory writable and, by default, the temporary directories; tests and `make verify` write to the temporary directories. Offered: A — literal, temporary directories denied too; B — temporary directories and the working directory tacitly writable; C — the temporary directories named as a fourth place, and a host that always makes its working directory writable is never started in the main checkout (the orchestrator's recommendation).
+  Repository change: the spec names the temporary directories (`/tmp`, `$TMPDIR`) as writable beside the three places of Q-21. A host whose night form makes its working directory writable starts in a lane worktree only; the launcher refuses such a start from the main checkout with exit 2, before any child.
+  Architecture change: none; this extends Q-21 by one named place and one refusal.
+
+In the context of hosts whose sandbox opens more than the three places, facing a choice between a literal reading that breaks the tests, a tacit one that opens the main checkout and a named fourth place with a refusal, we decided for the third, to keep the main checkout closed and the tests running, accepting that a Codex night session cannot start in the main checkout. — 2026-12-08
+
+## Q-28 · Where the widened hook registration for file tools lives (row S-54)
+
+asked: 2026-12-08
+answer: "A"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: where the registration is entered that lets the guard on Claude Code and Antigravity deny a write through a file tool by its target path (row S-54, criteria 26, 30 and 56).
+  Intention: the guard covers every call that carries the unattended marker, the runner's calls included.
+  Today: both registrations match only the shell tool and the merge tools, and the parsers pass a file tool on by name without its path. Offered: A — the committed `.claude/settings.json` and `.agents/hooks.json` (the orchestrator's recommendation); B — only the settings the launcher renders per start, which leaves the runner's calls uncovered.
+  Repository change: the widened registration goes into the two committed files. Both are held paths: the orchestrator enters the edit on the branch as a plan step of its own, and the maintainer confirms it by the merge. Antigravity's file-writing tool names and payload fields are measured in the attended host check, as a plan step; until that record exists Antigravity keeps its present protection level and the file-tool denial is not counted as met for it.
+  Architecture change: the hooks read a file tool's target path; this lifts, for the night guard, the statement of agent-policy-list that file-writing tools are outside these hooks.
+
+In the context of a guard that must see file writes, facing a choice between the committed registrations and a per-start overlay, we decided for the committed files, to cover the runner's marked calls too, accepting a held-path edit by the orchestrator and an unmeasured Antigravity until its host check. — 2026-12-08
+
+## Spec review round 3 — settled by the orchestrator (2026-12-08)
+
+Seventeen rows (S-45 to S-61). Seven leave with the watchdog (Q-25): S-46, S-47, S-48, S-55, S-56, S-57 and S-59 are the starting questions of bead `coding-harness-a6ns.8` and are not answered here. Three were answered by the maintainer: S-45 (Q-26), S-51 (Q-27), S-54 (Q-28). The other seven are details:
+
+- **[DETAIL] S-49:** the launcher is the actor of criteria 25 and 36: at every start it checks the entry's check record and proof reference, in the working-tree admission file of the checkout it runs from. The provisional entry of S-32 is started by the attended host check alone; with the unattended marker set it is refused like any entry without a record.
+- **[DETAIL] S-50:** criteria 26 and 35 bind the shipped profile and are tested against it. A project's profile may only be stricter; where it is, its value applies, and a refused write or a closed network under it refutes nothing.
+- **[DETAIL] S-52:** "the run state directory" is `~/.local/state/coding-harness/` as a whole, so that runner verbs started through `scripts/jobs.py` can write their job records; inside it the rule list denies an unattended session the settings rendered for a start (S-53) and the directories of other night runs.
+- **[DETAIL] S-53 (MAJOR, settled here and in the plan):** the settings rendered for one start are protected input: the rule list denies an unattended session every write to them, and S-42's list gains them. Whether a host re-reads its settings file while it runs is measured in the attended host check and recorded in the host table; a host for which it is not recorded is treated as re-reading.
+- **[DETAIL] S-58:** only the admission entry holds a host's protection level. The night profile holds the lowest level a night start accepts; the launcher is the actor of criteria 27 and 28 and refuses, with exit 2 before any child, a host whose admitted level lies below it — a sandbox host admitted at guard-only level included.
+- **[DETAIL] S-60:** a received signal wins: when the launcher has forwarded a signal, it exits with 128 plus the signal number whatever code the child ends with; criterion 13 holds for every other end.
+- **[DETAIL] S-61:** Pi's night guard is a file of the Pi adapter, shipped with the kit; the renderer writes into that file and the drift gate checks it. The runner's `scripts/stage2_session_policy.mjs` stays at home and unchanged. Criterion 29 binds the adapter's file, and the attended session of criterion 50 loads the same file.
+
+This is the final draft after round three: the redraft that follows removes the watchdog and carries Q-25 to Q-28 and these details in one spec version.
