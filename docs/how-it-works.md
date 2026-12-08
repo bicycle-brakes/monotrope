@@ -70,11 +70,11 @@ only framework content goes to them:
 | Job | Who does it | Status on main |
 |---|---|---|
 | Orchestrate: run phases, decide findings, write the handover | Claude Code session | active |
-| Explore (phase 1) | GLM 5.3 Flash for a `spike` or `bounded` change; the research swarm for a `feature` or `architectural` one | active |
+| Explore (phase 1) | Haiku 5.5 for a `spike` or `bounded` change; the research swarm for a `feature` or `architectural` one | active |
 | Draft spec, design and plan (2, 2b, 3) | Codex, OpenAI | active |
 | Review the spec (2a) | Opus 5.5 (Anthropic) | active |
 | Review loop (4b) | Pi, running the free and Flash swarms, then one paid model per round | active; until a clean round or a stop |
-| Implement (4) | GLM 5.3 Flash | active |
+| Implement (4) | Sonnet 5.5, with one fresh Codex retry after a failed check | active |
 | Repair the findings the orchestrator takes | Codex; Sonnet 5.5 after two failed checks | active |
 | Final review (6) | Codex, in a fresh read-only session | active |
 
@@ -245,12 +245,17 @@ process it gets:
 | `spike` | answers a question; the output is a recommendation | three topics, or a reasoned skip | no | none |
 | `bounded` | changes an existing, readable flow without deciding anything new | one answered question, or a reasoned skip | no | review loop and final review; spec review where held |
 | `feature` | a self-contained deliverable | at least three substantive questions | yes, or a sentence why not | spec review, review loop and final review |
-| `architectural` | a new subsystem or a break of an interface; it comes with its decision record (ADR) | five when it creates or changes its ADR | always | spec review, review loop and final review |
+| `architectural` | a new subsystem or a break of an interface; it comes with its decision record (ADR) | five after its effective adoption day | always | spec review, review loop and final review |
 
 A `feature` decides whether it needs an architecture decision record (ADR); an
 `architectural` change always has one. A change that claims and edits an ADR
 owes five interview answers in any class. An ADR file is edited by the one
-change that claims it in its spec header.
+change that claims it in its spec header. An `architectural` change owes its
+five after its effective adoption day (`interview-minimums-architectural` in
+`decisions/adoption.yaml`, the later of it and the gate's day); the effective
+day itself is exempt, whether or
+not it also creates or changes its ADR; until a repository records that day,
+the class keeps the earlier rule.
 
 **Data classes** say what a model may see:
 

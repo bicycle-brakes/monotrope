@@ -115,9 +115,11 @@ lane:
   skip where the bead already holds the direction, answers non-`BLOCKER`
   spec-review rows as `[DETAIL]` in `decisions.md`, and proceeds without a
   separate plan-card stop (standing grant, maintainer 2026-11-25).
-- **The appetite.** It is a stop, not an estimate. Unattended, a change is
-  parked once +50 % buffer (150 % of the declared appetite) is spent, never
-  extended silently (maintainer, 2026-11-25).
+- **The appetite.** It is a stop, not an estimate, and it never parks a lane:
+  at the declared appetite the lane goes on with a doubled appetite, at twice
+  it the change is cut to a draft pull request listing the open findings
+  (maintainer, 2026-11-25, revised 2026-12-06; `docs/WORKFLOW.md`, "The
+  question protocol").
 - **A further case of the same mechanism** at a phase-6 re-check, but only
   when its remedy would be a `Boundary`, change the spec or its criteria, or
   touch security; otherwise the orchestrator takes the structural remedy at

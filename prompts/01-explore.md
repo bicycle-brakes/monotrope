@@ -1,8 +1,8 @@
 # Phase 1 · Explore
 
-**Model:** GLM 5.3 Flash — much input, little output, no deep reasoning needed;
+**Model:** Haiku 5.5 — much input, little output, no deep reasoning needed;
 through `python3 scripts/stage2.py explore <change>` and its leak check
-(`docs/WORKFLOW.md` §4). When Stage 2 is off or Z.ai is unavailable, rerun as
+(`docs/WORKFLOW.md` §4). When Stage 2 is off, run
 `python3 scripts/stage2.py explore <change> --stage2-off <REASON>`; Haiku 5.5
 explores and the reason is recorded. A leak-check BLOCK stops; it never falls
 back.
@@ -11,7 +11,7 @@ back.
 
 **Routing by class (ADR 0020).** A `feature` or `architectural` change
 explores through the research swarm; a `bounded` change or a `spike` through
-the single GLM 5.3 Flash explorer. The runner reads the class wherever stated:
+the single Haiku 5.5 explorer. The runner reads the class wherever stated:
 the explore-only `--class` argument and the headers of `research.md` and
 `spec.md`. All available declarations must agree; missing, invalid or
 disagreeing declarations refuse before any model call. `--stage2-off <REASON>`
@@ -30,7 +30,10 @@ most one substitute call (ADR 0020 point 9 as amended), so a run makes at most
 `108 + 6N` calls. The free models work the online topics only and are
 best-effort. The judge holds evidence authority only: it
 exposes support, dissent, gaps and human questions, and decides no design and
-no workflow question. Only the runner writes `research.md`.
+no workflow question. Only the runner writes `research.md`: a synthesis
+rendered by code (or one line for an incomplete run) inside the run envelope,
+with a reference line to `research-evidence/<run>.md`, which holds the run's
+complete evidence unchanged. Read the evidence there; edit neither file.
 
 **Required header: `neighbours:`.** The header of `research.md` carries a
 `neighbours:` list of the neighbouring specs you already know (paths to a

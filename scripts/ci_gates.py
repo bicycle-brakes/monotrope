@@ -163,6 +163,10 @@ OHNE_AUFRUFER: dict[str, str] = {
         "runner and by scripts/check_research_handoff.py (the gate research-handoff); "
         "tests/test_stage2_swarm.py and tests/test_research_handoff.py run it"
     ),
+    "research_records.py": (
+        "Library - the one strict reader of research run envelopes and evidence sidecars, imported by the "
+        "handoff gate, the census and the research runner; tests/test_research_synthesis.py runs it"
+    ),
     "research_census.py": (
         "Library - the research metadata census (explore-provenance); tests/test_explore_provenance.py "
         "imports it, and the pytest gate runs it there. It only reads research files, never rewrites them"

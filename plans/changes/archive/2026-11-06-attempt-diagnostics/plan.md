@@ -4,7 +4,7 @@ status: accepted
 implementation_status: done
 date: 2026-10-11
 last_reviewed: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-cit
@@ -175,7 +175,7 @@ make verify
 - 14: tests/test_stage2.py::test_a_long_file_list_is_cut_with_a_count — planted fault: no cap on the list
 - 15: tests/test_stage2.py::test_a_failed_stage2_off_attempt_leaves_its_block_without_reading_the_key — planted fault: the block reads the key to scrub it
 - 16: tests/test_stage2.py::test_each_retry_prepares_before_verify_and_keeps_real_failure_diagnostics
-- 16: tests/test_stage2.py::test_sonnet_fallback_starts_with_both_diagnostics_when_both_flash_attempts_deleted_the_heading
+- 16: tests/test_stage2.py::test_the_codex_retry_starts_with_the_failed_sonnet_attempts_diagnostics
 - 16: tests/test_stage2.py::test_stage2_off_implements_with_one_sonnet_attempt_and_records_reason
 - 16: tests/test_stage2.py::test_a_leak_between_work_attempts_stops_before_fallback
 - 16: tests/test_stage2.py::test_a_key_in_the_gate_output_never_reaches_the_next_attempt

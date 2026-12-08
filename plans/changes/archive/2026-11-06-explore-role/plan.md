@@ -4,7 +4,7 @@ status: accepted
 implementation_status: done
 date: 2026-10-25
 last_reviewed: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-e7m
@@ -46,7 +46,7 @@ PYTHON=.venv/bin/python3 make verify
 
 - 1: tests/test_stage2.py::test_the_explore_prompt_states_the_models_role_and_tools — a prompt lacks the role.
 - 2: tests/test_stage2.py::test_an_exploration_answer_without_a_repository_path_fails_and_appends_nothing — the answer is appended or not shown.
-- 3: tests/test_stage2.py::test_explore_uses_flash_read_only_and_appends_research — an answer with a path is refused.
+- 3: tests/test_stage2.py::test_explore_uses_haiku_read_only_and_appends_research — an answer with a path is refused.
 - 1: tests/test_stage2.py::test_the_explorer_role_does_not_name_the_runner_script — the role names `scripts/stage2.py` or lacks the Grep and answer clauses.
 - 2: tests/test_stage2.py::test_a_refused_exploration_answer_shows_its_last_forty_lines — the head of the answer is shown, or not its tail.
 - 3: tests/test_stage2.py::test_an_absolute_path_inside_the_worktree_counts_and_one_outside_does_not — an absolute path inside counts not, or `/etc/passwd` counts.
