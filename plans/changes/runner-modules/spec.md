@@ -59,33 +59,25 @@ The runner is split into replaceable cores without changing its command behavior
 8. When both model-registry slices have merged, implementation may start; before that the first extraction does not start.
    *Refuted by:* A first extraction starts while either registry slice remains unmerged.
    *Basis:* `decisions.md#Q-4`.
-9. When candidate side-effect-free cores are profiled in the test run, the most expensive measured core is selected for the first Rust program.
-   *Refuted by:* An unmeasured or less expensive candidate is selected.
-   *Basis:* `decisions.md#Q-6`.
-10. When the Rust program is exercised on this change’s test data, it produces the same results as the Python core through the same JSON data contract.
-   *Refuted by:* A shared input yields a different result or refusal.
-   *Basis:* `decisions.md#Q-5`.
-11. When the runner chooses between the Python and Rust implementations, that choice is declared in one place.
-   *Refuted by:* Two independent settings can select the implementation.
-   *Basis:* `decisions.md#Q-5`.
-12. If the selected core is the leak check, both implementations run and are compared before Rust is allowed to decide a check.
-   *Refuted by:* Rust determines admission before the comparison or a mismatch is ignored.
-   *Basis:* `decisions.md#Q-6`.
-13. When the kit carries the runner, it includes the extracted modules as mechanism and supplies a usable Rust program to the receiving repository.
-   *Refuted by:* A receiving repository cannot run the selected implementation from the kit without an undeclared prerequisite.
-   *Basis:* `decisions.md#Q-5`.
-14. When a module and its tests are extracted, targeted verification covers that slice while the remaining runner and its original test file retain the full-check fallback.
-   *Refuted by:* An extracted slice still forces the fallback, or a remaining runner edit skips it.
-   *Basis:* `decisions.md#Q-1`.
-15. When CI verifies the change, it can build and test the Rust program using its declared toolchain.
-   *Refuted by:* A clean CI environment cannot build or test the program.
-   *Basis:* `decisions.md#Q-5`.
+9. When candidate side-effect-free cores are profiled in the test run, the measured costs and the most expensive candidate are recorded.
+   *Refuted by:* The candidate costs or the most expensive candidate are missing from the recorded result.
+   *Basis:* `decisions.md#Q-6`, `decisions.md#Q-8`.
+10. While this change is implemented, each core has exactly one implementation.
+    *Refuted by:* A core has maintained Python and Rust implementations at the same time.
+    *Basis:* `decisions.md#Q-8`.
+11. When the kit carries the runner, it includes the extracted modules as mechanism.
+    *Refuted by:* A receiving repository gets the runner without an extracted module it needs.
+    *Basis:* `decisions.md#Q-5`, `decisions.md#Q-8`.
+12. When a module and its tests are extracted, targeted verification covers that slice while the remaining runner and its original test file retain the full-check fallback.
+    *Refuted by:* An extracted slice still forces the fallback, or a remaining runner edit skips it.
+    *Basis:* `decisions.md#Q-1`.
 
 ## Non-goals
 
 - Changing runner behavior, model policy, shared secrets or availability preflight semantics.
 - Translating existing German comments or changing the Go model status; those are separate work.
-- Converting every core to Rust or mandating a fixed runtime reduction.
+- Rust code, its toolchain and delivery path: the follow-up builds delivery before replacing a measured core (`decisions.md#Q-8`).
+- A fixed runtime reduction.
 
 ## Protected areas
 
@@ -100,4 +92,6 @@ Shared-secrets design and unrelated changes remain outside the slices; existing 
 
 ## Open decisions
 
-[DETAIL] Use a built binary in the kit, with a documented supported platform and a fail-closed diagnostic if unavailable: this avoids requiring Rust on every receiving repository; the build and distribution path must be tested. The implementation choice remains at Python until parity is established. Number the ADR 0027 at this tree's highest existing number; re-number if another decision merges first.
+[DETAIL] Break a measurement tie by lexical core name so the result is reproducible.
+
+The existing ADR 0027 draft still describes Rust in this change; its correction is required before this change can proceed.

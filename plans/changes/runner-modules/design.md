@@ -28,15 +28,15 @@ Chosen: facade and data-only cores, as decided in `decisions.md#Q-2`; the ADR re
 
 ## Interfaces
 
-The command user and existing readers retain `scripts/stage2.py` and its names. The facade and effectful shells translate filesystem, clock, process and git state into plain inputs for cores, and translate results into the existing refusal and exit vocabulary. The selected Rust core accepts and returns JSON through a process boundary; the adapter handles malformed output or an unavailable binary as a refusal, never as success. The document-gate entry check (`entry_preflight`) remains distinct from model admission (`preflight`); neither gains a duplicate path.
+The command user and existing readers retain `scripts/stage2.py` and its names. The facade and effectful shells translate filesystem, clock, process and git state into plain inputs for cores, and translate results into the existing refusal and exit vocabulary. The document-gate entry check (`entry_preflight`) remains distinct from model admission (`preflight`); neither gains a duplicate path.
 
 ## Data model
 
-The Rust contract consists of JSON input and output records defined with the measured core's slice; both implementations consume the same data and return equivalent results and failures. No new persistent runner state is required. The kit distributes the built program and modules; its build records the supported target and fails clearly on other targets.
+No persistent runner state is added by the split; shells supply plain inputs to cores and retain ownership of existing records. The kit carries extracted Python modules as mechanism.
 
 ## ADR draft
 
-`docs/adr/0027-runner-module-boundaries.md` records the proposed boundaries and staged fallback relaxation.
+`docs/adr/0027-runner-module-boundaries.md` is an existing draft that needs correction for the later decision in `decisions.md#Q-8` before it can record the proposed boundaries and staged fallback relaxation.
 
 ## Architecture delta
 
@@ -45,17 +45,16 @@ flowchart LR
     user["Person: maintainer"] --> facade["Component: stage2 facade"]
     facade --> shell["Component: effectful shells"]
     shell --> core["Component: data-only Python cores"]
-    shell --> rust["Component: Rust core via JSON"]
 ```
 
 **Added**
 
-- Data-only cores and one Rust implementation with a JSON adapter.
+- Data-only cores with language-neutral data contracts.
 
 **Changed**
 
 - The facade delegates extracted computations while retaining command and external-reader compatibility.
-- The kit carries the modules and executable; CI builds and checks Rust.
+- The kit carries the extracted modules as mechanism.
 
 **Removed**
 
