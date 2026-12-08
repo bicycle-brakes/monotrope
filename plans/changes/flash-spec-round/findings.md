@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-07
 created: 2026-12-07
 last_reviewed: 2026-12-07
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-1ajx
@@ -741,3 +741,16 @@ Reviewer session: codex 01a25769-06ba-7b51-8f75-7376e5c7db5a — a fresh session
 Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 7069 commits, 12 rules.
 
 Runner restoration, 2026-12-08: repair · attempt 1 · route codex — lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+
+Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 7107 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-08
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:run_flash_round, scripts/stage2.py:run_flash_pass, scripts/stage2.py:run_reviewer | If the live catalog refresh succeeds but no longer contains the configured model, Pi’s overlay check raises `Refused`. The round exits 2 without recording the failed passes or a skipped round, so repeated calls can never reach the two-skip path to Opus. The configured model can therefore disappear from the catalog and hold the lane indefinitely. Mechanism: unavailable-model-refusal; Choke point: run_flash_round (criteria 18, 19, 26, 27) | Codex | taken | — |
+
+Reviewed commit: 98f70a258ef4d8318333b3bdb6c59bd17830f195
+
+Phase 6 verdict: codex 01a257d9-af3a-7050-a6e4-3e52ff437778, 2026-12-08
+Reviewer session: codex 01a257d9-af3a-7050-a6e4-3e52ff437778 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
