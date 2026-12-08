@@ -438,3 +438,6 @@ In the context of night sessions that can end or stall unnoticed, facing a wake 
 - **[DETAIL] S-26:** the watchdog starts a session only through the night launcher, with the same host admission (Q-15) and night profile (Q-16); it has no start form of its own.
 - **[DETAIL] S-27:** L3 follows Q-16: Antigravity's night settings are rendered by its adapter from the central rule list into a temporary overlay; the hand-maintained file outside the repository goes.
 - **[DETAIL] S-28:** L5 follows kit-into-instance Q-18 and Q-20: the host folders are written once as templates, Pi travels, and the host admission file and the night profile lie under `monotrope/config/`.
+
+- **[DETAIL] S-29:** L6 (row S-21): the criterion on protecting launcher and hook files against edits leaves this change. No protected-input check exists in the repository, so the criterion could name neither check nor gate. It is a security question of its own and stands as a bead under `coding-harness-a6ns` for the maintainer; this change builds no part of it.
+- **[DETAIL] S-30:** the ADR of this change takes number 0029: 0027 is claimed by the model registry and 0028 by the kit change, which merge first.
