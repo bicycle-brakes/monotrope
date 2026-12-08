@@ -80,11 +80,22 @@ def test_guard_environment_gate_script_travels_with_its_gate() -> None:
     assert probe.rolle(script)[0] == "mechanismus", "the kit carries the gate without its script"
 
 
-def test_the_lane_limit_file_travels_with_its_readers() -> None:
-    """An adopter receives the limit file and the check that fails without it."""
-    assert (REPO_ROOT / "harness-limits.yaml").is_file()
-    for path in ("harness-limits.yaml", "scripts/stale_claims.py", "scripts/new_change.py"):
+@pytest.mark.parametrize("claim", ["role", "reason", "header"])
+def test_the_lane_limit_is_each_repositorys_own(claim: str) -> None:
+    """The readers travel; the lane count is this repository's decision and stays."""
+    for path in ("scripts/stale_claims.py", "scripts/new_change.py"):
         assert probe.rolle(path)[0] == "mechanismus", f"{path} does not travel"
+    rolle, prefix = probe.rolle("harness-limits.yaml")
+    if claim == "role":
+        assert rolle == "bestand", "an adopter would receive this repository's lane count"
+    elif claim == "reason":
+        (rule,) = [r for r in probe.regeln() if r["prefix"] == prefix]
+        assert "an instance declares its own" in rule["reason"]
+    else:
+        limits = REPO_ROOT / "harness-limits.yaml"
+        if not limits.is_file():
+            pytest.skip("the limit file stays in its repository (kit probe)")
+        assert "kit skeleton" not in limits.read_text(encoding="utf-8")
 
 
 def test_every_rule_carries_a_reason() -> None:

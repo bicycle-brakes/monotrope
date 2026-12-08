@@ -94,7 +94,9 @@ def workflow(tmp_path, monkeypatch):
     monkeypatch.setattr(reg, "REPO", repo)
     monkeypatch.setattr(reg, "PLANS", root)
     monkeypatch.setattr(reg, "INDEX", root / "INDEX.md")
-    _write_bead_export(repo, {OPEN_BEAD: "open", CLOSED_BEAD: "closed"})
+    # The tracker state as CI presets it: through the one access point, not a file the script opens itself.
+    _write_bead_export(tmp_path / "render", {OPEN_BEAD: "open", CLOSED_BEAD: "closed"})
+    monkeypatch.setenv("BEAD_RENDER", str(tmp_path / "render" / ".beads" / "issues.jsonl"))
     return root
 
 

@@ -30,6 +30,7 @@ cd "$repo_root" || exit 1
 RECONCILE_TIMEOUT=${BEADS_START_RECONCILE_TIMEOUT:-180}
 SCAN_TIMEOUT=${BEADS_START_SCAN_TIMEOUT:-20}
 PRIME_TIMEOUT=${BEADS_START_PRIME_TIMEOUT:-30}
+STALE_TIMEOUT=${BEADS_START_STALE_TIMEOUT:-90}
 # Seconds of the reconcile timeout kept back so publication fits inside it.
 BUDGET_RESERVE=${BEADS_START_BUDGET_RESERVE:-10}
 
@@ -173,6 +174,26 @@ if [ -z "$grund" ]; then
 $details"
   fi
   rm -f "$recon_out" "$recon_err"
+fi
+
+# ── stale claims (bead coding-harness-3npe) ─────────────────────────────────
+# Read-only, so every session runs it, writer or not. A repository without the
+# script has no such check.
+if [ -z "$CLAUDE_RECAP_CHILD" ] && [ -f "$repo_root/scripts/stale_claims.py" ]; then
+  stale_out=$(mktemp "${TMPDIR:-/tmp}/beads-start.XXXXXX")
+  stale_err=$(mktemp "${TMPDIR:-/tmp}/beads-start.XXXXXX")
+  run_bounded "$STALE_TIMEOUT" - "$stale_out" "$stale_err" python3 "$repo_root/scripts/stale_claims.py"
+  stale="Prüfung auf liegengebliebene Beads (scripts/stale_claims.py):
+$(head -c 4000 "$stale_out" 2>/dev/null)"
+  if [ "$RUN_RC" -ne 0 ]; then
+    stale="⚠ Die Prüfung ist unvollständig (Exit $RUN_RC) — nicht als „nichts liegengeblieben“ lesen.
+$stale
+$(head -c 1000 "$stale_err" 2>/dev/null)"
+  fi
+  rm -f "$stale_out" "$stale_err"
+  hinweis="${hinweis:+$hinweis
+
+}$stale"
 fi
 
 # Emit the diagnostic before prime so its failure cannot swallow it.

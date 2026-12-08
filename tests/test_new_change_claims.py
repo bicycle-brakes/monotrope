@@ -87,6 +87,8 @@ def git(cwd: Path, *args: str, env: dict | None = None) -> str:
 class World:
     def __init__(self, repo: Path, origin: Path, bd: bool) -> None:
         self.repo, self.origin, self.bd = repo, origin, bd
+        # Without a tracker the state is a preset render, outside the repository (`BEAD_RENDER`).
+        self.export = repo.parent / "render.jsonl"
 
     def limits(self, lanes: int) -> None:
         (self.repo / "harness-limits.yaml").write_text(f"lanes: {lanes}\n", encoding="utf-8")
@@ -94,17 +96,16 @@ class World:
     def records(self) -> dict[str, dict]:
         if self.bd:
             return json.loads((self.repo / ".fake-bd.json").read_text())
-        lines = (self.repo / ".beads" / "issues.jsonl").read_text().splitlines()
+        lines = self.export.read_text().splitlines()
         return {row["id"]: row for row in map(json.loads, lines)}
 
     def bead(self, bead: str, status: str = "open", **extra: object) -> None:
-        path = self.repo / (".fake-bd.json" if self.bd else ".beads/issues.jsonl")
+        path = self.repo / ".fake-bd.json" if self.bd else self.export
         rows = self.records() if path.exists() else {}
         rows[bead] = {"id": bead, "status": status, "title": f"title of {bead}", **extra}
         if self.bd:
             path.write_text(json.dumps(rows))
         else:
-            path.parent.mkdir(exist_ok=True)
             path.write_text("".join(json.dumps(r) + "\n" for r in rows.values()))
 
     def branch(self, name: str, hours: float, now: datetime | None = None, push: bool = True) -> None:
@@ -179,6 +180,12 @@ def make_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bd: bool = True)
     monkeypatch.setattr(reg, "INDEX", repo / "plans" / "INDEX.md")
     world = World(repo, origin, bd)
     world.limits(3)
+    # An empty session registry: this session is provably the only writer.
+    (tmp_path / "home" / ".claude" / "sessions").mkdir(parents=True)
+    if bd:
+        monkeypatch.delenv("BEAD_RENDER", raising=False)
+    else:
+        monkeypatch.setenv("BEAD_RENDER", str(world.export))
     if bd:
         (repo / "tools").mkdir()
         tool = repo / "tools" / "bd"
@@ -309,7 +316,8 @@ def test_exception_stops_on_running_job_or_refused_write(world: World, capsys: p
     job.unlink()
     world.fail_on("--add-label")
     assert create("--over-limit", "maintainer: go") == 2
-    assert world.records()[NEW]["status"] == "open" and not world.tree().exists()
+    assert world.records()[NEW]["status"] == "open" and world.records()[OLD]["status"] == "in_progress"
+    assert not [w for w in world.writes() if "--claim" in w], "claimed although parking was refused"
 
 
 def test_total_cap_override_does_not_park(world: World) -> None:
@@ -370,7 +378,6 @@ def test_non_first_writer_cannot_park_or_override(world: World) -> None:
     other = subprocess.Popen(["sleep", "60"])
     try:
         sessions = Path.home() / ".claude" / "sessions"
-        sessions.mkdir(parents=True)
         entry = {"pid": other.pid, "sessionId": "first", "cwd": str(world.repo), "kind": "interactive"}
         (sessions / f"{other.pid}.json").write_text(json.dumps(entry))
         assert new_change.main(["--park", OLD]) == 2
@@ -411,7 +418,7 @@ def test_export_fallback_discloses_lag_and_skips_writes(
     assert new_change.main(["--resume", PARK]) == 0
     out = capsys.readouterr().out
     assert "may lag" in out and "NOT claimed" in out
-    (world.repo / ".beads" / "issues.jsonl").unlink()
+    world.export.unlink()
     assert create() == 2
     assert "missing or empty" in capsys.readouterr().out
 

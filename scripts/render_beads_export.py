@@ -94,12 +94,15 @@ class RendererFehlt(RuntimeError):
     """`tools/bd` is not executable in this environment (e.g. CI without a tracker)."""
 
 
-def _render_nach(tmp: Path) -> None:
-    """Renders through tools/bd into the temp file. No bare bd, no second path."""
+def _render_nach(tmp: Path, wurzel: Path | None = None) -> None:
+    """Renders through tools/bd into the temp file. No bare bd, no second path.
+
+    `wurzel` names another checkout whose own wrapper renders; without it, this one's.
+    """
     try:
         erg = subprocess.run(
-            [str(BD), "export", "-o", str(tmp)],
-            cwd=REPO_ROOT,
+            [str(wurzel / "tools" / "bd" if wurzel else BD), "export", "-o", str(tmp)],
+            cwd=wurzel or REPO_ROOT,
             capture_output=True,
             text=True,
         )

@@ -172,3 +172,127 @@ Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model glm-5.3-f
 Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1440 files, 6923 commits, 12 rules.
 
 Stage-2 call, 2026-12-07: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1440 files, 6923 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-08
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L1-9 — `docs/adr/0005-workers-claim-their-own-bead.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L1-9 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/stale-claims@2bd067b3/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1440 files, 6975 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/stale-claims/plan.md, plans/changes/stale-claims/spec.md — unchanged
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/stale-claims/attempt-1-20261208T110936914745Z-0097346b.md
+> ```
+
+Stage-2 call, 2026-12-08: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1440 files, 6977 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/stale-claims/plan.md, plans/changes/stale-claims/spec.md — unchanged
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/stale-claims/attempt-2-20261208T110936914745Z-0097346b.md
+> ```
+
+Stage-2 call, 2026-12-08: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1440 files, 6978 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +27 -5
+> - `harness-limits.yaml` +2 -1
+> - `plans/changes/stale-claims/research.md` +2 -9
+> - `scripts/bead_render.py` +28 -2
+> - `scripts/ci_gates.py` +3 -2
+> - `scripts/kit/manifest.yaml` +2 -2
+> - `scripts/new_change.py` +141 -63
+> - `scripts/render_beads_export.py` +7 -4
+> - `scripts/stale_claims.py` +72 -57
+> - `tests/test_handover_entry.py` +58 -15
+> - `tests/test_kit.py` +15 -4
+> - `tests/test_new_change_claims.py` +13 -6
+> - `tests/test_stage2.py` +4 -4
+> - `tests/test_stale_claims.py` +4 -5
+> - `tests/test_stale_claims_repairs.py` +396 -0
+> - `tests/test_workflow_entry.py` +3 -1
+> - `tools/claude-code/README.md` +6 -0
+> - `tools/claude-code/hooks/beads-start.sh` +21 -0
+> - `tools/claude-code/hooks/handover.sh` +28 -0
+> - `tools/claude-code/skills/handover/SKILL.md` +12 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/stale-claims/plan.md, plans/changes/stale-claims/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `tests/test_handover_entry.py`, `tests/test_stale_claims_repairs.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ........................................F............................... [ 84%]
+> .............                                                            [100%]
+> =================================== FAILURES ===================================
+> ______ test_the_tracker_is_read_through_the_one_access_point[preset-read] ______
+> [gw4] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5766/popen-gw4/test_the_tracker_is_read_throu0')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1094e5a30>
+> case = 'preset-read'
+>
+>     @pytest.mark.parametrize("case", ["preset-read", "preset-opens-a-lane", "copy-is-not-read", "registry-same-render"])
+>     def test_the_tracker_is_read_through_the_one_access_point(
+>         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str
+>     ) -> None:
+>         world = make_world(tmp_path, monkeypatch, bd=False)
+>         if case == "preset-read":
+>             world.bead(OLD, "in_progress")
+>             report = stale_claims.assess(world.repo)
+> >           assert not report.errors and [c.bead for c in report.claims] == [OLD], report.errors
+> E           AssertionError: ['age not read: coding-harness-old1 has neither a claim time nor updated_at']
+> E           assert (not ['age not read: coding-harness-old1 has neither a claim time nor updated_at'])
+> E            +  where ['age not read: coding-harness-old1 has neither a claim time nor updated_at'] = Report(claims=[Claim(bead='coding-harness-old1', title='title of coding-harness-old1', assignee='', branch=None, age=N...ay lag behind the live tracker'], errors=['age not read: coding-harness-old1 has neither a claim time nor updated_at']).errors
+>
+> tests/test_stale_claims_repairs.py:62: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stale_claims_repairs.py::test_the_tracker_is_read_through_the_one_access_point[preset-read]
+> 1 failed, 84 passed in 11.87s
+>
+> Standard error, last lines:
+> Exception ignored in atexit callback: <function cleanup_numbered_dir at 0x107ece660>
+> Traceback (most recent call last):
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 372, in cleanup_numbered_dir
+>     try_cleanup(path, consider_lock_dead_if_created_before)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 341, in try_cleanup
+>     maybe_delete_a_numbered_dir(path)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 293, in maybe_delete_a_numbered_dir
+>     rm_rf(garbage)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 168, in rm_rf
+>     shutil.rmtree(str(path), onexc=onerror)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 759, in rmtree
+>     _rmtree_safe_fd(stack, onexc)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 674, in _rmtree_safe_fd
+>     topfd = os.open(name, os.O_RDONLY | os.O_NONBLOCK, dir_fd=dirfd)
+>             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+>   File "<repo>/tests/stand_in_log_guard.py", line 134, in os_open
+>     check(path, "os.open")
+>   File "<repo>/tests/stand_in_log_guard.py", line 119, in check
+>     raise RawStandInLogAccess(message)
+> stand_in_log_guard.RawStandInLogAccess: raw os.open of the declared stand-in counter calls.jsonl.counts.json at <repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py:168: use atomic_test_log.append_counted
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/stale-claims/attempt-3-20261208T110936914745Z-0097346b.md
+> ```

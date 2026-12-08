@@ -2892,10 +2892,10 @@ def change_entry(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rows: list[dic
     monkeypatch.setattr(plans_registry, "REPO", repo)
     monkeypatch.setattr(plans_registry, "PLANS", root)
     monkeypatch.setattr(plans_registry, "INDEX", root / "INDEX.md")
+    export = tmp_path / "render.jsonl"
+    monkeypatch.setenv("BEAD_RENDER", str(export))
     if rows is not None:
-        (repo / ".beads").mkdir()
-        lines = "".join(json.dumps(row) + "\n" for row in rows)
-        (repo / ".beads" / "issues.jsonl").write_text(lines, encoding="utf-8")
+        export.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
 
     class PinnedDate(dt.date):
         @classmethod
@@ -2920,7 +2920,7 @@ def test_new_change_copies_bead_description(tmp_path: Path, monkeypatch: pytest.
         monkeypatch,
         [
             {"id": OTHER_BEAD, "status": "open", "description": "The other bead's topic."},
-            {"id": TOPIC_BEAD, "status": "in_progress", "description": description},
+            {"id": TOPIC_BEAD, "status": "open", "description": description},
         ],
     )
     assert new_change.main(["probe", "--bead", TOPIC_BEAD]) == 0

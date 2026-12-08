@@ -74,7 +74,7 @@ def test_incomplete_reads_are_visible(
     assert stale_claims.main([], root=world.repo) == 1
     out = capsys.readouterr().out
     assert "NOT READ: branch data" in out and "incomplete read" in out
-    (world.repo / ".beads" / "issues.jsonl").unlink()
+    world.export.unlink()
     assert stale_claims.main([], root=world.repo) == 1
     out = capsys.readouterr().out
     assert "NOT READ: tracker" in out and "incomplete read" in out
@@ -114,14 +114,13 @@ def _without_id(record: dict) -> dict:
     return {k: v for k, v in record.items() if k not in ("id", "status", "title")}
 
 
-def test_tracker_source_and_export_fallback(world: World) -> None:
-    export = world.repo / ".beads" / "issues.jsonl"
-    export.parent.mkdir()
-    export.write_text('{"id": "coding-harness-exp1", "status": "in_progress"}\n')
+def test_tracker_source_and_export_fallback(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    world.export.write_text('{"id": "coding-harness-exp1", "status": "in_progress"}\n')
     world.bead(OLD, "in_progress")
     live = stale_claims.assess(world.repo)
     assert [c.bead for c in live.claims] == [OLD] and not live.notices
     (world.repo / "tools" / "bd").unlink()
+    monkeypatch.setenv("BEAD_RENDER", str(world.export))
     fallback = stale_claims.assess(world.repo)
     assert [c.bead for c in fallback.claims] == ["coding-harness-exp1"]
     assert any("may lag" in n for n in fallback.notices)

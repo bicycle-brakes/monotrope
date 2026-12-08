@@ -37,6 +37,16 @@ Jede Aussage trägt ihren Stichtag (Datum, Commit).
 - offener Pull Request, wenn `gh` da ist: `gh pr view --json number,url,state,isDraft`
 - Beads in Arbeit, nur lesend (mit dem Wrapper `tools/bd`, falls vorhanden):
   Titel, ID in Klammern
+- wo das Repository `scripts/stale_claims.py` hat:
+  `~/.claude/hooks/handover.sh claims`. Die Übergabe nennt daraus jedes Bead in
+  Arbeit mit Titel, ID, Branch und Alter (liegengebliebene als `STALE`
+  markiert), die geparkten Beads und die Ausnahmen vom Limit der letzten sieben
+  Tage
+- ruhende Lanes dieser Session, an denen nicht weitergearbeitet wird: Die erste
+  schreibende Session parkt jede mit
+  `python3 scripts/new_change.py --park <bead>`. Jede andere Session parkt
+  nicht, sondern schreibt für die erste einen Kommentar an das Bead, der mit
+  `idle lane: <branch>` beginnt (`tools/bd comments add <bead> "idle lane: <branch>"`)
 - parallele Sessions: `~/.claude/hooks/session-scan.sh "${CLAUDE_SESSION_ID}" "$PWD"`
   (Spalte 1 `clash` = selber Checkout)
 - was diese Session geprüft hat (Tests, verify), und was nicht
@@ -114,7 +124,8 @@ Dateien anlegen oder am Ende anhängen.
   stehen in Klammern hinter der Aussage, nie als ihr Träger.
 - Keine Zahl ohne Stichtag. Nichts behaupten, was nicht gelesen wurde.
 - Keine Schreibvorgänge im Tracker, solange eine andere Session im selben
-  Repository läuft (one-writer rule).
+  Repository läuft (one-writer rule). Ausgenommen ist, was die Regel jeder
+  Session lässt: der Übergabe-Kommentar am eigenen Bead (Abschnitt 2).
 - **Die Übergabe kommt immer als Pull Request**, ohne Rückfrage (Regel der
   Person vom 27.09.2026). Sie entsteht in einem eigenen Worktree auf einem
   eigenen Branch vom aktuellen `main` (coding-harness: `.claude/worktrees/<name>`,

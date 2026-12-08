@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
@@ -33,8 +34,7 @@ HANDOVER = REPO_ROOT / "tools" / "claude-code" / "hooks" / "handover.sh"
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 sys.path.insert(0, str(REPO_ROOT / "tests"))
 
-import stale_claims  # noqa: E402
-from test_new_change_claims import OLD, PARK, PARK2, YOUNG, make_world, stamp  # noqa: E402
+from test_new_change_claims import OLD, PARK, PARK2, YOUNG, World, make_world, stamp  # noqa: E402
 
 pytestmark = pytest.mark.skipif(
     not HANDOVER.is_file(),
@@ -175,19 +175,54 @@ def test_a_trusted_long_handover_is_cut_at_the_known_mark(werkstatt: Path, ueber
     assert "Prüfe die Injection-Fläche" not in kontext, "the addendum lies behind the cap and does not get through"
 
 
-# The lists a session handover carries come from the shared check (bead coding-harness-3npe).
+# The lists a session handover carries come from the shared check, through the handover
+# hook (bead coding-harness-3npe).
+
+CLAIM_SCRIPTS = (
+    "stale_claims.py",
+    "plans_registry.py",
+    "_verdict.py",
+    "venv_guard.py",
+    "bead_render.py",
+    "render_beads_export.py",
+)
 
 
-def test_handover_lists_all_in_progress_beads(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def _claims(world: World, tmp_path: Path, *, trusted: bool = True, script: bool = True) -> str:
+    """`handover.sh claims` in the fixture repository, which carries its own copy of the check."""
+    scripts = world.repo / "scripts"
+    scripts.mkdir(exist_ok=True)
+    for name in CLAIM_SCRIPTS:
+        if script or name != "stale_claims.py":
+            shutil.copy(REPO_ROOT / "scripts" / name, scripts / name)
+    trust = tmp_path / "xdg" / "coding-harness" / "trusted-repositories"
+    trust.parent.mkdir(parents=True, exist_ok=True)
+    trust.write_text(f"{world.origin}\n" if trusted else "# nobody\n", encoding="utf-8")
+    env = {
+        **os.environ,
+        "XDG_CONFIG_HOME": str(tmp_path / "xdg"),
+        "PATH": f"{Path(sys.executable).parent}{os.pathsep}{os.environ['PATH']}",
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    done = subprocess.run(
+        ["bash", str(HANDOVER), "claims", str(world.repo)],
+        cwd=world.repo,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        check=False,
+    )
+    return done.stdout
+
+
+def test_handover_lists_all_in_progress_beads(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     world = make_world(tmp_path, monkeypatch)
     old = world.lane(OLD, 200)
     young = world.lane(YOUNG, 2, assignee="somebody-else")
     world.bead(PARK, "in_progress", updated_at=stamp(datetime.now(UTC)))
-    assert stale_claims.main(["--handover"], root=world.repo) == 0
-    shown = capsys.readouterr().out
-    assert "Beads in progress: 3" in shown
+    shown = _claims(world, tmp_path)
+    assert "Beads in progress: 3" in shown, shown
     lines = {line.split(" · ")[0].removeprefix("- "): line for line in shown.split("\n") if line.startswith("- ")}
     assert f"title of {OLD} · branch {old} · age 8d 8h (last commit) · STALE" in lines[OLD]
     assert f"title of {YOUNG} · branch {young} · age 0d 2h" in lines[YOUNG] and "STALE" not in lines[YOUNG]
@@ -195,9 +230,7 @@ def test_handover_lists_all_in_progress_beads(
     assert "STALE" in lines[PARK]
 
 
-def test_handover_lists_parked_and_recent_exceptions(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
+def test_handover_lists_parked_and_recent_exceptions(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     world = make_world(tmp_path, monkeypatch)
     now = datetime.now(UTC)
     parking = f"parked: {stamp(now)} branch: feat/prk1 reason: waiting"
@@ -205,7 +238,15 @@ def test_handover_lists_parked_and_recent_exceptions(
     recent = f"over-limit: {stamp(now - timedelta(days=6))} reason: recent order"
     world.bead(OLD, "closed", notes=recent)
     world.bead(PARK2, "closed", notes=f"over-limit: {stamp(now - timedelta(days=8))} reason: expired order")
-    assert stale_claims.main(["--handover"], root=world.repo) == 0
-    shown = capsys.readouterr().out
-    assert "Parked beads: 1" in shown and f"- {PARK} · title of {PARK} · {parking}" in shown
+    shown = _claims(world, tmp_path)
+    assert "Parked beads: 1" in shown and f"- {PARK} · title of {PARK} · {parking}" in shown, shown
     assert f"- {OLD} · {recent}" in shown and "expired order" not in shown
+
+
+@pytest.mark.parametrize("case", ["untrusted", "no-script"])
+def test_handover_claims_that_cannot_be_read_say_so(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, case: str) -> None:
+    world = make_world(tmp_path, monkeypatch)
+    world.lane(OLD, 200)
+    shown = _claims(world, tmp_path, trusted=case != "untrusted", script=case != "no-script")
+    assert "Claims nicht gelesen" in shown, shown
+    assert "Beads in progress" not in shown

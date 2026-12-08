@@ -310,8 +310,9 @@ OHNE_AUFRUFER: dict[str, str] = {
         "faehrt es (Bead cke)"
     ),
     "stale_claims.py": (
-        "Entry point and library, not a gate: it reads the machine's live tracker and origin refs for session "
-        "start, night-run wake and handover, and scripts/new_change.py imports it; "
+        "Entry point and library, not a gate: it reads the machine's live tracker and origin refs. "
+        "tools/claude-code/hooks/beads-start.sh runs it at session start, hooks/handover.sh claims for a "
+        "handover, the night-run wake in docs/WORKFLOW.md with --wake, and scripts/new_change.py imports it; "
         "tests/test_stale_claims.py runs it"
     ),
     "check_worktree_state.sh": (

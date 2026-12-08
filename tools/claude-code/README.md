@@ -68,6 +68,12 @@ skips and says why. Each step runs under its own time bound
 failed or skipped reconciliation is reported in the session context, and prime
 still runs; `make close-merged ARGS=--write` repeats the reconciliation by hand.
 
+The same hook then runs `scripts/stale_claims.py` (read-only, bound
+`BEADS_START_STALE_TIMEOUT`) and adds its list of stale claims to the session
+context. `hooks/handover.sh claims` prints the lists a handover carries: every
+bead in progress with branch, age and stale mark, parked beads and recent limit
+exceptions.
+
 Without `ARGS`, `make close-merged` only reports and never closes or publishes.
 Both reporting and writing return nonzero for unknown or newly reported malformed declarations;
 report-only describes the absence of writes, not an unconditional success status.

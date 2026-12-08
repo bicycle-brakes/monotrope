@@ -1,4 +1,5 @@
-# Limits of this repository; each repository fills its own (kit skeleton).
+# Limits of this repository. This file stays here: another repository declares its
+# own, and without one the default of 3 holds.
 #
 # `lanes` is N: at most N beads are in progress at once, and at most 2N beads are
 # in progress plus parked. Read by scripts/new_change.py and scripts/stale_claims.py.

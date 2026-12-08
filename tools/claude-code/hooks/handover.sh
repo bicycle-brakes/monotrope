@@ -5,6 +5,10 @@
 #                                   stand; give Claude the latest handover
 #   handover.sh show [CWD]          print the entry a new session would see
 #   handover.sh where [CWD]         print the repository's handover convention
+#   handover.sh claims [CWD]        every bead in progress with branch, age and
+#                                   stale mark, parked beads and recent limit
+#                                   exceptions (scripts/stale_claims.py), for
+#                                   writing a handover
 #   handover.sh note SID CWD T0     store the automatic session note (stdin);
 #                                   T0 = when the turn began (recap.sh, Stop)
 #
@@ -178,6 +182,25 @@ beads_json() {
   elif jq -e . "$out" >/dev/null 2>&1; then beads_state=read; cat "$out"
   fi
   rm -f "$out"
+}
+
+# The lists a handover carries. This runs the repository's own code, so only a
+# trusted wrapper repository gets it; everything else is "nicht gelesen".
+claims() {
+  local top root script_dir tt_state=unavailable tt_bd="" tt_list="" tt_out
+  local unread="das heißt nicht „keine in Arbeit“"
+  top=$(gq "$1" rev-parse --show-toplevel)
+  [ -n "$top" ] || { echo "Claims nicht gelesen: kein Git-Repository – $unread."; return 1; }
+  root=$top
+  [ -x "$root/tools/bd" ] || root=$(dirname "$(gq "$1" rev-parse --path-format=absolute --git-common-dir)")
+  script_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+  tt_out=$(bash "$script_dir/tracker-trust.sh" "$root" 2>/dev/null) && eval "$tt_out"
+  if [ "$tt_state" != trusted ]; then
+    echo "Claims nicht gelesen: Repository nicht vertraut oder ohne tools/bd ($tt_state) – $unread."
+    return 1
+  fi
+  [ -f "$top/scripts/stale_claims.py" ] || { echo "Claims nicht gelesen: scripts/stale_claims.py fehlt – $unread."; return 1; }
+  python3 "$top/scripts/stale_claims.py" --handover
 }
 
 # ── the entry ────────────────────────────────────────────────────────────────
@@ -394,6 +417,11 @@ case "$1" in
     if [ -z "$conv" ]; then echo "none	$top"; exit 0; fi
     printf '%s\t%s\n' "$conv" "$hdir"
     list_handovers "$hdir" | head -3 | while read -r f; do printf '  %s – %s\n' "${f#"$top"/}" "$(doc_title "$f")"; done
+    ;;
+
+  claims)
+    claims "${2:-$PWD}"
+    exit $?
     ;;
 
   note)

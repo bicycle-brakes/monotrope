@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-06
 last_reviewed: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-3npe
@@ -26,9 +26,7 @@ Stage-2 call, 2026-12-06: explore · attempt 1 · route haiku · endpoint claude
 
 ## Runner exploration — 2026-12-06
 
-I did not run the Stage 2 commands (`prepare-explore`, `explore`). As the explorer I have read-only tools and no command access, so the runner has to start them. I wrote nothing. Below is the research to append to `plans/changes/stale-claims/research.md`.
-
-**Blocking gap before the runner can start:** `research.md` has no `neighbours:` header. A missing header refuses the swarm. The neighbours I could confirm exist are listed under "Neighbours" below.
+The explorer had read-only tools and no command access. The report below describes the tree as it stood on 2026-12-06, before this change.
 
 ## What exists today
 
@@ -72,7 +70,7 @@ I did not run the Stage 2 commands (`prepare-explore`, `explore`). As the explor
 
 ## Neighbours
 
-Confirmed to exist (the paths are not yet in the header, which still needs them):
+Confirmed to exist (the two specs are listed in the header's `neighbours:`):
 - `plans/changes/drift-lane-branches/spec.md`. It matched the claim search. I did not read it.
 - `docs/adr/0005-workers-claim-their-own-bead.md` (an ADR, not a spec).
 - `plans/changes/archive/2026-11-16-night-heartbeat/spec.md` (archived spec, not read).
@@ -84,8 +82,3 @@ From the topic's three build points, and the places above:
 - The parking rule: `docs/WORKFLOW.md`, "Night runs"; `tools/claude-code/night.py`, if a runner step does the status write.
 - The handover list: `tools/claude-code/hooks/handover.sh`, `beads_json`; `tools/claude-code/skills/handover/SKILL.md`.
 - Tests: `tests/test_beads_start.py`, `tests/test_hook_behaviour.py`, and a test for `plans_registry.py`'s reverse coupling (not located).
-
-## Notes for the orchestrator (not written into the file)
-
-- `research.md` still says `provenance: human-written` and `owner: Data Architect`. The provenance note in the file says a model that fills it sets `ai-drafted-reviewed`, `produced_by:` and `review:`. I did not change these; that is for you to decide.
-- The `neighbours:` header must be added before `prepare-explore` can run.

@@ -13,7 +13,11 @@ age is at least 168 hours. The age runs from the committer date of the newest
 commit on `origin/<branch>` that is not on `origin/main`; without such a commit
 from the newest `in_progress_since:` note line, and for a claim without that line
 from `updated_at` (said so). A recorded branch that is missing on origin is a
-finding of its own: not stale, never parked.
+finding of its own: not stale, never parked. `origin` and `main` stand for the
+repository's remote and that remote's default branch.
+
+The tracker state comes from the one access point, `bead_render.render_pfad`: a
+preset `BEAD_RENDER` (disclosed as possibly lagging), otherwise a fresh render.
 
 The check reads; it never parks and never writes the tracker. What it could not
 read it names - an unread source is never reported as an empty result.
@@ -28,12 +32,12 @@ import os
 import re
 import subprocess
 import sys
-import tempfile
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bead_render  # noqa: E402
 import plans_registry as reg  # noqa: E402
 import venv_guard  # noqa: E402, F401
 import yaml  # noqa: E402
@@ -45,7 +49,7 @@ PARKED = "parked"
 NO_BRANCH = "no branch recorded"
 # A non-first session's handover comment starts with this; the first writer's check lists the lane.
 IDLE_PREFIX = "idle lane:"
-BD_MISSING = 127  # tools/bd: no bd binary
+DEFAULT_LANES = 3  # spec, Terms "N"
 LAG_NOTICE = "tracker data come from the bead export, which may lag behind the live tracker"
 
 
@@ -58,8 +62,8 @@ class Tracker:
     records: dict[str, dict]
     live: bool  # the records come from the live tracker
     writable: bool  # tools/bd is available for writes
+    source: Path  # the render the records were read from
     notices: list[str] = field(default_factory=list)
-    failure: str | None = None  # tools/bd is there but its read failed
 
 
 @dataclass
@@ -104,65 +108,62 @@ def main_checkout(root: Path) -> Path:
 
 
 def read_lanes(root: Path) -> int:
-    """N from `harness-limits.yaml`; a missing or invalid file is an error, never a default."""
+    """N from `harness-limits.yaml`: 3 when the file or the value is not there, an error when it is invalid."""
     path = root / LIMITS_FILE
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return DEFAULT_LANES
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
         raise ReadError(f"{LIMITS_FILE} not readable: {type(exc).__name__}") from None
+    if data is None or (isinstance(data, dict) and data.get("lanes") is None):
+        return DEFAULT_LANES
     lanes = data.get("lanes") if isinstance(data, dict) else None
     if not isinstance(lanes, int) or isinstance(lanes, bool) or lanes < 1:
         raise ReadError(f"{LIMITS_FILE}: `lanes` must be a whole number of at least 1")
     return lanes
 
 
-def export_candidates(root: Path) -> list[Path]:
-    preset = os.environ.get("BEAD_RENDER", "").strip()
-    if preset and Path(__file__).resolve().parent.parent == root:
-        return [Path(preset)]
-    found = [root / ".beads" / "issues.jsonl"]
-    other = main_checkout(root) / ".beads" / "issues.jsonl"
-    if other != found[0]:
-        found.append(other)
+def shape_errors(records: dict[str, dict]) -> list[str]:
+    """Where a record's fields are not what this check reads; an unknown shape is never read as empty."""
+
+    def is_comment(comment: object) -> bool:
+        return isinstance(comment, dict) and all(isinstance(comment.get(k), str) for k in ("text", "created_at"))
+
+    found = []
+    for bead, record in sorted(records.items()):
+        for name in ("assignee", "notes", "updated_at"):
+            if record.get(name) is not None and not isinstance(record[name], str):
+                found.append(f"{bead}: `{name}` is not a text")
+        labels = record.get("labels")
+        if labels is not None and not (isinstance(labels, list) and all(isinstance(x, str) for x in labels)):
+            found.append(f"{bead}: `labels` is not a list of texts")
+        comments = record.get("comments")
+        if comments is not None and not (isinstance(comments, list) and all(map(is_comment, comments))):
+            found.append(f"{bead}: `comments` is not a list of entries with `text` and `created_at`")
+        count = record.get("comment_count")
+        if isinstance(count, int) and count > 0 and not comments:
+            found.append(f"{bead}: comments are counted but not part of the render")
     return found
 
 
 def read_tracker(root: Path) -> Tracker:
-    """The live tracker through `tools/bd` when it is there, otherwise the bead export."""
+    """The tracker state of `root` through the one access point, `bead_render.render_pfad`."""
     bd = root / "tools" / "bd"
     writable = bd.is_file() and os.access(bd, os.X_OK)
-    failure = None
-    if writable:
-        with tempfile.TemporaryDirectory(prefix="stale-claims-") as tmp:
-            target = Path(tmp) / "issues.jsonl"
-            try:
-                done = subprocess.run(
-                    [str(bd), "export", "-o", str(target)],
-                    cwd=root,
-                    capture_output=True,
-                    text=True,
-                    timeout=120,
-                    check=False,
-                )
-            except (OSError, subprocess.TimeoutExpired) as exc:
-                failure = f"live tracker read failed: {type(exc).__name__}"
-            else:
-                if done.returncode == BD_MISSING:
-                    writable = False
-                elif done.returncode != 0:
-                    failure = f"live tracker read failed (tools/bd export, exit {done.returncode})"
-                else:
-                    records = reg._bead_records(target)
-                    if records is not None:
-                        return Tracker(records, live=True, writable=True)
-                    failure = "live tracker read failed: tools/bd export gave no usable record"
-    candidates = export_candidates(root)
-    for path in candidates:
-        records = reg._bead_records(path)
-        if records is not None:
-            return Tracker(records, live=False, writable=writable, notices=[LAG_NOTICE], failure=failure)
-    message = f"Bead export {candidates[0]} missing or empty"
-    raise ReadError(f"{failure}; {message}" if failure else message)
+    preset = bool(os.environ.get(bead_render.UMGEBUNGS_RENDER, "").strip())
+    try:
+        path = bead_render.render_pfad(root)
+    except (OSError, RuntimeError) as exc:
+        raise ReadError(f"Bead export missing or empty: {exc}") from None
+    records = reg._bead_records(path)
+    if records is None:
+        raise ReadError(f"Bead export {path} missing or empty")
+    wrong = shape_errors(records)
+    if wrong:
+        raise ReadError("tracker records do not have the expected shape: " + "; ".join(wrong[:5]))
+    notices = [LAG_NOTICE] if preset else []
+    return Tracker(records, live=not preset, writable=writable, source=path, notices=notices)
 
 
 def note_lines(record: dict) -> list[str]:
@@ -218,22 +219,38 @@ def _idle_note(record: dict, since: datetime | None) -> str | None:
     return found
 
 
+def remote_name(root: Path) -> str:
+    """`origin`, or the only remote of a clone that names it otherwise."""
+    names = git(root, "remote").stdout.split()
+    return names[0] if len(names) == 1 else "origin"
+
+
+def base_ref(root: Path) -> str | None:
+    """The remote-tracking ref of the remote's default branch, or None when it cannot be read."""
+    prefix = f"refs/remotes/{remote_name(root)}/"
+    head = git(root, "symbolic-ref", "--quiet", f"{prefix}HEAD").stdout.strip()
+    for ref in (head, f"{prefix}main", f"{prefix}master"):
+        if ref.startswith(prefix) and git(root, "rev-parse", "--verify", "--quiet", ref).returncode == 0:
+            return ref
+    return None
+
+
 def _branch_refs(root: Path, fetch: bool, notices: list[str]) -> set[str] | None:
-    """Names of the branches on origin, or None when they cannot be read."""
+    """Names of the branches on the remote, or None when they or the default branch cannot be read."""
+    remote = remote_name(root)
     if fetch:
-        done = git(root, "fetch", "--quiet", "--prune", "origin", timeout=60)
+        done = git(root, "fetch", "--quiet", "--prune", remote, timeout=60)
         if done.returncode != 0:
             notices.append("git fetch failed: branch data come from the cached refs")
-    done = git(root, "for-each-ref", "--format=%(refname)", "refs/remotes/origin")
-    if done.returncode != 0:
+    prefix = f"refs/remotes/{remote}/"
+    done = git(root, "for-each-ref", "--format=%(refname)", prefix.rstrip("/"))
+    if done.returncode != 0 or base_ref(root) is None:
         return None
-    prefix = "refs/remotes/origin/"
-    names = {line[len(prefix) :] for line in done.stdout.split("\n") if line.startswith(prefix)}
-    return names if "main" in names else None
+    return {line[len(prefix) :] for line in done.stdout.split("\n") if line.startswith(prefix)}
 
 
 def _commit_time(root: Path, branch: str) -> tuple[bool, datetime | None]:
-    done = git(root, "log", "--format=%ct", f"refs/remotes/origin/main..refs/remotes/origin/{branch}", "--")
+    done = git(root, "log", "--format=%ct", f"{base_ref(root)}..refs/remotes/{remote_name(root)}/{branch}", "--")
     if done.returncode != 0:
         return False, None
     stamps = [int(line) for line in done.stdout.split() if line.isdigit()]
@@ -251,11 +268,9 @@ def assess(root: Path, tracker: Tracker | None = None, now: datetime | None = No
             report.errors.append(f"tracker not read: {exc}")
             return report
     report.notices.extend(tracker.notices)
-    if tracker.failure:
-        report.errors.append(tracker.failure)
     refs = _branch_refs(root, fetch, report.notices)
     if refs is None:
-        report.errors.append("branch data not read: origin refs (including origin/main) are not readable")
+        report.errors.append("branch data not read: the remote's refs (including its default branch) are not readable")
     for bead in sorted(tracker.records):
         record = tracker.records[bead]
         for line in note_lines(record):

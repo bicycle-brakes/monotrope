@@ -78,8 +78,32 @@ def _frisches_render() -> Path:
     return _GERENDERT
 
 
-def render_pfad() -> Path:
+_FREMDE: list[tempfile.TemporaryDirectory] = []
+
+
+def _fremdes_render(wurzel: Path) -> Path:
+    """Renders another checkout through its own wrapper; never cached, the caller reads it once."""
+    from render_beads_export import RendererFehlt, _render_nach  # noqa: E402 — no second renderer
+
+    halter = tempfile.TemporaryDirectory(prefix="bead-render-")
+    _FREMDE.append(halter)
+    ziel = Path(halter.name) / "issues.jsonl"
+    try:
+        _render_nach(ziel, wurzel)
+    except RendererFehlt as exc:
+        raise RendererNichtMoeglich(f"no executable bd ({exc})") from None
+    except SystemExit as exc:
+        if exc.code != 2:
+            raise
+        raise RendererNichtMoeglich("the renderer refuses in this environment") from None
+    return ziel
+
+
+def render_pfad(wurzel: Path | None = None) -> Path:
     """The path ALL readers of this run take. Raises if nothing measures.
+
+    `wurzel` is the checkout whose tracker is meant; without it, or when it is
+    this script's own checkout, the one render of the run is used.
 
     Without a preset render and without a renderer this is a hard error that
     names both ways — a silent fall-back to an old state would be exactly the
@@ -96,7 +120,9 @@ def render_pfad() -> Path:
             )
         return pfad
     try:
-        return _frisches_render()
+        if wurzel is None or wurzel.resolve() == REPO_ROOT:
+            return _frisches_render()
+        return _fremdes_render(wurzel)
     except RendererNichtMoeglich as exc:
         raise RendererNichtMoeglich(
             f"{exc} — no tracker state measurable. Two ways: "

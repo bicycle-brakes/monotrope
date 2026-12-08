@@ -15,9 +15,10 @@ with the work (bead coding-harness-3npe):
   - **limits**: at most N beads in progress and 2N in progress plus parked
     (`harness-limits.yaml`). `--over-limit` lifts a blocking limit once.
 
-It reads the live tracker through `tools/bd`, otherwise the bead export; without
+It reads the tracker state through `bead_render` (the one access point); without
 `tools/bd` every tracker write is skipped and said so. It never creates a bead.
 A failed push or claim leaves worktree, branch and folder in place for `--resume`.
+A limit exception is carried out only after the lane's branch is pushed.
 
 The scaffold itself stays as it was:
 
@@ -47,7 +48,6 @@ import re
 import shutil
 import subprocess
 import sys
-import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -278,45 +278,83 @@ def _common_dir(path: str) -> str:
     return str(Path(done.stdout.strip()).resolve()) if done.returncode == 0 else ""
 
 
+def _sessions_dir() -> Path:
+    return Path.home() / ".claude" / "sessions"
+
+
 def earlier_session(root: Path) -> str | None:
-    """The other writing session that makes this one non-first, or None.
+    """Why this session may not count as the first writer, or None.
 
     Read from the session registry (`~/.claude/sessions/`), which the start hook's
     scan reads too: a live interactive session of this repository that started
-    before this one. When this call's own session or an order cannot be
-    established, any other live session counts — only a clear yes is "first".
+    before this one makes this one non-first. Only a clear yes is "first": a
+    missing registry, an unresolvable repository or a record that cannot be read
+    refuses, and says how to clear it. A record whose process is gone is ignored.
     """
-    folder = Path.home() / ".claude" / "sessions"
+    folder = _sessions_dir()
     if not folder.is_dir():
-        return None
+        return (
+            f"the session registry {folder} is missing, so this session cannot be shown to be first; "
+            f"when no other writing session runs here, create it (mkdir -p {folder}) and retry"
+        )
     ours = _common_dir(str(root))
+    if not ours:
+        return f"the git directory of {root} cannot be resolved; run the command inside the repository"
     entries = []
     for path in sorted(folder.glob("*.json")):
         try:
             entry = json.loads(path.read_text(encoding="utf-8"))
-            pid = int(entry["pid"])
+            pid, kind = int(entry["pid"]), entry["kind"]
+            if pid <= 0 or not isinstance(kind, str) or not kind:
+                raise ValueError(path.name)
         except (OSError, ValueError, KeyError, TypeError):
-            return f"unreadable session record {path.name}"
-        if entry.get("kind") == "interactive" and _alive(pid):
+            # The file is named after its process: a crashed session's leftover blocks nothing.
+            if path.stem.isdigit() and int(path.stem) > 0 and not _alive(int(path.stem)):
+                continue
+            return f"unreadable session record {path}; remove the file when no session belongs to it"
+        if kind == "interactive" and _alive(pid):
             entries.append((pid, entry))
     ancestors = _ancestors()
     own_id = os.environ.get("CLAUDE_CODE_SESSION_ID", "")
     own = [e for pid, e in entries if pid in ancestors or (own_id and e.get("sessionId") == own_id)]
     own_start = _session_started(own[0]) if own else None
     for _pid, entry in entries:
-        if entry in own or _common_dir(str(entry.get("cwd") or "/nonexistent")) != ours:
+        if entry in own:
+            continue
+        cwd = str(entry.get("cwd") or "")
+        # A directory that is not there says nothing about the repository: it counts.
+        if cwd and Path(cwd).is_dir() and _common_dir(cwd) != ours:
             continue
         started = _session_started(entry)
         if own_start is None or started is None or started <= own_start:
-            return str(entry.get("name") or entry.get("sessionId") or "another session")
+            name = entry.get("name") or entry.get("sessionId") or "another session"
+            return f"{name}; end that session, or run the command from it"
     return None
 
 
+def _own_session_id() -> str:
+    own = os.environ.get("CLAUDE_CODE_SESSION_ID", "").strip()
+    if own:
+        return own
+    ancestors = _ancestors()
+    for path in sorted(_sessions_dir().glob("*.json")):
+        try:
+            entry = json.loads(path.read_text(encoding="utf-8"))
+            if int(entry["pid"]) in ancestors and entry.get("sessionId"):
+                return str(entry["sessionId"])
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
+            continue
+    return ""
+
+
 def session_actor(root: Path) -> str:
-    """The configured actor, else bd's own default (git user name, then the login name)."""
+    """The configured actor, else this session's own; outside any session the git user, then the login name."""
     for key in ("BEADS_ACTOR", "BD_ACTOR"):
         if os.environ.get(key, "").strip():
             return os.environ[key].strip()
+    session = _own_session_id()
+    if session:
+        return f"claude-{session}"
     done = claims.git(root, "config", "user.name")
     return done.stdout.strip() or os.environ.get("USER", "unknown")
 
@@ -410,8 +448,12 @@ def _lane_path(root: Path, name: str) -> Path:
 
 
 def _fetch(root: Path, verdict: Verdict) -> None:
-    if claims.git(root, "fetch", "--quiet", "--prune", "origin", timeout=60).returncode != 0:
+    if claims.git(root, "fetch", "--quiet", "--prune", claims.remote_name(root), timeout=60).returncode != 0:
         verdict.info("git fetch failed: working from the cached refs")
+
+
+def _remote_ref(root: Path, branch: str) -> str:
+    return f"refs/remotes/{claims.remote_name(root)}/{branch}"
 
 
 def _running_job_in(tree: Path, verdict: Verdict) -> bool:
@@ -479,7 +521,10 @@ def _oldest_eligible(
         raise Stop(
             "no lane is eligible for parking: the exception does not start the lane",
             "Excluded are lanes with a running job, a branch missing on origin, another actor's claim or "
-            "an unreadable age.\n" + "\n".join(report.errors) + "\n" + _lane_lists(tracker),
+            "an unreadable age. The first writer can park an idle lane by hand with --park <bead>.\n"
+            + "\n".join(report.errors)
+            + "\n"
+            + _lane_lists(tracker),
         )
     return max(eligible, key=lambda c: c.age)
 
@@ -493,8 +538,6 @@ def _admit(root: Path, tracker: claims.Tracker, bead: str, over_limit: str | Non
         lanes = claims.read_lanes(reg.REPO)
     except claims.ReadError as exc:
         raise Stop("the lane limit cannot be read", str(exc)) from None
-    if tracker.failure:
-        raise Stop("the lane limit cannot be counted", tracker.failure)
     lane_block, total_block = _limit_blocks(tracker, bead, lanes)
     if over_limit is None:
         if lane_block or total_block:
@@ -506,8 +549,9 @@ def _admit(root: Path, tracker: claims.Tracker, bead: str, over_limit: str | Non
         raise Stop("--over-limit needs a reason quoting the maintainer's order")
     if not (lane_block or total_block):
         raise Stop("--over-limit refused: no limit blocks, there is nothing to lift")
-    if earlier_session(root):
-        raise Stop("--over-limit refused: this is not the first writing session; the first writer decides")
+    other = earlier_session(root)
+    if other:
+        raise Stop("--over-limit refused: this is not the first writing session; the first writer decides", other)
     if not tracker.writable:
         raise Stop("--over-limit refused: tools/bd is unavailable, so nothing could be recorded or parked")
     actor = session_actor(root)
@@ -515,19 +559,37 @@ def _admit(root: Path, tracker: claims.Tracker, bead: str, over_limit: str | Non
     return reason, victim, actor
 
 
-def _apply_exception(root: Path, bead: str, exception, verdict: Verdict) -> None:
+def _apply_exception(root: Path, bead: str, exception, verdict: Verdict) -> str:
+    """Park and record. Returns what was carried out, for a later failure to name."""
     if exception is None:
-        return
+        return ""
     reason, victim, actor = exception
-    if victim is not None:
-        _park_write(root, victim.bead, victim.branch, "parked to make room", actor, exception=reason)
-        verdict.info(f"parked the oldest eligible lane: {victim.bead} (branch {victim.branch or claims.NO_BRANCH})")
-    _bd(root, "update", bead, "--append-notes", f"over-limit: {_now()} reason: {reason}", "--actor", actor)
-    _push_tracker(root)
+    written: list[str] = []
+    try:
+        if victim is not None:
+            _park_write(root, victim.bead, victim.branch, "parked to make room", actor, exception=reason)
+            written.append(f"{victim.bead} is parked")
+            verdict.info(f"parked the oldest eligible lane: {victim.bead} (branch {victim.branch or claims.NO_BRANCH})")
+        _bd(root, "update", bead, "--append-notes", f"over-limit: {_now()} reason: {reason}", "--actor", actor)
+        written.append(f"the exception is noted on {bead}")
+        _push_tracker(root)
+    except Stop as exc:
+        left = (
+            f"Written locally and NOT pushed: {', '.join(written)}. Run `tools/bd dolt push`."
+            if written
+            else "Nothing was written to the tracker."
+        )
+        raise Stop(
+            f"{exc.message}: the lane of {bead} did not open",
+            f"{exc.detail}\n{left}\nWorktree, branch and folder stay; retry with --resume {bead}.",
+        ) from None
     verdict.info(f"limit exception recorded on {bead}")
+    return "The limit exception was already carried out: " + ", ".join(written) + "."
 
 
-def _claim(root: Path, tracker: claims.Tracker, bead: str, branch: str, verdict: Verdict) -> None:
+def _claim(
+    root: Path, tracker: claims.Tracker, bead: str, branch: str, verdict: Verdict, carried_out: str = ""
+) -> None:
     if not tracker.writable:
         verdict.info(f"tracker write skipped: tools/bd is unavailable — {bead} was NOT claimed")
         return
@@ -538,16 +600,20 @@ def _claim(root: Path, tracker: claims.Tracker, bead: str, branch: str, verdict:
     try:
         _bd(root, *args)
     except Stop as exc:
+        held = tracker.records[bead].get("assignee")
+        holder = f"\nHeld by {held}: the first writer parks it (--park {bead}) before another session resumes it."
         raise Stop(
             f"the claim of {bead} failed; worktree, branch and folder stay",
-            f"{exc.message}\n{exc.detail}\nRetry: python3 scripts/new_change.py --resume {bead}",
+            f"{exc.message}\n{exc.detail}\n{carried_out}{holder if held else ''}\n"
+            f"Retry: python3 scripts/new_change.py --resume {bead}",
         ) from None
     _push_tracker(root)
     verdict.info(f"claimed: {bead} (branch {branch})")
 
 
 def _push_branch(tree: Path, branch: str, bead: str) -> None:
-    done = claims.git(tree, "push", "--quiet", "-u", "origin", f"refs/heads/{branch}:refs/heads/{branch}", timeout=900)
+    refspec = f"refs/heads/{branch}:refs/heads/{branch}"
+    done = claims.git(tree, "push", "--quiet", "-u", claims.remote_name(tree), refspec, timeout=900)
     if done.returncode != 0:
         raise Stop(
             f"push of {branch} failed: {bead} was not claimed; worktree, branch and folder stay",
@@ -565,7 +631,9 @@ def _commit_change(tree: Path, name: str, bead: str) -> None:
     paths = [folder, "plans/INDEX.md"]
     retry = f"worktree, branch and folder stay; retry: python3 scripts/new_change.py --resume {bead}"
     _git_or_stop(tree, f"git add failed — {retry}", "add", "--", *paths)
-    _git_or_stop(tree, f"commit failed — {retry}", "commit", "--quiet", "-m", f"docs({name}): open the change")
+    # Pathspec: whatever else is staged in the lane stays staged and out of this commit.
+    message = f"docs({name}): open the change"
+    _git_or_stop(tree, f"commit failed — {retry}", "commit", "--quiet", "-m", message, "--", *paths)
 
 
 # ---------------------------------------------------------------------------
@@ -574,18 +642,15 @@ def _commit_change(tree: Path, name: str, bead: str) -> None:
 
 
 @contextlib.contextmanager
-def _registry_in(tree: Path, records: dict[str, dict]):
-    """Point the registry at the new worktree, with the tracker records this call read."""
+def _registry_in(tree: Path, render: Path):
+    """Point the registry at the new worktree, reading the same render this call read."""
     saved = reg.REPO, reg.PLANS, reg.INDEX, reg._bead_export_path
-    with tempfile.TemporaryDirectory(prefix="new-change-") as tmp:
-        export = Path(tmp) / "issues.jsonl"
-        export.write_text("".join(json.dumps(row) + "\n" for row in records.values()), encoding="utf-8")
-        reg.REPO, reg.PLANS, reg.INDEX = tree, tree / "plans", tree / "plans" / "INDEX.md"
-        reg._bead_export_path = lambda: export
-        try:
-            yield
-        finally:
-            reg.REPO, reg.PLANS, reg.INDEX, reg._bead_export_path = saved
+    reg.REPO, reg.PLANS, reg.INDEX = tree, tree / "plans", tree / "plans" / "INDEX.md"
+    reg._bead_export_path = lambda: render
+    try:
+        yield
+    finally:
+        reg.REPO, reg.PLANS, reg.INDEX, reg._bead_export_path = saved
 
 
 def _scaffold(name: str, inhalt: str, verdict: Verdict) -> list[str]:
@@ -625,7 +690,8 @@ def _open(args: argparse.Namespace, verdict: Verdict) -> int:
         return _abort(
             verdict,
             str(exc),
-            "Without the tracker state it cannot be checked whether the bead exists. Fix: `bd export`.",
+            "Without the tracker state it cannot be checked whether the bead exists. "
+            "`python3 scripts/bead_render.py` shows where the state comes from.",
         )
     where = "the tracker" if tracker.live else "the export"
     record = tracker.records.get(args.bead)
@@ -644,6 +710,12 @@ def _open(args: argparse.Namespace, verdict: Verdict) -> int:
         )
     if claims.is_parked(record):
         return _abort(verdict, f"Bead '{args.bead}' is parked", f"Resume its lane: --resume {args.bead}")
+    if status == "in_progress":
+        return _abort(
+            verdict,
+            f"Bead '{args.bead}' is already in progress",
+            f"A bead has one lane. Continue it with --resume {args.bead} (--branch <name> if it records none).",
+        )
 
     # Step 2a · Worktree
     fehler = _worktree_is_sane()
@@ -698,21 +770,19 @@ def _open(args: argparse.Namespace, verdict: Verdict) -> int:
 
     # Step 6 · Git preconditions
     _fetch(root, verdict)
-    if not _has_ref(root, "refs/remotes/origin/main"):
-        return _abort(verdict, "origin/main is not readable: the branch of a new lane starts there")
-    if tree.exists() or _has_ref(root, f"refs/heads/{branch}") or _has_ref(root, f"refs/remotes/origin/{branch}"):
+    base = claims.base_ref(root)
+    if base is None:
+        return _abort(verdict, "the remote's default branch is not readable: the branch of a new lane starts there")
+    if tree.exists() or _has_ref(root, f"refs/heads/{branch}") or _has_ref(root, _remote_ref(root, branch)):
         return _abort(
             verdict,
             f"{branch} or {tree} exists already",
             f"An existing lane is continued with --resume {args.bead}.",
         )
 
-    # Step 7 · The exception, then worktree, folder, commit, push, claim
-    _apply_exception(root, args.bead, exception, verdict)
-    _git_or_stop(
-        root, "git worktree add failed", "worktree", "add", "--no-track", "-b", branch, str(tree), "origin/main"
-    )
-    with _registry_in(tree, tracker.records):
+    # Step 7 · Worktree, folder, commit, push; only then the exception and the claim
+    _git_or_stop(root, "git worktree add failed", "worktree", "add", "--no-track", "-b", branch, str(tree), base)
+    with _registry_in(tree, tracker.source):
         if (reg.PLANS / "changes" / args.name).exists():
             neu = [f"plans/changes/{args.name} exists already on origin/main"]
         else:
@@ -730,7 +800,8 @@ def _open(args: argparse.Namespace, verdict: Verdict) -> int:
     _push_branch(tree, branch, args.bead)
     verdict.info(f"created: plans/changes/{args.name}")
     verdict.info(f"worktree: {tree} (branch {branch}, pushed)")
-    _claim(root, tracker, args.bead, branch, verdict)
+    carried_out = _apply_exception(root, args.bead, exception, verdict)
+    _claim(root, tracker, args.bead, branch, verdict, carried_out)
     verdict.info("next step: prompts/01-explore.md, from the new worktree")
     return _done(verdict)
 
@@ -745,8 +816,6 @@ def _read_for(bead: str, verdict: Verdict) -> tuple[claims.Tracker, dict]:
         tracker = claims.read_tracker(reg.REPO)
     except claims.ReadError as exc:
         raise Stop("the tracker cannot be read", str(exc)) from None
-    if tracker.failure:
-        raise Stop("the tracker cannot be read", tracker.failure)
     for notice in tracker.notices:
         verdict.info(notice)
     record = tracker.records.get(bead)
@@ -771,9 +840,9 @@ def _park(args: argparse.Namespace, verdict: Verdict) -> int:
     if branch:
         if not args.dry_run:
             _fetch(root, verdict)
-        if not _has_ref(root, "refs/remotes/origin/main"):
-            raise Stop("--park refused: branch data are not readable (no origin/main)")
-        if not _has_ref(root, f"refs/remotes/origin/{branch}"):
+        if claims.base_ref(root) is None:
+            raise Stop("--park refused: branch data are not readable (no default branch on the remote)")
+        if not _has_ref(root, _remote_ref(root, branch)):
             raise Stop(
                 f"--park refused: branch missing on origin ({branch})",
                 "The lane keeps its slot so that local-only work is not lost; push the branch first.",
@@ -793,8 +862,17 @@ def _park(args: argparse.Namespace, verdict: Verdict) -> int:
 def _folders_naming(root: Path, bead: str) -> set[str]:
     """Names of change folders, in any worktree, with an artefact whose header names the bead."""
     names: set[str] = set()
-    for tree in {root, *_worktrees(root).values()}:
+    trees = {root, *_worktrees(root).values()}
+    # A change archived anywhere is finished; an older worktree may still hold its unarchived copy.
+    archived = {
+        path.name[len("YYYY-MM-DD-") :]
+        for tree in trees
+        for path in (tree / "plans" / "changes" / "archive").glob(f"{ARCHIV_PRAEFIX}*")
+    }
+    for tree in trees:
         for path in (tree / "plans" / "changes").glob("*/*.md"):
+            if path.parent.name == "archive" or path.parent.name in archived:
+                continue
             text = path.read_text(encoding="utf-8", errors="ignore")
             if not text.startswith("---\n"):
                 continue
@@ -805,7 +883,7 @@ def _folders_naming(root: Path, bead: str) -> set[str]:
 
 
 def _branch_exists(root: Path, branch: str) -> bool:
-    return _has_ref(root, f"refs/heads/{branch}") or _has_ref(root, f"refs/remotes/origin/{branch}")
+    return _has_ref(root, f"refs/heads/{branch}") or _has_ref(root, _remote_ref(root, branch))
 
 
 def _resume_branch(root: Path, record: dict, given: str | None) -> str:
@@ -833,7 +911,7 @@ def _resume_branch(root: Path, record: dict, given: str | None) -> str:
 
 def _unpushed(root: Path, branch: str) -> bool:
     """Is the local branch ahead of, or missing from, origin?"""
-    remote = f"refs/remotes/origin/{branch}"
+    remote = _remote_ref(root, branch)
     if not _has_ref(root, remote):
         return True
     return claims.git(root, "rev-list", "--count", f"{remote}..refs/heads/{branch}").stdout.strip() not in ("", "0")
@@ -857,19 +935,19 @@ def _resume(args: argparse.Namespace, verdict: Verdict) -> int:
     if args.dry_run:
         verdict.info(f"[--dry-run] would resume {bead} on {branch} in {tree or _lane_path(root, name)}")
         return _done(verdict)
-    _apply_exception(root, bead, exception, verdict)
     if tree is None:
         tree = _lane_path(root, name)
         if _has_ref(root, f"refs/heads/{branch}"):
             source = [str(tree), branch]
         else:
-            source = ["--track", "-b", branch, str(tree), f"origin/{branch}"]
+            source = ["--track", "-b", branch, str(tree), f"{claims.remote_name(root)}/{branch}"]
         _git_or_stop(root, "git worktree add failed", "worktree", "add", *source)
     _commit_change(tree, name, bead)
     if _has_ref(root, f"refs/heads/{branch}") and _unpushed(root, branch):
         _push_branch(tree, branch, bead)
     verdict.info(f"worktree: {tree} (branch {branch})")
-    _claim(root, tracker, bead, branch, verdict)
+    carried_out = _apply_exception(root, bead, exception, verdict)
+    _claim(root, tracker, bead, branch, verdict, carried_out)
     return _done(verdict)
 
 

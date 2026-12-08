@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-06
+updated: 2026-12-08
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -776,7 +776,7 @@ govern tracker ownership and the order of tracker and git pushes.
 tools/bd ready              # open, unblocked work
 tools/bd show <id>          # detail view
 tools/bd create "title" -d "description" -p 1
-tools/bd update <id> --claim
+python3 scripts/new_change.py <name> --bead <id>   # open a lane and claim its bead
 tools/bd close <id> --reason="…"
 tools/bd prime              # full tracker context for a session
 tools/bd dolt push          # push tracker data to origin (refs/dolt/data)
@@ -819,9 +819,21 @@ The same rule holds in `lakeswitch-ai`, with the differences its
    redirect file, no copy. Concurrent writers lose nothing and a contested
    claim has exactly one winner (measured 2026-09-23 with bd 1.3.0). Who may
    write is house rule 4: the first writing session writes the tracker; every
-   other session claims its one bead with `tools/bd update <id> --claim
-   --actor <session>` and leaves its handover comment on that bead, nothing
-   more. After tracker writes: `tools/bd dolt push` first, `git push` second.
+   other session claims its one bead and leaves its handover comment on that
+   bead, nothing more. After tracker writes: `tools/bd dolt push` first,
+   `git push` second.
+
+   **A lane has one entry point** (bead coding-harness-3npe):
+   `scripts/new_change.py` is the only supported way to set a bead in progress.
+   `<name> --bead <id>` opens the lane (worktree, `feat/<name>`, change folder,
+   push, claim); `--resume <bead>` continues it on its recorded branch;
+   `--park <bead>` sets it back to open with the label `parked`. At most N beads
+   are in progress and 2N in progress or parked (`harness-limits.yaml`, default
+   3). The first writing session parks every lane it stops working, at session
+   end included. A non-first session does not park: it leaves a comment on the
+   bead starting `idle lane: <branch>`, and the first writer parks the lane
+   after its next check (`scripts/stale_claims.py`). A parked bead is resumed
+   deliberately, never picked from `tools/bd ready` as new work.
 6. **Omnigent starts inside the worktree.** Omnigent runs Claude Code as its
    authors intend (`omnigent claude --use-native-config`, ADR 0006); the session
    is started from the worktree's directory, so its hooks, its
@@ -2597,7 +2609,17 @@ the watch list likewise, its outcome into the handover record; and append
 exactly one UTC summary line to `lane-watch.log` covering every watched
 lane's observed state and action plus the next due time (or
 `run ended: <reason>` at teardown), logging a lane it could not check as
-`unknown` rather than healthy. A **busy marker** at
+`unknown` rather than healthy.
+
+Each wake also runs `python3 scripts/stale_claims.py --wake` (bead
+coding-harness-3npe): the German status message to the maintainer names the
+stale claims it lists, and the one summary line carries its closing count
+(`stale claims: <n>`, with `(incomplete read)` where it says so). A lane the
+run stops working — parked for a question, a denied step or the end of the
+run — is parked in the tracker with
+`python3 scripts/new_change.py --park <bead>`; appetite alone parks none.
+
+A **busy marker** at
 `busy/<lane-id>` records actual orchestrator work outside a runner call;
 it names its owner and current activity and is cleared when that work
 finishes. An apparent leftover marker is checked against its owner's
