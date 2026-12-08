@@ -318,3 +318,12 @@ In the context of a spec that is redrafted after each Opus round, facing a role-
 - **[DETAIL] S-19:** the five passes run in parallel; each pass has the spec-review call limit of the central declaration (30 minutes today).
 - **[DETAIL] S-20:** criterion 16 is folded into criterion 15 (a taken row counts as repaired only after a redraft changed the body fingerprint).
 - **[DETAIL] S-21:** the Flash block records each pass's role name beside its row ids, so a renamed role is visible in the record.
+
+## Spec review round 3 (the last) — settled as details for the final draft (orchestrator, 2026-12-08)
+
+- **[DETAIL] S-22:** the declaration is checked only on a call that would start a Flash round; Opus rounds two and three, fallback re-checks and calls after a completed round or two skips do not read it.
+- **[DETAIL] S-23:** the role-free pass is marked by an explicit field (`free: true`) and carries no role text; a named role without text is a broken declaration; exactly one free pass is allowed.
+- **[DETAIL] S-24:** all five prompts are leak-checked before any pass starts; a BLOCK means no pass ran.
+- **[DETAIL] S-25:** the call that records the second skip starts Opus in the same call.
+- **[DETAIL] S-26:** criterion 29 is not a runner check: the phase-6 review reads the shipped role texts and confirms each widens its pass as S-17 states; the runner discards nothing by question.
+- **[DETAIL] S-27:** a timeout is a failure and gets the single retry; the per-pass call limit bounds each attempt.
