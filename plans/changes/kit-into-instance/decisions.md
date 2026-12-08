@@ -488,3 +488,20 @@ In the context of a kit that must look the same in every project, facing a home 
 - **[DETAIL] S-28:** this replaces detail S-26. The orchestrator recommended the move after the LakeSwitch proof; the maintainer decided for the move now.
 - **[DETAIL] S-29:** the move is done by one tracked, repeatable script (file moves plus the rewrite of path references), not by hand. The same script carries an open branch over: it is run on the branch before the branch is merged with the moved main. No worktree or branch with begun work is deleted or abandoned for the move (maintainer, 2026-12-08: no relevant work may be lost); a refuting case is an open branch whose changes cannot be brought onto the new layout by the script and a merge.
 - **[DETAIL] S-30:** the move is the last step of this change and its own pull request: first the central path lookup, install, update and the runner under the layout for a receiving repository, then the move of the home repository. The 800-line rule counts written lines; moved files and mechanically rewritten references are reported separately.
+
+## Q-23 · Scope before date: what holds when 2026-12-21 gets tight
+
+asked: 2026-12-08
+answer: "A — the scope goes first, the date may slip: LakeSwitch receives the complete kit with the runner. The proof starts as soon as install and runner are merged, even while the move of this repository still runs. Every handover names the estimated date anew."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the proof of the kit in lakeswitch-ai, planned by 2026-12-21 (Q-1).
+  Intention: on 2026-12-08 the maintainer chose the complete solution twice — the runner travels in this change (Q-21) and the home repository moves in this change (Q-22) — and implementing this change waits for the merge of the model registry. Nine working days remain until 2026-12-21. The orchestrator's estimate, not a measurement: model registry to its merge 2 to 3 days, kit with runner including reviews 5 to 7 days, together 7 to 10 days, so the date is just reachable and has no buffer. Offered: A scope before date (recommended), B date before scope (what is finished goes to LakeSwitch on 2026-12-21, probably without the runner, against Q-21).
+  Today: Q-1 names 2026-12-21 as the date of the proof.
+  Repository change: none; the rule by which the orchestrator decides in doubt, and a date estimate in every handover.
+  Architecture change: none.
+
+In the context of a kit change that grew by two decisions for the complete solution, facing nine working days and an estimate of seven to ten, we decided that the scope goes before the date, to let the proof test the whole kit including the automatic phases, accepting that the proof may begin some days after 2026-12-21 — 2026-12-08
+
+- **[DETAIL] S-48:** the proof in lakeswitch-ai does not wait for the move of the home repository (Q-22, detail S-30): it starts once the pull request with install, update, layout, gate contract and runner is merged.
