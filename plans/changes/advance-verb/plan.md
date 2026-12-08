@@ -2,7 +2,7 @@
 title: "Plan — advance-verb"
 category: plan
 created: 2026-11-24
-updated: 2026-12-05
+updated: 2026-12-08
 status: draft
 implementation_status: none
 date: 2026-11-24
@@ -35,7 +35,7 @@ Starts unless you say stop.
 3. Create `lane-driver.yaml` as the central configuration: `allowed` initially `[repair, review, review-loop, release-loop, prepare-loop, implement]`, `counted` initially `[implement, repair, review]`, `per_lane_limit` initially `2`, and `all_steps_limit` initially `6`. Validate the verify-bearing limit as an integer in 1–5 and the all-step limit as an integer in 1–20; validate both verb lists before running. The verify-bearing limit defaults to two if absent; absent or malformed lists, unknown runner verbs, or a counted list outside the allow list refuse the call. Return 0 when all selected lanes advance or have nothing to do, 1 when any lane stops, and 2 for a refused call.
 4. Create `tests/test_lanes.py` with isolated state, distinct worktrees and a fake runner; exercise the ledger and verify no unexpected invocation occurs. Preserve the runner's admission, locks, commits and push behavior.
 5. Orchestrator only: the amendment of `docs/adr/0021-review-swarms-until-clean.md` (the proposal in `design.md`, all existing stops retained) was carried by the orchestrator on this branch on 2026-11-24 (decisions.md Q-26); no new ADR exists. The implement attempt must not touch held paths, ADR 0021 included.
-6. Change `docs/WORKFLOW.md` to replace the per-run free-text lanes file and hand-start routine with `python3 scripts/lanes.py advance`, using the one machine-local file shared by concurrent runs under the locks; add each lane when work starts and remove its entry before its worktree. Run `make verify`. The behavior-preserving split in `scripts/next_step.py` shares its schema engine without changing the next-step producer. Do not change the producer’s behavior, runner verb registries, thirteen-verb prose or its pinned tests; do not introduce external triggers or a lifecycle writer.
+6. Change `docs/WORKFLOW.md` to replace the per-run free-text lanes file and hand-start routine with `python3 scripts/lanes.py advance`, using the one machine-local file shared by concurrent runs under the locks; add each lane when work starts and remove its entry before its worktree. Run `make verify`. The behavior-preserving split in `scripts/next_step.py` shares its schema engine without changing the next-step producer. Repair of F-3 (decisions.md Q-28, Q-29): `scripts/next_step_schema.json` permits `repair`, `review`, `review-loop`, `prepare-loop`, `implement` and `hand`; `lane-driver.yaml` drops `release-loop` from its allow list; the next-step producer writes `implement` after a spec review that admits it and `prepare-loop` after an accepted implement, each with a test that is red first, and a test that the driver refuses `release-loop`. Beyond these two instructions the producer’s behavior, the runner verb registries, the thirteen-verb prose and its pinned tests stay; do not introduce external triggers or a lifecycle writer.
 
 The review did not settle what happens when the driver itself is terminated during a step; phase 6 must treat this as a named limit, not as a settled child-exit case.
 

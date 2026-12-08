@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-24
 last_reviewed: 2026-11-24
-updated: 2026-12-05
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-z40g
@@ -50,9 +50,9 @@ On 2026-11-24 lanes waited for a hand start between 03:20 and 08:00 (`decisions.
 7. When a valid allowed instruction is read, the driver starts the exact verb and change through `python3 scripts/jobs.py start` (ADR 0026), waits for that job to end and uses its recorded exit status.
    *Refuted by:* A different step runs, the runner is called in-process or as a direct child, or the driver continues before the job has ended.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-10`, `decisions.md#Q-27`.
-8. While the central allow list has its initial values, only `repair`, `review`, `review-loop`, `release-loop`, `prepare-loop` and `implement` are allowed.
-   The next-step contract permits these six and `hand`, and the runner writes each of them where its own message names that step: `implement` after a spec review that admits it, `prepare-loop` after an accepted implement, `release-loop` where a call is refused until the loop is released.
-   *Refuted by:* A listed verb is refused as disallowed, another verb is accepted, or one of the six can never be written to `next.json`.
+8. While the central allow list has its initial values, only `repair`, `review`, `review-loop`, `prepare-loop` and `implement` are allowed.
+   The next-step contract permits these five and `hand`, and the runner writes each of them where its own message names that step: `implement` after a spec review that admits it, `prepare-loop` after an accepted implement. `release-loop` is not a step the driver starts: no case exists in which the runner needs it as the next step, and a person who wants it starts it by hand (decisions.md Q-29).
+   *Refuted by:* A listed verb is refused as disallowed, another verb — `release-loop` included — is accepted, or one of the five can never be written to `next.json`.
    *Basis:* `decisions.md#Q-10`, `decisions.md#Q-28`.
 9. While the central counted list has its initial values, `implement`, `repair` and `review` count as verify-bearing steps.
    *Refuted by:* One of these is not counted or an unlisted verb is counted.

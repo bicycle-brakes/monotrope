@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-24
 created: 2026-11-24
 last_reviewed: 2026-11-24
-updated: 2026-12-05
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-z40g
@@ -539,3 +539,19 @@ context: |
   Architecture change: a wider next-step contract.
 
 In the context of three allowed steps that can never arrive, facing a choice between leaving them unreachable and extending the contract, we decided to extend it, to let the driver run every allowed step, accepting a larger change in the runner — 2026-12-04
+
+## Q-29 · F-3, second part: the step release-loop in the lane driver
+
+asked: 2026-12-05
+answer: "Ja (A) — release-loop leaves the lane driver's allow list; implement and prepare-loop become reachable."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the step release-loop in the lane driver (phase-6 row F-3).
+  Intention: every allowed step can arrive (Q-28). Offered: A release-loop leaves the allow list (recommended), B it stays allowed and unreachable, C a new automatic use for it.
+  Today: no case exists in which the runner needs release-loop as the next step; the loop is released by the phase-6 review itself. Six steps are allowed and next.json can name only review, repair, review-loop and hand.
+  Repository change: lane-driver.yaml and criterion 8 of spec.md; the next-step contract permits five steps and hand; the runner writes implement and prepare-loop.
+  Architecture change: none.
+
+In the context of an allow list that promised a step no case ever produces, facing the rule of Q-28 that every allowed step can arrive, we decided that release-loop leaves the lane driver's allow list and that implement and prepare-loop become reachable, to make the list say exactly what the driver can start, accepting that someone who wants release-loop starts it by hand — 2026-12-06
+
