@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+import research_records
 from stage2_research_snapshot import ResearchSnapshotError, changed_against_stored
 
 RUN_ID = re.compile(r"[0-9a-f]{32}")
@@ -432,7 +433,7 @@ class Store:
                 if entry.name.startswith(DISCARD_PREFIX) and not entry.is_symlink() and entry.is_dir():
                     shutil.rmtree(entry, ignore_errors=True)
 
-    def recover_staged(self, research_text):
+    def recover_staged(self, research_text, folder=None):
         """Settle a staging an earlier process left behind (F-31); best effort, never raises.
 
         A run that sits in a staging directory is either published or not: its record carries the marker
@@ -450,7 +451,7 @@ class Store:
         for staging in stagings:
             with contextlib.suppress(OSError):
                 for entry in staging.iterdir():
-                    published = f"research-swarm/v2 run {entry.name} -->" in research_text
+                    published = research_records.is_published(research_text, entry.name, folder)
                     if published or not RUN_ID.fullmatch(entry.name) or (self.directory / entry.name).exists():
                         shutil.rmtree(entry, ignore_errors=True) if entry.is_dir() else entry.unlink()
                     else:
@@ -521,9 +522,13 @@ class Store:
         """The run's recorded failed models, [] when none, None when the record is unreadable or malformed."""
         return self._named_records(run_id, "failures.json", "failures", "failures", failure_problem)
 
-    def resume_source(self, manifest, research_path, research_bytes):
-        """The latest stored run as a source for a new run with this frozen state; nothing older."""
-        self.recover_staged(research_bytes.decode("utf-8", errors="replace"))
+    def resume_source(self, manifest, research_path, research_bytes, folder=None):
+        """The latest stored run as a source for a new run with this frozen state; nothing older.
+
+        ``folder`` is the change folder a referenced evidence sidecar resolves against.
+        """
+        research_text = research_bytes.decode("utf-8", errors="replace")
+        self.recover_staged(research_text, folder)
         directories = self._run_directories()
         runs = self.runs()
         unreadable = [
@@ -568,7 +573,7 @@ class Store:
             )
         # finish_run marks a run complete before its record is published (F-26), so the flag alone does not
         # tell published from unpublished (F-28, F-31, F-35): the record's marker in research.md does.
-        published = f"research-swarm/v2 run {run_id} -->" in research_bytes.decode("utf-8", errors="replace")
+        published = research_records.is_published(research_text, run_id, folder)
         if latest.get("state") == "complete" and published:
             reasons.append(f"run {run_id} was published complete")
         if reasons:

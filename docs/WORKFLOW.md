@@ -1310,10 +1310,36 @@ invocation with exit 2 before any participant starts
 (`scripts/stage2_research_limits.py`). A failed
 participant preserves its partial evidence; an incomplete run exits 1, a
 declaration or leak refusal records the blocked slot, exits 2 and makes no
-further call. Only the runner writes `research.md`: one buffered append at the
-end of the run (reports, scores, obligation inventory, partial output); no
-participant edits the repository, and a frozen input digest is re-checked
-before publication.
+further call. Only the runner writes `research.md`: one buffered publication at
+the end of the run; no participant edits the repository, and a frozen input
+digest is re-checked before publication.
+
+**The publication is split (bead `coding-harness-0yui`).** The run's complete
+original envelope (heading, fenced records, audit, status line) goes unchanged
+into `research-evidence/<run>.md` in the change folder, a plain-text sidecar
+with plans frontmatter (provenance `ai-drafted-reviewed`). Inside its
+`research-swarm/v2` envelope, `research.md` keeps only what a reader needs: for
+a complete run a synthesis rendered by code, with no further model call
+(supported facts with their cited claims and evidence entries, disagreements,
+gaps, open handoff items and the three comparisons); for an incomplete run one
+line with status, failed slots, count of not-completed slots, evidence path and
+digest. A reference line names the sidecar by its path relative to the change
+folder and the SHA-256 digest of the envelope bytes without frontmatter, so
+stamping and archiving keep it valid. The sidecar is written before the
+reference, and the runner regenerates `plans/INDEX.md` with the publication.
+Model text rendered into the synthesis has its markers, fences and references
+made inert.
+
+One reader (`scripts/research_records.py`) serves the handoff gate, the census
+and the runner. It refuses a referenced sidecar that is missing, altered,
+malformed, duplicated or outside the change's `research-evidence/` directory,
+and an unreferenced sidecar. Inline records of archived changes read as before.
+When the runner starts after an interrupted publication left an unreferenced
+sidecar, it adds the missing reference, reports it and deletes nothing; a
+referenced sidecar that is changed or missing stops the runner before any model
+call and names the file. The paid review diff leaves sidecars out before its
+size limit, the leak check scans them, and `.gitattributes` marks them
+generated.
 
 **Preparation before a run (Q-12).** `prepare-explore <change> [--class CLASS]`
 forces a fresh Go catalog from the pinned Pi, cross-checks it against
@@ -1676,7 +1702,10 @@ A drafted change runs in this order:
    spec (phase 2a), its rows into `findings.md`; not for a `spike`.
 4. The orchestrator triages the rows: decisions go to the maintainer one at a
    time, details it decides with reasons; the maintainer answers every
-   `[AMBIGUITY]` a row raised.
+   `[AMBIGUITY]` a row raised. From the second round a `MINOR` or
+   `[AMBIGUITY]` row may instead be settled as one `[DETAIL] <row id>: <answer>`
+   line in the spec's Open decisions section, where it keeps the review
+   current (§4, "The spec review before the plan card").
 5. When a row needs a spec edit, a second `draft <change>` works the rows in,
    and step 3 runs again on the changed spec: draft and review repeat until a
    current review leaves only settled rows that need no further spec edit, or
@@ -1685,7 +1714,9 @@ A drafted change runs in this order:
    new review; rows still open that are no BLOCKER become named limits in
    `plan.md`. A BLOCKER, or an `[AMBIGUITY]` whose answer changes the spec,
    goes to the maintainer, who authorizes a fourth round or has the change
-   re-sliced.
+   re-sliced. Eligible detail answers alone keep the review current; a detail line
+   beside another edit refuses it. An ineligible detail-only draft may use
+   the final-draft route.
 7. The plan card reaches the maintainer unchanged — the veto stays theirs.
 
 What the runner cannot see: which paths a draft's Codex call reads, and
@@ -1718,15 +1749,33 @@ its next `implement`.
   counts only when its day lies before the fixed implementation day written
   in the runner; it is compared by day with the committer day, in UTC, of the
   last commit that changed the spec body, and an uncommitted body edit makes
-  it stale.
+  it stale. From the second round one exception holds: an Opus review - the
+  Opus re-check of a fallback included, a fallback block itself excluded -
+  stays current when the only body changes after it are one-line
+  `[DETAIL] <row id>: <answer>` entries and blank lines added in the spec's Open decisions
+  section, each naming exactly one row of that block, by the id the reviewer
+  assigned, whose Severity cell is exactly `MINOR` or `[AMBIGUITY]`, with the
+  reviewed lines kept in order and only the `None open.` placeholder removed,
+  for the first answer. Any other change besides detail lines and blank lines refuses the
+  review again, the final draft after round three included; a first-round
+  edit or unavailable body history leaves the rules above in force. When the
+  reviewed section is unreadable but the current section is readable, a newly
+  added detail line alongside any other body edit still refuses the final draft.
+  Other unreadable sections leave the existing rules in force.
 - **Open ambiguity.** In the newest qualifying block, a row whose Severity or
   Finding begins `[AMBIGUITY]` and whose Status begins `open` refuses
-  `implement`, and the refusal names the row. Once no further round can run,
-  the maintainer settles such a row in `decisions.md`, with a question of the
-  change headed `Q-<n> · Ambiguity <row id>` and an answer.
+  `implement`, and the refusal names the row. A matching eligible detail
+  answer - a line that names the row's id and whose row's Severity cell is
+  exactly `MINOR` or `[AMBIGUITY]` - releases the row while the exception above holds;
+  an answer the newest review already read releases no newly raised row.
+  Otherwise the row holds. Once no further round can run, the maintainer
+  settles such a row in `decisions.md`, with a question of the change headed
+  `Q-<n> · Ambiguity <row id>` and an answer.
 - **Three rounds.** After the third round one final draft passes without a new
   review: one changed spec body after the newest qualifying review; a later
-  body change needs a current review again. A fourth round runs only when the
+  body change needs a current review again. A draft without detail lines keeps this route; an ineligible detail-only
+  draft may also use it, but a detail line beside another edit cannot. A fourth
+  round runs only when the
   change's `decisions.md` holds a question headed `Q-<n> · Fourth spec-review
   round` that the maintainer answered with an answer beginning `authorized`;
   no round runs after the fourth, and otherwise the change is re-sliced.
@@ -1743,7 +1792,8 @@ its next `implement`.
   the next day session: the next `spec-review` call on the unchanged spec.
   The re-check replaces the fallback review in the same round and counts as
   no new round; a BLOCKER from it after round three goes to the maintainer as
-  above.
+  above. The re-check counts as an Opus review for the detail-answer
+  exception; the fallback block itself never does.
 - **The morning inventory.** `python3 scripts/stage2.py
   --spec-review-inventory` measures every non-archived change folder that
   holds a `spec.md`, implemented changes included, with the same admission
@@ -2538,10 +2588,20 @@ day session would ask:
    unattended run pulls ready beads by priority across two parallel lanes.
    `bounded` and `spike` changes run through to a pull request and queue
    admission; for `bounded` changes the orchestrator answers phase-2a
-   spec-review rows except `BLOCKER`s itself as `[DETAIL]` in `decisions.md`
-   and starts implementation without a separate plan-card sign-off (security,
-   `Boundary` and spec/criterion changes still park). `feature` and
-   `architectural` changes run phase 1 (`prepare-explore`'s seat
+   spec-review rows except `BLOCKER`s itself: `MINOR` and `[AMBIGUITY]` rows
+   as `[DETAIL] <row id>:` answers in the spec's Open decisions section when
+   the newest review is Opus and at least two rounds have run. With a fallback
+   review or before round two, the exception does not apply: an open `[AMBIGUITY]`
+   row still holds admission. Settle the row and run another review when a round
+   is available; otherwise the maintainer settles it under the exhausted-round
+   rule or the change is re-sliced. A `MINOR` answer that changes the spec follows
+   the existing review-currency rules.
+   Answer `MAJOR` rows as
+   `[DETAIL]` entries in `decisions.md`; then it starts implementation without
+   a separate plan-card sign-off (security, `Boundary` and substantive spec
+   or criterion changes still park; an eligible detail answer is no such
+   change). `feature` and `architectural` changes run phase 1
+   (`prepare-explore`'s seat
    recommendation is taken directly; DeepSeek stays in the swarm until its
    data terms expire on `2026-11-30`), record drafted ADR-0018 interview
    questions in the bead's notes (`tools/bd update <id> --append-notes` then

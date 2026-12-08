@@ -44,6 +44,7 @@ from test_stage2 import (  # noqa: E402
 )
 from test_stage2 import world as stage2_world  # noqa: E402
 from test_stage2_availability import enable, receipt  # noqa: E402
+from test_stage2_swarm import published_text  # noqa: E402
 from test_stage2_swarm import sworld as research_world  # noqa: E402
 
 world = stage2_world
@@ -658,7 +659,8 @@ def _check_dispatch_time_warning_evidence(
     warning = f"the data terms of {model} expire on {expiry} ({days} days left)"
     assert warning in emitted, "the synthetic probe did not print the midnight warning"
     if preparation == "research-run":
-        evidence = world.research.read_text(encoding="utf-8")
+        # The audit lines stand in the evidence sidecar the publication references.
+        evidence = published_text(world)
         assert emitted and all(item in evidence for item in emitted), "research publication lost dispatch warnings"
     elif preparation == "review":
         evidence = world.record().read_text(encoding="utf-8")
