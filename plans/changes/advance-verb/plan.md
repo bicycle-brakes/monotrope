@@ -107,3 +107,4 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 2026-12-05 02:06:01–02:07:12 UTC, 71 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-05 02:07:33–02:08:53 UTC, 80 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-05 02:09:13–02:11:39 UTC, 145 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-08 12:39:02–13:05:56 UTC, 1614 s — repair · attempt 1 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `lane-driver.yaml` is an input kind the targeted selector does not cover · measured by the runner

@@ -175,8 +175,7 @@ def write_config(machine: Machine, text: str) -> None:
 
 
 DEFAULT_LISTS = (
-    "allowed: [repair, review, review-loop, release-loop, prepare-loop, implement]\n"
-    "counted: [implement, repair, review]\n"
+    "allowed: [repair, review, review-loop, prepare-loop, implement]\ncounted: [implement, repair, review]\n"
 )
 
 
@@ -443,10 +442,9 @@ def test_child_process(machine: Machine) -> None:
 # --- criterion 8: the allow list ---------------------------------------------------------
 
 
-@pytest.mark.parametrize("verb", ["review", "repair", "review-loop"])
+@pytest.mark.parametrize("verb", ["review", "repair", "review-loop", "prepare-loop", "implement"])
 def test_allow_list(machine: Machine, verb: str) -> None:
-    """Criterion 8: a listed verb starts. (The contract produces only these three plus hand;
-    the other three allowed verbs are pinned to the setting by `test_initial_all_steps_limit`.)"""
+    """Criterion 8: each allowed verb starts."""
     alpha = machine.worktree("alpha")
     machine.add_lane("alpha", alpha)
     plant_instruction("alpha", alpha, verb)
@@ -976,7 +974,7 @@ def test_all_steps_limit(machine: Machine) -> None:
 def test_initial_all_steps_limit() -> None:
     """Criterion 32 (with 8 and 9): the setting carries the initial values, all real runner verbs."""
     config = lanes.load_config(REAL_ROOT)
-    assert config.allowed == frozenset({"repair", "review", "review-loop", "release-loop", "prepare-loop", "implement"})
+    assert config.allowed == frozenset({"repair", "review", "review-loop", "prepare-loop", "implement"})
     assert config.counted == frozenset({"implement", "repair", "review"})
     assert config.per_lane_limit == 2
     assert config.all_steps_limit == 6
@@ -1178,3 +1176,15 @@ def test_launcher_missing_tmux_refuses_without_park(machine: Machine) -> None:
     assert lanes.main(["advance"]) == 1
     assert machine.park_reason("alpha") is None
     assert machine.log_lines() == []
+
+
+def test_f3_release_loop_is_refused(machine: Machine) -> None:
+    assert "release-loop" not in lanes.load_config(REAL_ROOT).allowed
+    alpha = machine.worktree("alpha")
+    machine.add_lane("alpha", alpha)
+    record = next_step.build("alpha", "review", "test", NOW)
+    record["verb"] = "release-loop"
+    write_raw_instruction("alpha", alpha, json.dumps(record).encode())
+    assert lanes.main(["advance"]) == 1
+    assert machine.log_lines() == []
+    assert machine.park_reason("alpha")

@@ -7,7 +7,7 @@
 # lane-driver amendment holds; `counted` names the verify-bearing verbs that count against
 # `per_lane_limit`. These initial values are decided (decisions.md Q-10, Q-22); changing them is
 # the maintainer's amendment, not a session's.
-allowed: [repair, review, review-loop, release-loop, prepare-loop, implement]
+allowed: [repair, review, review-loop, prepare-loop, implement]
 counted: [implement, repair, review]
 per_lane_limit: 2
 all_steps_limit: 6
