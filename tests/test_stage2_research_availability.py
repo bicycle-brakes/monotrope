@@ -766,9 +766,11 @@ def test_every_claude_call_carries_the_isolation_flags(tmp_path: Path, monkeypat
     commands: list[list[str]] = []
 
     def built(command: list[str]) -> None:
-        commands.append([part for part in command if not (planted and part == "--safe-mode")])
+        commands.append(command)
 
     def launch(command: list[str], *_args: object, **_kwargs: object) -> types.SimpleNamespace:
+        if planted:
+            command.remove("--safe-mode")
         built(command)
         return types.SimpleNamespace(returncode=0, stdout="OK", stderr="")
 
@@ -779,6 +781,15 @@ def test_every_claude_call_carries_the_isolation_flags(tmp_path: Path, monkeypat
     availability.probe_claude(stage2, tmp_path, "demo", HAIKU, [])
     seat = types.SimpleNamespace(change="demo", root=tmp_path, runner=stage2, locator_schema_text="{}")
     entry = {"model": HAIKU, "tools": "none", "stage": "finders"}
+    original_builder = research_run.Run.claude_command
+
+    def faulty_builder(*args: object) -> tuple:
+        result = original_builder(*args)
+        result[0].remove("--safe-mode")
+        return result
+
+    if planted:
+        monkeypatch.setattr(research_run.Run, "claude_command", faulty_builder)
     built(research_run.Run.claude_command(seat, entry, "prompt", tmp_path)[0])
 
     assert len(commands) == 3, "not all three Claude calls were built"
