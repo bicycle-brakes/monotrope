@@ -877,3 +877,4 @@ This folder is the first of the two slices named in "Re-slice along the 800-line
 - **[DETAIL] S-1:** the 800-line count of Q-44 applies to this slice alone; if its implementation exceeds it, the excess is named in the pull request and not split again.
 - **[DETAIL] S-2:** the obsolete entries of `model-endpoints.yaml` stay during the implement attempt and are removed by the orchestrator in a held edit after the accepted attempt, except `flash_swarm` (Q-41, part 2).
 
+- **[DETAIL] S-3:** this change writes no new ADR file. Its decision — one shared admission boundary in front of every model call — is recorded in `docs/adr/0027-one-model-registry.md`, the registry's one ADR, which lies on this branch already; the draft amends that file and names it under `adr_files`. A first draft (2026-12-08, three attempts) was rejected by the runner because it added `docs/adr/0028-model-admission-boundary.md` beside it; 0028 is the kit change's number.
