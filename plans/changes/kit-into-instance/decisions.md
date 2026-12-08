@@ -452,3 +452,20 @@ In the context of a kit that must be the same in every project, facing declarati
 - **[DETAIL] S-24:** this corrects Q-11's reading that the change folders are kit files: specifications, decisions and handovers are the project's work and lie under `monotrope/work/`.
 - **[DETAIL] S-25:** the three-way merge of Q-19 applies to `monotrope/kit/` only; `config/` and `work/` are never merged or replaced by update.
 - **[DETAIL] S-26:** whether and when this repository itself moves to the layout is a question of its own for the maintainer; this change builds the layout for a receiving repository and reads the paths from one place, so that the home repository's root layout keeps working until then.
+
+## Q-21 · K17: the runner travels in this change
+
+asked: 2026-12-08
+answer: "B — everything in one change: the runner travels in this change, not in a follow-up. LakeSwitch receives the kit only when it is complete."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the slicing of this change (spec-review row S-3).
+  Intention: Q-2 says the runner travels as code and Q-13 says the model registry comes first; the registry (bead coding-harness-wq1m) is not implemented yet, so a runner inside this change makes the kit installation wait for it.
+  Today: the runner reads its models from its own code.
+  Repository change: this change delivers install, update, the folder layout, the gate contract and the runner under monotrope/kit/.
+  Architecture change: none; the order of delivery.
+
+In the context of a kit whose runner needs the model registry first, facing the choice between a kit without a runner now and a complete kit later, we decided that the runner travels in this change, to hand a receiving repository a complete kit in one step, accepting that implementing this change waits until the model registry is merged and that the change is large — 2026-12-08
+
+- **[DETAIL] S-27:** specification, design and plan of this change proceed now; only the implement step waits for the merge of the model registry (bead `coding-harness-wq1m`, tracker dependency recorded). The orchestrator recommended a follow-up change and named the risk for 2026-12-21; the maintainer decided otherwise.
