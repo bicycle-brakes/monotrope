@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-04
 created: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-05
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-oswk
@@ -419,3 +419,5 @@ Stage-2 call, 2026-12-05: repair · attempt 3 · route stage-1 · endpoint claud
 > tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/night-allow-list/attempt-3-20261205T032728389210Z-994176a6.md
 > ```
+
+Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1417 files, 6679 commits, 12 rules.
