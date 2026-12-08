@@ -338,7 +338,7 @@ Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-2 | MAJOR | SPEC | fix-r1 | plans/changes/kit-probe-red-cases/research.md, “Measurement at base and head” and “Measurement with complete commands and exit statuses” | The recorded per-case outcomes at head were measured at commit `7fc7dd737`, before the later test change at `fbf309ed2`. The subsequent measurements at `fc256d8e` record the overall verdict and case counts, but do not record either named case’s presence and outcome at that commit. Thus the record does not establish that both cases passed at the last code commit. Mechanism: stale-per-case-measurement (criterion 4) | Codex | open | — |
+| F-2 | MAJOR | SPEC | fix-r1 | plans/changes/kit-probe-red-cases/research.md, “Measurement at base and head” and “Measurement with complete commands and exit statuses” | The recorded per-case outcomes at head were measured at commit `7fc7dd737`, before the later test change at `fbf309ed2`. The subsequent measurements at `fc256d8e` record the overall verdict and case counts, but do not record either named case’s presence and outcome at that commit. Thus the record does not establish that both cases passed at the last code commit. Mechanism: stale-per-case-measurement (criterion 4) | Codex | fixed — not a test — one complete record at the head: command, exit status, interpreter and each named case (orchestrator hand repair; structural remedy after the second finding of this mechanism) | no — documentation only |
 
 Reviewed commit: 1542f2c28fefa56346bce37dc7ff219e30f55709
 

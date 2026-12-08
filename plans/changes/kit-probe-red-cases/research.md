@@ -119,3 +119,12 @@ print(json.dumps({
     "verdict_blocks": [l for l in text.splitlines() if l.startswith("BLOCK") or "red case" in l][:4],
 }, indent=1))
 ```
+
+## Complete record at the head — 2026-12-08 (orchestrator, detached job `20261208T014454Z-376ff4`; phase-6 row F-2)
+
+One run records command, exit status, post-guard interpreter and each named case. HEAD `6449c255e4ba5c035ccc7a79fd500a1ce511c5a6`; the last commit touching `scripts/` or `tests/` is `fbf309ed2abb5aeb3815e64df2c33eb0db871bdd`, so the code measured is the code of the last code commit. The script `measure_case.py` is the one quoted above.
+
+| Command (from the checkout root) | Exit | `sys.executable` after the guard | `test_runner_reports_what_it_cannot_run` | `test_the_runner_still_admits_what_it_cannot_do_at_all` | Cases (red) |
+|---|---|---|---|---|---|
+| `PYTHON="<checkout>/.venv/bin/python" .venv/bin/python measure_case.py` | 0 | `<checkout>/.venv/bin/python`, 3.12.15 | present, green | present, green | 1,806 (52) |
+| `env -u PYTHON python3.12 measure_case.py` | 0 | `<checkout>/.venv/bin/python3`, 3.12.15 | present, green | present, green | 1,806 (52) |
