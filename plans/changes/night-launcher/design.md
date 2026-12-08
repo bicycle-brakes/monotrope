@@ -19,7 +19,7 @@ tags: [design, night-launcher]
 
 # Design — `night-launcher`
 
-The launcher, host admission and profile implement the boundaries in `spec.md`. The watchdog is a separate change (decision Q-25).
+The launcher, host admission and profile implement the first step in `spec.md`: guard-only hosts protect against oversight, not deliberate evasion (Q-30). The target boundary is an operating-system sandbox inherited by the process tree, with a broker outside it for signing and push; the follow-up builds it. The watchdog is a separate change (decision Q-25).
 
 ## Alternatives
 
@@ -34,13 +34,13 @@ The person calls `python3 scripts/night.py <host> [--model <id>] [--run <id>] [-
 
 The shared rule list supplies native configuration and guards; file-tool hooks receive target paths, and shell rules check named targets. Runner implement and repair attempts need an exemption from bounding-input denial under Q-26, but a launcher-started session cannot confer that exemption on itself. The runner must establish this authority outside the session's control and retain its existing output and held-path checks; an environment variable or child-supplied argument alone is not authority. If this distinction cannot be enforced, implementation stops for a design decision.
 
-The orchestrator updates committed Claude Code and Antigravity hook registrations after the accepted attempt; the attended Antigravity host check measures file-tool names and payloads before that protection is claimed. Pi's adapter owns the travelling guard extension, used by attended and night Pi sessions; the runner's old policy extension is unchanged.
+The orchestrator updates committed Claude Code and Antigravity hook registrations after the accepted attempt; the attended Antigravity host check measures file-tool names and payloads before that protection is claimed. Pi's adapter owns the travelling guard extension, used by night Pi sessions; attended sessions keep the runner's existing policy extension unchanged.
 
 ## Data model
 
 - `monotrope/config/night-admission.json`: host, enabled state, protection level, version, date and proof reference; maintained by the maintainer.
 - `monotrope/config/night-checks/<host>.json`: host, version, date, commit, platform, observed required cases and whether the host rereads settings; written by the attended check's `record-check` command.
-- `monotrope/config/night-profile.json`: schema version, four writable places, network setting, minimum protection and permitted host options; shipped by the change and restrictable by a project.
+- `scripts/night_profile.json`: travelling floor with schema version, four writable places, network on and guard-only minimum; `monotrope/config/night-profile.json` is an optional stricter project profile. The launcher writes run ids and temporary settings under the selected run directory.
 - Rendered per-start settings are temporary protected inputs; the launcher writes and removes them. Other runs' directories are protected even though the state root is writable for job records.
 
 ## ADR draft

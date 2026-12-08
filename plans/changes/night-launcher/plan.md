@@ -44,6 +44,8 @@ The first is the full verification, detached as every `make verify` is; the seco
 
 The runner's implement and repair exemption must be bound to runner-controlled authority unavailable to the launched session, not an environment variable or child-supplied flag; test attempted spoofing. If that boundary cannot be made effective, stop and return the design gap instead of weakening the denial. The orchestrator widens `.claude/settings.json` and `.agents/hooks.json`; measure Antigravity file-tool names and payloads in the attended check before claiming that protection. The check also records settings re-read behavior. The launcher validates working-tree proof at every start; provisional entries work only in the attended host check.
 
+The launcher accepts `night.py [start] <host> [--model <id>] [--run <id>] [-- <prompt>]` and `night.py record-check <host> --observed <file>`; it validates models against the central declaration, creates a run id and directory before start, passes `HARNESS_RUN_ID`, and uses `--run` for an existing run. The profile's permitted options must not overlap forbidden options; adapter-built options are exempt. The attended check refuses a marked caller, permits provisional entries, and records reread behavior, waiting dialogs and Antigravity payloads. The child inherits the environment except `NODE_OPTIONS`, `DYLD_INSERT_LIBRARIES`, `LD_PRELOAD` and `PYTHONSTARTUP`; the launcher sets its marker and run id. The state root follows `XDG_STATE_HOME`. A network-off profile refuses guard-only hosts. Recognized shell writes and protected inputs are enumerated in the spec. Tests cover each, plus marker removal and unrecognized forms as documented limits, not guarantees. A lane handoff is trusted only as shipped; its deliberate removal is a documented limit.
+
 ## Slice 1 — one registry, one marker, edits a night session cannot make
 
 - `scripts/night_hosts/__init__.py` — new; the registry: one row per host with program, ask capability, payload parser, guard registration, forbidden switches, permitted switches, sandbox, night form and adapter module.
@@ -64,8 +66,8 @@ The runner's implement and repair exemption must be bound to runner-controlled a
 - `scripts/night_hosts/*.py` — the start forms: `installed_version`, `render`, `night_argv`, `prepare`. Codex and Pi non-interactive; Claude Code and Antigravity interactive with every ask a deny; OpenCode delegates to Pi; Pi takes a private copy of its guard.
 - `scripts/night_admission.py` — new; reads and validates the admission file and the check records, compares the installed version, resolves the proof.
 - `scripts/night_profile.py` — new; reads and validates the night profile against the floor and the entry's level, and looks the configuration directory up.
-- `monotrope/config/night-profile.json` — new; the four writable places, the network on, the host options.
-- `tools/claude-code/night.py`, `tools/antigravity/night.py` — thin files that pass the call on; the thin Claude Code file finds the repository launcher through the current Git root.
+- `scripts/night_profile.json` — new travelling floor with four writable places, network on and guard-only minimum; `monotrope/config/night-profile.json` is optional and stricter.
+- `tools/claude-code/night.py`, `tools/antigravity/night.py` — thin files that pass the call on; the thin files find the main checkout through the shared Git directory.
 - `tools/claude-code/install.sh` — ships the thin file and no fragment.
 - `tools/claude-code/night-settings.json` — deleted.
 - `tests/test_night_launcher.py`, `tests/test_night_admission.py`, `tests/test_this_repository_night_admission.py`, `tests/test_night_docs.py` — new; the tests of the ledger.
@@ -82,11 +84,11 @@ The runner's implement and repair exemption must be bound to runner-controlled a
 ## Slice 3 — Pi's guard and the drift gate
 
 - `scripts/night_hosts/pi_guard.py` — new; a module of the Pi adapter: renders the data block of the extension from the rule list.
-- `scripts/night_hosts/pi_guard.mjs` — new; the Pi adapter guard uses the rendered data block and shared check for shell and file tools; both attended and night Pi sessions load it. The runner's `scripts/stage2_session_policy.mjs` stays unchanged.
+- `scripts/night_hosts/pi_guard.mjs` — new; the Pi adapter guard uses the rendered data block and shared check for shell and file tools; night Pi sessions load it. Attended sessions keep the runner's `scripts/stage2_session_policy.mjs` unchanged.
 - `scripts/agent_policy.py` — Pi's ask patterns as one group of the list, evaluated only for Pi; the render of the block; the drift check of the block and of a rendered Codex hook file.
 - `scripts/night_hosts/codex.py` — the registration, once its event name and payload form are read.
 - `tests/test_pi_guard.py` — new.
-- `tests/test_stage2_session.py` — check that attended Pi sessions load the adapter guard; retain existing tests.
+- `tests/test_stage2_session.py` — check that attended Pi sessions retain the runner guard; retain existing tests.
 - `scripts/stage2_session.py` — load the Pi adapter guard in attended Pi sessions while preserving their existing permissions; other transports stay unchanged.
 - Orchestrator, after the accepted attempt: `.codex/hooks.json` re-rendered when the registry holds a Codex registration; the title and the reason of the gate `agent-policy-drift` in `decisions/gates.yaml` name every rendered configuration, and the row of `docs/governance/gate-catalog.md` is regenerated.
 
@@ -102,7 +104,7 @@ The attempt edits none of these: `provenance.yaml`, `decisions/gates.yaml`, `.cl
 
 ## What is not touched
 
-- The session verb dispatch and attended permissions stay; Pi loads the adapter guard.
+- The session verb dispatch and attended permissions stay; attended Pi loads the runner guard.
 - The wake paragraph's three means, `scripts/lanes.py` and the lane admission: these remain unchanged.
 - `.codex/config.toml`, `decisions/gates.yaml` beyond the title and the reason of the one gate, and the texts of ADR 0012 and ADR 0026: ADR 0029 amends them, it does not edit them.
 - The customer instance, the maintainer's home and shell configuration, and the personal Antigravity sidecar: read, never written; the sidecar's removal is the maintainer's act.
@@ -145,11 +147,11 @@ The attempt edits none of these: `provenance.yaml`, `decisions/gates.yaml`, `.cl
 - 24: not yet written tests/test_this_repository_night_admission.py::test_the_shipped_admission_enables_only_checked_hosts — red when the repository's admission file enables a host other than Claude Code or Antigravity
 - 24: not a test — the phase-6 review reads the shipped admission file: Claude Code and Antigravity enabled, each on a record of this repository; the attempt writes no admission file and the orchestrator writes it after the two checks
 - 25: not yet written tests/test_night_admission.py::test_an_enabled_entry_states_its_four_fields — red when an enabled entry without level, version, date or proof starts a child
-- 26: not yet written tests/test_night_profile.py::test_only_the_three_places_are_writable_at_night — red when, unattended, a write through a file tool or a shell command naming a path into the main checkout or the home directory is allowed, or one into a lane worktree, the shared git directory or the run state directory is denied; also check temporary directories, protected settings, other runs and a stricter profile
+- 26: not yet written tests/test_night_profile.py::test_only_the_three_places_are_writable_at_night — red when, unattended, a write through a file tool or a recognized shell form into the main checkout or the home directory is allowed, or one into a lane worktree, the shared git directory or the run state directory is denied; also check temporary directories, protected settings, other runs and a stricter profile
 - 27: not yet written tests/test_night_profile.py::test_a_profile_that_undercuts_the_floor_is_refused — red when a profile with an added writable place, a lower level or a forbidden host option starts a child
 - 28: not yet written tests/test_night_admission.py::test_a_guard_only_entry_for_a_sandbox_host_names_its_open_test — red when such an entry is accepted without a named open test
 - 29: not yet written tests/test_pi_guard.py::test_every_rule_of_pi_guard_comes_from_the_rule_list — red when the extension matches a pattern outside its rendered block, or a command the shared check denies runs
-- 30: not yet written tests/test_agent_policy.py::test_unattended_edits_of_the_bounding_inputs_are_denied — red when, with the marker set, a file tool or a shell call writing one of the paths is allowed on any host, or a call of the launcher is denied as an edit; cover every checkout and runner-only exemption without a session-controlled authority
+- 30: not yet written tests/test_agent_policy.py::test_unattended_edits_of_the_bounding_inputs_are_denied — red when, with the marker set, a file tool or a recognized shell form writing one of the paths is allowed on any host, or a call of the launcher is denied as an edit; cover every checkout and runner-only exemption without a session-controlled authority
 - 31: not yet written tests/test_night_launcher.py::test_signals_are_forwarded_and_the_exit_code_follows — red when the child does not receive SIGTERM, or the launcher exits before the child has ended or with another code than 143
 - 32: tests/test_night_profile.py::test_inherited_asks_become_denies — red when an ask of the user's settings is not a deny in the overlay
 - 32: not yet written tests/test_night_profile.py::test_the_overlay_is_rendered_from_the_rule_list — red when a rule of the overlay is not in the rule list, or one of the old settings files is read
@@ -160,7 +162,7 @@ The attempt edits none of these: `provenance.yaml`, `decisions/gates.yaml`, `.cl
 - 36: not yet written tests/test_night_docs.py::test_waiting_dialogs_are_listed_for_the_interactive_hosts — red when the Claude Code or Antigravity row lacks a waiting dialog
 - 37: not yet written tests/test_stage2_session.py::test_an_attended_session_verb_child_carries_no_marker — red when the child of the session verb holds the marker
 - 38: not yet written tests/test_kit.py::test_night_modules_name_no_model_and_no_home_path — red when a model identifier or an absolute home path is found in a travelling module
-- 39: not yet written tests/test_night_launcher.py::test_a_lane_worktree_starts_the_main_checkout_launcher — red when a differing copy in the worktree changes the launcher, the admission or the profile that runs; the main checkout working-tree admission and proofs are used
+- 39: not yet written tests/test_night_launcher.py::test_a_lane_worktree_starts_the_main_checkout_launcher — red when the shipped handoff lets a differing worktree copy decide the start or changes the admission or profile that runs; the main checkout working-tree admission and proofs are used
 - 40: not yet written tests/test_agent_policy.py::test_attended_edits_of_the_bounding_inputs_are_not_denied — red when an attended edit of one of the paths is denied by the rule for unattended runs
 - 41: tests/test_night_profile.py::test_install_backup_and_check_cover_night_assets — red when the installer installs a settings fragment, or a launcher that is not the thin file
 - 42: not yet written tests/test_pi_guard.py::test_an_unattended_pi_session_blocks_asks_and_stays_inside_the_profile — red when an ask waits, a write lands outside the writable places, or a protected input is edited
@@ -173,6 +175,18 @@ The attempt edits none of these: `provenance.yaml`, `decisions/gates.yaml`, `.cl
 - 47: not yet written tests/test_hook_behaviour.py::test_marked_file_writes_reach_guard_with_target — red when a registered file write bypasses the guard or an unmeasured Antigravity payload is counted as protected
 - 48: not yet written tests/test_night_admission.py::test_host_check_records_settings_reread — red when the observation is omitted or an unmeasured host is treated as unable to reread
 
+- 9: not yet written tests/test_night_launcher.py::test_passed_switches_require_registry_allowlist — red when an unlisted or forbidden profile option passes, or an adapter-owned option is rejected
+- 18: not yet written tests/test_kit.py::test_night_profile_floor_travels — red when the shipped floor is missing in an empty receiving repository
+- 21: not yet written tests/test_night_launcher.py::test_child_environment_removes_code_loading_variables — red when a named code-loading variable reaches the child or allowed state configuration is lost
+- 22: not yet written tests/test_night_admission.py::test_only_attended_record_check_can_use_provisional_entry — red when a marked caller uses a provisional entry or the attended check child lacks the marker
+- 26: not yet written tests/test_night_profile.py::test_run_identity_and_state_root — red when a new run has no id or own directory, a successor cannot select it, or another run is writable
+- 30: not yet written tests/test_agent_policy.py::test_protected_inputs_cover_all_recognized_write_forms — red when a protected input is writable through a listed shell form or file tool
+- 33: not yet written tests/test_night_profile.py::test_network_off_refuses_guard_only_hosts — red when a guard-only host starts with network disabled
+- 34: not yet written tests/test_night_admission.py::test_check_record_requires_complete_host_observations — red when reread, dialogs or Antigravity file-tool observations are missing
+- 39: not yet written tests/test_night_launcher.py::test_thin_entries_find_main_through_shared_git — red when a shipped entry executes the lane launcher instead of main
+- 48: not yet written tests/test_night_docs.py::test_host_table_records_settings_reread — red when the recorded observation is missing from the host table
+
 ## Time used
 
 2026-12-08 20:40:32–20:44:33 UTC, 241 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-08 21:33:28–21:37:58 UTC, 270 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner

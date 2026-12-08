@@ -45,7 +45,8 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 - **Rule list** — the central permission rules of `scripts/agent_policy.py`, from which every host's configuration is rendered.
 - **Admission** — the human-decided file that records, per host, that it may run unattended, with its protection level, host version, date and proof.
 - **Check record** — the machine-readable result of a live host check, kept in the repository.
-- **Night profile** — where a night run may write, that the network is on, and the floor no project profile may undercut.
+- **Night profile** — a travelling floor and an optional stricter project profile: writable places, network and minimum protection.
+- **Protected inputs** — `scripts/agent_policy.py`, `scripts/merge_guard.py`, `scripts/omnigent_policy.py`, the launcher, host and hook adapters, `.claude/settings.json`, `.agents/hooks.json`, `.codex/hooks.json`, thin launchers in `tools/`, `monotrope/config/`, rendered settings, and the shared Git directory’s `config` and `hooks/`.
 
 ## Acceptance criteria
 
@@ -100,7 +101,7 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 17. When a host is registered, the launcher's host list, the ask capability, the payload parser and the guard registration are taken from that one entry, and an entry that lacks a part its guard needs fails a test.
     *Refuted by:* The launcher keeps a host list of its own, or a host can be started whose entry lacks the parser or registration its guard needs.
     *Basis:* `decisions.md#Q-9`.
-18. When the kit is installed in an empty receiving repository, the launcher, its adapters, the rule list, the hook adapters, Pi's guard renderer are present, and every start is refused with exit 2 until that repository records its own admission.
+18. When the kit is installed in an empty receiving repository, the launcher, its adapters, the rule list, the hook adapters, Pi's guard renderer and shipped profile are present, and every start is refused with exit 2 until that repository records its own admission.
     *Refuted by:* The empty-repository probe lacks one of those components, or a start goes through without the receiving repository's admission.
     *Basis:* `decisions.md#Q-3`, `decisions.md#Q-6`, `decisions.md#Q-15`, `decisions.md#Q-18`.
 19. When host support is documented, the host table lists for every registered host the asks it can express, the rules it cannot render natively, its self-wake, whether its hook sees the environment, whether its host check is recorded, and the dialogs that can still wait for a person, and whether it rereads its settings.
@@ -109,23 +110,23 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 20. When the documentation names the night command, it is the launcher; the Antigravity shell function and the pass-through form of the installed launcher are no longer required.
     *Refuted by:* The documentation still asks for `agy-night` or for `night.py -p` to start a night session.
     *Basis:* `decisions.md#Q-8`, `decisions.md#Q-10`.
-21. When the launcher reads an input, it takes it as untrusted: arguments are passed as a list and never through a shell, a program is started only under its registered name, a settings file is read only as a regular file, and only environment variables on a named allow-list are honoured.
-    *Refuted by:* An argument runs as shell syntax, a declaration points at another executable, a symbolic link is read as a settings file, or a variable outside the allow-list changes the start.
+21. When the launcher reads an input, it takes it as untrusted: arguments are passed as a list and never through a shell, a program is started only under its registered name, a settings file is read only as a regular file, and only environment variables on a named allow-list are read by the launcher.
+    *Refuted by:* An argument runs as shell syntax, a declaration points at another executable, a symbolic link is read as a settings file, or the launcher reads a variable outside the allow-list.
     *Basis:* `decisions.md#Q-14`.
-22. When an unattended start is requested, the launcher reads the working-tree host admission file under `monotrope/config/` and refuses with exit 2 before any child when it is missing, malformed or does not enable the host; an attended host check may use a provisional entry.
+22. When an unattended start is requested, the launcher reads the working-tree host admission file under `monotrope/config/` and refuses with exit 2 before any child when it is missing, malformed or does not enable the host; the attended `record-check` verb may use a provisional entry.
     *Refuted by:* A child starts although the file is missing, malformed or disables the host, or the refusal has another exit code.
     *Basis:* `decisions.md#Q-19`, `decisions.md#Q-24`.
-23. When the installed version of a host differs from the version its enabled entry names, the launcher refuses the start.
+23. When the installed version of a host differs from the version its enabled entry names, the launcher refuses with exit 2 before starting a host child.
     *Refuted by:* A start goes through on a version the entry does not name.
     *Basis:* `decisions.md#Q-15`, `decisions.md#Q-19`.
 24. When this change ships its admission file, Claude Code and Antigravity are the only enabled hosts, and Codex, Pi and OpenCode are disabled.
     *Refuted by:* Any other host is enabled, or one of the two is missing.
     *Basis:* `decisions.md#Q-19`.
-25. When a start is requested, the launcher refuses an enabled entry lacking its protection level, checked version, date or recorded proof reference.
+25. When a start other than an attended provisional host check is requested, the launcher refuses an enabled entry lacking its protection level, checked version, date or recorded proof reference with exit 2 before starting a host child.
     *Refuted by:* An enabled entry lacks one of the four.
     *Basis:* `decisions.md#Q-19`.
-26. When the shipped night profile applies, only the lane worktree directory `.claude/worktrees/`, the shared git directory, the run state directory `~/.local/state/coding-harness/`, and temporary directories `/tmp` and `$TMPDIR` are writable, except protected inputs and other runs' directories.
-    *Refuted by:* A named-path write outside those places or into a protected input or another run succeeds, or an otherwise permitted write inside them is denied.
+26. When the shipped night profile applies, the guard permits writes by file tools and recognized shell forms only in the lane worktree directory `.claude/worktrees/`, the shared git directory, `${XDG_STATE_HOME:-~/.local/state}/coding-harness/`, and temporary directories `/tmp` and `$TMPDIR`, except protected inputs and other runs' directories.
+    *Refuted by:* A recognized write outside those places or into a protected input or another run is permitted, or an otherwise permitted write inside them is denied.
     *Basis:* `decisions.md#Q-16`, `decisions.md#Q-20`, `decisions.md#Q-27`.
 27. When a profile adds a writable place or forbidden option, or an admission level falls below the profile's minimum, the launcher refuses with exit 2 before a child starts.
     *Refuted by:* A profile that adds a writable place, lowers a level or carries a forbidden host option starts a child.
@@ -133,11 +134,11 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 28. When a sandbox host is admitted at guard only, its entry names the open sandbox test and the launcher refuses it if the profile requires the sandbox.
     *Refuted by:* Such an entry names no open test, or a guard-only host starts under a sandbox-required profile.
     *Basis:* `decisions.md#Q-16`.
-29. When Pi's guard decides a call, every rule it applies comes from the central rule list.
+29. When Pi's night adapter guard decides a call, every rule it applies comes from the central rule list.
     *Refuted by:* The extension holds a pattern outside the block the rule list renders, or a command the shared check denies runs in Pi.
     *Basis:* `decisions.md#Q-22`, `decisions.md#Q-4`.
-30. While a launcher-started night session runs, edits to the bounding inputs in every checkout, including rendered settings, are denied through file tools and shell commands naming their targets; runner implement and repair attempts in a lane are exempt under the runner's guards, using an authority a session cannot set for itself.
-    *Refuted by:* A night session edits a protected input in any checkout, a lane runner attempt is denied solely by this rule, or a session can grant itself the exemption.
+30. While a launcher-started night session runs, edits to protected inputs in every checkout are denied through file tools and recognized shell forms; runner implement and repair attempts in a lane are exempt under the runner's guards, using an authority a session cannot set for itself.
+    *Refuted by:* A marked night session edits a protected input through a file tool or recognized shell form in any checkout, a lane runner attempt is denied solely by this rule, or a session can grant itself the exemption.
     *Basis:* `decisions.md#Q-23`, `decisions.md#Q-26`, `decisions.md#Q-28`.
 31. When the launcher receives SIGINT, SIGTERM or SIGHUP, it forwards the signal to the child, waits for the child to end, and exits with 128 plus the signal number.
     *Refuted by:* The child keeps running without the signal, the launcher exits before the child ends, or the exit code differs.
@@ -145,10 +146,10 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 32. When an Antigravity or Claude Code night session starts, its settings for that start are rendered by its adapter from the rule list.
     *Refuted by:* The start reads the hand-maintained Antigravity night settings or the shipped Claude Code settings fragment, or a rule of the rendered settings is typed in the adapter instead of coming from the list.
     *Basis:* `decisions.md#Q-16`, `decisions.md#Q-4`.
-33. When a night start uses the shipped profile, the network is on; a stricter project profile may disable it.
+33. When a night start uses the shipped profile, the network is on; a stricter project profile may disable it, in which case a guard-only host is refused with exit 2 before a host child starts.
     *Refuted by:* The shipped profile starts a host with the network switched off, or a stricter project profile cannot disable it.
     *Basis:* `decisions.md#Q-16`.
-34. When a start is requested, the launcher refuses unless its enabled entry's proof reference resolves to a check record kept in the repository that names the same host and version and holds an outcome for every required case.
+34. When a start other than an attended provisional host check is requested, the launcher refuses with exit 2 before starting a host child unless its enabled entry's proof reference resolves to a check record kept in the repository that names the same host and version and holds an outcome for every required case.
     *Refuted by:* An enabled entry points at no record, at a record of another host or version, or at one that lacks a required case.
     *Basis:* `decisions.md#Q-15`, `decisions.md#Q-19`, `decisions.md#Q-2`.
 35. When the host table states that a host check is recorded, the admission file holds an enabled entry for that host with the same version and date, and the other way round.
@@ -164,9 +165,9 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
     *Refuted by:* A model identifier or a hard-coded home path is found in one of these modules.
     *Basis:* `decisions.md#Q-3`.
 39. When the launcher is started from a lane worktree, it runs the main checkout's launcher and reads that checkout's admission file, check records and night profile.
-    *Refuted by:* A differing copy in the caller's worktree changes whether or how a session starts.
+    *Refuted by:* The shipped handoff lets a differing lane copy decide whether or how a session starts; a deliberately altered handoff is a Q-30 limit.
     *Basis:* `decisions.md#Q-15`, `decisions.md#Q-20`, `decisions.md#Q-23`.
-40. While a run is attended, an edit to the admission file, the night profile, the forbidden-switch list or the launcher is not denied by the rule for unattended runs.
+40. While a run is attended, an edit to a protected input is not denied by the rule for unattended runs.
     *Refuted by:* An attended edit of one of these files is denied only because of that rule.
     *Basis:* `decisions.md#Q-23`.
 41. When `tools/claude-code/install.sh` runs, it installs the thin Claude Code launcher and no settings fragment.
@@ -191,8 +192,8 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 47. When Claude Code or Antigravity receives a file-writing tool call with the unattended marker, its committed hook registration passes the target path to the guard.
     *Refuted by:* A marked file write bypasses the path guard, or an unmeasured Antigravity file-tool payload is counted as protected.
     *Basis:* `decisions.md#Q-28`.
-48. When a host check is recorded, it records whether the host rereads settings; an unmeasured host is treated as rereading.
-    *Refuted by:* A check omits the observation, or an unmeasured host is treated as unable to reread.
+48. When a host check is recorded, it and the host table record whether the host rereads settings; an unmeasured host is treated as rereading.
+    *Refuted by:* A check or host table omits the observation, or an unmeasured host is treated as unable to reread.
     *Basis:* `decisions.md#Q-23`, `decisions.md#Q-28`.
 
 ## Non-goals
@@ -204,7 +205,7 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 - A watchdog, automatic restart and its scheduler: these belong to the separate watchdog change (bead `coding-harness-a6ns.8`).
 - A wake of its own, a dashboard, a phone or push alert.
 - A host check that runs by itself: the check stays an attended procedure; the change ships only the form its record takes.
-- Seeing a write that names no path, as a script does that rewrites a file from inside: the rules are a brake, not a wall, as the rule list says today.
+- A security boundary against deliberate evasion: until the sandbox and broker follow-up (bead `coding-harness-a6ns.9`), a child may drop the marker, start another host without it, or use an unrecognized shell write form. The guard detects file tools and listed shell forms as a brake against oversight (Q-30, 2026-12-08).
 - New roles for the host folders, the pinned Pi or the runner in the kit: the kit change sets them.
 - Removing the `agy-night` function from personal shell configuration: the documentation stops requiring it, and the maintainer removes it.
 - A new public permission standard for shared agent permissions.
@@ -225,7 +226,7 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 - The protected areas untouched and the non-goals unbuilt, shown by the pull request's file list.
 - Bead: the pull request closes `coding-harness-a6ns.5`, and its last commit carries `Closes-Bead: coding-harness-a6ns.5`.
 - Special runs, each with its commit in the pull request body: the Claude Code and Antigravity host checks taken through the new launcher, each recording the host version, a forbidden command denied without a prompt, a blocked hook timeout and a blocked abnormal hook exit. A host without its recorded check is not enabled.
-- The pull request names the accepted limits: guard-only hosts are a brake and not a wall; a write that names no path is not seen; a host update voids its admission until the proof is repeated.
+- The pull request names the accepted limits: guard-only hosts protect against oversight, not deliberate evasion; a child may drop the marker or start another host without it, and unrecognized shell write forms are not caught (Q-30, 2026-12-08; follow-up `coding-harness-a6ns.9`); a host update voids its admission until the proof is repeated.
 
 ## Open decisions
 
@@ -237,9 +238,9 @@ None open for the maintainer. What follows are the details this spec settles its
 
 [DETAIL] S-20: One registry, the package `scripts/night_hosts/`, is the only place a host is named: program, ask capability, payload parser, guard registration, forbidden switches, sandbox, night form and adapter module. The launcher's host list, the ask capabilities, the parsers and the registrations are read from it, and a test refuses an entry that lacks a part its guard needs. `opencode` is an entry of its own whose adapter delegates to the Pi adapter. Pi's guard is an extension, so its entry carries no hook parser and no hook registration, and Pi cannot ask at night. Reason: one inventory cannot disagree with itself.
 
-[DETAIL] S-23: The launcher's inputs and how each is read: arguments as a list, with the prompt being everything after `--`, never through a shell; environment variables only from a named allow-list, and `HARNESS_UNATTENDED` is not among them because the launcher sets it itself; settings files only as regular files, a symbolic link refused — this holds for the user's own settings too, and the refusal names the file; a declaration that names a program is accepted only for the registered host programs, which the adapter resolves itself. Reason: the launcher runs before any guard exists, so it must trust nothing it reads.
+[DETAIL] S-23: The launcher's inputs and how each is read: arguments as a list, with the prompt being everything after `--`, never through a shell; environment variables only from a named allow-list, and `HARNESS_UNATTENDED` is read only to refuse an unattended `record-check`; the launcher sets it for each child; settings files only as regular files, a symbolic link refused — this holds for the user's own settings too, and the refusal names the file; a declaration that names a program is accepted only for the registered host programs, which the adapter resolves itself. Reason: the launcher runs before any guard exists, so it must trust nothing it reads.
 
-[DETAIL] S-3: The installed copy `~/.claude/night.py` is the thin Claude Code file. It finds the repository's launcher through the current Git root and refuses with exit 2 where the repository holds none; no path is fixed at install time. Reason: reading B of the row is the only one in which no fixed home path is written and no second start path survives.
+[DETAIL] S-3: The installed copy `~/.claude/night.py` is the thin Claude Code file. It finds the main checkout through the shared Git directory and refuses with exit 2 where the repository holds none; no path is fixed at install time. Reason: reading B of the row is the only one in which no fixed home path is written and no second start path survives.
 
 [DETAIL] S-32: The admission file the pull request ships enables Claude Code and Antigravity only. Both checks are recorded through the new launcher; the Antigravity check of 2026-11-25 was taken on the old launch path and does not count. The implementation attempt writes no admission file and no check record. The orchestrator takes each check in an attended session after the accepted attempt: it admits the host provisionally without committing, starts the check session through the launcher, records what it observed, and commits entry and record together. The maintainer's merge of the decision pull request is the maintainer's write. Reason: a start through the launcher needs an enabled entry, so only a person who is present can take a check.
 
@@ -259,10 +260,16 @@ None open for the maintainer. What follows are the details this spec settles its
 
 [DETAIL] The phase-4 appetite stays 12 hours including repairs; it is a stop, not an estimate. Decision Q-25 moves the watchdog to its own change.
 
-[DETAIL] Review round three: The launcher reads the working-tree admission and proof in the main checkout after a lane handoff; an attended host check alone may use a provisional entry. The profile states the minimum protection, while each admission states the actual level. These choices make both the proof and the floor checkable (S-49, S-58).
+[DETAIL] Review round three: The launcher reads the working-tree admission and proof in the main checkout after a lane handoff; an attended host check alone may use a provisional entry. The shipped profile states a guard-only minimum for every host; each admission states the actual level. Codex requires sandbox-and-guard; a guard-only Codex entry is malformed. These choices make both the proof and the floor checkable (S-49, S-58).
 
 [DETAIL] A stricter project profile applies instead of the shipped profile; the state root is writable for job records, except other runs and rendered settings. Host checks record whether settings can be re-read, treating an unmeasured host as re-reading (S-50, S-52, S-53).
 
-[DETAIL] Pi's guard extension belongs to the adapter and travels with it; the attended Pi session uses that same extension, while the runner's existing policy extension stays unchanged (S-61). The committed Claude Code and Antigravity file-tool registrations are widened by the orchestrator; the Antigravity tool names and payloads must be measured before its file-tool protection is counted (decision Q-28).
+[DETAIL] Pi's night guard extension belongs to the adapter and travels with it; the attended Pi session continues to load the runner's existing extension unchanged (S-62). The committed Claude Code and Antigravity file-tool registrations are widened by the orchestrator; the Antigravity tool names and payloads must be measured before its file-tool protection is counted (decision Q-28).
 
 [DETAIL] A host that makes its working directory writable is refused with exit 2 from the main checkout, before any child (decision Q-27). Signal receipt takes precedence over the child's exit code (S-60). These details make the chosen boundaries testable.
+
+[DETAIL] S-63 to S-78: The registry holds an explicit per-host permitted-switch list for profile and caller options; it must not overlap the forbidden list. Adapter-owned switches are exempt. The launcher accepts `night.py [start] <host> [--model <id>] [--run <id>] [-- <prompt>]` and `night.py record-check <host> --observed <file>`; it validates a requested model against the central declaration, otherwise uses the host default. A run id is created before the child, its directory contains per-start settings, and `HARNESS_RUN_ID` carries it; `--run` selects an existing run for a successor. Session resume is outside this change. The installed and thin entries find main through shared Git; a lane launcher hands off as its first action. An intentionally altered lane handoff is an accepted Q-30 limit.
+
+[DETAIL] An attended `record-check` refuses a caller marked unattended, alone permits provisional entries without prior proof, and marks its child unattended. Required observations additionally include settings rereads, waiting dialogs and Antigravity file-tool names and payload fields. Every refusal is exit 2 before a host child; version probes are not host sessions. The travelling profile is the floor; an optional `monotrope/config/` project profile can only tighten it. With network disabled, guard-only hosts are refused. The child inherits the environment except `NODE_OPTIONS`, `DYLD_INSERT_LIBRARIES`, `LD_PRELOAD` and `PYTHONSTARTUP`; the launcher sets the marker and run id, and reads `XDG_STATE_HOME`. Settings reread is documented and does not change protection. These choices make the observations and failure cases testable.
+
+[DETAIL] Recognized shell write forms are redirection, `tee`, `cp`, `mv`, `dd of=`, `install`, `rsync`, `sed -i`, `truncate`, `ln -sf`, `git checkout -- <file>` and `git restore <file>`; other forms and indirect writes are the dated Q-30 limit. The guard covers the defined forms; it is not an operating-system boundary.
