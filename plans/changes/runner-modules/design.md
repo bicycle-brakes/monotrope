@@ -36,7 +36,7 @@ No persistent runner state is added by the split; shells supply plain inputs to 
 
 ## ADR draft
 
-`docs/adr/0027-runner-module-boundaries.md` is an existing draft that needs correction for the later decision in `decisions.md#Q-8` before it can record the proposed boundaries and staged fallback relaxation.
+`docs/adr/0027-runner-module-boundaries.md` is the proposed draft; the orchestrator checks the free number after both registry merges and renumbers this draft before the decision pull request.
 
 ## Architecture delta
 
@@ -59,3 +59,11 @@ flowchart LR
 **Removed**
 
 - Extracted computations and their duplicated tests leave the monolith slice by slice; existing runner-parameter modules remain until their own slice.
+
+## Measurement
+
+Phase 4 records the head commit, date, candidate function lists and cumulative wall times here after both registry slices merge.
+
+## Later slices
+
+After this pull request, child beads of `coding-harness-vg9` with their own change folders carry the remaining core extractions, including the findings reader and test selection where not selected first, and eventually the existing runner-parameter modules. The parent bead closes only with the last slice; the thin facade is the target, not this pull request’s end state.

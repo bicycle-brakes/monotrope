@@ -30,47 +30,59 @@ The runner is split into replaceable cores without changing its command behavior
 
 ## Terms
 
-**Core:** deterministic computation or checking on supplied plain data; a shell obtains external state and performs effects.
+**Core:** a `*_core.py` file of deterministic computation or checking on JSON-representable values; it receives no callables and returns refusals as values. A sibling shell obtains external state, performs effects and translates refusals into the existing exceptions.
+**Core test:** a test file importing only cores; it neither starts processes nor touches git.
 **Slice:** one module and its tests, independently reviewed and shipped.
 
 ## Acceptance criteria
 
-1. While the runner is split, its command path, flags, output, exit codes and externally read names remain compatible.
+1. While the runner is split, its command path, flags, output, exit codes and non-test externally read names remain compatible.
    *Refuted by:* The same invocation or external attribute or AST reader behaves differently after a slice.
    *Basis:* `decisions.md#Q-2`.
 2. When a slice moves runner logic, its existing admission, leak checks, snapshots, rollback and checkpoints retain their behavior.
-   *Refuted by:* A model call bypasses its leak check or a failed attempt changes rollback behavior.
+   *Refuted by:* Admission accepts a forbidden model, a call bypasses its leak check, a snapshot changes, a checkpoint differs, or rollback fails to restore the prior state.
    *Basis:* `decisions.md#Q-2`.
-3. While a newly extracted core runs, it exchanges plain data and performs no file, process, git or clock side effects.
+3. While a newly extracted core runs, it exchanges JSON-representable values without callables and performs no file, process, network, git or clock side effects.
    *Refuted by:* A core receives the runner or reads a file, launches a process or reads the clock.
    *Basis:* `decisions.md#Q-2`.
 4. While new modules are loaded, none imports or receives the runner and their dependency graph is acyclic.
    *Refuted by:* An import of stage2, a passed runner object or a cycle is found in a new module.
    *Basis:* `decisions.md#Q-2`.
-5. When a module is extracted, it has its own test file with direct core tests requiring neither git repositories nor subprocesses.
-   *Refuted by:* The module has no dedicated tests or a core test starts a process.
+5. When a core is extracted, tests of its moved logic leave `tests/test_stage2.py` and become direct data tests in its own test file without git or subprocesses.
+   *Refuted by:* The module has no dedicated tests, a moved-logic case remains in `tests/test_stage2.py`, or a core test touches git or starts a process.
    *Basis:* `decisions.md#Q-3`.
-6. When a slice is checked, the same representative runner commands before and after it produce equal exit codes and output.
-   *Refuted by:* The differential comparison detects a changed exit code or output.
+6. When a core is extracted, its JSON input/output corpus captured from existing tests at the base commit matches the extracted core.
+   *Refuted by:* A recorded input returns a different JSON result or a corpus is missing.
    *Basis:* `decisions.md#Q-3`.
-7. When each slice is evaluated, its pull request records comparable before and after make verify durations with their commits and reports a slowdown as a finding.
-   *Refuted by:* Either measurement is absent or a slower run is not reported.
+7. When the slice is evaluated, its pull request records one full `make verify` duration before and after on the same machine with no other verify running, with both commits.
+   *Refuted by:* A measurement, commit or comparable run condition is missing.
+   Any slowdown is a finding; more than 5% slowdown is MINOR; more than 15% is MAJOR and holds the slice.
    *Basis:* `decisions.md#Q-3`.
-8. When both model-registry slices have merged, implementation may start; before that the first extraction does not start.
-   *Refuted by:* A first extraction starts while either registry slice remains unmerged.
+8. While either model-registry-admission or model-registry-routes is unmerged, no phase-4 work starts, including profiling and the architecture test.
+   *Refuted by:* Profiling, the architecture test or any other phase-4 work starts while either registry slice remains unmerged.
    *Basis:* `decisions.md#Q-4`.
-9. When candidate side-effect-free cores are profiled in the test run, the measured costs and the most expensive candidate are recorded.
-   *Refuted by:* The candidate costs or the most expensive candidate are missing from the recorded result.
+9. The change records in `design.md` a profile of cumulative wall time in `tests/test_stage2.py` for the leak check, findings reader and test selection candidates, each with its head-commit function list, date and most expensive candidate.
+   *Refuted by:* The measurement section, a candidate, function list, cost, date, commit or highest-cost candidate is missing.
    *Basis:* `decisions.md#Q-6`, `decisions.md#Q-8`.
 10. While this change is implemented, each core has exactly one implementation.
-    *Refuted by:* A core has maintained Python and Rust implementations at the same time.
+    *Refuted by:* A second copy of extracted logic remains, including in `stage2.py`.
     *Basis:* `decisions.md#Q-8`.
-11. When the kit carries the runner, it includes the extracted modules as mechanism.
-    *Refuted by:* A receiving repository gets the runner without an extracted module it needs.
+11. When a slice creates files, the kit manifest lists each as `mechanismus`.
+    *Refuted by:* A created file is absent from the manifest or has another role.
     *Basis:* `decisions.md#Q-5`, `decisions.md#Q-8`.
-12. When a module and its tests are extracted, targeted verification covers that slice while the remaining runner and its original test file retain the full-check fallback.
+12. When a touched extracted module has its own test file, targeted selection stops its reverse import chain at `scripts/stage2.py`, while the remaining runner and its original test file retain the full-check fallback.
     *Refuted by:* An extracted slice still forces the fallback, or a remaining runner edit skips it.
     *Basis:* `decisions.md#Q-1`.
+
+13. The change delivers the runner-modules ADR, the architecture test, the measurement and one extracted core with its moved tests in one pull request.
+    *Refuted by:* Any deliverable is absent from that pull request.
+    *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-3`, `decisions.md#Q-6`, `decisions.md#Q-8`.
+
+14. When a slice moves logic, representative runner commands exercising that logic retain their exit codes and output under controlled fixtures.
+    *Refuted by:* An exercised command changes its exit code or normalized output.
+    *Basis:* `decisions.md#Q-3`.
+
+External readers at commit `013062059`: `scripts/pr_sync.py` reads `RUNNER_HELD` by AST; `scripts/run_report.py` reads `CARD_LABELS`, `Refused`, `VERBS`, `time_log`; `scripts/research_census.py` reads `producer_for`, `research_opening_notices`, `research_visible_text`; `scripts/research_capture.py` reads `PI_VERSION`, `PI_WRAPPER`; `scripts/stage2_runs.py` reads `CODEX`, `GLM`, `GLM_FLASH`, `LOOP_ID`, `RELEASED_COLUMNS`, `RELEASE_HEADING`, `ROW_COLUMNS`, `SEVERITIES`, `VERDICT_LINE`, `_furniture`, `declaration_problem`, `marks_a_test`, `render_table`, `split_row`. A head search updates this inventory before extraction. Tests are not external readers; patches move with their targets.
 
 ## Non-goals
 
@@ -78,6 +90,7 @@ The runner is split into replaceable cores without changing its command behavior
 - Translating existing German comments or changing the Go model status; those are separate work.
 - Rust code, its toolchain and delivery path: the follow-up builds delivery before replacing a measured core (`decisions.md#Q-8`).
 - A fixed runtime reduction.
+- Changing existing `stage2_session`, `stage2_swarm` or `stage2_availability` modules in this slice.
 
 ## Protected areas
 
@@ -86,12 +99,12 @@ Shared-secrets design and unrelated changes remain outside the slices; existing 
 ## Definition of Done
 
 - `make verify` green, each slice's differential and timing evidence recorded at its commits.
-- ADR 0027 and, in each slice relaxing the fallback, `docs/adr/0025-targeted-check-after-repair.md` move with the relevant code.
+- The runner-modules ADR and `docs/adr/0025-targeted-check-after-repair.md` move with the first slice that relaxes the fallback; renumber the draft after the registry merges before the decision pull request.
 - Protected areas and non-goals checked against each pull request's file list.
-- The final pull request closes bead `coding-harness-vg9` with its `Closes-Bead` trailer.
+- The parent bead `coding-harness-vg9` closes after the last later slice, not this first pull request.
 
 ## Open decisions
 
 [DETAIL] Break a measurement tie by lexical core name so the result is reproducible.
 
-The existing ADR 0027 draft still describes Rust in this change; its correction is required before this change can proceed.
+[DETAIL] The existing draft uses 0027 at this branch head; the orchestrator checks the next free number and renumbers it after the registry merges before the decision pull request.

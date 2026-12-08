@@ -1,5 +1,5 @@
 ---
-title: "ADR 0027 — Runner cores exchange plain data"
+title: "ADR 0027 — Runner cores exchange data"
 category: adr
 status: accepted
 created: 2026-12-08
@@ -12,39 +12,39 @@ review: {status: pending, approved_by: null, approved_at: null}
 tags: [adr, runner]
 ---
 
-# ADR 0027 — Runner cores exchange plain data
+# ADR 0027 — Runner cores exchange data
 
-* Status: accepted by the merge of the pull request that carries this file; until then proposed. Amends no decision and supersedes no ADR.
-* Review: maintainer chose the direction on 2026-12-08; Decider: maintainer; prepared by Codex. Approval is the merge.
+* Status: proposed until the pull request merges. Amends no decision and supersedes no accepted ADR.
+* Review: maintainer chose the direction on 2026-12-08; Decider: maintainer; prepared by Codex. Acceptance is the merge.
 * Date: 2026-12-08; takes effect on merge.
 
 ## Context
 
-At research baseline `835074edf603` on 2026-12-07 the runner combined many responsibilities in roughly 16,900 lines. Its tests dominate the measured verify time; modules that receive the runner cannot readily be replaced in another language (`plans/changes/runner-modules/research.md`, `decisions.md#Q-2` and `#Q-3`).
+At research baseline `835074edf603` on 2026-12-07 the runner combined dispatch, admission, execution and review in one large module. Its tests dominate verification time and runner-dependent modules are difficult to replace (`plans/changes/runner-modules/research.md`, `decisions.md#Q-2` and `#Q-3`).
 
 ## Decision Drivers
 
-* Preserve the command and safety behavior while making cores independently testable and replaceable.
-* Reduce verification cost without weakening coverage.
+* Preserve the command surface and safety behavior while allowing isolated tests and later replacement.
+* Reduce verification cost without weakening coverage or maintaining two implementations.
 
 ## Considered Options
 
-* Pass the runner to each module: simpler moves, continued coupling.
-* Keep a facade over data-only cores: more adaptation, independent tests and a language-neutral seam.
+* Pass the runner into modules: easy extraction, but retains coupling to Python runner state.
+* Retain a facade over data-only cores: adapter work is greater, but cores can be tested and replaced independently.
 
 ## Decision
 
-Chosen option: facade over data-only cores. The command entry point and externally read names remain in the facade. New cores accept and return plain data; effects belong in shells. New modules neither import nor receive the runner and their dependency graph is acyclic. One measured core gains a Rust implementation behind a JSON contract, with parity checked against Python. Existing runner-parameter modules remain until their own slices.
+Chosen option: retain a facade over data-only cores. New cores exchange JSON-representable values without callables; effects belong in shells. New modules neither import nor receive the runner and their dependency graph is acyclic. Existing runner-parameter modules stay until their own slices. Each extracted core has one implementation. A Rust replacement follows only after its delivery path exists, removing the Python implementation in the same step (`decisions.md#Q-8`).
 
-A slice extracts one module with its tests and retains behavior. Its targeted checks replace the full fallback for that extracted module and its own test file only; remaining monolithic runner and test edits keep the fallback. The slice relaxing the fallback amends `SHARED_INFRASTRUCTURE` and ADR 0025's wording in the same decision pull request.
+A slice moves a core and its tests while retaining command and safety behavior. A module with its own tests follows targeted verification without reaching the full fallback through the facade; remaining facade and original runner-test changes keep that fallback. The first relaxation amends ADR 0025 in the same decision pull request.
 
 ## Consequences
 
-* Each core needs a defined data contract and direct tests; existing end-to-end coverage remains at the facade.
-* CI needs Rust, and the kit must carry a usable program. Each slice measures verify before and after and compares command behavior.
-* Each fallback relaxation requires a decision pull request; merge decides it.
+* Each core needs a data contract and direct tests; shells retain effects and facade coverage remains.
+* The first slice records a profile for a later replacement and verify timings; Rust and its delivery path are separate work.
+* The orchestrator maintains the kit manifest and the fallback decision as slices ship.
 
 ## Validation
 
-* Architecture tests reject runner imports, runner parameters and cycles in new modules; parity and differential tests check the seam and command behavior.
-* Each slice records full verify and timing evidence, and its phase-6 review checks the fallback boundary.
+* Architecture tests reject forbidden dependencies, effects and cycles; corpus and command comparisons detect behavior changes.
+* Each slice records full verify timing evidence; phase 6 checks the fallback boundary and the decision pull request carries the ADR.
