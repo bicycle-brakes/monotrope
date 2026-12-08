@@ -36,14 +36,14 @@ Runner commits authored on or after the boundary without a required trailer rema
    *Refuted by:* A violation in such a commit is omitted, including one at the boundary.
 3. When author and committer timestamps put a commit on opposite sides of the boundary, the author timestamp determines its inclusion after conversion to UTC.
    *Refuted by:* A re-committed older change is checked because of its committer date, or a time-zone offset changes the result relative to the same UTC instant.
-4. If a configured anchor names a commit, its date must be an unquoted YAML date equal to the UTC calendar day of that commit’s committer timestamp, or the live check and this repository’s CI anchor check fail with a named date fault.
-   *Refuted by:* A missing date (including a plain-string anchor), a quoted or malformed date, or a valid but different date passes or skips either check. A missing date names the remedy: add `date: <the anchor commit’s committer day, UTC>`.
+4. If a configured anchor names a commit, the live check and this repository’s CI anchor check require an unquoted YAML date, and, when the anchor can be checked, require it to equal the UTC calendar day of that commit’s committer timestamp; a violation is a named date fault.
+   *Refuted by:* A missing date (including a plain-string anchor), a quoted or malformed date passes or skips either check, even in a shallow clone or when the anchor is absent or outside HEAD; or a different valid date passes or skips either check when its anchor can be checked. A missing date names the remedy: add `date: <the anchor commit’s committer day, UTC>`. The live check applies its existing shallow, unresolvable and outside-HEAD skips after checking date shape and before comparing the date with the commit; the CI anchor check retains its separate requirement that this repository's anchor resolves.
 5. When no anchor commit is configured, the existing named skip and main-branch fallback remain available.
    *Refuted by:* A probe without an anchor fails for lacking a date, or a valid anchor on main is not read.
 6. When the check reads the window, it still detects an incomplete or unreadable Git history instead of treating it as a valid filtered result.
    *Refuted by:* A malformed log record, mismatched record count, or Git read failure is accepted as an empty or complete window.
-7. When the governance record describes the blocking identity check, its rule and a new versioned §7 entry state the UTC author-date boundary as well as the anchor-history boundary.
-   *Refuted by:* The current rule or new entry omits either boundary, or the historical 11.0.0 entry is edited instead of preserved.
+7. When the governance record describes the blocking identity check, its rule and a new MAJOR 13.0.0 §7 entry state the UTC author-date boundary as well as the anchor-history boundary.
+   *Refuted by:* The current rule or new entry omits either boundary, the new entry has a different version, or the historical 11.0.0 entry is edited instead of preserved.
 8. When the repository checks the size of the anchor window, it counts non-merge commits in `anchor..HEAD` authored on or after the recorded date at 00:00 UTC.
    *Refuted by:* A pre-boundary commit or merge is counted, or a boundary-or-later commit is omitted.
 9. When the new governance history entry describes the kit update for a receiving repository, it tells the receiver to add the anchor date before taking the update.
@@ -76,5 +76,9 @@ Runner commits authored on or after the boundary without a required trailer rema
 [DETAIL] S-3: Add a new versioned governance entry and preserve 11.0.0 because the history is append-only.
 
 [DETAIL] S-4: A plain-string anchor has no date and fails with the add-date remedy; the kit recipient needs this instruction before updating.
+
+[DETAIL] S-5: Check the date's presence and shape before history skips, then compare it with the anchor's UTC committer day only when the history permits it; shape needs no history, equality does.
+
+[DETAIL] S-6: The new entry is MAJOR 13.0.0 because the blocking rule's meaning narrows, as in the earlier 11.0.0 narrowing.
 
 [DETAIL] Four hours is the phase-4 appetite, including repairs; the recorded decision sets no appetite and this bounded change modifies one reader and its check.
