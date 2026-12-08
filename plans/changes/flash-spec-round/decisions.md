@@ -289,3 +289,32 @@ context: |
   Architecture change: none.
 
 In the context of a cheap first round that will raise many ambiguity rows, facing a choice between sending them to the maintainer and settling them as details, we decided that the orchestrator settles the Flash round's ambiguities and Opus reviews the result, to let the cheap round relieve the maintainer instead of adding questions, accepting that a Flash ambiguity is answered by the orchestrator and checked only by the following Opus round — 2026-12-08
+
+## Q-11 · How often the Flash round runs
+
+asked: 2026-12-08
+answer: "A, ja — once per change, before the first Opus round."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the cheap Flash round of five passes also runs before a second or third Opus round.
+  Intention: after each Opus round the spec is redrafted; the question was whether the revised spec is pre-checked cheaply again.
+  Today: the orchestrator's provisional detail S-1 ran it once per change.
+  Repository change: a rule in the runner.
+  Architecture change: none.
+
+In the context of a spec that is redrafted after each Opus round, facing a role-free pass that almost always finds something, we decided that the Flash round runs once per change before the first Opus round, to catch the coarse part cheaply once and keep the rule simple, accepting that later redrafts are read by Opus only — 2026-12-08
+
+## Spec review round 2 — settled as details by the orchestrator (2026-12-08), within Q-9, Q-10 and Q-11
+
+- **[DETAIL] S-11:** the call that records a skip stops there, exit 0, and prints `next: spec-review <change>`; the next call retries the Flash round. After two skips in a row Opus may start without a Flash round, and the second skip says so — an outage never blocks the lane for good.
+- **[DETAIL] S-12:** any qualifying phase-2a block counts as the Opus review, a declared-fallback block included; no Flash round runs before its re-check.
+- **[DETAIL] S-13:** a leak-check BLOCK in any pass refuses the whole spec-review call with exit 2: no further pass runs, no skip is recorded and Opus does not start — the rule that a BLOCK never falls back holds here too.
+- **[DETAIL] S-14:** `next:` names the orchestrator's step, not a runner verb: `next: decide the Flash rows of <change> in findings.md, then spec-review <change>`. The triage verb stays as it is (loop rows only); the orchestrator writes the Status cells of Flash rows in `findings.md` by hand.
+- **[DETAIL] S-15:** `[DETAIL]` answers to Flash rows go to `decisions.md`, never into the spec body; they do not change the body fingerprint.
+- **[DETAIL] S-16:** any of the three dispositions settles a Flash row (`taken` and redrafted, `rejected — <reason>`, or a `[DETAIL]` answer), following Q-10. A `[DETAIL]` answer is allowed for Flash rows marked `[AMBIGUITY]` or MINOR; a MAJOR or BLOCKER Flash row is taken and redrafted or rejected with a reason.
+- **[DETAIL] S-17:** a role widens its pass: the role text says what to report beyond the base prompt's three questions (for the contradiction role: contradictions with an earlier decision, an ADR or the spec itself). `prompts/02a-spec-review.md` stays unchanged.
+- **[DETAIL] S-18:** an unusable declaration refuses the call with exit 2 before any model call and names the problem: a missing or malformed entry, an empty role list, a role without text, more than one role-free entry, a model that is not an OpenCode Go model, or a model the endpoint does not admit on its terms. This follows the registry's rule that a missing or malformed declaration fails closed.
+- **[DETAIL] S-19:** the five passes run in parallel; each pass has the spec-review call limit of the central declaration (30 minutes today).
+- **[DETAIL] S-20:** criterion 16 is folded into criterion 15 (a taken row counts as repaired only after a redraft changed the body fingerprint).
+- **[DETAIL] S-21:** the Flash block records each pass's role name beside its row ids, so a renamed role is visible in the record.
