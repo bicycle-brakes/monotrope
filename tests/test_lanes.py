@@ -1224,3 +1224,22 @@ def test_acknowledged_report_starts_review_loop(machine: Machine) -> None:
     assert lanes.main(["acknowledge", "alpha", "b" * 64]) == 0
     assert lanes.main(["advance", "alpha"]) == 0
     assert machine.log_lines()[1]["argv"][1:] == ["review-loop", "alpha", "--availability-reported", "b" * 64]
+
+
+def test_launcher_refusal_keeps_the_acknowledged_report(machine: Machine) -> None:
+    worktree = machine.worktree("alpha")
+    machine.add_lane("alpha", worktree)
+    plant_instruction("alpha", worktree, "prepare-loop")
+    report_id = "c" * 64
+    receipt = lanes.record_dir("alpha", worktree) / "availability.json"
+    receipt.write_text(json.dumps({"report_id": report_id}), encoding="utf-8")
+    assert lanes.main(["advance", "alpha"]) == 0
+    assert lanes.main(["acknowledge", "alpha", report_id]) == 0
+    launcher = worktree / "scripts/jobs.py"
+    original = launcher.read_text()
+    launcher.write_text("import sys\nsys.exit(2)\n")
+    assert lanes.main(["advance", "alpha"]) == 1
+    assert machine.park_reason("alpha") is None
+    launcher.write_text(original)
+    assert lanes.main(["advance", "alpha"]) == 0
+    assert machine.log_lines()[1]["argv"][1:] == ["review-loop", "alpha", "--availability-reported", report_id]

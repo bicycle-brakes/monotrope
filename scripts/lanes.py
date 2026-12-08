@@ -444,6 +444,9 @@ def step_failure_reason(code: int) -> str:
     return f"the step failed with exit code {code}."
 
 
+LAUNCH_REFUSED = 256  # Distinct from a recorded runner exit or a signal.
+
+
 def start_step(worktree: Path, instruction: Instruction, report_id: str | None = None) -> int:
     """Launch the lane's runner as a detached job and wait for its recorded outcome."""
     command = [sys.executable, os.fspath(worktree / "scripts" / "stage2.py"), instruction.verb, instruction.change]
@@ -459,7 +462,7 @@ def start_step(worktree: Path, instruction: Instruction, report_id: str | None =
         )
         if launched.returncode != 0:
             print(f"job launch failed: {launched.stdout}{launched.stderr}", file=sys.stderr)
-            return 2 if launched.returncode == 2 else 1
+            return LAUNCH_REFUSED if launched.returncode == 2 else 1
         lines = launched.stdout.splitlines()
         ids = [line.removeprefix("started ") for line in lines if line.startswith("started ")]
         if len(ids) != 1 or not jobs.ID_RE.fullmatch(ids[0]):
@@ -556,7 +559,7 @@ def drive(change: str, worktree: Path, config: Config, report_id: str | None = N
         code = (
             start_step(worktree, instruction, report_id) if report_id is not None else start_step(worktree, instruction)
         )
-        if report_id is not None:
+        if report_id is not None and code != LAUNCH_REFUSED:
 
             def consume_ack(entries: list[dict]) -> list[dict]:
                 for entry in entries:
@@ -568,7 +571,7 @@ def drive(change: str, worktree: Path, config: Config, report_id: str | None = N
             report_id = None
         if code == 3 and instruction.verb == "review-loop":
             return ADVANCED
-        if code == 2:
+        if code in (2, LAUNCH_REFUSED):
             print(
                 f"lane {change}: stopped - the runner refused {instruction.verb} {change} (exit 2);"
                 " stopped for this call, no park mark.",

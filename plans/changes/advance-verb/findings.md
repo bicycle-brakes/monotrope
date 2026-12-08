@@ -709,3 +709,21 @@ Stage-2 call, 2026-12-08: repair · attempt 3 · route stage-1 · endpoint claud
 Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1419 files, 7034 commits, 12 rules.
 
 Runner restoration, 2026-12-08: repair · attempt 1 · route codex — lifecycle fields: plans/changes/advance-verb/design.md, plans/changes/advance-verb/plan.md, plans/changes/advance-verb/spec.md — unchanged
+
+Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1419 files, 7045 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-08
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | fix-r2 | scripts/lanes.py:493 | After an availability report is acknowledged, a launcher refusal consumes the acknowledgement even though `review-loop` never starts. The unchanged instruction still names `prepare-loop`, so the next advance starts preparation again instead of preserving the acknowledged handoff. [Criteria 37–38] | Codex | fixed — tests/test_lanes.py::test_launcher_refusal_keeps_the_acknowledged_report | — |
+| P6-2 | MAJOR | MAINT | base | scripts/lanes.py:449 | One unreadable job record stops every lane, including lanes unrelated to that job. The driver cannot associate the unreadable record with a lane, but treats it as a stop for each one; consequently, a stale or damaged job record prevents all otherwise valid lane work. | Codex | rejected — deliberate fail-closed: a job record the driver cannot read may belong to any lane, and starting a step in a lane whose job is still running would start it twice (ADR 0026, one job per lane). The reason on standard error names the record; the operator removes or repairs it. Narrowing the stop to one lane needs the record to be readable. | — |
+
+Reviewed commit: 09342f7fbb79040079aca94599b6d9338934c13d
+
+Phase 6 verdict: codex 01a256fa-5952-7a23-9d0e-c1d4e571c8d7, 2026-12-08
+Reviewer session: codex 01a256fa-5952-7a23-9d0e-c1d4e571c8d7 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1419 files, 7046 commits, 12 rules.
+
+Runner restoration, 2026-12-08: repair · attempt 1 · route codex — lifecycle fields: plans/changes/advance-verb/design.md, plans/changes/advance-verb/plan.md, plans/changes/advance-verb/spec.md — unchanged
