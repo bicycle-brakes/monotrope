@@ -342,3 +342,12 @@ context: |
   Architecture change: none.
 
 In the context of a spec review made stale by a final draft after the third round, facing a change the maintainer wants beside the model registry, we decided for one fourth spec-review round and a start in parallel, to have the cheap round sooner, accepting a conflict in scripts/stage2.py for the change that merges second — 2026-12-08
+
+## Spec review round 4 — rows settled by the orchestrator (2026-12-08)
+
+Four rows. S-28, S-30 and S-31 are detail-eligible and stand as detail lines in the spec; no redraft follows. S-29 is a MAJOR row: the spec body stays as reviewed, and its answer binds the implementation from here and from the plan.
+
+- **[DETAIL] S-28:** Reading B: a Flash row is detail-eligible only when its Severity cell is exactly `MINOR` or `[AMBIGUITY]`, as the existing detail rule reads it; a MAJOR or BLOCKER row needs `taken` or a reasoned `rejected` whatever its Finding begins with, and the runner enforces this: while such a row is untriaged, spec-review exits 2 before Opus starts.
+- **[DETAIL] S-30:** Reading B: "beyond" lifts the limit to the three questions for the role's own aspect only; a role text that focuses its pass on its aspect satisfies the criterion, and only the contradiction role widens its pass.
+- **[DETAIL] S-31:** A retry or a format-reminder prompt is checked when it is sent, so the rule that an admission from before UTC midnight authorizes no later call stays; a BLOCK or lapsed terms at that point records that pass alone as failed under criterion 18 and keeps the rows the other passes returned.
+- **S-29 (MAJOR) — the Status values the Flash triage reads:** `open` is untriaged. `taken`, alone or followed by ` — <reason>`, is taken. `rejected — <reason>` is triaged; a bare `rejected` has no reason and is untriaged. Every other value, `in spec` included, is untriaged for a Flash row. A row whose Severity cell is exactly `MINOR` or `[AMBIGUITY]` and whose Status is still `open` counts as triaged when decisions.md holds its detail answer on one line, in either form — `[DETAIL] F<p>-<n>: <answer>` or the bullet `- **[DETAIL] F<p>-<n>:** <answer>` — anywhere in the file. Reason: these are the values the review loop already accepts, and the bullet form is the one this repository's decisions files use.

@@ -199,3 +199,9 @@ The model's provider terms and the customer instance are outside this change.
 [DETAIL] S-26: Phase 6 reviews the shipped role texts; the runner does not filter findings by question.
 
 [DETAIL] S-27: A timeout gets the same retry as other failures, with the configured limit applying to each attempt.
+
+[DETAIL] S-28: Reading B: a Flash row is detail-eligible only when its Severity cell is exactly `MINOR` or `[AMBIGUITY]`, as the existing detail rule reads it; a MAJOR or BLOCKER row needs `taken` or a reasoned `rejected` whatever its Finding begins with, and the runner enforces this: while such a row is untriaged, spec-review exits 2 before Opus starts.
+
+[DETAIL] S-30: Reading B: "beyond" lifts the limit to the three questions for the role's own aspect only; a role text that focuses its pass on its aspect satisfies the criterion, and only the contradiction role widens its pass.
+
+[DETAIL] S-31: A retry or a format-reminder prompt is checked when it is sent, so the rule that an admission from before UTC midnight authorizes no later call stays; a BLOCK or lapsed terms at that point records that pass alone as failed under criterion 18 and keeps the rows the other passes returned.
