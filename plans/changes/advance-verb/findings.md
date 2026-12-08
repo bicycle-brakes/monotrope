@@ -654,7 +654,7 @@ Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
 | R-1 | MAJOR | SPEC | base | scripts/lanes.py:370 | If `next.json` contains invalid UTF-8 bytes, `json.loads` raises `UnicodeDecodeError`, which is not caught. The driver exits with a traceback instead of parking that lane, and later lanes are not processed. An invalid instruction must stop and park only its lane. [Criteria 6, 14 and 15] | Codex | rejected — not reproducible: UnicodeDecodeError is a subclass of ValueError and the existing `except ValueError` at scripts/lanes.py already parks the lane; the targeted test was green on 79ea7daa0 (Codex repair attempt 1, 2026-12-08) | — |
-| R-2 | MAJOR | MAINT | base | scripts/stage2.py:13792; scripts/lanes.py:477 | After an accepted implementation, the runner publishes `prepare-loop`. A successful `prepare-loop` leaves that instruction unchanged and asks for its availability report to be shown before `review-loop` runs. The driver therefore ends the lane; on the next wake it runs `prepare-loop` again. The night routine forbids hand-starting the next runner step, so the lane cannot reach review through the prescribed routine and repeats the probes instead. | Codex | taken — tests/test_lanes.py::test_acknowledged_report_starts_review_loop (Q-30, option C: the driver holds the lane with the report id and starts review-loop after the acknowledgement through scripts/lanes.py; criteria 37 and 38) | — |
+| R-2 | MAJOR | MAINT | base | scripts/stage2.py:13792; scripts/lanes.py:477 | After an accepted implementation, the runner publishes `prepare-loop`. A successful `prepare-loop` leaves that instruction unchanged and asks for its availability report to be shown before `review-loop` runs. The driver therefore ends the lane; on the next wake it runs `prepare-loop` again. The night routine forbids hand-starting the next runner step, so the lane cannot reach review through the prescribed routine and repeats the probes instead. | Codex | fixed — tests/test_lanes.py::test_acknowledged_report_starts_review_loop | — |
 
 Reviewed commit: 79ea7daa0eb79a611d75384fbb54c2ec12f2c5a8
 
@@ -705,3 +705,7 @@ Stage-2 call, 2026-12-08: repair · attempt 3 · route stage-1 · endpoint claud
 > - R-2: no fixed line
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/advance-verb/attempt-3-20261208T144031680605Z-93e0d20f.md
 > ```
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1419 files, 7034 commits, 12 rules.
+
+Runner restoration, 2026-12-08: repair · attempt 1 · route codex — lifecycle fields: plans/changes/advance-verb/design.md, plans/changes/advance-verb/plan.md, plans/changes/advance-verb/spec.md — unchanged

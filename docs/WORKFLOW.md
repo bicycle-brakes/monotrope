@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-04
+updated: 2026-12-08
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -2511,7 +2511,10 @@ order, starts it in the lane's own worktree under the verb bounds of ADR
 parks a lane on failure, a hand instruction or invalid input until `clear`
 lifts the mark; a runner refusal stops without a park mark. It reports every stop and skip with its reason on standard error. These files
 are session state: never a replacement tracker and never a committed task
-list.
+list. After a successful preparation the driver holds the lane and names the
+report id and receipt path. Read and report the selection and failures in the
+main conversation, then run `python3 scripts/lanes.py acknowledge <change> <id>`;
+the next `advance` starts the review loop with that acknowledgement.
 
 The same setup schedules the first return 30 minutes ahead and verifies
 delivery through an existing session scheduler wake, or a background tool

@@ -449,9 +449,13 @@ def test_allow_list(machine: Machine, verb: str) -> None:
     machine.add_lane("alpha", alpha)
     plant_instruction("alpha", alpha, verb)
     machine.plan({"alpha": [{"exit": 0}]})
+    if verb == "prepare-loop":
+        (lanes.record_dir("alpha", alpha) / "availability.json").write_text(
+            json.dumps({"report_id": "a" * 64}), encoding="utf-8"
+        )
     assert lanes.main(["advance"]) == 0
     assert machine.log_lines()[0]["argv"][1] == verb
-    assert machine.park_reason("alpha") is None
+    assert (machine.park_reason("alpha") is not None) == (verb == "prepare-loop")
 
 
 # --- criterion 9: only counted verbs count against the per-lane limit --------------------
@@ -1188,3 +1192,35 @@ def test_f3_release_loop_is_refused(machine: Machine) -> None:
     assert lanes.main(["advance"]) == 1
     assert machine.log_lines() == []
     assert machine.park_reason("alpha")
+
+
+def test_prepare_loop_success_holds_the_lane_with_the_report_id(machine: Machine) -> None:
+    worktree = machine.worktree("alpha")
+    machine.add_lane("alpha", worktree)
+    plant_instruction("alpha", worktree, "prepare-loop")
+    receipt = lanes.record_dir("alpha", worktree) / "availability.json"
+    receipt.write_text(json.dumps({"report_id": "a" * 64}), encoding="utf-8")
+    assert lanes.main(["advance", "alpha"]) == 0
+    reason = machine.park_reason("alpha")
+    assert reason and "a" * 64 in reason and str(receipt) in reason
+    assert lanes.main(["advance", "alpha"]) == 0
+    assert len(machine.log_lines()) == 1
+
+
+def test_acknowledged_report_starts_review_loop(machine: Machine) -> None:
+    worktree = machine.worktree("alpha")
+    machine.add_lane("alpha", worktree)
+    plant_instruction("alpha", worktree, "prepare-loop")
+    receipt = lanes.record_dir("alpha", worktree) / "availability.json"
+    receipt.write_text(json.dumps({"report_id": "b" * 64}), encoding="utf-8")
+    assert lanes.main(["advance", "alpha"]) == 0
+    before = machine.lanes_file()
+    try:
+        result = lanes.main(["acknowledge", "alpha", "wrong"])
+    except SystemExit:
+        pytest.fail("acknowledgement command must refuse a wrong id without exiting")
+    assert result == 2
+    assert machine.lanes_file() == before
+    assert lanes.main(["acknowledge", "alpha", "b" * 64]) == 0
+    assert lanes.main(["advance", "alpha"]) == 0
+    assert machine.log_lines()[1]["argv"][1:] == ["review-loop", "alpha", "--availability-reported", "b" * 64]

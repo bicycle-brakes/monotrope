@@ -81,8 +81,8 @@ The change artifacts `spec.md`, `design.md`, `plan.md` and `findings.md` record 
 - 34: tests/test_lanes.py::test_missing_lanes_file — An untargeted call on a fresh machine refuses or starts a step.
 - 35: tests/test_lanes.py::test_reread_lane_under_lock — A concurrently parked or removed lane runs from stale state.
 - 36: tests/test_lanes.py::test_signalled_child_parks — A signalled child does not park its lane and contribute exit 1.
-- 37: not yet written tests/test_lanes.py::test_prepare_loop_success_holds_the_lane_with_the_report_id — A second advance starts prepare-loop again, or the held reason omits the report id.
-- 38: not yet written tests/test_lanes.py::test_acknowledged_report_starts_review_loop — An acknowledged lane does not start review-loop with the held id, a wrong id is accepted, or review-loop starts without an acknowledgement.
+- 37: tests/test_lanes.py::test_prepare_loop_success_holds_the_lane_with_the_report_id — A second advance starts prepare-loop again, or the held reason omits the report id.
+- 38: tests/test_lanes.py::test_acknowledged_report_starts_review_loop — An acknowledged lane does not start review-loop with the held id, a wrong id is accepted, or review-loop starts without an acknowledgement.
 
 ## Runner route — 2026-12-02
 
@@ -118,3 +118,4 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 2026-12-08 14:40:50–14:42:21 UTC, 91 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-08 14:42:46–14:44:20 UTC, 94 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-08 14:44:48–14:46:38 UTC, 110 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-08 15:54:51–16:28:05 UTC, 1994 s — repair · attempt 1 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/lanes_schema.json` is an input kind the targeted selector does not cover · measured by the runner

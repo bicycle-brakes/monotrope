@@ -444,9 +444,11 @@ def step_failure_reason(code: int) -> str:
     return f"the step failed with exit code {code}."
 
 
-def start_step(worktree: Path, instruction: Instruction) -> int:
+def start_step(worktree: Path, instruction: Instruction, report_id: str | None = None) -> int:
     """Launch the lane's runner as a detached job and wait for its recorded outcome."""
     command = [sys.executable, os.fspath(worktree / "scripts" / "stage2.py"), instruction.verb, instruction.change]
+    if report_id is not None:
+        command.extend(["--availability-reported", report_id])
     try:
         launched = subprocess.run(
             [sys.executable, os.fspath(worktree / "scripts" / "jobs.py"), "start", "--", *command],
@@ -511,7 +513,7 @@ def next_instruction(change: str, worktree: Path, started: Instruction) -> tuple
     return None, []
 
 
-def drive(change: str, worktree: Path, config: Config) -> str:
+def drive(change: str, worktree: Path, config: Config, report_id: str | None = None) -> str:
     """Start the lane's steps one after another, until a stop, a limit or a used instruction ends it.
 
     A successful step counts toward both limits; when either is reached the lane ends as advanced
@@ -529,9 +531,9 @@ def drive(change: str, worktree: Path, config: Config) -> str:
         if (
             jobs.effective_state(record) in ("starting", "running")
             and Path(record["cwd"]).resolve() == worktree.resolve()
-            and len(command) >= 3
-            and Path(command[-3]).name == "stage2.py"
-            and command[-1] == change
+            and len(command) >= 4
+            and Path(command[1]).name == "stage2.py"
+            and command[3] == change
         ):
             print(f"lane {change}: job {job_id} is already running - skipped.", file=sys.stderr)
             return NOTHING_TO_DO
@@ -541,11 +543,29 @@ def drive(change: str, worktree: Path, config: Config) -> str:
     if instruction is None:
         print(f"lane {change}: no next-step instruction - nothing to do.", file=sys.stderr)
         return NOTHING_TO_DO
+    if report_id is not None:
+        if instruction.verb != "prepare-loop" or "review-loop" not in config.allowed:
+            return park_and_stop(
+                change, "the acknowledged preparation instruction changed or review-loop is disallowed."
+            )
+        instruction = Instruction("review-loop", change, [], instruction.content)
     while True:
         refusal = instruction_problem(instruction, config)
         if refusal is not None:
             return park_and_stop(change, refusal)
-        code = start_step(worktree, instruction)
+        code = (
+            start_step(worktree, instruction, report_id) if report_id is not None else start_step(worktree, instruction)
+        )
+        if report_id is not None:
+
+            def consume_ack(entries: list[dict]) -> list[dict]:
+                for entry in entries:
+                    if entry["change"] == change:
+                        entry.pop("acknowledged_report_id", None)
+                return entries
+
+            update_entries(consume_ack)
+            report_id = None
         if code == 3 and instruction.verb == "review-loop":
             return ADVANCED
         if code == 2:
@@ -557,6 +577,30 @@ def drive(change: str, worktree: Path, config: Config) -> str:
             return STOPPED
         if code != 0:
             return park_and_stop(change, step_failure_reason(code))
+        if instruction.verb == "prepare-loop":
+            path = record_dir(change, worktree) / "availability.json"
+            try:
+                token = json.loads(path.read_text(encoding="utf-8"))["report_id"]
+                if (
+                    not isinstance(token, str)
+                    or not token
+                    or any(c not in "0123456789abcdef" for c in token)
+                    or len(token) != 64
+                ):
+                    raise ValueError("invalid report id")
+            except (OSError, ValueError, KeyError, TypeError) as error:
+                return park_and_stop(change, f"the availability report cannot be read ({error}).")
+
+            def hold_report(entries: list[dict], token: str = token, path: Path = path) -> list[dict]:
+                for entry in entries:
+                    if entry["change"] == change:
+                        entry["report_id"] = token
+                        entry["park_reason"] = f"Report availability {token} from {path}, then acknowledge it."
+                return entries
+
+            update_entries(hold_report)
+            print(f"lane {change}: held - report availability {token} from {path}.", file=sys.stderr)
+            return NOTHING_TO_DO
         steps += 1
         if instruction.verb in config.counted:
             counted += 1
@@ -600,7 +644,7 @@ def advance_lane(change: str, config: Config, own_common: str) -> str:
         problem = worktree_problem(Path(current["worktree"]), own_common)
         if problem is not None:
             return park_and_stop(change, problem)
-        return drive(change, Path(current["worktree"]), config)
+        return drive(change, Path(current["worktree"]), config, current.get("acknowledged_report_id"))
 
 
 def advance_command(target: str) -> int:
@@ -674,7 +718,13 @@ def clear_command(change: str) -> int:
         for entry in entries:
             if entry["change"] == change:
                 found = True
-                cleared.append({key: value for key, value in entry.items() if key != "park_reason"})
+                cleared.append(
+                    {
+                        key: value
+                        for key, value in entry.items()
+                        if key not in {"park_reason", "report_id", "acknowledged_report_id"}
+                    }
+                )
             else:
                 cleared.append(entry)
         if not found:
@@ -707,6 +757,23 @@ def hold_command(change: str, reason: str) -> int:
     return 0
 
 
+def acknowledge_command(change: str, report_id: str) -> int:
+    """Acknowledge exactly the held availability report under both lane locks."""
+    check_name(change)
+
+    def acknowledge(entries: list[dict]) -> list[dict]:
+        for entry in entries:
+            if entry["change"] == change and entry.get("park_reason") and entry.get("report_id") == report_id:
+                entry.pop("park_reason")
+                entry.pop("report_id")
+                entry["acknowledged_report_id"] = report_id
+                return entries
+        raise Refused("the report id does not match the held lane.")
+
+    update_lane(change, acknowledge)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__.splitlines()[0],
@@ -726,6 +793,9 @@ def main(argv: list[str] | None = None) -> int:
     hold = subparsers.add_parser("hold", help="hold a lane back with a reason; advance skips it until clear")
     hold.add_argument("change")
     hold.add_argument("reason", help="what keeps this lane back, as one quoted argument")
+    acknowledge = subparsers.add_parser("acknowledge", help="acknowledge a held availability report")
+    acknowledge.add_argument("change")
+    acknowledge.add_argument("report_id")
     args = parser.parse_args(argv)
     try:
         if args.subcommand == "advance":
@@ -736,6 +806,8 @@ def main(argv: list[str] | None = None) -> int:
             return remove_command(args.change)
         if args.subcommand == "clear":
             return clear_command(args.change)
+        if args.subcommand == "acknowledge":
+            return acknowledge_command(args.change, args.report_id)
         return hold_command(args.change, args.reason)
     except Refused as error:
         print(f"refused: {error}", file=sys.stderr)
