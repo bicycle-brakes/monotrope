@@ -575,3 +575,20 @@ Reviewed commit: 106188d59804ad17bcc80fc1b8c54c1f8ea5311c
 
 Phase 6 verdict: codex 01a25785-b0ea-7100-8495-be25e7cdd1e3, 2026-12-08
 Reviewer session: codex 01a25785-b0ea-7100-8495-be25e7cdd1e3 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 7100 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-08
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_tracker_trust.py::test_installer_and_helper_agree_on_list_path — fault: removes the trust-list path from the installer’s missing-list message — catches without switch: yes; the assertion compares the installer’s output with the path returned by the helper.
+
+Reviewed commit: 4f0a4de8e09439791c96d33d480c3638a57b2c15
+
+Phase 6 verdict: codex 01a257b2-39d8-7211-b79f-dd91a5b4f2f2, 2026-12-08
+Reviewer session: codex 01a257b2-39d8-7211-b79f-dd91a5b4f2f2 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
