@@ -449,3 +449,118 @@ The redraft did not turn Q-15, Q-16 and Q-17 into criteria, so round 2 opened th
 - **[DETAIL] S-38:** "outside the harness" means outside the host agent's session; the watchdog of Q-17 is exactly that, and the wake of `docs/WORKFLOW.md` stays as it is.
 - **[DETAIL] S-41:** the criterion on protected-input checks for hooks is removed in the next draft (detail S-29; bead `coding-harness-a6ns.7`).
 - **[DETAIL] S-44:** the ADR is `docs/adr/0029-one-night-launcher.md` (detail S-30).
+
+## Q-18 · M1: whether this change builds the watchdog
+
+asked: 2026-12-08
+answer: "Mitbauen, unter dem Gebot der Modularität"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the scope of the watchdog of Q-17 (spec-review row S-37).
+  Intention: the watchdog exists when the launcher does, so a stalled night session is restarted from the first night on; it is a module of its own with its own tests, so it can be read, tested and replaced apart from the launcher. Offered: no — a change of its own right after this one (the orchestrator's recommendation); yes — built here.
+  Today: no watchdog in the repository; the spec named one without criteria.
+  Repository change: a watchdog module beside the launcher (scheduler entry, stall threshold, restart rules, a guard against restart loops), with criteria of its own in this spec.
+  Architecture change: none beyond Q-17; the watchdog and the launcher stay separate modules with one narrow interface (the launcher's start form and the run's signs of life).
+
+In the context of a watchdog decided in Q-17 without a home, facing a choice between a follow-up change and building it here, we decided to build it in this change as a module of its own, to have supervision from the first night, accepting a larger change with a scheduler entry, a stall threshold, restart rules and a loop guard — 2026-12-08
+
+
+## Q-19 · M2: the host admission file
+
+asked: 2026-12-08
+answer: "Wie empfohlen"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: fields of the host admission file and who is admitted at the start (rows S-31, S-32, S-40).
+  Intention: a start is admitted only on a recorded proof for that host version. Offered: as recommended; all hosts disabled at first; a proof not bound to the version.
+  Today: Q-15 names the file; its fields were open.
+  Repository change: per host: level (sandbox plus guard, or guard only), host version, date and reference of the recorded proof; a missing or malformed file refuses every start with exit 2; a proof is bound to the host version. The pull request ships Claude Code and Antigravity admitted on their recorded host checks; Codex, Pi and OpenCode disabled until their proof is recorded. The maintainer's merge of the decision pull request is the maintainer's write.
+  Architecture change: none beyond Q-15.
+
+In the context of an admission file without a shape, facing a choice between version-bound proofs, no initial admissions and unbound proofs, we decided for version-bound proofs with Claude Code and Antigravity admitted at the start, to let the running hosts go on while every other host waits for its proof, accepting that a host update voids its admission until the proof is repeated — 2026-12-08
+
+
+## Q-20 · M3: the writable places of a night session that serves several lanes
+
+asked: 2026-12-08
+answer: "Genau diese drei Orte"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: where a night session may write (rows S-33, S-34).
+  Intention: one session serves several lanes and still cannot touch the main checkout. Offered: exactly the three places (recommended); the three plus the main checkout; one worktree per session.
+  Today: Q-16 says "the change's worktree", which does not fit a session without a change name.
+  Repository change: writable are the directory of the lane worktrees (`.claude/worktrees/`), the shared git directory and the run state directory (`~/.local/state/coding-harness/`); the tracked files of the main checkout and the home directory stay read-only at night. A project profile may be stricter; a looser one is refused.
+  Architecture change: none beyond Q-16.
+
+In the context of a profile written for one worktree and a night session serving many, facing a choice between three shared places, an open main checkout and one lane per session, we decided for exactly the three places, to keep one session for all lanes without opening main, accepting that work on the main checkout itself cannot happen at night — 2026-12-08
+
+
+## Q-21 · M4: the start forms of the hosts
+
+asked: 2026-12-08
+answer: "Eigene Nachtform für Codex und Pi"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how the launcher starts each host (rows S-35, S-36).
+  Intention: no ask waits for a person at night. Offered: night forms of their own for Codex and Pi (recommended); all hosts interactive.
+  Today: only the interactive `cli_argv` forms exist.
+  Repository change: Codex and Pi get a night form in their adapters (non-interactive, network, the extra writable roots); Claude Code and Antigravity stay interactive sessions in which every ask is a deny, because a print-mode session cannot receive the wake; dialogs that still wait for a person are listed as host limitations.
+  Architecture change: none.
+
+In the context of hosts with interactive start forms only, facing a choice between night forms per adapter and interactive sessions everywhere, we decided for night forms of their own for Codex and Pi, to remove waiting asks where the host allows it, accepting two more forms to maintain — 2026-12-08
+
+
+## Q-22 · M5: Pi's guard
+
+asked: 2026-12-08
+answer: "Pis Schutz hier mit umstellen"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether Pi's policy extension comes under the central rule list in this change (row S-39).
+  Intention: Pi can be admitted at night on a proof as soon as possible. Offered: Pi and OpenCode stay disabled, a bead of its own (the orchestrator's recommendation); move Pi's guard here.
+  Today: Pi's policy extension has rules of its own, apart from the central rule list.
+  Repository change: this change renders Pi's policy extension from the central rule list, as a module of the Pi adapter; Pi stays disabled in the admission file until its proof is recorded (Q-19); OpenCode stays disabled.
+  Architecture change: the central rule list becomes the one source for Pi's guard too.
+
+In the context of a Pi guard fed from its own rules, facing a choice between a later bead and this change, we decided to bring Pi's policy extension under the central rule list here, to have one rule source for every host that may run at night, accepting that the change grows once more after the watchdog — 2026-12-08
+
+
+## Q-23 · M6: whether a night session may edit the files that bound it
+
+asked: 2026-12-08
+answer: "Nein, in dieser Änderung sperren"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: edits to the admission file, the night profile, the forbidden-switch list and the launcher in an unattended run (row S-42).
+  Intention: a night session cannot loosen its own limits. Offered: no, denied in this change (recommended); no, with bead `coding-harness-a6ns.7`; yes.
+  Today: nothing denies such an edit.
+  Repository change: the central rule list denies edits to these paths in every unattended run, in this change, independent of bead `coding-harness-a6ns.7`.
+  Architecture change: none.
+
+In the context of a session that could edit its own limits, facing a choice between denying now, later or not at all, we decided to deny these edits in this change, to close the gap with the launcher itself, accepting that such files change only in an attended session or by the maintainer — 2026-12-08
+
+
+## Q-24 · M7: where the admission file and the night profile live before the kit layout exists
+
+asked: 2026-12-08
+answer: "Schon jetzt unter monotrope/config/"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the place of the two files before the kit change lands (row S-43).
+  Intention: no later move. Offered: at the root paths now (the orchestrator's recommendation); wait for the kit layout; under `monotrope/config/` now.
+  Today: the kit layout of kit-into-instance Q-20 does not exist yet; detail S-28 already names `monotrope/config/` as their place.
+  Repository change: the two files are created under `monotrope/config/` in this change and read through the central path lookup; this change does not wait for the kit.
+  Architecture change: none beyond kit-into-instance Q-20; the folder exists in part until the kit change fills it.
+
+In the context of two new files and a layout that is decided but not built, facing a choice between root paths with a later move, waiting for the kit and the final place now, we decided to create them under `monotrope/config/` at once, to avoid a move, accepting a partly filled folder until the kit change lands — 2026-12-08
+
+## Spec review round 2 — the eleven bundled rows after the maintainer's answers (orchestrator, 2026-12-08)
+
+M1 to M7 are answered as Q-18 to Q-24. The redraft turns Q-15 to Q-24 into criteria; one review round remains, after which only detail lines are possible. The maintainer's word on M1 and on the review-loop guard checks of the same day is modularity: the watchdog and Pi's rendered guard are modules of their own with narrow interfaces, not parts of the launcher.
