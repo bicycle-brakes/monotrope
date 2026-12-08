@@ -847,3 +847,15 @@ Five rows, all detail-eligible (four ambiguities, one MINOR); no redraft follows
 - **[DETAIL] S-24:** Reading B: Flash membership is derived from the admitted `review_ladder` subgroup, as criterion 26 states; the `flash` tag is only checked for agreement, and a record whose `flash` and `review_ladder` tags differ is refused when the declaration is read.
 
 S-20 is settled for this part only: the direction of 2026-12-07 (every repository chooses its models itself) speaks for registry-declared constraints, which part 2 (bead `coding-harness-1nuy`) puts to the maintainer.
+
+## Held inputs completed after a stopped implement attempt (orchestrator, 2026-12-08)
+
+The implement attempts of 2026-12-08 (job f624c4) changed nothing. A reproduction that kept the model's answer showed why: Sonnet stopped, correctly, because `model-registry.yaml` lacked entries the details S-3, S-4, S-12, S-13 and S-16 promise before the attempt, and the attempt may not edit a held file. The orchestrator had prepared the endpoint list of plan step 9 and omitted these. Now added, with values read from the code at the branch base:
+
+- `stage1` — the `--stage2-off` routes: explore on Haiku, implement and repair on Sonnet at medium effort, one attempt each (S-16).
+- `steps.review_loop.reviewer_timeout_seconds: 2700` — was `REVIEWER_MINUTES = 45` (S-3, S-12).
+- `availability_probes` — paid 60 s with a 180 s retry, free 120 s with a 360 s retry; were the four probe constants of `scripts/stage2_availability.py` (S-3, S-12).
+- `manual.spike_spec_review` (phase 2a) and `manual.spike_review` (phase 6), read by the orchestrating session like the other manual phases (S-4). The key names are the orchestrator's.
+
+The former separate sources in `model-endpoints.yaml` — the lists `modelle` and `flash_swarm`, `research_swarm.online_free.exclude` and the `spec_review` block — stay in the file during the attempt, because the attempt may not edit it. The attempt's code reads none of them, and it moves the tests that depend on them to the central list and the registry. The orchestrator removes the obsolete entries in a held edit after the accepted attempt, except `flash_swarm`, which part 2 removes (Q-41).
+

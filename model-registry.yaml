@@ -133,6 +133,8 @@ steps:
     data_class: framework
     policy: cost_filled
     endpoint: opencode-go
+    # One reviewer call of a round (was REVIEWER_MINUTES = 45 in scripts/stage2.py).
+    reviewer_timeout_seconds: 2700
 
   review:
     # Phase 6; a re-check is a fresh read-only session.
@@ -143,6 +145,52 @@ steps:
         effort: high
         timeout_seconds: null
         attempts: 1
+
+# ---------------------------------------------------------------------------
+# Routes with `--stage2-off` (decisions.md S-16): the same verbs without the
+# foreign routes. Read from the runner at the branch base and adopted unchanged.
+# ---------------------------------------------------------------------------
+stage1:
+  explore:
+    data_class: framework
+    routes:
+      - endpoint: claude-code-plan
+        model: claude-haiku-5-5
+        effort: null
+        timeout_seconds: null
+        attempts: 1
+  implement:
+    data_class: framework
+    routes:
+      - endpoint: claude-code-plan
+        model: claude-sonnet-5-5
+        effort: medium
+        timeout_seconds: null
+        attempts: 1
+  repair:
+    data_class: framework
+    routes:
+      - endpoint: claude-code-plan
+        model: claude-sonnet-5-5
+        effort: medium
+        timeout_seconds: null
+        attempts: 1
+
+# ---------------------------------------------------------------------------
+# Availability probes (prepare-loop, prepare-explore): the first limit of a
+# probe call and the one longer retry a timed-out probe gets. A free model's
+# probe carries a real-size prompt and gets twice the limits. Values were
+# PROBE_SECONDS, PROBE_RETRY_SECONDS, FREE_PROBE_SECONDS and
+# FREE_PROBE_RETRY_SECONDS in scripts/stage2_availability.py (decisions.md
+# S-3, S-12).
+# ---------------------------------------------------------------------------
+availability_probes:
+  paid:
+    timeout_seconds: 60
+    retry_timeout_seconds: 180
+  free:
+    timeout_seconds: 120
+    retry_timeout_seconds: 360
 
 # ---------------------------------------------------------------------------
 # Research swarm roles (feature and architectural explore; ADR 0020 draft).
@@ -196,6 +244,14 @@ manual:
     model: orchestrating session
   commit:
     phase: 7
+    model: orchestrating session
+  # The hand-run paths of a spike (decisions.md S-4): its spec review and its
+  # review are read by the orchestrating session, not dispatched by the runner.
+  spike_spec_review:
+    phase: 2a
+    model: orchestrating session
+  spike_review:
+    phase: 6
     model: orchestrating session
 
 # ---------------------------------------------------------------------------
