@@ -34,11 +34,11 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 1. When a runner verb, research role or seat, availability probe or `--stage2-off` route runs, it resolves its route policy, endpoint, model, effort, data class, call limits, attempts and pauses from the registry where declared, with research call limits retained in `research-swarm-limits.yaml`.
    *Refuted by:* Any such call selects a declared value from an independent constant or uses a different value from the registry.
    *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-11`, `decisions.md#Q-19`, `decisions.md#Q-22`, `decisions.md#Q-42`.
-2. When a route list advances, it follows registry order and dispatches a later route only when its declared `when` reason holds.
-   *Refuted by:* A later route runs out of order or without its trigger.
-   *Basis:* `decisions.md#Q-18`, `decisions.md#Q-24`.
+2. When a route list advances after an ordinary event, one shared decision function applies the ordered routes and their machine-readable `on` events to choose the next route or end.
+   *Refuted by:* A verb decides independently, or a route runs out of order or without its declared event.
+   *Basis:* `decisions.md#Q-46`.
 3. When implement or repair selects its work route, implement uses Sonnet then Codex and repair uses Codex twice then Sonnet, subject to declared fallback triggers and endpoint skipping.
-   *Refuted by:* A different route order or count is selected, or an unconfined OpenCode Go write route is dispatched.
+   *Refuted by:* A different route order or count is selected, .
    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-18`, `decisions.md#Q-28`, `decisions.md#Q-37`.
 4. When Codex drafts or reviews, its effort is high.
    *Refuted by:* Either call dispatches at a different effort.
@@ -46,17 +46,17 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 5. When Codex repairs, its effort is medium.
    *Refuted by:* Repair dispatches Codex at another effort.
    *Basis:* `decisions.md#Q-9`.
-6. When admission refuses a route, the runner identifies the refused route in a notice and tries the next declared route.
-   *Refuted by:* A refused route dispatches, its notice omits the route, or an eligible next route is not tried.
+6. When admission refuses a route, the runner identifies the refused route in a notice and advances to the next declared route on another endpoint regardless of its `on` events.
+   *Refuted by:* A refused route dispatches, its notice omits the route, or a next route on another endpoint is not tried.
    *Basis:* `decisions.md#Q-18`.
-7. If a route-list call matches its endpoint's declared usage-limit or unreachable pattern, remaining attempts on that route and later routes on that endpoint are skipped.
-   *Refuted by:* A matching failure retries that route or dispatches a later route on the same endpoint.
+7. If a route-list call matches its endpoint's declared usage-limit or unreachable pattern, remaining attempts on that route and later routes on that endpoint are skipped and the next declared route on another endpoint runs regardless of its `on` events.
+   *Refuted by:* A matching failure retries that route or dispatches a later route on the same endpoint or stops despite a next route on another endpoint.
    *Basis:* `decisions.md#Q-24`, `decisions.md#Q-37`.
 8. If a route-list failure matches no declared usage-limit or unreachable pattern, existing retry and fallback rules remain in force.
    *Refuted by:* An unmatched failure skips an otherwise eligible retry or fallback.
    *Basis:* `decisions.md#Q-24`, `decisions.md#Q-37`.
-9. When a cost-filled review or research member fails with a recognized usage limit or unreachable failure, the stage retains its per-member dropping and replacement rules.
-   *Refuted by:* The stage skips all remaining members on that endpoint solely because one member failed.
+9. When a cost-filled review or research member fails with a recognized usage limit or unreachable failure, the stage uses the registry failure patterns and retains its per-member dropping and replacement rules.
+   *Refuted by:* The stage uses an independent pattern or skips all remaining members on that endpoint solely because one member failed.
    *Basis:* `decisions.md#Q-19`, `decisions.md#Q-25`, `decisions.md#Q-37`, `decisions.md#Q-40`.
 10. When bounded or spike exploration runs, it uses Haiku.
     *Refuted by:* Such exploration uses another model.
@@ -67,8 +67,8 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 12. When Codex implements, its effort is medium.
     *Refuted by:* Implement dispatches Codex at another effort.
     *Basis:* `decisions.md#Q-4`, `decisions.md#Q-9`.
-13. When `prepare-explore --seats` overrides research seats, the selection applies only to that run and is recorded in its run record.
-    *Refuted by:* The override persists into another run or is absent from the record.
+13. When `prepare-explore --seats` overrides research seats, the selection applies only to that run and is recorded durably in the call line of `research.md`.
+    *Refuted by:* The override persists into another run or is absent from that call line.
     *Basis:* `decisions.md#Q-33`, `decisions.md#Q-38`.
 14. When a research-seat override names a model, it is accepted only if admitted for research by its endpoint under the registry policy with applicable read and valid terms, including the free-research exemption.
     *Refuted by:* An ineligible model is accepted or an eligible free model is refused solely for missing terms.
@@ -76,9 +76,31 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 15. When a model call is dispatched, the existing shared admission and leak checks apply before dispatch.
     *Refuted by:* A primary, retry, fallback, probe or swarm call bypasses either applicable check.
     *Basis:* `decisions.md#Q-3`, `decisions.md#Q-12`.
-16. When a declared model violates an existing role constraint, the call is refused with a message naming the constraint.
-    *Refuted by:* An invalid role model dispatches or the refusal does not identify its constraint.
+16. When the registry is read and a declared model violates an existing role constraint, the step stops before any route with a message naming the constraint.
+    *Refuted by:* Any route dispatches for the step or the refusal does not identify its constraint.
     *Basis:* `decisions.md#Q-19`, `decisions.md#Q-25`.
+
+17. When the registry is read, it rejects unknown fallback events and represents route triggers with `on` rather than free-text `when`.
+    *Refuted by:* An unknown event is accepted or free-text `when` remains authoritative.
+    *Basis:* `decisions.md#Q-46`.
+18. When fallback notices describe an event, their prose is generated from the shared event vocabulary.
+    *Refuted by:* A notice uses independently maintained trigger prose.
+    *Basis:* `decisions.md#Q-46`.
+19. When research trios are prepared, their seat count and pinned preferred seats come from the registry.
+    *Refuted by:* Endpoint layout or a code constant overrides either registry value.
+    *Basis:* `decisions.md#Q-33`, `decisions.md#Q-46`.
+20. When a review-loop round runs, its shared deadline derives from the same registry reviewer timeout that bounds each reviewer call.
+    *Refuted by:* Changing the timeout changes only one of those limits.
+    *Basis:* `decisions.md#Q-42`.
+21. When a new spec review is recorded, it records the model declared for that review at call time.
+    *Refuted by:* The review block omits that model or records the current model later instead.
+    *Basis:* `decisions.md#Q-47`.
+22. When a spec-review block is checked for qualification, it is checked against its recorded model at call time; older blocks without that record retain the existing check against `claude-opus-5-5` or the declared fallback.
+    *Refuted by:* A later registry change invalidates a qualifying recorded review or an older qualifying block is refused.
+    *Basis:* `decisions.md#Q-47`.
+23. When the three draft prompts state the final fallback, each names Sonnet at medium effort.
+    *Refuted by:* Any of `prompts/02-spec.md`, `prompts/02b-design.md`, or `prompts/03-plan.md` still names GLM as that fallback or omits the medium effort.
+    *Basis:* `decisions.md#Q-21`, `decisions.md#Q-45`.
 
 ## Non-goals
 
@@ -94,7 +116,7 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 ## Definition of Done
 
 - `make verify` passes on the final head; planted-fault tests exercise route resolution and endpoint failure handling.
-- The implementation and this change's artifacts move together; routing ADR amendments remain in part 2.
+- The implementation and this change's artifacts move together; routing ADR amendments remain in part 2; the orchestrator updates `prompts/02-spec.md`, `prompts/02b-design.md` and `prompts/03-plan.md`.
 - The pull request file list confirms protected areas and non-goals; the implementation diff in `scripts/` is measured, and any excess over 800 added plus deleted lines is named in the pull request (decisions.md, slice detail S-1).
 - The pull request closes `coding-harness-psfl` (model registry routes), with `Closes-Bead: coding-harness-psfl` in its last commit.
 - Special runs: none beyond the checks above.
@@ -106,3 +128,7 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 [DETAIL] Move only limits bounding model calls; retain tool, git, verify, red-first and kill-drain limits in code, and use the research-swarm limits file for research calls (decisions.md, round 2 S-12).
 
 [DETAIL] Keep role constraints that validate rather than select models; their future declaration is deferred to part 2 (decisions.md, round 4 S-20).
+
+[DETAIL] Role constraints are checked on registry read before dispatch; seat overrides persist in the research call line, and both reviewer deadlines share the declared timeout (slice review S-5 to S-8).
+
+[DETAIL] The shipped registry has no OpenCode Go write route; no additional ban is introduced (slice review S-9).

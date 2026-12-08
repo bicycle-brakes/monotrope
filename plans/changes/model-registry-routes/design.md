@@ -33,11 +33,13 @@ The runner and swarm components receive validated route records from `scripts/mo
 
 ## Data model
 
-No new persistent record is introduced. `model-registry.yaml` remains maintainer-held and declares ordered routes, trigger descriptions, call settings, roles and failure patterns; the existing research run record stores a selected override for that run.
+Each new spec-review block records the model declared at call time; research call lines durably record seat overrides. `model-registry.yaml` remains maintainer-held and declares ordered routes, closed `on` events, trio counts and pinned seats, call settings, roles and failure patterns; the existing research run record stores a selected override for that run.
 
 ## ADR draft
 
 The proposed decision is to have existing runner and research components resolve route policies and model-call settings from the validated, maintainer-held registry while retaining the existing admission and leak-check boundaries. The alternative of adding an automatic routing service is rejected because it adds operational machinery and conflicts with the fixed-file decision. Consequences: one maintained source for routes, with migration and tests needed for each call path. The registry decision is already drafted in `docs/adr/0027-one-model-registry.md`; this slice's recorded decision explicitly excludes a new ADR file (decisions.md, slice detail S-2).
+
+The shared pure fallback decision module evaluates the declared routes and event history, renders event descriptions, and advances to another endpoint after a refusal or recognized limit. The registry reader rejects unknown events and invalid role declarations before dispatch.
 
 ## Architecture delta
 
