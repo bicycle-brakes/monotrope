@@ -19,8 +19,10 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 sys.path.insert(0, str(REPO_ROOT / "scripts" / "kit"))
+sys.path.insert(0, str(REPO_ROOT / "tests"))
 import adoption  # noqa: E402
 import probe  # noqa: E402
+import test_repo_settings  # noqa: E402
 
 RECORD = "decisions/adoption.yaml"
 
@@ -148,6 +150,135 @@ def _git(root: Path, *args: str) -> str:
     return done.stdout.strip()
 
 
+def _anchor_text(value: str | None) -> str:
+    """A record's text; `value` is the anchor key's YAML value, None leaves the key out."""
+    text = "schema_version: 1\nadopted:\n  interview-minimums: 2026-10-08\n"
+    return text if value is None else f"{text}{adoption.ANCHOR_KEY}: {value}\n"
+
+
+def _dated(monkeypatch: pytest.MonkeyPatch, author: str, committer: str | None = None) -> None:
+    """The author and committer instants of every commit made from here on."""
+    monkeypatch.setenv("GIT_AUTHOR_DATE", author)
+    monkeypatch.setenv("GIT_COMMITTER_DATE", author if committer is None else committer)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("{commit}", id="plain-string"),
+        pytest.param("{{commit: {commit}}}", id="missing"),
+        pytest.param("{{commit: {commit}, date: '2026-03-11'}}", id="quoted"),
+        pytest.param("{{commit: {commit}, date: soon}}", id="malformed"),
+        pytest.param("{{commit: {commit}, date: 2026-03-11 01:30:00}}", id="timestamp"),
+        pytest.param("{{commit: {commit}, date: 2026-02-30}}", id="impossible"),
+        pytest.param("{{commit: {commit}, date: 2026-03-10}}", id="another-day"),
+    ],
+)
+def test_configured_anchor_requires_valid_date(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    """The date's shape is checked before every history skip, its day wherever the anchor can be checked.
+
+    The anchor is committed at 2026-03-10T23:30 two hours west of UTC: its UTC day is 03-11.
+    """
+    another_day = "date: 2026-03-10}}" in value
+    _dated(monkeypatch, "2026-03-10T23:30:00-0200")
+    root, anchor = test_repo_settings._history_repo(
+        tmp_path, pre=[("src/before.py", "grow: before", "A <a@example.invalid>", "A <a@example.invalid>")]
+    )
+    shallow = tmp_path / "shallow"
+    _git(tmp_path, "clone", "--quiet", "--depth", "1", "--no-local", f"file://{root}", "shallow")
+    good = _anchor_text(f"{{commit: {anchor}, date: 2026-03-11}}")
+    assert (root / RECORD).read_text(encoding="utf-8").endswith("date: 2026-03-11\n")
+    _record(root, good)
+    assert test_repo_settings.ci_anchor_findings(root) == []
+    assert test_repo_settings.history_findings(root) == (None, [])
+
+    def check_histories() -> None:
+        for where, commit, skip in (
+            (root, anchor, None),
+            (shallow, anchor, "shallow"),
+            (root, "f" * 40, "names no commit"),
+            (root, anchor, "not an ancestor"),
+        ):
+            if skip == "not an ancestor":
+                _git(root, "checkout", "--quiet", "--force", "-b", "off", f"{anchor}~1")
+            _record(where, _anchor_text(value.format(commit=commit)))
+            resolves = where == root and commit == anchor
+            if not another_day:
+                for check in (test_repo_settings.history_findings, test_repo_settings.ci_anchor_findings):
+                    with pytest.raises(adoption.NotRecorded, match="date"):
+                        check(where)
+                continue
+            if skip is None:
+                with pytest.raises(adoption.NotRecorded, match="records the anchor date 2026-03-10"):
+                    test_repo_settings.history_findings(where)
+            else:
+                reason, findings = test_repo_settings.history_findings(where)
+                assert findings == [] and reason is not None and skip in reason, (reason, findings)
+            found = test_repo_settings.ci_anchor_findings(where)
+            expected = "records the anchor date" if resolves else "cannot be resolved"
+            assert len(found) == 1 and expected in found[0], found
+
+    check_histories()
+    if value in ("{commit}", "{{commit: {commit}}}"):
+        with pytest.raises(adoption.NotRecorded, match="add `date:"):
+            adoption.commit_identity_anchor(root, checkout_only=True)
+
+
+def test_anchor_fallback_keeps_commit_and_date_together(tmp_path: Path) -> None:
+    """No anchor still skips; otherwise commit and day come from one record, never mixed."""
+    root = tmp_path / "fallback"
+    root.mkdir()
+    _git(root, "init", "--quiet", "--initial-branch=main")
+    absent = adoption.commit_identity_anchor(root)
+    assert absent.commit is None and absent.day is None and "does not exist" in absent.reason, absent
+    _record(root, _anchor_text("{commit: aaa, date: 2026-03-10}"))
+    _git(root, "add", "-A")
+    _git(root, "commit", "--quiet", "-m", "record: main's anchor")
+    _git(root, "checkout", "--quiet", "-b", "feature")
+    for keyless in (_anchor_text(None), _anchor_text("{date: 2026-01-01}")):
+        _record(root, keyless)
+        record = adoption.commit_identity_anchor(root)
+        assert (record.commit, record.day) == ("aaa", date(2026, 3, 10)), record
+        assert adoption.commit_identity_anchor(root, checkout_only=True).commit is None
+    _record(root, _anchor_text("{commit: bbb, date: 2026-04-01}"))
+    record = adoption.commit_identity_anchor(root)
+    assert (record.commit, record.day) == ("bbb", date(2026, 4, 1)), record
+    _record(root, _anchor_text("{commit: bbb}"))
+    with pytest.raises(adoption.NotRecorded, match="without a date"):
+        adoption.commit_identity_anchor(root)
+    _git(root, "add", "-A")
+    _git(root, "commit", "--quiet", "-m", "record: an anchor without its date")
+    _git(root, "branch", "--force", "main", "HEAD")
+    _record(root, _anchor_text(None))
+    with pytest.raises(adoption.NotRecorded, match="without a date"):
+        adoption.commit_identity_anchor(root)
+
+
+def test_anchor_window_size_uses_author_date_and_excludes_merges(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The count holds the non-merge commits authored from 00:00 UTC on the day, nothing else."""
+    root = tmp_path / "window"
+    root.mkdir()
+
+    def commit(name: str, author: str, committer: str | None = None) -> str:
+        _dated(monkeypatch, author, committer)
+        _git(root, "commit", "--quiet", "--allow-empty", "-m", name)
+        return _git(root, "rev-parse", "HEAD")
+
+    _git(root, "init", "--quiet", "--initial-branch=main")
+    anchor = commit("anchor", "2026-03-10T12:00:00+0000")
+    commit("old", "2026-03-09T23:59:59+0000", "2026-03-11T12:00:00+0000")
+    assert adoption.anchor_window_size(root, anchor, date(2026, 3, 10)) == 0
+    commit("boundary", "2026-03-10T00:00:00+0000")
+    _git(root, "checkout", "--quiet", "-b", "side")
+    commit("side", "2026-03-11T12:00:00+0000")
+    _git(root, "checkout", "--quiet", "main")
+    commit("later", "2026-03-11T13:00:00+0000")
+    _git(root, "merge", "--quiet", "--no-ff", "-m", "merge: the side", "side")
+    assert adoption.anchor_window_size(root, anchor, date(2026, 3, 10)) == 3
+
+
 def _pull_request_checkout(tmp_path: Path) -> tuple[Path, str, str]:
     """A hosted pull-request checkout: the record with its anchor only on `origin/main`.
 
@@ -165,7 +296,7 @@ def _pull_request_checkout(tmp_path: Path) -> tuple[Path, str, str]:
     anchor = _git(root, "rev-parse", "HEAD")
     _record(
         root,
-        f"schema_version: 1\nadopted:\n  interview-minimums: 2026-10-08\n{adoption.ANCHOR_KEY}:\n  commit: {anchor}\n",
+        _anchor_text(f"{{commit: {anchor}, date: 2026-12-05}}"),
     )
     _git(root, "add", "-A")
     _git(root, "commit", "--quiet", "-m", "record: the anchor stands")

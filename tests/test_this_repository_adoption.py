@@ -75,7 +75,7 @@ def test_the_recorded_anchor_lies_in_this_history_and_leaves_a_window() -> None:
     """Require a nonempty window when the anchor is in this branch’s history."""
     record = adoption.commit_identity_anchor(REPO_ROOT)
     assert record.commit, record.reason
-    size = adoption.anchor_window_size(REPO_ROOT, record.commit)
+    size = adoption.anchor_window_size(REPO_ROOT, record.commit, record.day)
     if size is None:
         pytest.skip(f"the anchor {record.commit} is not an ancestor of HEAD")
     assert size > 0, "no commit follows the anchor, so the check's window is empty"
@@ -117,8 +117,17 @@ def test_anchor_window_allows_an_existing_anchor_off_the_branch(tmp_path: Path, 
         window = adoption.anchor_window_size
     except AttributeError:
         pytest.fail("the window check has no reader that answers 'not an ancestor' as a skip")
-    assert window(tmp_path, anchor) is None, "an anchor off the branch must skip, not fail"
+    day = date(2026, 1, 1)
+    assert window(tmp_path, anchor, day) is None, "an anchor off the branch must skip, not fail"
     monkeypatch.setattr(sys.modules[__name__], "REPO_ROOT", tmp_path)
-    monkeypatch.setattr(adoption, "commit_identity_anchor", lambda _root: SimpleNamespace(commit=anchor, reason=""))
+    record = SimpleNamespace(commit=anchor, reason="", day=day)
+    monkeypatch.setattr(adoption, "commit_identity_anchor", lambda _root: record)
     with pytest.raises(pytest.skip.Exception, match="not an ancestor"):
+        test_the_recorded_anchor_lies_in_this_history_and_leaves_a_window()
+    # An anchor on the branch whose dated window is empty is a failure, not a skip.
+    git("checkout", "-q", "--detach", anchor)
+    git("commit", "--allow-empty", "-qm", "after the anchor")
+    record.commit, record.day = anchor, date(9999, 1, 1)
+    assert window(tmp_path, anchor, record.day) == 0
+    with pytest.raises(AssertionError, match="window is empty"):
         test_the_recorded_anchor_lies_in_this_history_and_leaves_a_window()

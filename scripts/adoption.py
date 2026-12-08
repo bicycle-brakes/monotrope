@@ -33,7 +33,7 @@ import os
 import subprocess
 import sys
 from dataclasses import dataclass
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import venv_guard  # noqa: F401
@@ -44,6 +44,7 @@ import check_adr_answers  # noqa: E402 — the one strict YAML reader of the dec
 
 RECORD = "decisions/adoption.yaml"
 ANCHOR_KEY = "commit_identity_anchor"
+_ANCHOR_DATE_REMEDY = f"under `{ANCHOR_KEY}`, add `date: <the anchor commit's committer day, UTC>` (unquoted)"
 
 
 class NotRecorded(Exception):  # noqa: N818 — a verdict, not an error class
@@ -94,26 +95,33 @@ class AnchorRecord:
 
     `commit` holds the recorded commit, else None; `declared` says whether
     the record declares the key at all; `reason` is the named skip reason
-    for a window that is not configured (decisions.md S-17).
+    for a window that is not configured (decisions.md S-17). `day` is the
+    date recorded beside the commit, set whenever `commit` is.
     """
 
     commit: str | None
     declared: bool
     reason: str
+    day: date | None = None
 
 
 def _anchor_record(text: str) -> AnchorRecord:
-    """One record's text, read: the commit it names, or the named reason it names none.
+    """One record's text, read: the commit and day it names, or the named reason it names none.
 
     A record that cannot be parsed raises `NotRecorded` — the check fails, it
-    does not guess. A record without the key, or with a key that names no
-    commit, is a window that is not configured: returned, not raised, so the
-    history check skips with the named reason.
+    does not guess — and so does a named commit without an unquoted date. A
+    record without the key, or with a key that names no commit, is a window
+    that is not configured: returned, not raised, so the history check skips
+    with the named reason.
     """
     try:
         data = check_adr_answers.strict_load(text)
-    except (yaml.YAMLError, ValueError) as exc:
+    except yaml.YAMLError as exc:
         raise NotRecorded(f"{RECORD} is not valid YAML ({' '.join(str(exc).split())})") from None
+    except ValueError as exc:  # an impossible date such as 2026-02-30
+        raise NotRecorded(
+            f"{RECORD} is not valid YAML: impossible date or value ({exc}) — {_ANCHOR_DATE_REMEDY}"
+        ) from None
     if not isinstance(data, dict):
         raise NotRecorded(f"{RECORD} is not a YAML mapping")
     if ANCHOR_KEY not in data:
@@ -130,7 +138,14 @@ def _anchor_record(text: str) -> AnchorRecord:
             declared=True,
             reason=f"no anchor is configured: `{ANCHOR_KEY}` in {RECORD} names no commit",
         )
-    return AnchorRecord(commit=commit.strip(), declared=True, reason="")
+    day = value.get("date") if isinstance(value, dict) else None
+    if day is None:
+        raise NotRecorded(f"{RECORD} names an anchor commit without a date — {_ANCHOR_DATE_REMEDY}")
+    if type(day) is not date:
+        raise NotRecorded(
+            f"{RECORD} holds {day!r} as the anchor date, which is no unquoted date — {_ANCHOR_DATE_REMEDY}"
+        )
+    return AnchorRecord(commit=commit.strip(), declared=True, reason="", day=day)
 
 
 # The refs that carry the maintainer's record: the local `main`, and `origin/main` for a
@@ -208,8 +223,35 @@ def _records_text_from_main(root: Path) -> list[str]:
     return texts
 
 
-def anchor_window_size(root: Path, commit: str) -> int | None:
-    """How many commits follow `commit` in HEAD's history; `None` when it is not an ancestor.
+def anchor_boundary(day: date) -> int:
+    """The first instant of the window: 00:00 UTC on `day`, in seconds since the epoch."""
+    return int(datetime(day.year, day.month, day.day, tzinfo=UTC).timestamp())
+
+
+def anchor_day_fault(root: Path, commit: str, day: date) -> str | None:
+    """The named date fault when `day` is not the UTC day `commit` was committed on, else None.
+
+    The caller asks only for a commit it can resolve. A git fault raises `NotRecorded`.
+    """
+    shown = _git_read(root, "log", "-1", "--format=%ct", f"{commit}^{{commit}}", "--")
+    if shown.returncode != 0:
+        raise NotRecorded(f"git cannot read the date of anchor {commit}: {' '.join(shown.stderr.split())}")
+    try:
+        committed = datetime.fromtimestamp(int(shown.stdout.strip()), tz=UTC).date()
+    except (ValueError, OverflowError, OSError) as exc:
+        raise NotRecorded(f"git names no committer date for anchor {commit} ({exc})") from None
+    if committed == day:
+        return None
+    return (
+        f"{RECORD} records the anchor date {day.isoformat()}, but anchor {commit[:12]} was committed on "
+        f"{committed.isoformat()} (UTC)"
+    )
+
+
+def anchor_window_size(root: Path, commit: str, day: date) -> int | None:
+    """How many non-merge commits of `commit..HEAD` were authored from `day` on; `None` off the branch.
+
+    The window begins at 00:00 UTC on `day`, read from each commit's author instant.
 
     A branch older than the anchor does not contain it, so the history check skips there
     (spec criterion 8) and this answer is `None`, never a failure. A git fault raises
@@ -224,10 +266,14 @@ def anchor_window_size(root: Path, commit: str) -> int | None:
             return None
         if ancestor.returncode != 0:
             raise NotRecorded(f"could not read ancestry of anchor {commit}")
-        count = subprocess.run(
-            [*git, "rev-list", "--count", f"{commit}..HEAD"], capture_output=True, text=True, check=True
+        authored = subprocess.run(
+            [*git, *READ_OVERRIDES, "log", "--no-merges", "--format=%at", f"{commit}..HEAD"],
+            capture_output=True,
+            text=True,
+            check=True,
         )
-        return int(count.stdout.strip())
+        boundary = anchor_boundary(day)
+        return sum(int(instant) >= boundary for instant in authored.stdout.splitlines())
     except (OSError, subprocess.CalledProcessError, ValueError) as exc:
         raise NotRecorded(f"could not read the window after anchor {commit} ({exc})") from None
 
@@ -237,9 +283,11 @@ def commit_identity_anchor(root: Path, *, checkout_only: bool = False) -> Anchor
 
     The key is the one place a repository configures the identity check's
     window (S-15, S-17); only the maintainer sets or moves it
-    (decisions.md#Q-3). A plain commit string or a mapping
-    `{commit: ..., date: YYYY-MM-DD}` is read. A record that cannot be read
-    or parsed raises `NotRecorded` — the check fails, it does not guess.
+    (decisions.md#Q-3). A mapping `{commit: ..., date: YYYY-MM-DD}` is read;
+    a commit without an unquoted date, a plain commit string included, raises
+    `NotRecorded`, and the record that named it is never replaced by another.
+    A record that cannot be read or parsed raises `NotRecorded` — the check
+    fails, it does not guess.
 
     When the checked-out tree itself names no commit — the record is missing
     from it, or the branch predates the key — the record is read from `main`

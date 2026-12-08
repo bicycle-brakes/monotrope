@@ -31,8 +31,9 @@ the queue joined as the second alternative on 2026-10-30.
 **What RB-P4 adds.** New commits on decision paths carry a real identity and,
 where the runner wrote them, an accepted assistant trailer; the window stands
 in `decisions/adoption.yaml` under `commit_identity_anchor` (spec
-commit-identity, bead coding-harness-5ane.21). The check reads this
-repository's history, never GitHub.
+commit-identity, bead coding-harness-5ane.21). The window holds the commits
+after the anchor that were authored from 00:00 UTC on its recorded date (bead
+coding-harness-vxe6). The check reads this repository's history, never GitHub.
 
 **Why only the writer machine measures.** GitHub shows the bypass list of a
 ruleset only to whoever may edit that ruleset ("Get a repository ruleset", REST
@@ -71,6 +72,7 @@ import sys
 import urllib.parse
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -1725,7 +1727,7 @@ READ_OVERRIDES = (
 RECORD_START = "\x01"
 FIELD_BREAK = "\x02"
 HEADER_END = "\x03"
-WINDOW_FORMAT = "--format=%x01%H%x02%an <%ae>%x02%cn <%ce>%x02%B%x03"
+WINDOW_FORMAT = "--format=%x01%H%x02%at%x02%an <%ae>%x02%cn <%ce>%x02%B%x03"
 
 
 class CommitIdentityFault(Exception):
@@ -1924,8 +1926,11 @@ def allowed_emails(provenance: dict[str, Any]) -> set[str]:
     return {*roster_emails(provenance), RUNNER_EMAIL}
 
 
-def in_scope_commits(root: Path, anchor: str, prefixes: list[str]) -> list[Commit]:
+def in_scope_commits(root: Path, anchor: str, day: date, prefixes: list[str]) -> list[Commit]:
     """The window's commits: after the anchor, no merges, touching a decision path (answers 1-3).
+
+    A commit authored before 00:00 UTC on the anchor's `day` is outside the window, however
+    it came into `anchor..HEAD`; the date filter runs on records already read and counted.
 
     `--no-renames` counts a moved file at its old and its new path (S-29); `log.showRoot`
     lists the files of a window that starts at the repository's first commit; `-z` hands
@@ -1953,14 +1958,16 @@ def in_scope_commits(root: Path, anchor: str, prefixes: list[str]) -> list[Commi
     if chunks[0].strip("\n\0"):
         raise CommitIdentityFault(f"the window's log begins outside a record: {chunks[0][:80]!r}")
     commits: list[Commit] = []
+    boundary = adoption.anchor_boundary(day)
     for chunk in chunks[1:]:
         header, ended, tail = chunk.partition(HEADER_END)
-        fields = header.split(FIELD_BREAK, 3)
-        if not ended or len(fields) != 4 or not all(fields[:3]):
+        fields = header.split(FIELD_BREAK, 4)
+        if not ended or len(fields) != 5 or not all(fields[:4]) or not re.fullmatch(r"-?[0-9]+", fields[1]):
             raise CommitIdentityFault(f"a record of the window cannot be read: {header[:80]!r}")
-        sha, author, committer, message = fields
+        sha, authored, author, committer, message = fields
         touched = [name for name in (part.lstrip("\n") for part in tail.split("\0")) if name]
-        if any(under_prefix(name, prefix) for prefix in prefixes for name in touched):
+        decided = any(under_prefix(name, prefix) for prefix in prefixes for name in touched)
+        if decided and int(authored) >= boundary:
             commits.append(Commit(sha=sha, author=author, committer=committer, message=message))
     if len(chunks) - 1 != int(counted):
         raise CommitIdentityFault(
@@ -2037,10 +2044,13 @@ def history_findings(root: Path) -> tuple[str | None, list[str]]:
     not_checkable = window_skips(root, record.commit)
     if not_checkable is not None:
         return not_checkable, []
+    date_fault = adoption.anchor_day_fault(root, record.commit, record.day)
+    if date_fault is not None:
+        raise adoption.NotRecorded(date_fault)
     provenance = provenance_map(root)
-    commits = in_scope_commits(root, record.commit, human_decided_prefixes(provenance))
+    commits = in_scope_commits(root, record.commit, record.day, human_decided_prefixes(provenance))
     if not commits:
-        return "no commit after the anchor touches a decision path; an empty set is no result", []
+        return "no commit after the anchor in its dated window touches a decision path; an empty set is no result", []
     allowed = allowed_emails(provenance)
     findings: list[str] = []
     for commit in commits:
@@ -2075,7 +2085,8 @@ def ci_anchor_findings(root: Path) -> list[str]:
     ).strip()
     if not resolved:
         return [f"the configured anchor {record.commit[:12]} cannot be resolved; the window would never check"]
-    return []
+    date_fault = adoption.anchor_day_fault(root, resolved, record.day)
+    return [] if date_fault is None else [date_fault]
 
 
 def rule_split_findings(text: str, enforcers: str) -> list[str]:
@@ -2120,6 +2131,15 @@ def _drop_object(root: Path, sha: str) -> None:
     loose.unlink()
 
 
+def _anchor_day(root: Path, anchor: str) -> str:
+    """The UTC day `anchor` was committed on; a fixed day for an anchor no object answers."""
+    resolved = _git(root, "rev-parse", "--verify", "--quiet", f"{anchor}^{{commit}}", allow={1: ""}).strip()
+    if not resolved:
+        return "2026-12-05"
+    instant = _git(root, *READ_OVERRIDES, "log", "-1", "--format=%ct", resolved, "--")
+    return datetime.fromtimestamp(int(instant.strip()), tz=UTC).date().isoformat()
+
+
 def _record_anchor(root: Path, anchor: str) -> None:
     """The anchor, recorded the way a receiving repository records it — in one place (criterion 15)."""
     record = root / "decisions" / "adoption.yaml"
@@ -2130,7 +2150,7 @@ def _record_anchor(root: Path, anchor: str) -> None:
         "  interview-minimums: 2026-10-08\n"
         "commit_identity_anchor:\n"
         f"  commit: {anchor}\n"
-        "  date: 2026-12-05\n",
+        f"  date: {_anchor_day(root, anchor)}\n",
         encoding="utf-8",
     )
 
@@ -2244,7 +2264,7 @@ def _adoption_tree(root: Path, *, anchor: str | None, drop: bool = False) -> Pat
     body = "schema_version: 1\nadopted:\n  interview-minimums: 2026-10-08\n"
     if anchor is not None:
         body += "commit_identity_anchor:\n"
-        body += f"  commit: {anchor}\n  date: 2026-12-05\n" if anchor else "  date: 2026-12-05\n"
+        body += f"  commit: {anchor}\n  date: {_anchor_day(root, anchor)}\n" if anchor else "  date: 2026-12-05\n"
     record.write_text(body, encoding="utf-8")
     _git(root, "add", "-A")
     _git(root, "commit", "--quiet", "-m", "record: the adoption record stands")
@@ -2778,3 +2798,118 @@ def test_receiving_repository_can_configure_anchor(tmp_path: Path) -> None:
         if path.name != "adoption.py" and "commit_identity_anchor" in path.read_text(encoding="utf-8")
     ]
     assert definitions == [], "the anchor has a definition outside the one reader (scripts/adoption.py)"
+
+
+# The dated window (bead coding-harness-vxe6): the anchor of these cases is committed on
+# 2026-03-10, so the window begins at 2026-03-10T00:00:00 UTC.
+ANCHOR_NOON = "2026-03-10T12:00:00+0000"
+BEFORE_BOUNDARY = "2026-03-09T23:59:59+0000"
+AT_BOUNDARY = "2026-03-10T00:00:00+0000"
+
+
+def _dated(monkeypatch: pytest.MonkeyPatch, author: str, committer: str | None = None) -> None:
+    """The author and committer instants of every commit made from here on."""
+    monkeypatch.setenv("GIT_AUTHOR_DATE", author)
+    monkeypatch.setenv("GIT_COMMITTER_DATE", author if committer is None else committer)
+
+
+def _foreign(root: Path, relative: str) -> str:
+    """One decision-path commit under an identity outside the roster."""
+    return _plant(root, relative, "decide: foreign", author=OTHER_IDENTITY, committer=OTHER_IDENTITY)
+
+
+def _runner_without_trailer(root: Path, relative: str) -> str:
+    """One decision-path runner commit that lacks its assistant trailer."""
+    return _plant(root, relative, "runner: no trailer", author=RUNNER_IDENTITY, committer=RUNNER_IDENTITY)
+
+
+def test_old_branch_commits_before_anchor_date_are_excluded(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Old work merged after the anchor is not judged; the same shape authored later is."""
+    _dated(monkeypatch, ANCHOR_NOON)
+    root, anchor = _history_repo(
+        tmp_path, pre=[("src/before.py", "grow: before the anchor", ROSTER_IDENTITY, ROSTER_IDENTITY)]
+    )
+    _git(root, "checkout", "--quiet", "-b", "old", f"{anchor}~1")
+    _dated(monkeypatch, BEFORE_BOUNDARY)
+    old = [_foreign(root, "decisions/old.md"), _runner_without_trailer(root, "decisions/old-runner.md")]
+    _git(root, "checkout", "--quiet", "main")
+    _dated(monkeypatch, ANCHOR_NOON)
+    _git(root, "merge", "--quiet", "--no-ff", "-m", "merge: the old branch", "old")
+    window = _git(root, "rev-list", f"{anchor}..HEAD").split()
+    assert set(old) <= set(window), "the case needs the old commits inside anchor..HEAD"
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert findings == [], findings
+    late = _foreign(root, "decisions/late.md")
+    _, findings = history_findings(root)
+    assert findings and all(late[:12] in finding for finding in findings), findings
+
+
+def test_anchor_date_boundary_checks_identity_and_trailers(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A violation at midnight UTC or later is reported; one second earlier it is not."""
+    _dated(monkeypatch, ANCHOR_NOON)
+    root, _ = _history_repo(tmp_path)
+    _dated(monkeypatch, BEFORE_BOUNDARY)
+    early = [_foreign(root, "decisions/early.md"), _runner_without_trailer(root, "decisions/early-runner.md")]
+    _dated(monkeypatch, AT_BOUNDARY)
+    foreign = _foreign(root, "decisions/at.md")
+    runner = _runner_without_trailer(root, "decisions/at-runner.md")
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    assert any(foreign[:12] in finding and "author identity" in finding for finding in findings), findings
+    assert any(runner[:12] in finding and "no assistant trailer" in finding for finding in findings), findings
+    assert not any(sha[:12] in finding for sha in early for finding in findings), findings
+
+
+def test_window_uses_author_instant_in_utc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Neither the committer's instant nor an offset's local calendar day decides inclusion."""
+    _dated(monkeypatch, ANCHOR_NOON)
+    root, _ = _history_repo(tmp_path)
+    cases = {
+        "recommitted-old": ("2026-03-09T23:00:00+0000", "2026-03-11T12:00:00+0000", False),
+        "local-day-later": ("2026-03-10T01:00:00+0200", "2026-03-10T01:00:00+0200", False),
+        "local-day-earlier": ("2026-03-09T22:00:00-0300", "2026-03-09T22:00:00-0300", True),
+        "old-committer": ("2026-03-10T05:00:00+0000", "2026-03-08T12:00:00+0000", True),
+    }
+    planted: dict[str, str] = {}
+    for name, (author, committer, _inside) in cases.items():
+        _dated(monkeypatch, author, committer)
+        planted[name] = _foreign(root, f"decisions/{name}.md")
+    reason, findings = history_findings(root)
+    assert reason is None, reason
+    for name, (_author, _committer, inside) in cases.items():
+        assert any(planted[name][:12] in finding for finding in findings) is inside, (name, findings)
+
+
+@pytest.mark.parametrize("fault", ["unreadable-instant", "missing-record", "missing-object"])
+def test_date_filter_preserves_history_read_faults(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
+    """A fault on a commit the date filter would drop is still a fault, never a narrower window."""
+    _dated(monkeypatch, ANCHOR_NOON)
+    root, _ = _history_repo(tmp_path)
+    _dated(monkeypatch, BEFORE_BOUNDARY)
+    old = _foreign(root, "decisions/old.md")
+    _dated(monkeypatch, ANCHOR_NOON)
+    _plant(root, "decisions/new.md", "decide: new", author=ROSTER_IDENTITY, committer=ROSTER_IDENTITY)
+    assert history_findings(root) == (None, [])
+    if fault == "missing-object":
+        _drop_object(root, old)
+    else:
+        real_git = _git
+
+        def damaged(where: Path, *args: str, **kwargs: Any) -> str:
+            listing = real_git(where, *args, **kwargs)
+            if WINDOW_FORMAT not in args:
+                return listing
+            chunks = listing.split(RECORD_START)
+            index = next(i for i, chunk in enumerate(chunks) if chunk.startswith(old))
+            if fault == "missing-record":
+                del chunks[index]
+            else:
+                fields = chunks[index].split(FIELD_BREAK)
+                fields[1] = "soon"
+                chunks[index] = FIELD_BREAK.join(fields)
+            return RECORD_START.join(chunks)
+
+        monkeypatch.setattr(sys.modules[__name__], "_git", damaged)
+    with pytest.raises(CommitIdentityFault):
+        history_findings(root)
