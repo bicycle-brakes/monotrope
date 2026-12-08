@@ -280,6 +280,12 @@ agents:
 failure_patterns:
   opencode-go:
     limit_or_unreachable:
+      # Evidence (criterion 28). Run: review-loop round 1 of change
+      # review-verdict-validated, free member longcat-2.5-preview-free. Date:
+      # 2026-10-24, about 02:40-02:50 UTC. Matched log line:
+      #   pi call failed: exit 1 (429: Upstream request failed: Endpoint is unavailable.)
+      # Source: plans/changes/archive/2026-11-06-free-member-rate-limit/research.md
+      # (bead coding-harness-pj98); the pattern is the runner's `_RATE_LIMITED`.
       - '(?<![\w-])429(?![\w-])|rate[ _-]?limit|too many requests|\bunavailable\b'
   # Codex and Claude (criterion 28): searched on 2026-12-08, no failure with a
   # retained log line was found — limits happened (2026-11-22 Codex; several
