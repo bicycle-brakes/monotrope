@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-s3kf
@@ -261,3 +261,15 @@ Ten rows (S-12 to S-21). S-16 showed that the key rule of round one (detail S-2)
 - **[DETAIL] S-18:** reading B. The plugin is a new file listed as `mechanismus`; this repository's `tests/conftest.py` loads it in one line. A receiving repository adds the same line to its own conftest, as the kit's instance document says; without it the selector falls back with the notice of detail S-7.
 - **[DETAIL] S-20:** reading B. The map is a file of its own, derived from coverage.py's data: test file to production files, with a format version and the commit id. Reading it needs no coverage.py. Criterion 9's "different data format" means another format version, which the selector treats as no map.
 - **[DETAIL] S-21:** the Definition of Done lists the comparison of one traced and one untraced full run, same workers, with both durations in the pull request.
+
+## Spec review round 3 — settled by the orchestrator for the final draft (2026-12-09)
+
+Seven rows (S-22 to S-28). This is the third round; the final draft carries these and no further review follows.
+
+- **[DETAIL] S-22:** one key only, the one of detail S-16: a map is recorded under the commit id of the traced run, and the selector takes the newest map whose commit is an ancestor of HEAD. Every mention of `verify_run.tree_snapshot` or of an equal snapshot as the map's key leaves the criteria, criterion 5 included.
+- **[DETAIL] S-23:** reading B. A test file the map names for a changed file counts as its link, so a changed file without a static link gets a targeted check when the map covers it.
+- **[DETAIL] S-24 (MAJOR, settled here and in the plan):** a criterion of its own: when a test starts a Python child that executes a production file, the map ties that file to that test file. It is refuted by a fixture run whose map ties the file to no test file or to every test file.
+- **[DETAIL] S-25:** reading B. "Measured" means every worker and every child that left data. A child killed before it writes, like one started with a reduced environment, is part of the limit of detail S-14 and is named with it.
+- **[DETAIL] S-26 (MAJOR, settled here and in the plan):** the case without coverage.py is a test that blocks the import (`sys.modules["coverage"] = None`) and then loads the plugin and the map module and runs the selector: all three work, and the selector falls back with the notice. The kit probe itself runs as it is.
+- **[DETAIL] S-27:** reading A. A targeted run is coverage-selected when the selector read a valid map. The targeted evidence gains one field for it; the slip report's line gives the number of such runs and the slips among them, and the bead is closed with that line.
+- **[DETAIL] S-28:** criterion 11's refutation names the numbers too: fewer than three deltas, fewer than three repetitions, another worker count than six, or implement-route checks in the count.
