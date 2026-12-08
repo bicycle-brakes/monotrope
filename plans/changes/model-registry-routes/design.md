@@ -1,0 +1,64 @@
+---
+title: "Design — model-registry-routes"
+category: design
+status: draft
+implementation_status: none
+date: 2026-12-08
+last_reviewed: 2026-12-08
+updated: 2026-12-08
+supersedes: null
+superseded_by: null
+bead: coding-harness-psfl
+owner: Data Architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: codex, version: "2026-12-08"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [design, model-routing]
+---
+
+# Design — model registry routes
+
+The existing validated registry supplies route configuration; the runner remains responsible for execution, admission, leak checks and recording.
+
+## Alternatives
+
+- Resolve the registry at each existing call boundary and pass resolved settings into the existing dispatchers. This preserves current call boundaries and makes each one accountable, but migration must cover every caller.
+- Add a new routing service between all callers and providers. This centralizes dispatch but adds an operational component and contradicts the maintainer's fixed-file decision.
+
+Chosen: resolve through the existing registry reader and execution paths; the merge decides this proposal.
+
+## Interfaces
+
+The runner and swarm components receive validated route records from `scripts/model_registry.py`; dispatchers apply shared admission and the existing leak check before provider calls. Research preparation records one-run seat overrides in the existing run record; research call limits continue to come from `research-swarm-limits.yaml`.
+
+## Data model
+
+No new persistent record is introduced. `model-registry.yaml` remains maintainer-held and declares ordered routes, trigger descriptions, call settings, roles and failure patterns; the existing research run record stores a selected override for that run.
+
+## ADR draft
+
+The proposed decision is to have existing runner and research components resolve route policies and model-call settings from the validated, maintainer-held registry while retaining the existing admission and leak-check boundaries. The alternative of adding an automatic routing service is rejected because it adds operational machinery and conflicts with the fixed-file decision. Consequences: one maintained source for routes, with migration and tests needed for each call path. The registry decision is already drafted in `docs/adr/0027-one-model-registry.md`; this slice's recorded decision explicitly excludes a new ADR file (decisions.md, slice detail S-2).
+
+## Architecture delta
+
+```mermaid
+flowchart LR
+    maintainer["Person: maintainer"] --> registry["Component: model registry reader"]
+    runner["Component: stage 2 runner"] --> registry
+    swarm["Component: research swarm"] --> registry
+    runner --> admission["Component: shared admission"]
+    swarm --> admission
+    admission --> provider["System: model provider"]
+```
+
+**Added**
+
+- Runner and swarm relationships to the registry reader for route and call settings.
+
+**Changed**
+
+- Existing dispatch paths use resolved settings and shared admission, preserving their leak checks.
+
+**Removed**
+
+- Independent runner route constants and verb-specific fallback orders as authorities.

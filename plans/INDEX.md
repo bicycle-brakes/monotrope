@@ -924,7 +924,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/model-registry-admission/research.md`](changes/model-registry-admission/research.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
 | [`changes/model-registry-admission/spec.md`](changes/model-registry-admission/spec.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
 | [`changes/model-registry-routes/decisions.md`](changes/model-registry-routes/decisions.md) | draft | none | 2026-12-08 | coding-harness-psfl |
+| [`changes/model-registry-routes/design.md`](changes/model-registry-routes/design.md) | draft | none | 2026-12-08 | coding-harness-psfl |
+| [`changes/model-registry-routes/findings.md`](changes/model-registry-routes/findings.md) | draft | none | 2026-12-08 | coding-harness-psfl |
+| [`changes/model-registry-routes/plan.md`](changes/model-registry-routes/plan.md) | draft | none | 2026-12-08 | coding-harness-psfl |
 | [`changes/model-registry-routes/research.md`](changes/model-registry-routes/research.md) | draft | none | 2026-12-08 | coding-harness-psfl |
+| [`changes/model-registry-routes/spec.md`](changes/model-registry-routes/spec.md) | draft | none | 2026-12-08 | coding-harness-psfl |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |
