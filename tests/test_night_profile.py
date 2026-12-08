@@ -797,6 +797,36 @@ def test_installer_installs_entrypoint_in_selected_profile(tmp_path: Path) -> No
     assert not (home / ".claude").exists(), "the install wrote into ~/.claude instead of the selected profile"
 
 
+def test_upgrade_of_a_default_install_leaves_one_copy_of_each_hook(tmp_path: Path) -> None:
+    """Legacy tilde commands must not be added again as absolute commands on upgrade."""
+    home = tmp_path / "home with spaces"
+    profile = home / ".claude"
+    profile.mkdir(parents=True)
+    fragment = json.loads((REPO / "tools/claude-code/settings.json").read_text())
+    fragment["hooks"]["Stop"].append({"hooks": [{"type": "command", "command": "custom-hook"}]})
+    (profile / "settings.json").write_text(json.dumps(fragment))
+    result = subprocess.run(
+        ["/bin/bash", str(INSTALLER)],
+        capture_output=True,
+        text=True,
+        env=installer_env(home),
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    installed = json.loads((profile / "settings.json").read_text())
+    for event, groups in fragment["hooks"].items():
+
+        def canonical(command: str) -> list[str]:
+            if command.startswith("~/.claude/"):
+                command = shlex.quote(str(profile)) + command[len("~/.claude") :]
+            return shlex.split(command)
+
+        expected = [canonical(hook["command"]) for group in groups for hook in group["hooks"]]
+        actual = [canonical(hook["command"]) for group in installed["hooks"][event] for hook in group["hooks"]]
+        assert actual == expected
+
+
 def test_install_into_custom_profile_points_settings_at_that_profile(tmp_path: Path) -> None:
     home = tmp_path / "home"
     home.mkdir()

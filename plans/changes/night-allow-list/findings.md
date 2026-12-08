@@ -516,3 +516,24 @@ Reviewer session: codex 01a2564b-450f-7260-8947-e9cce51cd116 — a fresh session
 Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 7032 commits, 12 rules.
 
 Runner restoration, 2026-12-08: repair · attempt 1 · route codex — lifecycle fields: plans/changes/night-allow-list/plan.md, plans/changes/night-allow-list/spec.md — unchanged
+
+Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 7039 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-08
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| M-1 | MAJOR | MAINT | fix-r2 | tools/claude-code/install.sh | Upgrading an existing default-profile installation leaves its `~/.claude/hooks/...` commands in `settings.json` and adds the same hooks again using absolute paths. The deduplication compares command strings, so each session event runs both copies of the installed hook. | Codex | fixed — tests/test_night_profile.py::test_upgrade_of_a_default_install_leaves_one_copy_of_each_hook | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_tracker_trust.py::test_installer_and_helper_agree_on_list_path — fault: removes the trust-list path from the installer’s missing-list message — catches without switch: yes.
+
+Reviewed commit: 6e5006d5ab701528cad24a5dae3699e4a483ab53
+
+Phase 6 verdict: codex 01a2568d-80ba-76d3-a4a9-6fd940d275a3, 2026-12-08
+Reviewer session: codex 01a2568d-80ba-76d3-a4a9-6fd940d275a3 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 7042 commits, 12 rules.
+
+Runner restoration, 2026-12-08: repair · attempt 1 · route codex — lifecycle fields: plans/changes/night-allow-list/plan.md, plans/changes/night-allow-list/spec.md — unchanged
