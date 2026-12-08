@@ -419,3 +419,22 @@ In the context of hosts with and without a sandbox, facing a sandbox rule that e
 
 - **[DETAIL] S-24:** until its test run is recorded, Claude Code stands in the admission file as "guard only"; the test is a bead of its own (Claude Code's sandbox in an unattended run) and does not hold up this change.
 - **[DETAIL] S-25:** for Codex the profile means sandbox mode `workspace-write` with network access and the two extra writable roots; a Codex start with only the sandbox, or only the guard, refutes the criterion (detail S-9).
+
+## Q-17 · L4: one watchdog for every host
+
+asked: 2026-12-08
+answer: "A — one shared watchdog in the repository: a small program outside the session checks regularly whether the run still writes signs of life and restarts an ended or stalled session through the night launcher."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what happens when a night session ends or stalls (spec-review row S-15).
+  Intention: on 2026-12-08 the session of run 2026-12-07-a stood still for 8 h 40 min and nothing restarted it. The spec relies on "the external watchdog", which exists for Antigravity only, as a personal sidecar outside the repository; for Claude Code docs/WORKFLOW.md says no independent heartbeat exists. Offered: A one shared watchdog (recommended), B no watchdog, report a stall in the morning handover only.
+  Today: the 30-minute wake runs inside the session; when the session hangs, so does the wake.
+  Repository change: one small program that runs outside the session, reads the run's signs of life and restarts an ended or stalled session through the launcher.
+  Architecture change: supervision lies outside the host and is the same for every host; it travels with the kit.
+
+In the context of night sessions that can end or stall unnoticed, facing a wake that lives inside the session it is meant to revive, we decided for one host-neutral watchdog in the repository and against reporting a stall only, to bound a stall to one check period, accepting that the watchdog itself must be started by the operating system's scheduler and may restart a session but never loosen its rules — 2026-12-08
+
+- **[DETAIL] S-26:** the watchdog starts a session only through the night launcher, with the same host admission (Q-15) and night profile (Q-16); it has no start form of its own.
+- **[DETAIL] S-27:** L3 follows Q-16: Antigravity's night settings are rendered by its adapter from the central rule list into a temporary overlay; the hand-maintained file outside the repository goes.
+- **[DETAIL] S-28:** L5 follows kit-into-instance Q-18 and Q-20: the host folders are written once as templates, Pi travels, and the host admission file and the night profile lie under `monotrope/config/`.
