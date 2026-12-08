@@ -36,6 +36,7 @@ Starts unless you say stop.
 4. Create `tests/test_lanes.py` with isolated state, distinct worktrees and a fake runner; exercise the ledger and verify no unexpected invocation occurs. Preserve the runner's admission, locks, commits and push behavior.
 5. Orchestrator only: the amendment of `docs/adr/0021-review-swarms-until-clean.md` (the proposal in `design.md`, all existing stops retained) was carried by the orchestrator on this branch on 2026-11-24 (decisions.md Q-26); no new ADR exists. The implement attempt must not touch held paths, ADR 0021 included.
 6. Change `docs/WORKFLOW.md` to replace the per-run free-text lanes file and hand-start routine with `python3 scripts/lanes.py advance`, using the one machine-local file shared by concurrent runs under the locks; add each lane when work starts and remove its entry before its worktree. Run `make verify`. The behavior-preserving split in `scripts/next_step.py` shares its schema engine without changing the next-step producer. Repair of F-3 (decisions.md Q-28, Q-29): `scripts/next_step_schema.json` permits `repair`, `review`, `review-loop`, `prepare-loop`, `implement` and `hand`; `lane-driver.yaml` drops `release-loop` from its allow list; the next-step producer writes `implement` after a spec review that admits it and `prepare-loop` after an accepted implement, each with a test that is red first, and a test that the driver refuses `release-loop`. Beyond these two instructions the producer’s behavior, the runner verb registries, the thirteen-verb prose and its pinned tests stay; do not introduce external triggers or a lifecycle writer.
+7. Repair of R-2 (Q-30, criteria 37 and 38): in `scripts/lanes.py`, after a `prepare-loop` child that exits 0, take the availability report id from the runner's own output or record for that change, hold the lane with a reason naming that id and where the report is read, and add the acknowledgement subcommand (same locks as `advance`) that stores the id the session hands back; the next `advance` then starts `review-loop --availability-reported <id>` for that lane. What the runner writes as the next step stays unchanged. Add both ledger tests to `tests/test_lanes.py` and the acknowledgement step to the night routine in `docs/WORKFLOW.md`.
 
 The review did not settle what happens when the driver itself is terminated during a step; phase 6 must treat this as a named limit, not as a settled child-exit case.
 
@@ -80,6 +81,8 @@ The change artifacts `spec.md`, `design.md`, `plan.md` and `findings.md` record 
 - 34: tests/test_lanes.py::test_missing_lanes_file — An untargeted call on a fresh machine refuses or starts a step.
 - 35: tests/test_lanes.py::test_reread_lane_under_lock — A concurrently parked or removed lane runs from stale state.
 - 36: tests/test_lanes.py::test_signalled_child_parks — A signalled child does not park its lane and contribute exit 1.
+- 37: not yet written tests/test_lanes.py::test_prepare_loop_success_holds_the_lane_with_the_report_id — A second advance starts prepare-loop again, or the held reason omits the report id.
+- 38: not yet written tests/test_lanes.py::test_acknowledged_report_starts_review_loop — An acknowledged lane does not start review-loop with the held id, a wrong id is accepted, or review-loop starts without an acknowledgement.
 
 ## Runner route — 2026-12-02
 

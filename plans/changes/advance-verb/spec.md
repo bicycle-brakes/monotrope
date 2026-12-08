@@ -140,6 +140,12 @@ On 2026-11-24 lanes waited for a hand start between 03:20 and 08:00 (`decisions.
 36. When a child step ends by signal, returns 128 plus a signal number, or has no exit code, it is a failed step and its lane is parked and contributes exit 1.
    *Refuted by:* Such a step is treated as success or refusal, or its lane is not parked.
    *Basis:* `decisions.md#Q-25`.
+37. When `prepare-loop` succeeds for a lane, the driver does not run it again: it holds the lane with a reason that names the availability report id and where the report is read, starts no further step for that lane, and the call's exit code treats the lane as nothing to do.
+   *Refuted by:* A second `advance` after a successful `prepare-loop` starts `prepare-loop` again, or the held reason omits the report id.
+   *Basis:* `decisions.md#Q-30`.
+38. When the session hands a held lane's report id back through `scripts/lanes.py` (the acknowledgement command, written under the same locks as `advance`), the next `advance` starts `review-loop` for that lane with that id as its availability acknowledgement; an id that is not the held one is refused with exit 2 and changes nothing.
+   *Refuted by:* An acknowledged lane does not start `review-loop` with the held id, a wrong id is accepted, or `review-loop` starts without an acknowledgement.
+   *Basis:* `decisions.md#Q-30`.
 
 ## Non-goals
 

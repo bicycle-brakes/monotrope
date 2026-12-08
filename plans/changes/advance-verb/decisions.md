@@ -555,3 +555,18 @@ context: |
 
 In the context of an allow list that promised a step no case ever produces, facing the rule of Q-28 that every allowed step can arrive, we decided that release-loop leaves the lane driver's allow list and that implement and prepare-loop become reachable, to make the list say exactly what the driver can start, accepting that someone who wants release-loop starts it by hand — 2026-12-06
 
+## Q-30 · R-2: how a lane gets from prepare-loop to review-loop
+
+asked: 2026-12-08
+answer: "C. Der Treiber bleibt der einzige Starter, was der Zweck dieser Änderung ist. Die Berichtspflicht aus dem ADR bleibt erfüllt, und die Nachtroutine braucht keine Ausnahme."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the step from prepare-loop to review-loop in the lane driver (phase-6 row R-2).
+  Intention: the driver is the only starter of a lane's steps; ADR 0021 (Q-16 amendment) keeps its rule that the session reports the availability result in its main conversation before the report id is acknowledged.
+  Today: after a successful prepare-loop the instruction stays unchanged, the driver ends the lane and runs prepare-loop again at the next wake; the lane never reaches review-loop through the driver.
+  Offered: A the driver passes the id itself (needs an amendment of ADR 0021), B the driver holds the lane and a session starts review-loop by hand (the night routine gets one exception), C the driver holds the lane with the report id and the report, the session shows the report and hands the id back through one driver command, and the driver starts review-loop (recommended).
+  Repository change: scripts/lanes.py (a held state that carries the report id, and the command that acknowledges it), its tests, docs/WORKFLOW.md, criteria 37 and 38 of spec.md.
+  Architecture change: none; ADR 0021 is not amended.
+
+In the context of a lane that repeats prepare-loop because the report stop has no way through the driver, facing a choice between dropping the stop, a hand start outside the driver, and an acknowledgement through the driver, we decided that the driver holds the lane with the availability report id after a successful prepare-loop and starts review-loop itself once the session has handed that id back through `scripts/lanes.py`, to keep the driver the only starter and the report duty of ADR 0021 intact, accepting that a lane waits up to one wake interval — 2026-12-08
