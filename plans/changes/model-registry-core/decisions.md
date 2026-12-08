@@ -859,3 +859,16 @@ The implement attempts of 2026-12-08 (job f624c4) changed nothing. A reproductio
 
 The former separate sources in `model-endpoints.yaml` — the lists `modelle` and `flash_swarm`, `research_swarm.online_free.exclude` and the `spec_review` block — stay in the file during the attempt, because the attempt may not edit it. The attempt's code reads none of them, and it moves the tests that depend on them to the central list and the registry. The orchestrator removes the obsolete entries in a held edit after the accepted attempt, except `flash_swarm`, which part 2 removes (Q-41).
 
+
+## Re-slice along the 800-line border (orchestrator, 2026-12-08)
+
+The implement attempt of job 378404 again changed nothing. Its captured answer (Sonnet, 85 s) is a second stop report: with the held inputs now complete, the model judges that this part cannot be built in one attempt that edits files and runs nothing — every call path of `scripts/stage2.py` (about 16,800 lines) and of the availability, swarm, research and session modules would be rewired at once, nineteen ledger tests are owed in the same attempt, and the old route names occur 214 times in 15 test files. It expects well over 800 changed lines in `scripts/` (its estimate, not measured) and proposes the split Q-44 already rules: first the registry reader, the shared admission and the declaration readers, then the runner's routes. The runner rejects an attempt that lacks any ledger test, so the first of the two pull requests cannot be built alone inside this folder, and this folder has used its four spec-review rounds.
+
+Decision: this change is re-sliced into two change folders, each with its own spec, ledger and pull request.
+
+- `model-registry-admission` (bead `coding-harness-wq1m`, branch from this one, so the held inputs travel): the registry reader and its validation, the one shared admission decision, and the readers of the endpoint list's purpose subgroups. No verb changes its route.
+- `model-registry-routes` (a bead of its own, after the first): every runner verb and swarm role resolves its route, limits and fallbacks from the registry; the skip on a recognized limit; the seat override.
+
+Every answered record and detail of this folder stays in force and is carried into both. This folder remains as the record of the four rounds. Part 2 (`coding-harness-1nuy`) follows both.
+
+Also from the stop report, for the first folder: the `opencode-go` failure pattern in `model-registry.yaml` carries no run identifier, date or matched log line, which criterion 28 demands of every declared pattern.
