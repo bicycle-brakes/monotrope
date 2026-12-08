@@ -109,3 +109,15 @@ The customer instance and tracker internals are outside this change. Held paths 
 [DETAIL] S-18: Reading A: a moved row's Status begins with exactly `rejected — moved to bead <id>` and may continue with `: <reason>`; other rejected statuses that name a bead stay house-rule-10 rows as today and are neither counted nor refused by this change's gate.
 
 [DETAIL] S-19: Reading B: the strict heading grammar decides the scope only, and the session choice and the other readers keep their prefix reading; when the newest block by prefix is not a block of the strict grammar, the re-check reads the whole change.
+
+[DETAIL] S-20: Criterion 3 is read with the details S-14, S-15, S-16 and S-19: the scope counts as reliable only when none of their cases holds, and a whole-change review in one of those cases does not refute criterion 3.
+
+[DETAIL] S-21: Every fallback to a whole-change review is reported in the call line with its reason, the cases of S-14, S-15, S-16, S-19 and S-25 included.
+
+[DETAIL] S-22: Reading A: the guard-test instruction stays unchanged, so a scoped re-check still reads every guard test of the change; the scoped instruction names this as its one whole-change part.
+
+[DETAIL] S-23: The runner passes `refs/remotes/origin/main` as it stands, without fetching; a merge that ref does not hold makes the re-check a whole-change one and is reported under S-21.
+
+[DETAIL] S-24: The call line of a scoped re-check says that it was scoped and gives the commit range and the file list.
+
+[DETAIL] S-25: A repair that changes the change's own `spec.md` or `design.md` makes the scope unreliable, so the re-check reads the whole change.
