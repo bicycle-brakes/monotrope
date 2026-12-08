@@ -564,3 +564,18 @@ In the context of two new files and a layout that is decided but not built, faci
 ## Spec review round 2 — the eleven bundled rows after the maintainer's answers (orchestrator, 2026-12-08)
 
 M1 to M7 are answered as Q-18 to Q-24. The redraft turns Q-15 to Q-24 into criteria; one review round remains, after which only detail lines are possible. The maintainer's word on M1 and on the review-loop guard checks of the same day is modularity: the watchdog and Pi's rendered guard are modules of their own with narrow interfaces, not parts of the launcher.
+
+## Q-25 · Re-slice after spec-review round three: the watchdog becomes a change of its own
+
+asked: 2026-12-08
+answer: "Ja (meine Empfehlung): Der night-launcher behält Starter, Nachtprofil, Zulassung und Schutz. […] Er bleibt ein eigenes Modul, wie du es wolltest."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what the change still holds after its third and last spec-review round (rows S-45 to S-61).
+  Intention: the watchdog's open design questions get a spec of their own instead of being settled as details here.
+  Today: round three returned 17 rows, 6 of them MAJOR; seven rows concern the watchdog built in by Q-18 (S-46, S-47, S-48, S-55, S-56, S-57, S-59). Offered: split the watchdog off (the orchestrator's recommendation); authorize a fourth round and put the MAJOR questions to the maintainer one by one.
+  Repository change: this change keeps the launcher, the night profile, the host admission and the guard. Every criterion, term and plan step of the watchdog leaves spec, design, plan and the ADR draft; they are the starting text of bead `coding-harness-a6ns.8`.
+  Architecture change: none against Q-18 — the watchdog stays a module of its own that starts sessions only through the launcher; it is built in its own change, after this one.
+
+In the context of a spec that grew past what three review rounds could settle, facing a choice between a fourth round and a smaller change, we decided to move the watchdog into a change of its own (bead `coding-harness-a6ns.8`), to keep each spec reviewable, accepting that this change ships without a restart of stalled sessions. This narrows Q-18: the watchdog is still built as its own module, but not in this change.
