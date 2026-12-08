@@ -2293,3 +2293,363 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-05: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1424 files, 6660 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1492 files, 6983 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +14 -45
+> - `tests/test_stage2.py` +15 -4
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 5710 lines of this gate left out …]
+> FAILED tests/test_stage2.py::test_each_kept_block_names_its_member - Assertio...
+> FAILED tests/test_stage2.py::test_every_retained_answer_block_carries_its_attribution[False]
+> FAILED tests/test_stage2.py::test_every_retained_answer_block_carries_its_attribution[True]
+> FAILED tests/test_stage2.py::test_every_secrets_value_is_scrubbed_from_loop_answers_and_errors
+> FAILED tests/test_stage2.py::test_a_short_value_of_a_credential_named_key_is_scrubbed[FOO_TOKEN]
+> FAILED tests/test_stage2.py::test_a_short_value_of_a_credential_named_key_is_scrubbed[SERVICE_PASSWORD]
+> FAILED tests/test_stage2.py::test_a_short_value_of_a_credential_named_key_is_scrubbed[client_secret]
+> FAILED tests/test_stage2.py::test_a_short_value_of_a_credential_named_key_is_scrubbed[API_KEY]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[AUTH]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_auth_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[APIKEY]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_apikey_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[API_KEY]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_api_key_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[BEARER]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_bearer_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[PASS]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_pass_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[PAT]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_pat_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[KEY]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_key_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[TOKEN]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_token_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[SECRET]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_secret_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[PASSWORD]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_password_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[PASSWD]
+> FAILED tests/test_stage2.py::test_mechanism_review_prompts_describe_suffix - ...
+> FAILED tests/test_stage2.py::test_a_dropped_catalog_id_carries_no_control_bytes
+> FAILED tests/test_stage2.py::test_a_findings_file_without_a_header_is_left_without_one
+> FAILED tests/test_stage2.py::test_every_prompt_asks_to_read_nothing_outside
+> FAILED tests/test_stage2_availability.py::test_preparation_filters_failures_and_requires_main_chat_report
+> FAILED tests/test_stage2_availability.py::test_each_record_verb_is_refused_by_its_own_lock[review-loop]
+> FAILED tests/test_stage2_availability.py::test_an_accepted_receipt_is_spent_by_the_round_that_is_written
+> FAILED tests/test_stage2_availability.py::test_a_maintainer_restart_lets_a_released_run_be_prepared_again
+> FAILED tests/test_stage2_availability.py::test_paid_review_can_start_without_a_free_candidate
+> FAILED tests/test_stage2_availability.py::test_receipts_of_two_worktrees_do_not_meet
+> FAILED tests/test_stage2.py::test_a_lost_record_stops_release_and_the_loop - ...
+> FAILED tests/test_stage2.py::test_a_lost_record_after_a_failed_attempt_still_stops_the_loop
+> FAILED tests/test_stage2.py::test_an_attempt_without_a_round_leaves_a_line_and_admits_the_retry
+> FAILED tests/test_stage2.py::test_a_release_after_a_restart_needs_a_new_verdict
+> FAILED tests/test_stage2.py::test_the_next_round_waits_for_the_repair - Asser...
+> FAILED tests/test_stage2.py::test_a_rate_limited_free_round_moves_on_to_the_flash_swarm
+> FAILED tests/test_stage2.py::test_a_free_round_with_an_ordinary_failure_still_writes_nothing[other-exit]
+> FAILED tests/test_stage2.py::test_a_free_round_with_an_ordinary_failure_still_writes_nothing[empty-answer]
+> FAILED tests/test_stage2.py::test_a_free_round_with_an_ordinary_failure_still_writes_nothing[empty-answer-with-429-warning]
+> FAILED tests/test_stage2.py::test_a_rate_limited_member_beside_an_answer_keeps_the_free_round
+> FAILED tests/test_stage2.py::test_a_failed_stage_after_the_drop_names_the_drop
+> FAILED tests/test_stage2_terms_expiry.py::test_expiry_warning_window_on_preparation_and_review
+> FAILED tests/test_stage2_terms_expiry.py::test_saved_admission_cannot_authorize_an_expired_call
+> FAILED tests/test_stage2_terms_expiry.py::test_terms_evaluation_never_renews_the_declaration
+> FAILED tests/test_stage2_terms_expiry.py::test_expiry_preserves_prior_admission_guards
+> FAILED tests/test_stage2_terms_expiry.py::test_expiry_warnings_survive_receipt_round_and_release
+> FAILED tests/test_stage2.py::test_round_three_starts_after_a_fixed_round_two_row
+> 167 failed, 8509 passed, 17 skipped, 6 warnings in 920.56s (0:15:20)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 83868 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-1-20261208T113322844003Z-653c9d72.md
+> ````
+
+Stage-2 call, 2026-12-08: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1492 files, 6986 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> Terms warning: the data terms of deepseek-v4.1-flash expire on 2026-10-31 (1 day left)
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> Availability checked: 2026-12-08T11:53:29+00:00
+> Reachable: acme-v1-free, beacon-2-free, deepseek-v4.1-flash, mimo-v2.6-flash, mimo-v2.6-pro
+> Free swarm: acme-v1-free, beacon-2-free
+> Flash swarm: deepseek-v4.1-flash, mimo-v2.6-flash, mimo-v2.6-pro
+> Paid ladder: none
+> Terms warning: the data terms of deepseek-v4.1-flash expire on 2026-10-31 (1 day left)
+> Reachability is a point-in-time result, not a billing or review-quality measurement.
+> Report this selection in the main conversation, then run review-loop demo --availability-reported d720dd3016cdf2bd16bd9b39a31cb0f4bab04944939b612e474768f17e49f05d
+> ----------------------------- Captured stderr call -----------------------------
+> review-loop: Notice: the data terms of deepseek-v4.1-flash expire on 2026-10-31 (1 day left).
+> refused: review_loop: the central review declaration is missing; no call is started
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_a_failed_stage_after_the_drop_names_the_drop
+> FAILED tests/test_stage2.py::test_a_free_round_with_an_ordinary_failure_still_writes_nothing[empty-answer-with-429-warning]
+> FAILED tests/test_stage2.py::test_an_attempt_without_a_round_leaves_a_line_and_admits_the_retry
+> FAILED tests/test_stage2.py::test_a_short_value_of_a_credential_named_key_is_scrubbed[FOO_TOKEN]
+> FAILED tests/test_stage2.py::test_a_rate_limited_free_round_moves_on_to_the_flash_swarm
+> FAILED tests/test_stage2.py::test_a_dropped_catalog_id_carries_no_control_bytes
+> FAILED tests/test_stage2.py::test_a_findings_file_without_a_header_is_left_without_one
+> FAILED tests/test_stage2.py::test_a_short_value_of_a_credential_named_key_is_scrubbed[SERVICE_PASSWORD]
+> FAILED tests/test_stage2.py::test_each_kept_block_names_its_member - Assertio...
+> FAILED tests/test_stage2.py::test_a_rate_limited_member_beside_an_answer_keeps_the_free_round
+> FAILED tests/test_stage2.py::test_every_retained_answer_block_carries_its_attribution[False]
+> FAILED tests/test_stage2.py::test_a_lost_record_after_a_failed_attempt_still_stops_the_loop
+> FAILED tests/test_stage2.py::test_a_free_round_with_an_ordinary_failure_still_writes_nothing[other-exit]
+> FAILED tests/test_stage2.py::test_a_short_value_of_a_credential_named_key_is_scrubbed[client_secret]
+> FAILED tests/test_stage2.py::test_every_retained_answer_block_carries_its_attribution[True]
+> FAILED tests/test_stage2.py::test_a_release_after_a_restart_needs_a_new_verdict
+> FAILED tests/test_stage2.py::test_a_lost_record_stops_release_and_the_loop - ...
+> FAILED tests/test_stage2.py::test_a_free_round_with_an_ordinary_failure_still_writes_nothing[empty-answer]
+> FAILED tests/test_stage2.py::test_a_short_value_of_a_credential_named_key_is_scrubbed[API_KEY]
+> FAILED tests/test_stage2.py::test_every_secrets_value_is_scrubbed_from_loop_answers_and_errors
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_auth_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_api_key_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[APIKEY]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[BEARER]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_pass_value]
+> FAILED tests/test_stage2.py::test_mechanism_review_prompts_describe_suffix - ...
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_apikey_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_bearer_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[PAT]
+> FAILED tests/test_stage2.py::test_round_three_starts_after_a_fixed_round_two_row
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_key_value]
+> FAILED tests/test_stage2.py::test_every_prompt_asks_to_read_nothing_outside
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[API_KEY]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[PASS]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_pat_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[AUTH]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[TOKEN]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[SECRET]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_password_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[CREDENTIAL]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[KEY]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[CREDENTIALS]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_token_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_secret_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[PASSWD]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_credential_value]
+> FAILED tests/test_stage2.py::test_the_next_round_waits_for_the_repair - Asser...
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_credentials_value]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[PASSWORD]
+> FAILED tests/test_stage2.py::test_short_credentials_under_common_names_are_scrubbed[service_passwd_value]
+> FAILED tests/test_stage2_availability.py::test_each_record_verb_is_refused_by_its_own_lock[review-loop]
+> FAILED tests/test_stage2_availability.py::test_an_accepted_receipt_is_spent_by_the_round_that_is_written
+> FAILED tests/test_stage2_availability.py::test_paid_review_can_start_without_a_free_candidate
+> FAILED tests/test_stage2_availability.py::test_preparation_filters_failures_and_requires_main_chat_report
+> FAILED tests/test_stage2_terms_expiry.py::test_expiry_warning_window_on_preparation_and_review
+> FAILED tests/test_stage2_terms_expiry.py::test_expiry_preserves_prior_admission_guards
+> FAILED tests/test_stage2_availability.py::test_receipts_of_two_worktrees_do_not_meet
+> FAILED tests/test_stage2_terms_expiry.py::test_expiry_warnings_survive_receipt_round_and_release
+> FAILED tests/test_stage2_terms_expiry.py::test_saved_admission_cannot_authorize_an_expired_call
+> FAILED tests/test_stage2_availability.py::test_a_maintainer_restart_lets_a_released_run_be_prepared_again
+> FAILED tests/test_stage2_terms_expiry.py::test_terms_evaluation_never_renews_the_declaration
+> 61 failed, 40 passed in 12.49s
+>
+> Standard error, last lines:
+> Exception ignored in atexit callback: <function cleanup_numbered_dir at 0x1064953a0>
+> Traceback (most recent call last):
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 372, in cleanup_numbered_dir
+>     try_cleanup(path, consider_lock_dead_if_created_before)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 341, in try_cleanup
+>     maybe_delete_a_numbered_dir(path)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 293, in maybe_delete_a_numbered_dir
+>     rm_rf(garbage)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 168, in rm_rf
+>     shutil.rmtree(str(path), onexc=onerror)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 759, in rmtree
+>     _rmtree_safe_fd(stack, onexc)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 674, in _rmtree_safe_fd
+>     topfd = os.open(name, os.O_RDONLY | os.O_NONBLOCK, dir_fd=dirfd)
+>             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+>   File "<repo>/tests/stand_in_log_guard.py", line 134, in os_open
+>     check(path, "os.open")
+>   File "<repo>/tests/stand_in_log_guard.py", line 119, in check
+>     raise RawStandInLogAccess(message)
+> stand_in_log_guard.RawStandInLogAccess: raw os.open of the declared stand-in counter calls.jsonl.counts.json at <repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py:168: use atomic_test_log.append_counted
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-2-20261208T113322844003Z-653c9d72.md
+> ```
+
+Stage-2 call, 2026-12-08: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1492 files, 6988 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +29 -19
+> - `scripts/stage2_review_policy.py` +2 -2
+> - `tests/test_stage2.py` +31 -2
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 322 lines of this gate left out …]
+> E        +  where 'INFO  (1):\n  - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts\nINFO  (1):\n  - leak check clean: 34 ...en-gw2/test_ineligible_flash_member_i0/state/coding-harness/stage2/demo@649806d1/loop.md: 2 rows from 2 of 2 members\n' = CaptureResult(out='INFO  (1):\n  - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts\nINFO  (1):\n  - lea...from 2 of 2 members\n', err='review-loop: Notice: in the live catalog without a terms reading: deepseek-v4.1-flash.\n' [… 5 characters left out …]
+> E        +    where CaptureResult(out='INFO  (1):\n  - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts\nINFO  (1):\n  - lea...from 2 of 2 members\n', err='review-loop: Notice: in the live catalog without a terms reading: deepseek-v4.1-flash.\n') = readouterr()
+> E        +      where readouterr = <_pytest.capture.CaptureFixture object at 0x117b86b40>.readouterr
+>
+> tests/test_stage2.py:27127: AssertionError
+> ______ test_ineligible_flash_member_is_named_and_skipped[undeclared-paid] ______
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-nu_dmx96/pytest-of-mikypiky/...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> capsys = <_pytest.capture.CaptureFixture object at 0x117bf7da0>
+> member = 'undeclared-paid'
+>
+>     @pytest.mark.parametrize("member", [TEST_FLASH[0], "undeclared-paid"])
+>     def test_ineligible_flash_member_is_named_and_skipped(
+>         world: World, capsys: pytest.CaptureFixture[str], member: str
+>     ) -> None:
+>         path = world.root / "model-endpoints.yaml"
+>         data = yaml.safe_load(path.read_text())
+>         entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+>         entry["flash_swarm"] = [member, TEST_FLASH[1]]
+>         entry["modelle_terms"].pop(member, None)
+>         path.write_text(yaml.safe_dump(data), encoding="utf-8")
+>         world.script(pi=[{"stdout": rows(1)}] * 3)
+>         assert world.run("review-loop") == 0
+> >       assert member in capsys.readouterr().out
+> E       AssertionError: assert 'undeclared-paid' in 'INFO  (1):\n  - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts\nINFO  (1):\n  - leak check clean: 34 ...en-gw2/test_ineligible_flash_member_i1/state/coding-harness/stage2/demo@c57beb2f/loop.md: 2 rows from 2 of 2 members\n'
+> E        +  where 'INFO  (1):\n  - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts\nINFO  (1):\n  - leak check clean: 34 ...en-gw2/test_ineligible_flash_member_i1/state/coding-harness/stage2/demo@c57beb2f/loop.md: 2 rows from 2 of 2 members\n' = CaptureResult(out='INFO  (1):\n  - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts\nINFO  (1):\n  - lea...st_ineligible_flash_member_i1/state/coding-harness/stage2/demo@c57beb2f/loop.md: 2 rows from 2 of 2 members\n', err='' [… 5 characters left out …]
+> E        +    where CaptureResult(out='INFO  (1):\n  - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts\nINFO  (1):\n  - lea...st_ineligible_flash_member_i1/state/coding-harness/stage2/demo@c57beb2f/loop.md: 2 rows from 2 of 2 members\n', err='') = readouterr()
+> E        +      where readouterr = <_pytest.capture.CaptureFixture object at 0x117bf7da0>.readouterr
+>
+> tests/test_stage2.py:27127: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=62186) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:29715: DeprecationWarning: This process (pid=62183) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_ineligible_paid_models_are_skipped_and_named
+> FAILED tests/test_stage2.py::test_an_endpoint_the_declaration_does_not_clear_refuses[no-model-review-loop-opencode-go]
+> FAILED tests/test_stage2.py::test_an_endpoint_the_declaration_does_not_clear_refuses[no-framework-review-loop-opencode-go]
+> FAILED tests/test_stage2.py::test_an_endpoint_the_declaration_does_not_clear_refuses[no-residency-review-loop-opencode-go]
+> FAILED tests/test_stage2.py::test_free_round_needs_no_eligible_paid_ladder - ...
+> FAILED tests/test_stage2.py::test_ineligible_flash_member_is_named_and_skipped[deepseek-v4.1-flash]
+> FAILED tests/test_stage2.py::test_ineligible_flash_member_is_named_and_skipped[undeclared-paid]
+> 7 failed, 8669 passed, 17 skipped, 6 warnings in 1269.55s (0:21:09)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 83933 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-3-20261208T113322844003Z-653c9d72.md
+> ````
