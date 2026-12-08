@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-11-10
 last_reviewed: 2026-12-04
-updated: 2026-12-05
+updated: 2026-12-08
 owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: codex, version: "2026-11-10"}

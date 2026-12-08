@@ -4,7 +4,7 @@ category: research
 status: accepted
 created: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-08
 owner: framework-architect
 provenance: ai-drafted-reviewed
 produced_by: {kind: llm-session, name: claude-code, version: "Opus 5.5, 2026-12-04"}

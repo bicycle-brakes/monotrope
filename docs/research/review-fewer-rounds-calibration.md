@@ -2,7 +2,7 @@
 title: "Review-fewer-rounds calibration export — the contract for the shadow evidence"
 category: research
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-08
 last_reviewed: 2026-12-04
 owner: framework-architect
 status: draft
