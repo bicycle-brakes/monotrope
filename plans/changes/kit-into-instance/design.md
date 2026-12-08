@@ -28,15 +28,15 @@ Chosen: the isolated folder, with a pinned three-way update, following decisions
 
 ## Interfaces
 
-The harness command receives a target and a locally available pinned source revision; it reports changes, conflicts and verification results. The installed runner reads the project's model registry and kit-format gate list under `monotrope/config/`; the project supplies their contents. No provider is contacted by installation.
+The harness command receives a target and a locally available pinned source revision; it reports changes, conflicts and verification results. The installed runner reads the project's model registry and kit-format gate list under `monotrope/config/`; the project supplies their contents. No provider is contacted by installation. Missing templates are reported by update and explicitly created only when never recorded; empty gates leave an unverified lock state.
 
 ## Data model
 
-The unified manifest classifies source paths and write-once templates. `monotrope/harness.lock.yaml`, written by install and update, records the source commit, kit-base checksums, template flags and old bases for unresolved conflicts; old source contents must be available locally for three-way update. The project owns its gate and model declarations and root templates after creation.
+The unified manifest classifies source paths and write-once templates. `monotrope/harness.lock.yaml`, written by install and update, records the source commit, kit-base checksums, template flags and old bases and incoming digests for pending conflicts; old source contents must be available locally for three-way update. The project owns its gate and model declarations and root templates after creation.
 
 ## ADR draft
 
-Proposed in `docs/adr/0027-kit-instance-boundary.md`; acceptance occurs on merge.
+Proposed in `docs/adr/0028-kit-instance-boundary.md`; acceptance occurs on merge.
 
 ## Architecture delta
 
@@ -57,7 +57,7 @@ flowchart LR
 
 **Changed**
 
-- One manifest supplies the kit and export classifications; runner paths distinguish kit and project roots.
+- One manifest supplies kit classifications; the unused export manifest is removed; runner paths distinguish kit and project roots.
 
 **Removed**
 

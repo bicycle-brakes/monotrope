@@ -14,7 +14,7 @@ produced_by: {kind: llm-session, name: codex, version: "2026-12-08"}
 review: {status: pending, approved_by: null, approved_at: null}
 tags: [spec, kit]
 class: architectural
-adr_files: [docs/adr/0027-kit-instance-boundary.md]
+adr_files: [docs/adr/0027-kit-instance-boundary.md, docs/adr/0028-kit-instance-boundary.md]
 neighbours: [plans/changes/adr-0021-consumed-ladder/spec.md, plans/changes/archive/2026-09-30-template-bundle/spec.md, plans/changes/codeowners-coverage/spec.md, plans/changes/harness-decide-adr/spec.md, plans/changes/implement-without-zai/spec.md, plans/changes/research-currency/spec.md]
 ---
 
@@ -29,7 +29,7 @@ Install and update a pinned kit in a project while preserving project ownership 
 
 ## Acceptance criteria
 
-1. When a user runs `python3 scripts/harness.py kit install <target>`, the travelling mechanism files are installed under `monotrope/kit/`, mirroring their source paths.
+1. When a user runs the source harness `kit install <target>`, mechanism files are installed under `monotrope/kit/` by kit-relative path, both before and after the home move.
    *Refuted by:* A classified file is missing or installed elsewhere.
    *Basis:* `decisions.md#Q-8`, `decisions.md#Q-20`
 
@@ -41,7 +41,7 @@ Install and update a pinned kit in a project while preserving project ownership 
    *Refuted by:* A missing integration is not created, an existing file is replaced, or update replaces the template.
    *Basis:* `decisions.md#Q-11`, `decisions.md#Q-16`, `decisions.md#Q-18`
 
-4. When a manifest-declared mechanism file is missing from the selected commit, install or update exits 2 without target writes.
+4. When an exact-path mechanism rule matches no file in the selected commit, install or update exits 2 without target writes.
    *Refuted by:* A target file changes or the exit status differs.
    *Basis:* `decisions.md#Q-17`
 
@@ -49,7 +49,7 @@ Install and update a pinned kit in a project while preserving project ownership 
    *Refuted by:* Any target or outside file changes, or the exit status differs.
    *Basis:* `decisions.md#Q-18`
 
-6. When install selects a source revision, it reads git objects at source HEAD or the commit given by `--ref <commit>`, without downloading.
+6. When install or update selects a source revision, it reads both content and manifest from git objects at source HEAD or the commit given by `--ref <commit>`, without downloading; a revision before the first installable commit is refused with exit 2 and that commit is named.
    *Refuted by:* Dirty working-tree content is copied, a different revision is used, or a download occurs.
    *Basis:* `decisions.md#Q-9`, `decisions.md#Q-18`
 
@@ -61,7 +61,7 @@ Install and update a pinned kit in a project while preserving project ownership 
    *Refuted by:* A nonconflicting local edit is discarded or config or work is merged.
    *Basis:* `decisions.md#Q-9`, `decisions.md#Q-19`, `decisions.md#Q-20`
 
-9. When a text merge conflicts, update writes nonconflicting changes, marks and reports each conflict, exits 3 and records its old base alongside the new pin.
+9. When a text merge conflicts, update writes nonconflicting changes and marks each conflict.
    *Refuted by:* A conflict is silent, unmarked, lost on the next update, or returns another status.
    *Basis:* `decisions.md#Q-9`, `decisions.md#Q-19`
 
@@ -73,7 +73,7 @@ Install and update a pinned kit in a project while preserving project ownership 
    *Refuted by:* The local file is silently deleted.
    *Basis:* `decisions.md#Q-9`, `decisions.md#Q-19`
 
-12. When an upstream addition meets an untracked file in `monotrope/kit/`, update reports a conflict.
+12. When an upstream addition meets a file not recorded in the lock under `monotrope/kit/`, update reports a conflict, whether or not git tracks it.
    *Refuted by:* The existing file is silently overwritten.
    *Basis:* `decisions.md#Q-9`, `decisions.md#Q-19`
 
@@ -85,31 +85,31 @@ Install and update a pinned kit in a project while preserving project ownership 
    *Refuted by:* The operation writes files, downloads the commit or returns another status.
    *Basis:* `decisions.md#Q-9`, `decisions.md#Q-18`
 
-15. When install finds `monotrope/` or its lock already present, it exits 2 without writes and points to `kit update`.
+15. When ordinary install finds `monotrope/` or its lock already present, it exits 2 without writes and points to `kit update`.
    *Refuted by:* It overwrites the kit, writes files or omits the update direction.
    *Basis:* `decisions.md#Q-9`, `decisions.md#Q-20`
 
-16. When the target is not a git repository or has uncommitted changes, install or update exits 2 without writes.
+16. When the target is not a git repository or has modified tracked files, install or update exits 2 without writes; ignored and untracked files do not count as modified tracked files.
    *Refuted by:* It modifies such a target or returns another status.
    *Basis:* `decisions.md#Q-16`, `decisions.md#Q-17`
 
-17. When install or update runs, it follows the target repository writing-session admission rules.
-   *Refuted by:* It writes despite another session whose ownership rules forbid the write.
-   *Basis:* `decisions.md#Q-17`
+17. When an update leaves any file pending, it retains its old base in the lock, records the incoming digest, writes the incoming content as `<name>.kit-incoming`, reports each pending file, exits 1 and skips target gates.
+   *Refuted by:* A pending file loses its base or lock entry, incoming content, report, exit status or gate skip.
+   *Basis:* `decisions.md#Q-19`
 
 18. When install or update completes copying, it reports each changed file.
    *Refuted by:* A changed file is missing from the report.
    *Basis:* `decisions.md#Q-16`
 
-19. When install or update completes without a merge conflict, it runs the target commands declared in the kit-format gate list under `monotrope/config/`.
-   *Refuted by:* A declared gate is skipped.
+19. When install or update has no pending files, it runs locally placed gates through the kit scheduler, reports hosted and drift gates as skipped, and reports advisory or report failures without failing the command.
+   *Refuted by:* An eligible gate is skipped contrary to scheduler rules, a skip is unreported, or a nonblocking failure changes the exit status.
    *Basis:* `decisions.md#Q-10`, `decisions.md#Q-20`
 
-20. When the target gate list is missing or empty, install or update reports that verification did not run and exits 1 after writing files and lock.
-   *Refuted by:* It reports success, fails to explain the missing verification, or leaves no lock.
+20. When the target gate list is missing or empty, install or update exits 0 after writing files and lock, reports that nothing was verified and marks the target unverified in the lock.
+   *Refuted by:* It claims verification, fails to report it, omits the lock state or exits nonzero.
    *Basis:* `decisions.md#Q-10`, `decisions.md#Q-16`, `decisions.md#Q-20`
 
-21. When a target gate fails, install or update reports the failure and exits 1.
+21. When a blocking target gate fails, install or update reports the failure and exits 1.
    *Refuted by:* A failing gate returns success.
    *Basis:* `decisions.md#Q-10`, `decisions.md#Q-16`
 
@@ -121,8 +121,8 @@ Install and update a pinned kit in a project while preserving project ownership 
    *Refuted by:* The target gains a commit.
    *Basis:* `decisions.md#Q-16`
 
-24. When kit and export classify source paths, both consume one manifest with one role per prefix and export uses the travelling set.
-   *Refuted by:* A second independent manifest controls export or the two outputs differ.
+24. When source paths are classified, one manifest supplies one role per prefix and the independent export manifest is removed.
+   *Refuted by:* A second independent classification remains.
    *Basis:* `decisions.md#Q-7`
 
 25. When this change is delivered, the runner and pinned Pi files travel with the kit after the model registry has landed.
@@ -141,24 +141,24 @@ Install and update a pinned kit in a project while preserving project ownership 
    *Refuted by:* The test silently passes, lacks the Pi installation direction, or runs by default.
    *Basis:* `decisions.md#Q-14`, `decisions.md#Q-18`, `decisions.md#Q-20`
 
-29. When a fresh git repository receives the kit, install creates the reference areas `monotrope/kit/`, `monotrope/config/` and `monotrope/work/`, including project work areas for changes, decisions, ADRs and handovers and configuration skeletons for gates, models, limits and roles.
+29. When a git repository receives the kit, install creates the reference areas `monotrope/kit/`, `monotrope/config/` and `monotrope/work/`, including project work areas for changes, decisions, ADRs and handovers and configuration skeletons for gates, models, limits and roles.
    *Refuted by:* An area or skeleton is missing.
    *Basis:* `decisions.md#Q-5`, `decisions.md#Q-20`
 
-30. When an existing repository receives the kit, install reports differences from the reference layout without moving its existing files.
-   *Refuted by:* A difference is omitted or an existing file is moved.
+30. When a repository has any root work path among `plans/changes/`, `decisions/`, `docs/adr/` and `docs/journal/handover/`, install reports each existing path as a layout difference without moving it.
+   *Refuted by:* An existing listed path is omitted or moved.
    *Basis:* `decisions.md#Q-5`, `decisions.md#Q-16`, `decisions.md#Q-20`
 
 31. When a travelling component resolves a path, kit paths resolve from the kit root and project declarations and work from their respective project roots.
    *Refuted by:* A planted project-path reference resolves inside the kit or a kit-path reference resolves in project work.
    *Basis:* `decisions.md#Q-11`, `decisions.md#Q-20`, `decisions.md#Q-22`
 
-32. When the home repository is migrated, its kit, declarations and work move into the same three areas and path references continue to resolve.
+32. When the home repository is migrated, mechanism and template files move into kit, declarations into config, the four root work paths into work, all other files remain at root, and references resolve at their new locations.
    *Refuted by:* A home component still depends on the old layout or a file is lost.
    *Basis:* `decisions.md#Q-20`, `decisions.md#Q-22`
 
-33. When the tracked migration script is run on an open branch before merging moved main, it carries that branch’s changes across the move without deleting or abandoning its worktree.
-   *Refuted by:* A representative open branch cannot retain its changes through the script and merge.
+33. When the tracked migration script runs on an open branch before merging moved main, it carries an edit, addition and deletion in moved paths and an added path reference across the move without removing or resetting a branch or worktree.
+   *Refuted by:* Any of those changes is lost or a git subcommand removes or resets a branch or worktree.
    *Basis:* `decisions.md#Q-22`
 
 34. When the reference layout is installed, project work has `monotrope/work/plans/changes/`, `monotrope/work/decisions/`, `monotrope/work/docs/adr/` and `monotrope/work/docs/journal/handover/`.
@@ -169,13 +169,37 @@ Install and update a pinned kit in a project while preserving project ownership 
    *Refuted by:* A root integration has a travelling mechanism role or no template role.
    *Basis:* `decisions.md#Q-11`, `decisions.md#Q-16`, `decisions.md#Q-18`
 
-36. When the export command runs, it remains available and reads the unified classification.
-   *Refuted by:* The command disappears or reads the removed independent export manifest.
-   *Basis:* `decisions.md#Q-7`
+36. When the kit probe runs, it builds its throwaway target through kit install in the installed layout.
+   *Refuted by:* The probe builds at the target root or bypasses install.
+   *Basis:* `decisions.md#Q-7`, `decisions.md#Q-20`
+
+37. When install renders root templates, CI uses the target gate list, hooks use the policy renderer and kit paths, agents are generic workflow agents, and AGENTS is a workflow skeleton with a marked project section.
+   *Refuted by:* A template contains source-project-specific agents or paths, or CI runs the kit probe.
+   *Basis:* `decisions.md#Q-11`, `decisions.md#Q-18`
+
+38. When a newer kit requires an absent template or skeleton, update reports each missing path and exits 1 without creating it outside the kit; `kit install --missing` creates only absent files never recorded in the lock.
+   *Refuted by:* Update creates such a file, fails to report it, or the missing mode restores a previously recorded deletion.
+   *Basis:* `decisions.md#Q-16`, `decisions.md#Q-20`
+
+39. When install creates configuration skeletons, it writes `gates.yaml` empty with commented examples, empty model declarations in `model-registry.yaml` and `model-endpoints.yaml`, kit defaults in `harness-limits.yaml` and `research-swarm-limits.yaml`, and classes without source paths in `provenance.yaml` under `monotrope/config/`.
+   *Refuted by:* A named skeleton or its required content is missing, or project-owned limits or roles are classified as mechanism.
+   *Basis:* `decisions.md#Q-6`, `decisions.md#Q-20`
+
+40. When update selects the locked commit it exits 0 without changes; an ancestor or unrelated commit is refused with exit 2, and omitted `--ref` selects source HEAD.
+   *Refuted by:* A downgrade is applied, the same pin changes files, or the default differs.
+   *Basis:* `decisions.md#Q-9`
+
+41. When a pending update becomes clean, its obsolete `.kit-incoming` companion is removed.
+   *Refuted by:* The obsolete companion remains or enters the lock as a kit file.
+   *Basis:* `decisions.md#Q-19`
+
+42. When the manifest and lock identify a kit file, they use its kit-relative path and the manifest identifies the kit root at the selected revision.
+   *Refuted by:* An update across the home move treats the same kit-relative file as a rename.
+   *Basis:* `decisions.md#Q-20`, `decisions.md#Q-22`
 
 ## Non-goals
 
-- The real project proof and friction log are separate work; release to other users follows that proof.
+- A new export command is out of scope. The real project proof and friction log are separate work; release to other users follows that proof.
 - Building the model registry, changing a project's disclosure decisions or moving its existing files.
 - Running the source repository's large runner test file in the target.
 
@@ -185,11 +209,11 @@ Receiving projects retain control of their existing files, tracker, decisions, o
 
 ## Definition of Done
 
-- `make verify` green; the decision pull request includes `docs/adr/0027-kit-instance-boundary.md` and the changed kit documentation.
+- `make verify` green; the decision pull request includes `docs/adr/0028-kit-instance-boundary.md` and the changed kit documentation.
 - Protected areas and non-goals checked against the pull request file list.
-- The pull request closes `coding-harness-2uk`; its last commit carries `Closes-Bead: coding-harness-2uk`.
+- The first pull request carries the ADR at its pre-move path; the separate final home-move pull request closes `coding-harness-2uk` with `Closes-Bead: coding-harness-2uk` in its last commit. Each names paths valid at its own head.
 - Special runs: a fresh and an existing fixture installation and update, with commits recorded in the pull request.
 
 ## Open decisions
 
-[DETAIL] The work subpaths mirror the existing project concepts and export remains callable, because both choices preserve recognizable work and the existing interface. Empty verification is a failure, and the lock is written before verification, so a failed gate leaves a repeatable base. Text conflicts retain their old base in the lock, so a later update can retry them. These choices and the remaining review details are recorded in `decisions.md` under the first spec review.
+[DETAIL] The work subpaths mirror existing project concepts for familiarity; no export command exists, so none is claimed. Empty verification is reported as unverified, and the lock is written before verification, so a failed gate leaves a repeatable base. Pending conflicts retain their old base in the lock, so a later update can retry them. Parallel writing sessions remain governed by the target’s own rules; no unverifiable admission check is claimed. A fresh target lacks both `monotrope/` and the four root work paths; other accepted targets receive the same new areas and a difference report. Prefix rules may match no files. The first installable revision is named on refusal. The third review’s details are recorded in `decisions.md` (S-31–S-47). The earlier review details are also recorded in `decisions.md`.

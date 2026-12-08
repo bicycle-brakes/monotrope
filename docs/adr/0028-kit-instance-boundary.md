@@ -1,5 +1,5 @@
 ---
-title: "ADR 0027 — Isolate and pin the kit in each project"
+title: "ADR 0028 — Isolate and pin the kit in each project"
 category: adr
 status: accepted
 created: 2026-12-08
@@ -12,7 +12,7 @@ review: {status: pending, approved_by: null, approved_at: null}
 tags: [adr, kit]
 ---
 
-# ADR 0027 — Isolate and pin the kit in each project
+# ADR 0028 — Isolate and pin the kit in each project
 
 * Status: accepted by merge; proposed until then. Amends no decision and supersedes no ADR.
 * Review: maintainer, 2026-12-07–08 · Decider: maintainer · prepared by Codex.
@@ -34,7 +34,7 @@ The kit has no install or update command and its source layout collides with exi
 
 ## Decision
 
-Chosen option: isolate and pin. Kit-owned files reside under `monotrope/`; root integrations are project-owned after initial creation. A lock records the source commit and copied checksums; updates use a three-way merge. One manifest governs kit and export. The runner uses the target's model registry and kit-format gate list.
+Chosen option: isolate and pin. Kit-owned files reside under `monotrope/`; root integrations are project-owned after initial creation. A lock records the source commit and copied checksums; updates use a three-way merge. One manifest governs kit classification; the unused export manifest is removed. The runner uses the target's model registry and kit-format gate list.
 
 ## Consequences
 
