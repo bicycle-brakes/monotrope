@@ -84,3 +84,38 @@ The probe runs in process (`probe.fahre()` and `probe.pruefe()`, script `measure
 Form B (bare, PATH's `python3`, 3.9.6, `env -u PYTHON python3 scripts/kit/probe.py --strict`) stops at import at both commits: `ModuleNotFoundError: No module named 'yaml'`, and the venv guard cannot re-execute under 3.9 (`venv-guard: the dependency 'yaml' is missing ... run make venv`). It is recorded and shows nothing, as decided (S-19).
 
 **Reproduction of the failure (criterion 5), at base `122dfd932`:** a kit copy built by `probe._baue()` into an empty directory (no `.venv`); the first `python3` on PATH is `/usr/bin/python3`, Python 3.9.6, which does not import PyYAML. Command: `env -u PYTHON bash scripts/verify_all.sh --list`. Output: `no python3 with PyYAML — build the locked environment with make venv, or set $PYTHON` (`scripts/verify_all.sh` exits 2 at that line; the recorded `exit 0` in the job log is the pipe's `tail`). This is the message both named cases meet in the throwaway repository when the probe hands no `PYTHON` down; with the fix the probe hands its own interpreter down and both cases are green in form C.
+
+## Measurement with complete commands and exit statuses — 2026-12-08 (orchestrator, detached job `20261208T004405Z-01625f`; phase-6 row F-1)
+
+Each command ran from the checkout root; `<checkout>` is the worktree of the commit named. Head is `fc256d8e86ede89bcad8fac9d962f385f1384737` (code as `7fc7dd737`, tests as `fbf309ed2`); base is `122dfd9320e91711d4e68e0284ca444d3deb7a08`.
+
+| Commit | Command | Exit | Probe verdict |
+|---|---|---|---|
+| head | `PYTHON="<checkout>/.venv/bin/python" .venv/bin/python scripts/kit/probe.py --strict` | 0 | 1,754 of 1,806 cases carry (97 %), no BLOCK |
+| head | `env -u PYTHON python3.12 scripts/kit/probe.py --strict` | 0 | 1,754 of 1,806 cases carry (97 %), no BLOCK |
+| head | `env -u PYTHON python3 scripts/kit/probe.py --strict` (3.9.6) | 1 | stops at import: venv-guard, PyYAML missing |
+| base | `PYTHON="<checkout>/.venv/bin/python" .venv/bin/python scripts/kit/probe.py --strict` | 0 | 1,754 of 1,806 cases carry (97 %), no BLOCK |
+| base | `env -u PYTHON python3.12 scripts/kit/probe.py --strict` | 2 | BLOCK: 2 red cases without a declared reason; 1,752 of 1,806 carry |
+| base | `env -u PYTHON python3 scripts/kit/probe.py --strict` (3.9.6) | 1 | stops at import: venv-guard, PyYAML missing |
+
+Reproduction at base, in a kit copy built by `probe._baue()` without `.venv`, first `python3` on PATH `/usr/bin/python3` (3.9.6): `env -u PYTHON bash scripts/verify_all.sh --list` exits **2** with `no python3 with PyYAML — build the locked environment with make venv, or set $PYTHON`.
+
+The per-case table of the section above came from an in-process reading with this script, run as `<interpreter> measure_case.py` from the checkout root (the interpreters of forms A and C as above; each run exited 0 after printing):
+
+```python
+"""Run the kit probe in process and print what criterion 4 asks for (run from a checkout root)."""
+import os, sys, json
+sys.path.insert(0, os.getcwd()); sys.path.insert(0, os.path.join(os.getcwd(), "scripts")); sys.path.insert(0, os.path.join(os.getcwd(), "scripts", "kit"))
+import probe  # the venv guard may re-exec this process into the checkout's .venv
+named = ["tests.test_ci::test_runner_reports_what_it_cannot_run", "tests.test_ci::test_the_runner_still_admits_what_it_cannot_do_at_all"]
+faelle = probe.fahre()
+verdict = probe.pruefe(faelle)
+text = verdict.render()
+print(json.dumps({
+    "sys.executable": sys.executable, "version": sys.version.split()[0],
+    "PYTHON (caller)": os.environ.get("PYTHON"),
+    "cases": {n: ("absent" if n not in faelle else ("green" if faelle[n] else "red")) for n in named},
+    "case_count": len(faelle), "red_total": sum(1 for v in faelle.values() if not v),
+    "verdict_blocks": [l for l in text.splitlines() if l.startswith("BLOCK") or "red case" in l][:4],
+}, indent=1))
+```
