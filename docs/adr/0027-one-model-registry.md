@@ -20,7 +20,7 @@ tags: [adr, model-routing]
 
 ## Context
 
-At baseline `bf52f67f702b`, workflow model choices and admission checks are distributed among runner code, prompts and endpoint declarations (`plans/changes/one-model-registry/research.md`, 2026-12-02). Within `model-endpoints.yaml`, `opencode-go` membership was further split across separate lists (`modelle`, `modelle_terms`, `flash_swarm`, `free_stage.exclude`, `research_swarm.online_free.exclude`, and `spec_review.fallback_model`), so callers could enforce different membership or terms rules (`plans/changes/model-registry-admission/decisions.md` Q-1 to Q-5, Q-40 to Q-43). The maintainer chose one human-held registry, one central endpoint admission list with purpose subgroups, and one shared fail-closed admission boundary in front of every model call.
+At baseline `bf52f67f702b`, workflow model choices and admission checks are distributed among runner code, prompts and endpoint declarations (`plans/changes/archive/2026-12-08-one-model-registry/research.md`, 2026-12-02). Within `model-endpoints.yaml`, `opencode-go` membership was further split across separate lists (`modelle`, `modelle_terms`, `flash_swarm`, `free_stage.exclude`, `research_swarm.online_free.exclude`, and `spec_review.fallback_model`), so callers could enforce different membership or terms rules (`plans/changes/model-registry-admission/decisions.md` Q-1 to Q-5, Q-40 to Q-43). The maintainer chose one human-held registry, one central endpoint admission list with purpose subgroups, and one shared fail-closed admission boundary in front of every model call.
 
 ## Decision Drivers
 

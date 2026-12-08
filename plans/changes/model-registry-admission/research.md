@@ -17,10 +17,10 @@ tags: [research]
 
 # model registry admission — Research
 
-This change is the first slice of `plans/changes/model-registry-core/`, which itself re-sliced `plans/changes/one-model-registry/` (part 1). An implement attempt there stopped twice on 2026-12-08: the part is too large for one attempt, and the folder has used its four spec-review rounds (its decisions.md, "Re-slice along the 800-line border"). Phase 1 ran in the first folder and is not repeated here (orchestrator, 2026-12-08).
+This change is the first slice of `plans/changes/archive/2026-12-08-model-registry-core/`, which itself re-sliced `plans/changes/archive/2026-12-08-one-model-registry/` (part 1). An implement attempt there stopped twice on 2026-12-08: the part is too large for one attempt, and the folder has used its four spec-review rounds (its decisions.md, "Re-slice along the 800-line border"). Phase 1 ran in the first folder and is not repeated here (orchestrator, 2026-12-08).
 
-- Research: `plans/changes/one-model-registry/research.md` (four swarm runs of 2026-12-02, run `15b5502a` complete) and the evidence search for failure patterns in `plans/changes/model-registry-core/research.md`.
-- Decisions: every answered record and detail of `plans/changes/model-registry-core/decisions.md`, carried into this folder's `decisions.md`, with the slice of this change at its end.
+- Research: `plans/changes/archive/2026-12-08-one-model-registry/research.md` (four swarm runs of 2026-12-02, run `15b5502a` complete) and the evidence search for failure patterns in `plans/changes/archive/2026-12-08-model-registry-core/research.md`.
+- Decisions: every answered record and detail of `plans/changes/archive/2026-12-08-model-registry-core/decisions.md`, carried into this folder's `decisions.md`, with the slice of this change at its end.
 - Held inputs already on this branch: `model-registry.yaml` with its `provenance.yaml` entry, and the central model list with purposes in `model-endpoints.yaml` (commits `9f71b42a5`, `ee3d6aee0`, `32a7ec894`, `914ce6392`).
 - The second slice, `model-registry-routes`, follows this one; part 2 (bead `coding-harness-1nuy`) follows both.
 
@@ -40,5 +40,5 @@ The registry declares one pattern for `opencode-go`, the runner's `_RATE_LIMITED
 
 > Measured 2026-10-24 about 02:40–02:50 UTC on change review-verdict-validated: `prepare-loop` selected `longcat-2.5-preview-free` (its static probe passed), and `review-loop` round 1 failed twice with `pi call failed: exit 1 (429: Upstream request failed: Endpoint is unavailable.)`.
 
-The line matches the pattern twice (`429` and `unavailable`). No run identifier was recorded then; the registry names the change, the round and the model instead. For `openai-codex` and `claude-code-plan` no failure with a retained log line was found; their lists stay empty (`plans/changes/model-registry-core/research.md`, "Limit and unreachable-failure evidence for Codex and Claude").
+The line matches the pattern twice (`429` and `unavailable`). No run identifier was recorded then; the registry names the change, the round and the model instead. For `openai-codex` and `claude-code-plan` no failure with a retained log line was found; their lists stay empty (`plans/changes/archive/2026-12-08-model-registry-core/research.md`, "Limit and unreachable-failure evidence for Codex and Claude").
 

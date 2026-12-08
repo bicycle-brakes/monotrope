@@ -54,30 +54,30 @@ Check the detached job's exit using `python3 scripts/jobs.py list`; starting it 
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_model_registry.py::test_all_step_and_swarm_routes_resolve_from_registry — a route or runner limit still uses an independent value, a stage-1 route is missing or differs from Sonnet/Sonnet/Haiku, or a named manual phase is absent or has execution limits.
-- 2: not yet written tests/test_model_registry.py::test_registry_is_human_decided — an agent-editable registry is accepted.
-- 3: not yet written tests/test_model_registry.py::test_all_call_paths_use_shared_admission — a call bypasses admission or an explicit exception is lost.
-- 4: not yet written tests/test_model_registry.py::test_missing_invalid_and_expired_terms_refuse_all_routes — an invalid record dispatches.
-- 5: not yet written tests/test_model_registry.py::test_every_attempt_runs_leak_check — a retry or fallback dispatches without a scan.
-- 6: not yet written tests/test_model_registry.py::test_implement_and_repair_fallback_order — implement differs from Sonnet then Codex, repair differs from Codex twice then Sonnet, the off-switch fails to use one Sonnet route, a recognized limit or unreachable failure fails to skip the endpoint, or an unconfined Go write route is tried.
-- 7: not yet written tests/test_model_registry.py::test_codex_draft_and_review_effort — either dispatch uses another effort.
-- 8: not yet written tests/test_model_registry.py::test_codex_repair_effort — repair uses another effort.
-- 9: not yet written tests/test_model_registry.py::test_review_ladder_uses_declared_cost — list order overrides cost.
+- 1: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 2: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 3: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 4: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 5: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 6: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 7: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 8: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 9: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
 - 12: not a test — phase-6 review inspects the fixed registry and dispatch architecture; a new routing service or selection outside the declared cost policy refutes it.
 - 14: not a test — pull request review measures the implementation diff and verifies the split when it exceeds 800 added plus deleted lines excluding tests and generated files; one larger pull request refutes it.
 
-- 15: not yet written tests/test_model_registry.py::test_refusal_notifies_and_advances — a refused route dispatches or the next route is skipped without notice.
-- 16: not yet written tests/test_model_registry.py::test_limit_and_unreachable_failures_advance_preserving_retries — a recognized route-list failure retries its endpoint, an unmatched failure bypasses existing retries, or a cost-filled stage skips the endpoint rather than applying per-member rules.
-- 17: not yet written tests/test_model_registry.py::test_bounded_and_spike_explore_use_haiku — any model other than Haiku is selected.
-- 18: not yet written tests/test_model_registry.py::test_last_draft_fallback_is_sonnet — a model other than Sonnet or an effort other than medium is selected last.
-- 19: not yet written tests/test_model_registry.py::test_codex_implement_effort — implement uses a value other than medium.
+- 15: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 16: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 17: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 18: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 19: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
 
-- 21: not yet written tests/test_model_registry.py::test_agent_frontmatter_matches_registry — an omitted agent or changed model passes.
-- 22: not yet written tests/test_model_registry.py::test_seat_override_is_recorded_and_admitted — an research-ineligible or terms-invalid model is accepted, an eligible free model is refused, a selection persists, or the run record omits it.
-- 24: not yet written tests/test_model_registry.py::test_cost_filled_candidates_match_admitted_endpoint_models — the candidate set differs from admitted endpoint models.
+- 21: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 22: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 24: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
 
-- 26: not yet written tests/test_model_registry.py::test_purpose_membership_uses_one_endpoint_list — free discovery becomes fixed or has separate exclusions, the Flash subgroup omits an admitted paid ladder model, selection ignores reachability or cost order, or spec-review fallback and session ignore their specified purpose membership.
-- 27: not yet written tests/test_model_registry.py::test_flash_swarm_block_is_not_read — loop startup or skipped models depend on the block.
+- 26: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
+- 27: not a test — this change was re-sliced on 2026-12-08 and builds nothing; the criterion is carried by `model-registry-admission` or `model-registry-routes` (decisions.md, \"Re-slice along the 800-line border\").
 - 28: not a test — review every pattern against its run identifier, date and matched line in the registry and its excerpt in research; confirm research reports empty lists where no failure was observed; include unreachable-failure patterns.
 - 29: not a test — review the three prompt lines for the Sonnet draft fallback.
 
