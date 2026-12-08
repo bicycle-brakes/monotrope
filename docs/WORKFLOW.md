@@ -1538,9 +1538,10 @@ startup working directory, and passes it to every subscription Claude call:
 the keyless work routes (spec-review, the Sonnet fallback routes and the
 explicit `--stage2-off` routes), the research swarm's Claude seats and the
 Claude availability probe. Those calls then run on the account the calling
-session chose and share its usage limit, account state, caches and history
-with the live interactive profile. That shared state is accepted but its
-concurrent use and writes were not measured. Previously calls used the default
+session chose and share its usage limit. They also run in the same profile
+directory as the live interactive session; whether they read or write its
+account state, caches or history was not measured, and that possible sharing
+is accepted. Previously calls used the default
 profile, whose exhausted limit stopped spec-review on 2026-11-24. An unset or
 empty value passes nothing. A leading `~` is expanded, and a path that is not
 an existing directory is refused by name before the call starts.
