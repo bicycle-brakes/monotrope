@@ -10,21 +10,12 @@ superseded_by: null
 bead: coding-harness-3rtn
 owner: Data Architect
 provenance: ai-drafted-reviewed
-produced_by: {kind: llm-session, name: claude-code, version: "Haiku 5.5 exploration and Opus 5.5 research, 2026-11-09"}
+produced_by: {kind: llm-session, name: claude-code, version: "2026-11-09", model: "claude-haiku-5-5 (exploration), claude-opus-5-5 (research)"}
 review: {status: pending, approved_by: null, approved_at: null}
 tags: [research]
 ---
 
 # review fewer rounds — Research
-
-Phase 1 per [`prompts/01-explore.md`](../../../prompts/01-explore.md); this
-file is empty until it has run.
-
-> **Bring the provenance up to date.** The frontmatter says
-> `provenance: human-written` — that holds for this skeleton. Whoever fills it
-> with a language model sets `ai-drafted-reviewed` and adds `produced_by:` and
-> `review:` (`provenance.yaml`, class `ai-drafted-reviewed`,
-> `review_required: true`).
 
 Stage-2 call, 2026-11-09: explore · attempt 1 · route stage-1 · endpoint claude-code-plan · model claude-haiku-5-5 · reason research swarm returned report-format failures on its last two runs (bead coding-harness-1ga5) · leak check clean over 959 files, 3742 commits, 12 rules.
 

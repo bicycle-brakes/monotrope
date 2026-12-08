@@ -113,7 +113,9 @@ def test_commit_identity_plan_reruns_the_full_check_before_phase_6() -> None:
     assert "the full `make verify` runs on the final head" in steps
     assert "L1-20" in steps and "require_fresh_full_verification" in steps
     runner = _read(REPO_ROOT / "scripts" / "stage2.py")
-    review = runner.split("\ndef review(root: Path, change: str) -> None:", 1)
+    # The entry is found by its name and leading parameters: review-fewer-rounds added keyword-only
+    # parameters to it, and this test asks what the entry does, not how it is called.
+    review = runner.split("\ndef review(root: Path, change: str", 1)
     assert len(review) == 2, "the runner has no phase-6 entry `review`"
     body = review[1].split("\ndef ", 1)[0]
     assert "require_fresh_full_verification(" in body, "phase 6 starts a reviewer without the full check"
