@@ -537,3 +537,24 @@ Reviewer session: codex 01a2568d-80ba-76d3-a4a9-6fd940d275a3 — a fresh session
 Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 7042 commits, 12 rules.
 
 Runner restoration, 2026-12-08: repair · attempt 1 · route codex — lifecycle fields: plans/changes/night-allow-list/plan.md, plans/changes/night-allow-list/spec.md — unchanged
+
+Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 7057 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-08
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | base | tools/claude-code/night.py:105; scripts/night_session.py:125 | In a bare Git repository with a listed origin, `git rev-parse --show-toplevel` fails, so `project_root` falls back to the current directory. `origin_identity` still reads the bare repository’s origin, causing the launcher to grant Edit on that directory and `/night` to dispatch a terminal. A bare repository is outside a Git worktree and must receive neither behavior. [Criteria 3, 7] | Codex | fixed — tests/test_night_profile.py::test_bare_repository_gets_no_edit_grant_and_no_dispatch | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_tracker_trust.py::test_installer_and_helper_agree_on_list_path — fault: removes the trust-list path from the installer’s missing-list report — catches without switch: yes; the assertion compares the installer output with the helper’s path.
+
+Reviewed commit: da5a4a329f3f7ed2416a1e3d2de3c1ca54f56e34
+
+Phase 6 verdict: codex 01a2574a-4558-7450-be5b-0d6fc83b4fb4, 2026-12-08
+Reviewer session: codex 01a2574a-4558-7450-be5b-0d6fc83b4fb4 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 7057 commits, 12 rules.
+
+Runner restoration, 2026-12-08: repair · attempt 1 · route codex — lifecycle fields: plans/changes/night-allow-list/plan.md, plans/changes/night-allow-list/spec.md — unchanged

@@ -959,3 +959,40 @@ def test_two_installs_in_one_second_keep_both_backups(tmp_path: Path) -> None:
     for asset in assets:
         backups = list(asset.parent.glob(f"{asset.name}.bak-*"))
         assert sorted(path.read_text(encoding="utf-8") for path in backups) == ["first", "second"]
+
+
+def test_bare_repository_gets_no_edit_grant_and_no_dispatch(
+    workspace: SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A listed origin in a bare repository grants no worktree permission and opens no terminal."""
+    import shutil
+
+    bare = tmp_path / "bare.git"
+    subprocess.run(["git", "init", "--bare", str(bare)], check=True, capture_output=True)
+    subprocess.run(["git", "-C", str(bare), "remote", "add", "origin", LISTED_ORIGIN_SSH], check=True)
+    result = run_night(workspace, "hello", cwd=bare)
+    assert result.returncode == 0, result.stderr
+    allow = recorded_overlay(workspace)["permissions"]["allow"]
+
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    shutil.copy(NIGHT_PY, profile / "night.py")
+    shutil.copy(NIGHT_FRAGMENT, profile / "night-settings.json")
+    monkeypatch.syspath_prepend(str(REPO / "scripts"))
+    import night_session
+
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(profile))
+    monkeypatch.delenv("HARNESS_UNATTENDED", raising=False)
+    monkeypatch.chdir(bare)
+    monkeypatch.setattr(night_session, "on_macos", lambda: True)
+    monkeypatch.setattr(night_session.shutil, "which", lambda _: "/fake/osascript")
+    dispatched = []
+    monkeypatch.setattr(night_session.terminal_dispatch, "dispatch", lambda *args: (dispatched.append(args), ""))
+    status = night_session.main(["--", "hello"])
+    error = capsys.readouterr().err
+    assert allow == RECORDED_ALLOW and status == 2 and not dispatched and "matching checkout" in error, (
+        allow,
+        status,
+        dispatched,
+        error,
+    )

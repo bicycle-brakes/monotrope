@@ -122,6 +122,14 @@ def parse_origin_url(url: str) -> tuple[str, str, str] | None:
 def origin_identity(root: Path) -> tuple[str, str, str] | None:
     """The worktree's origin as a repository identity, or None when Git gives none that parses."""
     try:
+        worktree = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--is-inside-work-tree"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if worktree.returncode != 0 or worktree.stdout.strip() != "true":
+            return None
         done = subprocess.run(
             ["git", "-C", str(root), "remote", "get-url", "origin"],
             capture_output=True,
