@@ -44,7 +44,7 @@ At research baseline `0108217db175` on 2026-12-05, phase 2a starts with Opus and
    *Refuted by:* A later Opus round starts a Flash round.
    *Basis:* `decisions.md#Q-1`, `decisions.md#Q-9`
 
-5. When a Flash round runs, its passes run in parallel using the centrally declared OpenCode Go model and the configured spec-review call limit for each pass.
+5. When a Flash round runs, its passes run in parallel using the centrally declared OpenCode Go model and the configured spec-review call limit for each attempt of each pass.
    *Refuted by:* A pass uses a different model, runs sequentially, or ignores the configured call limit.
    *Basis:* `decisions.md#Q-9`
 
@@ -72,7 +72,7 @@ At research baseline `0108217db175` on 2026-12-05, phase 2a starts with Opus and
    *Refuted by:* A role text is added or the base prompt omitted.
    *Basis:* `decisions.md#Q-9`
 
-12. When a pass returns findings, each is recorded as a SPEC row with a unique ID identifying the pass and row, alongside the pass role name.
+12. When a pass returns findings, each is recorded as a SPEC row with a unique ID identifying the pass and row, alongside the declared pass role name, or the label `role-free` for the pass without a role.
    *Refuted by:* Two passes produce the same ID, a finding is lost, or its role name is absent.
    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-9`
 
@@ -96,7 +96,7 @@ At research baseline `0108217db175` on 2026-12-05, phase 2a starts with Opus and
    *Refuted by:* The call stops before Opus.
    *Basis:* `decisions.md#Q-4`
 
-18. When a pass fails after one retry, times out, or remains unreadable after one format reminder, its failure and reason are recorded.
+18. When a pass fails, including by timeout, after one retry, or remains unreadable after one format reminder, its failure and reason are recorded.
    *Refuted by:* The failure is silent.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-9`
 
@@ -120,7 +120,7 @@ At research baseline `0108217db175` on 2026-12-05, phase 2a starts with Opus and
    *Refuted by:* The implementation review ladder advances.
    *Basis:* `decisions.md#Q-7`
 
-24. When a leak check returns BLOCK for any pass, spec-review exits 2 without starting further passes, recording a skip or starting Opus.
+24. When a leak check returns BLOCK for any pass, spec-review exits 2 without starting any pass, recording a skip or starting Opus; all pass prompts are checked before any pass starts.
    *Refuted by:* The call continues, records a skip, starts Opus or exits with another code.
    *Basis:* `decisions.md#Q-9`
 
@@ -132,16 +132,16 @@ At research baseline `0108217db175` on 2026-12-05, phase 2a starts with Opus and
    *Refuted by:* Opus starts, the exit code differs, or the next step is absent.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-11`
 
-27. When a second consecutive Flash round is skipped, its record says Opus may start without a Flash round and the same call may proceed to Opus.
-   *Refuted by:* The record omits that permission or the skip blocks Opus.
+27. When a second consecutive Flash round is skipped, its record says Opus may start without a Flash round and the same call starts Opus.
+   *Refuted by:* The record omits that permission or the call stops before Opus.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-11`
 
-28. When the central declaration is missing, malformed, has an empty role list, a role without text, multiple role-free entries, a non-OpenCode Go model or a model not admitted on its terms, spec-review exits 2 before any model call and identifies the problem.
+28. When a call would start a Flash round and its central declaration is missing, malformed, has no named roles, a named role without text, anything other than exactly one role-free entry marked `free: true` without role text, a non-OpenCode Go model or a model not admitted on its terms, spec-review exits 2 before any model call and identifies the problem.
    *Refuted by:* A model call starts, the call does not exit 2, or the problem is not identified.
    *Basis:* `decisions.md#Q-9`
 
-29. When a role pass reports a finding required by its declared role text, spec-review accepts it even if it falls beyond the base prompt's three questions.
-   *Refuted by:* A contradiction reported under its declared role is discarded solely because it falls outside those questions.
+29. When the default role texts are reviewed, each explicitly asks for findings beyond the base prompt's three questions in its declared aspect.
+   *Refuted by:* A shipped role text fails to widen its pass beyond those questions.
    *Basis:* `decisions.md#Q-9`
 
 ## Non-goals
@@ -187,3 +187,15 @@ The model's provider terms and the customer instance are outside this change.
 [DETAIL] S-21: Each pass's role name is recorded beside its row IDs, making a role rename observable.
 
 [DETAIL] Flash rows use IDs `F<pass>-<n>` and the existing refusal of `--stage2-off` remains unchanged; both preserve established boundaries.
+
+[DETAIL] S-22: Validate the declaration only when a Flash round would start, so later Opus reviews do not depend on it.
+
+[DETAIL] S-23: Exactly one entry marked `free: true` has no role text; named roles require text, and its findings use the label `role-free`, so the two cases are distinguishable.
+
+[DETAIL] S-24: Check every pass prompt before dispatch, so a leak-check BLOCK precedes all model calls.
+
+[DETAIL] S-25: The second skip starts Opus in that call, avoiding an unnecessary extra invocation.
+
+[DETAIL] S-26: Phase 6 reviews the shipped role texts; the runner does not filter findings by question.
+
+[DETAIL] S-27: A timeout gets the same retry as other failures, with the configured limit applying to each attempt.

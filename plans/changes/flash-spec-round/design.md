@@ -32,11 +32,37 @@ The existing `spec-review` runner sends the whole spec and base review prompt, f
 
 ## Data model
 
-`model-endpoints.yaml` declares a separate `spec_review.first_round` model and named role texts, including a role-free entry; the runner writes the model, per-pass role names, outcome, spec fingerprint and attributed findings or skip reason in the change's findings record. Existing Opus review blocks remain separately counted.
+`model-endpoints.yaml` declares a separate `spec_review.first_round` model and named role texts, including exactly one role-free entry marked `free: true` without role text; the runner writes the model, per-pass role names, outcome, spec fingerprint and attributed findings or skip reason in the change's findings record. Existing Opus review blocks remain separately counted.
 
 ## ADR draft
 
-Q-5 directs amendments to ADR 0007 decision 6 and ADR 0016 without a new ADR number. Proposed amendment: before the first Opus phase-2a review, `spec-review` runs the centrally configured OpenCode Go model in four configured roles and one unassigned pass over the whole spec. Triage and redraft precede Opus; the pre-round does not count toward the three-round limit. A round with no successful pass is recorded as a skip; the first skip stops and the next call retries, while the second consecutive skip permits Opus. One successful pass completes it. A qualifying fallback block prevents a later Flash round. No additional pre-round runs between an Opus failure and its substitute reviewer. The passes run in parallel using the configured spec-review call limit; malformed or inadmissible configuration and leak-check BLOCK refuse the call. The existing stage-2-off refusal remains. This proposal takes effect only when the maintainer merges the decision pull request.
+Q-5 directs amendments to ADR 0007 decision 6 and ADR 0016, without a new ADR number. This draft proposes their amendment; the maintainer's merge decides it.
+
+### Context
+
+At research baseline `0108217db175`, Opus alone reviews the spec in phase 2a, and shallow findings can consume its limited rounds. The maintainer chose one configurable model in four roles and one role-free pass before Opus (Q-9).
+
+### Decision Drivers
+
+- Reduce shallow findings reaching Opus while retaining its independent review and round limit.
+- Keep the model and roles centrally changeable and respect leak admission and provider terms.
+
+### Considered Options
+
+- Add a centrally configured preliminary review: cheap passes can find issues first, but share model blind spots.
+- Keep Opus alone: no new orchestration, but shallow findings still use its review rounds.
+
+### Decision
+
+Propose the preliminary review through the existing spec-review entry point, with the defaults and admission, triage, retry and skip rules in the spec. The preliminary round does not consume an Opus round or the implementation review ladder. The existing stage-2-off refusal and fallback remain.
+
+### Consequences
+
+The orchestrator settles preliminary findings and redrafts taken ones before Opus; correlated blind spots remain for Opus to check. Configuration and run records require upkeep, and two consecutive unavailable rounds permit Opus to proceed.
+
+### Validation
+
+The criterion ledger's tests and phase-6 review check the behavior and both ADR amendments before the decision pull request is merged.
 
 ## Architecture delta
 
