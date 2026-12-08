@@ -5207,7 +5207,6 @@ FLASH_HEADING = "## Flash spec round"
 FLASH_RECORD_KEY = "Flash round record: "
 FLASH_FREE_LABEL = "role-free"
 FLASH_SKIPS_BEFORE_OPUS = 2
-FLASH_JOIN_GRACE_SECONDS = 60
 FLASH_DETAIL_LINES = (
     re.compile(r"^\[DETAIL\] (?P<row>F\d+-\d+): \S"),
     re.compile(r"^- \*\*\[DETAIL\] (?P<row>F\d+-\d+):\*\* \S"),
@@ -5394,7 +5393,6 @@ def run_flash_pass(
     key: str,
     limit: int,
     checking: threading.Lock,
-    deadline: float,
 ) -> dict:
     """One pass: one retry after a failed call, one format reminder after an unreadable answer.
 
@@ -5406,7 +5404,6 @@ def run_flash_pass(
     while True:
         unreadable = failed = None
         try:
-            remaining(deadline)
             answer = run_reviewer(ctx, endpoint[1], current, key, free=False, timeout_seconds=limit)
             try:
                 outcome["rows"] = readable_review(answer)
@@ -5430,9 +5427,7 @@ def run_flash_pass(
             outcome["reason"] = problem
             return outcome
         try:
-            remaining(deadline)
             with checking:
-                remaining(deadline)
                 outcome["calls"].append(checked_prompt(ctx, endpoint, current))
         except Exception as error:  # noqa: BLE001 - this pass alone fails, the others keep their rows
             outcome["reason"] = f"{problem}; the repeat call was refused: {flash_reason(ctx, error)}"
@@ -5470,19 +5465,15 @@ def run_flash_round(ctx: Context, config: dict, body: bytes, earlier_skips: int)
         outcomes = [{"calls": [receipt], "rows": None, "rest": "", "reason": unavailable} for receipt in admitted]
     else:
         results = [
-            {"calls": [receipt], "rows": None, "rest": "", "reason": "the pass did not end before the round deadline"}
-            for receipt in admitted
+            {"calls": [receipt], "rows": None, "rest": "", "reason": "the pass did not return"} for receipt in admitted
         ]
         checking = threading.Lock()
         limit = int(config["timeout_seconds"])
-        deadline = monotonic_now() + 2 * limit
         refusals: list[Refused] = []
 
         def one(index: int) -> None:
             try:
-                results[index] = run_flash_pass(
-                    ctx, endpoint, prompts[index], admitted[index], key, limit, checking, deadline
-                )
+                results[index] = run_flash_pass(ctx, endpoint, prompts[index], admitted[index], key, limit, checking)
             except Refused as error:
                 refusals.append(error)
 
@@ -5495,9 +5486,7 @@ def run_flash_round(ctx: Context, config: dict, body: bytes, earlier_skips: int)
         for thread in threads:
             thread.start()
         for thread in threads:
-            # A call stopped at the deadline still needs a moment to report; a pass that is
-            # alive after that is recorded as failed, and the others keep their rows.
-            thread.join(timeout=max(0, deadline + FLASH_JOIN_GRACE_SECONDS - monotonic_now()))
+            thread.join()
         if refusals:
             raise refusals[0]
         outcomes = list(results)

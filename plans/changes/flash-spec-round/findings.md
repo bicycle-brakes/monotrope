@@ -723,3 +723,21 @@ Stage-2 call, 2026-12-08: repair · attempt 3 · route stage-1 · endpoint claud
 
 
 Hand acceptance, 2026-12-08 (orchestrator): the phase-6 repair's three attempts were rejected by the runner on one gate only, `finding-duplicates` — four loop rows mirrored into this file read `rejected — Duplicate of …` with a capital D, the orchestrator's own wording. The wording is corrected and the work of the attempts (scripts/stage2.py, tests/test_stage2.py) is accepted by hand: 60 flash tests green, the new test measured red on f5b47deda. A full `make verify` follows before the re-check.
+
+Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 7063 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-08
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | fix-r3 | scripts/stage2.py:5400, scripts/stage2.py:5485 | A pass can need three attempts: an initial call times out, its retry returns an unreadable answer near the end of its full call limit, and the pass then needs a format-reminder call. The round deadline is only twice the call limit, so the reminder can be refused or its result discarded instead of receiving its own full limit. Mechanism: shared-round-deadline; Choke point: run_flash_round (criteria 5, 18) | Codex | fixed — tests/test_stage2.py::test_flash_pass_keeps_the_full_limit_for_all_three_attempts | — |
+| P6-2 | BLOCKER | SPEC | base | plans/changes/flash-spec-round/spec.md:148, plans/changes/flash-spec-round/spec.md:207, model-endpoints.yaml:690 | [DIVERGENT] Criterion 29 requires **each** default role text to explicitly ask for findings beyond the base prompt’s three questions. Detail S-30 says the ambiguity, testability and gap roles may only focus on those same questions, and the shipped texts do so. The two places give opposite results when judging those roles. Mechanism: conflicting-role-scope (criterion 29) | Codex | fixed — not a test — the ambiguity, testability and gap texts in model-endpoints.yaml now say explicitly that they go beyond the base questions and keep their aspect, so criterion 29 and detail S-30 give the same result (b76c52e07, held file, by the orchestrator) | no — not a test (declaration text) |
+
+Reviewed commit: b3dddda6142d1ecf54fc4354bd565e3a6ba9c875
+
+Phase 6 verdict: codex 01a25769-06ba-7b51-8f75-7376e5c7db5a, 2026-12-08
+Reviewer session: codex 01a25769-06ba-7b51-8f75-7376e5c7db5a — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 7069 commits, 12 rules.
+
+Runner restoration, 2026-12-08: repair · attempt 1 · route codex — lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged

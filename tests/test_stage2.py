@@ -39710,42 +39710,46 @@ def test_flash_round_has_one_deadline(world: World, monkeypatch: pytest.MonkeyPa
     assert all(call["timeout"] == 1800 for call in fake.calls)
 
 
-def test_a_flash_pass_alive_after_the_deadline_keeps_the_other_rows(
-    world: World, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Planted fault: one pass still running at the round deadline discards the whole round."""
-    fake = flash_world(world, monkeypatch)
-    limit = stage2.spec_review_call_config(world.root)["timeout_seconds"]
-    clock = [100.0]
-    monkeypatch.setattr(stage2, "monotonic_now", lambda: clock[0])
-    monkeypatch.setattr(stage2, "FLASH_JOIN_GRACE_SECONDS", 2)
-    started = threading.Barrier(len(FLASH_LABELS))
-    expired, release = threading.Event(), threading.Event()
-
-    def answer(label: str, _attempt: int) -> str:
-        started.wait(timeout=20)
-        if label == "gap":
-            clock[0] = 100.0 + 2 * limit
-            expired.set()
-            release.wait(timeout=20)
-            return "No finding."
-        expired.wait(timeout=20)
-        return flash_row() if label == "ambiguity" else "No finding."
-
-    fake.answer = answer
-    try:
-        assert world.run("spec-review") == 0
-    finally:
-        release.set()
-    assert flash_record(world)["outcome"] == "completed"
-    assert flash_record(world)["rows"] == ["F1-1"]
-    assert "pass 4 (gap): failed — the pass did not end before the round deadline" in world.text()
-    assert world.text().count("Stage-2 call, ") == 5
-
-
 def test_flash_row_reviewer_cell_names_the_model(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     flash_world(world, monkeypatch, only("gap", flash_row()))
     assert world.run("spec-review") == 0
     row = flash_table(world)[0]
     assert row[6] == "deepseek-v4.1-flash"
     assert "gap" in row[5]
+
+
+@pytest.mark.parametrize("boundary", ["repeat-admission", "thread-join"])
+def test_flash_pass_keeps_the_full_limit_for_all_three_attempts(
+    world: World, monkeypatch: pytest.MonkeyPatch, boundary: str
+) -> None:
+    fake = flash_world(world, monkeypatch)
+    limit = stage2.spec_review_call_config(world.root)["timeout_seconds"]
+    clock = [100.0]
+    monkeypatch.setattr(stage2, "monotonic_now", lambda: clock[0])
+    joins = []
+    real_join = threading.Thread.join
+
+    def join(thread, timeout=None):
+        if thread.name.startswith("stage2-flash-"):
+            joins.append(timeout)
+        return real_join(thread, timeout=timeout)
+
+    monkeypatch.setattr(threading.Thread, "join", join)
+
+    def answer(label, attempt):
+        if label == "ambiguity" and attempt == 1:
+            return stage2.StepTimedOut("timeout")
+        if label == "ambiguity" and attempt == 2:
+            if boundary == "repeat-admission":
+                clock[0] += 2 * limit
+            return "unreadable answer"
+        return "No finding."
+
+    fake.answer = answer
+    assert world.run("spec-review") == 0
+    calls = [call for call in fake.calls if call["label"] == "ambiguity"]
+    if boundary == "repeat-admission":
+        assert len(calls) == 3, "the format reminder must receive its own full call limit"
+        assert all(call["timeout"] == limit for call in calls)
+    else:
+        assert joins and all(timeout is None for timeout in joins), "the round must wait for every bounded pass"
