@@ -5406,10 +5406,8 @@ def run_flash_pass(
     while True:
         unreadable = failed = None
         try:
-            left = remaining(deadline)
-            answer = run_reviewer(
-                ctx, endpoint[1], current, key, free=False, timeout_seconds=min(limit, max(1, int(left + 0.999)))
-            )
+            remaining(deadline)
+            answer = run_reviewer(ctx, endpoint[1], current, key, free=False, timeout_seconds=limit)
             try:
                 outcome["rows"] = readable_review(answer)
                 outcome["rest"] = parse_rows(answer, ambiguity=True)[1] if outcome["rows"] else ""
@@ -5477,7 +5475,7 @@ def run_flash_round(ctx: Context, config: dict, body: bytes, earlier_skips: int)
         ]
         checking = threading.Lock()
         limit = int(config["timeout_seconds"])
-        deadline = monotonic_now() + limit
+        deadline = monotonic_now() + 2 * limit
         refusals: list[Refused] = []
 
         def one(index: int) -> None:

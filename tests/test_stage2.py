@@ -39231,7 +39231,7 @@ FLASH_NAMED = {"name": "gap", "text": "RT-gap-MARK"}
         {"model": "deepseek-v4.1-flash", "roles": [FLASH_NAMED, {"free": True, "text": "x"}]},
         {"model": "claude-opus-5-5", "roles": [FLASH_NAMED, {"free": True}]},
         {"endpoint": "claude-code-plan", "model": "deepseek-v4.1-flash", "roles": [FLASH_NAMED, {"free": True}]},
-        "unread terms",
+        "unread-terms",
     ],
     ids=[
         "missing",
@@ -39250,7 +39250,7 @@ FLASH_NAMED = {"name": "gap", "text": "RT-gap-MARK"}
 def test_flash_spec_round_criterion_28(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], declaration: object
 ) -> None:
-    unread = declaration == "unread terms"
+    unread = declaration == "unread-terms"
     fake = flash_world(world, monkeypatch, declaration=shipped_first_round() if unread else declaration)
     if unread:
         path = world.root / "model-endpoints.yaml"
@@ -39674,6 +39674,26 @@ def test_runner_refusal_in_a_flash_pass_ends_the_call(world: World, monkeypatch:
     assert not world.calls("claude")
 
 
+def test_flash_retry_after_a_full_timeout_still_runs(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    limit = stage2.spec_review_call_config(world.root)["timeout_seconds"]
+    clock = [100.0]
+    monkeypatch.setattr(stage2, "monotonic_now", lambda: clock[0])
+
+    def answer(label, attempt):
+        if label == "ambiguity" and attempt == 1:
+            clock[0] += limit
+            return stage2.StepTimedOut("full call limit elapsed")
+        return "No finding."
+
+    fake.answer = answer
+    assert world.run("spec-review") == 0
+    calls = [call for call in fake.calls if call["label"] == "ambiguity"]
+    assert len(calls) == 2, "a full timeout must receive a retry"
+    assert all(call["timeout"] == limit for call in fake.calls), "every attempt needs the full call limit"
+    assert flash_record(world)["outcome"] == "completed"
+
+
 def test_flash_round_has_one_deadline(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     fake = flash_world(world, monkeypatch)
     clock = [100.0]
@@ -39687,7 +39707,7 @@ def test_flash_round_has_one_deadline(world: World, monkeypatch: pytest.MonkeyPa
 
     fake.answer = answer
     assert world.run("spec-review") == 0
-    assert any(call["timeout"] < 1800 for call in fake.calls)
+    assert all(call["timeout"] == 1800 for call in fake.calls)
 
 
 def test_a_flash_pass_alive_after_the_deadline_keeps_the_other_rows(
@@ -39705,7 +39725,7 @@ def test_a_flash_pass_alive_after_the_deadline_keeps_the_other_rows(
     def answer(label: str, _attempt: int) -> str:
         started.wait(timeout=20)
         if label == "gap":
-            clock[0] = 100.0 + limit
+            clock[0] = 100.0 + 2 * limit
             expired.set()
             release.wait(timeout=20)
             return "No finding."
