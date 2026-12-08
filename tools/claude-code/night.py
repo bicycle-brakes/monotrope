@@ -155,8 +155,11 @@ def repositories_from_fragment(fragment: dict) -> list[dict[str, str]]:
 
 def repository_listed(identity: tuple[str, str, str], listed: list[dict[str, str]]) -> bool:
     """Whether the origin's host, owner and name name one repository the fragment lists."""
-    parts = tuple(part.casefold() for part in identity)
-    return any(tuple(entry[field].casefold() for field in ("host", "owner", "name")) == parts for entry in listed)
+    host, owner, name = identity
+    return any(
+        entry["host"].casefold() == host.casefold() and entry["owner"] == owner and entry["name"] == name
+        for entry in listed
+    )
 
 
 def load_settings(path: Path) -> dict | None:

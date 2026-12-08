@@ -78,3 +78,4 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 2026-12-05 03:29:46–03:30:47 UTC, 61 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-05 03:31:07–03:52:12 UTC, 1265 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-08 12:32:07–13:07:01 UTC, 2094 s — repair · attempt 1 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `tools/claude-code/README.md` is an input kind the targeted selector does not cover · measured by the runner
+2026-12-08 14:40:49–15:03:42 UTC, 1372 s — repair · attempt 1 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `tools/claude-code/install.sh` is an input kind the targeted selector does not cover · measured by the runner

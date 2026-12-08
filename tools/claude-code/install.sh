@@ -104,11 +104,20 @@ if [ "${1:-}" = "--check" ]; then
   exit "$drift"
 fi
 
+backup_file() {
+  local source=$1 backup="$1.bak-$stamp" suffix=0
+  while [ -e "$backup" ] || [ -L "$backup" ]; do
+    suffix=$((suffix + 1))
+    backup="$source.bak-$stamp-$suffix"
+  done
+  cp -p "$source" "$backup"
+  echo "kept       $backup"
+}
+
 for f in "${files[@]}"; do
   mkdir -p "$(dirname "$dst/$f")"
   if [ -e "$dst/$f" ] && ! cmp -s "$(source_file "$f")" "$dst/$f"; then
-    cp -p "$dst/$f" "$dst/$f.bak-$stamp"
-    echo "kept       $dst/$f.bak-$stamp"
+    backup_file "$dst/$f"
   fi
   cp "$(source_file "$f")" "$dst/$f"
   case "$f" in *.sh) chmod +x "$dst/$f" ;; esac
@@ -117,8 +126,7 @@ done
 
 new=$(merged_settings)
 if [ ! -s "$dst/settings.json" ] || ! diff -q <(jq -S . "$dst/settings.json") <(printf '%s' "$new" | jq -S .) >/dev/null; then
-  [ -s "$dst/settings.json" ] && cp -p "$dst/settings.json" "$dst/settings.json.bak-$stamp" \
-    && echo "kept       $dst/settings.json.bak-$stamp"
+  if [ -s "$dst/settings.json" ]; then backup_file "$dst/settings.json"; fi
   printf '%s\n' "$new" > "$dst/settings.json.tmp" && mv "$dst/settings.json.tmp" "$dst/settings.json"
   echo "merged     $dst/settings.json"
 else

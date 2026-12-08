@@ -861,3 +861,35 @@ def test_installer_refuses_missing_scripts_before_writing(tmp_path: Path) -> Non
     assert "night_session.py" in result.stderr
     assert "terminal_dispatch.py" in result.stderr
     assert not (home / ".claude").exists()
+
+
+def test_owner_and_name_match_exactly_host_casefolded() -> None:
+    """Host case is immaterial, but repository path case can identify another repository."""
+    listed = [{"host": "host.example", "owner": "team", "name": "repo"}]
+    assert night.repository_listed(("HOST.EXAMPLE", "team", "repo"), listed)
+    assert not night.repository_listed(("host.example", "Team", "repo"), listed)
+    assert not night.repository_listed(("host.example", "team", "Repo"), listed)
+
+
+def test_two_installs_in_one_second_keep_both_backups(tmp_path: Path) -> None:
+    """Two different prior versions survive a timestamp collision for each night asset."""
+    home = tmp_path / "home"
+    home.mkdir()
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    date = bin_dir / "date"
+    date.write_text("#!/bin/sh\necho 20261208-120000\n", encoding="utf-8")
+    date.chmod(0o755)
+    env = installer_env(home)
+    env["PATH"] = f"{bin_dir}{os.pathsep}{env['PATH']}"
+    installed = home / ".claude"
+    assets = [installed / "commands/night.md", installed / "night-settings.json"]
+    for version in ("first", "second"):
+        for asset in assets:
+            asset.parent.mkdir(parents=True, exist_ok=True)
+            asset.write_text(version, encoding="utf-8")
+        result = subprocess.run(["/bin/bash", str(INSTALLER)], env=env, capture_output=True, text=True, check=False)
+        assert result.returncode == 0, result.stderr
+    for asset in assets:
+        backups = list(asset.parent.glob(f"{asset.name}.bak-*"))
+        assert sorted(path.read_text(encoding="utf-8") for path in backups) == ["first", "second"]
