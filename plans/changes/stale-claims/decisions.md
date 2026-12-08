@@ -133,7 +133,7 @@ In the context of claims whose recorded branch is not on origin, facing the risk
 
 ## Review loop round 1 — decisions by the orchestrator (2026-12-08)
 
-Of 24 rows: 15 taken, four duplicates (L1-7 of L1-12, L1-8 of L1-13, L1-16 of L1-2, L1-17 of L1-9), five not taken:
+Of 24 rows: 16 taken, four duplicates (L1-7 of L1-12, L1-8 of L1-13, L1-16 of L1-2, L1-17 of L1-9), four not taken (count corrected on 2026-12-08; the first version said 15 and five):
 
 - **[DETAIL] L1-10:** `--over-limit` without `tools/bd` refuses: the exception must be recorded in the tracker, and nothing can be recorded without it.
 - **[DETAIL] L1-11:** a failed tracker read lets the stale report run marked incomplete, while opening, parking and resuming refuse: a limit that cannot be counted must not admit a lane.
@@ -141,3 +141,8 @@ Of 24 rows: 15 taken, four duplicates (L1-7 of L1-12, L1-8 of L1-13, L1-16 of L1
 - **L1-23 — decided by the maintainer (Q-4, S-34 C):** a branch missing on origin is its own finding and the lane keeps its slot.
 
 The taken rows include both BLOCKERs: the tracker is read through `scripts/bead_render.py` only (L1-12, ADR 0004), and every count rests on the record shape `tools/bd export` really writes, proven against a real export instead of the fixture's own shape (L1-13). L1-20: `harness-limits.yaml` travels as a skeleton each repository fills, not as an unchanged mechanism file (maintainer, 2026-12-06, coding-harness-coaa). L1-21: the remote and its default branch are read, not fixed as `origin/main` — the kit runs in other repositories (direction of 2026-12-07).
+
+## Repair of round 1 — state after the hand acceptance (orchestrator, 2026-12-08)
+
+Fifteen of the sixteen taken rows are fixed in b054f8e7e, each with its test named in the loop record; the full `make verify` on that head is green (job 7a6046, 1,636 s). **L1-9 is open:** no tracker write carries `--if-assignee` yet, and parking checks neither the assignee nor a running job. The runner left it as a hand step because its fix amends `docs/adr/0005-workers-claim-their-own-bead.md`, a held path: the code change and the ADR amendment go together in a decision pull request the maintainer merges. Round 2 of the loop starts after it.
+
