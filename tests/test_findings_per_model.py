@@ -965,6 +965,15 @@ def test_legacy_duplicate_target_lists_and_trailing_ids(tmp_path, monkeypatch):
     assert fr.duplicate_targets(status) == ["L1-1"]
 
 
+def _archived_or_active_plan(change: str) -> Path:
+    """A change's plan: in its active folder, or in its one archived copy (closed changes are archived)."""
+    active = REPO_ROOT / "plans" / "changes" / change / "plan.md"
+    if active.is_file():
+        return active
+    (archived,) = sorted((REPO_ROOT / "plans" / "changes" / "archive").glob(f"*-{change}/plan.md"))
+    return archived
+
+
 def test_morning_instructions_cover_each_commit():
     import re
 
@@ -986,7 +995,7 @@ def test_morning_instructions_cover_each_commit():
         for phrase in ("unmerged change branch", "cutoff commit"):
             with pytest.raises(AssertionError):
                 check(text.replace(phrase, "removed requirement"))
-    plan = (REPO_ROOT / "plans/changes/findings-per-model/plan.md").read_text()
+    plan = _archived_or_active_plan("findings-per-model").read_text()
     assert "17: tests/test_findings_per_model.py::test_morning_instructions_cover_each_commit" in plan
 
 
