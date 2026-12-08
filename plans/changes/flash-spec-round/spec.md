@@ -28,7 +28,7 @@ At research baseline `0108217db175` on 2026-12-05, phase 2a starts with Opus and
 
 ## Acceptance criteria
 
-1. When a change has no completed Flash round and no Opus review, spec-review starts a Flash round before the first Opus attempt.
+1. When a change has no completed Flash round, no qualifying phase-2a review block and fewer than two consecutive skips, spec-review starts a Flash round before the first Opus attempt.
    *Refuted by:* Opus starts first.
    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-9`
 
@@ -36,16 +36,16 @@ At research baseline `0108217db175` on 2026-12-05, phase 2a starts with Opus and
    *Refuted by:* A second round starts.
    *Basis:* `decisions.md#Q-9`
 
-3. When an unavailable round was skipped and no Opus review has completed, the next spec-review call retries the Flash round.
+3. When an unavailable round was skipped and no qualifying phase-2a block exists, spec-review retries the Flash round on the next call after the first consecutive skip.
    *Refuted by:* The skip prevents a retry.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-9`
 
-4. When an Opus review has completed, later spec-review calls do not start a Flash round.
+4. When a qualifying phase-2a review block exists, including a declared-fallback block awaiting re-check, later spec-review calls do not start a Flash round.
    *Refuted by:* A later Opus round starts a Flash round.
    *Basis:* `decisions.md#Q-1`, `decisions.md#Q-9`
 
-5. When a Flash round runs, it uses the centrally declared OpenCode Go model for each declared pass.
-   *Refuted by:* A pass uses a different model.
+5. When a Flash round runs, its passes run in parallel using the centrally declared OpenCode Go model and the configured spec-review call limit for each pass.
+   *Refuted by:* A pass uses a different model, runs sequentially, or ignores the configured call limit.
    *Basis:* `decisions.md#Q-9`
 
 6. When the configuration ships, its model is DeepSeek v4.1 Flash and its role passes cover ambiguity, testability, contradiction and gaps, plus one pass without a role.
@@ -72,11 +72,11 @@ At research baseline `0108217db175` on 2026-12-05, phase 2a starts with Opus and
    *Refuted by:* A role text is added or the base prompt omitted.
    *Basis:* `decisions.md#Q-9`
 
-12. When a pass returns findings, each is recorded as a SPEC row with a unique ID identifying the pass and row.
-   *Refuted by:* Two passes produce the same ID or a finding is lost.
+12. When a pass returns findings, each is recorded as a SPEC row with a unique ID identifying the pass and row, alongside the pass role name.
+   *Refuted by:* Two passes produce the same ID, a finding is lost, or its role name is absent.
    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-9`
 
-13. When Flash findings require triage, the orchestrator settles their ambiguities as details with reasons before Opus starts.
+13. When Flash findings require triage, the orchestrator settles ambiguity rows before Opus starts by taking and redrafting, rejecting with a reason, or recording a reasoned detail for an ambiguity or MINOR row.
    *Refuted by:* Opus starts with an unresolved Flash ambiguity.
    *Basis:* `decisions.md#Q-10`
 
@@ -84,53 +84,65 @@ At research baseline `0108217db175` on 2026-12-05, phase 2a starts with Opus and
    *Refuted by:* Opus starts or the refusal omits an outstanding row.
    *Basis:* `decisions.md#Q-4`
 
-15. While a taken Flash finding is unrepaired, spec-review refuses to start Opus, exits 2 and identifies the outstanding rows.
+15. While a taken Flash finding is unrepaired, spec-review refuses to start Opus, exits 2 and identifies the outstanding rows; a taken finding counts as repaired only when the spec body fingerprint differs from the fingerprint recorded for the Flash round.
    *Refuted by:* Opus starts or the refusal omits an outstanding row.
    *Basis:* `decisions.md#Q-4`
 
-16. When a taken Flash finding is redrafted, the current spec body fingerprint differs from the fingerprint recorded for the Flash round.
-   *Refuted by:* Opus starts after a taken finding with the same body fingerprint.
-   *Basis:* `decisions.md#Q-4`
-
-17. When a Flash round returns findings, spec-review exits 0 and prints `next: triage <change>`.
+16. When a Flash round returns findings, spec-review exits 0 and prints `next: decide the Flash rows of <change> in findings.md, then spec-review <change>`.
    *Refuted by:* The call reports another exit code or omits the next step.
    *Basis:* `decisions.md#Q-4`
 
-18. When a Flash round completes without findings, the first Opus review starts in the same call.
+17. When a Flash round completes without findings, the first Opus review starts in the same call.
    *Refuted by:* The call stops before Opus.
    *Basis:* `decisions.md#Q-4`
 
-19. When a pass fails after one retry, times out, or remains unreadable after one format reminder, its failure and reason are recorded.
+18. When a pass fails after one retry, times out, or remains unreadable after one format reminder, its failure and reason are recorded.
    *Refuted by:* The failure is silent.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-9`
 
-20. When no pass answers, the round is recorded as skipped with a reason and Opus may start.
-   *Refuted by:* The missing answers block Opus or the skip has no reason.
+19. When no pass answers, the round is recorded as skipped with a reason.
+   *Refuted by:* The skip or its reason is missing.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-9`
 
-21. When at least one pass answers, the round counts as completed even if other passes fail.
+20. When at least one pass answers, the round counts as completed even if other passes fail.
    *Refuted by:* A partial successful round is treated as a skip.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-9`
 
-22. When an Opus attempt falls back to a substitute reviewer, no Flash round starts between the failed Opus attempt and that fallback.
+21. When an Opus attempt falls back to a substitute reviewer, no Flash round starts between the failed Opus attempt and that fallback.
    *Refuted by:* A Flash pass starts between them.
    *Basis:* `decisions.md#Q-3`
 
-23. When the Flash round is recorded, it does not consume any of the three Opus spec-review rounds.
+22. When the Flash round is recorded, it does not consume any of the three Opus spec-review rounds.
    *Refuted by:* The Opus counter includes the Flash record.
    *Basis:* `decisions.md#Q-1`
 
-24. When the Flash round runs, it does not consume the implementation review loop ladder.
+23. When the Flash round runs, it does not consume the implementation review loop ladder.
    *Refuted by:* The implementation review ladder advances.
    *Basis:* `decisions.md#Q-7`
 
-25. When any Flash model call is made, the leak check runs first and a BLOCK prevents the call and fallback.
-   *Refuted by:* A model call or fallback runs after a BLOCK.
+24. When a leak check returns BLOCK for any pass, spec-review exits 2 without starting further passes, recording a skip or starting Opus.
+   *Refuted by:* The call continues, records a skip, starts Opus or exits with another code.
    *Basis:* `decisions.md#Q-9`
 
-26. When the decision pull request is prepared, it amends ADR 0007 decision 6 and ADR 0016 to describe the pre-round.
+25. When the decision pull request is prepared, it amends ADR 0007 decision 6 and ADR 0016 to describe the pre-round.
    *Refuted by:* Either amendment is missing or a new ADR number is adopted.
    *Basis:* `decisions.md#Q-5`
+
+26. When the first consecutive Flash round is skipped, spec-review exits 0 and prints `next: spec-review <change>` without starting Opus.
+   *Refuted by:* Opus starts, the exit code differs, or the next step is absent.
+   *Basis:* `decisions.md#Q-2`, `decisions.md#Q-11`
+
+27. When a second consecutive Flash round is skipped, its record says Opus may start without a Flash round and the same call may proceed to Opus.
+   *Refuted by:* The record omits that permission or the skip blocks Opus.
+   *Basis:* `decisions.md#Q-2`, `decisions.md#Q-11`
+
+28. When the central declaration is missing, malformed, has an empty role list, a role without text, multiple role-free entries, a non-OpenCode Go model or a model not admitted on its terms, spec-review exits 2 before any model call and identifies the problem.
+   *Refuted by:* A model call starts, the call does not exit 2, or the problem is not identified.
+   *Basis:* `decisions.md#Q-9`
+
+29. When a role pass reports a finding required by its declared role text, spec-review accepts it even if it falls beyond the base prompt's three questions.
+   *Refuted by:* A contradiction reported under its declared role is discarded solely because it falls outside those questions.
+   *Basis:* `decisions.md#Q-9`
 
 ## Non-goals
 
@@ -145,17 +157,33 @@ The model's provider terms and the customer instance are outside this change.
 ## Definition of Done
 
 - `make verify` green; spec-review and phase-6 review complete.
-- The same pull request carries the two ADR amendments, `docs/WORKFLOW.md`, `prompts/02a-spec-review.md`, `AGENTS.md` and the model configuration with the code.
+- The same pull request carries the two ADR amendments, `docs/WORKFLOW.md`, `AGENTS.md` and the model configuration with the code.
 - Protected areas and non-goals are checked against the pull request file list.
 - The pull request closes `coding-harness-1ajx`; its last commit carries `Closes-Bead: coding-harness-1ajx`.
 - Special runs: none.
 
 ## Open decisions
 
-[DETAIL] A Flash row is triaged when its status is `taken`, `rejected — <reason>`, or it has a reasoned `[DETAIL]` answer; the orchestrator records the disposition in the findings or decisions. The Flash block records the reviewed body fingerprint and uses IDs `F<pass>-<n>`; these make repairs and independent pass findings traceable (S-6, S-8).
+[DETAIL] S-11: The first skip stops the call; a second consecutive skip permits Opus, so an outage cannot hold the lane indefinitely.
 
-[DETAIL] A clean round proceeds in the same call; findings pause for triage, while an unsuccessful round is retried on a later call. This avoids repeating a completed round and makes the next action explicit (S-1, S-7, S-9).
+[DETAIL] S-12: A qualifying fallback block counts as a phase-2a review, preserving its re-check.
 
-[DETAIL] The central declaration lists named roles and their text, plus a role-free pass. It is independent of the implementation review swarm because the later single-model decision replaces that selection (S-3, S-4).
+[DETAIL] S-13: A leak-check BLOCK stops the whole call, preserving the existing admission boundary.
 
-[DETAIL] The existing rejection of `--stage2-off` stays in place, so it is not a new acceptance criterion (S-10).
+[DETAIL] S-14: The `next:` line describes a manual orchestrator action; the existing triage verb remains for loop rows.
+
+[DETAIL] S-15: Reasoned `[DETAIL] F<pass>-<n>: <answer>` dispositions go in `decisions.md`, never the spec body, so triage alone cannot satisfy the redraft fingerprint.
+
+[DETAIL] S-16: The orchestrator may answer Flash ambiguities and MINOR rows as details; MAJOR and BLOCKER rows need a taken or reasoned rejected status, so substantial findings remain visible.
+
+[DETAIL] S-17: Role instructions widen their own pass; the shared base prompt stays unchanged so the Opus scope does not widen.
+
+[DETAIL] S-18: An unusable declaration fails closed before calls, consistent with central configuration admission.
+
+[DETAIL] S-19: Passes run in parallel with the existing configured spec-review call limit (30 minutes at 2026-12-08), bounding a round without introducing another limit.
+
+[DETAIL] S-20: The fingerprint condition is part of criterion 15, where it actually governs admission.
+
+[DETAIL] S-21: Each pass's role name is recorded beside its row IDs, making a role rename observable.
+
+[DETAIL] Flash rows use IDs `F<pass>-<n>` and the existing refusal of `--stage2-off` remains unchanged; both preserve established boundaries.

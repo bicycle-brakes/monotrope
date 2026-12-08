@@ -32,11 +32,11 @@ The existing `spec-review` runner sends the whole spec and base review prompt, f
 
 ## Data model
 
-`model-endpoints.yaml` declares a separate `spec_review.first_round` model and named role texts, including a role-free entry; the runner writes the model, roles, outcome, spec fingerprint and attributed findings or skip reason in the change's findings record. Existing Opus review blocks remain separately counted.
+`model-endpoints.yaml` declares a separate `spec_review.first_round` model and named role texts, including a role-free entry; the runner writes the model, per-pass role names, outcome, spec fingerprint and attributed findings or skip reason in the change's findings record. Existing Opus review blocks remain separately counted.
 
 ## ADR draft
 
-Q-5 directs amendments to ADR 0007 decision 6 and ADR 0016 without a new ADR number. Proposed amendment: before the first Opus phase-2a review, `spec-review` runs the centrally configured OpenCode Go model in four configured roles and one unassigned pass over the whole spec. Triage and redraft precede Opus; the pre-round does not count toward the three-round limit. A round with no successful pass is recorded as a skip and retried on a later call before the first completed Opus review; one successful pass completes it. No additional pre-round runs between an Opus failure and its substitute reviewer. The existing stage-2-off refusal remains. This proposal takes effect only when the maintainer merges the decision pull request.
+Q-5 directs amendments to ADR 0007 decision 6 and ADR 0016 without a new ADR number. Proposed amendment: before the first Opus phase-2a review, `spec-review` runs the centrally configured OpenCode Go model in four configured roles and one unassigned pass over the whole spec. Triage and redraft precede Opus; the pre-round does not count toward the three-round limit. A round with no successful pass is recorded as a skip; the first skip stops and the next call retries, while the second consecutive skip permits Opus. One successful pass completes it. A qualifying fallback block prevents a later Flash round. No additional pre-round runs between an Opus failure and its substitute reviewer. The passes run in parallel using the configured spec-review call limit; malformed or inadmissible configuration and leak-check BLOCK refuse the call. The existing stage-2-off refusal remains. This proposal takes effect only when the maintainer merges the decision pull request.
 
 ## Architecture delta
 
