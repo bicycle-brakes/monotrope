@@ -175,7 +175,9 @@ import hashlib
 import io
 import json
 import os
+import random
 import re
+import secrets
 import shlex
 import shutil
 import signal
@@ -210,6 +212,8 @@ import plans_registry  # noqa: E402
 import research_records  # noqa: E402
 import stage2_free  # noqa: E402
 import stage2_go  # noqa: E402
+import stage2_review_lenses  # noqa: E402
+import stage2_review_policy  # noqa: E402
 import time_records  # noqa: E402
 import touch_map  # noqa: E402
 import verify_duration  # noqa: E402
@@ -3358,6 +3362,75 @@ def bounded_review_diff(diff: str) -> tuple[str, str | None]:
     return "\n".join([*lines[:REVIEW_DIFF_MAX_LINES], f"## ({note}; the rest is not carried)"]), note
 
 
+def diff_header_path(line: str) -> str | None:
+    """Decode a unified diff's old or new file header, including Git C quoting."""
+    if not line.startswith(("+++ ", "--- ")):
+        return None
+    value = line[4:]
+    if value.startswith('"'):
+        try:
+            value = ast.literal_eval(value).encode("latin-1").decode("utf-8")
+        except (ValueError, SyntaxError, UnicodeError):
+            raise ValueError(f"cannot parse diff path: {line}") from None
+    return value[2:] if value.startswith(("a/", "b/")) else None
+
+
+def review_diff_chunks(diff: str) -> tuple[list[dict], list[str]]:
+    """The whole diff in bounded chunks for a focused or free-round seat, and every unit it must cover.
+
+    Nothing is cut (criterion 17 and the spec's chunk detail): each chunk holds at most
+    `REVIEW_DIFF_MAX_LINES` lines, whole files are packed together where they fit, and a file
+    longer than the bound is split into numbered pieces whose continuations name the file's
+    header. Each chunk lists the units (a file, or one piece of a split file) it carries; the
+    second half lists every unit of the diff, so `chunk_coverage_problems` can prove that a
+    seat's chunks covered the whole diff exactly once. A diff within the bound is one chunk,
+    carried unchanged.
+    """
+    lines = diff.split("\n")
+    if lines and lines[-1] == "":
+        lines.pop()
+    bound = REVIEW_DIFF_MAX_LINES
+    sections: list[tuple[str, list[str]]] = []
+    for line in lines:
+        if line.startswith("diff --git ") or not sections:
+            path = line.rsplit(" b/", 1)[-1] if line.startswith("diff --git ") else "(preamble)"
+            sections.append((path, [line]))
+        else:
+            sections[-1][1].append(line)
+            if line.startswith("+++ ") or (line.startswith("--- ") and sections[-1][0].startswith("diff --git ")):
+                path = diff_header_path(line)
+                if path is not None:
+                    sections[-1] = (path, sections[-1][1])
+    pieces: list[tuple[str, list[str]]] = []
+    for path, body in sections:
+        if len(body) <= bound:
+            pieces.append((path, body))
+            continue
+        step = max(1, bound - 1)
+        count = -(-len(body) // step)
+        for index in range(count):
+            unit = f"{path} (piece {index + 1} of {count})"
+            piece = body[index * step : (index + 1) * step]
+            if index:
+                piece = [f"## ({unit}, continued from: {body[0]})", *piece]
+            pieces.append((unit, piece))
+    units = [unit for unit, _piece in pieces]
+    if len(lines) <= bound:
+        return [{"text": diff, "units": units}], units
+    chunks: list[dict] = []
+    current: list[str] = []
+    current_units: list[str] = []
+    for unit, piece in pieces:
+        if current and len(current) + len(piece) > bound:
+            chunks.append({"text": "\n".join(current), "units": current_units})
+            current, current_units = [], []
+        current.extend(piece)
+        current_units.append(unit)
+    if current:
+        chunks.append({"text": "\n".join(current), "units": current_units})
+    return chunks, units
+
+
 def free_diff(root: Path) -> tuple[str, str | None]:
     """The implementation diff the free swarm reviews, and what its own bounds cut from it.
 
@@ -3419,6 +3492,23 @@ FREE_REVIEW_BODY = (
     "- a contradiction between the changed lines themselves.\n"
     "Report nothing you would need the rest of the repository to confirm."
 )
+
+
+def focused_review_requirements(policy: dict) -> str:
+    """The per-call evidence check and frozen per-seat answer cap."""
+    return (
+        "Every row is in English. No customer name, schema, entity or figure appears in a row. "
+        "Each finding explains what is wrong and where without the spec beside it. "
+        "Use dimensions SPEC and MAINT and severities BLOCKER, MAJOR and MINOR.\n"
+        f"{stage2_review_lenses.SELF_CHECK_SENTENCE}\n"
+        f"Report at most {policy['finding_cap']} MINOR rows; MAJOR and BLOCKER rows are exempt."
+    )
+
+
+def focused_free_review_body(body: str) -> str:
+    """Use reviewer rules without the legacy free swarm's source-only input rule."""
+    reviewer = body.split("## For the reviewer", 1)[-1].split("## For the orchestrator", 1)[0]
+    return reviewer + "\nRead the whole change diff supplied below, including non-source files."
 
 
 def free_round_prompt(head: str, diff: str) -> str:
@@ -5611,7 +5701,187 @@ def require_fresh_full_verification(root: Path, change: str) -> str:
     return head
 
 
-def review(root: Path, change: str) -> None:
+PHASE6_HEADING = re.compile(r"^## Phase 6", re.M)
+# The budget route a phase-6 re-check spent, written into its verdict block: findings.md keeps
+# every spent route, so a lost budget store cannot make a spent authorization valid again (criterion 15).
+PHASE6_ROUTE_KEY = "Phase 6 budget route: "
+PHASE6_ROUTE_LINE = re.compile(
+    r"^Phase 6 budget route: (?:(ordinary re-check)|(night exception)|"
+    r"authorization (\S+) · mechanism (.+?) · repair revision (\S+))[ \t]*$",
+    re.M,
+)
+
+
+def phase6_route_line(*, night: bool, authorization: dict | None) -> str:
+    """The verdict block's line naming the budget route a re-check spent."""
+    if authorization is not None:
+        mechanism = " ".join(str(authorization["mechanism"]).split())
+        return (
+            f"{PHASE6_ROUTE_KEY}authorization {authorization['id']} · mechanism {mechanism} · "
+            f"repair revision {authorization['repair_revision']}"
+        )
+    return f"{PHASE6_ROUTE_KEY}{'night exception' if night else 'ordinary re-check'}"
+
+
+def _phase6_verdicts(path: Path) -> int:
+    """How many phase-6 verdict headings findings.md holds; an unreadable file holds none."""
+    try:
+        return len(PHASE6_HEADING.findall(path.read_text(encoding="utf-8")))
+    except (OSError, UnicodeDecodeError):
+        return 0
+
+
+def _phase6_run(record: str | None, text: str) -> dict | None:
+    """The focused run phase 6 reviews: the record's `lenses_run`, else the last release's; None for a legacy run."""
+    if record is not None and STATE_KEY not in record:
+        return None  # the record predates the stages; every other unreadable state refuses instead of lifting the limit
+    state = read_state(record, text)
+    lenses_run = (state or {}).get("lenses_run")
+    if lenses_run is not None and not isinstance(lenses_run, dict):
+        raise Refused("the run's focused state is unreadable; the phase-6 re-check limit cannot be checked.")
+    return lenses_run
+
+
+def phase6_budget(
+    root: Path, change: str, record: str | None, text: str, policy: dict | None
+) -> tuple[str, dict, int] | None:
+    """The focused run's phase-6 budget: (run identity, budget, ordinary re-checks), or None for a legacy run.
+
+    The store beside the record is the budget once the first review wrote it; it
+    survives the release that removes the record (criterion 15). A store of an
+    earlier run does not apply. Without a store of this run the budget is seeded
+    from the run's Loop state; when the record is released already, the store was
+    lost, and the seed is raised to the re-checks findings.md shows after the
+    release - each verdict's recorded budget route (ordinary, night, or the
+    authorization it spent, which stays spent), and a verdict without a route
+    line as an ordinary re-check first, beyond them as the spent night
+    exception - so a lost store never resets the budget. The ordinary budget is
+    the run's frozen `phase6_rechecks`, else the central declaration's.
+    """
+    lenses_run = _phase6_run(record, text)
+    if lenses_run is None:
+        return None
+    frozen = lenses_run.get("frozen_policy")
+    ordinary = frozen.get("phase6_rechecks") if isinstance(frozen, dict) else None
+    if not isinstance(ordinary, int) or isinstance(ordinary, bool):
+        if policy is None:
+            return None
+        ordinary = policy["phase6_rechecks"]
+    run = stage2_review_lenses.run_identity(lenses_run)
+    directory = record_dir(change, root)
+    try:
+        store = stage2_review_lenses.load_phase6_store(directory)
+    except ValueError as error:
+        raise Refused(
+            f"the phase-6 budget store is broken ({error}); no reviewer was called. The maintainer decides; the "
+            "store is never reset by the runner."
+        ) from None
+    if store is not None and store["run"] == run:
+        return run, store["phase6"], ordinary
+    phase6 = stage2_review_lenses.seeded_phase6(lenses_run)
+    release_at = _last_release(text)
+    if record is None and release_at >= 0:
+        shown = len(PHASE6_HEADING.findall(text, release_at))
+        if shown:
+            print(
+                f"review: the phase-6 budget store of this run is missing; {shown} re-check(s) after the release "
+                "are counted as spent",
+                file=sys.stderr,
+            )
+        routes = PHASE6_ROUTE_LINE.findall(text, release_at)
+        nights = sum(1 for route in routes if route[1])
+        spent = [route[2:] for route in routes if route[2]]
+        plain = max(0, shown - nights - len(spent))
+        phase6["rechecks_used"] = max(phase6["rechecks_used"], min(plain, ordinary))
+        if nights or plain > ordinary:
+            phase6["night_used"] = True
+        for ident, mechanism, revision in spent:
+            known = next((item for item in phase6["authorizations"] if item["id"] == ident), None)
+            if known is not None:
+                known["used"] = True
+            else:
+                phase6["authorizations"].append(
+                    {"id": ident, "mechanism": mechanism, "repair_revision": revision, "used": True}
+                )
+    return run, phase6, ordinary
+
+
+def save_phase6_budget(root: Path, change: str, run: str, phase6: dict, record: str | None, text: str) -> None:
+    """Write the run's phase-6 budget to its store and, while the record stands, into its Loop state too."""
+    try:
+        stage2_review_lenses.save_phase6_store(record_dir(change, root), run, phase6)
+    except (OSError, ValueError) as error:
+        raise CallFailed(f"the phase-6 budget could not be saved ({error}); no verdict was recorded.") from error
+    if record is None:
+        return
+    state = read_state(record, text)
+    if isinstance(state, dict) and isinstance(state.get("lenses_run"), dict):
+        state["lenses_run"]["phase6"] = phase6
+        persist_run_state(change, state, root)
+
+
+def unresolved_phase6_ids(text: str) -> list[str]:
+    """The ids of the last phase-6 verdict's rows that are neither fixed nor rejected."""
+    heads = list(PHASE6_HEADING.finditer(text))
+    if not heads:
+        return []
+    _released, rows = findings_rows(text[heads[-1].start() :])
+    return [row[0] for row in rows if not row[7].strip().lower().startswith(("fixed", "rejected"))]
+
+
+def record_phase6_exception(
+    root: Path,
+    change: str,
+    *,
+    mechanism: str,
+    repair_revision: str,
+    authorization_id: str | None = None,
+    rows: list[str] | None = None,
+) -> None:
+    """Record one phase-6 exception in the run's saved budget (criterion 15).
+
+    With `authorization_id`: the maintainer's explicit choice of a mechanism
+    repair, valid for one re-check of exactly that repair revision. Without it:
+    the night exception's evidence, one repaired mechanism linked to every
+    unresolved row of the last verdict. The revision is resolved to its commit;
+    the write holds the record's lock and goes to the store `review` reads.
+    """
+    folder = folder_of(root, change)
+    with holding_record(change, root):
+        record = read_record(change, root)
+        findings = folder / "findings.md"
+        text = findings.read_text(encoding="utf-8") if findings.exists() else ""
+        try:
+            policy = stage2_review_policy.load_policy(root)
+        except stage2_review_policy.PolicyRefused as error:
+            raise Refused(f"the central review declaration is invalid: {error}") from None
+        budget = phase6_budget(root, change, record, text, policy)
+        if budget is None:
+            raise Refused(f"`{change}` has no focused run whose phase-6 budget an exception could extend.")
+        if not PHASE6_HEADING.search(text):
+            raise Refused("phase 6 has not reviewed this run yet; an exception extends the re-checks after it.")
+        try:
+            resolved = _git_output(root, "rev-parse", "--verify", "--quiet", f"{repair_revision}^{{commit}}").strip()
+        except Refused:
+            resolved = ""
+        if not resolved:
+            raise Refused(f"the repair revision `{repair_revision}` names no commit of this repository.")
+        run, phase6, _ordinary = budget
+        try:
+            if authorization_id is not None:
+                stage2_review_lenses.add_authorization({"phase6": phase6}, authorization_id, mechanism, resolved)
+            else:
+                stage2_review_lenses.record_night_evidence(
+                    {"phase6": phase6}, mechanism, resolved, rows or [], unresolved_phase6_ids(text)
+                )
+        except ValueError as error:
+            raise Refused(str(error)) from None
+        save_phase6_budget(root, change, run, phase6, record, text)
+    kind = f"authorization {authorization_id}" if authorization_id is not None else "night evidence"
+    print(f"{kind} recorded for {change}: mechanism {mechanism}, repair revision {resolved[:12]}")
+
+
+def review(root: Path, change: str, *, night: bool = False, authorization: str | None = None) -> None:
     """Phase 6: a fresh full check first, then the verdict, then release and mark the loop rows.
 
     The full `make verify` of the current head must pass before the reviewer is called
@@ -5619,6 +5889,13 @@ def review(root: Path, change: str) -> None:
     `findings.md` starts a fresh read-only Codex session. The first phase-6 review resumes a recorded
     Codex phase-2a session, otherwise starts fresh; loop marks resume the verdict thread. A valid
     verdict detected as German gets one replacement on its thread (`language_replacement`).
+
+    A focused run bounds its re-checks: the configured ordinary budget, the
+    run's single night exception (`--night`, one evidenced repaired mechanism),
+    and single-use maintainer authorizations (`--authorization`). The guard
+    refuses before any call; the route is booked before the call, released
+    when no verdict follows, and named in the verdict block, so neither a crash
+    after the verdict nor a lost store grants one more re-check (criterion 15).
     """
     ctx = preflight(root, change, CODEX)
     record = read_record(change, root)
@@ -5627,7 +5904,7 @@ def review(root: Path, change: str) -> None:
         if refusal:
             raise Refused(refusal)
     text = ctx.findings.read_text(encoding="utf-8") if ctx.findings.exists() else ""
-    refusal = origin_refusal(record, text)
+    refusal = origin_refusal(record, text) or final_repair_refusal(record, text)
     if refusal:
         raise Refused(refusal)
     recorded = recorded_2a_session(text)
@@ -5636,6 +5913,35 @@ def review(root: Path, change: str) -> None:
         # An earlier phase-6 block makes this a fresh read-only session: no 2a thread, no earlier
         # verdict thread, never the repair's (ADR 0017). The first review keeps ADR 0016's rule.
         recorded = None
+    policy = None
+    try:
+        policy = stage2_review_policy.load_policy(root)
+    except stage2_review_policy.PolicyRefused as error:
+        # A first phase-6 review has no budget to check; a re-check on a broken
+        # declaration refuses before any call (criterion 5).
+        if recheck:
+            raise Refused(f"the central review declaration is invalid; no re-check is started: {error}") from None
+    # The focused run's budget: the store beside the record, which outlives the
+    # release of the first review (criterion 15). None for a legacy run.
+    budget = phase6_budget(root, change, record, text, policy)
+    if (night or authorization is not None) and not (recheck and budget is not None):
+        raise Refused(
+            "--night and --authorization spend a focused run's phase-6 exception on a re-check; this review has "
+            "no such budget to spend. No reviewer was called."
+        )
+    budget_head: str | None = None
+    if recheck and budget is not None:
+        phase6, ordinary = budget[1], budget[2]
+        budget_head = _git_output(root, "rev-parse", "HEAD").strip()
+        refusal = stage2_review_lenses.phase6_refusal(
+            {"phase6": phase6},
+            {"phase6_rechecks": ordinary},
+            night=night,
+            authorization_id=authorization,
+            revision=budget_head,
+        )
+        if refusal:
+            raise Refused(f"the phase-6 re-check budget refuses this call: {refusal}")
     prompt = phase_prompt(
         root,
         "06-review.md",
@@ -5644,6 +5950,71 @@ def review(root: Path, change: str) -> None:
         answer_format=PHASE6_MECHANISM_ANSWER_FORMAT,
     )
     reviewed = require_fresh_full_verification(root, change)
+    if budget_head is not None and reviewed != budget_head:
+        raise CallFailed(
+            f"the head moved from {budget_head[:12]} to {reviewed[:12]} after the re-check budget was checked; "
+            "no reviewer was called. Run review again."
+        )
+    # The re-check is booked before the call and its verdict: a crash after the
+    # verdict was written can never leave the budget unspent (criterion 15). A
+    # call that ends without a verdict releases the booking below.
+    booked: dict | None = None
+    route_line: str | None = None
+    if budget is not None:
+        run, phase6, ordinary = budget
+        booked = json.loads(json.dumps(phase6))
+        if recheck:
+            ordinary_left = phase6["rechecks_used"] < ordinary
+            if ordinary_left and (night or authorization is not None):
+                print("review: the ordinary re-check budget covers this re-check; the exception stays unspent")
+            spend_night = night and not ordinary_left
+            spend_authorization = None if ordinary_left else authorization
+            stage2_review_lenses.record_phase6_review(
+                {"phase6": phase6}, night=spend_night, authorization_id=spend_authorization
+            )
+            spent = next((item for item in phase6["authorizations"] if item["id"] == spend_authorization), None)
+            route_line = phase6_route_line(night=spend_night, authorization=spent)
+        # The first review spends nothing and writes the store, so the release
+        # that follows cannot reset it.
+        save_phase6_budget(root, change, run, phase6, record, text)
+    verdicts_before = _phase6_verdicts(ctx.findings)
+    try:
+        thread = _review_verdict(root, ctx, change, prompt, recorded, recheck, reviewed, route_line, text, record)
+    except BaseException:
+        if booked is not None and _phase6_verdicts(ctx.findings) <= verdicts_before:
+            # No verdict followed: the booked re-check is released, so a failed or
+            # malformed call burns nothing.
+            with contextlib.suppress(CallFailed):
+                save_phase6_budget(root, change, budget[0], booked, record, text)
+        raise
+
+    released = release(root, change)
+    if not released:
+        return
+    listing = "\n".join(f"- {r[0]} [{r[1]}, {r[2]}] {r[4]}: {r[5]}" for r in released)
+    marks_prompt = "\n\n".join(
+        [MARK_FORMAT, "Your verdict stands and is not changed.", f"The loop rows:\n{listing}", READ_REQUEST]
+    )
+    begin_call(ctx, "review (loop marks)", CODEX, marks_prompt)
+    answer, _ = run_codex(ctx, marks_prompt, resume=thread, verb="review")
+    marks = parse_marks(answer)
+    fill_marks(ctx.findings, [r[0] for r in released], marks)
+    print(f"review: {len(marks)} of {len(released)} loop rows marked")
+
+
+def _review_verdict(
+    root: Path,
+    ctx: Context,
+    change: str,
+    prompt: str,
+    recorded: str | None,
+    recheck: bool,
+    reviewed: str,
+    route_line: str | None,
+    text: str,
+    record: str | None,
+) -> str:
+    """The phase-6 call and its verdict block; returns the verdict's thread. Raises when no verdict was written."""
     begin_call(ctx, "review", CODEX, prompt)
     answer, thread = run_codex(ctx, prompt, resume=recorded, verb="review")
     # The verdict accepts only what a loop round's answer may say (the swarm's rule, at the verdict
@@ -5692,6 +6063,8 @@ def review(root: Path, change: str) -> None:
             # The commit this verdict reviewed, the head the fresh full check measured; the
             # admission command (`scripts/enqueue_pr.py`) reads it back (enqueue-pr, criterion 13).
             f"{REVIEWED_COMMIT_KEY}{reviewed}",
+            # The budget route this re-check spent stands in findings.md as well (criterion 15).
+            *([route_line] if route_line else []),
             f"Phase 6 verdict: codex {thread}, {today()}",
         ]
     )
@@ -5708,19 +6081,7 @@ def review(root: Path, change: str) -> None:
         block += f"\nReviewer session: codex {thread} — a fresh session reviewed: {'; '.join(reasons)}"
     append(ctx.findings, block)
     print(f"review: verdict appended to {ctx.findings.relative_to(root)}; session codex {thread}")
-
-    released = release(root, change)
-    if not released:
-        return
-    listing = "\n".join(f"- {r[0]} [{r[1]}, {r[2]}] {r[4]}: {r[5]}" for r in released)
-    marks_prompt = "\n\n".join(
-        [MARK_FORMAT, "Your verdict stands and is not changed.", f"The loop rows:\n{listing}", READ_REQUEST]
-    )
-    begin_call(ctx, "review (loop marks)", CODEX, marks_prompt)
-    answer, _ = run_codex(ctx, marks_prompt, resume=thread, verb="review")
-    marks = parse_marks(answer)
-    fill_marks(ctx.findings, [r[0] for r in released], marks)
-    print(f"review: {len(marks)} of {len(released)} loop rows marked")
+    return thread
 
 
 def parse_marks(answer: str) -> dict[str, str]:
@@ -6216,8 +6577,29 @@ def new_state(root: Path, free: dict) -> dict:
     }
 
 
+def lens_order(lenses_run: dict) -> list[str]:
+    """The run's lenses in the frozen policy's order; the saved state sorts its keys, so their order says nothing."""
+    drawn = lenses_run.get("lens") or {}
+    return [lens["id"] for lens in lenses_run["frozen_policy"]["lenses"] if lens["id"] in drawn]
+
+
 def stages_of(state: dict) -> list[dict]:
-    """The run's stages in order: the free swarm, the Flash swarm, one per remaining rung."""
+    """The run's stages in order.
+
+    A focused run (`lenses_run`, the central `review_loop` declaration) holds
+    one stage per lens and then the free round when it is scheduled; the legacy
+    order is the free swarm, the Flash swarm, one per remaining rung.
+    """
+    lenses_run = state.get("lenses_run")
+    if lenses_run is not None:
+        stages = [
+            {"key": f"lens:{lens_id}", "kind": "focused", "members": list(lens["seats"]), "lens": lens_id}
+            for lens_id, lens in ((name, lenses_run["lens"][name]) for name in lens_order(lenses_run))
+        ]
+        free_round = lenses_run.get("free_round") or {}
+        if free_round.get("scheduled") and free_round.get("seats"):
+            stages.append({"key": "free-round", "kind": "free-round", "members": list(free_round["seats"])})
+        return stages
     stages: list[dict] = []
     if state["free"]["selected"] and not state["free"].get("skipped"):
         stages.append({"key": "free", "kind": "free", "members": list(state["free"]["selected"])})
@@ -6257,7 +6639,7 @@ def stage_is_eligible(root: Path, entry: dict | None, state: dict, stage: dict) 
     while one member is admitted or an unconsumed, admitted rung outside the stage could replace a failed one.
     An unreadable declaration leaves every stage eligible: the round itself refuses then.
     """
-    if stage["kind"] == "free" or entry is None:
+    if stage["kind"] in ("free", "free-round", "focused") or entry is None:
         return True
 
     def admitted(model: str) -> bool:
@@ -6278,7 +6660,7 @@ def passed_over_models(root: Path, entry: dict | None, state: dict) -> list[tupl
     consumed = set(state["consumed"])
     named: dict[str, str] = {}
     for stage in stages_of(state):
-        if stage["key"] in consumed or stage["kind"] == "free":
+        if stage["key"] in consumed or stage["kind"] in ("free", "free-round"):
             continue
         for model in stage["members"]:
             problem = model_admission_problem(root, entry, model)
@@ -6403,6 +6785,28 @@ def read_state(record: str | None, findings_text: str) -> dict | None:
     ):
         raise Refused("the run's Loop state line does not hold the expected stage snapshot.")
     return state
+
+
+def persist_run_state(change: str, state: dict, root: Path) -> None:
+    """Upsert only the run's Loop state line, without touching any round block.
+
+    The focused run persists decisions between rounds - a drawn roster, a made
+    free-round decision, a consumed phase-6 re-check - without a round to write
+    them with. One `replace_record` keeps the line and the rounds in one file
+    state, the same single-write rule `write_round` follows.
+    """
+    path = record_dir(change, root) / "loop.md"
+    line = f"{STATE_KEY}{json.dumps(state, sort_keys=True)}"
+    if path.exists():
+        text = path.read_text(encoding="utf-8")
+        if STATE_LINE.search(text):
+            text = STATE_LINE.sub(lambda _match: line, text, count=1)
+        else:
+            match = ROUND_HEADING.search(text)
+            text = text[: match.start()] + line + "\n\n" + text[match.start() :] if match else text + line + "\n"
+        replace_record(path, text)
+    else:
+        replace_record(path, f"{RECORD_HEADING}{change}\n\n{RECORD_INTRO}\n{line}\n")
 
 
 def quote_reviewer(text: str) -> str:
@@ -6679,10 +7083,15 @@ def remove_loop_record(directory: Path) -> None:
     The change's record directory also holds the research state store (`research/`, with the lock a running
     research run holds) and research preparation's receipt and probe audits (`research-*`). Deleting those
     would lose the reusable results of an interrupted run and let a second run take a fresh lock while the
-    first still holds the old one. The directory goes only when nothing else is left in it.
+    first still holds the old one. The focused run's phase-6 budget (`phase6.json`) stays too: the first
+    review releases the record, and every later re-check still reads the spent budget (criterion 15). The
+    directory goes only when nothing else is left in it.
     """
     for entry in directory.iterdir():
         if entry.name == "research" or entry.name.startswith("research-"):
+            continue
+        if entry.name in (stage2_review_lenses.PHASE6_STORE, stage2_review_lenses.LINKS_STORE):
+            # The phase-6 mechanism links (criterion 16) are recorded after the release too.
             continue
         if entry.is_dir() and not entry.is_symlink():
             shutil.rmtree(entry)
@@ -15691,6 +16100,11 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
             "repair again; if the row is not repaired yet, reword its reason so it names no fix instead "
             "of marking it fixed."
         )
+    # A repair of rows that share a recorded defective mechanism fixes the mechanism, never only the
+    # latest case (criterion 16).
+    link_refusal = mechanism_link_refusal(root, change, taken)
+    if link_refusal:
+        raise Refused(link_refusal)
     # The waiting, origin and legacy refusals above bind every selected row before any row is
     # classified or handed off (spec, criterion 9).
     hand = repair_hand_rows(root, change, taken)
@@ -15944,6 +16358,738 @@ def rate_limited(outcome: object) -> bool:
     )
 
 
+# ---------------------------------------------------------------------------
+# Focused review: the central `review_loop` declaration (review-fewer-rounds)
+# ---------------------------------------------------------------------------
+
+
+def _changed_paths(root: Path) -> list[str]:
+    """Every file the change's whole diff touches, read from the diff headers."""
+    paths: list[str] = []
+    for line in change_diff(root).splitlines():
+        if line.startswith(("+++ ", "--- ")):
+            path = diff_header_path(line)
+            if path is not None:
+                paths.append(path)
+    return sorted(set(paths))
+
+
+def _revision(root: Path) -> str:
+    """The input revision a run freezes: the hash of the whole change diff."""
+    return "sha256:" + hashlib.sha256(change_diff(root).encode("utf-8")).hexdigest()
+
+
+def _input_revision(diff: str, change: str) -> str:
+    """The hash of what the seats of a round review: the diff without the change's own `findings.md`.
+
+    The runner appends its audit line there on every call, so the file would make each resume look like a new input.
+    """
+    own = f"diff --git a/plans/changes/{change}/findings.md "
+    sections = re.split(r"(?m)^(?=diff --git )", diff)
+    kept = "".join(section for section in sections if not section.startswith(own))
+    return "sha256:" + hashlib.sha256(kept.encode("utf-8")).hexdigest()
+
+
+def _implementer_families(root: Path, change: str, policy: dict) -> set[str]:
+    """The families of every model whose phase-4 implement attempt left edits in the reviewed diff.
+
+    Only verb `implement` entries count, and only accepted ones: the runner
+    restores the baseline after a rejected attempt, so its edits never reach
+    the reviewed diff (Q-38). Repair models do not widen the restriction. An
+    implementer whose family is undeclared refuses: an unknown implementer
+    family makes the seat rules uncheckable (spec, [DETAIL]).
+    """
+    plan = folder_of(root, change) / "plan.md"
+    try:
+        text = plan.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise Refused(
+            f"plan.md cannot be read ({error}); the seat rules need its record of the implementers."
+        ) from None
+    match = time_records.TIME_HEADING.search(text)
+    if match is None:
+        raise Refused("plan.md has no `## Time used` heading; the seat rules need its record of the implementers.")
+    rest = text[match.end() :]
+    following = time_records.FOLLOWING_HEADING.search(rest)
+    section = rest[: following.start()] if following else rest
+    families: set[str] = set()
+    for line in section.splitlines():
+        record = time_records.parse_entry(line)
+        if record is None or record.verb != "implement" or record.result != "accepted":
+            continue
+        family = stage2_review_policy.family_of(policy, record.model)
+        if family is None:
+            raise Refused(
+                f"the implementer model {record.model} has no declared family; the seat rules are uncheckable."
+            )
+        families.add(family)
+    return families
+
+
+def _reachable_models(root: Path, policy: dict) -> set[str]:
+    """The policy's models admission admits right now; reachability is evaluated fresh, never frozen."""
+    try:
+        entry = endpoint_entry(root)
+    except Refused:
+        return set()
+    named = {policy["seat1_model"], *policy["challenger_pool"], *policy["free_pool"], *policy["free_substitutes"]}
+    for lens in policy["lenses"]:
+        named |= set(lens["substitutes"])
+    return {model for model in named if model_admission_problem(root, entry, model) is None}
+
+
+def _seat_lens(
+    policy: dict, lens_id: str, reachable: set[str], seed: int, implementers: set[str]
+) -> tuple[dict, list[str], bool]:
+    """One lens's drawn roster: (lens state, substitution notes, whether the lens waits for a seat).
+
+    The challenger is drawn with a recorded seed from the reachable pool; the
+    seats are filled to `lens_seats` from the lens's substitutes; an unreachable
+    seat 1 and a family-ineligible sole seat fall to the first eligible
+    substitute, reported. A seat still missing or unreachable makes the lens wait.
+    """
+    roster = stage2_review_lenses.focused_roster(policy, lens_id, reachable, seed)
+    seats = roster["seats"][: policy["lens_seats"]]
+    substitutions: list[str] = []
+
+    def eligible(model: str) -> bool:
+        return model in reachable and model not in seats and stage2_review_policy.family_of(policy, model) is not None
+
+    while len(seats) < policy["lens_seats"]:
+        candidate = next((model for model in roster["substitutes"] if eligible(model)), None)
+        if candidate is None:
+            break
+        seats.append(candidate)
+    if seats and seats[0] == policy["seat1_model"] and policy["seat1_model"] not in reachable:
+        replacement = next(
+            (
+                model
+                for model in roster["substitutes"]
+                if eligible(model)
+                and (
+                    len(seats) == 1
+                    or not stage2_review_policy.seat_family_problems(policy, [model, *seats[1:]], implementers)
+                )
+            ),
+            None,
+        )
+        if replacement is not None:
+            substitutions.append(f"{lens_id}: seat 1 {policy['seat1_model']} replaced by {replacement}")
+            seats = [replacement, *[model for model in seats[1:] if model != replacement]]
+    if policy["lens_seats"] == 1 and len(seats) == 1:
+        problem = stage2_review_policy.sole_seat_family_problem(policy, seats[0], implementers)
+        if problem is not None:
+            replacement = next(
+                (
+                    model
+                    for model in roster["substitutes"]
+                    if model in reachable
+                    and stage2_review_policy.sole_seat_family_problem(policy, model, implementers) is None
+                ),
+                None,
+            )
+            if replacement is not None:
+                substitutions.append(f"{lens_id}: sole seat {seats[0]} replaced by {replacement} (family rule)")
+                seats = [replacement]
+            else:
+                # Absent an eligible substitute the run waits (policy contract), never refuses outright.
+                substitutions.append(f"{lens_id}: sole seat {seats[0]} unseated, no eligible substitute (family rule)")
+                seats = []
+    problems = (
+        stage2_review_policy.seat_family_problems(policy, seats, implementers)
+        if len(seats) > 1 or policy["lens_seats"] == 1
+        else []
+    )
+    if problems:
+        raise Refused(f"lens {lens_id}: {'; '.join(problems)}.")
+    waiting = len(seats) != policy["lens_seats"] or any(model not in reachable for model in seats)
+    return {**roster, "seats": seats}, substitutions, waiting
+
+
+def _focused_snapshot(root: Path, change: str, policy: dict, reported: dict | None = None) -> dict:
+    """A fresh run's focused snapshot: the frozen policy, drawn rosters, an undecided free round.
+
+    `reported` is the availability report the maintainer saw (`prepare-loop`'s
+    receipt): when given, only the models it names reachable are drawn or
+    seated, and the report is recorded with the run (criterion 2, Q-30).
+    Every lens draws its challenger with a recorded seed and eligible pool
+    (criterion 2); the seats are trimmed and filled to `lens_seats` from the
+    lens's substitute list. A seat-1 model admission no longer admits falls to
+    the first eligible substitute and the substitution is reported, never
+    silent (criterion 17). A lens with no reachable candidate persists the
+    waiting state instead of calling; the run stops five hours after it was
+    persisted. A bounded change or `rounds: 1` never schedules the free round;
+    a full change leaves the decision open until its focused rounds are
+    triaged (criteria 9, 26).
+    """
+    klass = declared_class(root, change, None)
+    text_only = stage2_review_lenses.text_only_change(_changed_paths(root))
+    schedule = stage2_review_policy.seat_plan(policy, klass, text_only=text_only)
+    if not schedule["rounds"]:
+        raise CleanStop("a text-only change skips the focused loop and goes straight to phase 6 (criterion 30).")
+    implementers = _implementer_families(root, change, policy)
+    reachable = _reachable_models(root, policy)
+    if reported is not None:
+        reachable &= {str(model) for model in reported.get("reachable") or []}
+    seed = secrets.randbits(32)
+    state = stage2_review_lenses.new_run_state(
+        policy,
+        stage2_review_policy.policy_digest(policy),
+        _revision(root),
+        {"class": klass, "text_only": text_only},
+    )
+    state["run_id"] = secrets.token_hex(8)
+    if reported is not None:
+        state["availability"] = {
+            "checked_at": reported.get("checked_at"),
+            "reachable": sorted(str(model) for model in reported.get("reachable") or []),
+            "failed": dict(reported.get("failed") or {}),
+        }
+    lenses: dict[str, dict] = {}
+    unreachable: list[str] = []
+    substitutions: list[str] = []
+    for lens in schedule["rounds"][0]["lenses"]:
+        lens_id = lens["lens"]
+        lenses[lens_id], notes, waiting = _seat_lens(policy, lens_id, reachable, seed, implementers)
+        substitutions.extend(notes)
+        if waiting:
+            unreachable.append(lens_id)
+    state["lens"] = lenses
+    state["free_round"] = {
+        "scheduled": None if any(r["kind"] == "free-round" for r in schedule["rounds"]) else False,
+        "seats": [],
+        "shortfall": None,
+    }
+    state["substitutions"] = substitutions
+    if unreachable:
+        state["waiting_since"] = clock_now().utc.timestamp()
+        persist_run_state(change, {"free": {}, "paid": {}, "consumed": [], "lenses_run": state}, root)
+        raise Refused(
+            "no reachable candidate for the lens(es) "
+            + ", ".join(unreachable)
+            + "; the run persists its waiting state and resumes without replaying completed seats."
+        )
+    for note in substitutions:
+        print(f"review-loop: substituted seat: {note}", file=sys.stderr)
+    return {"free": {}, "paid": {}, "consumed": [], "lenses_run": state}
+
+
+def _focused_round_pending(state: dict | None) -> bool:
+    """Whether a focused run still owes a round: an undecided free round or any unconsumed stage.
+
+    A legacy state has no focused part and is never pending, so the clean-round
+    stop keeps its exact legacy behavior.
+    """
+    lenses_run = (state or {}).get("lenses_run")
+    if lenses_run is None:
+        return False
+    free_round = lenses_run.get("free_round") or {}
+    if free_round.get("scheduled") is None:
+        return True
+    if free_round.get("scheduled") and not free_round.get("seats"):
+        return True  # a due free round still waiting for its roster
+    return next_stage(state) is not None
+
+
+def _round_lens(lenses_run: dict) -> dict[int, dict]:
+    """The stage and lens each written round of a focused run recorded, by round number."""
+    recorded = lenses_run.get("round_lens")
+    rounds: dict[int, dict] = {}
+    if not isinstance(recorded, dict):
+        return rounds
+    for number, item in recorded.items():
+        if isinstance(item, dict) and str(number).isdigit():
+            rounds[int(number)] = item
+    return rounds
+
+
+def _decision_rows(
+    history: dict[int, list[list[str]]],
+    floor: int,
+    ordered_lenses: list[str],
+    round_lens: dict[int, dict] | None = None,
+) -> dict[str, list[list[str]]]:
+    """The released focused rounds read back per lens.
+
+    Each round a focused run writes records its stage and lens
+    (`round_lens`), so a clean round that left no row or a restart floor never
+    shifts a row to another lens (criterion 11). The free round's rows belong
+    to no lens. A state without that record - a hand-built one - maps the
+    rounds by their order, stray rounds joining the last lens.
+    """
+    lens_rounds: dict[str, list[list[str]]] = {}
+    numbers = [number for number in sorted(history) if number > floor]
+    if round_lens:
+        for number in numbers:
+            item = round_lens.get(number)
+            if item is None or not str(item.get("stage") or "").startswith("lens:"):
+                continue
+            lens_rounds.setdefault(str(item.get("lens")), []).extend(history[number])
+        return lens_rounds
+    for position, number in enumerate(numbers):
+        lens_id = ordered_lenses[position] if position < len(ordered_lenses) else ordered_lenses[-1]
+        lens_rounds.setdefault(lens_id, []).extend(history[number])
+    return lens_rounds
+
+
+def _status_category(status: str) -> str | None:
+    """The defect category the orchestrator's Status names first, or None when it names none.
+
+    The orchestrator classifies a MINOR by its nature when it triages it
+    (criterion 13); a status such as `taken — logic: …` or `deferred — clean-up
+    — clear style` carries that classification.
+    """
+    normal = status.replace("clear style", "clear-style").replace("false statement", "false-statement")
+    known = (*stage2_review_lenses.DEFERRED_CATEGORIES, *stage2_review_lenses.REPAIR_CATEGORIES)
+    found: list[tuple[int, str]] = []
+    for name in known:
+        match = re.search(rf"(?<![\w-]){re.escape(name)}(?![\w-])", normal)
+        if match is not None:
+            found.append((match.start(), name))
+    return min(found)[1] if found else None
+
+
+def _decision_row(item: list[str]) -> dict | None:
+    """One triaged loop row as the focused decisions read it, or None when it is not accepted.
+
+    A taken row counts as accepted and open, a fixed one as accepted and
+    repaired, a deferred one (`deferred — clean-up`) as accepted and deferred.
+    The category comes from what the loop record really holds (criterion 13):
+    the orchestrator's classification in the Status cell first, then the
+    answer format's Dimension, where `MAINT` reads as maintainability. A
+    `SPEC` row without a classification keeps the conservative repair path
+    (criteria 9 and 13).
+    """
+    status = (item[7] if len(item) > 7 else "").strip().lower()
+    if not status.startswith(("taken", "fixed", "deferred")):
+        return None
+    dimension = (item[2] if len(item) > 2 else "").strip().upper()
+    category = _status_category(status)
+    if category is None and (dimension == "MAINT" or status.startswith("deferred")):
+        category = "maintainability"
+    if status.startswith("fixed"):
+        detail = "repaired"
+    elif status.startswith("deferred"):
+        detail = "deferred"
+    else:
+        detail = "open"
+    return {
+        "id": item[0],
+        "severity": (item[1] if len(item) > 1 else "MINOR").upper(),
+        "disposition": "accepted",
+        "disposition_detail": detail,
+        "category": category,
+    }
+
+
+def final_repair_refusal(record: str | None, findings_text: str) -> str | None:
+    """Why phase 6 may not start yet: a required repair of the free round is still open (criterion 12).
+
+    The free round's triaged findings lead to one final repair before phase 6;
+    a MAJOR or BLOCKER, or a MINOR whose nature requires repair, is never
+    deferred to a later round or a follow-up. A legacy run, or a focused run
+    without a written free round, is never refused here.
+    """
+    if record is None:
+        return None
+    try:
+        state = read_state(record, findings_text)
+    except Refused:
+        return None
+    lenses_run = state.get("lenses_run") if isinstance(state, dict) else None
+    if not isinstance(lenses_run, dict):
+        return None
+    free_rounds = [number for number, item in _round_lens(lenses_run).items() if item.get("stage") == "free-round"]
+    if not free_rounds:
+        return None
+    history = history_rounds(record, findings_text)
+    rows = [row for number in sorted(free_rounds) for item in history.get(number, []) if (row := _decision_row(item))]
+    pending = stage2_review_lenses.pending_final_repairs({"rounds": {"free-round": {"seats": [{"admitted": rows}]}}})
+    if not pending:
+        return None
+    return (
+        f"the free round accepted {', '.join(row['id'] for row in pending)}, and each takes the run's one final "
+        "repair before phase 6; a required repair is never deferred (criterion 12). Run `repair` and make "
+        "`make verify` green, then run review."
+    )
+
+
+def mechanism_link_refusal(root: Path, change: str, taken: list[tuple[str, list[str]]]) -> str | None:
+    """Why the repair may not start: a linked row's instruction names only the latest case (criterion 16).
+
+    The orchestrator records that confirmed phase-6 rows share one defective
+    mechanism (`record_mechanism_link`); the next repair of any of them must
+    demand a mechanism fix naming it. A broken link store refuses too: it is
+    never read as no link.
+    """
+    try:
+        links = stage2_review_lenses.load_links(record_dir(change, root))
+    except ValueError as error:
+        return f"the mechanism-link store is broken ({error}); no repair starts and the runner never resets it."
+    problems: list[str] = []
+    for _place, row in taken:
+        for link in links:
+            if row[0] in link["rows"]:
+                problems.extend(
+                    f"{row[0]}: {problem}"
+                    for problem in stage2_review_lenses.repair_instruction_problems(
+                        row[7], link["mechanism"], link["rows"]
+                    )
+                )
+    if not problems:
+        return None
+    return "; ".join(problems) + ". Rewrite each linked row's Status as the mechanism fix, then run repair again."
+
+
+def record_mechanism_link(root: Path, change: str, mechanism: str, rows: list[str]) -> None:
+    """Record that two or more confirmed phase-6 rows share one defective mechanism (criterion 16).
+
+    Each id must name a phase-6 row of findings.md that was not rejected. The
+    write holds the record's lock and goes to the link store `repair` reads.
+    """
+    named = [row.strip() for row in rows if row.strip()]
+    with holding_record(change, root):
+        findings = folder_of(root, change) / "findings.md"
+        text = findings.read_text(encoding="utf-8") if findings.exists() else ""
+        _released, phase6 = findings_rows(text)
+        confirmed = {row[0] for row in phase6 if not row[7].strip().lower().startswith("rejected")}
+        unknown = [row for row in named if row not in confirmed]
+        if unknown:
+            raise Refused(
+                f"{', '.join(unknown)} name no confirmed phase-6 row of findings.md; only confirmed phase-6 "
+                "findings share a recorded mechanism."
+            )
+        directory = record_dir(change, root)
+        try:
+            links = stage2_review_lenses.add_link(stage2_review_lenses.load_links(directory), mechanism, named)
+            stage2_review_lenses.save_links(directory, links)
+        except ValueError as error:
+            raise Refused(str(error)) from None
+    print(f"mechanism link recorded for {change}: {mechanism} — {', '.join(named)}")
+
+
+def _focused_run_state(root: Path, change: str) -> tuple[str | None, str, dict, dict]:
+    """The focused run's record, findings text, state and `lenses_run`; refuses for any other run."""
+    record = read_record(change, root)
+    findings = folder_of(root, change) / "findings.md"
+    text = findings.read_text(encoding="utf-8") if findings.exists() else ""
+    state = read_state(record, text)
+    lenses_run = state.get("lenses_run") if isinstance(state, dict) else None
+    if not isinstance(lenses_run, dict):
+        raise Refused(f"`{change}` has no focused review run whose rows this verb could read.")
+    return record, text, state, lenses_run
+
+
+def record_defect_group(
+    root: Path, change: str, ids: list[str], *, mechanism: str, trigger: str, invariant: str
+) -> None:
+    """Record one orchestrator-assigned defect group in the run's own source rows (criterion 7).
+
+    The rows are the ones the run kept with their seat, lens and admission when
+    it wrote each round; the group joins them only on the same recorded
+    mechanism, trigger and violated invariant (`group_defects`).
+    """
+    with holding_record(change, root):
+        record, _text, state, lenses_run = _focused_run_state(root, change)
+        if record is None:
+            raise Refused("the loop record is released; its groups are recorded before phase 6.")
+        try:
+            stage2_review_lenses.group_defects(lenses_run.setdefault("rows", []), ids, mechanism, trigger, invariant)
+        except ValueError as error:
+            raise Refused(str(error)) from None
+        persist_run_state(change, state, root)
+    print(f"defect group recorded for {change}: {', '.join(item.strip() for item in ids if item.strip())}")
+
+
+def focused_report(root: Path, change: str) -> dict:
+    """What the focused run measured, read from what it wrote (criterion 18).
+
+    Per model and per lens the accepted share over the triaged rows with their
+    counts, each model's unique accepted yield, the fixed seat's comparison
+    with its challengers since `seat1_since`, every round's call measurements
+    with the gaps named, and the free round's provenance labels.
+    """
+    record, text, _state, lenses_run = _focused_run_state(root, change)
+    history = history_rounds(record, text)
+    statuses = {item[0]: (item[7] if len(item) > 7 else "") for rows in history.values() for item in rows}
+    rounds = _round_lens(lenses_run)
+    rows: list[dict] = []
+    owners: dict[str, set[str]] = {}
+    for source in lenses_run.get("rows") or []:
+        if not isinstance(source, dict) or not source.get("admitted") or not source.get("id"):
+            continue
+        status = statuses.get(source["id"], "").strip()
+        lowered = status.lower()
+        if lowered.startswith(("taken", "fixed", "deferred")):
+            disposition = "accepted"
+            owners.setdefault(source.get("group") or source["id"], set()).add(source["seat"])
+        elif lowered.startswith("rejected"):
+            disposition = "rejected"
+        else:
+            disposition = "undecided"
+        duplicate = stage2_review_lenses.DUPLICATE_STATUS.match(status)
+        if duplicate:
+            owners.setdefault(duplicate.group(1), set()).add(source["seat"])
+        rows.append(
+            {
+                "run": lenses_run.get("run_id"),
+                "source_row": source["id"],
+                "model": source["seat"],
+                "lens": source["lens"],
+                "date": str((rounds.get(int(source.get("round") or 0)) or {}).get("date") or ""),
+                "disposition": disposition,
+            }
+        )
+    unique: dict[str, int] = {}
+    for seats in owners.values():
+        if len(seats) == 1:
+            (model,) = seats
+            unique[model] = unique.get(model, 0) + 1
+    frozen = lenses_run["frozen_policy"]
+    return {
+        "run": lenses_run.get("run_id"),
+        "shares": stage2_review_lenses.model_lens_shares(rows),
+        "unique_accepted_yield": dict(sorted(unique.items())),
+        "seat1_overtake": stage2_review_lenses.seat1_overtake(rows, frozen),
+        "measurements": lenses_run.get("measurements") or [],
+        "provenance": {
+            source["id"]: source.get("provenance")
+            for source in lenses_run.get("rows") or []
+            if isinstance(source, dict) and source.get("stage") == "free-round" and source.get("id")
+        },
+    }
+
+
+def _lens_state_for_decision(lenses_run: dict, history: dict[int, list[list[str]]], floor: int) -> dict:
+    """The focused evidence the free-round decision reads, rebuilt from the run's released rounds.
+
+    A taken row counts as accepted and open, a fixed one as accepted and
+    repaired; every other status stays unaccepted. A row without a readable
+    category keeps the conservative repair path, so the minor-only early end
+    never fires on unreadable evidence (criterion 9). Each lens also carries
+    its overlap panel for the seats that served it, built from the rows'
+    reviewers and the recorded `duplicate of` links (`lens_panel`); the live
+    mode reads it (criterion 11).
+    """
+    ordered = lens_order(lenses_run)
+    lens_rounds = _decision_rows(history, floor, ordered, _round_lens(lenses_run))
+    lenses: dict[str, dict] = {}
+    for lens_id in ordered:
+        seats = []
+        lens_state = lenses_run["lens"].get(lens_id) or {}
+        served = len(lens_state.get("answered_seats", lens_state.get("seats") or []))
+        triaged = [
+            {
+                "id": item[0],
+                "reviewer": item[6] if len(item) > 6 else "",
+                "status": item[7] if len(item) > 7 else "",
+            }
+            for item in lens_rounds.get(lens_id, [])
+        ]
+        panel = stage2_review_lenses.lens_panel(triaged, served) if served else None
+        rows = [row for item in lens_rounds.get(lens_id, []) if (row := _decision_row(item)) is not None]
+        seats.append({"rows": rows, "admitted": rows, "status": "done"})
+        lenses[lens_id] = {"seats": seats, "panel": panel}
+    return {"rounds": {"focused": {"lenses": lenses}}}
+
+
+def preparation_refusal(record: str | None, findings_text: str) -> str | None:
+    """Why `prepare-loop` may not prepare this run, or None.
+
+    A fresh run, a run after the maintainer's restart and a focused run are
+    prepared: the focused run takes the report for its free round and after its
+    waiting stop, and the report changes only its reachability, never its
+    snapshot or its stops. A legacy run with history is refused.
+    """
+    if restarted_fresh(record, findings_text):
+        return None
+    state = read_state(record, findings_text)
+    if state is not None and isinstance(state.get("lenses_run"), dict):
+        return None
+    if state is not None or rounds_run(record, findings_text):
+        return "this review run already has history; preparation cannot reset its snapshot or stops."
+    return None
+
+
+def _availability_configured(root: Path) -> bool:
+    """Whether the central file declares the availability preparation; an unreadable file declares none."""
+    try:
+        entry = endpoint_entry(root)
+    except Refused:
+        return False
+    return "availability_preflight" in entry
+
+
+def _prepare_again(change: str) -> str:
+    """The one documented way a focused run gets a fresh availability report."""
+    return (
+        f"run `python3 scripts/stage2.py prepare-loop {change}`, report its selection in the main conversation, "
+        f"then `python3 scripts/stage2.py review-loop {change} --availability-reported <id>`"
+    )
+
+
+def _redraw_waiting_lenses(root: Path, change: str, state: dict) -> list[str]:
+    """Redraw the missing seats of every waiting lens not yet reviewed; returns the lenses still waiting.
+
+    Only a lens whose seats are short or no longer reachable is redrawn, with a
+    new recorded seed; a lens whose round saved answers keeps its roster, so no
+    completed seat is replaced (criterion 6). The draw reads the models
+    admission admits now, within the run's latest availability report.
+    """
+    lenses_run = state["lenses_run"]
+    frozen = lenses_run["frozen_policy"]
+    consumed = set(state["consumed"])
+    reachable = _reachable_models(root, frozen)
+    reported = (lenses_run.get("availability") or {}).get("reachable")
+    if reported is not None:
+        reachable &= {str(model) for model in reported}
+    saved = lenses_run.get("seat_answers") or {}
+    implementers: set[str] | None = None
+    waiting: list[str] = []
+    for lens_id in lens_order(lenses_run):
+        key = f"lens:{lens_id}"
+        lens = lenses_run["lens"][lens_id]
+        seats = list(lens.get("seats") or [])
+        short = len(seats) != frozen["lens_seats"] or any(model not in reachable for model in seats)
+        if key in consumed or not short or key in saved:
+            continue
+        if implementers is None:
+            implementers = _implementer_families(root, change, frozen)
+        redrawn, notes, still = _seat_lens(frozen, lens_id, reachable, secrets.randbits(32), implementers)
+        lenses_run["lens"][lens_id] = {**redrawn, "redrawn_from": seats}
+        lenses_run.setdefault("substitutions", []).extend(notes)
+        print(f"review-loop: lens {lens_id} redrawn: {', '.join(redrawn['seats']) or 'no seat'}", file=sys.stderr)
+        if still:
+            waiting.append(lens_id)
+    return waiting
+
+
+def _draw_free_round(root: Path, change: str, state: dict, fresh: dict | None) -> None:
+    """Draw the due free round's roster from fresh reachability, or wait for it (criterion 25).
+
+    Where the central file declares the availability preparation, the roster is
+    drawn only from the models a fresh report (consumed with this call) lists as
+    reachable; without one the run waits for it. Distinct families only, at most
+    one implementer-family seat, a recorded seed, and a family shortfall
+    reported, never silently filled.
+    """
+    lenses_run = state["lenses_run"]
+    frozen = lenses_run["frozen_policy"]
+    reachable = _reachable_models(root, frozen)
+    report: dict | None = None
+    if _availability_configured(root):
+        if fresh is None:
+            lenses_run["free_round"] = {"scheduled": True, "seats": [], "shortfall": None}
+            persist_run_state(change, state, root)
+            raise Refused(
+                "the free round is due and draws its roster only from a fresh availability report: "
+                + _prepare_again(change)
+                + "."
+            )
+        reachable &= {str(model) for model in fresh.get("reachable") or []}
+        report = {"checked_at": fresh.get("checked_at"), "reachable": sorted(reachable)}
+    roster = stage2_review_lenses.free_roster(
+        frozen, reachable, secrets.randbits(32), _implementer_families(root, change, frozen)
+    )
+    seats = roster["seats"]
+    shortfall = roster["shortfall"] or None
+    if not seats:
+        if lenses_run.get("waiting_since") is None:
+            lenses_run["waiting_since"] = clock_now().utc.timestamp()
+        lenses_run["free_round"] = {"scheduled": True, **roster, "availability": report}
+        persist_run_state(change, state, root)
+        raise Refused(
+            "the free round is due but the reachable pool offers no eligible distinct family; the run persists "
+            "its waiting state, every later call draws the roster again, and the run stops five hours after the "
+            "waiting state was persisted."
+        )
+    if shortfall:
+        print(
+            f"review-loop: the free round seats {len(seats)} of {frozen['free_seats']} distinct families; "
+            "the reachable pool has no further eligible family (shortfall reported, not filled).",
+            file=sys.stderr,
+        )
+    lenses_run["free_round"] = {"scheduled": True, **roster, "shortfall": shortfall, "availability": report}
+    lenses_run["waiting_since"] = None
+
+
+def _guard_focused_run(
+    root: Path,
+    change: str,
+    state: dict,
+    history: dict[int, list[list[str]]],
+    floor: int,
+    fresh: dict | None = None,
+) -> None:
+    """The focused run's stops before any stage: the waiting state and the one free-round decision.
+
+    `fresh` is the availability report this call consumed, if any; it becomes
+    the run's reachability. A waiting run redraws its missing seats or its free
+    roster on every call and leaves the waiting state once they are filled; five
+    hours after the waiting state was persisted it stops, and only a fresh
+    availability report prepares it anew (policy contract, `_prepare_again`).
+    Once every lens round is consumed, the undecided free round is decided once
+    from the run's own history; when it is due, its roster is drawn from fresh
+    reachability (`_draw_free_round`).
+    """
+    lenses_run = state["lenses_run"]
+    if fresh is not None:
+        earlier = lenses_run.get("availability")
+        if earlier is not None:
+            lenses_run.setdefault("availability_earlier", []).append(earlier)
+        lenses_run["availability"] = {
+            "checked_at": fresh.get("checked_at"),
+            "reachable": sorted(str(model) for model in fresh.get("reachable") or []),
+            "failed": dict(fresh.get("failed") or {}),
+        }
+    if stage2_review_lenses.waiting_stop_due(lenses_run, clock_now().utc.timestamp()):
+        if fresh is None:
+            raise Refused(
+                "the focused run's waiting state is older than five hours; the run stopped and a fresh "
+                "preparation is required before it continues: " + _prepare_again(change) + "."
+            )
+        lenses_run["waiting_since"] = None
+        print("review-loop: the stopped run is prepared anew from the fresh availability report", file=sys.stderr)
+    changed = fresh is not None
+    if lenses_run.get("waiting_since") is not None or fresh is not None:
+        still = _redraw_waiting_lenses(root, change, state)
+        changed = True
+        if still:
+            if lenses_run.get("waiting_since") is None:
+                lenses_run["waiting_since"] = clock_now().utc.timestamp()
+            persist_run_state(change, state, root)
+            raise Refused(
+                "no reachable candidate for the lens(es) "
+                + ", ".join(still)
+                + "; the run keeps its waiting state, every later call draws the missing seats again, and the "
+                "run stops five hours after the waiting state was persisted."
+            )
+    consumed = set(state["consumed"])
+    ordered = lens_order(lenses_run)
+    lens_keys_done = bool(ordered) and all(f"lens:{lens_id}" in consumed for lens_id in ordered)
+    free_round = lenses_run.get("free_round") or {}
+    if free_round.get("scheduled") is None and lens_keys_done:
+        frozen = lenses_run["frozen_policy"]
+        plan = lenses_run.get("plan") or {}
+        evidence = _lens_state_for_decision(lenses_run, history, floor)
+        # Each lens's observation, for the seats that served it, stays with the
+        # run: the decision and its evidence are read back, never recomputed (criterion 8).
+        lenses_run["observations"] = {
+            lens_id: lens.get("panel") for lens_id, lens in evidence["rounds"]["focused"]["lenses"].items()
+        }
+        due = stage2_review_lenses.free_round_due(
+            evidence, frozen, str(plan.get("class") or ""), text_only=bool(plan.get("text_only"))
+        )
+        lenses_run["free_round"] = {"scheduled": bool(due), "seats": [], "shortfall": None}
+        changed = True
+    free_round = lenses_run.get("free_round") or {}
+    if free_round.get("scheduled") and not free_round.get("seats") and lens_keys_done:
+        _draw_free_round(root, change, state, fresh)
+        changed = True
+    if changed:
+        persist_run_state(change, state, root)
+
+
 @capture_terms_warnings()
 def review_loop(root: Path, change: str, availability_reported: str | None = None) -> None:
     """One round of phase 4b, until clean or a consumed ladder names the next step (ADR 0021).
@@ -15996,7 +17142,11 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
     # A round that found nothing has a heading but no row: it is counted by its heading.
     last = max(max(history, default=0), rounds_run(record, findings_text))
     if last > floor:
-        if clean_round(history.get(last, []), last) and not round_was_cut(record, last, findings_text):
+        if (
+            clean_round(history.get(last, []), last)
+            and not round_was_cut(record, last, findings_text)
+            and not _focused_round_pending(state)
+        ):
             raise CleanStop(f"round {last} was clean: every row was decided and none accepted; the loop stops.")
         if (
             last in history
@@ -16014,34 +17164,104 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
     receipt_taken = False
     if record is None and state is None:
         # A fresh run has neither a record nor a released snapshot. read_state
-        # refuses a pre-swarm record without its Loop state line.
-        problem = entry_problem(root, OPENCODE)
-        if problem:
-            raise Refused(problem)
-        import stage2_availability
+        # refuses a pre-swarm record without its Loop state line. A repository
+        # whose central file carries the `review_loop` section runs the focused
+        # policy; a malformed section refuses here, before any call, naming the
+        # field (criterion 5). A file without the section has not adopted the
+        # policy yet (Q-16, interim single source): it keeps the legacy ladder,
+        # and a legacy snapshot continues on its frozen settings either way.
+        try:
+            policy = stage2_review_policy.load_policy(root)
+        except stage2_review_policy.PolicyRefused as error:
+            try:
+                declared = stage2_review_policy.read_declaration(root)
+            except stage2_review_policy.PolicyRefused:
+                declared = {}
+            if declared is None:
+                policy = None
+            else:
+                raise Refused(f"the central review declaration is invalid; no call is started: {error}") from None
+        if policy is not None:
+            import stage2_availability
 
-        if stage2_availability.settings(root, sys.modules[__name__]) is not None:
-            state = stage2_availability.consume(root, change, availability_reported, sys.modules[__name__])
-            receipt_taken = True
+            reported = None
+            if stage2_availability.settings(root, sys.modules[__name__]) is not None:
+                # The focused run seats only what the reported availability check
+                # found reachable (criterion 2, Q-30); the receipt is spent with
+                # the first written round, as the legacy route spends it.
+                receipt = stage2_availability.consume(root, change, availability_reported, sys.modules[__name__])
+                reported = receipt["availability"]
+                receipt_taken = True
             require_pi()
+            state = _focused_snapshot(root, change, policy, reported)
         else:
-            require_pi()
-            state = new_state(root, discover_free(root))
-        skipped = skipped_models(root)
-        if skipped:
-            print(f"review-loop: paid models skipped: {'; '.join(skipped)}")
-        # The snapshot is written only with the first completed round: a failed
-        # attempt consumes no stage and leaves no record (ADR 0021, decision 6).
+            problem = entry_problem(root, OPENCODE)
+            if problem:
+                raise Refused(problem)
+            import stage2_availability
+
+            if stage2_availability.settings(root, sys.modules[__name__]) is not None:
+                state = stage2_availability.consume(root, change, availability_reported, sys.modules[__name__])
+                receipt_taken = True
+                require_pi()
+            else:
+                require_pi()
+                state = new_state(root, discover_free(root))
+            skipped = skipped_models(root)
+            if skipped:
+                print(f"review-loop: paid models skipped: {'; '.join(skipped)}")
+            # The snapshot is written only with the first completed round: a failed
+            # attempt consumes no stage and leaves no record (ADR 0021, decision 6).
+    if state is not None and isinstance(state.get("lenses_run"), dict):
+        # Every invocation of a focused run reads its frozen policy, never the
+        # central file; a frozen copy that no longer hashes to the digest pinned
+        # at preparation refuses before any stage (criterion 6).
+        frozen_policy = state["lenses_run"].get("frozen_policy")
+        try:
+            frozen_digest = stage2_review_policy.policy_digest(frozen_policy) if isinstance(frozen_policy, dict) else ""
+        except (TypeError, ValueError):
+            frozen_digest = ""
+        drift = stage2_review_lenses.resume_problems(state["lenses_run"], frozen_digest)
+        if drift:
+            raise Refused(f"{'; '.join(drift)}. No reviewer was called; the maintainer decides how the run continues.")
+        fresh: dict | None = None
+        if availability_reported is not None and not receipt_taken:
+            # A focused run with history takes a fresh report for its free round
+            # or after the waiting stop (criteria 17 and 25); the snapshot stays.
+            import stage2_availability
+
+            receipt = stage2_availability.consume(root, change, availability_reported, sys.modules[__name__])
+            fresh = receipt["availability"]
+            receipt_taken = True
+        _guard_focused_run(root, change, state, history, floor, fresh)
     while True:
         stage = next_stage(state)
         free_input = None
         free_cut: str | None = None
         if stage is not None and stage["kind"] == "free":
+            # The legacy free swarm reviews the implementation source diff
+            # alone, within its own bounds; a change with no implementation
+            # diff skips the stage instead of spending its seats.
             free_input, free_cut = free_diff(root)
             if not free_input.strip():
                 state["free"]["skipped"] = "free stage skipped: no implementation source diff"
                 print(f"review-loop: {state['free']['skipped']}")
                 stage = next_stage(state)
+        elif stage is not None and stage["kind"] == "free-round":
+            # The focused run's free second round reviews the whole
+            # post-repair change diff (criterion 9, Q-14): the same input
+            # the paid stages read, bounded by the prompt's own bounds.
+            free_input, free_cut = change_diff(root), None
+            if not free_input.strip():
+                raise Refused("the free round has no whole diff to read: the change diff is empty.")
+        if (
+            stage is not None
+            and stage["kind"] in ("focused", "free-round")
+            and state["lenses_run"].get("waiting_since") is not None
+        ):
+            # A stage is about to run, so the run is no longer waiting; a fresh
+            # failure re-persists the waiting state with a new timestamp.
+            state["lenses_run"]["waiting_since"] = None
         try:
             declared_entry: dict | None = endpoint_entry(root)
         except Refused:
@@ -16073,6 +17293,11 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
                         print(f"review-loop: passed over {model}: {problem}", file=sys.stderr)
                         passed_notes.append(f"Notice: passed over {model}: {problem}.")
         if stage is None:
+            if isinstance(state.get("lenses_run"), dict):
+                raise Refused(
+                    "every focused stage of this run is consumed; the loop's part is done and the change "
+                    "goes to phase 6 (`review`) once its repairs are decided and green."
+                )
             message = (
                 "every stage of this run is consumed and the last round was not clean; the loop stops and "
                 "reports to the maintainer. No model is substituted."
@@ -16131,12 +17356,31 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
             # holds the drop, so no later call starts the free members again (bead coding-harness-pj98).
             state["free"]["skipped"] = f"free stage skipped: {dropped}"
             print(f"review-loop: {state['free']['skipped']}")
+            if isinstance(state.get("lenses_run"), dict):
+                # A focused run has no drop: its free round persists a waiting
+                # state through the CallFailed path below, it never loses the stage.
+                raise
             if next_stage(state) is None:
                 # Without a paid stage the drop has no round to be written with (pre-review row P247-3).
                 raise Refused(
                     f"{dropped}; no paid stage of this run is left to take the round, so nothing is written "
                     "and the next call starts the free members again. The maintainer decides what continues."
                 ) from None
+        except CallFailed:
+            # A focused stage or free round whose members all failed persists
+            # the waiting state on an existing record: the next invocation
+            # resumes without replaying completed seats, and stops five hours
+            # after the persistence (policy contract). A first attempt without
+            # a record leaves none, as before.
+            if (
+                stage["kind"] in ("focused", "free-round")
+                and isinstance(state.get("lenses_run"), dict)
+                and state["lenses_run"].get("waiting_since") is None
+                and record is not None
+            ):
+                state["lenses_run"]["waiting_since"] = clock_now().utc.timestamp()
+                persist_run_state(change, state, root)
+            raise
 
 
 def _name_next_step(
@@ -16150,10 +17394,11 @@ def _name_next_step(
     """
     if entry is not None:
         declared = [str(model) for model in entry.get("modelle") or []]
-        paid = state["paid"]
-        if declared and not (paid.get("ladder") or paid.get("flash") or paid.get("rungs")):
+        paid = state.get("paid") or {}
+        if declared and paid and not (paid.get("ladder") or paid.get("flash") or paid.get("rungs")):
             # The declaration names paid models while the snapshot holds no paid stage: the reasons come
-            # from the declaration as it stands now, never from the snapshot's time.
+            # from the declaration as it stands now, never from the snapshot's time. A focused run has
+            # no paid stage by design and stays out of this diagnostic.
             problems = "; ".join(
                 reason for model in dict.fromkeys(declared) if (reason := paid_problem(root, entry, model)) is not None
             )
@@ -16165,6 +17410,285 @@ def _name_next_step(
     verb = "repair" if unrepaired else "review"
     publish_next_step(root, change, verb, "review-loop")
     print(f"next: {verb} {change}")
+
+
+def _retry_and_substitute(
+    root: Path,
+    change: str,
+    state: dict,
+    stage: dict,
+    members: list[str],
+    answers: dict,
+    notes: list[str],
+    call_seat: Callable[[str, str], None],
+    prompt_for: Callable[[str], str],
+    endpoints: dict[str, tuple[str, str, str]],
+    prompts: dict[str, str],
+    deadline: float,
+) -> list[str]:
+    """A failed focused or free-round seat: one retry on the same input, then an eligible substitute (criterion 17).
+
+    A seat whose call failed is called once more on its own prompt; a malformed
+    answer already had its one second call, and a seat admission passed over is
+    not called again. Then the substitutes are tried, each once, on the same
+    whole input: seat 1 of a lens takes the lens's substitutes in declared
+    order, a challenger is redrawn with a recorded seed from the union of the
+    challenger pool and the lens's substitutes, and a free-round seat takes
+    `free_substitutes` in declared order. A candidate is eligible when the
+    declaration admits it, the run's availability report named it reachable,
+    its family is declared, the lens's implementer-family rule holds and, in
+    the free round, its family is not seated yet. Every retry, draw, order and
+    outcome goes to the round's notes and to the run's `attempts`. Returns the
+    substitutes called, for the round's heading and statements.
+    """
+    lenses_run = state["lenses_run"]
+    frozen = lenses_run["frozen_policy"]
+    implementers = _implementer_families(root, change, frozen)
+    reported = (lenses_run.get("availability") or {}).get("reachable")
+    try:
+        entry: dict | None = endpoint_entry(root)
+    except Refused:
+        entry = None
+    lens = next((item for item in frozen["lenses"] if item["id"] == stage.get("lens")), None)
+    attempts = lenses_run.setdefault("attempts", [])
+    used = set(members)
+    seated = list(members)
+    called: list[str] = []
+
+    def say(note: str) -> None:
+        notes.append(note)
+        print(f"review-loop: {note}", file=sys.stderr)
+
+    def eligible(model: str, others: list[str]) -> bool:
+        if model in used:
+            return False
+        if entry is not None and model_admission_problem(root, entry, model) is not None:
+            return False
+        if reported is not None and model not in reported:
+            return False
+        family = stage2_review_policy.family_of(frozen, model)
+        if family is None:
+            return False
+        seated_families = {stage2_review_policy.family_of(frozen, other) for other in others}
+        if stage["kind"] == "free-round" and family in seated_families:
+            return False
+        return not stage2_review_policy.seat_family_problems(frozen, [*others, model], implementers)
+
+    def run_one(model: str, prompt: str) -> None:
+        try:
+            call_seat(model, prompt)
+        except AdmissionRefused as refusal:
+            answers[model] = refusal
+
+    for index, member in enumerate(list(members)):
+        failure = answers.get(member)
+        if not isinstance(failure, BaseException):
+            continue
+        log: dict = {
+            "lens": stage.get("lens") or stage["key"],
+            "seat": member,
+            "failure": str(failure),
+            "retried": False,
+            "seed": None,
+            "order": [],
+        }
+        if not isinstance(failure, MalformedAnswer | AdmissionRefused) and monotonic_now() < deadline:
+            say(f"{member} failed: {failure}; retried once on the same input")
+            log["retried"] = True
+            run_one(member, prompts[member])
+            if not isinstance(answers[member], BaseException):
+                attempts.append({**log, "substitute": None, "outcome": "the retry answered"})
+                continue
+            failure = answers[member]
+        others = [model for model in seated if model != member]
+        if stage["kind"] == "free-round":
+            order = [model for model in frozen["free_substitutes"] if eligible(model, others)]
+        elif index == 0 or lens is None:
+            order = [model for model in (lens or {}).get("substitutes", []) if eligible(model, others)]
+        else:
+            seed = secrets.randbits(32)
+            log["seed"] = seed
+            union = dict.fromkeys([*frozen["challenger_pool"], *lens["substitutes"]])
+            order = [model for model in union if eligible(model, others)]
+            random.Random(f"redraw:{lens['id']}:{seed}").shuffle(order)
+        log["order"] = list(order)
+        replaced: str | None = None
+        for candidate in order:
+            if monotonic_now() >= deadline:
+                say(f"{member} failed: {failure}; the round time limit expired; no substitute starts")
+                break
+            used.add(candidate)
+            endpoints[candidate] = (OPENCODE, candidate, "max")
+            prompts[candidate] = prompt_for(candidate)
+            called.append(candidate)
+            run_one(candidate, prompts[candidate])
+            if isinstance(answers[candidate], BaseException):
+                say(f"substitute {candidate} for {member} failed: {answers[candidate]}")
+                continue
+            replaced = candidate
+            break
+        if replaced is not None:
+            seated[seated.index(member)] = replaced
+            drawn = f" (redrawn with seed {log['seed']})" if log["seed"] is not None else ""
+            say(f"{member} failed: {failure}; replaced by {replaced}{drawn}")
+        else:
+            say(f"{member} failed: {failure}; no eligible substitute answered")
+        attempts.append({**log, "substitute": replaced, "outcome": "substituted" if replaced else "unfilled"})
+    return called
+
+
+def _resumed_seats(
+    state: dict, stage: dict, members: list[str], revision: str
+) -> tuple[list[str], dict[str, str], list[str]]:
+    """The round's seats with the answers an earlier attempt saved on the same input (criterion 6).
+
+    Returns the members - a saved substitute stands in its failed seat's place -,
+    the saved answers by model, and the round's notes. Saved answers of another
+    input revision are discarded: one round never mixes revisions.
+    """
+    lenses_run = state.get("lenses_run")
+    store = lenses_run.get("seat_answers") if isinstance(lenses_run, dict) else None
+    entry = store.get(stage["key"]) if isinstance(store, dict) else None
+    if not isinstance(entry, dict) or not isinstance(entry.get("seats"), dict):
+        return members, {}, []
+    if entry.get("revision") != revision:
+        store.pop(stage["key"], None)
+        return (
+            members,
+            {},
+            [
+                "Notice: the input changed since an earlier attempt of this round; its saved answers are discarded "
+                "and every seat reads the current input."
+            ],
+        )
+    members = list(members)
+    saved: dict[str, str] = {}
+    for model, item in entry["seats"].items():
+        if not isinstance(item, dict) or not isinstance(item.get("answer"), str):
+            continue
+        replaces = item.get("replaces")
+        if model not in members:
+            if replaces in members:
+                members[members.index(replaces)] = model
+            else:
+                members.append(model)
+        saved[model] = item["answer"]
+    if not saved:
+        return members, {}, []
+    return (
+        members,
+        saved,
+        [
+            f"Resumed: {', '.join(saved)} answered in an earlier attempt of this round on the same input; "
+            "they are not called again."
+        ],
+    )
+
+
+def _save_answered_seats(
+    change: str,
+    root: Path,
+    state: dict,
+    stage: dict,
+    members: list[str],
+    answers: dict,
+    revision: str,
+) -> list[str]:
+    """Save the seats that answered with the run's state before an aborted round ends; returns their names.
+
+    A substitute is saved with the seat it replaces, so the resumed round seats
+    it in that place. A write that fails is reported and saves nothing.
+    """
+    lenses_run = state.get("lenses_run")
+    if not isinstance(lenses_run, dict):
+        return []
+    answered = {model: answers[model] for model in members if isinstance(answers.get(model), str)}
+    if not answered:
+        return []
+    lens_key = stage.get("lens") or stage["key"]
+    replaces = {
+        item.get("substitute"): item.get("seat")
+        for item in lenses_run.get("attempts") or []
+        if isinstance(item, dict) and item.get("lens") == lens_key and item.get("substitute")
+    }
+    store = lenses_run.setdefault("seat_answers", {})
+    entry = store.get(stage["key"])
+    seats = dict(entry["seats"]) if isinstance(entry, dict) and entry.get("revision") == revision else {}
+    for model, answer in answered.items():
+        seats[model] = {"answer": answer, "replaces": replaces.get(model)}
+    store[stage["key"]] = {"revision": revision, "seats": seats}
+    try:
+        persist_run_state(change, state, root)
+    except OSError as error:
+        print(f"review-loop: answered seats not saved ({error}); they are called again", file=sys.stderr)
+        return []
+    return list(answered)
+
+
+def _repair_files(root: Path, lenses_run: dict) -> set[str] | None:
+    """The files changed since the last focused round was written, or None when that is unknown.
+
+    The free round's provenance label compares a finding's file with them: a
+    file the round-1 repair touched may hold a repair-introduced defect, any
+    other file a pre-existing one (the [DETAIL] on origins). Without a recorded
+    head, or when git cannot answer, every label is `unknown`.
+    """
+    focused = [item for _number, item in sorted(_round_lens(lenses_run).items()) if item.get("stage") != "free-round"]
+    head = focused[-1].get("head") if focused else None
+    if not isinstance(head, str) or not head:
+        return None
+    try:
+        changed = _git_output(root, "diff", "--name-only", head, "--")
+        untracked = _git_output(root, "ls-files", "--others", "--exclude-standard")
+    except Refused:
+        return None
+    return {line.strip() for line in f"{changed}\n{untracked}".splitlines() if line.strip()}
+
+
+def _record_round_evidence(
+    root: Path,
+    lenses_run: dict,
+    stage: dict,
+    round_number: int,
+    source_rows: list[dict],
+    calls: list[dict],
+) -> None:
+    """Keep what one focused or free round produced with the run, in the write that records the round.
+
+    The round's stage, lens, head and day (`round_lens`): the per-lens
+    decisions read rows by it, never by round position (criterion 11). Every
+    reviewer row with its seat, lens and admission (criterion 7), a free-round
+    row with its provenance label (criterion 9's report). Every physical call
+    with its outcome and batch time, the unmeasured quantities named
+    (criterion 18).
+    """
+    try:
+        head: str | None = _git_output(root, "rev-parse", "HEAD").strip() or None
+    except Refused:
+        head = None
+    lens_name = str(stage.get("lens") or stage["key"])
+    if stage["kind"] == "free-round":
+        repair_files = _repair_files(root, lenses_run)
+        for row in source_rows:
+            if row["admitted"]:
+                row["provenance"] = stage2_review_lenses.round2_provenance(row, repair_files)
+    lenses_run.setdefault("round_lens", {})[str(round_number)] = {
+        "stage": stage["key"],
+        "lens": lens_name,
+        "head": head,
+        "date": today(),
+    }
+    lenses_run.setdefault("rows", []).extend(source_rows)
+    lenses_run.setdefault("measurements", []).append(
+        {
+            "round": round_number,
+            "stage": stage["key"],
+            "lens": lens_name,
+            "call_count": len(calls),
+            "calls": list(calls),
+            "unmeasured": stage2_review_lenses.measurement_problems({"tokens": None, "verification": None}),
+        }
+    )
 
 
 @capture_address_notices()
@@ -16183,43 +17707,139 @@ def _review_round(
 ) -> None:
     """One round of `review_loop` on its chosen stage: prompts, calls, the written round."""
     round_number = highest_assigned_round(record, findings_text, root=root, change=change) + 1
-    members: list[str] = stage["members"]
-    free = stage["kind"] == "free"
+    members: list[str] = list(stage["members"])
+    free = stage["kind"] in ("free", "free-round")
+    legacy_free = stage["kind"] == "free"
     cut_note: str | None = None
-    if free:
+    # A focused or free-round seat reads the whole diff: above the bound it reads it in chunks,
+    # one physical call per chunk, and the seat counts only when every chunk answered
+    # (criterion 17 and the spec's chunk detail). The legacy stages keep their cut.
+    chunked = stage["kind"] in ("focused", "free-round")
+    chunks: list[dict] = []
+    expected_units: list[str] = []
+    input_revision: str | None = None
+    saved: dict[str, str] = {}
+    resume_notes: list[str] = []
+    if chunked:
+        whole = free_input if free else change_diff(root)
+        chunks, expected_units = review_diff_chunks(whole or "")
+        diff = chunks[0]["text"]
+        cut_note = free_cut or None
+        input_revision = _input_revision(whole or "", change)
+        # The seats an earlier attempt of this round completed on the same input
+        # are kept, never called again (criterion 6); a changed input discards them,
+        # so one round never mixes revisions.
+        members, saved, resume_notes = _resumed_seats(state, stage, members, input_revision)
+    elif free:
         diff, cut_note = bounded_review_diff(free_input)
         # The free diff's own bounds cut before the prompt's bound does; both cuts belong to the round.
         cut_note = "; ".join(note for note in (free_cut, cut_note) if note) or None
     else:
         diff, cut_note = paid_review_diff(root)
-    body = "" if free else (root / "prompts" / "04b-review-loop.md").read_text(encoding="utf-8")
+    multi = len(chunks) > 1
+    # The legacy free swarm carries its own static instructions; the focused
+    # free round reads the whole diff with the loop's ordinary body — its focus
+    # is free, so it carries no lens questions (criterion 9).
+    body = "" if legacy_free else (root / "prompts" / "04b-review-loop.md").read_text(encoding="utf-8")
+    if stage["kind"] == "free-round" and state.get("lenses_run"):
+        body = focused_free_review_body(body)
     prompts: dict[str, str] = {}
     endpoints: dict[str, tuple[str, str, str]] = {}
+    calls_measured: list[dict] = []
 
-    def prompt_for(member: str) -> str:
+    def measured_swarm(ctx_: Context, models: list[str], texts: dict[str, str], key_: str, **options):
+        """`run_swarm`, with every physical call's outcome and its batch's wall time kept (criterion 18).
+
+        The calls of one batch run in parallel, so each carries the batch's
+        time, named as such; the provider reports no tokens, so none are
+        invented. A batch that raises is kept as failed calls too.
+        """
+        started = monotonic_now()
+        try:
+            result = run_swarm(ctx_, models, texts, key_, **options)
+        except BaseException:
+            elapsed = round(monotonic_now() - started, 3)
+            calls_measured.extend(
+                {"model": model, "batch_seconds": elapsed, "tokens": None, "outcome": "failed"} for model in models
+            )
+            raise
+        elapsed = round(monotonic_now() - started, 3)
+        for model in models:
+            outcome = "failed" if isinstance(result.get(model), BaseException) else "answered"
+            calls_measured.append({"model": model, "batch_seconds": elapsed, "tokens": None, "outcome": outcome})
+        return result
+
+    def prompt_for(member: str, part: int = 0) -> str:
         head = f"This is round {round_number}; you are `{member}`."
-        if free:
+        if legacy_free:
             return free_round_prompt(head, diff)
-        return loop_round_prompt(body, head, diff)
+        text = chunks[part]["text"] if chunked else diff
+        if multi:
+            head += (
+                f" The diff is read in {len(chunks)} parts; this call reads part {part + 1} of {len(chunks)}. "
+                "Report findings in this part; every other part is read by its own call."
+            )
+        if stage["kind"] == "focused":
+            frozen = state["lenses_run"]["frozen_policy"]
+            lens = next(item for item in frozen["lenses"] if item["id"] == stage["lens"])
+            questions = "\n".join(f"- {question['text']}" for question in lens["questions"])
+            return "\n\n".join(
+                [
+                    "You review one defect class. Answer only this lens.\n\n"
+                    f"Lens: {lens['id']}\nCheck questions:\n{questions}",
+                    focused_review_requirements(frozen),
+                    head,
+                    MECHANISM_ROW_INSTRUCTIONS,
+                    ANSWER_FORMAT,
+                    READ_REQUEST,
+                    f"## The diff\n\n{text}",
+                    READ_REQUEST,
+                ]
+            )
+        # The request comes before the diff and again after it: a long diff would bury it.
+        # A focused run's free round states its frozen cap; a legacy stage has no frozen policy.
+        lenses_run = state.get("lenses_run")
+        requirements = [focused_review_requirements(lenses_run["frozen_policy"])] if lenses_run else []
+        return "\n\n".join(
+            [
+                body.rstrip(),
+                *requirements,
+                head,
+                MECHANISM_ROW_INSTRUCTIONS,
+                ANSWER_FORMAT,
+                READ_REQUEST,
+                f"## The diff\n\n{text}",
+                READ_REQUEST,
+            ]
+        )
 
     for member in members:
         endpoints[member] = (OPENCODE, member, "max")
         prompts[member] = prompt_for(member)
     pre_refused: dict[str, AdmissionRefused] = {}
-    if stage["kind"] == "paid-swarm":
+    if stage["kind"] in ("paid-swarm", "focused"):
+        # A focused seat the declaration no longer admits is passed over with
+        # its reason, like a Flash member: the rest of the lens's seats run,
+        # and a lens with no admissible seat fails the round into the waiting
+        # state (criterion 17).
         try:
             swarm_entry: dict | None = endpoint_entry(root)
         except Refused:
             swarm_entry = None
         if swarm_entry is not None:
             for member in members:
+                if member in saved:
+                    continue  # it answered already; nothing is called for it
                 problem = model_admission_problem(root, swarm_entry, member)
                 if problem is not None:
                     pre_refused[member] = AdmissionRefused(problem)
                     print(f"review-loop: passed over {member}: {problem}", file=sys.stderr)
-    dispatched = [member for member in members if member not in pre_refused]
+    dispatched = [member for member in members if member not in pre_refused and member not in saved]
     if dispatched:
         preflight_ep = endpoints[dispatched[0]]
+    elif stage["kind"] in ("focused", "free-round"):
+        # Every seat was passed over (the round fails below) or answered in an earlier attempt.
+        preflight_ep = (OPENCODE, members[0], "max")
     else:
         spent_rungs = {k[len("rung:") :] for k in state["consumed"] if k.startswith("rung:")}
         admissible_rung = next(
@@ -16231,17 +17851,34 @@ def _review_round(
             members[0],
         )
         preflight_ep = (OPENCODE, admissible_rung, "max")
-    ctx = preflight(root, change, preflight_ep, admission_problem=_free_admission(free, state))
+    ctx = preflight(root, change, preflight_ep, admission_problem=_free_admission(legacy_free, state))
     ctx.models_store = state["free"].get("models_store")
     # Every member is checked in the parent before any starts; one BLOCK aborts
     # the round without a fallback (criterion 3).
     checked = {
-        member: checked_prompt(ctx, endpoints[member], prompts[member], _free_admission(free, state))
+        member: checked_prompt(ctx, endpoints[member], prompts[member], _free_admission(legacy_free, state))
         for member in dispatched
     }
+    # A chunked seat's every physical call is leak-checked before any call starts, like its first.
+    checked_parts: dict[tuple[str, int, str], object] = {}
+    for member in dispatched if multi else []:
+        checked_parts[(member, 0, "")] = checked[member]
+        for part in range(1, len(chunks)):
+            checked_parts[(member, part, "")] = checked_prompt(
+                ctx, endpoints[member], prompt_for(member, part), _free_admission(legacy_free, state)
+            )
+    if ctx.models_store is None and isinstance(state.get("lenses_run"), dict) and dispatched:
+        # A focused run pins no catalog in its snapshot: reachability is
+        # evaluated per preparation, never frozen (policy contract). Each round
+        # refreshes the provider definitions its reviewer calls are assessed
+        # against, after every member's leak check and before any call starts.
+        ctx.models_store = discover_free(root, allow_empty=True).get("models_store")
     audited = 0
-    notes: list[str] = list(passed_notes or [])
+    notes: list[str] = [*(passed_notes or []), *resume_notes]
+    for note in resume_notes:
+        print(f"review-loop: {note}", file=sys.stderr)
     malformed_blocks: list[str] = []
+    answers: dict[str, str | BaseException] = {}
     try:
         key = reviewer_key()
         if not state["consumed"]:
@@ -16261,7 +17898,9 @@ def _review_round(
             if gap:
                 notes.append(f"Notice: in the live catalog without a terms reading: {', '.join(gap)}.")
                 print(f"review-loop: {notes[-1]}", file=sys.stderr)
-        if not free and not any(key == "flash" or key.startswith("rung:") for key in state["consumed"]):
+        if stage["kind"] in ("paid-swarm", "paid") and not any(
+            key == "flash" or key.startswith("rung:") for key in state["consumed"]
+        ):
             entry = endpoint_entry(root)
             if stage["kind"] == "paid-swarm":
                 notice = cheapest_notice(entry, state["paid"]["ladder"], members)
@@ -16280,8 +17919,11 @@ def _review_round(
             notes.append(f"Notice: {warning}.")
         # Expiry once more, immediately before the launch: a member whose terms
         # expired after the batch checks above refuses the round here, without a
-        # call and without touching the run's history (spec criterion 5).
-        if not free:
+        # call and without touching the run's history (spec criterion 5). A
+        # focused round checked its seats at round start instead: an
+        # unadmitted seat was passed over there, so one stale challenger never
+        # blocks the lens's other seat.
+        if not free and stage["kind"] != "focused":
             entry = endpoint_entry(root)
             for member in dispatched:
                 problem = terms_problem(entry, member)
@@ -16290,16 +17932,103 @@ def _review_round(
         # Audit only after the final admission check allows the initial dispatch.
         if not ctx.findings.exists():
             ctx.findings.write_text(findings_header(ctx, producer_for(preflight_ep)), encoding="utf-8")
-        for member in dispatched:
+        for member in dispatched if not multi else []:
             append(ctx.findings, call_line("review-loop", endpoints[member], checked[member]))
             audited += 1
         # One deadline for the round: a replacement must live inside it, or a round could take a member
         # limit per call (R-8 of the review-swarm review).
         deadline = monotonic_now() + REVIEWER_MINUTES * 60
-        answers: dict[str, str | BaseException] = dict(pre_refused)
-        if dispatched:
+        answers.update(pre_refused)
+        answers.update(saved)
+
+        def run_parts(models: list[str], suffix: str = "") -> dict[str, str | BaseException]:
+            """Each seat reads every chunk in its own physical call; a seat answers only when all chunks did.
+
+            Each call is checked (once, cached) and audited immediately before it starts; a seat whose
+            chunk fails stops there and keeps that chunk's failure as its outcome, so it is never
+            counted clean. The answered chunks' rows merge into one seat answer; the coverage of every
+            seat goes to the run's `chunk_coverage` with its input revision.
+            """
+            nonlocal audited
+            admission = _free_admission(legacy_free, state)
+            alive = list(models)
+            got: dict[str, list[str]] = {model: [] for model in models}
+            outcome: dict[str, str | BaseException] = {}
+            read: dict[str, list[dict]] = {model: [] for model in models}
+            for part, chunk in enumerate(chunks):
+                texts = {model: prompt_for(model, part) + suffix for model in alive}
+                for model in list(alive):
+                    cache = (model, part, suffix)
+                    if cache not in checked_parts:
+                        try:
+                            checked_parts[cache] = checked_prompt(ctx, endpoints[model], texts[model], admission)
+                        except AdmissionRefused as refusal:
+                            outcome[model] = refusal
+                            alive.remove(model)
+                            continue
+                    append(ctx.findings, call_line("review-loop", endpoints[model], checked_parts[cache]))
+                    audited += 1
+                if not alive:
+                    break
+                label = f"part {part + 1} of {len(chunks)}"
+                answered = measured_swarm(
+                    ctx, alive, {model: texts[model] for model in alive}, key, free=legacy_free, deadline=deadline
+                )
+                for model in list(alive):
+                    answer = answered[model]
+                    failed = isinstance(answer, BaseException)
+                    status = "failed" if failed else "done"
+                    read[model].append({"label": label, "files": chunk["units"], "status": status})
+                    if failed:
+                        notes.append(f"{model} failed on {label} of the diff: {answer}; the seat did not read it all")
+                        print(f"review-loop: {notes[-1]}", file=sys.stderr)
+                        outcome[model] = answer
+                        alive.remove(model)
+                    else:
+                        got[model].append(answer)
+            coverage = state["lenses_run"].setdefault("chunk_coverage", [])
+            for model in models:
+                coverage[:] = [
+                    item
+                    for item in coverage
+                    if (item.get("round"), item.get("stage"), item.get("seat")) != (round_number, stage["key"], model)
+                ]
+                problems = stage2_review_lenses.chunk_coverage_problems(read[model], expected_units)
+                if model not in outcome:
+                    if problems:
+                        outcome[model] = CallFailed("; ".join(problems))
+                    else:
+                        found = [answer for answer in got[model] if answer.strip() != "No finding."]
+                        outcome[model] = "\n\n".join(found) if found else "No finding."
+                coverage.append(
+                    {
+                        "round": round_number,
+                        "stage": stage["key"],
+                        "seat": model,
+                        "revision": state["lenses_run"].get("revision"),
+                        "parts": read[model],
+                        "complete": not problems and not isinstance(outcome[model], BaseException),
+                    }
+                )
+            return outcome
+
+        if multi:
+            notes.append(
+                f"The diff is read in {len(chunks)} parts of at most {REVIEW_DIFF_MAX_LINES} lines each; "
+                "a seat counts only when every part answered."
+            )
+        if dispatched and multi:
+            answers.update(run_parts(dispatched))
+        elif dispatched:
             answers.update(
-                run_swarm(ctx, dispatched, {m: prompts[m] for m in dispatched}, key, free=free, deadline=deadline)
+                measured_swarm(
+                    ctx,
+                    dispatched,
+                    {m: prompts[m] for m in dispatched},
+                    key,
+                    free=legacy_free,
+                    deadline=deadline,
+                )
             )
         replaced: list[str] = []
 
@@ -16319,8 +18048,25 @@ def _review_round(
 
             if expired():
                 return
+            if multi:
+                # A chunked seat is asked again on every chunk with the same reminder: the seat still
+                # answers only when all its chunks answered.
+                notes.append(f"{member} was asked again with the format reminder: the first answer was malformed")
+                print(f"review-loop: {notes[-1]}", file=sys.stderr)
+                malformed_blocks.append(
+                    f"From {member}:\n\n{member}'s first answer, which was not in the required format:\n\n"
+                    f"{NOT_ROWS_NOTE}\n\n{quote_reviewer(first.answer.strip())}"
+                )
+                answers.update(run_parts([member], "\n\n" + FORMAT_REMINDER + "\n\n" + ANSWER_FORMAT))
+                second = answers[member]
+                if isinstance(second, MalformedAnswer):
+                    malformed_blocks.append(
+                        f"From {member}:\n\n{member}'s second answer, which was not in the required format:\n\n"
+                        f"{NOT_ROWS_NOTE}\n\n{quote_reviewer(second.answer.strip())}"
+                    )
+                return
             retry_prompt = "\n\n".join([prompts[member], FORMAT_REMINDER, ANSWER_FORMAT])
-            checked_retry = checked_prompt(ctx, endpoints[member], retry_prompt, _free_admission(free, state))
+            checked_retry = checked_prompt(ctx, endpoints[member], retry_prompt, _free_admission(legacy_free, state))
             # Checking the prompt must neither claim a call nor buy extra round time.
             if expired():
                 return
@@ -16332,7 +18078,9 @@ def _review_round(
                 f"From {member}:\n\n{member}'s first answer, which was not in the required format:\n\n"
                 f"{NOT_ROWS_NOTE}\n\n{quote_reviewer(first.answer.strip())}"
             )
-            answers.update(run_swarm(ctx, [member], {member: retry_prompt}, key, free=free, deadline=deadline))
+            answers.update(
+                measured_swarm(ctx, [member], {member: retry_prompt}, key, free=legacy_free, deadline=deadline)
+            )
             second = answers[member]
             if isinstance(second, MalformedAnswer):
                 malformed_blocks.append(
@@ -16341,8 +18089,37 @@ def _review_round(
                     f"{quote_reviewer(second.answer.strip())}"
                 )
 
+        def call_seat(model: str, prompt: str) -> None:
+            """One checked, audited call of one seat on its prompt; its answer or failure lands in `answers`.
+
+            A chunked seat reads every chunk of the same whole input instead, one call per chunk.
+            """
+            nonlocal audited
+            if multi:
+                answers.update(run_parts([model]))
+                return
+            checked[model] = checked_prompt(ctx, endpoints[model], prompt, _free_admission(legacy_free, state))
+            append(ctx.findings, call_line("review-loop", endpoints[model], checked[model]))
+            audited += 1
+            answers.update(measured_swarm(ctx, [model], {model: prompt}, key, free=False, deadline=deadline))
+
         for member in members:
             ask_malformed_again(member)
+        if stage["kind"] in ("focused", "free-round"):
+            members = members + _retry_and_substitute(
+                root,
+                change,
+                state,
+                stage,
+                members,
+                answers,
+                notes,
+                call_seat,
+                prompt_for,
+                endpoints,
+                prompts,
+                deadline,
+            )
         if stage["kind"] == "paid-swarm":
             # A failed Flash member is replaced by the cheapest admitted ladder model
             # not in this round and not consumed, on the same paid prompt; each model
@@ -16389,7 +18166,7 @@ def _review_round(
                     print(f"review-loop: {notes[-1]}", file=sys.stderr)
                     append(ctx.findings, call_line("review-loop", endpoints[nxt], checked[nxt]))
                     audited += 1
-                    answers.update(run_swarm(ctx, [nxt], prompts, key, free=False, deadline=deadline))
+                    answers.update(measured_swarm(ctx, [nxt], prompts, key, free=False, deadline=deadline))
                     if isinstance(answers[nxt], NotStarted):
                         notes.append(f"{nxt} did not start: {answers[nxt]}; it is not consumed")
                         print(f"review-loop: {notes[-1]}", file=sys.stderr)
@@ -16399,16 +18176,31 @@ def _review_round(
                     current = nxt
             members = [*members, *replaced]
         succeeded = [member for member in members if not isinstance(answers[member], BaseException)]
-        if free and not succeeded and all(rate_limited(answers[member]) for member in members):
+        if stage["kind"] == "free" and not succeeded and all(rate_limited(answers[member]) for member in members):
             raise FreeStageUnavailable(
                 "every free member was rate-limited or unavailable: "
                 + "; ".join(f"{member} failed: {answers[member]}" for member in members)
             )
         if not succeeded:
             raise CallFailed("; ".join(f"{member} failed: {answers[member]}" for member in members))
+        if stage["kind"] in ("focused", "free-round"):
+            seat_results = [{"status": "done", "rows": parse_rows(answers[member])[0]} for member in succeeded]
+            shared = stage2_review_lenses.shared_answer_problems(seat_results)
+            if shared:
+                # Shared answers are no evidence: none is saved for a resume, or every later call would
+                # replay them and refuse again without asking a seat (criteria 2 and 6).
+                for member in succeeded:
+                    answers.pop(member, None)
+                if (state["lenses_run"].get("seat_answers") or {}).pop(stage["key"], None) is not None:
+                    persist_run_state(change, state, root)
+                raise Refused("; ".join(shared) + "; the answers are not kept and the next call asks the seats again")
         numbered: list[list[str]] = []
         statements: list[str] = []
         reviewer_blocks: list[tuple[str, str]] = []
+        # Every reviewer row the round produced, admitted or not, with its seat
+        # and its lens: the run keeps them for triage and grouping (criterion 7).
+        source_rows: list[dict] = []
+        lens_name = str(stage.get("lens") or stage["key"])
         for member in members:
             outcome = answers[member]
             if isinstance(outcome, BaseException):
@@ -16418,11 +18210,46 @@ def _review_round(
                 continue
             widened: list[str] = []
             rows, rest = parse_rows(outcome, notes=widened)
+            not_admitted: list[tuple[list[str], str]] = []
+            if stage["kind"] in ("focused", "free-round"):
+                # The answer form of the focused loop (criteria 27 and 28): a row
+                # without file and line, or a MINOR beyond the frozen cap, is not
+                # admitted - reported with its reason, never sent to triage.
+                rows, not_admitted = stage2_review_lenses.admit_loop_rows(
+                    rows, state["lenses_run"]["frozen_policy"]["finding_cap"]
+                )
+                for raw, why in not_admitted:
+                    statements.append(
+                        f"{member}'s row {raw[0]} was not admitted ({why}): "
+                        + " · ".join(cell.replace("\n", " ") for cell in raw[1:])
+                    )
+                    source_rows.append(
+                        stage2_review_lenses.source_row(
+                            ident=None,
+                            round_number=round_number,
+                            stage=stage["key"],
+                            lens=lens_name,
+                            seat=member,
+                            cells=raw,
+                            reason=why,
+                        )
+                    )
             member_rows = []
             for row in rows:
                 ident = f"L{round_number}-{len(numbered) + 1}"
                 numbered.append([ident, *row[1:], member, "", ""])
                 member_rows.append(numbered[-1])
+                if stage["kind"] in ("focused", "free-round"):
+                    source_rows.append(
+                        stage2_review_lenses.source_row(
+                            ident=ident,
+                            round_number=round_number,
+                            stage=stage["key"],
+                            lens=lens_name,
+                            seat=member,
+                            cells=row,
+                        )
+                    )
             if rows:
                 statements.append(render_table(ROW_COLUMNS, member_rows))
                 if widened:
@@ -16433,6 +18260,8 @@ def _review_round(
                         f"{member} wrote {len(widened)} row(s) with more than six cells; the cells after the "
                         "fifth were joined into the finding, so an unescaped `|` before it moves the columns."
                     )
+            elif not_admitted:
+                statements.append(f"{member} reported no admitted finding.")
             elif any(split_row(line) is not None for line in rest.splitlines()):
                 statements.append(
                     f"{member} answered in table lines that are not six-cell rows; they are kept as they came."
@@ -16470,6 +18299,13 @@ def _review_round(
         # A continued run after a release starts a fresh record: `write_round` writes its heading and the
         # run's snapshot line with the round, in one write.
         # A replacement is consumed too: it is no later rung. Both land in the same write as the round.
+        if stage["kind"] == "focused":
+            state["lenses_run"]["lens"][stage["lens"]]["answered_seats"] = succeeded
+        if stage["kind"] in ("focused", "free-round"):
+            _record_round_evidence(root, state["lenses_run"], stage, round_number, source_rows, calls_measured)
+        if chunked:
+            # The round is written whole: the saved seats of its earlier attempts are spent with it.
+            (state["lenses_run"].get("seat_answers") or {}).pop(stage["key"], None)
         state["consumed"] = [*state["consumed"], *(f"rung:{model}" for model in replaced), stage["key"]]
         write_round(change, "\n\n".join(parts), state, root)
     except BaseException:
@@ -16477,6 +18313,16 @@ def _review_round(
             note = f"Address notice: {notice}"
             if note not in notes:
                 notes.append(note)
+        if chunked and input_revision is not None:
+            # The seats that answered before the round ended are saved with the
+            # run's state, so the next invocation calls only the missing seats
+            # (criterion 6).
+            kept = _save_answered_seats(change, root, state, stage, members, answers, input_revision)
+            if kept:
+                notes.append(
+                    f"The answers of {', '.join(kept)} are saved with the run; the next call resumes this round "
+                    "on the same input without calling them again."
+                )
         if audited:
             # The calls above wrote no round: say so in findings.md, so their audit lines read as an
             # attempt that consumed nothing and not as a lost record (DL-A-6 of the deep review).
@@ -16740,6 +18586,17 @@ def main(argv: list[str] | None = None) -> int:
             "restart here; repeat for every active other-worktree key a refusal names"
         ),
     )
+    parser.add_argument(
+        "--night",
+        action="store_true",
+        help="review only: run this re-check under the run's single night exception (criterion 15)",
+    )
+    parser.add_argument(
+        "--authorization",
+        default=None,
+        metavar="ID",
+        help="review only: the recorded maintainer authorization this re-check spends; single-use",
+    )
     parser.add_argument("--root", default=str(REPO_ROOT), help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     _LAUNCH_STOPPED.clear()
@@ -16812,6 +18669,8 @@ def _run(args: argparse.Namespace) -> int:
             raise Refused("--seats belongs to prepare-explore alone.")
         if args.availability_reported is not None and args.verb not in {"explore", "review-loop"}:
             raise Refused("--availability-reported belongs to the explore and review-loop verbs alone.")
+        if (args.night or args.authorization is not None) and args.verb != "review":
+            raise Refused("--night and --authorization belong to the review verb alone.")
         refuse_repository_git(Path(args.root))
         if (args.stage_failed is not None or args.reason is not None or args.restart) and args.verb != "release-loop":
             raise Refused("--stage-failed, --restart and --reason belong to release-loop alone.")
@@ -16870,7 +18729,7 @@ def _run(args: argparse.Namespace) -> int:
             # The verdict reads the record and its release removes it, so review owns the record's
             # lock from its first read through the release (R-14, bead coding-harness-751).
             with holding_record(args.change, Path(args.root)):
-                review(Path(args.root), args.change)
+                review(Path(args.root), args.change, night=args.night, authorization=args.authorization)
         else:
             VERBS[args.verb](Path(args.root), args.change)
     except CleanStop as error:

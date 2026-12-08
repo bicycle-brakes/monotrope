@@ -288,8 +288,13 @@ def test_every_model_in_the_routing_table_resolves() -> None:
     # The table names display names ("Haiku 4.5"), the declaration ids.
     ids = zugelassene_modelle()
     for anzeige in tabelle:
-        if anzeige in {"the ladder", "the swarms, then the ladder", "none (a local command)"}:
-            continue  # a local command has no model; ladder ids are checked in the endpoint declaration
+        if anzeige in {
+            "the ladder",
+            "the swarms, then the ladder",
+            "focused lenses, then at most one free round",
+            "none (a local command)",
+        }:
+            continue  # a local command has no model; loop ids are checked in the endpoint declaration
         if anzeige == "the research swarm":
             # No single model id: the swarm is a declared role roster. The row
             # resolves only while the declaration itself is complete and every

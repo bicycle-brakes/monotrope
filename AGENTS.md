@@ -188,7 +188,7 @@ tools/bd dolt push          # push tracker data to origin (refs/dolt/data)
   taken row since the last restart is repaired, `next: repair <change>` before;
   phase 6 checks that last repair. Reason: a run's history cannot be reset, and
   asking each time stopped lanes overnight.
-- **At most two review-loop rounds** (maintainer, 2026-11-23): taken rows of round two are repaired, then phase 6 checks that repair instead of a third round; this narrows phase 4b until the runner enforces it (coding-harness-3rtn).
+- **Review rounds are set in one place** (ADR 0027): `review_loop` in `model-endpoints.yaml`; a run started before it keeps its stages and at most two rounds.
 
 ## Sibling repositories
 

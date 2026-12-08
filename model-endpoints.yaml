@@ -681,6 +681,109 @@ spec_review:
   fallback_model: deepseek-v4.1-flash
 
 # ---------------------------------------------------------------------------
+# The review loop: focused lenses and one free second round (ADR 0027)
+# ---------------------------------------------------------------------------
+# The one place for lenses, seats, rounds and limits of phase 4b and the phase-6
+# re-check limit (bead coding-harness-3rtn). `scripts/stage2_review_policy.py --check`
+# validates it before any model call. Its values change here, never in code;
+# a running loop keeps the copy it froze. `beam-free` is in no pool: the origin
+# of its weights is not recorded.
+review_loop:
+  lenses:
+    - id: spec-fidelity-and-scope
+      questions:
+        - text: "Does every criterion hold for its trigger, state and refuting case?"
+          source: "decisions.md#Q-13"
+        - text: "Does the implementation preserve the recorded decisions and non-goals?"
+          source: "decisions.md#Q-13"
+        - text: "Do current user instructions promise behavior the implementation actually provides?"
+          source: "decisions.md#Q-13"
+      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, deepseek-v4-pro, glm-5.2, glm-5.3, hy3, hy4-preview, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, qwen3.8-max, kimi-k3, kimi-k2.7-code, grok-4.7, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
+    - id: hostile-input-and-failure-paths
+      questions:
+        - text: "Can malformed, adversarial or missing input bypass a boundary?"
+          source: "decisions.md#Q-13"
+        - text: "Do timeout, denial and dependency failure stop safely with truthful evidence?"
+          source: "decisions.md#Q-13"
+        - text: "Can credentials or outside data enter output or foreign calls?"
+          source: "decisions.md#Q-13"
+      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, deepseek-v4-pro, glm-5.2, glm-5.3, hy3, hy4-preview, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, qwen3.8-max, kimi-k3, kimi-k2.7-code, grok-4.7, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
+    - id: state-retry-and-abort
+      questions:
+        - text: "Does retry/resume preserve revision, ownership and completed work?"
+          source: "decisions.md#Q-13"
+        - text: "Can abort/crash leave ambiguous or replayable state?"
+          source: "decisions.md#Q-13"
+        - text: "Do concurrent operations, stale receipts or release/reset bypass a limit?"
+          source: "decisions.md#Q-13"
+      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, deepseek-v4-pro, glm-5.2, glm-5.3, hy3, hy4-preview, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, qwen3.8-max, kimi-k3, kimi-k2.7-code, grok-4.7, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
+    - id: tests-as-evidence
+      questions:
+        - text: "Does each criterion have evidence that reaches the production boundary?"
+          source: "decisions.md#Q-13"
+        - text: "Would its stated fault turn that evidence red?"
+          source: "decisions.md#Q-13"
+        - text: "Do fixtures hide failure, partial results or a missing prerequisite?"
+          source: "decisions.md#Q-13"
+      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, deepseek-v4-pro, glm-5.2, glm-5.3, hy3, hy4-preview, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, qwen3.8-max, kimi-k3, kimi-k2.7-code, grok-4.7, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
+    - id: maintainability
+      questions:
+        - text: "Does one place own each rule without diverging copies?"
+          source: "decisions.md#Q-13"
+        - text: "Does the repair close the faulty mechanism across its callers?"
+          source: "decisions.md#Q-13"
+        - text: "Can a later maintainer understand and change the behavior without hidden coupling or unrelated scope?"
+          source: "decisions.md#Q-13"
+      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, deepseek-v4-pro, glm-5.2, glm-5.3, hy3, hy4-preview, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, qwen3.8-max, kimi-k3, kimi-k2.7-code, grok-4.7, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
+  model_families:
+    deepseek-v4.1-flash: deepseek
+    glm-5.3-flash: zhipu
+    qwen3.8-flash: alibaba
+    gpt-6-luna: openai
+    claude-haiku-5-5: anthropic
+    minimax-m3: minimax
+    mimo-v2.6-pro: xiaomi
+    deepseek-v4-pro: deepseek
+    glm-5.2: zhipu
+    glm-5.3: zhipu
+    hy3: tencent
+    hy4-preview: tencent
+    mimo-v2.5: xiaomi
+    mimo-v2.5-pro: xiaomi
+    mimo-v2.6-flash: xiaomi
+    qwen3.7-plus: alibaba
+    qwen3.8-max: alibaba
+    kimi-k3: moonshot
+    kimi-k2.7-code: moonshot
+    grok-4.7: xai
+    gpt-5.6-luna: openai
+    gemini-4-argon: google
+    kimi-k3.1-pro: moonshot
+    minimax-m3.1-flash: minimax
+    step-5-preview: stepfun
+    claude-sonnet-5-5: anthropic
+    gpt-6.1-terra: openai
+    claude-opus-5-5: anthropic
+  lens_seats: 2
+  rounds: 2
+  free_seats: 3
+  seat1_model: deepseek-v4.1-flash
+  seat1_since: "2026-11-08"
+  seat1_citation: {source: docs/research/2026-11-08-lens-seat-measurement.md, date: "2026-11-08"}
+  challenger_pool: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, deepseek-v4-pro, glm-5.2, glm-5.3, hy3, hy4-preview, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, qwen3.8-max, kimi-k3, kimi-k2.7-code, grok-4.7, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
+  free_pool: [deepseek-v4.1-flash, glm-5.3-flash, qwen3.8-flash, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, deepseek-v4-pro, glm-5.2, glm-5.3, hy3, hy4-preview, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, qwen3.8-max, kimi-k3, kimi-k2.7-code, grok-4.7, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
+  free_substitutes: [kimi-k3, kimi-k3.1-pro, qwen3.8-max, grok-4.7, glm-5.3, step-5-preview, glm-5.2, deepseek-v4-pro, hy4-preview, kimi-k2.7-code, minimax-m3, mimo-v2.5-pro, mimo-v2.6-pro, claude-haiku-5-5, minimax-m3.1-flash, hy3, qwen3.7-plus, qwen3.8-flash, glm-5.3-flash, mimo-v2.5, mimo-v2.6-flash, deepseek-v4.1-flash]
+  finding_cap: 5
+  minor_early_end: true
+  mode: shadow
+  live_decision: null
+  calibration_report: null
+  trigger: singleton_share
+  comparison: gt
+  threshold: 0.5
+  phase6_rechecks: 1
+
+# ---------------------------------------------------------------------------
 # Nutzungszweck — die Auflage, die kein technisches Gate prueft
 # ---------------------------------------------------------------------------
 #
