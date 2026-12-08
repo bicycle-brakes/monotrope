@@ -372,3 +372,20 @@ Stage-2 call, 2026-12-08: repair · attempt 3 · route stage-1 · endpoint claud
 > - P6-3: answered `guard test`, but the row does not authorise it; only `taken — guard test — <reason>` with a nonempty reason opens the planted proof
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/cloud-env-python-312/attempt-3-20261208T004502428274Z-706ff912.md
 > ```
+
+Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1468 files, 6982 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-08
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-4 | MAJOR | SPEC | base | tools/cloud-env/setup.sh | An existing Python 3.12 environment created with copied executables has `bin/python` inside the environment. Setup rejects it because the resolved executable is inside the checkout, removes the environment and its installed packages, and creates a replacement. A matching environment must retain its directory and packages without running `uv venv`. Mechanism: matching-venv-rejected (criterion 6) | Codex | rejected — a venv built with copied executables has its bin/python inside the checkout, and keeping it means the following install runs that file; row P6-3 fixed that no interpreter inside the checkout is run. The two cannot both hold, and the safe side wins: such a venv is rebuilt, at the cost of reinstalling its packages. `uv venv`, which this script uses, links to an interpreter outside (decisions.md, phase 6) | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_cloud_env.py::test_cloud_setup_skips_lakeswitch_venv_without_requirements — fault: setup checks the environment’s `pyvenv.cfg` before checking whether `requirements-ci.txt` exists — catches without switch: yes; the shell trace assertion detects that check if it is present in setup itself.
+
+Reviewed commit: 72c8053f79a3c6cc04473aa0e4de1678ab0a08a7
+
+Phase 6 verdict: codex 01a2556d-7c9f-7810-91c5-6736ae581368, 2026-12-08
+Reviewer session: codex 01a2556d-7c9f-7810-91c5-6736ae581368 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
