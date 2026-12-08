@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-05
 created: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-m77s
@@ -599,3 +599,22 @@ Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-12-08: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1414 files, 7061 commits, 12 rules.
 
 Runner restoration, 2026-12-08: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/runner-caller-profile/plan.md, plans/changes/runner-caller-profile/spec.md — unchanged
+
+Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 7107 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-08
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_stage2.py::test_other_children_do_not_inherit_claude_profile — fault: adding `CLAUDE_CONFIG_DIR` to the shared environment allow-list exposes the caller’s profile to non-Claude children — catches without switch: yes.
+> 
+> Guard evidence: tests/test_stage2_research_availability.py::test_every_claude_call_carries_the_isolation_flags — fault: removing `--safe-mode` from Claude work, probe and research-seat commands — catches without switch: yes.
+
+Reviewed commit: 35afde46e83240747ede6836cc431dc8eb9d8c83
+
+Phase 6 verdict: codex 01a257d9-c741-7330-9ce2-82b61679ec66, 2026-12-08
+Reviewer session: codex 01a257d9-c741-7330-9ce2-82b61679ec66 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
