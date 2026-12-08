@@ -21,18 +21,18 @@ tags: [design, review]
 
 ## Alternatives
 
-- Compose a single scope instruction from the latest valid phase-6 record in the existing review entry point. The reviewer keeps its existing read-only boundary, and one decision point covers all review calls; older incomplete records must be refused when scope cannot be established.
+- Compose a single scope instruction from the latest valid phase-6 record in the existing review entry point. The reviewer keeps its existing read-only boundary, and one decision point covers all review calls; uncertain records fall back to a whole-change review.
 - Duplicate scope selection in prompts and review routes. This avoids a central selector but risks contradictory instructions and requires each route to keep pace.
 
 Chosen: the single scope instruction, because the maintainer requested one scope function with one caller (`decisions.md`). The merge decides this proposal.
 
 ## Interfaces
 
-The review runner supplies the independent read-only reviewer with the chosen scope, the preceding findings and, for a scoped re-check, the repair range. Full verification and existing guard evidence remain separate prerequisites.
+The review runner supplies the independent read-only reviewer with the chosen scope and, for a scoped re-check, the repair commit range, changed files and addressed rows from the preceding block. By-hand paths receive the same scope from the orchestrator. Full verification and existing guard evidence remain separate prerequisites.
 
 ## Data model
 
-No new persisted machine state: the existing phase-6 block supplies severity and reviewed commit; the runner refuses missing or unreadable evidence. Findings and the collecting bead retain their existing formats and writers.
+No new persisted machine state: the existing phase-6 block supplies severity and reviewed commit; the runner falls back to a whole-change review when evidence is missing or unreadable. Findings and the collecting bead retain their existing formats and writers.
 
 ## ADR draft
 
