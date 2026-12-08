@@ -97,3 +97,15 @@ The customer instance and tracker internals are outside this change. Held paths 
 ## Open decisions
 
 [DETAIL] Six hours including repairs is the phase-4 stop because the change touches shared review infrastructure and doctrine. Round-1 review details are recorded in `decisions.md`: uncertain scope falls back to a whole-change review so historical verdicts do not strand a lane; the orchestrator judges what is a few lines. The by-hand paths follow doctrine rather than a runner check. No maintainer decision is open.
+
+[DETAIL] S-14: The repair scope is reliable only when the reviewed commit lies on HEAD's first-parent chain and every commit after it on that chain is a non-merge commit or a merge that `scripts/enqueue_pr.py::commit_problems` accepts as a clean merge of main; every other history makes the re-check read the whole change.
+
+[DETAIL] S-15: A preceding verdict that marks `disagree` on a released loop row counts as a serious round, so the next re-check reads the whole change.
+
+[DETAIL] S-16: Reading B: a row whose Finding cell begins with `[AMBIGUITY]` is an ambiguity row as `stage2.py::mechanism_exempt` reads it and makes the round serious; this replaces the last sentence of the round-1 detail S-3.
+
+[DETAIL] S-17: Reading A: a fix that would need another phase-6 re-check meets the "expensive review pass" condition of the accepted-minor limit, which is the case Q-2 was answered for.
+
+[DETAIL] S-18: Reading A: a moved row's Status begins with exactly `rejected — moved to bead <id>` and may continue with `: <reason>`; other rejected statuses that name a bead stay house-rule-10 rows as today and are neither counted nor refused by this change's gate.
+
+[DETAIL] S-19: Reading B: the strict heading grammar decides the scope only, and the session choice and the other readers keep their prefix reading; when the newest block by prefix is not a block of the strict grammar, the re-check reads the whole change.
