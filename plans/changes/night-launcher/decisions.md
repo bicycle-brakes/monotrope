@@ -441,3 +441,11 @@ In the context of night sessions that can end or stall unnoticed, facing a wake 
 
 - **[DETAIL] S-29:** L6 (row S-21): the criterion on protecting launcher and hook files against edits leaves this change. No protected-input check exists in the repository, so the criterion could name neither check nor gate. It is a security question of its own and stands as a bead under `coding-harness-a6ns` for the maintainer; this change builds no part of it.
 - **[DETAIL] S-30:** the ADR of this change takes number 0029: 0027 is claimed by the model registry and 0028 by the kit change, which merge first.
+
+## Spec review round 2 — three rows settled, eleven bundled for the maintainer (orchestrator, 2026-12-08)
+
+The redraft did not turn Q-15, Q-16 and Q-17 into criteria, so round 2 opened three BLOCKER rows (S-31 admission file, S-33 night profile, S-37 watchdog) and eight more that ask how they are built. They are questions of architecture and security and go to the maintainer as seven grouped questions M1 to M7 with recommendations (bead `coding-harness-a6ns.5`, notes of 2026-12-08). Settled here:
+
+- **[DETAIL] S-38:** "outside the harness" means outside the host agent's session; the watchdog of Q-17 is exactly that, and the wake of `docs/WORKFLOW.md` stays as it is.
+- **[DETAIL] S-41:** the criterion on protected-input checks for hooks is removed in the next draft (detail S-29; bead `coding-harness-a6ns.7`).
+- **[DETAIL] S-44:** the ADR is `docs/adr/0029-one-night-launcher.md` (detail S-30).
