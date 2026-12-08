@@ -1,6 +1,6 @@
 ---
 title: "Research — night-launcher"
-class: feature
+class: architectural
 neighbours: []
 status: draft
 implementation_status: none
