@@ -857,6 +857,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/archive/2026-12-07-worktree-setup-hook-race/research.md`](changes/archive/2026-12-07-worktree-setup-hook-race/research.md) | accepted | done | 2026-12-07 | coding-harness-1ba3 |
 | [`changes/archive/2026-12-07-worktree-setup-hook-race/spec.md`](changes/archive/2026-12-07-worktree-setup-hook-race/spec.md) | accepted | done | 2026-12-07 | coding-harness-1ba3 |
 | [`changes/ci-bead-summary/research.md`](changes/ci-bead-summary/research.md) | draft | none | 2026-10-14 | coding-harness-1jg.4 |
+| [`changes/cloud-env-python-312/decisions.md`](changes/cloud-env-python-312/decisions.md) | draft | none | 2026-12-07 | coding-harness-uxx |
+| [`changes/cloud-env-python-312/findings.md`](changes/cloud-env-python-312/findings.md) | draft | none | 2026-12-07 | coding-harness-uxx |
+| [`changes/cloud-env-python-312/plan.md`](changes/cloud-env-python-312/plan.md) | draft | none | 2026-12-07 | coding-harness-uxx |
+| [`changes/cloud-env-python-312/research.md`](changes/cloud-env-python-312/research.md) | draft | none | 2026-12-07 | coding-harness-uxx |
+| [`changes/cloud-env-python-312/spec.md`](changes/cloud-env-python-312/spec.md) | draft | none | 2026-12-07 | coding-harness-uxx |
 | [`changes/codeowners-coverage/decisions.md`](changes/codeowners-coverage/decisions.md) | draft | none | 2026-11-29 | coding-harness-5ane.25 |
 | [`changes/codeowners-coverage/findings.md`](changes/codeowners-coverage/findings.md) | draft | none | 2026-11-29 | coding-harness-5ane.25 |
 | [`changes/codeowners-coverage/plan.md`](changes/codeowners-coverage/plan.md) | draft | none | 2026-12-07 | coding-harness-5ane.25 |
