@@ -792,3 +792,16 @@ context: |
   Architecture change: none.
 
 In the context of prompts that name a fallback part 1 removes, facing held files an attempt may not edit, we decided that part 1 corrects the three lines by the orchestrator's hand, to have code and prompts say the same from the merge on, accepting a hand edit of held files before part 2's automatic check exists — 2026-12-07
+
+## Spec review round 1 — settled as details by the orchestrator (2026-12-08), within Q-37 to Q-45 ("ich möchte zentrale Lösungen")
+
+- **[DETAIL] S-1:** an unreachable provider, recognized by the same declared patterns, is handled like a usage limit: the endpoint's later routes are skipped and the next endpoint runs (Q-37).
+- **[DETAIL] S-2:** a recognized limit or unreachable failure also cancels the remaining attempts inside the same route entry; retrying a limited endpoint after a pause gains nothing.
+- **[DETAIL] S-3:** reading A (Q-42): every runner limit moves into the registry — among them the review-loop reviewer limit (`REVIEWER_MINUTES`), the availability-probe limits and retry waits (`PROBE_SECONDS`, `PROBE_RETRY_SECONDS`) and the spec-review limit and pause; their constants and the `spec_review` limit keys are removed. The research swarm's limits stay in `research-swarm-limits.yaml` (decided earlier).
+- **[DETAIL] S-4:** the manual phases are interview (1a), verify (5) and commit (7), and the hand-run paths of a spike (its spec review and review). A new refuting case: a manual phase missing from the registry, or one carrying a time limit or an attempt count.
+- **[DETAIL] S-5:** the Flash round's membership is the `flash` purpose subgroup of the central list (Q-40): a prepared run takes the three cheapest reachable models of that subgroup; a run without availability preparation takes the subgroup's first three in cost order. No fixed list of three remains (Q-41).
+- **[DETAIL] S-6:** the free subgroup keeps live discovery by the `-free` suffix as its rule in the central list; the two exclusion lists (`free_stage.exclude` and `research_swarm.online_free.exclude`) become one exclusion list there.
+- **[DETAIL] S-7:** each limit pattern's evidence is recorded in the registry beside the pattern (run identifier, date, the matched log line) and copied with its log excerpt into this change's `research.md`, so it outlives the 14-day job logs and phase 6 reads it in the worktree.
+- **[DETAIL] S-8:** reading B: part 1 owes planted-fault tests for admission and route resolution; drift tests between registry, runner and documents belong to part 2 (coding-harness-1nuy). The Definition of Done says so.
+- **[DETAIL] S-9:** reading B: the 800-line count (Q-44) covers implementation code only — `scripts/` — without tests, generated files, the held declaration files and change-folder documents.
+- **[DETAIL] S-10:** the restructured `model-endpoints.yaml` (one list with purpose subgroups) goes into the first pull request together with shared admission and its adapted readers; the second pull request carries the runner's routes.
