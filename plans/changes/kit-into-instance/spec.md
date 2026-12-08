@@ -14,7 +14,7 @@ produced_by: {kind: llm-session, name: codex, version: "2026-12-08"}
 review: {status: pending, approved_by: null, approved_at: null}
 tags: [spec, kit]
 class: architectural
-adr_files: [docs/adr/0027-kit-instance-boundary.md, docs/adr/0028-kit-instance-boundary.md]
+adr_files: [docs/adr/0028-kit-instance-boundary.md]
 neighbours: [plans/changes/adr-0021-consumed-ladder/spec.md, plans/changes/archive/2026-09-30-template-bundle/spec.md, plans/changes/codeowners-coverage/spec.md, plans/changes/harness-decide-adr/spec.md, plans/changes/implement-without-zai/spec.md, plans/changes/research-currency/spec.md]
 ---
 
@@ -217,3 +217,25 @@ Receiving projects retain control of their existing files, tracker, decisions, o
 ## Open decisions
 
 [DETAIL] The work subpaths mirror existing project concepts for familiarity; no export command exists, so none is claimed. Empty verification is reported as unverified, and the lock is written before verification, so a failed gate leaves a repeatable base. Pending conflicts retain their old base in the lock, so a later update can retry them. Parallel writing sessions remain governed by the target’s own rules; no unverifiable admission check is claimed. A fresh target lacks both `monotrope/` and the four root work paths; other accepted targets receive the same new areas and a difference report. Prefix rules may match no files. The first installable revision is named on refusal. The third review’s details are recorded in `decisions.md` (S-31–S-47). The earlier review details are also recorded in `decisions.md`.
+
+[DETAIL] S-49: Reading B: the home repository's own root integrations (`AGENTS.md`, `.claude/`, `.agents/`, `.codex/`, the CI workflow) stay at the root as its project files; the role `vorlage` belongs to the template sources the kit renders from, which lie in one template directory inside the kit, and the lock's checksum of a template is taken over the rendered file written to the target.
+
+[DETAIL] S-51: Reading B: the CI template is a fixed workflow that runs the kit's scheduler over `monotrope/config/gates.yaml` when CI runs, so a gate the project declares later runs without a new rendering; it carries one job for the interpreter the gate list names and no hosted or drift jobs, and the home repository keeps its derived workflow and its drift check as its own.
+
+[DETAIL] S-52: Reading B: while any file is pending the lock keeps the old kit commit and records the selected commit beside it, each clean file carries its own new base, and a re-run at the same `--ref` looks at the pending files only; the lock's kit commit moves when no file is pending.
+
+[DETAIL] S-55: Reading A: exit 2 for a refusal comes first, then exit 1 for any open item (a pending file, an absent skeleton, template or key, a red blocking gate), and the exit 0 of an empty or missing gate list holds only when nothing else is open.
+
+[DETAIL] S-56: Reading B: "absent" means a path the lock has never recorded; a template or skeleton the project deleted is recorded, is not reported and does not change the exit status.
+
+[DETAIL] S-57: the lock records every file install writes — copied kit files, rendered templates and configuration skeletons — and each work area through a recorded README stub, so `kit install --missing` never recreates a configuration file the project deleted.
+
+[DETAIL] S-58: Reading B: a text conflict is a pending file and gives exit 1; the exit 3 of the earlier details S-9 and S-22 is replaced by this.
+
+[DETAIL] S-59: the CI template is written as `.github/workflows/monotrope.yml`, a name of its own, so a target's `ci.yml` is not in its way; an existing file of that name is kept and reported as present.
+
+[DETAIL] S-60: a travelling reader that misses a key in a project's limits file fails closed with exit 2 and names file, key and the kit's default; update reports each missing key with its default like an absent skeleton, with exit 1; no default lives in code.
+
+[DETAIL] S-61: a commit is installable when its own manifest carries the kit format version; no commit hash and no ancestry decide it, so the two source commits of the fixtures on this branch are installable.
+
+[DETAIL] S-62: this change creates `docs/adr/0028-kit-instance-boundary.md` and no other ADR file; 0027 belongs to the model registry.
