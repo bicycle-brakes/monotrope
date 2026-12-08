@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-m77s
@@ -69,3 +69,21 @@ The swarm's online Pi seats get `public_env` (`scripts/stage2_swarm.py` ~696: on
 ## Neighbouring artifacts read
 
 `plans/changes/archive/2026-09-30-stage-2-codex-glm/` (spec.md and research.md — origin of the allow-list and the empty-`CLAUDE_CONFIG_DIR` GLM isolation); `plans/changes/archive/2026-10-07-stage2-mimo/research.md` (~459, ~624 — `CLAUDE_CONFIG_DIR` context; its spec.md exists, not read); `plans/specs/implementation-verification/spec.md` (searched for foreign-env content — none found, only runner-owned verify variables at ~66; not a content neighbour); the two handovers named above.
+
+## What a passed-through profile loads under the runner's flags (measured by the orchestrator, 2026-12-08)
+
+The maintainer's answer to loop row L1-8 (2026-12-06): runner calls get only the caller profile's login, not its instructions, settings and hooks; first measure whether Claude Code allows that. Measured on 2026-12-08 with Claude Code 2.1.336, model `claude-haiku-5-5`, no tools, an environment of `HOME`, `PATH`, `USER` and `CLAUDE_CONFIG_DIR` only, output format `stream-json` with hook events.
+
+The runner's three Claude calls — the work call in `scripts/stage2.py`, the research seat in `scripts/stage2_research_run.py`, the availability probe in `scripts/stage2_availability.py` — all carry `--restricted --safe-mode --strict-mcp-config` already. Claude Code's own help describes `--restricted` as ignoring user, project and local settings files and `--safe-mode` as starting with all customizations disabled, CLAUDE.md, skills, plugins, hooks and custom agents among them, while authentication keeps working.
+
+| Run | Profile, directory | Flags | Call | Hooks started | Instruction file in context | Skills / agents at start |
+|---|---|---|---|---|---|---|
+| A2 | the caller's logged-in profile, inside this repository | none of the three | exit 0 | `SessionStart` | yes — the model quoted the first heading of the maintainer's personal instructions | 31 / 15 |
+| B2 | same | `--restricted --safe-mode --strict-mcp-config --permission-prompts none` | exit 0 | none | no — the model answered `NONE` | 18 / 5 |
+| A | default profile (hooks in its settings), empty directory outside the home | none of the three | authentication failed, the profile's login had expired | `SessionStart` twice, `UserPromptSubmit` twice | not read (no answer) | 26 / 6 |
+| B | same | the runner's flags | authentication failed likewise | none | not read | 18 / 4 |
+
+Result: with the flags the runner already passes, the profile contributes its login and nothing else that was measured — no hook started, no instruction file reached the model, and only the built-in skills and agents remained. Row L1-8's statement that instructions, settings and hooks load into every runner call was a reading of the code, not a measurement, and is not reproduced. Option B of the maintainer's answer holds as the code stands; option C (back to the default profile) is not needed.
+
+Not measured: an instruction file lying inside the profile directory itself (neither profile used here has one in a logged-in state), and settings keys other than hooks, such as `model` or `env` in the profile's `settings.json`; for both only the help text above speaks.
+

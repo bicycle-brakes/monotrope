@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-05
 created: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-m77s
@@ -42,3 +42,13 @@ In the context of runner calls that ignore the caller's profile, facing a choice
 - **[DETAIL] S-2:** reading A. Every Claude Code call the runner starts passes the profile through, the explicit `--stage2-off` routes included.
 - **[DETAIL] S-3:** a relative `CLAUDE_CONFIG_DIR` is made absolute against the runner's working directory once at the start; an empty value counts as unset.
 - **[DETAIL] S-4:** the availability receipt records the profile; `explore` refuses a receipt made under another profile.
+
+## Review loop round 1 — measurement and decisions (orchestrator, 2026-12-08)
+
+The maintainer answered row L1-8 on 2026-12-06: option B, runner calls get only the caller profile's login, measured first; if Claude Code does not allow it, option C. The measurement of 2026-12-08 (research.md, "What a passed-through profile loads under the runner's flags") shows that the flags the runner already passes keep a profile's hooks and instruction files out while its login works. B therefore holds without a new mechanism; the repair pins it with a test over all three Claude calls of the runner.
+
+Twelve rows: eight taken (L1-1, L1-2, L1-3, L1-4, L1-7, L1-8, L1-10, L1-12), four duplicates (L1-5 of L1-1, L1-9 of L1-2, L1-6 and L1-11 of L1-3). The Origin cells that read "round 1" are `fix-r1`, the form the runner accepts.
+
+- **[DETAIL] L1-1:** a relative profile value is refused, not resolved: a profile inside the worktree is never what the caller meant.
+- **[DETAIL] L1-10:** the receipt version is raised; receipts live 900 seconds, so no stored receipt needs a migration.
+
