@@ -433,3 +433,22 @@ context: |
   Architecture change: none beyond Q-9 and Q-11; it settles what "belongs to the kit" means.
 
 In the context of a kit folder the kit owns, facing an update that could either merge or replace its files, we decided that update three-way merges every file under monotrope/, to let a project adapt the kit without the next update undoing it, accepting that someone resolves a conflict when both sides changed a file — 2026-12-08
+
+## Q-20 · K15 and K16: one folder with three areas — where the project's declarations and its work live
+
+asked: 2026-12-08
+answer: "Yes to option C: one folder monotrope/ with kit/ (mechanics, owned by the kit, update merges here), config/ (the project's declarations, one file per topic: gates, models, limits, roles; owned by the project, written once as a skeleton, never touched by update) and work/ (what the workflow produces: changes, decisions, ADRs, handovers; owned by the project), plus the kit lock file. What LakeSwitch has today can still be reworked; what matters is the basis for further projects, modular and central."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: where the kit-format gate list lives (spec-review row S-2) and what the reference folder layout is (row S-4).
+  Intention: Q-6 says gates belong to the project and install never overwrites them; Q-11 says everything the kit owns lies under monotrope/. A gate list inside the kit folder would belong to the kit while holding the project's commands. The gate list is also not the only declaration a project makes: models, limits and roles follow.
+  Today: this repository keeps the list at decisions/gates.yaml; in LakeSwitch that path holds the product's own gate file. Everything lies in the repository root.
+  Repository change: the runner and the gates read the project's declarations from monotrope/config/; install writes each file once as a skeleton; update writes only under monotrope/kit/; change folders, decisions, ADRs and handovers lie under monotrope/work/.
+  Architecture change: the folder is split by owner. monotrope/config/ is the interface between kit and project: the project owns the content, the kit fixes the format. The repository root keeps only what must lie there for technical reasons (AGENTS.md, the host folders such as .claude/, the CI file).
+
+In the context of a kit that must be the same in every project, facing declarations and work products that belong to the project but had no place apart from the kit's own files, we decided for one folder monotrope/ with the areas kit/, config/ and work/ divided by owner, and against a gate file in the repository root or inside the kit's own files, to give every project one place for its settings and update one clear boundary, accepting paths one level deeper and a later move of this repository to the same layout — 2026-12-08
+
+- **[DETAIL] S-24:** this corrects Q-11's reading that the change folders are kit files: specifications, decisions and handovers are the project's work and lie under `monotrope/work/`.
+- **[DETAIL] S-25:** the three-way merge of Q-19 applies to `monotrope/kit/` only; `config/` and `work/` are never merged or replaced by update.
+- **[DETAIL] S-26:** whether and when this repository itself moves to the layout is a question of its own for the maintainer; this change builds the layout for a receiving repository and reads the paths from one place, so that the home repository's root layout keeps working until then.
