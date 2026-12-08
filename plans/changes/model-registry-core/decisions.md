@@ -820,3 +820,18 @@ In the context of prompts that name a fallback part 1 removes, facing held files
 - **[DETAIL] S-17:** criterion 6's exemption covers both failures criterion 16 names — a recognized usage limit and a recognized unreachable provider.
 - **[DETAIL] S-18:** the spec-review fallback and the `session` verb read the central list too: the spec-review fallback by the purpose `spec_review_fallback`, `session` by membership of any purpose of its endpoint. No reader keeps its own copy of `modelle`.
 - **[DETAIL] S-19:** the first-round model and roles of the spec review (coding-harness-1ajx, flash-spec-round Q-9) are not part of this change; the registry schema leaves room for them as a `spec_review.first_round` entry, which that change fills when it lands after this one.
+
+## Q-46 · Fourth spec-review round
+
+asked: 2026-12-08
+answer: "authorized — Ja: a fourth spec-review round for model-registry-core."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: bead coding-harness-wq1m; three spec-review rounds are used, a fourth needs the maintainer's word.
+  Intention: the implement step was refused twice on 2026-12-08: after the third round the runner admits detail lines in the spec and no other edit of its body, and the orchestrator had run a final draft (a4267800c) that worked the four round-3 details S-16..S-19 into criteria 1, 6 and 26. That was the orchestrator's mistake. Restoring the reviewed body does not lift the refusal, because every version since the review counts.
+  Today: the spec body is the one reviewed in round 3, with S-16..S-19 as detail lines; the kit change (coding-harness-2uk) waits for this change.
+  Repository change: this record; Opus reviews the spec once more.
+  Architecture change: none.
+
+In the context of a spec review made stale by a final draft after the third round, facing a refused implement step and a kit change that waits for the registry, we decided for one fourth spec-review round and against re-slicing the change, to start the implementation without up to three new rounds, accepting that rows the fourth round opens must be settled before it starts — 2026-12-08
