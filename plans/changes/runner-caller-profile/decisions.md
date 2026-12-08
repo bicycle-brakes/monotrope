@@ -49,6 +49,6 @@ The maintainer answered row L1-8 on 2026-12-06: option B, runner calls get only 
 
 Twelve rows: eight taken (L1-1, L1-2, L1-3, L1-4, L1-7, L1-8, L1-10, L1-12), four duplicates (L1-5 of L1-1, L1-9 of L1-2, L1-6 and L1-11 of L1-3). The Origin cells that read "round 1" are `fix-r1`, the form the runner accepts.
 
-- **[DETAIL] L1-1:** a relative profile value is refused, not resolved: a profile inside the worktree is never what the caller meant.
+- **[DETAIL] L1-1** (corrected 2026-12-08 after the repair was read): a leading `~` is expanded; a relative profile value stays resolved against the directory the runner starts in, as the spec says, and is not refused. The existence check of L1-2 (the resolved profile must be a directory) covers the hazard of a profile that resolves inside the worktree by accident. The first wording of this line ("refused, not resolved") did not match the repair that was accepted.
 - **[DETAIL] L1-10:** the receipt version is raised; receipts live 900 seconds, so no stored receipt needs a migration.
 
