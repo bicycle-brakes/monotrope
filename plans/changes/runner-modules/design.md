@@ -6,7 +6,7 @@ status: draft
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -32,7 +32,7 @@ The command user and existing readers retain `scripts/stage2.py` and its names. 
 
 ## Data model
 
-No persistent runner state is added by the split; shells supply plain inputs to cores and retain ownership of existing records. The kit carries extracted Python modules as mechanism.
+No persistent runner state is added by the split; shells supply plain inputs to cores and retain ownership of existing records. The kit carries extracted Python modules as mechanism. A shared effect-helper module, imported by the facade and shells, owns the helpers needed by shells; no shell receives the runner object.
 
 ## ADR draft
 
@@ -62,8 +62,10 @@ flowchart LR
 
 ## Measurement
 
-Phase 4 records the head commit, date, candidate function lists and cumulative wall times here after both registry slices merge.
+Phase 4 records the head commit, date, candidate functions or line ranges and cumulative wall times for side-effect-free computation excluding I/O here after both registry slices merge. Measure the runner row logic, test selection and leak checker; choose the highest-cost candidate inside `scripts/stage2.py` for this slice, with lexical tie-break. Record the updated external-reader inventory here before extraction.
 
 ## Later slices
 
 After this pull request, child beads of `coding-harness-vg9` with their own change folders carry the remaining core extractions, including the findings reader and test selection where not selected first, and eventually the existing runner-parameter modules. The parent bead closes only with the last slice; the thin facade is the target, not this pull request’s end state.
+
+The existing mirrors in `scripts/findings_reader.py` and `scripts/enqueue_pr.py` remain pinned by their test; any consolidation belongs to later slices.

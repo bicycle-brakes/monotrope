@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -30,7 +30,7 @@ The runner is split into replaceable cores without changing its command behavior
 
 ## Terms
 
-**Core:** a `*_core.py` file of deterministic computation or checking on JSON-representable values; it receives no callables and returns refusals as values. A sibling shell obtains external state, performs effects and translates refusals into the existing exceptions.
+**Core:** a `*_core.py` file of deterministic computation or checking on JSON-representable values; it receives no callables and returns refusals as values. A sibling shell obtains external state, performs effects and translates refusals into the existing exceptions; it receives no runner object. Shared effect helpers needed by shells live in one module imported by the facade and shells, and the architecture test enforces that boundary.
 **Core test:** a test file importing only cores; it neither starts processes nor touches git.
 **Slice:** one module and its tests, independently reviewed and shipped.
 
@@ -43,46 +43,51 @@ The runner is split into replaceable cores without changing its command behavior
    *Refuted by:* Admission accepts a forbidden model, a call bypasses its leak check, a snapshot changes, a checkpoint differs, or rollback fails to restore the prior state.
    *Basis:* `decisions.md#Q-2`.
 3. While a newly extracted core runs, it exchanges JSON-representable values without callables and performs no file, process, network, git or clock side effects.
-   *Refuted by:* A core receives the runner or reads a file, launches a process or reads the clock.
+   *Refuted by:* A core accepts a callable or non-JSON value, returns a non-JSON value, raises a runner refusal, or accesses files, processes, network, git or the clock. Public core parameters and returns use only JSON types (`dict`, `list`, `str`, `int`, `float`, `bool`, `None`); corpus values survive a JSON round trip.
    *Basis:* `decisions.md#Q-2`.
 4. While new modules are loaded, none imports or receives the runner and their dependency graph is acyclic.
    *Refuted by:* An import of stage2, a passed runner object or a cycle is found in a new module.
    *Basis:* `decisions.md#Q-2`.
-5. When a core is extracted, tests of its moved logic leave `tests/test_stage2.py` and become direct data tests in its own test file without git or subprocesses.
-   *Refuted by:* The module has no dedicated tests, a moved-logic case remains in `tests/test_stage2.py`, or a core test touches git or starts a process.
+5. When a core is extracted, cases that directly call or patch its moved functions leave `tests/test_stage2.py` and become direct data tests in its own test file without git or subprocesses.
+   *Refuted by:* The module has no dedicated tests, a direct case remains in `tests/test_stage2.py`, or a core test touches git or starts a process. End-to-end runner cases remain.
    *Basis:* `decisions.md#Q-3`.
-6. When a core is extracted, its JSON input/output corpus captured from existing tests at the base commit matches the extracted core.
-   *Refuted by:* A recorded input returns a different JSON result or a corpus is missing.
+6. When a core is extracted, its JSON input/output corpus captured from existing tests after drawing a pure boundary in the runner, before moving it, matches the extracted core.
+   *Refuted by:* A recorded input returns a different JSON result, the corpus is missing, or the pre-move boundary was not checked by the existing suite.
    *Basis:* `decisions.md#Q-3`.
 7. When the slice is evaluated, its pull request records one full `make verify` duration before and after on the same machine with no other verify running, with both commits.
    *Refuted by:* A measurement, commit or comparable run condition is missing.
-   Any slowdown is a finding; more than 5% slowdown is MINOR; more than 15% is MAJOR and holds the slice.
+   Up to 5% slowdown is noise; more than 5% is MINOR; more than 15% is MAJOR and holds the slice.
    *Basis:* `decisions.md#Q-3`.
 8. While either model-registry-admission or model-registry-routes is unmerged, no phase-4 work starts, including profiling and the architecture test.
    *Refuted by:* Profiling, the architecture test or any other phase-4 work starts while either registry slice remains unmerged.
    *Basis:* `decisions.md#Q-4`.
-9. The change records in `design.md` a profile of cumulative wall time in `tests/test_stage2.py` for the leak check, findings reader and test selection candidates, each with its head-commit function list, date and most expensive candidate.
+9. The change records in `design.md` a profile of cumulative wall time in `tests/test_stage2.py` for the leak check, findings reader and test selection candidates, each with its head-commit functions or line ranges for side-effect-free computation, excluding surrounding I/O, date and most expensive candidate. The findings candidate is the runner’s own row logic. The first core is the highest-cost candidate inside `scripts/stage2.py`; the separate leak checker remains a candidate for the Rust follow-up only.
    *Refuted by:* The measurement section, a candidate, function list, cost, date, commit or highest-cost candidate is missing.
    *Basis:* `decisions.md#Q-6`, `decisions.md#Q-8`.
 10. While this change is implemented, each core has exactly one implementation.
-    *Refuted by:* A second copy of extracted logic remains, including in `stage2.py`.
+    *Refuted by:* A second copy of extracted logic remains in `stage2.py` or a module this change creates; existing mirrors in `scripts/findings_reader.py` and `scripts/enqueue_pr.py` remain pinned by their test.
     *Basis:* `decisions.md#Q-8`.
-11. When a slice creates files, the kit manifest lists each as `mechanismus`.
-    *Refuted by:* A created file is absent from the manifest or has another role.
+11. When a slice creates modules under `scripts/`, the kit manifest lists each as `mechanismus`.
+    *Refuted by:* A created script module is absent from the manifest or has another role.
     *Basis:* `decisions.md#Q-5`, `decisions.md#Q-8`.
-12. When a touched extracted module has its own test file, targeted selection stops its reverse import chain at `scripts/stage2.py`, while the remaining runner and its original test file retain the full-check fallback.
-    *Refuted by:* An extracted slice still forces the fallback, or a remaining runner edit skips it.
+12. When a touched module created by this change has its own test file, targeted selection stops its reverse import chain at `scripts/stage2.py`, while the remaining runner and its original test file retain the full-check fallback.
+    *Refuted by:* An extracted slice still forces the fallback, or a remaining runner edit skips it. Existing `stage2_free.py` and `stage2_go.py` retain their current selection; a shell without its own test does not qualify.
     *Basis:* `decisions.md#Q-1`.
 
 13. The change delivers the runner-modules ADR, the architecture test, the measurement and one extracted core with its moved tests in one pull request.
     *Refuted by:* Any deliverable is absent from that pull request.
     *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-3`, `decisions.md#Q-6`, `decisions.md#Q-8`.
 
-14. When a slice moves logic, representative runner commands exercising that logic retain their exit codes and output under controlled fixtures.
-    *Refuted by:* An exercised command changes its exit code or normalized output.
-    *Basis:* `decisions.md#Q-3`.
 
 External readers at commit `013062059`: `scripts/pr_sync.py` reads `RUNNER_HELD` by AST; `scripts/run_report.py` reads `CARD_LABELS`, `Refused`, `VERBS`, `time_log`; `scripts/research_census.py` reads `producer_for`, `research_opening_notices`, `research_visible_text`; `scripts/research_capture.py` reads `PI_VERSION`, `PI_WRAPPER`; `scripts/stage2_runs.py` reads `CODEX`, `GLM`, `GLM_FLASH`, `LOOP_ID`, `RELEASED_COLUMNS`, `RELEASE_HEADING`, `ROW_COLUMNS`, `SEVERITIES`, `VERDICT_LINE`, `_furniture`, `declaration_problem`, `marks_a_test`, `render_table`, `split_row`. A head search updates this inventory before extraction. Tests are not external readers; patches move with their targets.
+
+At commit `3fb4c1498`, external readers also include modules handed the runner object (including `self.runner`):
+
+- `scripts/stage2_research_run.py`: `CallFailed`, `PI_AGENT_SETTINGS`, `PI_TOOLS`, `PI_WRAPPER`, `READ_REQUEST`, `Refused`, `WORK_READ_TOOLS`, `capture_terms_warnings`, `dispatch_go`, `foreign_env`, `leakcheck`, `preflight`, `publish_research`, `require_pi`, `research_publication`, `reviewer_key`, `scrub`, `stamp_updated`, `today`, `write_atomic`.
+- `scripts/stage2_session.py`: `CallFailed`, `PI_WRAPPER`, `READ_REQUEST`, `Refused`, `append`, `checked_prompt`, `declaration_problem`, `dispatch_go`, `findings_header`, `foreign_env`, `preflight`, `require_pi`, `stamp_updated`, `today`.
+- `scripts/stage2_availability.py`: `CallFailed`, `OPENCODE`, `PI_AGENT_SETTINGS`, `PI_VERSION`, `PI_WRAPPER`, `Refused`, `SWARM_CLASSES`, `_free_admission`, `activate_overlay`, `append`, `capture_terms_warnings`, `change_diff`, `declaration_problem`, `declared_class`, `discover_free`, `dispatch_go`, `endpoint_entry`, `entry_problem`, `findings_header`, `folder_of`, `foreign_env`, `free_diff`, `free_probe_prompt`, `ladder`, `launch`, `lost_record_refusal`, `ordered_models`, `preflight`, `producer_for`, `read_record`, `read_state`, `record_dir`, `request_value`, `require_pi`, `restarted_fresh`, `retain_terms_warnings`, `reviewer_key`, `rounds_run`, `scrub`, `skipped_models`, `stages_of`, `terms_problem`, `terms_warnings`, `today`, `unread_catalog_ids`.
+
+Before extraction, update the complete reader inventory in `design.md` at the new head; the compatibility test resolves every attribute read through the runner object on the facade.
 
 ## Non-goals
 
@@ -104,6 +109,8 @@ Shared-secrets design and unrelated changes remain outside the slices; existing 
 - The parent bead `coding-harness-vg9` closes after the last later slice, not this first pull request.
 
 ## Open decisions
+
+[DETAIL] S-17 to S-28 are settled as recorded in `decisions.md`; their choices make the reviewed boundary testable without reopening the interview.
 
 [DETAIL] Break a measurement tie by lexical core name so the result is reproducible.
 
