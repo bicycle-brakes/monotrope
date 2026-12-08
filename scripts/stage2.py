@@ -2008,7 +2008,6 @@ def preflight(
     it receives the root and the model id and returns a problem or None (ADR
     0021, decision 3). Every other call keeps the strict declaration.
     """
-    caller_claude_profile()
     folder = folder_of(root, change)
     bead = _artefact_bead(folder / bead_file)
     if bead is None:
@@ -12891,6 +12890,8 @@ def run_attempts(
     # so a rerun of the verb never overwrites an earlier run's evidence (spec, criterion 6).
     token = f"{utc_now().strftime('%Y%m%dT%H%M%S%fZ')}-{os.urandom(4).hex()}" if retain_answer else ""
     for attempt, (endpoint, credential, route, reason) in enumerate(routes, 1):
+        if endpoint != CODEX and credential is None:
+            caller_claude_profile()
         prompt = prompts[endpoint]
         extra: list[str] = []
         if entry_note:

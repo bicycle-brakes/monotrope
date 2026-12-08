@@ -2505,6 +2505,22 @@ def test_subscription_claude_refuses_a_profile_that_is_no_directory(
     assert world.calls("claude") == [], "a call started on a profile that is no directory"
 
 
+@pytest.mark.parametrize("verb", ["review", "review-loop"])
+def test_missing_profile_directory_stops_only_claude_calls(
+    world: World, monkeypatch: pytest.MonkeyPatch, verb: str
+) -> None:
+    """A stale Claude profile must not prevent Codex or Pi from running."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(world.root / "missing-profile"))
+    if verb == "review":
+        seed_2a_session(world)
+        world.script(codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree")])
+        commit_review_findings(world)
+    else:
+        world.script(pi=[{"stdout": rows(1)}])
+    assert world.run(verb) == 0, f"{verb} was blocked by an unrelated Claude profile"
+    assert world.calls("codex") if verb == "review" else world.reviews("pi")
+
+
 def test_missing_profile_refused_before_the_call_line(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     from scripts import stage2_availability
 
