@@ -189,6 +189,7 @@ research_items:
   - 79ba679a3c1a0dd7555889feb33369c7/H-113
   - 79ba679a3c1a0dd7555889feb33369c7/H-121
   - 79ba679a3c1a0dd7555889feb33369c7/H-122
+research_neighbours: {keep: [plans/changes/agent-policy-list/spec.md, plans/changes/archive/2026-11-16-night-stall-guard/spec.md], drop: [], add: []}
 context: |
   Topic: grouped question N2 (Neighbours) of the research run 79ba679a, recorded in bead coding-harness-a6ns.5 on 2026-12-05.
   Intention: nine grouped questions close the 79 research items that Q-1 to Q-5 left open; only a maintainer answer closes an item.
