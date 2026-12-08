@@ -1538,17 +1538,24 @@ startup working directory, and passes it to every subscription Claude call:
 the keyless work routes (spec-review, the Sonnet fallback routes and the
 explicit `--stage2-off` routes), the research swarm's Claude seats and the
 Claude availability probe. Those calls then run on the account the calling
-session chose and share its usage limit, instead of always running on the
-default profile — the 2026-11-24 failure this closes, when spec-review calls
-hit the default profile's exhausted limit. An unset or empty value passes
-nothing. A leading `~` is expanded, and a path that is not an existing
-directory is refused by name before the call starts. Under the runner's flags
-(`--restricted --safe-mode --strict-mcp-config`) the profile brings its login:
-measured on 2026-12-08 with Claude Code 2.1.336, no hook started, no
-instruction file reached the model and only the built-in skills and agents
-remained. Not measured: an instruction file inside the profile directory
-itself, and settings keys other than hooks
-(`plans/changes/runner-caller-profile/research.md`). The explore availability receipt binds that resolved profile beside
+session chose and share its usage limit, account state, caches and history
+with the live interactive profile. That shared state is accepted but its
+concurrent use and writes were not measured. Previously calls used the default
+profile, whose exhausted limit stopped spec-review on 2026-11-24. An unset or
+empty value passes nothing. A leading `~` is expanded, and a path that is not
+an existing directory is refused by name before the call starts.
+
+Measured on 2026-12-08 with Claude Code 2.1.336, the logged-in profile without
+the runner's flags reached an instruction file (A2). With the flags
+(`--restricted --safe-mode --strict-mcp-config`), no hook started and no
+instruction file reached the model; the logged-in profile showed 18 skills
+and 5 agents (B2), versus 18 skills and 4 agents in an empty directory (B).
+Those two runs also differed in login state, so they do not isolate the
+profile's contribution. An instruction file inside the profile directory and
+settings keys other than hooks remain unmeasured
+(`plans/changes/runner-caller-profile/research.md`).
+
+The explore availability receipt binds that resolved profile beside
 its other inputs (`claude_profile`, `None` when none is selected): a receipt
 prepared under one profile refuses under another, and an older receipt
 without the binding refuses too, before any research call starts. The keyed

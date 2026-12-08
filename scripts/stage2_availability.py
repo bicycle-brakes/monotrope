@@ -604,6 +604,7 @@ def probe_claude(runner, root: Path, change: str, model: str, audit: list[str]) 
     The probe rides the caller's selected profile (`subscription_claude_env`), so it measures
     the account the research seats themselves use - never another one.
     """
+    env = runner.subscription_claude_env()
     _checked_probe(runner, root, change, "claude-code-plan", model, audit)
     command = [
         "claude",
@@ -626,7 +627,7 @@ def probe_claude(runner, root: Path, change: str, model: str, audit: list[str]) 
         done = runner.launch(
             command,
             Path(tmp),
-            runner.subscription_claude_env(),
+            env,
             None,
             timeout=PROBE_SECONDS,
             limit=f"the probe limit of {PROBE_SECONDS} seconds",

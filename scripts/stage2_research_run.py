@@ -1803,7 +1803,14 @@ class Run:
         """Stop before any finder call when the installed Claude Code is below the declared minimum (L3-3)."""
         minimum = CLAUDE_FINDER_STRUCTURED_OUTPUT["minimum_claude_code_version"]
         try:
-            result = subprocess.run(["claude", "--version"], capture_output=True, text=True, timeout=10, check=False)
+            result = subprocess.run(
+                ["claude", "--version"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+                env=self.runner.subscription_claude_env(),
+            )
         except (OSError, subprocess.SubprocessError) as error:
             raise Stop(f"Claude Code version check failed before the finder calls: {error}", 1) from error
         match = re.match(r"^(\d+)\.(\d+)\.(\d+)", result.stdout.strip())

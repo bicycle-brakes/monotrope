@@ -2505,6 +2505,39 @@ def test_subscription_claude_refuses_a_profile_that_is_no_directory(
     assert world.calls("claude") == [], "a call started on a profile that is no directory"
 
 
+def test_missing_profile_refused_before_the_call_line(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts import stage2_availability
+
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(world.root / "missing-profile"))
+    successful_implementation(world)
+    before = world.text()
+    assert world.run("implement", "demo", "--stage2-off", "unavailable") == 2
+    assert world.text() == before, "a call was recorded before profile validation"
+    audit: list[str] = []
+    with pytest.raises(stage2.Refused):
+        stage2_availability.probe_claude(stage2, world.root, "demo", stage2.OPUS[1], audit)
+    assert not audit, "a probe was recorded before profile validation"
+
+
+def test_finder_version_check_gets_the_resolved_profile(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts import stage2_research_run
+
+    profile = world.root / "profile-for-version"
+    profile.mkdir()
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(profile))
+    received = {}
+
+    def fake_run(*args, **kwargs):
+        received.update(kwargs.get("env") or {})
+        return subprocess.CompletedProcess(args[0], 0, stdout="999.0.0", stderr="")
+
+    monkeypatch.setattr(stage2_research_run.subprocess, "run", fake_run)
+    run = object.__new__(stage2_research_run.Run)
+    run.runner = stage2
+    run.check_claude_finder_version()
+    assert received.get("CLAUDE_CONFIG_DIR") == str(profile.resolve())
+
+
 def test_subscription_claude_expands_a_leading_tilde(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """Planted fault: a literal `~/...` resolves below the runner's startup directory."""
     monkeypatch.setenv("CLAUDE_CONFIG_DIR", "~/.claude")

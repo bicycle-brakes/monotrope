@@ -261,3 +261,77 @@ Stage-2 call, 2026-12-08: review-loop · endpoint opencode-go · model qwen3.8-f
 ## Orchestrator hand acceptance after repair attempt 3 — 2026-12-08
 
 The runner rejected repair attempt 3 (route stage-1, model claude-sonnet-5-5) for one ruff finding, `scripts/stage2.py:1081:30: PTH111 os.path.expanduser() should be replaced by Path.expanduser()`. The orchestrator (Claude Code, Fable 5.2, session `session_01Jh36RFqaSx8CqRLqJT11p3`) replaced that call with `Path(raw).expanduser()` and changed nothing else of the attempt; no model was called for this edit, so no leak check applies. Commit `84c24bd03`; ruff clean and 42 tests around the profile green at that commit. The full `make verify` ran on `84c24bd03` as job `20261208T125554Z-684875` (2026-12-08 12:55–13:23 UTC) and was green: "VERIFY GREEN — every local gate of the 'verify' job passed". The `docs-links` and `markdownlint` exits named in the attempt lines are reported gates, not blocking ones, on this branch as on the others.
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1414 files, 7028 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +18 -11
+> - `plans/changes/runner-caller-profile/plan.md` +3 -0
+> - `plans/changes/runner-caller-profile/research.md` +0 -2
+> - `scripts/stage2.py` +1 -0
+> - `scripts/stage2_availability.py` +2 -1
+> - `scripts/stage2_research_run.py` +8 -1
+> - `tests/test_stage2.py` +33 -0
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/runner-caller-profile/plan.md, plans/changes/runner-caller-profile/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [criterion-ledger] $ python3 scripts/check_criterion_ledger.py
+> plans/changes/runner-caller-profile/plan.md:52: the line is in none of the three entry forms — write one of "- <n>: tests/<file>::<function>" or "- <n>: not yet written tests/<file>::<function>" or "- <n>: not a test — <what holds it>"
+> plans/changes/runner-caller-profile/plan.md:53: the line is in none of the three entry forms — write one of "- <n>: tests/<file>::<function>" or "- <n>: not yet written tests/<file>::<function>" or "- <n>: not a test — <what holds it>"
+> ── [criterion-ledger] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 76275 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/runner-caller-profile/attempt-1-20261208T151155368103Z-3f03d9e5.md
+> ````
+
+Stage-2 call, 2026-12-08: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1414 files, 7028 commits, 12 rules.
+
+Runner restoration, 2026-12-08: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/runner-caller-profile/plan.md, plans/changes/runner-caller-profile/spec.md — unchanged

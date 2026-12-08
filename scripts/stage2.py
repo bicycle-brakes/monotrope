@@ -2008,6 +2008,7 @@ def preflight(
     it receives the root and the model id and returns a problem or None (ADR
     0021, decision 3). Every other call keeps the strict declaration.
     """
+    caller_claude_profile()
     folder = folder_of(root, change)
     bead = _artefact_bead(folder / bead_file)
     if bead is None:

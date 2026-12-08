@@ -30,8 +30,6 @@ Stage-2 call, 2026-12-05: explore · attempt 1 · route flash · endpoint glm-co
 
 ## Runner exploration — 2026-12-05
 
-Research complete. Here is the phase-1 result for `runner-caller-profile`, ready to append to `plans/changes/runner-caller-profile/research.md` (after the Stage-2 call line).
-
 ## What exists today
 
 **The allow-list and its builder.** `foreign_env(own)` (`scripts/stage2.py`, `def foreign_env`, ~1039) builds every foreign call's environment: it copies exactly the names in `ENV_ALLOW` (`scripts/stage2.py`, ~471: `PATH`, `HOME`, `USER`, `LOGNAME`, `SHELL`, `TMPDIR`, `LANG`, `LC_ALL`, `LC_CTYPE`, `TERM`, `TZ`, `CODEX_HOME`) from the runner's own environment, then overlays the call's own variables. `CLAUDE_CONFIG_DIR` is not in that tuple, so no runner child inherits it. `CODEX_HOME` already is allow-listed, so the runner's Codex calls (`run_codex`, `scripts/stage2.py` ~3297, launched with `foreign_env({})`) do inherit the caller's Codex config home when it is set — the precedent for a config-home pass-through.

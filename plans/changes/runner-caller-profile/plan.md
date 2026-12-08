@@ -48,6 +48,8 @@ Starts unless you say stop.
 - 8: tests/test_stage2_research_availability.py::test_research_receipt_records_profile — the receipt omits or misstates the selected profile or unset state.
 - 9: tests/test_stage2_research_availability.py::test_research_receipt_rejects_profile_mismatch — a changed or missing binding permits research calls.
 - 10: tests/test_stage2.py::test_world_never_reads_caller_claude_profile — a fake Claude sees or lists the real profile.
+- 4: tests/test_stage2.py::test_subscription_claude_expands_a_leading_tilde — decision L1-1: a leading tilde is expanded.
+- 1: tests/test_stage2.py::test_subscription_claude_refuses_a_profile_that_is_no_directory — decision L1-2: a missing profile directory is refused by name.
 
 ## Do not touch
 
@@ -67,3 +69,5 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 2026-12-08 12:44:14–12:46:41 UTC, 147 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-08 12:47:44–12:50:00 UTC, 136 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-08, committed 12:55 UTC — repair · hand acceptance of attempt 3 by the orchestrator (one lint fix, PTH111), commit 84c24bd03; full `make verify` green on that commit (job 684875) · time of the hand edit not measured
+2026-12-08 15:12:17–15:14:55 UTC, 158 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-08 15:15:19–15:42:51 UTC, 1653 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
