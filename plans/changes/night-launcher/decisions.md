@@ -401,3 +401,21 @@ context: |
   Architecture change: admitting a host becomes a checked declaration instead of a sentence in the documentation; in a receiving repository the file lies under monotrope/config/, so every project admits its hosts itself.
 
 In the context of five hosts of which only two have a proven guard, facing a launcher that is meant to serve all of them, we decided to build it for all five and to enable a host only with its recorded proof, and against enabling Codex and Pi at once or building for two hosts only, to keep the security decision of 2026-11-25 in force and make a later host one entry, accepting that Codex and Pi cannot run at night until their proof exists — 2026-12-08
+
+## Q-16 · L2: one night profile for every host; the sandbox is mandatory where a host has one
+
+asked: 2026-12-08
+answer: "Ja, lass Claude bald testen — one central night profile for all hosts instead of a rule for Codex alone: where a host has a sandbox it is mandatory at night, a host without one needs its proven guard, and the admission file states the level per host. Claude Code's sandbox is switched on once a test run shows that a night run works with it; that test comes soon."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: under which execution limits a host may run at night (spec-review rows S-8 and S-10); asked first for Codex alone, then widened on the maintainer's question whether it holds for the other hosts too.
+  Intention: Q-2 of 2026-12-04 gave Codex "the guard hook plus its sandbox" because its guard was unproven; the spec named no sandbox mode. A rule for one host is the kind of special case the direction of 2026-12-07 rules out. Hosts differ: Codex has a sandbox and the runner uses it; Claude Code has one that is not switched on here; Pi has none (repository record) and OpenCode runs through Pi today; Antigravity was not read.
+  Today: Claude Code and Antigravity run at night with the guard and night settings in which every ask is a deny, without a sandbox; Codex and Pi do not run at night.
+  Repository change: one central night profile declares where a night run writes (the change's worktree, the repository's shared git directory, the run state directory), that the network is on (push, pull requests and the tracker need it), and that the switches which turn off sandbox or approvals are forbidden by name on the shared list. Each host adapter enforces the profile with its own means. The admission file of Q-15 states per host the level: sandbox plus guard, or guard only.
+  Architecture change: execution limits become one declared profile for all hosts instead of per-host habits; in a receiving repository the profile lies under monotrope/config/, so a project may be stricter (network off, or sandbox-level hosts only).
+
+In the context of hosts with and without a sandbox, facing a sandbox rule that existed for Codex alone, we decided for one night profile for all hosts with the sandbox mandatory where a host has one and the proven guard sufficient where it has none, to have one central rule and the strongest protection each host offers, accepting that with the network on a sandbox no longer prevents data leaving and that guard-only hosts stay a brake, not a wall — 2026-12-08
+
+- **[DETAIL] S-24:** until its test run is recorded, Claude Code stands in the admission file as "guard only"; the test is a bead of its own (Claude Code's sandbox in an unattended run) and does not hold up this change.
+- **[DETAIL] S-25:** for Codex the profile means sandbox mode `workspace-write` with network access and the two extra writable roots; a Codex start with only the sandbox, or only the guard, refutes the criterion (detail S-9).
