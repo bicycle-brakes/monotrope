@@ -1,0 +1,42 @@
+---
+title: "Decisions — spec-review-further-rounds"
+class: bounded
+status: draft
+implementation_status: none
+date: 2026-12-08
+created: 2026-12-08
+last_reviewed: 2026-12-08
+updated: 2026-12-09
+supersedes: null
+superseded_by: null
+bead: coding-harness-yv9i.6
+owner: Data Architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: claude-code, version: "2026-12-08", model: "claude-fable-5-2"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [decisions, interview]
+---
+
+# Decisions — spec-review-further-rounds
+
+## Q-1 · A maintainer record admits one further spec-review round each time
+
+asked: 2026-12-08
+answer: "A – erst den Runner erweitern (meine Empfehlung): Eine kleine eigene Änderung erlaubt je Maintainer-Eintrag eine weitere Opus-Runde. Der night-launcher bekommt dann eine echte Runde auf seiner Schlussfassung."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how many spec-review rounds the runner admits, and who releases a further one.
+  Intention: fix the cause — a large spec that the maintainer wants reviewed again gets a real Opus round, not a read by hand the runner cannot count.
+  Today: `review_round_open` in `scripts/stage2.py` admits three rounds and a fourth by a maintainer record headed `Q-<n> · Fourth spec-review round` whose answer begins `authorized` (`fourth_round_authorized`); after four rounds the rule says the change is re-sliced. night-launcher (bead coding-harness-a6ns.5) stood there on 2026-12-08: four rounds, a read by hand the maintainer asked for (rows S-79 to S-88), two redrafts, and implement refused its review as stale with no verb left to review it. Offered: extend the runner first (the orchestrator's recommendation); move the spec to a fresh change folder; reword the spec so the admission's count passes, which goes around the gate.
+  Repository change: every round beyond the third needs its own answered maintainer record in the change's `decisions.md`; one record releases exactly one round. The fourth round's existing record keeps working unchanged. A fifth and any later round is released by a record headed `Q-<n> · Further spec-review round <N>` that names the round number and whose answer begins `authorized`; a record releases only the round it names, and a round whose number is not the next one is not released. Without a record the verb refuses as today and names the record it needs. `docs/WORKFLOW.md` and `prompts/02a-spec-review.md` say this in place of "after four rounds the change is re-sliced"; re-slicing stays the maintainer's other choice.
+  Architecture change: none. Admission rule of one verb; no new gate, no new file kind.
+
+In the context of a spec that four rounds did not settle, facing a choice between a further round by record, a fresh change folder and going around the admission, we decided that a maintainer record releases one further Opus round each time, to keep every review inside the runner where implement can count it, accepting that the number of rounds is bounded only by the maintainer's own records. — 2026-12-08
+
+## Details settled by the orchestrator (2026-12-08)
+
+- **D-1:** the detail-answer exception and the currency rules are unchanged; a further round is an ordinary Opus round with its own fingerprint, after which the existing rules apply to that newest review.
+- **D-2:** the refusal after round four names the exact heading and the next round number.
+- **D-3:** tests: a planted record for round five releases round five and not round six; a record naming round six while four rounds stand releases nothing; a declined or quoted record releases nothing; the fourth-round record still releases only round four.
+- **D-4:** the class is bounded: one admission rule, its tests, two document sentences. `docs/WORKFLOW.md` and the prompt are held paths where they are held; such an edit is the orchestrator's own step after the accepted attempt.
