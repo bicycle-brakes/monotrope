@@ -8,7 +8,7 @@ updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-s3kf
-class: feature
+class: architectural
 neighbours: []
 owner: Data Architect
 provenance: ai-drafted-reviewed
