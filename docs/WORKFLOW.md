@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-07
+updated: 2026-12-08
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1700,6 +1700,18 @@ A drafted change runs in this order:
    problem.
 3. `python3 scripts/stage2.py spec-review <change>` — Opus 5.5 reviews the
    spec (phase 2a), its rows into `findings.md`; not for a `spike`.
+   Before the first Opus round the same verb runs the cheap first round
+   (ADR 0016, amendment of 2026-12-08): five parallel passes of the Go model
+   declared in `spec_review.first_round` — four with a role, one without —
+   write rows `F<pass>-<n>` into a block of their own. The call then ends
+   with `next: decide the Flash rows of <change> in findings.md, then
+   spec-review <change>`. The orchestrator settles each row (`taken` and a
+   redraft, `rejected` with a reason, or a `[DETAIL] F<pass>-<n>: <answer>`
+   line in `decisions.md` for a `MINOR` or `[AMBIGUITY]` row) and calls the
+   verb again; Opus starts once every row is settled. A round that could not
+   run is skipped and retried once; after two skips in a row Opus starts
+   without it. The first round runs once per change and does not count
+   against the three spec-review rounds.
 4. The orchestrator triages the rows: decisions go to the maintainer one at a
    time, details it decides with reasons; the maintainer answers every
    `[AMBIGUITY]` a row raised. From the second round a `MINOR` or
