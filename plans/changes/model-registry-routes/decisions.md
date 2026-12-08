@@ -877,3 +877,46 @@ The branch of this change starts from the first slice's branch (`feat/model-regi
 
 - **[DETAIL] S-1:** the 800-line count of Q-44 applies to this slice alone; if its implementation exceeds it, the excess is named in the pull request and not split again. The 214 occurrences of the old route names in 15 test files (the stop report's count, not measured again) are test edits and are counted apart from `scripts/`.
 - **[DETAIL] S-2:** this change writes no new ADR file. Its decision is part of `docs/adr/0027-one-model-registry.md`, which lies on the branch; the maintainer confirmed on 2026-12-08 that the model registry keeps the number 0027.
+
+## Q-46 · How the runner decides that the next route is due (rows S-1, S-2)
+
+asked: 2026-12-08
+answer: "Wie lässt sich das zentral und modular mit Code vor Prosa lösen? […] Ja: Ereignisliste, ein Entscheidungsmodul, erzeugte Prosa"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the meaning of a fallback route's `when` (rows S-1 and S-2 of this slice's first spec review).
+  Intention: central, modular, code before prose — the switching behaviour is changed in the registry and cannot drift from a sentence.
+  Today: `model-registry.yaml` carries `when:` as free prose ("the first draft attempt failed") and `attempts` as a bare count; which event advances a step is written into each verb. Offered at first: a machine-readable trigger beside the prose (the orchestrator's recommendation); triggers stay in code. The maintainer asked how to solve it centrally and modularly with code before prose; the orchestrator proposed, and the maintainer accepted: a closed event list in code, one decision module, generated prose.
+  Repository change: a closed list of events lives in one module: call failed, post-run check failed, timed out, unreadable answer, recognized limit or unreachable, route refused. One side-effect-free function takes a step's declared routes and the events so far and returns the next route or the end; the verbs report events and decide nothing. A fallback route carries `on: <event>` (one or several); an unknown value is refused when the registry is read. The free-text `when:` leaves the registry; the explaining sentence for notices and documents is rendered from the event by the module. A recognized limit or a refused route always advances to the next route on another endpoint, whatever that route's `on` says. A table test states the expected next route for every step and every event.
+  Architecture change: the fallback decision moves from the verbs into one module behind a plain-data contract (the seam rule of runner-modules Q-2). The held `model-registry.yaml` changes its format; the orchestrator enters it on the branch, and the first slice's reader validates the new field.
+
+In the context of fallback conditions written as prose, facing a choice between prose with a trigger beside it, triggers in the verbs and one decision module over a closed event list, we decided for the module with generated prose, to have one place that decides and no sentence that can drift, accepting a format change of the held registry. — 2026-12-08
+
+## Q-47 · Which spec reviews stay valid when the registry's spec-review model changes (row S-11)
+
+asked: 2026-12-08
+answer: "Gültig bleibt, was beim Schreiben galt"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what the qualifying-review check compares a review block against once the spec-review model comes from the registry (row S-11).
+  Intention: a model change in the registry does not void the reviews of open lanes.
+  Today: the check compares a block's audit model with the constant `OPUS[1]` and its heading with the literal "Opus 5.5". Offered: valid is what held when the block was written (the orchestrator's recommendation); only the current registry model counts; every model the registry ever held counts.
+  Repository change: every new review block records the model the registry declared for the step at the time of the call. The check compares a block with that recorded model, not with today's registry. A block written before this change, without the record, qualifies as it does today, against `claude-opus-5-5` or the declared fallback.
+  Architecture change: none.
+
+In the context of a spec-review model that becomes declaration, facing a choice between the model at writing time, the current model and a list of former models, we decided that a review stays valid under the model declared when it was written, to keep open lanes valid across a model change, accepting one more recorded field per review block. — 2026-12-08
+
+## Spec review round 1 of this slice — settled by the orchestrator (2026-12-08)
+
+Eleven rows. S-1 and S-2 are answered by Q-46, S-11 by Q-47.
+
+- **[DETAIL] S-3 (MAJOR, settled here and in the plan):** after a matched limit the step skips the later routes on that endpoint and goes on with the next declared route on another endpoint; ending the step while such a route exists refutes the criterion, as the former criterion 16 said.
+- **[DETAIL] S-4 (MAJOR, settled here and in the plan):** the three draft prompts that still say "GLM 5.3 after two failed attempts" are corrected in this pull request (Q-45). They are held paths: a criterion states the corrected wording, the Definition of Done lists the three files, and the plan carries the edit as the orchestrator's own step after the accepted attempt.
+- **[DETAIL] S-5:** the registry is the one place for a trio's layout: its seat count and its pinned seat stand there (`count: 3`, the `preferred` list). The orchestrator adds the count to the held `model-registry.yaml` and removes the layout from `model-endpoints.yaml` in a held edit after the accepted attempt; `prepare_research` reads the registry.
+- **[DETAIL] S-6:** reading B. A route that breaks a role constraint is a declaration fault: it is found when the registry is read, the step stops before any route, and the message names the constraint. It is not passed over like an admission refusal.
+- **[DETAIL] S-7:** reading B. The one-run seat override is recorded durably in the call line of `research.md`; the preparation receipt alone does not count, because explore consumes it.
+- **[DETAIL] S-8:** reading A. `reviewer_timeout_seconds` is the one value: it bounds a single reviewer call, and the round's shared deadline is derived from it as today.
+- **[DETAIL] S-9:** reading B. No new check: the clause describes the shipped registry, which declares no `opencode-go` route for implement or repair; a registry that declares one is admitted like any route, through the shared admission.
+- **[DETAIL] S-10:** reading B. Cost-filled stages read the registry's `failure_patterns` as well; the constant `_RATE_LIMITED` is removed, so one pattern has one home.
