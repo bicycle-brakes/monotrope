@@ -255,3 +255,9 @@ Stage-2 call, 2026-12-08: repair · attempt 3 · route stage-1 · endpoint claud
 > Found 1 error.
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/runner-caller-profile/attempt-3-20261208T124115784297Z-d37364b9.md
 > ```
+
+Stage-2 call, 2026-12-08: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1414 files, 7022 commits, 12 rules.
+
+## Orchestrator hand acceptance after repair attempt 3 — 2026-12-08
+
+The runner rejected repair attempt 3 (route stage-1, model claude-sonnet-5-5) for one ruff finding, `scripts/stage2.py:1081:30: PTH111 os.path.expanduser() should be replaced by Path.expanduser()`. The orchestrator (Claude Code, Fable 5.2, session `session_01Jh36RFqaSx8CqRLqJT11p3`) replaced that call with `Path(raw).expanduser()` and changed nothing else of the attempt; no model was called for this edit, so no leak check applies. Commit `84c24bd03`; ruff clean and 42 tests around the profile green at that commit. The full `make verify` ran on `84c24bd03` as job `20261208T125554Z-684875` (2026-12-08 12:55–13:23 UTC) and was green: "VERIFY GREEN — every local gate of the 'verify' job passed". The `docs-links` and `markdownlint` exits named in the attempt lines are reported gates, not blocking ones, on this branch as on the others.

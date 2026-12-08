@@ -66,3 +66,4 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 2026-12-08 12:41:40–12:43:37 UTC, 117 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-08 12:44:14–12:46:41 UTC, 147 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-08 12:47:44–12:50:00 UTC, 136 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-08, committed 12:55 UTC — repair · hand acceptance of attempt 3 by the orchestrator (one lint fix, PTH111), commit 84c24bd03; full `make verify` green on that commit (job 684875) · time of the hand edit not measured
