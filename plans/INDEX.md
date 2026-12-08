@@ -805,7 +805,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/model-catalog-catch-up/research.md`](changes/model-catalog-catch-up/research.md) | draft | none | 2026-12-05 | coding-harness-xzjs |
 | [`changes/model-catalog-catch-up/spec.md`](changes/model-catalog-catch-up/spec.md) | draft | none | 2026-12-06 | coding-harness-xzjs |
 | [`changes/model-registry-admission/decisions.md`](changes/model-registry-admission/decisions.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/model-registry-admission/design.md`](changes/model-registry-admission/design.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/model-registry-admission/findings.md`](changes/model-registry-admission/findings.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/model-registry-admission/plan.md`](changes/model-registry-admission/plan.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
 | [`changes/model-registry-admission/research.md`](changes/model-registry-admission/research.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/model-registry-admission/spec.md`](changes/model-registry-admission/spec.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
 | [`changes/model-registry-core/decisions.md`](changes/model-registry-core/decisions.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
 | [`changes/model-registry-core/design.md`](changes/model-registry-core/design.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
 | [`changes/model-registry-core/findings.md`](changes/model-registry-core/findings.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
