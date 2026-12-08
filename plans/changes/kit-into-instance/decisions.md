@@ -469,3 +469,22 @@ context: |
 In the context of a kit whose runner needs the model registry first, facing the choice between a kit without a runner now and a complete kit later, we decided that the runner travels in this change, to hand a receiving repository a complete kit in one step, accepting that implementing this change waits until the model registry is merged and that the change is large — 2026-12-08
 
 - **[DETAIL] S-27:** specification, design and plan of this change proceed now; only the implement step waits for the merge of the model registry (bead `coding-harness-wq1m`, tracker dependency recorded). The orchestrator recommended a follow-up change and named the risk for 2026-12-21; the maintainer decided otherwise.
+
+## Q-22 · the home repository moves to the same layout, in this change
+
+asked: 2026-12-08
+answer: "B — yes, at once, in the kit change: this repository moves to the layout monotrope/ with kit/, config/ and work/ in this change, so that it looks the same everywhere from the start."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: coding-harness itself, the repository the kit comes from (Q-20, detail S-26).
+  Intention: with Q-20 everything lies under monotrope/ in every project, while here everything lies in the repository root; if that stays, two layouts exist, one at home and one everywhere else.
+  Today (measured 2026-12-07, run state file kit-folder-measurement.md): 145 files and 3,011 path references are affected, 2,107 of them in code across 76 code files; 25 scripts derive the repository root from their own location.
+  Repository change: the files of the kit move under monotrope/kit/, the declarations under monotrope/config/, change folders, decisions, ADRs and handovers under monotrope/work/; every path reference follows.
+  Architecture change: the paths are read from one central place instead of being spread over the code; the home repository has no layout of its own.
+
+In the context of a kit that must look the same in every project, facing a home repository with everything in its root, we decided that this repository moves to the kit layout within this change and neither later nor never, to have one layout from the start and no special role for the home repository, accepting a still larger change and conflicts on every open branch — 2026-12-08
+
+- **[DETAIL] S-28:** this replaces detail S-26. The orchestrator recommended the move after the LakeSwitch proof; the maintainer decided for the move now.
+- **[DETAIL] S-29:** the move is done by one tracked, repeatable script (file moves plus the rewrite of path references), not by hand. The same script carries an open branch over: it is run on the branch before the branch is merged with the moved main. No worktree or branch with begun work is deleted or abandoned for the move (maintainer, 2026-12-08: no relevant work may be lost); a refuting case is an open branch whose changes cannot be brought onto the new layout by the script and a merge.
+- **[DETAIL] S-30:** the move is the last step of this change and its own pull request: first the central path lookup, install, update and the runner under the layout for a receiving repository, then the move of the home repository. The 800-line rule counts written lines; moved files and mechanically rewritten references are reported separately.
