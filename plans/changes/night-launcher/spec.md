@@ -230,7 +230,24 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 
 ## Open decisions
 
-None open for the maintainer. What follows are the details this spec settles itself; each is freely revisable and says why.
+[DECISION] Runner exemption (review finding S-81)
+
+Topic: Die Ausnahme für Implementierungs- und Reparaturläufe bei geschützten Dateien.
+Intention: Nachtarbeit soll geschützte Dateien nicht selbst freigeben können, während der Runner sie in einem Arbeitszweig bearbeiten darf.
+Today: Die Antwort Q-26 verlangt eine Berechtigung, die eine Sitzung nicht selbst setzen kann. Der spätere Detailvorschlag zu S-81 lässt dafür einen Umgebungswert zu; der Plan verwirft einen solchen Wert allein. Beide Vorgaben passen nicht eindeutig zusammen.
+Repository change: Die gewählte Lesart bestimmt, wie die Ausnahme geprüft und getestet wird.
+Architecture change: Sie bestimmt, ob der Runner eine von der Sitzung unabhängige Berechtigung braucht oder ob die bestehenden Schutzprüfungen und die begrenzte Erkennung der Sitzungsbefehle ausreichen.
+
+Goal in one sentence: Die Ausnahme soll Nachtarbeit ermöglichen und ihren Schutzumfang eindeutig benennen.
+Options: A — Die von der Sitzung unabhängige Berechtigung aus Q-26 beibehalten; falls sie nicht durchsetzbar ist, die Umsetzung anhalten. Nachteil: Die Umsetzung kann eine zusätzliche Lösung oder eine neue Entscheidung brauchen. B — Den Vorschlag zu S-81 verwenden: Der Runner setzt einen Umgebungswert; der Schutz beschränkt sich auf Dateifunktionen und erkannte Schreibbefehle. Nachteil: Eine Sitzung kann diese Begrenzung auf anderen Wegen umgehen.
+Recommendation: A — Sie hält die ausdrücklich getroffene Entscheidung Q-26 ein.
+If you say "yes" (Ja, ok): Die Ausnahme braucht eine von der Sitzung unabhängige Berechtigung; ist sie nicht durchsetzbar, wird die Umsetzung angehalten.
+What is lost: A verliert die einfachere Umsetzung mit einem Umgebungswert; B verliert die unabhängig von der Sitzung gesetzte Berechtigung.
+Downside you accept: A kann zusätzliche Arbeit oder eine neue Entscheidung erfordern; B lässt Umgehungen außerhalb der erkannten Befehle zu.
+
+Soll die unabhängig von der Sitzung gesetzte Berechtigung mit diesem Nachteil beibehalten werden?
+
+The details below are freely revisable and state their reasons; they do not answer the decision above.
 
 [DETAIL] S-10: The forbidden switches are kept per host in the registry, and the launcher accepts no switch for the host from the command line — everything after `--` is the prompt. What a night start adds for its host, such as a mode or an effort, stands in the night profile and reaches the host only when the registry permits that switch. Claude Code: `--settings`, `--permission-mode`, `--dangerously-skip-permissions`, `--allowedTools`, `--disallowedTools`, `--add-dir`. Antigravity: `--settings` and the switch that turns off its confirmations, read from the installed version's help in phase 4. Codex: `--dangerously-bypass-approvals-and-sandbox`, `--sandbox`, `--ask-for-approval`, `--full-auto`, `--config` and the switch that switches its hooks off. Pi: `--no-extensions`, `--extension` and every switch that drops or replaces the guard. Reason: one list in one place is what every adapter and the launcher read, and an unknown switch never reaches a host.
 
