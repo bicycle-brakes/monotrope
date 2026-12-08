@@ -805,3 +805,11 @@ In the context of prompts that name a fallback part 1 removes, facing held files
 - **[DETAIL] S-8:** reading B: part 1 owes planted-fault tests for admission and route resolution; drift tests between registry, runner and documents belong to part 2 (coding-harness-1nuy). The Definition of Done says so.
 - **[DETAIL] S-9:** reading B: the 800-line count (Q-44) covers implementation code only — `scripts/` — without tests, generated files, the held declaration files and change-folder documents.
 - **[DETAIL] S-10:** the restructured `model-endpoints.yaml` (one list with purpose subgroups) goes into the first pull request together with shared admission and its adapted readers; the second pull request carries the runner's routes.
+
+## Spec review round 2 — settled as details by the orchestrator (2026-12-08)
+
+- **[DETAIL] S-11:** the skip of criterion 16 applies to route lists (draft, implement, repair, spec review, review); cost-filled stages (free round, Flash round, ladder rungs) keep their per-member substitution: a limited or unreachable member is replaced, the endpoint is not skipped.
+- **[DETAIL] S-12:** the list is closed to limits that bound a model call: the reviewer limit, the availability-probe limits and waits, the spec-review limit and pause, and the work calls' time limits move into the registry; the runner's own tool, git, verify, red-first and kill-drain limits stay constants.
+- **[DETAIL] S-13:** the held edits come first, by the orchestrator, before the implement attempt: the registry's manual entries and the moved limits in `model-registry.yaml`, and the restructured `model-endpoints.yaml`; the plan states this order.
+- **[DETAIL] S-14:** the Flash subgroup holds every admitted paid ladder model, so a prepared run is unchanged (the three cheapest reachable); a run without preparation takes the subgroup's first three by cost — an accepted change of that fallback path, which read the fixed legacy list.
+- **[DETAIL] S-15:** every pattern, limit and unreachable alike, carries its evidence (run identifier, date, matched log line); an endpoint without an observed failure keeps an empty list.
