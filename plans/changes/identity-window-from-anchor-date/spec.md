@@ -82,3 +82,5 @@ Runner commits authored on or after the boundary without a required trailer rema
 [DETAIL] S-6: The new entry is MAJOR 13.0.0 because the blocking rule's meaning narrows, as in the earlier 11.0.0 narrowing.
 
 [DETAIL] Four hours is the phase-4 appetite, including repairs; the recorded decision sets no appetite and this bounded change modifies one reader and its check.
+
+[DETAIL] S-7: The `lakeswitch-ai:` line of the new §7 entry also says that a date already recorded must equal the anchor commit's committer day in UTC; a receiver that recorded another day corrects it with the update.
