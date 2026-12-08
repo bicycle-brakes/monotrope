@@ -31,7 +31,7 @@ The workflow has one maintainer-held source for model routes and one admission d
 
 ## Acceptance criteria
 
-1. While a runner step, including a `--stage2-off` step, manual phase or research-swarm seat has a declared route, its route policy, ordered fallbacks, effort and data class are specified in one checked-in registry; manual phases (interview, verify, commit, and the hand-run spec-review and review paths for a spike) are marked manual without time limits or attempt counts, research roles including topic author, finders, finder merge and judge use `research-swarm-limits.yaml` for their limits, and other existing limits and attempts retain their current values, including an explicit unlimited value where no timeout exists.
+1. While a runner step, manual phase or research-swarm seat has a declared route, its route policy, ordered fallbacks, effort and data class are specified in one checked-in registry; manual phases (interview, verify, commit, and the hand-run spec-review and review paths for a spike) are marked manual without time limits or attempt counts, research roles including topic author, finders, finder merge and judge use `research-swarm-limits.yaml` for their limits, and other existing limits and attempts retain their current values, including an explicit unlimited value where no timeout exists.
    *Refuted by:* A step, judge or spec-review fallback selects one of those values from an independent declaration; a named manual phase is missing or carries a time limit or attempt count; or a model-call limit, attempt count or retry pause outside research-swarm limits remains outside the registry.
    *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-11`, `decisions.md#Q-19`, `decisions.md#Q-22`, `decisions.md#Q-42`.
 
@@ -51,8 +51,8 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* A retry, fallback, probe or swarm call reaches its provider without the leak check.
    *Basis:* `decisions.md#Q-3`, `decisions.md#Q-12`.
 
-6. When implement or repair selects its Stage-2 work route, implement uses Sonnet then Codex, and repair uses Codex twice then Sonnet, as delivered by pull request #504; with `--stage2-off`, each uses one Sonnet route; OpenCode Go joins only once a confined write-capable route exists.
-   *Refuted by:* Either work verb uses a different route order or count, or dispatches an unconfined OpenCode Go write route. A recognized usage limit or unreachable-provider failure skips all later routes on that endpoint (decisions.md#Q-37).
+6. When implement or repair selects its work route, implement uses Sonnet then Codex, and repair uses Codex twice then Sonnet, as delivered by pull request #504; OpenCode Go joins only once a confined write-capable route exists.
+   *Refuted by:* Either work verb uses a different route order or count, or dispatches an unconfined OpenCode Go write route. A recognized usage limit skips all later routes on that endpoint (decisions.md#Q-37).
    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-18`, `decisions.md#Q-28`.
 
 7. When Codex drafts or reviews, its declared effort is high.
@@ -107,8 +107,8 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* A cost-filled seat includes an unadmitted candidate or omits an admitted candidate from its candidate set.
    *Basis:* `decisions.md#Q-19`, `decisions.md#Q-25`, `decisions.md#Q-40`.
 
-26. When a provider's models are admitted for research, review ladder, free or Flash rounds or spec-review fallback, their purpose memberships come from one central endpoint list with purpose subgroups; the free subgroup keeps live `-free` discovery and one shared exclusion list, and the Flash subgroup contains every admitted paid ladder model and supplies the three cheapest reachable models in a prepared run or the first three by cost otherwise.
-   *Refuted by:* Independent purpose lists determine membership, free discovery stops being live or retains separate exclusions, or a Flash run uses a fixed legacy list or selects outside the specified subgroup and cost order; or spec-review fallback ignores its `spec_review_fallback` purpose or `session` admits a model outside all purposes of its endpoint.
+26. When a provider's models are admitted for research, review ladder, free or Flash rounds, their purpose memberships come from one central endpoint list with purpose subgroups; the free subgroup keeps live `-free` discovery and one shared exclusion list, and the Flash subgroup contains every admitted paid ladder model and supplies the three cheapest reachable models in a prepared run or the first three by cost otherwise.
+   *Refuted by:* Independent purpose lists determine membership, free discovery stops being live or retains separate exclusions, or a Flash run uses a fixed legacy list or selects outside the specified subgroup and cost order.
    *Basis:* `decisions.md#Q-40`.
 
 27. While the legacy `flash_swarm` block remains, no code reads it.
@@ -125,7 +125,6 @@ The workflow has one maintainer-held source for model routes and one admission d
 
 ## Non-goals
 
-- The first-round spec-review model and reviewer roles belong to the separate flash spec-review change (bead `coding-harness-1ajx`); this registry reserves `spec_review.first_round` for that later change.
 - Hermes runner configuration, graphical editing and a new automatic routing service remain separate follow-up work. The kit registry skeleton and per-repository configuration are in part 2.
 - Generating prompts or rewriting historical model names is out of scope; interactive-session limitations remain as documented.
 - Building a confined write-capable OpenCode Go route is deferred until that route exists; manual model use cannot be enforced. Interactive model switches retain their documented leak-check limitation.
