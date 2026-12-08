@@ -74,3 +74,7 @@ Research for `cloud-env-python-312` (class `bounded`), ready to append to `resea
 ## Measured by the orchestrator — 2026-12-07
 
 The local checkout of `lakeswitch-ai` at `e19df17` (2026-11-26, not fetched) states `requires-python = ">=3.12,<3.13"` in `pyproject.toml` line 10. The precondition the bead waited for (lakeswitch-ai-6sj, enforce Python 3.12) has therefore landed in that checkout; the 3.11 pin for `lakeswitch-ai` in `tools/cloud-env/setup.sh` (lines 13, 14 and 41) and the `>=3.11,<3.12` statement in `tools/cloud-env/README.md` are out of date.
+
+## Kit probe at the head — 2026-12-08 (orchestrator, detached job `20261207T234605Z-e60d58`, commit `e41a055e7`)
+
+`PYTHON=<checkout>/.venv/bin/python .venv/bin/python scripts/kit/probe.py --strict`: no BLOCK, exit 0; 1,754 of 1,806 cases carry into a foreign repository (97 %). The nine cloud-setup tests live in `tests/test_cloud_env.py`, which stays home, so they are not among the probe's cases.
