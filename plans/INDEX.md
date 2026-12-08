@@ -889,6 +889,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/hermes-runner/plan.md`](changes/hermes-runner/plan.md) | draft | partial | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/research.md`](changes/hermes-runner/research.md) | draft | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/spec.md`](changes/hermes-runner/spec.md) | draft | none | 2026-10-05 | coding-harness-i3y |
+| [`changes/identity-window-from-anchor-date/research.md`](changes/identity-window-from-anchor-date/research.md) | draft | none | 2026-12-08 | coding-harness-vxe6 |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
 | [`changes/minor-rows-do-not-hold/decisions.md`](changes/minor-rows-do-not-hold/decisions.md) | draft | none | 2026-12-05 | coding-harness-fyf8 |
 | [`changes/minor-rows-do-not-hold/findings.md`](changes/minor-rows-do-not-hold/findings.md) | draft | none | 2026-12-05 | coding-harness-fyf8 |
