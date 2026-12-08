@@ -39037,7 +39037,10 @@ def test_flash_spec_round_criterion_12(world: World, monkeypatch: pytest.MonkeyP
     assert world.run("spec-review") == 0
     table = flash_table(world)
     assert [cells[0] for cells in table] == [f"F{p}-{n}" for p in range(1, 6) for n in (1, 2)]
-    assert [cells[6] for cells in table] == [label for label in FLASH_LABELS for _ in (1, 2)]
+    assert [cells[6] for cells in table] == ["deepseek-v4.1-flash"] * 10
+    assert all(
+        label in cells[5] for cells, label in zip(table, [label for label in FLASH_LABELS for _ in (1, 2)], strict=True)
+    )
     assert {cells[2] for cells in table} == {"SPEC"}
 
 
@@ -39620,3 +39623,109 @@ def test_explore_scrubs_stored_key_from_failed_call(
     captured = capsys.readouterr()
     assert "short-key" not in captured.out + captured.err
     assert "short-key" not in world.research.read_text()
+
+
+def test_flash_gate_reads_status_with_the_shared_grammar(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, only("ambiguity", flash_row()))
+    assert world.run("spec-review") == 0
+    for status in ("Taken — a real hole", "TAKEN – a real hole", "taken—x"):
+        flash_status(world, "F1-1", status)
+        record, body = stage2.flash_blocks(world.text())[-1]
+        try:
+            stage2.require_flash_settled(
+                stage2.Context(world.root, "demo", world.root / "plans/changes/demo", "demo"),
+                record,
+                body,
+                record["fingerprint"],
+            )
+        except stage2.Refused as error:
+            assert "taken rows not repaired" in str(error)
+        else:
+            pytest.fail("a taken row must require a redraft")
+    flash_status(world, "F1-1", "rejected - see criterion 3")
+    assert world.run("spec-review") == 0
+
+
+def test_flash_block_keeps_leak_receipts_when_the_catalog_fails(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch)
+
+    def fail(*_args, **_kwargs):
+        raise stage2.CallFailed("catalog unavailable")
+
+    monkeypatch.setattr(stage2, "discover_free", fail)
+    assert world.run("spec-review") == 0
+    assert world.text().count("Stage-2 call, ") == 5
+    assert flash_record(world)["outcome"] == "skipped"
+
+
+def test_flash_prompt_names_the_flash_triage_contract(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    for call in fake.calls:
+        assert "Flash pass through OpenCode Go" in call["prompt"]
+        assert "[DETAIL] answers in decisions.md, never in the spec body" in call["prompt"]
+
+
+def test_runner_refusal_in_a_flash_pass_ends_the_call(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, lambda _label, _attempt: stage2.Refused("bad address"))
+    before = world.text()
+    assert world.run("spec-review") == 2
+    assert world.text() == before
+    assert not world.calls("claude")
+
+
+def test_flash_round_has_one_deadline(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    clock = [100.0]
+    monkeypatch.setattr(stage2, "monotonic_now", lambda: clock[0])
+
+    def answer(_label, attempt):
+        if attempt == 1:
+            clock[0] = 110.0
+            return stage2.CallFailed("retry")
+        return "No finding."
+
+    fake.answer = answer
+    assert world.run("spec-review") == 0
+    assert any(call["timeout"] < 1800 for call in fake.calls)
+
+
+def test_a_flash_pass_alive_after_the_deadline_keeps_the_other_rows(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Planted fault: one pass still running at the round deadline discards the whole round."""
+    fake = flash_world(world, monkeypatch)
+    limit = stage2.spec_review_call_config(world.root)["timeout_seconds"]
+    clock = [100.0]
+    monkeypatch.setattr(stage2, "monotonic_now", lambda: clock[0])
+    monkeypatch.setattr(stage2, "FLASH_JOIN_GRACE_SECONDS", 2)
+    started = threading.Barrier(len(FLASH_LABELS))
+    expired, release = threading.Event(), threading.Event()
+
+    def answer(label: str, _attempt: int) -> str:
+        started.wait(timeout=20)
+        if label == "gap":
+            clock[0] = 100.0 + limit
+            expired.set()
+            release.wait(timeout=20)
+            return "No finding."
+        expired.wait(timeout=20)
+        return flash_row() if label == "ambiguity" else "No finding."
+
+    fake.answer = answer
+    try:
+        assert world.run("spec-review") == 0
+    finally:
+        release.set()
+    assert flash_record(world)["outcome"] == "completed"
+    assert flash_record(world)["rows"] == ["F1-1"]
+    assert "pass 4 (gap): failed — the pass did not end before the round deadline" in world.text()
+    assert world.text().count("Stage-2 call, ") == 5
+
+
+def test_flash_row_reviewer_cell_names_the_model(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, only("gap", flash_row()))
+    assert world.run("spec-review") == 0
+    row = flash_table(world)[0]
+    assert row[6] == "deepseek-v4.1-flash"
+    assert "gap" in row[5]

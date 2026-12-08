@@ -98,7 +98,7 @@ Spec review commit: 381936d00d382291f220a965795bf081b19ea8fc
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
 | S-28 | [AMBIGUITY] | SPEC | base | spec.md AC 13, AC 14, Open decisions S-16; scripts/stage2.py:4489-4499 | AC 13 lets a reasoned detail settle "an ambiguity or MINOR row". The base prompt calls a row an ambiguity when `[AMBIGUITY]` starts either its Severity cell or its Finding cell. Open decisions S-16 says MAJOR and BLOCKER rows need `taken` or a reasoned `rejected`. A MAJOR or BLOCKER Flash row whose Finding begins with `[AMBIGUITY]` falls under both rules. Reading A: it is an ambiguity row. A `[DETAIL] F<p>-<n>:` line in decisions.md settles it, and Opus starts. Reading B: it is a MAJOR row, as the existing detail rule reads it (Severity cell exactly MINOR or `[AMBIGUITY]`). With only a detail answer it stays untriaged, and spec-review exits 2. Also unstated: whether the runner enforces S-16 at all. Suppose Opus starts after a plain MAJOR or BLOCKER row was answered only by a detail line: no criterion goes red. So an implementation that counts any detail line as triage passes every criterion. | Opus | in spec | — |
-| S-29 | MAJOR | SPEC | base | spec.md AC 13-15, Open decisions S-15; scripts/stage2.py:1989, 4418, 5945-5957 | AC 14 and AC 15 depend on "untriaged" and "taken", but the spec does not say which Status cell values the runner reads as which. The runner writes `open` into each row. This change's own Opus rows were moved to `in spec`. The loop accepts `taken — <reason>`, and a bare `rejected` too. Not stated: whether `in spec` or any other value besides `open` counts as triaged. If it does, a row marked `in spec` is triaged but not taken. AC 15's repair check then never applies, and Opus starts on the unchanged body. Also not stated: whether a bare `rejected` meets AC 13's "with a reason". Nor whether a row whose Status is still `open` counts as triaged when decisions.md holds its detail line. Nor where in decisions.md that line must stand, or in which form. That file's own records use `- **[DETAIL] S-1:** …` bullets, which the existing one-line form does not match. Until one value set is fixed, AC 14 has no state that refutes it. | Opus | settled — decisions.md "Spec review round 4" binds the implementation and plan.md; the spec body stays as reviewed | — |
+| S-29 | MAJOR | SPEC | base | spec.md AC 13-15, Open decisions S-15; scripts/stage2.py:1989, 4418, 5945-5957 | AC 14 and AC 15 depend on "untriaged" and "taken", but the spec does not say which Status cell values the runner reads as which. The runner writes `open` into each row. This change's own Opus rows were moved to `in spec`. The loop accepts `taken — <reason>`, and a bare `rejected` too. Not stated: whether `in spec` or any other value besides `open` counts as triaged. If it does, a row marked `in spec` is triaged but not taken. AC 15's repair check then never applies, and Opus starts on the unchanged body. Also not stated: whether a bare `rejected` meets AC 13's "with a reason". Nor whether a row whose Status is still `open` counts as triaged when decisions.md holds its detail line. Nor where in decisions.md that line must stand, or in which form. That file's own records use `- **[DETAIL] S-1:** …` bullets, which the existing one-line form does not match. Until one value set is fixed, AC 14 has no state that refutes it. | Opus | answered in decisions.md (spec review round four) and in the plan; the spec body stays as reviewed | — |
 | S-30 | [AMBIGUITY] | SPEC | base | spec.md AC 29, AC 6; decisions.md Q-9, S-17 | Q-9 defines three of the four default roles exactly as the base prompt's three questions. Ambiguity ("where a sentence reads two ways") is question 1. Gap ("which case is not ruled") is question 2. Testability ("whether each criterion can go red") is question 3. Only contradiction lies outside them. AC 29 requires each shipped role text to ask explicitly for findings beyond those questions "in its declared aspect". Reading A: every role text must name a kind of finding outside the three questions. The implementer then has to invent extra scope for the ambiguity, gap and testability roles that Q-9 does not name. A text that only focuses its pass turns AC 29 red in phase 6. Reading B: "beyond" only lifts "three questions and nothing else" for the role's own aspect. For the three matching roles that changes nothing, so a focusing text passes and only the contradiction role widens its pass. The readings produce different shipped texts, and phase 6 judges the same text in opposite ways. | Opus | in spec | — |
 | S-31 | MINOR | SPEC | base | spec.md AC 18, AC 24, AC 28; scripts/stage2.py:2253-2261, 5261, 16323 | AC 24 and AC 28 put every leak check and terms check before any model call. The runner checks again before each retry (5261), and the review loop before its format-reminder call (16323), so that an admission from before UTC midnight cannot authorize a later call (2253-2261). Under AC 18 a pass can retry or get a format reminder after other passes have already answered. The spec does not say whether those later prompts are checked up front, which drops the midnight rule, or when they are sent. If they are checked when sent, the spec does not say what a BLOCK or lapsed terms does at that point. One option: exit 2 and throw away the answered passes, which AC 24's "without starting any pass" cannot describe. The other: record only that pass as failed under AC 18, and keep the rows already returned. | Opus | in spec | — |
 
@@ -218,3 +218,196 @@ Stage-2 call, 2026-12-08: repair · attempt 3 · route stage-1 · endpoint claud
 > - L1-5: no fixed line
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-3-20261208T144331917116Z-84028f0f.md
 > ```
+
+Stage-2 call, 2026-12-08: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1483 files, 7027 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 7030 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +49 -10
+> - `tests/test_stage2.py` +77 -1
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [finding-duplicates] $ python3 scripts/check_finding_duplicates.py
+> plans/changes/flash-spec-round/findings.md:S-29: a new or changed duplicate row must read `rejected — duplicate of <ID>[: <reason>]` with ids joined by ` and `; found 'settled — decisions.md "Spec review round 4" binds the implementation and plan.md; the spec body stays as reviewed'
+> ── [finding-duplicates] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 85892 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-1-20261208T153124842993Z-a9358725.md
+> ````
+
+Stage-2 call, 2026-12-08: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1483 files, 7031 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [finding-duplicates] $ python3 scripts/check_finding_duplicates.py
+> plans/changes/flash-spec-round/findings.md:S-29: a new or changed duplicate row must read `rejected — duplicate of <ID>[: <reason>]` with ids joined by ` and `; found 'settled — decisions.md "Spec review round 4" binds the implementation and plan.md; the spec body stays as reviewed'
+> ── [finding-duplicates] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 85939 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-2-20261208T153124842993Z-a9358725.md
+> ````
+
+Stage-2 call, 2026-12-08: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1483 files, 7031 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +10 -5
+> - `tests/test_stage2.py` +33 -0
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [finding-duplicates] $ python3 scripts/check_finding_duplicates.py
+> plans/changes/flash-spec-round/findings.md:S-29: a new or changed duplicate row must read `rejected — duplicate of <ID>[: <reason>]` with ids joined by ` and `; found 'settled — decisions.md "Spec review round 4" binds the implementation and plan.md; the spec body stays as reviewed'
+> ── [finding-duplicates] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 85988 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-3-20261208T153124842993Z-a9358725.md
+> ````

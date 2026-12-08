@@ -202,6 +202,7 @@ import check_frontmatter_current  # noqa: E402
 import check_interview_minimums  # noqa: E402
 import check_question_context  # noqa: E402
 import ci_gates  # noqa: E402
+import findings_reader  # noqa: E402
 import jobs  # noqa: E402
 import leakcheck  # noqa: E402
 import merge_guard  # noqa: E402
@@ -5206,6 +5207,7 @@ FLASH_HEADING = "## Flash spec round"
 FLASH_RECORD_KEY = "Flash round record: "
 FLASH_FREE_LABEL = "role-free"
 FLASH_SKIPS_BEFORE_OPUS = 2
+FLASH_JOIN_GRACE_SECONDS = 60
 FLASH_DETAIL_LINES = (
     re.compile(r"^\[DETAIL\] (?P<row>F\d+-\d+): \S"),
     re.compile(r"^- \*\*\[DETAIL\] (?P<row>F\d+-\d+):\*\* \S"),
@@ -5280,7 +5282,10 @@ def first_round_declaration(root: Path) -> tuple[str, list[FlashRole]]:
 
 def flash_prompt(root: Path, change: str, spec_text: str, role: FlashRole) -> str:
     """The 2a prompt, then the pass's role text if it has one, then the whole spec file."""
-    parts = []
+    parts = [
+        "## Flash pass contract\n\nThis is a Flash pass through OpenCode Go, not the Opus review. "
+        "For Flash rows, record reasoned [DETAIL] answers in decisions.md, never in the spec body."
+    ]
     if role.text is not None:
         parts.append(f"## Your reviewer role\n\n{role.text}")
     folder = f"plans/changes/{change}"
@@ -5355,11 +5360,15 @@ def require_flash_settled(ctx: Context, record: dict, body: list[str], fingerpri
             untriaged.append(row_id)
             continue
         severity, status = found[0][1], found[0][7]
-        if status == "taken" or (status.startswith("taken — ") and status[len("taken — ") :].strip()):
+        parsed = findings_reader.parse_status(status)
+        kind = findings_reader.STATUS_CELL.fullmatch(status.strip())
+        if parsed.known and kind and kind.group("kind").lower() == "taken":
             taken.append(row_id)
-        elif status.startswith("rejected — ") and status[len("rejected — ") :].strip():
+        elif (
+            parsed.known and kind and kind.group("kind").lower() == "rejected" and kind.group("detail").strip(" —–-\t")
+        ):
             continue
-        elif not (status == "open" and severity in DETAIL_ELIGIBLE_SEVERITIES and row_id in details):
+        elif not (status.lower() == "open" and severity in DETAIL_ELIGIBLE_SEVERITIES and row_id in details):
             untriaged.append(row_id)
     problems = []
     if untriaged:
@@ -5385,6 +5394,7 @@ def run_flash_pass(
     key: str,
     limit: int,
     checking: threading.Lock,
+    deadline: float,
 ) -> dict:
     """One pass: one retry after a failed call, one format reminder after an unreadable answer.
 
@@ -5396,7 +5406,10 @@ def run_flash_pass(
     while True:
         unreadable = failed = None
         try:
-            answer = run_reviewer(ctx, endpoint[1], current, key, free=False, timeout_seconds=limit)
+            left = remaining(deadline)
+            answer = run_reviewer(
+                ctx, endpoint[1], current, key, free=False, timeout_seconds=min(limit, max(1, int(left + 0.999)))
+            )
             try:
                 outcome["rows"] = readable_review(answer)
                 outcome["rest"] = parse_rows(answer, ambiguity=True)[1] if outcome["rows"] else ""
@@ -5405,6 +5418,8 @@ def run_flash_pass(
                 unreadable = error
         except MalformedAnswer as error:
             unreadable = error
+        except Refused:
+            raise
         except Exception as error:  # noqa: BLE001 - a pass's failure is recorded beside the others' answers
             failed = error
         problem = flash_reason(ctx, unreadable or failed)
@@ -5417,7 +5432,9 @@ def run_flash_pass(
             outcome["reason"] = problem
             return outcome
         try:
+            remaining(deadline)
             with checking:
+                remaining(deadline)
                 outcome["calls"].append(checked_prompt(ctx, endpoint, current))
         except Exception as error:  # noqa: BLE001 - this pass alone fails, the others keep their rows
             outcome["reason"] = f"{problem}; the repeat call was refused: {flash_reason(ctx, error)}"
@@ -5452,23 +5469,40 @@ def run_flash_round(ctx: Context, config: dict, body: bytes, earlier_skips: int)
     require_committed_review_spec(ctx.root, ctx.change)
     outcomes: list[dict]
     if unavailable:
-        outcomes = [{"calls": [], "rows": None, "rest": "", "reason": unavailable} for _role in roles]
+        outcomes = [{"calls": [receipt], "rows": None, "rest": "", "reason": unavailable} for receipt in admitted]
     else:
-        outcomes = [{"calls": [], "rows": None, "rest": "", "reason": "the pass did not end"} for _role in roles]
+        results = [
+            {"calls": [receipt], "rows": None, "rest": "", "reason": "the pass did not end before the round deadline"}
+            for receipt in admitted
+        ]
         checking = threading.Lock()
         limit = int(config["timeout_seconds"])
+        deadline = monotonic_now() + limit
+        refusals: list[Refused] = []
 
         def one(index: int) -> None:
-            outcomes[index] = run_flash_pass(ctx, endpoint, prompts[index], admitted[index], key, limit, checking)
+            try:
+                results[index] = run_flash_pass(
+                    ctx, endpoint, prompts[index], admitted[index], key, limit, checking, deadline
+                )
+            except Refused as error:
+                refusals.append(error)
 
         threads = [
-            threading.Thread(target=contextvars.copy_context().run, args=(one, index), name=f"stage2-flash-{index}")
+            threading.Thread(
+                target=contextvars.copy_context().run, args=(one, index), name=f"stage2-flash-{index}", daemon=True
+            )
             for index in range(len(roles))
         ]
         for thread in threads:
             thread.start()
         for thread in threads:
-            thread.join()
+            # A call stopped at the deadline still needs a moment to report; a pass that is
+            # alive after that is recorded as failed, and the others keep their rows.
+            thread.join(timeout=max(0, deadline + FLASH_JOIN_GRACE_SECONDS - monotonic_now()))
+        if refusals:
+            raise refusals[0]
+        outcomes = list(results)
     if spec_body_bytes(ctx.folder / "spec.md") != body:
         raise CallFailed("the spec body changed during the Flash spec round; no record is written.")
     return write_flash_block(ctx, endpoint, body, roles, outcomes, earlier_skips)
@@ -5496,7 +5530,17 @@ def write_flash_block(
             continue
         summary.append(f"- pass {number} ({role.label}): {len(found)} rows")
         table += [
-            [f"F{number}-{n}", row[1], "SPEC", row[3], row[4], row[5], role.label, "open", "—"]
+            [
+                f"F{number}-{n}",
+                row[1],
+                "SPEC",
+                row[3],
+                row[4],
+                f"{row[5]} (pass: {role.label})",
+                endpoint[1],
+                "open",
+                "—",
+            ]
             for n, row in enumerate(found, 1)
         ]
         if outcome["rest"].strip():
