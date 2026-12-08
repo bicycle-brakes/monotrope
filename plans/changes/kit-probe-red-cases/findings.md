@@ -283,7 +283,7 @@ Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | change | plans/changes/kit-probe-red-cases/research.md, “Measurement at base and head” | The four base and head measurements do not record exit statuses or complete commands: the table lists interpreter invocations, while the measurement script and its arguments are not recorded. A reader cannot reproduce those measurements or establish their process results as required. Mechanism: incomplete-measurement-record (criterion 4) | Codex | fixed — not a test — complete commands, exit statuses and the measurement script recorded in research.md (orchestrator hand repair) | no — documentation only |
+| F-1 | MAJOR | SPEC | fix-r1 | plans/changes/kit-probe-red-cases/research.md, “Measurement at base and head” | The four base and head measurements do not record exit statuses or complete commands: the table lists interpreter invocations, while the measurement script and its arguments are not recorded. A reader cannot reproduce those measurements or establish their process results as required. Mechanism: incomplete-measurement-record (criterion 4) | Codex | fixed — not a test — complete commands, exit statuses and the measurement script recorded in research.md (orchestrator hand repair) | no — documentation only |
 
 Reviewed commit: b3a5acbca3cf56245c54d93d68b767dc99a71837
 
