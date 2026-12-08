@@ -26,6 +26,8 @@ The commit identity check excludes commits authored before the anchor's recorded
 
 On 2026-12-08 the reported check on `feat/review-fewer-rounds` included branch commits older than the anchor because `anchor..HEAD` excludes the anchor's history, not all older work. `research.md` records that the check currently ignores the anchor's date and that an old runner commit without an assistant trailer can therefore fail the check after main is merged. The checked-out reader at commit `16f1d192b` reads the anchor commit but not its date.
 
+Runner commits authored on or after the boundary without a required trailer remain findings; a lane still red for such a commit is expected, not a refutation. Receiving repositories with an anchor lacking a date must add it before taking the kit update.
+
 ## Acceptance criteria
 
 1. When a non-merge commit in `anchor..HEAD` touching a human-decided path was authored before 00:00 UTC on the recorded anchor date, the identity check excludes it.
@@ -34,14 +36,18 @@ On 2026-12-08 the reported check on `feat/review-fewer-rounds` included branch c
    *Refuted by:* A violation in such a commit is omitted, including one at the boundary.
 3. When author and committer timestamps put a commit on opposite sides of the boundary, the author timestamp determines its inclusion after conversion to UTC.
    *Refuted by:* A re-committed older change is checked because of its committer date, or a time-zone offset changes the result relative to the same UTC instant.
-4. If a configured anchor names a commit but its date is missing or invalid, the check fails with a reason naming the date fault.
-   *Refuted by:* A missing or unreadable date silently passes, skips, or opens the whole history window.
+4. If a configured anchor names a commit, its date must be an unquoted YAML date equal to the UTC calendar day of that commit’s committer timestamp, or the live check and this repository’s CI anchor check fail with a named date fault.
+   *Refuted by:* A missing date (including a plain-string anchor), a quoted or malformed date, or a valid but different date passes or skips either check. A missing date names the remedy: add `date: <the anchor commit’s committer day, UTC>`.
 5. When no anchor commit is configured, the existing named skip and main-branch fallback remain available.
    *Refuted by:* A probe without an anchor fails for lacking a date, or a valid anchor on main is not read.
 6. When the check reads the window, it still detects an incomplete or unreadable Git history instead of treating it as a valid filtered result.
    *Refuted by:* A malformed log record, mismatched record count, or Git read failure is accepted as an empty or complete window.
-7. When the rule is read in the repository's governance record, it states that the blocking identity check applies from the recorded anchor date as well as outside the anchor's history.
-   *Refuted by:* The rule or its current history entry still promises that the check covers all decision-path commits without that boundary.
+7. When the governance record describes the blocking identity check, its rule and a new versioned §7 entry state the UTC author-date boundary as well as the anchor-history boundary.
+   *Refuted by:* The current rule or new entry omits either boundary, or the historical 11.0.0 entry is edited instead of preserved.
+8. When the repository checks the size of the anchor window, it counts non-merge commits in `anchor..HEAD` authored on or after the recorded date at 00:00 UTC.
+   *Refuted by:* A pre-boundary commit or merge is counted, or a boundary-or-later commit is omitted.
+9. When the new governance history entry describes the kit update for a receiving repository, it tells the receiver to add the anchor date before taking the update.
+   *Refuted by:* The required `lakeswitch-ai:` line omits that instruction.
 
 ## Non-goals
 
@@ -62,5 +68,13 @@ On 2026-12-08 the reported check on `feat/review-fewer-rounds` included branch c
 - Special runs: none.
 
 ## Open decisions
+
+[DETAIL] S-1: The date boundary does not exempt later runner commits without trailers; the adopted rule continues to apply to them.
+
+[DETAIL] S-2: The recorded date must match the anchor committer’s UTC day, and the window count uses the same date boundary; this catches a well-formed typo that could hide the check.
+
+[DETAIL] S-3: Add a new versioned governance entry and preserve 11.0.0 because the history is append-only.
+
+[DETAIL] S-4: A plain-string anchor has no date and fails with the add-date remedy; the kit recipient needs this instruction before updating.
 
 [DETAIL] Four hours is the phase-4 appetite, including repairs; the recorded decision sets no appetite and this bounded change modifies one reader and its check.
