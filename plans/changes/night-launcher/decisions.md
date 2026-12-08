@@ -1,6 +1,6 @@
 ---
 title: "Decisions — night-launcher"
-class: feature
+class: architectural
 status: draft
 implementation_status: none
 date: 2026-12-05
