@@ -32,7 +32,7 @@ The workflow has one maintainer-held source for model routes and one admission d
 ## Acceptance criteria
 
 1. While a runner step, manual phase or research-swarm seat has a declared route, its route policy, ordered fallbacks, effort and data class are specified in one checked-in registry; manual phases (interview, verify, commit, and the hand-run spec-review and review paths for a spike) are marked manual without time limits or attempt counts, research roles including topic author, finders, finder merge and judge use `research-swarm-limits.yaml` for their limits, and other existing limits and attempts retain their current values, including an explicit unlimited value where no timeout exists.
-   *Refuted by:* A step, judge or spec-review fallback selects one of those values from an independent declaration; a named manual phase is missing or carries a time limit or attempt count; or a runner limit, attempt count or retry pause outside research-swarm limits remains outside the registry.
+   *Refuted by:* A step, judge or spec-review fallback selects one of those values from an independent declaration; a named manual phase is missing or carries a time limit or attempt count; or a model-call limit, attempt count or retry pause outside research-swarm limits remains outside the registry.
    *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-11`, `decisions.md#Q-19`, `decisions.md#Q-22`, `decisions.md#Q-42`.
 
 2. While the registry is present, its path is reserved for maintainer decisions in the provenance map.
@@ -79,8 +79,8 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* A refused route dispatches, or the next route is skipped without a notice.
    *Basis:* `decisions.md#Q-18`.
 
-16. If a call fails from a usage limit or an unreachable provider, the runner tries the next declared route, while existing retries and fallback triggers remain in force; endpoint-specific declared exit-status and output patterns identify these failures; either recognized failure cancels remaining attempts in the current route and skips later routes of the same endpoint; and an unmatched failure follows the existing retry rules.
-   *Refuted by:* A recognized limit or unreachable failure retries the same endpoint, stops despite an available next endpoint, or an unmatched failure bypasses existing retry rules.
+16. If a call on a declared route list fails from a usage limit or an unreachable provider, the runner cancels remaining attempts on that route and skips later routes on that endpoint using declared exit-status and output patterns, while unmatched failures retain existing retries; cost-filled review and research stages instead retain per-member dropping and replacement without skipping the endpoint.
+   *Refuted by:* A recognized route-list failure retries the same endpoint or stops despite an available next endpoint; an unmatched failure bypasses existing retries; or a cost-filled stage skips the endpoint instead of applying its per-member rules.
    *Basis:* `decisions.md#Q-18`, `decisions.md#Q-24`, `decisions.md#Q-37`.
 
 17. When bounded or spike exploration runs, it uses Haiku.
@@ -107,7 +107,7 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* A cost-filled seat includes an unadmitted candidate or omits an admitted candidate from its candidate set.
    *Basis:* `decisions.md#Q-19`, `decisions.md#Q-25`, `decisions.md#Q-40`.
 
-26. When a provider's models are admitted for research, review ladder, free or Flash rounds, their purpose memberships come from one central endpoint list with purpose subgroups; the free subgroup keeps live `-free` discovery and one shared exclusion list, and the Flash subgroup supplies the three cheapest reachable models in a prepared run or the first three by cost otherwise.
+26. When a provider's models are admitted for research, review ladder, free or Flash rounds, their purpose memberships come from one central endpoint list with purpose subgroups; the free subgroup keeps live `-free` discovery and one shared exclusion list, and the Flash subgroup contains every admitted paid ladder model and supplies the three cheapest reachable models in a prepared run or the first three by cost otherwise.
    *Refuted by:* Independent purpose lists determine membership, free discovery stops being live or retains separate exclusions, or a Flash run uses a fixed legacy list or selects outside the specified subgroup and cost order.
    *Basis:* `decisions.md#Q-40`.
 
@@ -115,8 +115,8 @@ The workflow has one maintainer-held source for model routes and one admission d
    *Refuted by:* A loop initialization or skipped-model calculation depends on the block.
    *Basis:* `decisions.md#Q-41`.
 
-28. When limit patterns for Codex and Claude are declared, each pattern has its run identifier, date and matched log line recorded beside it in the registry and a log excerpt copied to this change’s research; an endpoint with no observed limit has an empty list and is reported in that research.
-   *Refuted by:* A pattern lacks its run identifier, date or matching log line in the registry or its excerpt in research, or an endpoint without observed limits has a nonempty list or is not reported in research.
+28. When limit or unreachable-failure patterns for Codex and Claude are declared, each pattern has its run identifier, date and matched log line recorded beside it in the registry and a log excerpt copied to this change’s research; an endpoint with no observed failure has an empty list and is reported in that research.
+   *Refuted by:* A limit or unreachable pattern lacks its run identifier, date or matching log line in the registry or its excerpt in research, or an endpoint without an observed failure has a nonempty list or is not reported in research.
    *Basis:* `decisions.md#Q-43`.
 
 29. When the draft fallback changes to Sonnet, the three phase prompts for spec, design and plan name the new fallback.
@@ -154,3 +154,13 @@ The workflow has one maintainer-held source for model routes and one admission d
 [DETAIL] Existing reviewer, availability-probe and spec-review limits and retry intervals retain their values when declared; research limits remain in their current file. Endpoint-specific failure patterns use exit status and output; unmatched failures retain existing retries. Manual phases have no execution limits, swarm limits stay in `research-swarm-limits.yaml`, and the drift check excludes tests and dated history. Diff size counts additions plus deletions in `scripts/` only, excluding tests and generated files; above 800 the first pull request includes the restructured endpoint declaration, registry reader, shared admission and adapted declaration readers, while the second integrates runner routes (decisions.md#Q-44).
 
 [DETAIL] The Sonnet draft fallback uses the existing Sonnet work route at `medium` effort, a reversible choice that avoids inventing another Sonnet setting (round-3 S-29).
+
+[DETAIL] S-11: Endpoint-wide skipping applies to declared route lists; cost-filled stages retain per-member substitution so one unavailable model does not discard the endpoint.
+
+[DETAIL] S-12: The moved limits are those bounding model calls: reviewer, availability probes and waits, spec review and work calls. Tool, git, verify, red-first and kill-drain limits remain runner constants because they do not bound model calls.
+
+[DETAIL] S-13: The orchestrator prepares held registry and endpoint edits before implementation; duplicate research model fields and the spec-review block are removed when their readers migrate, while the explicitly deferred `flash_swarm` block remains unread. This avoids two authoritative declarations.
+
+[DETAIL] S-14: Flash includes every admitted paid ladder model; an unprepared run can consequently select different members from the legacy fixed list, while prepared selection retains its candidate set.
+
+[DETAIL] S-15: Both limit and unreachable patterns need retained observed evidence; absent evidence leaves the list empty rather than guessing a failure signature.
