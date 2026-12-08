@@ -230,3 +230,18 @@ Details (orchestrator, 2026-12-08):
 - **H-50:** for the slice already built under coding-harness-vg9.2 the live code governs; the spec header there is corrected as a record, outside this change.
 - **H-55, H-57:** the size baseline is measured afresh at the head before the first cut and stated with its commit; earlier figures stay as dated history.
 - **H-76, H-77, H-80:** disputed facts (how verbs are dispatched, which module-level imports exist, how slow-test-fixes relates). The spec author reads the code at the head and states the fact; H-80 is answered by keeping the neighbour.
+
+## Q-8 · One implementation per core: the Rust core follows once its delivery path stands
+
+asked: 2026-12-08
+answer: "Ich möchte nicht, dass mehrere Sachen gleichzeitig gepflegt werden […] Rust erst, wenn der Lieferweg steht"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how a Rust core reaches a receiving repository, and whether this change builds one (follow-up to Q-5 and Q-6).
+  Intention: nothing is maintained twice.
+  Today: Q-5 put a first Rust core into this change, with the Python core kept beside it behind the same contract; no way exists to build and ship a Rust program to a receiver. Offered at first: Python stays the default and Rust can be switched on (the orchestrator's recommendation); programs built per platform; receivers build themselves. The maintainer answered that several things must not be maintained at once. Offered then: Rust only once the delivery path stands (recommended); Rust now with programs per platform; Rust now and receivers build themselves.
+  Repository change: this change builds no Rust code and brings no Rust toolchain. It delivers the seam rule of Q-2 with its architecture test and the measurement of Q-6 — which side-effect-free cores cost the most time — as a recorded result. A following change (bead `coding-harness-yv9i.5`) builds the delivery path first and then replaces the most expensive core by a Rust program, removing the Python version of that core in the same step. Every core has exactly one implementation at any time.
+  Architecture change: none in this change; the second implementation language is the following change's decision.
+
+In the context of a Rust core that would need either a second maintained version or a way to ship programs, facing a choice between two versions, shipping now and shipping later, we decided that Rust follows in a change of its own once the delivery path stands, to maintain nothing twice, accepting that the first Rust core comes one change later. This supersedes Q-5 as far as it put a Rust program into this change, and Q-6 as far as it chose the Rust core here; Q-6's measurement stays a step of this change. — 2026-12-08
