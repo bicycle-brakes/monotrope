@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -266,3 +266,20 @@ Sixteen rows, all inside Q-1 to Q-8.
 - **[DETAIL] S-14:** reading A. All phase-4 work waits for both registry slices, the measurement included, so it is taken on the code the slices leave.
 - **[DETAIL] S-15:** reading B. The tests of the moved logic leave `tests/test_stage2.py` and are rewritten as data tests in the module's own file.
 - **[DETAIL] S-16:** the refutation covers all five protected behaviours — admission, leak check, snapshots, checkpoints, rollback — and the plan names the existing tests that guard each.
+
+## Spec review round 2 — settled by the orchestrator (2026-12-08)
+
+Twelve rows (S-17 to S-28), inside Q-1 to Q-8.
+
+- **[DETAIL] S-17 (MAJOR, settled here and in the plan):** external readers are also the modules that are handed the runner as an object: `scripts/stage2_research_run.py`, `scripts/stage2_session.py`, `scripts/stage2_availability.py`. The spec lists the names each reads from it, and criterion 1's test resolves every attribute these files read on `runner` on the facade.
+- **[DETAIL] S-18:** reading A, bounded: this change extracts the most expensive candidate among the code of `scripts/stage2.py`. `scripts/leakcheck.py` is no candidate here; it stays one for bead `coding-harness-yv9i.5`. The core is therefore chosen in phase 4, after the measurement, and the plan says so.
+- **[DETAIL] S-19:** reading B. A candidate is the side-effect-free computation inside a path, given as the functions or line ranges that hold it at the head; the measurement reports their cumulative time without the I/O around them.
+- **[DETAIL] S-20:** reading A. Criterion 10 counts a copy in `scripts/stage2.py` or in a module this change creates. The mirrors in `scripts/findings_reader.py` and `scripts/enqueue_pr.py` stay, pinned by their test, and `design.md` lists them as later slices.
+- **[DETAIL] S-21:** reading A. Cases that call or patch the moved functions leave `tests/test_stage2.py`; end-to-end runner cases stay (Q-3).
+- **[DETAIL] S-22 (MAJOR, settled here):** criterion 14 is dropped. The data corpus of detail S-6 is the one differential check; the end-to-end cases that stay in `tests/test_stage2.py` are the check of the commands.
+- **[DETAIL] S-23:** reading B. Up to five percent is noise and no finding; the sentence "any slowdown is a finding" goes.
+- **[DETAIL] S-24:** reading B, as Q-2 says. A shell receives no object of the runner. The effect helpers a shell needs — git calls, the clock, the atomic write — move into one small module that the facade and the shells import; that module is neither a core nor the facade, and the architecture test names it as the only place such helpers live.
+- **[DETAIL] S-25 (MAJOR, settled here and in the plan):** the architecture test also reads every public function of a `*_core.py`: its parameters and its return are annotated with JSON types only (`dict`, `list`, `str`, `int`, `float`, `bool`, `None`), no parameter is a callable, and no core raises `Refused` or `AdmissionRefused`. A contract test sends every corpus input and output through JSON and back and expects equality. Network access joins the forbidden effects.
+- **[DETAIL] S-26:** reading B. The facade cut of detail S-5 applies to modules this change creates; `stage2_free.py` and `stage2_go.py` are selected as today.
+- **[DETAIL] S-27:** reading A. Only new modules under `scripts/` get the role `mechanismus`; the ADR, the tests and the corpus keep their catch-all roles.
+- **[DETAIL] S-28 (MAJOR, settled here and in the plan):** a slice has two commits. The first draws the pure boundary inside `scripts/stage2.py` — the computation becomes a function over JSON values, called by the code around it, with the existing tests green — and records the corpus from the existing tests at that commit. The second moves that function into its core. The differential compares the two; that the first commit changes no behaviour is carried by the existing suite.
