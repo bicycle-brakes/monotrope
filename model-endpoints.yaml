@@ -690,14 +690,16 @@ spec_review:
     roles:
       - name: ambiguity
         text: >-
-          Focus on ambiguity: report every sentence, criterion or term of the
-          spec that a careful implementer could read in two ways, name both
-          readings and an input on which they give different results.
+          Beyond the base questions, look for ambiguity everywhere in the
+          spec: report every sentence, criterion or term that a careful
+          implementer could read in two ways, name both readings and an input
+          on which they give different results.
       - name: testability
         text: >-
-          Focus on testability: for each acceptance criterion, check that a
-          concrete input can make it go red before building; report each
-          criterion that cannot fail or whose failing input is not stated.
+          Beyond the base questions, check testability criterion by
+          criterion: a concrete input must be able to make each one go red
+          before building; report each criterion that cannot fail or whose
+          failing input is not stated.
       - name: contradiction
         text: >-
           Beyond the base questions, report contradictions: between the spec
@@ -705,9 +707,9 @@ spec_review:
           it names, and between two parts of the spec itself.
       - name: gap
         text: >-
-          Focus on gaps: report each case the spec does not rule — an input,
-          state or failure for which no criterion and no decision says what
-          happens.
+          Beyond the base questions, look for gaps: report each case the
+          spec does not rule — an input, state or failure for which no
+          criterion and no decision says what happens.
       - free: true
 
 # ---------------------------------------------------------------------------
