@@ -97,3 +97,41 @@ Spec review commit: 381936d00d382291f220a965795bf081b19ea8fc
 | S-29 | MAJOR | SPEC | base | spec.md AC 13-15, Open decisions S-15; scripts/stage2.py:1989, 4418, 5945-5957 | AC 14 and AC 15 depend on "untriaged" and "taken", but the spec does not say which Status cell values the runner reads as which. The runner writes `open` into each row. This change's own Opus rows were moved to `in spec`. The loop accepts `taken — <reason>`, and a bare `rejected` too. Not stated: whether `in spec` or any other value besides `open` counts as triaged. If it does, a row marked `in spec` is triaged but not taken. AC 15's repair check then never applies, and Opus starts on the unchanged body. Also not stated: whether a bare `rejected` meets AC 13's "with a reason". Nor whether a row whose Status is still `open` counts as triaged when decisions.md holds its detail line. Nor where in decisions.md that line must stand, or in which form. That file's own records use `- **[DETAIL] S-1:** …` bullets, which the existing one-line form does not match. Until one value set is fixed, AC 14 has no state that refutes it. | Opus | open | — |
 | S-30 | [AMBIGUITY] | SPEC | base | spec.md AC 29, AC 6; decisions.md Q-9, S-17 | Q-9 defines three of the four default roles exactly as the base prompt's three questions. Ambiguity ("where a sentence reads two ways") is question 1. Gap ("which case is not ruled") is question 2. Testability ("whether each criterion can go red") is question 3. Only contradiction lies outside them. AC 29 requires each shipped role text to ask explicitly for findings beyond those questions "in its declared aspect". Reading A: every role text must name a kind of finding outside the three questions. The implementer then has to invent extra scope for the ambiguity, gap and testability roles that Q-9 does not name. A text that only focuses its pass turns AC 29 red in phase 6. Reading B: "beyond" only lifts "three questions and nothing else" for the role's own aspect. For the three matching roles that changes nothing, so a focusing text passes and only the contradiction role widens its pass. The readings produce different shipped texts, and phase 6 judges the same text in opposite ways. | Opus | open | — |
 | S-31 | MINOR | SPEC | base | spec.md AC 18, AC 24, AC 28; scripts/stage2.py:2253-2261, 5261, 16323 | AC 24 and AC 28 put every leak check and terms check before any model call. The runner checks again before each retry (5261), and the review loop before its format-reminder call (16323), so that an admission from before UTC midnight cannot authorize a later call (2253-2261). Under AC 18 a pass can retry or get a format reminder after other passes have already answered. The spec does not say whether those later prompts are checked up front, which drops the midnight rule, or when they are sent. If they are checked when sent, the spec does not say what a BLOCK or lapsed terms does at that point. One option: exit 2 and throw away the answered passes, which AC 24's "without starting any pass" cannot describe. The other: record only that pass as failed under AC 18, and keep the rows already returned. | Opus | open | — |
+
+Stage-2 call, 2026-12-08: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1483 files, 6988 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/flash-spec-round/plan.md` +27 -27
+> - `scripts/stage2.py` +370 -1
+> - `tests/test_stage2.py` +486 -2
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2.py:38835:24: ARG002 Unused method argument: `ctx`
+>       |
+> 38833 |         monkeypatch.setattr(stage2, "run_reviewer", self)
+> 38834 |
+> 38835 |     def __call__(self, ctx, model, prompt, key, *, free=False, timeout_seconds=0, **_kwargs):
+>       |                        ^^^ ARG002
+> 38836 |         found = re.search(r"RT-([a-z]+)-MARK", prompt)
+> 38837 |         label = found.group(1) if found else "role-free"
+>       |
+>
+> tests/test_stage2.py:38835:44: ARG002 Unused method argument: `key`
+>       |
+> 38833 |         monkeypatch.setattr(stage2, "run_reviewer", self)
+> 38834 |
+> 38835 |     def __call__(self, ctx, model, prompt, key, *, free=False, timeout_seconds=0, **_kwargs):
+>       |                                            ^^^ ARG002
+> 38836 |         found = re.search(r"RT-([a-z]+)-MARK", prompt)
+> 38837 |         label = found.group(1) if found else "role-free"
+>       |
+>
+> Found 2 errors.
+> ```
+
+Stage-2 call, 2026-12-08: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1483 files, 6991 commits, 12 rules.
