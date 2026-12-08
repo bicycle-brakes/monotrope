@@ -397,3 +397,24 @@ context: |
   Architecture change: none beyond Q-2 and Q-11.
 
 In the context of nine research items left open after the interview, facing a draft that cannot start while any is open, we decided on the orchestrator's nine recommendations, to close the research with one consistent set, accepting that the rule-set question and the pilot date wait for the proof — 2026-12-08
+
+## Spec review round 1 — settled as details by the orchestrator (2026-12-08); S-1, S-2, S-14/S-15 and S-17 go to the maintainer
+
+- **[DETAIL] S-3:** an empty or missing kit-format gate list is not a pass: install and update print "no gate declared in the target's list — verification not run", write files and lock, and exit 1. The fixture runs of the Definition of Done declare at least one gate.
+- **[DETAIL] S-4:** the skeleton gate list install writes holds no `leerprobe` entry; a test reads the skeleton and fails when it names the probe (Q-6).
+- **[DETAIL] S-5:** the root integrations are `AGENTS.md`, `.claude/`, `.agents/`, `.codex/` and the CI workflow file under `.github/workflows/`; the manifest declares them with a role of their own, `vorlage` (write-once template), as kit-install's Q-3 already named it.
+- **[DETAIL] S-6:** per file: inside an existing `.claude/`, `.agents/` or `.codex/` install creates the kit files that are missing and never touches a file that exists.
+- **[DETAIL] S-7:** the lock is `monotrope/harness.lock.yaml`, kit-owned and rewritten by update.
+- **[DETAIL] S-8:** "succeeds" means the copy finished: the lock is written even when the target's verification then fails, and the command exits 1 in that case.
+- **[DETAIL] S-9:** on a conflict the files without conflict are written, the conflicting file gets conflict markers, the command exits 3 and names every conflicting file; the lock moves to the new commit and records the old base for each conflicting file, so the next update merges it again.
+- **[DETAIL] S-10:** install pins the source checkout's HEAD unless `--ref <commit>` names another; content is read from that commit's git objects, never from the source working tree; update takes `--ref <newer commit>` and reads the old kit from the lock's commit in the source repository, refusing with exit 2 when that commit is missing.
+- **[DETAIL] S-11:** a file the new kit deletes but the target has edited is kept and reported; a path the new kit adds that already exists under `monotrope/` without a lock entry is a conflict; a rename is a deletion plus an addition; a non-text file changed on both sides is a conflict without markers (the target's version stays, both are named).
+- **[DETAIL] S-12:** install on a target that already holds `monotrope/` or a lock refuses with exit 2 and names `kit update`.
+- **[DETAIL] S-13:** a target must be a git repository (otherwise exit 2); "fresh" means a repository without `monotrope/` whose tracked tree has none of the reference layout's directories.
+- **[DETAIL] S-16:** paths are mirrored under `monotrope/`; every travelling script resolves kit-owned paths from one kit root and project paths from the project root; a new criterion: a planted reference to a project path inside the kit folder (or the reverse) fails a test.
+- **[DETAIL] S-18:** install never downloads (Q-18): it does not run `tools/pi/install.sh`; it reports that one command as the next step, and the start test fails with a message that names it while Pi is not installed.
+- **[DETAIL] S-19:** a target declares its models in a project-owned root file written once as a skeleton (the model registry's file once coding-harness-wq1m lands); the start test fails with a clear message while no model is declared and is not in the skeleton gate list until the project adds it.
+- **[DETAIL] S-20:** install and update are writing sessions: they take the repository's session rule like any session and refuse a target with uncommitted changes (exit 2).
+- **[DETAIL] S-21:** one classification (Q-7): each prefix carries one role; the export's output is the kit's travelling set; `AGENTS.md` takes the role `vorlage`.
+- **[DETAIL] S-22:** exit status 0 success, 1 the target's verification failed or did not run, 2 refusal (bad input, an escaping path, an existing kit, an incomplete kit, uncommitted changes, missing commit) with nothing written, 3 a merge conflict.
+- **[DETAIL] S-23:** the lock records the checksum of the kit content at the pinned commit (the merge base); write-once templates outside `monotrope/` are recorded with the flag `vorlage` and never updated.
