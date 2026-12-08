@@ -17,7 +17,7 @@ a `CLAUDE.md` would silently replace it (`tests/test_entry_points.py`).
 | 1 | Explore | `plans/changes/<name>/research.md` | — |
 | 1a | Interview | `decisions.md` | the class minimums met — feature ≥ 3 · ADR change ≥ 5 (feature with ADR: 5 total) · spike 3 topics or reasoned skip · bounded 1 or reasoned skip — gate `interview-minimums` |
 | 2 | Spec | `spec.md` | validator green, no open `[DECISION]` |
-| 2a | Spec-Review *(not for a spike)* | lines for `findings.md`, dimension SPEC | a current review of the spec, no open `[AMBIGUITY]`; at most three spec-review rounds — the final draft after round three needs no new review, a fourth round only by a recorded maintainer answer |
+| 2a | Spec-Review *(not for a spike)* | lines for `findings.md`, dimension SPEC | a current review of the spec, no open `[AMBIGUITY]` (from round two a `MINOR` or `[AMBIGUITY]` row the orchestrator answers as one `[DETAIL] <row id>: <answer>` line in the spec's Open decisions keeps the newest Opus review current; any other edit beside it needs a new review); at most three spec-review rounds — the final draft after round three needs no new review, a fourth round only by a recorded maintainer answer |
 | 2b | Design *(by class)* | `design.md` | validator green; an ADR draft when `architectural` |
 | 3 | Plan | `plan.md` | validator green |
 | 4 | Implement | code + tests | `make verify` green |
@@ -107,8 +107,7 @@ Full doctrine: `docs/WORKFLOW.md`, in English since 2026-09-29.
   — in every harness, for everyone; the reason is ADHD (`docs/WORKFLOW.md`,
   "The question protocol").
 - Say what behavior changed and why it matters; mark proposed, implemented and
-  tested work apart. Ask one decision at a time, with a recommendation and its
-  consequence; do not re-ask settled decisions or existing permission. An open question for the maintainer is written at once, with its context and recommendation, into the notes of the bead it concerns (`tools/bd update <id> --append-notes`, then `tools/bd dolt push`), never only into chat or a session scratchpad; the handover gathers them under "Needed from the maintainer" (maintainer, 2026-11-06).
+  tested work apart. Ask one decision at a time per change (the 15:00 block lists at most one per change), selecting from questions whose prerequisites are settled the one that brings most open questions onto that frontier if its recommendation is accepted; break ties by build work unblocked, then earliest dated record in a bead note, asked line or handover. Record a decision with no defensible alternative for information instead of asking. Give a recommendation with its shown downside and up to two real alternatives; say when only one exists and invent none; when more exist name the strongest two and the number omitted. Word the question so yes or Ja, like ok, accepts the recommendation and its shown downside, except that the ADR question retains its literal yes/no meaning; do not re-ask settled decisions or existing permission. An open question for the maintainer is written at once, with its context and recommendation, into the notes of the bead it concerns (`tools/bd update <id> --append-notes`, then `tools/bd dolt push`), never only into chat or a session scratchpad; the handover gathers them under "Needed from the maintainer" (maintainer, 2026-11-06).
 - An orchestrating session shows a sub-agent's plan card to the maintainer
   unchanged; the veto stays the maintainer's (`prompts/03-plan.md`).
 - At session start or after a break, read the latest relevant handover and its addenda;

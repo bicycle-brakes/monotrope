@@ -13,6 +13,7 @@ without a single row of payload data.
 
 from __future__ import annotations
 
+import copy
 import datetime as dt
 import re
 from pathlib import Path
@@ -373,14 +374,14 @@ def test_the_opencode_go_entry_is_declared() -> None:
     assert free["provider"] == "opencode-go"
     assert free["id_suffix"] == "-free"
     assert free["include"] == []
-    # Each exclusion is a dated decision; its record shape is validated below
-    # through the runner's own `free_rule_problems`.
+    # Pin order and membership, including duplicates, for the dated decisions.
     assert [record["id"] for record in free["exclude"]] == [
         "longcat-2.5-free",
         "step-5-preview-free",
         "iceman-contributor-free",
         "cat-jam-free",
         "longcat-2.5-preview-free",
+        "hy4-flash-free",
     ]
     assert free["input"] == "implementation-diff"
 
@@ -1024,7 +1025,14 @@ def test_the_repository_declaration_carries_six_seats_and_the_rule() -> None:
         "provider": "opencode-go",
         "suffix": "-free",
         "include": [],
-        "exclude": ["iceman-contributor-free", "longcat-2.5-free"],
+        "exclude": [
+            "iceman-contributor-free",
+            "longcat-2.5-free",
+            "longcat-2.5-preview-free",
+            "hy4-flash-free",
+            "step-5-preview-free",
+            "cat-jam-free",
+        ],
     }
     # Criterion 4: exactly the three measured APIs, with matching mappings.
     assert _measured_apis_problems(geladen) == []
@@ -1075,3 +1083,282 @@ def test_the_repository_declaration_carries_six_seats_and_the_rule() -> None:
     # only "not declared" may remain open here, never a shape or permission fault.
     open_problems = [p for p in stage2_swarm.seat_problems(geladen) if "is not declared" not in p]
     assert open_problems == []
+
+
+# ---------------------------------------------------------------------------
+# The 2026-12-05 OpenCode Go assessment (model-catalog-catch-up)
+# ---------------------------------------------------------------------------
+
+
+# The dated measurement of 2026-12-05 (research.md, "Measurement of 2026-12-05", prepare-loop jobs
+# 20261205T060144Z-be26a0 and 20261205T061649Z-014d81; attributed to OpenCode Go through the
+# prepare-loop code path, checked 2026-12-06) and the decision it feeds (decisions.md Q-1): a 403
+# "Model access is disabled" or a 400 "isn't included in OpenCode Go" removes the id's OpenCode Go
+# declarations (criterion 2). `hy4-flash-free` has no paid declaration; the free rules exclude it
+# (tests/test_stage2_research_catalog.py). The evidence is quoted here; research.md is never parsed.
+REMOVED_UNAVAILABLE = {
+    "deepseek-v4-pro": '403 "Model access is disabled"',
+    "glm-5.3": '403 "Model access is disabled"',
+    "grok-4.7": '403 "Model access is disabled"',
+    "hy3": '403 "Model access is disabled"',
+    "hy4-preview": '403 "Model access is disabled"',
+    "kimi-k3": '403 "Model access is disabled"',
+    "qwen3.8-max": '403 "Model access is disabled"',
+    "kimi-k2.7-code": '400 "isn\'t included in OpenCode Go"',
+}
+
+# Criterion 3: a 410 `ModelDeprecated` names a deprecated model, not a disabled one - it removes nothing.
+INCONCLUSIVE = {"mimo-v2.5": '410 "ModelDeprecated"', "mimo-v2.5-pro": '410 "ModelDeprecated"'}
+
+# Criterion 4: the marks of 2026-10-30 (kimi-admission Q-3) are dated history this change keeps.
+MARKED_KEPT = {
+    "glm-5.2": ("403", "access disabled"),
+    "mimo-v2.5": ("410", "deprecated"),
+    "mimo-v2.5-pro": ("410", "deprecated"),
+}
+MARK_SINCE = "2026-10-30"
+
+# Criterion 8: the retained ids whose terms need the re-reading, with its two floors.
+RE_READ_IDS = ("glm-5.3-flash", "qwen3.8-flash", "gpt-6-luna", "claude-haiku-5-5", "minimax-m3")
+RE_READ_FLOOR = "2026-12-06"  # the implementation day: the reading is not older than this
+VALIDITY_FLOOR = "2026-12-14"  # the old end: the re-read record ends strictly after it
+
+
+def _assessment_entry() -> dict:
+    """The opencode-go entry, loaded fresh; every planted case below works on its own copy."""
+    return _endpunkt("opencode-go")
+
+
+def unavailable_removal_problems(entry: dict) -> list[str]:
+    """Criterion 2 as the problems found: a confirmed unavailable id still in either declaration."""
+    modelle = entry.get("modelle") or []
+    terms = entry.get("modelle_terms") or {}
+    problems = []
+    for model, response in REMOVED_UNAVAILABLE.items():
+        if model in modelle:
+            problems.append(f"{model} ({response}, 2026-12-05) remains in opencode-go modelle")
+        if isinstance(terms, dict) and model in terms:
+            problems.append(f"{model} ({response}, 2026-12-05) keeps its opencode-go modelle_terms record")
+    return problems
+
+
+def test_unavailable_models_removed_with_terms() -> None:
+    """Criterion 2: the 403-disabled and not-included ids hold no OpenCode Go model or terms declaration.
+
+    Only the two confirming responses remove; a timeout or a 410 authorizes nothing (criterion 3),
+    so this names exactly the eight ids the measurement records with those responses, nothing else.
+    """
+    problems = unavailable_removal_problems(_assessment_entry())
+    assert problems == [], "; ".join(problems)
+    # The teeth: every planted remainder, in either declaration alone, is named.
+    for model in sorted(REMOVED_UNAVAILABLE):
+        entry = _assessment_entry()
+        entry["modelle"] = [*(entry.get("modelle") or []), model]
+        assert unavailable_removal_problems(entry), f"{model}: a planted modelle remainder passed"
+        entry = _assessment_entry()
+        terms = dict(entry.get("modelle_terms") or {})
+        terms[model] = {"gelesen": "2026-11-14"}
+        entry["modelle_terms"] = terms
+        assert unavailable_removal_problems(entry), f"{model}: a planted terms remainder passed"
+
+
+def inconclusive_kept_problems(entry: dict) -> list[str]:
+    """Criterion 3 as the problems found: an inconclusive result that lost a declaration or its record."""
+    modelle = entry.get("modelle") or []
+    terms = entry.get("modelle_terms") or {}
+    problems = []
+    for model, response in INCONCLUSIVE.items():
+        if model not in modelle:
+            problems.append(f"{model} left opencode-go modelle; a {response} result authorizes no removal")
+        record = terms.get(model) if isinstance(terms, dict) else None
+        if not isinstance(record, dict) or not record.get("gelesen"):
+            problems.append(f"{model}: its opencode-go modelle_terms record was dropped or lost its reading date")
+    return problems
+
+
+def test_inconclusive_results_do_not_authorize_removal() -> None:
+    """Criterion 3: the 410 `ModelDeprecated` ids stay declared and their terms records stay intact.
+
+    A deprecated answer is inconclusive about this account's access: the records of 2026-11-12
+    remain in place, whatever else a later clean-up touches.
+    """
+    assert inconclusive_kept_problems(_assessment_entry()) == []
+    for model in sorted(INCONCLUSIVE):
+        entry = _assessment_entry()
+        entry["modelle"] = [item for item in entry.get("modelle") or [] if item != model]
+        assert inconclusive_kept_problems(entry), f"{model}: a planted removal passed"
+        entry = _assessment_entry()
+        terms = {key: value for key, value in (entry.get("modelle_terms") or {}).items() if key != model}
+        entry["modelle_terms"] = terms
+        assert inconclusive_kept_problems(entry), f"{model}: a planted terms drop passed"
+
+
+def marked_model_problems(text: str, entry: dict) -> list[str]:
+    """Criterion 4 as the problems found: a marked id gone, or its dated mark changed or lost.
+
+    The marks live in YAML comments, which the loader drops - the raw text carries them, so the
+    check holds both views: the declaration through the loader, the dated comments through the text.
+    """
+    modelle = entry.get("modelle") or []
+    terms = entry.get("modelle_terms") or {}
+    problems = []
+    for model, (code, reason) in MARKED_KEPT.items():
+        if model not in modelle:
+            problems.append(f"{model} is no longer declared in opencode-go modelle")
+        if not isinstance(terms, dict) or model not in terms:
+            problems.append(f"{model}: its opencode-go modelle_terms record is gone")
+        ladder_text = (
+            f"- {model}  # not reachable since {MARK_SINCE} (prepare-loop: {code}, {reason}); "
+            "kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)"
+        )
+        ladder = r"^\s*" + re.escape(ladder_text) + r"$"
+        if not re.search(ladder, text, re.M):
+            problems.append(f"{model}: the ladder mark of {MARK_SINCE} is changed or lost")
+        terms_text = (
+            f"# Not reachable since {MARK_SINCE}: prepare-loop got {code}, {reason}; kept, marked (kimi-admission Q-3)."
+        )
+        terms_mark = re.escape(terms_text) + r"\n\s*" + re.escape(model) + r":"
+        if not re.search(terms_mark, text, re.M):
+            problems.append(f"{model}: the terms-block mark of {MARK_SINCE} is changed or lost")
+    return problems
+
+
+def test_marked_models_remain_declared() -> None:
+    """Criterion 4: the three marked ids stay declared with their dated 2026-10-30 marks unchanged."""
+    text = ENDPUNKTE.read_text(encoding="utf-8")
+    problems = marked_model_problems(text, _assessment_entry())
+    assert problems == [], "; ".join(problems)
+    for model, (code, reason) in MARKED_KEPT.items():
+        ladder_note = (
+            f"  # not reachable since {MARK_SINCE} (prepare-loop: {code}, {reason}); "
+            "kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)"
+        )
+        assert marked_model_problems(text.replace(ladder_note, "", 1), _assessment_entry()), (
+            f"{model}: a lost ladder mark passed"
+        )
+        terms_note = (
+            f"# Not reachable since {MARK_SINCE}: prepare-loop got {code}, {reason}; kept, marked (kimi-admission Q-3)."
+        )
+        assert marked_model_problems(text.replace(terms_note, "", 1), _assessment_entry()), (
+            f"{model}: a lost terms mark passed"
+        )
+    dated = "  # not reachable since 2026-10-30 (prepare-loop: 410, deprecated)"
+    shifted = marked_model_problems(
+        text.replace(dated, dated.replace(MARK_SINCE, "2026-11-30"), 1), _assessment_entry()
+    )
+    assert shifted, "a changed mark date passed"
+
+
+def selection_removal_problems(loaded: dict) -> list[str]:
+    """Criterion 5 as the problems found: a removed id a place that selects or pins models still names.
+
+    `modelle` and `modelle_terms` are criterion 2's records; this holds the places beside them -
+    the flash swarm, the free rules' includes, the spec review's fallback and the swarm seats.
+    """
+    problems = []
+    entry = next(
+        (
+            item
+            for item in loaded.get("endpunkte") or []
+            if isinstance(item, dict) and item.get("name") == "opencode-go"
+        ),
+        {},
+    )
+    swarm_block = loaded.get("research_swarm") or {}
+    spec = loaded.get("spec_review") or {}
+    for model in REMOVED_UNAVAILABLE:
+        if model in (entry.get("flash_swarm") or []):
+            problems.append(f"{model} remains in the paid flash_swarm")
+        free_include = (entry.get("free_stage") or {}).get("include") or []
+        if any(isinstance(record, dict) and record.get("id") == model for record in free_include):
+            problems.append(f"{model} remains included by the free_stage rule")
+        if spec.get("fallback_model") == model:
+            problems.append(f"{model} remains the spec review's fallback model")
+        for places in ("repository_seats", "online_seats"):
+            for seat in swarm_block.get(places) or []:
+                if isinstance(seat, dict) and seat.get("model") == model:
+                    problems.append(f"{model} remains pinned by the research swarm's {places}")
+        online_includes = (swarm_block.get("online_free") or {}).get("include") or []
+        if model in online_includes:
+            problems.append(f"{model} remains included by the online_free rule")
+    return problems
+
+
+def test_removed_models_absent_from_selection_declarations() -> None:
+    """Criterion 5: no removed id stays named where models are selected or pinned.
+
+    The machine-readable places are held here; undated present-tense prose stays a review item
+    (criterion ledger row 5), and dated history and quoted sources are preserved.
+    """
+    loaded = _erklaerung()
+    assert selection_removal_problems(loaded) == []
+    planted = copy.deepcopy(loaded)
+    entry = next(item for item in planted["endpunkte"] if item.get("name") == "opencode-go")
+    entry["flash_swarm"] = [*(entry.get("flash_swarm") or []), "grok-4.7"]
+    found = selection_removal_problems(planted)
+    assert any("flash_swarm" in problem for problem in found), found
+    planted = copy.deepcopy(loaded)
+    planted["spec_review"]["fallback_model"] = "kimi-k3"
+    found = selection_removal_problems(planted)
+    assert any("fallback" in problem for problem in found), found
+    planted = copy.deepcopy(loaded)
+    planted["research_swarm"]["online_seats"][0]["model"] = "qwen3.8-max"
+    found = selection_removal_problems(planted)
+    assert any("online_seats" in problem for problem in found), found
+    planted = copy.deepcopy(loaded)
+    entry = next(item for item in planted["endpunkte"] if item.get("name") == "opencode-go")
+    entry["free_stage"]["include"] = [{"id": "hy4-preview", "date": "2026-12-06", "reason": "planted"}]
+    found = selection_removal_problems(planted)
+    assert any("free_stage" in problem for problem in found), found
+    planted = copy.deepcopy(loaded)
+    planted["research_swarm"]["online_free"]["include"] = ["deepseek-v4-pro"]
+    found = selection_removal_problems(planted)
+    assert any("online_free" in problem for problem in found), found
+
+
+def reread_terms_problems(entry: dict) -> list[str]:
+    """Criterion 8 as the problems found: a retained id without its sourced re-reading past the floors."""
+    modelle = entry.get("modelle") or []
+    terms = entry.get("modelle_terms") or {}
+    problems = []
+    for model in RE_READ_IDS:
+        if model not in modelle:
+            problems.append(f"{model} is no longer declared, but no recorded decision removes it")
+            continue
+        record = terms.get(model) or {}
+        gelesen = str(record.get("gelesen") or "")
+        valid_until = str(record.get("valid_until") or "")
+        quelle = str(record.get("quelle") or "")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", gelesen) or gelesen < RE_READ_FLOOR:
+            problems.append(f"{model}: no reading date on or after {RE_READ_FLOOR} (gelesen: {gelesen or 'missing'})")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", valid_until) or valid_until <= VALIDITY_FLOOR:
+            problems.append(
+                f"{model}: no validity end after {VALIDITY_FLOOR} (valid_until: {valid_until or 'missing'})"
+            )
+        if "opencode.ai/docs/go" not in quelle:
+            problems.append(f"{model}: its terms record names no Go-page source for the re-reading")
+    return problems
+
+
+def test_retained_models_have_reread_terms() -> None:
+    """Criterion 8: each retained OpenCode Go model carries a sourced re-reading that outlives 2026-12-14."""
+    problems = reread_terms_problems(_assessment_entry())
+    assert problems == [], "; ".join(problems)
+    entry = _assessment_entry()
+    record = dict(entry["modelle_terms"]["minimax-m3"])
+    record["gelesen"] = "2026-11-14"
+    entry["modelle_terms"] = {**entry["modelle_terms"], "minimax-m3": record}
+    assert reread_terms_problems(entry), "a back-dated reading passed"
+    entry = _assessment_entry()
+    record = dict(entry["modelle_terms"]["gpt-6-luna"])
+    record["valid_until"] = VALIDITY_FLOOR
+    entry["modelle_terms"] = {**entry["modelle_terms"], "gpt-6-luna": record}
+    assert reread_terms_problems(entry), "an expired validity end passed"
+    entry = _assessment_entry()
+    record = dict(entry["modelle_terms"]["claude-haiku-5-5"])
+    record["quelle"] = "a page the test cannot verify"
+    entry["modelle_terms"] = {**entry["modelle_terms"], "claude-haiku-5-5": record}
+    assert reread_terms_problems(entry), "an unsourced reading passed"
+    entry = _assessment_entry()
+    entry["modelle"] = [item for item in entry["modelle"] if item != "minimax-m3"]
+    assert any("no longer declared" in problem for problem in reread_terms_problems(entry))

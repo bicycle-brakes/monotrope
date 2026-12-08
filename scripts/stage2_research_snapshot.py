@@ -14,6 +14,7 @@ import tempfile
 import time
 from pathlib import Path, PurePosixPath
 
+import research_records
 from stage2_research_history import ResearchHistoryError, _git
 
 
@@ -21,6 +22,16 @@ class ResearchSnapshotError(ValueError):
     """Preparation or drift-check failure, never successful empty evidence."""
 
     exit_code = 1
+
+
+# Paths whose changes alone never break a resume binding (criteria 14 and 26): the generated plans
+# index a publication regenerates, and every evidence sidecar, whose bytes research.md's own digest
+# pins at the next start.
+IGNORED_BINDING_PATHS = frozenset({"plans/INDEX.md"})
+
+
+def _binding_relevant(path: str) -> bool:
+    return path not in IGNORED_BINDING_PATHS and not research_records.is_evidence_path(path)
 
 
 def _relative(path):
@@ -221,7 +232,15 @@ def _sha256(data):
 
 
 def stored_binding(
-    manifest, research_path, research_bytes, *, append=None, publication=None, publication_day=None, brief=None
+    manifest,
+    research_path,
+    research_bytes,
+    *,
+    append=None,
+    publication=None,
+    publication_day=None,
+    brief=None,
+    evidence=None,
 ):
     """The resume binding of one frozen state, in the shape the state store keeps (Q-13).
 
@@ -231,7 +250,9 @@ def stored_binding(
     header, the skeleton notices removed — recorded so a resume accepts exactly what was published
     and nothing else. ``publication_day`` is required whenever ``publication`` is supplied; the
     exact bytes and day are retained together, so a later resume never recomputes that header
-    from live bytes or a new date.
+    from live bytes or a new date. ``evidence`` records the published sidecar - its change-relative
+    path, the envelope digest and the exact append bytes carrying the reference - so a publication
+    whose reference was lost can be restored verbatim at the next start (criteria 11 and 27).
     """
     paths = dict(manifest["paths"])
     if research_path not in paths or paths[research_path] != _sha256(research_bytes):
@@ -245,6 +266,13 @@ def stored_binding(
         if not isinstance(append, bytes):
             raise ResearchSnapshotError("invalid runner-owned research bytes")
         binding["append"] = {"sha256": _sha256(append), "length": len(append)}
+    if evidence is not None:
+        path, digest, reference = _evidence_fields(evidence)
+        binding["evidence"] = {
+            "path": path,
+            "sha256": digest,
+            "reference": {"base64": base64.b64encode(reference).decode("ascii"), "sha256": _sha256(reference)},
+        }
     if publication is not None:
         if not isinstance(publication, bytes):
             raise ResearchSnapshotError("invalid runner-prepared research bytes")
@@ -260,6 +288,20 @@ def stored_binding(
             raise ResearchSnapshotError("invalid prepared research brief")
         binding["research_brief"] = {"base64": base64.b64encode(brief).decode("ascii"), "sha256": _sha256(brief)}
     return binding
+
+
+def _evidence_fields(evidence):
+    """The validated (path, digest, reference bytes) of one evidence record, or a snapshot error."""
+    if not isinstance(evidence, tuple) or len(evidence) != 3:
+        raise ResearchSnapshotError("invalid evidence record")
+    path, digest, reference = evidence
+    if not isinstance(path, str) or not research_records.is_evidence_path(path):
+        raise ResearchSnapshotError("invalid evidence path")
+    if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+        raise ResearchSnapshotError("invalid evidence digest")
+    if not isinstance(reference, bytes) or not reference:
+        raise ResearchSnapshotError("invalid evidence reference bytes")
+    return path, digest, reference
 
 
 def stored_brief(binding):
@@ -295,6 +337,30 @@ def stored_publication(binding):
     return data, day
 
 
+def stored_evidence(binding):
+    """Read the stored evidence record - path, envelope digest and exact reference bytes - if one exists.
+
+    ``None`` when the binding predates the evidence record; a malformed record is a snapshot error,
+    never a silent fallback, because the reference bytes are what restore a lost publication.
+    """
+    record = binding.get("evidence")
+    if record is None:
+        return None
+    try:
+        path, digest = record["path"], record["sha256"]
+        if not isinstance(path, str) or not research_records.is_evidence_path(path):
+            raise ValueError("invalid evidence path")
+        if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise ValueError("invalid evidence digest")
+        carried = record["reference"]
+        data = base64.b64decode(carried["base64"], validate=True)
+        if _sha256(data) != carried["sha256"] or not isinstance(data, bytes) or not data:
+            raise ValueError("invalid reference bytes")
+    except (KeyError, TypeError, ValueError, binascii.Error) as error:
+        raise ResearchSnapshotError("malformed stored evidence record") from error
+    return path, digest, data
+
+
 def changed_against_stored(manifest, research_path, research_bytes, stored):
     """Paths whose bytes differ from a stored binding; empty means the binding holds.
 
@@ -302,7 +368,10 @@ def changed_against_stored(manifest, research_path, research_bytes, stored):
     (its length and digest must both match) and without the ``updated:`` restamp. When the binding
     records a publication, the prefix under that tail must additionally be exactly the prepared
     corrected bytes: the original bytes alone count before the publication was written, and any
-    foreign header or body edit between the two stays a change.
+    foreign header or body edit between the two stays a change. Evidence sidecars and the generated
+    plans index are never compared (criteria 14 and 26): regenerating the index or restamping a
+    sidecar header alone repeats no valid work - a sidecar's content is pinned by the digest its
+    reference in research.md carries, which the runner verifies against the live bytes at start.
     """
     try:
         research = stored["research"]
@@ -318,7 +387,7 @@ def changed_against_stored(manifest, research_path, research_bytes, stored):
     changed = {
         path
         for path in set(current) | set(stored_paths)
-        if path != research and current.get(path) != stored_paths.get(path)
+        if path != research and _binding_relevant(path) and current.get(path) != stored_paths.get(path)
     }
     try:
         stored_publication(stored)
