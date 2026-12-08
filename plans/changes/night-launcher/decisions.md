@@ -145,3 +145,226 @@ context: |
   Architecture change: none.
 
 In the context of the unattended marker, facing the choice between marking only launched sessions and marking the runner's own calls too, we decided to mark the runner's calls too, to have one kind of unattended child, accepting a change in scripts/stage2.py's child environment — 2026-12-04
+
+## Q-6 · N1: Class and ADR
+
+asked: 2026-12-05
+answer: "A — class architectural with its own new ADR: one entry point replaces two launchers and travels with the kit; the number is the next free one when it merges."
+answered_by: maintainer
+status: answered
+research_items:
+  - 79ba679a3c1a0dd7555889feb33369c7/H-25
+  - 79ba679a3c1a0dd7555889feb33369c7/H-26
+  - 79ba679a3c1a0dd7555889feb33369c7/H-30
+  - 79ba679a3c1a0dd7555889feb33369c7/H-31
+  - 79ba679a3c1a0dd7555889feb33369c7/H-32
+  - 79ba679a3c1a0dd7555889feb33369c7/H-35
+  - 79ba679a3c1a0dd7555889feb33369c7/H-36
+  - 79ba679a3c1a0dd7555889feb33369c7/H-43
+  - 79ba679a3c1a0dd7555889feb33369c7/H-108
+  - 79ba679a3c1a0dd7555889feb33369c7/H-112
+context: |
+  Topic: grouped question N1 (Class and ADR) of the research run 79ba679a, recorded in bead coding-harness-a6ns.5 on 2026-12-05.
+  Intention: nine grouped questions close the 79 research items that Q-1 to Q-5 left open; only a maintainer answer closes an item.
+  Today: two separate launchers (~/.claude/night.py and tools/antigravity/night.py) and the agy-night shell function.
+  Repository change: as stated in the answer.
+  Architecture change: one entry point for every harness (N1), within the repository's central rule list (N4).
+
+In the context of a launcher change parked on nine grouped questions, facing research items only the maintainer can close, we decided N1 as answered (A), to let the change go to its draft, accepting the downside named in the grouped question — 2026-12-07
+
+## Q-7 · N2: Neighbours
+
+asked: 2026-12-05
+answer: "A — this change supersedes the launcher criteria of agent-policy-list (10, 11) and night-stall-guard (7, 8, its non-goal on Codex/Pi permissions), named in the spec; it builds on the merged agent-policy-list code."
+answered_by: maintainer
+status: answered
+research_items:
+  - 79ba679a3c1a0dd7555889feb33369c7/H-52
+  - 79ba679a3c1a0dd7555889feb33369c7/H-55
+  - 79ba679a3c1a0dd7555889feb33369c7/H-56
+  - 79ba679a3c1a0dd7555889feb33369c7/H-59
+  - 79ba679a3c1a0dd7555889feb33369c7/H-61
+  - 79ba679a3c1a0dd7555889feb33369c7/H-64
+  - 79ba679a3c1a0dd7555889feb33369c7/H-110
+  - 79ba679a3c1a0dd7555889feb33369c7/H-113
+  - 79ba679a3c1a0dd7555889feb33369c7/H-121
+  - 79ba679a3c1a0dd7555889feb33369c7/H-122
+context: |
+  Topic: grouped question N2 (Neighbours) of the research run 79ba679a, recorded in bead coding-harness-a6ns.5 on 2026-12-05.
+  Intention: nine grouped questions close the 79 research items that Q-1 to Q-5 left open; only a maintainer answer closes an item.
+  Today: two separate launchers (~/.claude/night.py and tools/antigravity/night.py) and the agy-night shell function.
+  Repository change: as stated in the answer.
+  Architecture change: one entry point for every harness (N1), within the repository's central rule list (N4).
+
+In the context of a launcher change parked on nine grouped questions, facing research items only the maintainer can close, we decided N2 as answered (A), to let the change go to its draft, accepting the downside named in the grouped question — 2026-12-07
+
+## Q-8 · N3: Antigravity
+
+asked: 2026-12-05
+answer: "A — tools/antigravity/night.py becomes a thin call; the agy-night shell function is replaced by the documented command; Antigravity counts as supported only after its host check is recorded."
+answered_by: maintainer
+status: answered
+research_items:
+  - 79ba679a3c1a0dd7555889feb33369c7/H-24
+  - 79ba679a3c1a0dd7555889feb33369c7/H-51
+  - 79ba679a3c1a0dd7555889feb33369c7/H-62
+  - 79ba679a3c1a0dd7555889feb33369c7/H-70
+  - 79ba679a3c1a0dd7555889feb33369c7/H-83
+  - 79ba679a3c1a0dd7555889feb33369c7/H-106
+  - 79ba679a3c1a0dd7555889feb33369c7/H-109
+  - 79ba679a3c1a0dd7555889feb33369c7/H-111
+context: |
+  Topic: grouped question N3 (Antigravity) of the research run 79ba679a, recorded in bead coding-harness-a6ns.5 on 2026-12-05.
+  Intention: nine grouped questions close the 79 research items that Q-1 to Q-5 left open; only a maintainer answer closes an item.
+  Today: two separate launchers (~/.claude/night.py and tools/antigravity/night.py) and the agy-night shell function.
+  Repository change: as stated in the answer.
+  Architecture change: one entry point for every harness (N1), within the repository's central rule list (N4).
+
+In the context of a launcher change parked on nine grouped questions, facing research items only the maintainer can close, we decided N3 as answered (A), to let the change go to its draft, accepting the downside named in the grouped question — 2026-12-07
+
+## Q-9 · N4: Checks and gates
+
+asked: 2026-12-05
+answer: "A — agent-policy-drift covers every rendered harness configuration and a test ties CAN_ASK, PARSERS and REGISTRATIONS; the decisions/gates.yaml edit goes in a decision pull request the orchestrator writes; the launcher is a protected input like the hooks. Added: 'Es soll den Prinzipien der Modularität und denen der Zentralität folgen' — central: one rule list and one gate; modular: each harness is one self-contained adapter (its CAN_ASK entry, parser and registration) that plugs into them."
+answered_by: maintainer
+status: answered
+research_items:
+  - 79ba679a3c1a0dd7555889feb33369c7/H-29
+  - 79ba679a3c1a0dd7555889feb33369c7/H-33
+  - 79ba679a3c1a0dd7555889feb33369c7/H-39
+  - 79ba679a3c1a0dd7555889feb33369c7/H-45
+  - 79ba679a3c1a0dd7555889feb33369c7/H-74
+  - 79ba679a3c1a0dd7555889feb33369c7/H-75
+  - 79ba679a3c1a0dd7555889feb33369c7/H-76
+  - 79ba679a3c1a0dd7555889feb33369c7/H-79
+  - 79ba679a3c1a0dd7555889feb33369c7/H-80
+  - 79ba679a3c1a0dd7555889feb33369c7/H-86
+context: |
+  Topic: grouped question N4 (Checks and gates) of the research run 79ba679a, recorded in bead coding-harness-a6ns.5 on 2026-12-05.
+  Intention: nine grouped questions close the 79 research items that Q-1 to Q-5 left open; only a maintainer answer closes an item.
+  Today: two separate launchers (~/.claude/night.py and tools/antigravity/night.py) and the agy-night shell function.
+  Repository change: as stated in the answer.
+  Architecture change: one entry point for every harness (N1), within the repository's central rule list (N4).
+
+In the context of a launcher change parked on nine grouped questions, facing research items only the maintainer can close, we decided N4 as answered (A), to let the change go to its draft, accepting the downside named in the grouped question — 2026-12-07
+
+## Q-10 · N5: Documents
+
+asked: 2026-12-05
+answer: "A — the change edits the host table and Night runs in docs/WORKFLOW.md and names one launch command; the AGENTS.md sentence is proposed in the pull request; the Claude Code host check is recorded before its row counts."
+answered_by: maintainer
+status: answered
+research_items:
+  - 79ba679a3c1a0dd7555889feb33369c7/H-28
+  - 79ba679a3c1a0dd7555889feb33369c7/H-34
+  - 79ba679a3c1a0dd7555889feb33369c7/H-41
+  - 79ba679a3c1a0dd7555889feb33369c7/H-50
+  - 79ba679a3c1a0dd7555889feb33369c7/H-58
+  - 79ba679a3c1a0dd7555889feb33369c7/H-66
+  - 79ba679a3c1a0dd7555889feb33369c7/H-69
+  - 79ba679a3c1a0dd7555889feb33369c7/H-73
+  - 79ba679a3c1a0dd7555889feb33369c7/H-78
+context: |
+  Topic: grouped question N5 (Documents) of the research run 79ba679a, recorded in bead coding-harness-a6ns.5 on 2026-12-05.
+  Intention: nine grouped questions close the 79 research items that Q-1 to Q-5 left open; only a maintainer answer closes an item.
+  Today: two separate launchers (~/.claude/night.py and tools/antigravity/night.py) and the agy-night shell function.
+  Repository change: as stated in the answer.
+  Architecture change: one entry point for every harness (N1), within the repository's central rule list (N4).
+
+In the context of a launcher change parked on nine grouped questions, facing research items only the maintainer can close, we decided N5 as answered (A), to let the change go to its draft, accepting the downside named in the grouped question — 2026-12-07
+
+## Q-11 · N6: Wake and recovery
+
+asked: 2026-12-05
+answer: "A — no self-wake: the 30-minute wake stays outside the harness (ADR 0026); a prompt the overlay cannot deny ends the session and the watchdog restarts it."
+answered_by: maintainer
+status: answered
+research_items:
+  - 79ba679a3c1a0dd7555889feb33369c7/H-46
+  - 79ba679a3c1a0dd7555889feb33369c7/H-60
+  - 79ba679a3c1a0dd7555889feb33369c7/H-92
+context: |
+  Topic: grouped question N6 (Wake and recovery) of the research run 79ba679a, recorded in bead coding-harness-a6ns.5 on 2026-12-05.
+  Intention: nine grouped questions close the 79 research items that Q-1 to Q-5 left open; only a maintainer answer closes an item.
+  Today: two separate launchers (~/.claude/night.py and tools/antigravity/night.py) and the agy-night shell function.
+  Repository change: as stated in the answer.
+  Architecture change: one entry point for every harness (N1), within the repository's central rule list (N4).
+
+In the context of a launcher change parked on nine grouped questions, facing research items only the maintainer can close, we decided N6 as answered (A), to let the change go to its draft, accepting the downside named in the grouped question — 2026-12-08
+
+## Q-12 · N7: Start forms
+
+asked: 2026-12-05
+answer: "A — unattended Codex and Pi sessions start through scripts/stage2.py session and its cli_argv forms (ADR 0012); bypass-flag refusals are one shared list."
+answered_by: maintainer
+status: answered
+research_items:
+  - 79ba679a3c1a0dd7555889feb33369c7/H-1
+  - 79ba679a3c1a0dd7555889feb33369c7/H-23
+  - 79ba679a3c1a0dd7555889feb33369c7/H-48
+  - 79ba679a3c1a0dd7555889feb33369c7/H-90
+  - 79ba679a3c1a0dd7555889feb33369c7/H-98
+  - 79ba679a3c1a0dd7555889feb33369c7/H-99
+  - 79ba679a3c1a0dd7555889feb33369c7/H-101
+  - 79ba679a3c1a0dd7555889feb33369c7/H-104
+context: |
+  Topic: grouped question N7 (Start forms) of the research run 79ba679a, recorded in bead coding-harness-a6ns.5 on 2026-12-05.
+  Intention: nine grouped questions close the 79 research items that Q-1 to Q-5 left open; only a maintainer answer closes an item.
+  Today: two separate launchers (~/.claude/night.py and tools/antigravity/night.py) and the agy-night shell function.
+  Repository change: as stated in the answer.
+  Architecture change: one entry point for every harness (N1), within the repository's central rule list (N4).
+
+In the context of a launcher change parked on nine grouped questions, facing research items only the maintainer can close, we decided N7 as answered (A), to let the change go to its draft, accepting the downside named in the grouped question — 2026-12-08
+
+## Q-13 · N8: Small code points
+
+asked: 2026-12-05
+answer: "A — the orchestrator settles them as details: an unknown host is refused before any decision; the temporary overlay is removed in every path; exit codes stay 128+signal; only HARNESS_UNATTENDED=1 counts as unattended; the enqueue rule of 2026-11-25 stays."
+answered_by: maintainer
+status: answered
+research_items:
+  - 79ba679a3c1a0dd7555889feb33369c7/H-67
+  - 79ba679a3c1a0dd7555889feb33369c7/H-82
+  - 79ba679a3c1a0dd7555889feb33369c7/H-85
+  - 79ba679a3c1a0dd7555889feb33369c7/H-87
+  - 79ba679a3c1a0dd7555889feb33369c7/H-88
+  - 79ba679a3c1a0dd7555889feb33369c7/H-89
+  - 79ba679a3c1a0dd7555889feb33369c7/H-100
+  - 79ba679a3c1a0dd7555889feb33369c7/H-115
+  - 79ba679a3c1a0dd7555889feb33369c7/H-116
+  - 79ba679a3c1a0dd7555889feb33369c7/H-117
+  - 79ba679a3c1a0dd7555889feb33369c7/H-118
+context: |
+  Topic: grouped question N8 (Small code points) of the research run 79ba679a, recorded in bead coding-harness-a6ns.5 on 2026-12-05.
+  Intention: nine grouped questions close the 79 research items that Q-1 to Q-5 left open; only a maintainer answer closes an item.
+  Today: two separate launchers (~/.claude/night.py and tools/antigravity/night.py) and the agy-night shell function.
+  Repository change: as stated in the answer.
+  Architecture change: one entry point for every harness (N1), within the repository's central rule list (N4).
+
+In the context of a launcher change parked on nine grouped questions, facing research items only the maintainer can close, we decided N8 as answered (A), to let the change go to its draft, accepting the downside named in the grouped question — 2026-12-08
+
+## Q-14 · N9: Web research
+
+asked: 2026-12-05
+answer: "A — no rerun: the change uses the repository's own rule list; no public standard for shared agent permissions was found and none is adopted; inputs of the launcher are treated as untrusted."
+answered_by: maintainer
+status: answered
+research_items:
+  - 79ba679a3c1a0dd7555889feb33369c7/H-8
+  - 79ba679a3c1a0dd7555889feb33369c7/H-12
+  - 79ba679a3c1a0dd7555889feb33369c7/H-13
+  - 79ba679a3c1a0dd7555889feb33369c7/H-14
+  - 79ba679a3c1a0dd7555889feb33369c7/H-94
+  - 79ba679a3c1a0dd7555889feb33369c7/H-95
+  - 79ba679a3c1a0dd7555889feb33369c7/H-102
+  - 79ba679a3c1a0dd7555889feb33369c7/H-103
+  - 79ba679a3c1a0dd7555889feb33369c7/H-119
+  - 79ba679a3c1a0dd7555889feb33369c7/H-120
+context: |
+  Topic: grouped question N9 (Web research) of the research run 79ba679a, recorded in bead coding-harness-a6ns.5 on 2026-12-05.
+  Intention: nine grouped questions close the 79 research items that Q-1 to Q-5 left open; only a maintainer answer closes an item.
+  Today: two separate launchers (~/.claude/night.py and tools/antigravity/night.py) and the agy-night shell function.
+  Repository change: as stated in the answer.
+  Architecture change: one entry point for every harness (N1), within the repository's central rule list (N4).
+
+In the context of a launcher change parked on nine grouped questions, facing research items only the maintainer can close, we decided N9 as answered (A), to let the change go to its draft, accepting the downside named in the grouped question — 2026-12-08
