@@ -17,6 +17,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -97,6 +98,8 @@ LISTED_ORIGIN_HTTPS = "https://github.com/bicycle-brakes/monotrope.git"
 FAKE_CLAUDE = """\
 #!/usr/bin/env python3
 import os
+import shlex
+
 import shutil
 import sys
 
@@ -792,6 +795,39 @@ def test_installer_installs_entrypoint_in_selected_profile(tmp_path: Path) -> No
     for name in NIGHT_ASSETS:
         assert (profile / name).is_file(), f"{name} is missing from the selected profile"
     assert not (home / ".claude").exists(), "the install wrote into ~/.claude instead of the selected profile"
+
+
+def test_install_into_custom_profile_points_settings_at_that_profile(tmp_path: Path) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    profile = tmp_path / "custom profile's files"
+    result = subprocess.run(
+        ["/bin/bash", str(INSTALLER)],
+        capture_output=True,
+        text=True,
+        env=installer_env(home, profile),
+        timeout=120,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
+    settings = json.loads((profile / "settings.json").read_text())
+    commands = [settings["statusLine"]["command"]]
+    commands += [
+        hook["command"] for groups in settings["hooks"].values() for group in groups for hook in group["hooks"]
+    ]
+    for command in commands:
+        executable = Path(shlex.split(command)[0])
+        assert executable.is_relative_to(profile), command
+        assert executable.is_file(), command
+    checked = subprocess.run(
+        ["/bin/bash", str(INSTALLER), "--check"],
+        capture_output=True,
+        text=True,
+        env=installer_env(home, profile),
+        timeout=120,
+        check=False,
+    )
+    assert checked.returncode == 0, checked.stdout + checked.stderr
 
 
 def test_checkout_origin_is_listed() -> None:

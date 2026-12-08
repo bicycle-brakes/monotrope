@@ -498,3 +498,21 @@ Stage-2 call, 2026-12-08: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 7020 commits, 12 rules.
 
 Runner restoration, 2026-12-08: repair · attempt 1 · route codex — lifecycle fields: plans/changes/night-allow-list/plan.md, plans/changes/night-allow-list/spec.md — unchanged
+
+Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 7031 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-08
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-R1 | MAJOR | MAINT | fix-r1 | tools/claude-code/install.sh; tools/claude-code/settings.json | Installing into a custom `CLAUDE_CONFIG_DIR` copies the display and hooks there, but the installed settings still invoke them under `~/.claude`. If that directory has no installation, the hooks and status line fail; if it has an older installation, the custom profile runs those older files instead. | Codex | fixed — tests/test_night_profile.py::test_install_into_custom_profile_points_settings_at_that_profile | — |
+| P6-R2 | MAJOR | MAINT | fix-r1 | tests/test_tracker_trust.py::test_installer_and_helper_agree_on_list_path | With `STAGE2_PLANT_FAULT=1`, this existing guard copies the installer without the newly required scripts. The installer exits before reaching the altered trust-list message, so the test fails even if the planted message change is removed. Its fault-injection result therefore cannot show that the assertion catches the fault. | Codex | fixed — not a test — the guard copies the installer together with the scripts it now requires, so its planted fault reaches the altered trust-list message | — |
+
+Reviewed commit: 6e3ff18cd2c5ddb00af8d2c9bfb24ef71de7ddb1
+
+Phase 6 verdict: codex 01a2564b-450f-7260-8947-e9cce51cd116, 2026-12-08
+Reviewer session: codex 01a2564b-450f-7260-8947-e9cce51cd116 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 7032 commits, 12 rules.
+
+Runner restoration, 2026-12-08: repair · attempt 1 · route codex — lifecycle fields: plans/changes/night-allow-list/plan.md, plans/changes/night-allow-list/spec.md — unchanged

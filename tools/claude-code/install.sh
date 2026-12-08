@@ -67,9 +67,11 @@ trust_list=$trust_list_dir/coding-harness/trusted-repositories
 # The settings as they would be after an install.
 merged_settings() {
   { if [ -s "$dst/settings.json" ]; then cat "$dst/settings.json"; else echo '{}'; fi; } \
-  | jq --slurpfile frag "$src/settings.json" '
+  | jq --arg dst "$dst" --slurpfile frag "$src/settings.json" '
     def commands($groups): [ $groups[]?.hooks[]?.command ];
-    $frag[0] as $f
+    def profile_command: sub("^~/.claude/"; (($dst | @sh) + "/"));
+    ($frag[0] | .statusLine.command |= profile_command
+      | .hooks |= with_entries(.value |= map(.hooks |= map(.command |= profile_command)))) as $f
     | .statusLine = $f.statusLine
     | .hooks = reduce ($f.hooks | to_entries[]) as $e ((.hooks // {});
         (.[$e.key] // []) as $have
