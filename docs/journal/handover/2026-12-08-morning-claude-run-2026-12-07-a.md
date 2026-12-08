@@ -155,3 +155,19 @@ silently skips — five jobs failed on stale stamps until the orchestrator stamp
 | unattributed | 111 | 108 | 0 | 3 |
 
 No unmerged change branch of this run has released phase-6 rows yet; their per-branch tables follow in the final handover.
+
+## Addendum — 2026-12-08 12:10 CET: the gap's cause, read from the session transcript
+
+The gap above is corrected in time and cause. The session stood still from 03:14 to 11:54 CET
+(02:14Z to 10:54Z, 8 h 40 min). At the 03:14 wake the orchestrator sent one compound read-only
+check (a job listing piped through awk, with a loop over the job logs); the command's own output
+begins with `10:54Z`, so it did not start until then — it waited before starting. The transcript
+holds no usage-limit or error record for that span. Conclusion, not directly measured: the
+permission mode (auto, not `night.py`) held the command for an approval nobody could give until
+the maintainer returned. "Most likely the Claude usage limit" above was a guess and is withdrawn.
+
+Done since (maintainer, 2026-12-08: "Ja, und das muss auch auf andere harnesse übertragbar sein"):
+allow rules for the plain wake check in this checkout's `.claude/settings.local.json`, and wake
+checks are sent as plain commands without loops. The lasting form — a wake check every harness may
+run from the one central rule list — is recorded as a requirement in beads `coding-harness-oswk`
+(night allow list) and `coding-harness-a6ns.5` (one night launcher).
