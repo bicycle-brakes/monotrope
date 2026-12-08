@@ -29,73 +29,149 @@ Install and update a pinned kit in a project while preserving project ownership 
 
 ## Acceptance criteria
 
-1. When a user runs `python3 scripts/harness.py kit install <target>` on a fresh or existing repository, the classified kit is installed under `monotrope/`.
-   *Refuted by:* The command omits a travelling file or places it in a general project directory.
-   *Basis:* `decisions.md#Q-8`, `decisions.md#Q-11`, `decisions.md#Q-12`, `decisions.md#Q-16`
+1. When a user runs `python3 scripts/harness.py kit install <target>`, the travelling mechanism files are installed under `monotrope/kit/`, mirroring their source paths.
+   *Refuted by:* A classified file is missing or installed elsewhere.
+   *Basis:* `decisions.md#Q-8`, `decisions.md#Q-20`
 
-2. When an existing project has its own files outside `monotrope/`, install and update preserve their contents.
-   *Refuted by:* An existing project file, including its gates, ownership or agent instructions, changes.
-   *Basis:* `decisions.md#Q-6`, `decisions.md#Q-16`, `decisions.md#Q-18`
+2. When install or update runs, it preserves existing project files, including declarations and work under `monotrope/config/` and `monotrope/work/`.
+   *Refuted by:* An existing project-owned file changes.
+   *Basis:* `decisions.md#Q-6`, `decisions.md#Q-20`
 
-3. When a root integration template is absent, install creates it without claiming subsequent ownership of it.
-   *Refuted by:* An absent root integration is not created, or update replaces the resulting project-owned file.
+3. When install finds a missing root integration file in `AGENTS.md`, `.claude/`, `.agents/`, `.codex/` or the designated CI workflow under `.github/workflows/`, it creates that file as a write-once template.
+   *Refuted by:* A missing integration is not created, an existing file is replaced, or update replaces the template.
    *Basis:* `decisions.md#Q-11`, `decisions.md#Q-16`, `decisions.md#Q-18`
 
-4. When install or update sees a missing manifest-declared mechanism file, it exits 2 without writing to the target.
-   *Refuted by:* It writes any target file or returns another status.
+4. When a manifest-declared mechanism file is missing from the selected commit, install or update exits 2 without target writes.
+   *Refuted by:* A target file changes or the exit status differs.
    *Basis:* `decisions.md#Q-17`
 
-5. When install or update encounters a path that would escape the target, it refuses without writing outside the target.
-   *Refuted by:* A traversal or symlink causes a write outside the target.
+5. When a destination escapes the target through traversal or a symlink, install or update exits 2 without target writes.
+   *Refuted by:* Any target or outside file changes, or the exit status differs.
    *Basis:* `decisions.md#Q-18`
 
-6. When install or update obtains kit content, it uses the pinned commit without downloading content.
-   *Refuted by:* It downloads content or copies a different revision.
+6. When install selects a source revision, it reads git objects at source HEAD or the commit given by `--ref <commit>`, without downloading.
+   *Refuted by:* Dirty working-tree content is copied, a different revision is used, or a download occurs.
    *Basis:* `decisions.md#Q-9`, `decisions.md#Q-18`
 
-7. When installation succeeds, `harness.lock.yaml` records the kit commit and checksums of copied files.
-   *Refuted by:* The lock omits the commit or a copied file checksum.
-   *Basis:* `decisions.md#Q-9`, `decisions.md#Q-16`
+7. When copying completes, `monotrope/harness.lock.yaml` records the source commit, the kit-base checksum of each copied file and write-once templates marked `vorlage`, even if verification fails.
+   *Refuted by:* The lock is missing, contains target-merged checksums or omits a copied file or template.
+   *Basis:* `decisions.md#Q-9`, `decisions.md#Q-16`, `decisions.md#Q-20`
 
-8. When update applies a newer kit version, it performs a three-way merge using the pinned old kit, the new kit and the target file.
-   *Refuted by:* A local edit is silently discarded instead of being merged.
-   *Basis:* `decisions.md#Q-9`
+8. When `kit update <target> --ref <newer commit>` applies an update, it three-way merges each tracked file under `monotrope/kit/` against its recorded old kit base and the selected new commit.
+   *Refuted by:* A nonconflicting local edit is discarded or config or work is merged.
+   *Basis:* `decisions.md#Q-9`, `decisions.md#Q-19`, `decisions.md#Q-20`
 
-9. When a three-way merge conflicts, update reports the affected file and preserves the target content for resolution.
-   *Refuted by:* A conflict silently overwrites the target file.
-   *Basis:* `decisions.md#Q-9`
+9. When a text merge conflicts, update writes nonconflicting changes, marks and reports each conflict, exits 3 and records its old base alongside the new pin.
+   *Refuted by:* A conflict is silent, unmarked, lost on the next update, or returns another status.
+   *Basis:* `decisions.md#Q-9`, `decisions.md#Q-19`
 
-10. When install or update completes, it reports changed files and runs the target verification through the kit-format gate list.
-   *Refuted by:* The report omits a changed file or the target gate command does not run.
-   *Basis:* `decisions.md#Q-10`, `decisions.md#Q-16`
+10. When both sides change a binary file, update reports a conflict and preserves the target version without markers.
+   *Refuted by:* The target binary is overwritten or the conflict is unreported.
+   *Basis:* `decisions.md#Q-9`, `decisions.md#Q-19`
 
-11. When verification fails, the command reports failure rather than success.
-   *Refuted by:* A failing target gate produces a successful command result.
-   *Basis:* `decisions.md#Q-10`, `decisions.md#Q-16`
+11. When an upstream deletion meets a locally edited kit file, update keeps and reports that file.
+   *Refuted by:* The local file is silently deleted.
+   *Basis:* `decisions.md#Q-9`, `decisions.md#Q-19`
 
-12. When install or update runs, it does not commit target changes.
-   *Refuted by:* A new target commit appears.
+12. When an upstream addition meets an untracked file in `monotrope/kit/`, update reports a conflict.
+   *Refuted by:* The existing file is silently overwritten.
+   *Basis:* `decisions.md#Q-9`, `decisions.md#Q-19`
+
+13. When update encounters a rename, it treats it as deletion and addition under the same conflict rules.
+   *Refuted by:* A rename silently discards a local edit.
+   *Basis:* `decisions.md#Q-9`, `decisions.md#Q-19`
+
+14. When the old base commit or the selected commit is unavailable locally, install or update exits 2 without target writes.
+   *Refuted by:* The operation writes files, downloads the commit or returns another status.
+   *Basis:* `decisions.md#Q-9`, `decisions.md#Q-18`
+
+15. When install finds `monotrope/` or its lock already present, it exits 2 without writes and points to `kit update`.
+   *Refuted by:* It overwrites the kit, writes files or omits the update direction.
+   *Basis:* `decisions.md#Q-9`, `decisions.md#Q-20`
+
+16. When the target is not a git repository or has uncommitted changes, install or update exits 2 without writes.
+   *Refuted by:* It modifies such a target or returns another status.
+   *Basis:* `decisions.md#Q-16`, `decisions.md#Q-17`
+
+17. When install or update runs, it follows the target repository writing-session admission rules.
+   *Refuted by:* It writes despite another session whose ownership rules forbid the write.
+   *Basis:* `decisions.md#Q-17`
+
+18. When install or update completes copying, it reports each changed file.
+   *Refuted by:* A changed file is missing from the report.
    *Basis:* `decisions.md#Q-16`
 
-13. When the kit or export determines what travels, both use one manifest and the separate export manifest is removed.
-   *Refuted by:* Either consumer uses a second independent classification.
+19. When install or update completes without a merge conflict, it runs the target commands declared in the kit-format gate list under `monotrope/config/`.
+   *Refuted by:* A declared gate is skipped.
+   *Basis:* `decisions.md#Q-10`, `decisions.md#Q-20`
+
+20. When the target gate list is missing or empty, install or update reports that verification did not run and exits 1 after writing files and lock.
+   *Refuted by:* It reports success, fails to explain the missing verification, or leaves no lock.
+   *Basis:* `decisions.md#Q-10`, `decisions.md#Q-16`, `decisions.md#Q-20`
+
+21. When a target gate fails, install or update reports the failure and exits 1.
+   *Refuted by:* A failing gate returns success.
+   *Basis:* `decisions.md#Q-10`, `decisions.md#Q-16`
+
+22. When install creates the target gate skeleton, it excludes the kit probe gate `leerprobe`.
+   *Refuted by:* The skeleton includes the probe gate.
+   *Basis:* `decisions.md#Q-6`, `decisions.md#Q-20`
+
+23. When install or update runs, it makes no target commit.
+   *Refuted by:* The target gains a commit.
+   *Basis:* `decisions.md#Q-16`
+
+24. When kit and export classify source paths, both consume one manifest with one role per prefix and export uses the travelling set.
+   *Refuted by:* A second independent manifest controls export or the two outputs differ.
    *Basis:* `decisions.md#Q-7`
 
-14. When the kit is installed, the runner and pinned Pi travel as code after the model registry lands.
-   *Refuted by:* The runner or Pi is absent, or the runner ships before the registry.
-   *Basis:* `decisions.md#Q-2`, `decisions.md#Q-13`, `decisions.md#Q-18`
+25. When this change is delivered, the runner and pinned Pi files travel with the kit after the model registry has landed.
+   *Refuted by:* The registry is absent or the travelling set lacks the runner or pinned Pi files.
+   *Basis:* `decisions.md#Q-2`, `decisions.md#Q-13`, `decisions.md#Q-18`, `decisions.md#Q-21`
 
-15. When the travelling runner start test runs in a target, it resolves that target’s declared models without a model call.
-   *Refuted by:* The test uses source-repository model choices or calls a model.
-   *Basis:* `decisions.md#Q-4`, `decisions.md#Q-14`
+26. When installation finishes, it reports the Pi installation command without running it or downloading dependencies.
+   *Refuted by:* Installation contacts a package registry or omits the command.
+   *Basis:* `decisions.md#Q-18`
 
-16. When a fresh repository receives the kit, the reference folder layout is created.
-   *Refuted by:* A documented reference directory is missing.
-   *Basis:* `decisions.md#Q-5`, `decisions.md#Q-11`
+27. When the travelling runner start test runs, it resolves models from the project-owned declaration under `monotrope/config/` without a model call.
+   *Refuted by:* It uses the source models or calls a provider.
+   *Basis:* `decisions.md#Q-4`, `decisions.md#Q-14`, `decisions.md#Q-20`
 
-17. When an existing repository receives the kit, layout differences are reported without moving its existing files.
+28. When Pi or a target model declaration is missing, the travelling start test fails with an actionable message, and the skeleton gate list does not run that test until the project adds it.
+   *Refuted by:* The test silently passes, lacks the Pi installation direction, or runs by default.
+   *Basis:* `decisions.md#Q-14`, `decisions.md#Q-18`, `decisions.md#Q-20`
+
+29. When a fresh git repository receives the kit, install creates the reference areas `monotrope/kit/`, `monotrope/config/` and `monotrope/work/`, including project work areas for changes, decisions, ADRs and handovers and configuration skeletons for gates, models, limits and roles.
+   *Refuted by:* An area or skeleton is missing.
+   *Basis:* `decisions.md#Q-5`, `decisions.md#Q-20`
+
+30. When an existing repository receives the kit, install reports differences from the reference layout without moving its existing files.
    *Refuted by:* A difference is omitted or an existing file is moved.
-   *Basis:* `decisions.md#Q-5`, `decisions.md#Q-16`
+   *Basis:* `decisions.md#Q-5`, `decisions.md#Q-16`, `decisions.md#Q-20`
+
+31. When a travelling component resolves a path, kit paths resolve from the kit root and project declarations and work from their respective project roots.
+   *Refuted by:* A planted project-path reference resolves inside the kit or a kit-path reference resolves in project work.
+   *Basis:* `decisions.md#Q-11`, `decisions.md#Q-20`, `decisions.md#Q-22`
+
+32. When the home repository is migrated, its kit, declarations and work move into the same three areas and path references continue to resolve.
+   *Refuted by:* A home component still depends on the old layout or a file is lost.
+   *Basis:* `decisions.md#Q-20`, `decisions.md#Q-22`
+
+33. When the tracked migration script is run on an open branch before merging moved main, it carries that branch’s changes across the move without deleting or abandoning its worktree.
+   *Refuted by:* A representative open branch cannot retain its changes through the script and merge.
+   *Basis:* `decisions.md#Q-22`
+
+34. When the reference layout is installed, project work has `monotrope/work/plans/changes/`, `monotrope/work/decisions/`, `monotrope/work/docs/adr/` and `monotrope/work/docs/journal/handover/`.
+   *Refuted by:* Any listed directory is missing.
+   *Basis:* `decisions.md#Q-5`, `decisions.md#Q-20`
+
+35. When the manifest classifies root integration files, it marks them as write-once `vorlage` templates.
+   *Refuted by:* A root integration has a travelling mechanism role or no template role.
+   *Basis:* `decisions.md#Q-11`, `decisions.md#Q-16`, `decisions.md#Q-18`
+
+36. When the export command runs, it remains available and reads the unified classification.
+   *Refuted by:* The command disappears or reads the removed independent export manifest.
+   *Basis:* `decisions.md#Q-7`
 
 ## Non-goals
 
@@ -105,7 +181,7 @@ Install and update a pinned kit in a project while preserving project ownership 
 
 ## Protected areas
 
-Project-owned files, tracker, decisions, ownership records and existing root integrations remain under project control.
+Receiving projects retain control of their existing files, tracker, decisions, ownership records and root integrations. The home migration preserves begun work on open branches.
 
 ## Definition of Done
 
@@ -116,4 +192,4 @@ Project-owned files, tracker, decisions, ownership records and existing root int
 
 ## Open decisions
 
-[DETAIL] Conflicting updates leave the target file intact and report the conflict, because this preserves the local edit until a person resolves it; the next attempt can be repeated.
+[DETAIL] The work subpaths mirror the existing project concepts and export remains callable, because both choices preserve recognizable work and the existing interface. Empty verification is a failure, and the lock is written before verification, so a failed gate leaves a repeatable base. Text conflicts retain their old base in the lock, so a later update can retry them. These choices and the remaining review details are recorded in `decisions.md` under the first spec review.

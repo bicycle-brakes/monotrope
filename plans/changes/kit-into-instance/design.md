@@ -22,17 +22,17 @@ tags: [design, kit]
 ## Alternatives
 
 - Copy into general project folders: simpler source paths, but collisions require project-specific handling.
-- Put kit-owned files under `monotrope/` and keep root integrations project-owned: isolation costs path adaptation but protects existing projects.
+- Put kit-owned files under `monotrope/kit/`, with project-owned `config/` and `work/` alongside it and root integrations project-owned: isolation costs path adaptation but protects existing projects.
 
 Chosen: the isolated folder, with a pinned three-way update, following decisions Q-9 and Q-11. Merge decides the ADR.
 
 ## Interfaces
 
-The harness command receives a target and a locally available pinned source revision; it reports changes, conflicts and verification results. The installed runner reads the project's model registry and kit-format gate list; the project supplies their contents. No provider is contacted by installation.
+The harness command receives a target and a locally available pinned source revision; it reports changes, conflicts and verification results. The installed runner reads the project's model registry and kit-format gate list under `monotrope/config/`; the project supplies their contents. No provider is contacted by installation.
 
 ## Data model
 
-The unified manifest classifies source paths, reference layout and target ownership. `harness.lock.yaml`, written by install and update, records the source commit and per-file checksums; old source contents must be available locally for three-way update. The project owns its gate and model declarations and root templates after creation.
+The unified manifest classifies source paths and write-once templates. `monotrope/harness.lock.yaml`, written by install and update, records the source commit, kit-base checksums, template flags and old bases for unresolved conflicts; old source contents must be available locally for three-way update. The project owns its gate and model declarations and root templates after creation.
 
 ## ADR draft
 
@@ -43,14 +43,17 @@ Proposed in `docs/adr/0027-kit-instance-boundary.md`; acceptance occurs on merge
 ```mermaid
 flowchart LR
     person["Person: maintainer"] --> harness["Component: harness command"]
-    harness --> kit["Container: monotrope kit in target"]
+    harness --> kit["Container: monotrope/kit mechanics"]
+    kit --> config["Component: project config"]
+    kit --> work["Component: project work"]
     kit --> gates["Component: target gate list"]
     gates --> verify["System: project verification"]
 ```
 
 **Added**
 
-- A pinned, isolated kit and three-way update in the target.
+- A pinned kit, project-owned config and work areas, and three-way update in the target.
+- A repeatable home and open-branch migration to the same layout.
 
 **Changed**
 
