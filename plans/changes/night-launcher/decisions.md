@@ -369,3 +369,20 @@ context: |
   Architecture change: one entry point for every harness (N1), within the repository's central rule list (N4).
 
 In the context of a launcher change parked on nine grouped questions, facing research items only the maintainer can close, we decided N9 as answered (A), to let the change go to its draft, accepting the downside named in the grouped question — 2026-12-08
+
+## Spec review round 1 — details settled by the orchestrator (2026-12-08); nine rows go to the maintainer (S-5, S-6, S-7, S-8, S-10, S-11, S-15, S-17, S-21)
+
+- **[DETAIL] S-1:** the launcher uses the argument builders of `scripts/stage2_session.py` (`cli_argv`), not the `session` verb's dispatch into a Terminal window: an unattended start is headless in the caller's terminal or tmux window and needs no change name or handover (Q-12, N7).
+- **[DETAIL] S-2:** a start through the launcher carries `HARNESS_UNATTENDED=1`; an interactive `stage2.py session` a person starts stays attended.
+- **[DETAIL] S-3:** the installed copy `~/.claude/night.py` becomes a thin call of the repository's launcher, as `tools/antigravity/night.py` does (Q-8); `tools/claude-code/install.sh` keeps shipping the thin file.
+- **[DETAIL] S-4:** `opencode` is a host entry of its own whose adapter delegates to the Pi adapter today (Q-1: one adapter per harness).
+- **[DETAIL] S-9:** both protections are required: a Codex start with only the sandbox, or only the guard, refutes criterion 10.
+- **[DETAIL] S-12:** "cannot express" is judged in the host's native configuration; a rule the native configuration cannot render is enforced by the host's pre-tool guard, and where a host has neither, the tool class is denied (Q-4).
+- **[DETAIL] S-13:** a host that reads a repository file gets a committed, rendered file under the drift gate; the per-run night settings are a temporary overlay, which a test renders and compares.
+- **[DETAIL] S-14:** each adapter starts its host in a non-interactive mode in which a prompt it cannot deny ends the call; the launcher detects nothing by idle time.
+- **[DETAIL] S-16:** unchanged from `docs/WORKFLOW.md`: the wake is delivered by the host's own scheduling or background-completion facility or by an external scheduler (ADR 0026); N6 only rules out building on a host-specific self-wake as the one mechanism.
+- **[DETAIL] S-18:** no fixed absolute path of one maintainer; looking up the home or configuration directory through the environment stays allowed.
+- **[DETAIL] S-19:** SIGINT, SIGTERM and SIGHUP are forwarded to the child; the launcher waits, removes the overlay and exits with 128 plus the signal number.
+- **[DETAIL] S-20:** the launcher's host list is derived from the same registry as CAN_ASK, the parsers and the registrations — one inventory, one test.
+- **[DETAIL] S-22:** the host table has fixed columns for the limitations: asks the host can express, rules it cannot render natively, self-wake, whether the hook sees the environment, host check recorded.
+- **[DETAIL] S-23:** launcher inputs are the command-line arguments, the environment, the settings files and the per-repository declarations; a declaration that names a program is accepted only for the registered host programs.
