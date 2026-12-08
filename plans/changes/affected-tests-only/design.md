@@ -32,11 +32,17 @@ The full verification runner supplies complete per-test coverage observations an
 
 ## Data model
 
-Coverage.py's native database stores per-test contexts and executed paths. Store it under the shared state root in a checkout-specific namespace and snapshot key; a code-written, validated completeness record binds the data, collection configuration and snapshot, published atomically only after a stable successful full run. Failed or partial collection never replaces a valid map. No repository-tracked coverage data is added.
+Coverage.py's native database stores per-test contexts and executed paths. Store it under the shared state root in a checkout-specific namespace and code-snapshot key; a code-written, validated completeness record binds the data, collection configuration and snapshot, published atomically only after a stable successful coverage-enabled full run with all worker and Python child-process data. Data is outside the worktree under the shared state root; retain five code snapshots per checkout. A code snapshot hashes tracked Python contents at a commit, and lookup compares the check’s `against` commit. A pytest plugin is activated by `HARNESS_COVERAGE_MAP=1`; runner-started full checks set the switch, while manual and CI checks opt in. A missing dependency produces a notice and the static fallback. Failed or partial collection never replaces a valid map. No repository-tracked coverage data is added.
 
 ## ADR draft
 
-The proposed amendment is to `docs/adr/0025-targeted-check-after-repair.md` (decision Q-3); it keeps targeted-red and full-verification doctrine and adds the coverage union and safe fallback. The separate numbered draft supplied with this drafting invocation is a draft artifact only, not a proposal to adopt a new ADR number.
+The proposed dated amendment to `docs/adr/0025-targeted-check-after-repair.md` (decision Q-3) records the following draft, subject to the snapshot decision in the spec:
+
+**Context:** Static whole-file closure can miss runtime relationships; coverage adds a persisted local input but may be unavailable or incomplete.
+
+**Decision:** Union valid measured coverage with the existing static selection, retaining all existing refusals and falling back to static selection when coverage is unavailable. A failed targeted check remains failed; targeted green never replaces full verification.
+
+**Consequences:** The union can select more tests and adds a locked dependency and local state; it cannot alone reduce the existing selection. The maintainer decides the amendment by merge; no new ADR file or number is proposed.
 
 ## Architecture delta
 
