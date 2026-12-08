@@ -421,3 +421,7 @@ Stage-2 call, 2026-12-05: repair · attempt 3 · route stage-1 · endpoint claud
 > ```
 
 Stage-2 call, 2026-12-05: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1417 files, 6679 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1417 files, 7007 commits, 12 rules.
+
+Runner restoration, 2026-12-08: repair · attempt 1 · route codex — lifecycle fields: plans/changes/night-allow-list/plan.md, plans/changes/night-allow-list/spec.md — unchanged

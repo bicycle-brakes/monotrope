@@ -44,7 +44,18 @@ RECORDED_SHELL_RULES = [
     "Bash(tools/pi/*)",
     "Bash(bash tools/*)",
     "Bash(make *)",
-    "Bash(git *)",
+    "Bash(git status *)",
+    "Bash(git diff *)",
+    "Bash(git log *)",
+    "Bash(git add *)",
+    "Bash(git commit *)",
+    "Bash(git fetch *)",
+    "Bash(git merge *)",
+    "Bash(git push *)",
+    "Bash(git worktree *)",
+    "Bash(git rev-parse *)",
+    "Bash(git show *)",
+    "Bash(git branch *)",
     "Bash(gh pr create *)",
     "Bash(gh pr view *)",
     "Bash(gh pr list *)",
@@ -68,7 +79,6 @@ RECORDED_SHELL_RULES = [
 ]
 RECORDED_PATH_RULES = [
     "Read(~/.local/state/coding-harness/**)",
-    "Write(~/.local/state/coding-harness/**)",
     "Edit(~/.local/state/coding-harness/**)",
     "Read(~/.claude/**)",
 ]
@@ -205,7 +215,7 @@ def test_inherited_asks_become_denies(workspace: SimpleNamespace, scope: str) ->
     overlay = recorded_overlay(workspace)
     assert overlay["permissions"]["defaultMode"] == "dontAsk"
     assert "ask" not in overlay["permissions"], "an inherited ask survived as an ask in the night settings"
-    assert overlay["permissions"]["deny"] == [ASK_RULE]
+    assert overlay["permissions"]["deny"] == ["Bash(git config *)", "Bash(git -c *)", ASK_RULE]
 
 
 def test_launcher_forces_noninteractive_permissions(workspace: SimpleNamespace) -> None:
@@ -230,7 +240,7 @@ def test_launcher_forces_noninteractive_permissions(workspace: SimpleNamespace) 
     assert overlay["permissions"]["allow"] == RECORDED_ALLOW
     deny = overlay["permissions"]["deny"]
     assert len(deny) == len(set(deny)), "the overlay repeats a deny rule"
-    assert set(deny) == {ASK_RULE, DENY_RULE, "Bash(rm -rf /)"}
+    assert set(deny) == {ASK_RULE, DENY_RULE, "Bash(rm -rf /)", "Bash(git config *)", "Bash(git -c *)"}
     assert set(overlay) == {"permissions"}, "inherited non-permission settings must stay in their native layers"
     assert recorded(workspace, ".lifetime").read_text(encoding="utf-8") == "True 0o700"
     assert not Path(argv[1]).exists(), "the overlay outlived the child"
@@ -335,7 +345,7 @@ def test_a_missing_optional_layer_is_read_as_absent(workspace: SimpleNamespace, 
         "project": (project_settings(workspace), {"permissions": {"deny": [DENY_RULE]}}),
         "local": (local_settings(workspace), {"permissions": {"deny": ["mcp__omnigent__sys_os_shell"]}}),
     }
-    expected: set[str] = set()
+    expected: set[str] = {"Bash(git config *)", "Bash(git -c *)"}
     for scope, (path, data) in layers.items():
         if absent not in ("none", scope):
             write_settings(path, data)
@@ -372,7 +382,7 @@ def test_the_project_root_is_the_git_worktree_or_the_working_directory(
     write_settings(repo / ".claude" / "settings.json", {"permissions": {"ask": [ASK_RULE]}})
     done = run_night(workspace, "-p", "night check", cwd=repo / "sub")
     assert done.returncode == 0, done.stderr
-    assert recorded_overlay(workspace)["permissions"]["deny"] == [ASK_RULE]
+    assert recorded_overlay(workspace)["permissions"]["deny"] == ["Bash(git config *)", "Bash(git -c *)", ASK_RULE]
 
 
 def test_the_night_fragment_carries_the_mode_and_no_ask() -> None:
@@ -555,7 +565,7 @@ def test_matching_origin_worktree_rules_use_absolute_root(
     assert done.returncode == 0, done.stderr
     allow = recorded_overlay(workspace)["permissions"]["allow"]
     assert f"Edit(//{top.lstrip('/')}/**)" in allow, allow
-    assert f"Write(//{top.lstrip('/')}/**)" in allow, allow
+    assert not any(rule.startswith("Write(") for rule in allow), allow
     for rule in RECORDED_ALLOW:
         assert rule in allow, f"the recorded rule {rule!r} was displaced by the worktree rules"
     assert not any(WORKTREE_PLACEHOLDER in rule for rule in allow), "the placeholder itself survived into the overlay"
@@ -616,6 +626,8 @@ def test_sourced_denies_and_asks_are_preserved(workspace: SimpleNamespace) -> No
     assert done.returncode == 0, done.stderr
     permissions = recorded_overlay(workspace)["permissions"]
     assert permissions["deny"] == [
+        "Bash(git config *)",
+        "Bash(git -c *)",
         "Bash(git push *main*)",
         "Bash(git status)",
         "Bash(wc *)",
@@ -801,3 +813,51 @@ def test_checkout_origin_is_listed() -> None:
     assert identity is not None, f"the origin {origin!r} does not parse"
     listed = night.repositories_from_fragment(json.loads(NIGHT_FRAGMENT.read_text(encoding="utf-8")))
     assert night.repository_listed(identity, listed), f"the fragment does not list this checkout's origin {origin!r}"
+
+
+def test_git_permissions_are_narrowed() -> None:
+    permissions = json.loads(NIGHT_FRAGMENT.read_text())["permissions"]
+    assert "Bash(git *)" not in permissions["allow"]
+    assert {"Bash(git config *)", "Bash(git -c *)"} <= set(permissions["deny"])
+    for command in (
+        "status",
+        "diff",
+        "log",
+        "add",
+        "commit",
+        "fetch",
+        "merge",
+        "push",
+        "worktree",
+        "rev-parse",
+        "show",
+        "branch",
+    ):
+        assert f"Bash(git {command} *)" in permissions["allow"]
+
+
+def test_fragment_omits_ignored_write_rules() -> None:
+    allow = json.loads(NIGHT_FRAGMENT.read_text())["permissions"]["allow"]
+    assert not any(rule.startswith("Write(") for rule in allow)
+
+
+@pytest.mark.parametrize("root", ["/", "/tmp/a)b", "/tmp/a(b", "/tmp/a*b"])
+def test_unsafe_worktree_path_is_refused(root: str) -> None:
+    with pytest.raises(ValueError, match="unsafe worktree path"):
+        night.expand_worktree_rule(WORKTREE_EDIT, Path(root))
+
+
+def test_installer_refuses_missing_scripts_before_writing(tmp_path: Path) -> None:
+    import shutil
+
+    copied = tmp_path / "kit"
+    shutil.copytree(INSTALLER.parent, copied)
+    home = tmp_path / "home"
+    home.mkdir()
+    result = subprocess.run(
+        ["/bin/bash", str(copied / "install.sh")], env=installer_env(home), capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 2
+    assert "night_session.py" in result.stderr
+    assert "terminal_dispatch.py" in result.stderr
+    assert not (home / ".claude").exists()

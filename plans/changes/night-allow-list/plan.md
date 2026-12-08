@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-05
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-oswk
@@ -34,7 +34,9 @@ Starts unless you say stop.
 4. Change `tests/test_night_profile.py` and `tests/test_stage2_session.py` for the ledger below, using temporary homes and profiles, Git repositories with matching SSH and HTTPS origins and nonmatching origins, and stand-ins. Exercise missing and unreadable origin, paths and messages with shell metacharacters, leading profile flags, installation backups and dispatch failures. Preserve the existing Stage-2 tests.
 5. Run `python3 -m pytest tests/test_night_profile.py tests/test_stage2_session.py`, then `python3 scripts/jobs.py start -- make verify` and inspect the detached job result. With the maintainer's consent, probe the installed Claude Code as specified in criteria 14–17 in disposable files: an inside Edit must succeed; an Edit outside both the worktree and `~/.local/state/coding-harness/` must be denied; an Edit of `.omnigent/config.yaml` inside the worktree must be denied by the sourced deny; and `wc` must be denied by a probe-only `Bash(wc *)` ask in a scratch clone’s local settings despite the overlapping allow. The same probe also starts the installed launcher once with a first prompt that begins with a profile flag (`night.py -- --settings other.json`) and records that Claude Code takes it as prompt text, not as an option, for criterion 9. Record version, date, worktree, operations and results in the pull request; stop on a mismatch without adding permissions.
 
-The recorded allow set is `Bash(python3 scripts/*)`, `Bash(.venv/bin/python *)`, `Bash(tools/bd *)`, `Bash(tools/pi/*)`, `Bash(bash tools/*)`, `Bash(make *)`, `Bash(git *)`, `Bash(gh pr create *)`, `Bash(gh pr view *)`, `Bash(gh pr list *)`, `Bash(gh pr checks *)`, `Bash(gh run view *)`, `Bash(gh run list *)`, `Bash(caffeinate *)`, `Bash(sleep *)`, `Bash(mkdir *)`, `Bash(ls *)`, `Bash(ps *)`, `Bash(date *)`, `Bash(date)`, `Bash(cat *)`, `Bash(grep *)`, `Bash(/usr/bin/grep *)`, `Bash(head *)`, `Bash(tail *)`, `Bash(wc *)`, `Bash(set -o pipefail*)`; Read, Write and Edit on `~/.local/state/coding-harness/**`; Read on `~/.claude/**`; and Edit and Write on the matching worktree.
+The recorded allow set is `Bash(python3 scripts/*)`, `Bash(.venv/bin/python *)`, `Bash(tools/bd *)`, `Bash(tools/pi/*)`, `Bash(bash tools/*)`, `Bash(make *)`, Git subcommands `status`, `diff`, `log`, `add`, `commit`, `fetch`, `merge`, `push`, `worktree`, `rev-parse`, `show` and `branch`, `Bash(gh pr create *)`, `Bash(gh pr view *)`, `Bash(gh pr list *)`, `Bash(gh pr checks *)`, `Bash(gh run view *)`, `Bash(gh run list *)`, `Bash(caffeinate *)`, `Bash(sleep *)`, `Bash(mkdir *)`, `Bash(ls *)`, `Bash(ps *)`, `Bash(date *)`, `Bash(date)`, `Bash(cat *)`, `Bash(grep *)`, `Bash(/usr/bin/grep *)`, `Bash(head *)`, `Bash(tail *)`, `Bash(wc *)`, `Bash(set -o pipefail*)`; Read and Edit on `~/.local/state/coding-harness/**`; Read on `~/.claude/**`; and Edit on the matching worktree.
+
+The live probe also runs one command under each of `Bash(python3 scripts/*)`, `Bash(bash tools/*)` and `Bash(tools/pi/*)` and records the outcomes. Git config and `git -c` are denied; missing Git subcommands are not allowed.
 
 ## Criterion ledger
 
@@ -51,10 +53,11 @@ The recorded allow set is `Bash(python3 scripts/*)`, `Bash(.venv/bin/python *)`,
 - 11: tests/test_stage2_session.py::test_night_dispatch_failure_is_reported — a failed dispatch reports success.
 - 12: tests/test_night_profile.py::test_install_backs_up_night_command_and_fragment — an asset is missing or overwritten without backup.
 - 13: tests/test_stage2_session.py::test_night_uses_shared_terminal_dispatch — night bypasses the shared dispatch.
-- 14: not a test — the live probe performs an Edit inside the matching worktree and requires success.
+- 14: not a test — the live probe performs an Edit inside the matching worktree and requires success; it also records one command under each of the three shell prefix rules.
 - 15: not a test — the live probe performs an Edit outside the matching worktree and the permitted state directory and requires denial.
 - 16: not a test — the live probe attempts an Edit of `.omnigent/config.yaml` inside the worktree and requires denial despite the overlapping allow.
 - 17: not a test — the live probe attempts `wc` with a probe-only `Bash(wc *)` ask in a scratch clone’s local settings and requires denial without waiting despite the overlapping allow.
+- 19: tests/test_night_profile.py::test_unsafe_worktree_path_is_refused — unsafe roots are refused.
 - 18: tests/test_stage2_session.py::test_night_preserves_caller_profile — the dispatched session loses or changes `CLAUDE_CONFIG_DIR`.
 
 ## Do not touch
@@ -74,3 +77,4 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 2026-12-05 03:27:46–03:29:26 UTC, 99 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-05 03:29:46–03:30:47 UTC, 61 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-05 03:31:07–03:52:12 UTC, 1265 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-08 12:32:07–13:07:01 UTC, 2094 s — repair · attempt 1 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `tools/claude-code/README.md` is an input kind the targeted selector does not cover · measured by the runner

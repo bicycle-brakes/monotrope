@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-05
+updated: 2026-12-08
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -2466,14 +2466,14 @@ a temporary directory for the child's lifetime. The overlay also carries the
 fragment's recorded allow list (`tools/claude-code/night-settings.json`): the
 recorded shell commands and user-level path reads, and — only in a Git worktree
 whose origin matches, by host, owner and name, a repository the fragment lists
-under `nightRepositories` — Edit and Write on that worktree's absolute root in
+under `nightRepositories` — Edit on that worktree's absolute root in
 Claude Code's absolute `//` form. Elsewhere those repository rules are
 omitted, and sourced denies and asks stay in force beside the allows. From a
 running session, `/night <message>` starts the same profile in a new terminal
 of the invoking directory — the launcher installed in the calling profile, the
 message as the first prompt of an interactive session — through the one shared
 terminal dispatch (`scripts/terminal_dispatch.py`); it refuses without a
-message or outside a matching checkout, and only the person can invoke it. A
+message, outside a matching checkout, or inside an unattended night session, and only the person can invoke it. A
 denied action therefore
 returns control at once instead of waiting for a person: the session continues
 with an authorised alternative, or parks the denied step and records it — it

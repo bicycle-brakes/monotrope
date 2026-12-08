@@ -205,7 +205,10 @@ def expand_worktree_rule(rule: str, worktree_root: Path | None) -> str:
         return rule
     if worktree_root is None:
         return ""
-    return rule.replace(WORKTREE_PLACEHOLDER, str(worktree_root).lstrip("/"))
+    root = str(worktree_root).lstrip("/")
+    if not root or any(char in root for char in "()*"):
+        raise ValueError(f"unsafe worktree path for permission rule: {worktree_root}")
+    return rule.replace(WORKTREE_PLACEHOLDER, root)
 
 
 def build_overlay(fragment: dict, layers: list[dict], worktree_root: Path | None = None) -> dict:
@@ -230,7 +233,7 @@ def build_overlay(fragment: dict, layers: list[dict], worktree_root: Path | None
     expanded = [rule for rule in (expand_worktree_rule(rule, worktree_root) for rule in allow) if rule]
     if expanded:
         permissions["allow"] = expanded
-    deny: list[str] = []
+    deny = list(permissions.get("deny", []))
     for layer in layers:
         sourced = layer.get("permissions") or {}
         for kind in ("deny", "ask"):

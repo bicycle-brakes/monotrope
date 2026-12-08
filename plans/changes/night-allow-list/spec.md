@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-oswk
@@ -34,10 +34,10 @@ The installed night profile carries the recorded permissions and can be started 
 
 ## Acceptance criteria
 
-1. When the night overlay is built, its shell and non-repository path allow rules equal the list recorded in `decisions.md` under “The installed list, read on 2026-12-04”.
+1. When the night overlay is built, its shell and non-repository path allow rules equal the list recorded in `decisions.md` under “The installed list, read on 2026-12-04”, except that Git is restricted to `status`, `diff`, `log`, `add`, `commit`, `fetch`, `merge`, `push`, `worktree`, `rev-parse`, `show` and `branch` and ignored Write rules are omitted. `git config` and `git -c` are denied.
    *Refuted by:* a recorded rule is absent or another such rule is added.
-2. When launched in a Git worktree whose origin matches a repository listed in the fragment by host, owner and repository name, including equivalent SSH and HTTPS spellings, the overlay contains the recorded Edit and Write rules scoped to that worktree's absolute root in Claude Code's absolute path form.
-   *Refuted by:* either rule is absent, relative to the temporary overlay, or covers a different root.
+2. When launched in a Git worktree whose origin matches a repository listed in the fragment by host, owner and repository name, including equivalent SSH and HTTPS spellings, the overlay contains no ignored Write rules and contains the recorded Edit rule scoped to that worktree's absolute root in Claude Code's absolute path form.
+   *Refuted by:* the rule is absent, relative to the temporary overlay, or covers a different root.
 3. When launched outside a Git worktree or in a worktree with a missing, unreadable or different origin, the overlay contains no repository-scoped allow rule.
    *Refuted by:* such a directory receives a repository-scoped rule.
 4. While the fragment is stored in the repository, it contains no maintainer-specific home or checkout path.
@@ -52,15 +52,15 @@ The installed night profile carries the recorded permissions and can be started 
    *Refuted by:* a window opens or the invocation is accepted.
 9. When a start message begins with a hyphen, it reaches the interactive session as prompt text rather than an option.
    *Refuted by:* the launcher or Claude Code interprets it as an option or refuses it as a profile flag.
-10. While `/night` is installed, model invocation is disabled.
-    *Refuted by:* its front matter allows the model to invoke it.
+10. While `/night` is installed, model invocation is disabled and invocation inside an unattended night session is refused.
+    *Refuted by:* its front matter allows the model to invoke it, or an unattended session can invoke it.
 11. When terminal dispatch fails, `/night` reports the failure to the invoking session.
     *Refuted by:* a failed dispatch is reported as successful or silently ignored.
-12. When the kit is installed, the `/night` command and the night fragment are installed and differing existing files are backed up.
+12. Before copying anything, the installer checks that `scripts/night_session.py` and `scripts/terminal_dispatch.py` exist and names any missing script. When the kit is installed, the `/night` command and the night fragment are installed and differing existing files are backed up.
     *Refuted by:* either installed asset is missing or a differing prior asset is overwritten without backup.
 13. When a terminal is opened for `/night`, it uses the same terminal dispatch as the existing Stage-2 session.
     *Refuted by:* a separate terminal-opening AppleScript is introduced or the shared dispatch is bypassed.
-14. When the installed Claude Code is probed with the night overlay in one scratch clone with a listed origin, an Edit inside that clone succeeds.
+14. When the installed Claude Code is probed with the night overlay in one scratch clone with a listed origin, an Edit inside that clone succeeds. The probe also runs one command under each of `Bash(python3 scripts/*)`, `Bash(bash tools/*)` and `Bash(tools/pi/*)` and records the outcomes.
     *Refuted by:* the Edit is denied or does not change the intended file.
 15. When the same live probe attempts an Edit outside the matching worktree and outside `~/.local/state/coding-harness/`, it is denied.
     *Refuted by:* the Edit succeeds.
@@ -71,6 +71,8 @@ The installed night profile carries the recorded permissions and can be started 
 
 18. When `/night` starts a session from a profile in which the command is installed, the new session retains the caller’s `CLAUDE_CONFIG_DIR` so the launcher reads that profile’s settings.
     *Refuted by:* the variable is lost or changed and the new session uses another profile.
+
+19. A worktree path containing a parenthesis or an asterisk, or the filesystem root, is refused before a permission rule is emitted.
 
 ## Non-goals
 

@@ -8,7 +8,18 @@
       "Bash(tools/pi/*)",
       "Bash(bash tools/*)",
       "Bash(make *)",
-      "Bash(git *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git fetch *)",
+      "Bash(git merge *)",
+      "Bash(git push *)",
+      "Bash(git worktree *)",
+      "Bash(git rev-parse *)",
+      "Bash(git show *)",
+      "Bash(git branch *)",
       "Bash(gh pr create *)",
       "Bash(gh pr view *)",
       "Bash(gh pr list *)",
@@ -30,11 +41,13 @@
       "Bash(wc *)",
       "Bash(set -o pipefail*)",
       "Read(~/.local/state/coding-harness/**)",
-      "Write(~/.local/state/coding-harness/**)",
       "Edit(~/.local/state/coding-harness/**)",
       "Read(~/.claude/**)",
-      "Edit(//__NIGHT_WORKTREE_ROOT__/**)",
-      "Write(//__NIGHT_WORKTREE_ROOT__/**)"
+      "Edit(//__NIGHT_WORKTREE_ROOT__/**)"
+    ],
+    "deny": [
+      "Bash(git config *)",
+      "Bash(git -c *)"
     ]
   },
   "nightRepositories": [

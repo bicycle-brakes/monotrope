@@ -7,7 +7,7 @@
 #   tools/claude-code/install.sh           copy the files, merge settings.json
 #   tools/claude-code/install.sh --check   say what differs; change nothing
 #
-# This directory is the source. Change a file here, then reinstall; a file
+# This directory and the repository scripts/ directory are the sources. Reinstall after changes; a file
 # edited only in ~/.claude is overwritten by the next install. --check shows
 # that first, and every file an install replaces is kept beside it as
 # <name>.bak-<timestamp>.
@@ -44,6 +44,14 @@ source_file() {
 for tool in jq git perl; do
   command -v "$tool" >/dev/null || { echo "missing: $tool (required)" >&2; exit 2; }
 done
+missing_scripts=0
+for required in night_session.py terminal_dispatch.py; do
+  if [ ! -f "$repo_scripts/$required" ]; then
+    echo "missing: $repo_scripts/$required (required)" >&2
+    missing_scripts=1
+  fi
+done
+[ "$missing_scripts" -eq 0 ] || exit 2
 command -v claude >/dev/null || echo "note: 'claude' not on PATH — the rolling recap and the session note stay empty"
 command -v bd >/dev/null || echo "note: 'bd' not on PATH — the beads line stays hidden"
 
