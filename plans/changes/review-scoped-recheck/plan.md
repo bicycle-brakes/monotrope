@@ -49,22 +49,38 @@ Wait for the detached full verification and inspect its exit before phase 6.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_scoped_recheck_first_review_heading — a prefix or quoted heading narrows the first review.
-- 2: not yet written tests/test_stage2.py::test_scoped_recheck_serious_findings — non-MINOR severity or a rejected MAJOR selects repair scope.
-- 3: not yet written tests/test_stage2.py::test_scoped_recheck_minor_repair_range — a qualifying minor-only review omits the repair or mechanism.
-- 4: not yet written tests/test_stage2.py::test_scoped_recheck_uncertain_evidence_falls_back — clean or uncertain evidence narrows, refuses, or hides the fallback reason.
-- 5: not yet written tests/test_stage2.py::test_scoped_recheck_requires_full_verification — a failed full check permits a call.
-- 6: not yet written tests/test_stage2.py::test_scoped_recheck_fresh_read_only_session — a prior session is reused.
+- 1: tests/test_stage2.py::test_scoped_recheck_first_review_heading — a prefix or quoted heading narrows the first review.
+- 2: tests/test_stage2.py::test_scoped_recheck_serious_findings — non-MINOR severity or a rejected MAJOR selects repair scope.
+- 3: tests/test_stage2.py::test_scoped_recheck_minor_repair_range — a qualifying minor-only review omits the repair or mechanism.
+- 4: tests/test_stage2.py::test_scoped_recheck_uncertain_evidence_falls_back — clean or uncertain evidence narrows, refuses, or hides the fallback reason.
+- 5: tests/test_stage2.py::test_scoped_recheck_requires_full_verification — a failed full check permits a call.
+- 6: tests/test_stage2.py::test_scoped_recheck_fresh_read_only_session — a prior session is reused.
 - 7: not a test — phase-6 review checks the orchestrator's judgement and disposition against the workflow and accepted-limit conditions.
-- 8: not yet written tests/test_finding_duplicates.py::test_moved_findings_require_minor_and_one_bead — a moved MAJOR or two collecting beads pass.
+- 8: tests/test_finding_duplicates.py::test_moved_findings_require_minor_and_one_bead — a moved MAJOR or two collecting beads pass.
 - 9: not a test — phase-6 review checks that serious and ineligible findings remain in the change.
 - 10: not a test — phase-6 review checks that the structural-remedy rule remains authoritative in the workflow.
-- 11: not yet written tests/test_stage2.py::test_scoped_recheck_consumed_ladder — consumed-ladder re-checks ignore severity or change the next verb.
-- 12: not yet written tests/test_stage2.py::test_scoped_recheck_doctrine_consistency — a listed governing text contradicts the scoped rule or full verification.
-- 13: not yet written tests/test_stage2.py::test_scoped_recheck_repair_inputs — range, files or addressed rows are missing, or rejected and older rows are included.
+- 11: tests/test_stage2.py::test_scoped_recheck_consumed_ladder — consumed-ladder re-checks ignore severity or change the next verb.
+- 12: tests/test_stage2.py::test_scoped_recheck_doctrine_consistency — a listed governing text contradicts the scoped rule or full verification.
+- 13: tests/test_stage2.py::test_scoped_recheck_repair_inputs — range, files or addressed rows are missing, or rejected and older rows are included.
 - 14: not a test — phase-6 review checks the by-hand instructions and recorded scope against the workflow.
+
+## Open after the implementation attempt (2026-12-08)
+
+[DECISION] The ADR amendments of build step 4 cannot land as the records stand.
+The recorded answer to the ADR question is `no`
+(`decisions/answers/review-scoped-recheck/adr.yaml`), and the gate
+`interview-minimums` was red because the spec header claimed ADR 0017 and
+ADR 0021 under `adr_files`. The implementation attempt removed that header line
+so the header agrees with the answer. An edit under `docs/adr/` now needs the
+claim back, an answer that allows it and five counted interview records
+(`decisions.md` holds four). The maintainer decides before step 4 edits an ADR.
+
+Also left for step 4: the two prompts, criterion 11 of ladder-next-step, and
+adding each amended text to `SCOPED_DOCTRINE` in `tests/test_stage2.py`. Until
+then the test of criterion 12 reads `docs/WORKFLOW.md` only.
 
 ## Time used
 
 2026-12-08 18:38:33–18:41:52 UTC, 199 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-08 19:25:47–19:29:13 UTC, 207 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-08 20:55:48–21:52:50 UTC, 3421 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

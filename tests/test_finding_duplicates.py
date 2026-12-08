@@ -93,6 +93,33 @@ def test_new_duplicate_form_gate(tmp_path):
     assert any("c2" in line for line in gate.measure(root, canonical, added)), "a new file was not checked"
 
 
+def test_moved_findings_require_minor_and_one_bead(tmp_path):
+    """Criterion 8. Planted fault: a moved MAJOR row or a second collecting bead passes the gate."""
+
+    def block(*rows: tuple[str, str, str]) -> str:
+        lines = [ROW.replace("MAJOR", severity).format(id=row_id, status=status) for row_id, severity, status in rows]
+        return "## Phase 6 — Codex, 2026-12-08\n\n" + "\n".join(lines) + "\n\n"
+
+    root, base = base_repo(tmp_path, {PATH: HEADER})
+    moved = "rejected — moved to bead demo-a1"
+    good = block(("F-1", "MINOR", moved)) + block(
+        ("F-2", "MINOR", moved + ": a rare edge case"),
+        ("F-3", "MAJOR", "rejected — accepted limit, follow-up bead demo-b2"),
+    )
+    head = commit(root, {PATH: HEADER + good})
+    assert gate.measure(root, base, head) == [], "same-bead MINOR rows or another rejected form were refused"
+
+    for severity in ("MAJOR", "BLOCKER", "Minor"):
+        head = commit(root, {PATH: HEADER + block(("F-1", severity, moved))})
+        found = gate.measure(root, base, head)
+        assert len(found) == 1 and "F-1" in found[0], f"a moved {severity} row passed"
+
+    two = block(("F-1", "MINOR", moved)) + block(("F-2", "MINOR", "rejected — moved to bead demo-b2"))
+    head = commit(root, {PATH: HEADER + two})
+    found = gate.measure(root, base, head)
+    assert len(found) == 1 and "demo-a1" in found[0] and "demo-b2" in found[0], "two collecting beads passed"
+
+
 def test_new_duplicate_form_gate_keeps_moved_rows(tmp_path):
     rows = [(f"L1-{number}", "fixed") for number in range(3, 30)]
     history = table(("L1-1", "fixed"), ("L1-2", "rejected — Same as L1-1"), *rows)

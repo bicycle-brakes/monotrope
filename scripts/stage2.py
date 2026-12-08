@@ -202,6 +202,7 @@ import check_frontmatter_current  # noqa: E402
 import check_interview_minimums  # noqa: E402
 import check_question_context  # noqa: E402
 import ci_gates  # noqa: E402
+import findings_reader  # noqa: E402
 import jobs  # noqa: E402
 import leakcheck  # noqa: E402
 import merge_guard  # noqa: E402
@@ -2261,10 +2262,11 @@ def checked_prompt(
     return result
 
 
-def call_line(verb: str, endpoint: tuple[str, str, str | None], result) -> str:
+def call_line(verb: str, endpoint: tuple[str, str, str | None], result, reason: str | None = None) -> str:
     """The one audit line of one checked call."""
+    why = f" · reason {reason}" if reason else ""
     return (
-        f"Stage-2 call, {today()}: {verb} · endpoint {endpoint[0]} · model {endpoint[1]} · "
+        f"Stage-2 call, {today()}: {verb} · endpoint {endpoint[0]} · model {endpoint[1]}{why} · "
         f"leak check clean over {result.files} files, {result.commits} commits, {result.rules} rules."
     )
 
@@ -2275,12 +2277,13 @@ def begin_call(
     endpoint: tuple[str, str, str | None],
     prompt: str,
     admission_problem: Callable[[Path, str], str | None] | None = None,
+    reason: str | None = None,
 ) -> None:
     """The admission, the leak check and the call line - for this one call, immediately before it."""
     result = checked_prompt(ctx, endpoint, prompt, admission_problem)
     if not ctx.findings.exists():
         ctx.findings.write_text(findings_header(ctx, producer_for(endpoint)), encoding="utf-8")
-    append(ctx.findings, call_line(verb, endpoint, result))
+    append(ctx.findings, call_line(verb, endpoint, result, reason))
 
 
 def begin_work_call(
@@ -5340,6 +5343,164 @@ def require_fresh_full_verification(root: Path, change: str) -> str:
     return head
 
 
+WHOLE_CHANGE_SCOPE = "Scope of this review: the whole change."
+
+
+@dataclass(frozen=True)
+class ReviewScope:
+    """What one phase-6 call reads: the instruction for the reviewer and the note for its call line."""
+
+    instruction: str = WHOLE_CHANGE_SCOPE
+    note: str | None = None  # None on a first review, which has no scope to explain
+
+
+class WholeChange(Exception):
+    """Why a re-check cannot be narrowed to its repair."""
+
+
+def _preceding_phase6_block(text: str) -> tuple[str, list[list[str]], int]:
+    """(reviewed commit, rows, heading line) of the newest phase-6 block, read by the strict grammar.
+
+    The heading grammar is the findings reader's. When the newest line that begins `## Phase 6` is
+    not that block's heading, or a row or the reviewed commit cannot be read, nothing is narrowed.
+    """
+    lines = list(findings_reader.scan(text))
+    headings = [
+        line.position
+        for line in lines
+        if line.kind == "heading" and not line.setext and findings_reader.heading_kind(line.heading) == "phase6"
+    ]
+    by_prefix = [
+        number
+        for number, raw in enumerate(findings_reader.physical_lines(text), start=1)
+        if raw.startswith("## Phase 6")
+    ]
+    if not headings or by_prefix[-1:] != headings[-1:]:
+        raise WholeChange("the newest `## Phase 6` line is not a heading of the form `## Phase 6 — <who>, <date>`")
+    start = headings[-1]
+    rows: list[list[str]] = []
+    reviewed: list[str] = []
+    previous = ""
+    commit_line = re.compile(rf"{re.escape(REVIEWED_COMMIT_KEY)}([0-9a-f]{{40}})[ \t]*")
+    for line in lines:
+        if line.position <= start:
+            continue
+        if line.kind == "kept" or (line.kind == "heading" and re.match(r"#{1,2}(?!#)", line.heading or "")):
+            break
+        if line.kind == "broken" or line.gap or (line.kind == "text" and previous == "row"):
+            raise WholeChange("a row of the preceding phase-6 block cannot be read")
+        previous = line.kind
+        if match := commit_line.fullmatch(line.raw):
+            reviewed.append(match.group(1))
+        if line.kind != "row":
+            continue
+        cells = list(line.cells or ())
+        if findings_reader.furniture(cells):
+            continue
+        if len(cells) not in findings_reader.ROW_WIDTHS["phase6"]:
+            raise WholeChange("a row of the preceding phase-6 block has an unreadable severity")
+        rows.append(cells)
+    if not rows:
+        raise WholeChange("the preceding phase-6 block has no finding row")
+    serious = [cells[0] for cells in rows if cells[1] != "MINOR" or mechanism_exempt(cells)]
+    if serious:
+        raise WholeChange(
+            f"the preceding round has a row that is not exactly MINOR or is an ambiguity: {', '.join(serious)}"
+        )
+    if len(reviewed) != 1:
+        raise WholeChange("the preceding phase-6 block has no single readable `Reviewed commit:` line")
+    return reviewed[0], rows, start
+
+
+def _disputed_loop_rows(text: str, after: int) -> list[str]:
+    """The released loop rows below line `after` that a phase-6 mark disagrees with."""
+    disputed: list[str] = []
+    inside = False
+    for number, line in enumerate(findings_reader.physical_lines(text), start=1):
+        if line.startswith("## "):
+            inside = number > after and line.startswith(RELEASE_HEADING)
+            continue
+        if inside and KEPT_FROM.match(line):
+            inside = False
+        cells = split_row(line) if inside else None
+        if cells and len(cells) == len(RELEASED_COLUMNS) and cells[-1].lstrip("*_` ").lower().startswith("disagree"):
+            disputed.append(cells[0])
+    return disputed
+
+
+def _repair_files(root: Path, change: str, reviewed: str, head: str) -> list[str]:
+    """The files of the non-merge commits on HEAD's first-parent chain after the reviewed commit.
+
+    A merge stays out only when the admission command accepts it as a clean merge of main
+    (`enqueue_pr.commit_problems`), measured against `refs/remotes/origin/main` as it stands.
+    """
+    import enqueue_pr
+
+    chain = _git_output(root, "rev-list", "--first-parent", head).split()
+    if reviewed not in chain:
+        raise WholeChange(f"the reviewed commit {reviewed[:12]} is not on HEAD's first-parent chain")
+    files: set[str] = set()
+    for commit in chain[: chain.index(reviewed)]:
+        parents = _git_output(root, "rev-list", "--parents", "-n", "1", commit).split()[1:]
+        if len(parents) == 1:
+            options = ("-r", "--no-commit-id", "--no-renames", "--name-only", "-z")
+            raw = _git_bytes(root, "diff-tree", *options, parents[0], commit)
+            files.update(os.fsdecode(path) for path in raw.split(b"\0") if path)
+            continue
+        try:
+            main = _git_output(root, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}").strip()
+            problems = enqueue_pr.commit_problems(root, commit, parents, change, main)
+        except enqueue_pr.Unreadable as error:
+            raise WholeChange(f"merge {commit[:12]} could not be judged ({one_line(error)})") from error
+        if problems:
+            raise WholeChange(problems[0])
+    return sorted(files)
+
+
+def review_scope(root: Path, change: str, text: str, head: str) -> ReviewScope:
+    """What this phase-6 call reads; `review` is the one caller (plans/changes/review-scoped-recheck).
+
+    A re-check narrows to the repair only when every row of the preceding block is exactly MINOR and
+    the repair can be established from the record and the history. Every doubt reads the whole change
+    and says why; nothing is refused.
+    """
+    if not any(line.startswith("## Phase 6") for line in text.splitlines()):
+        return ReviewScope()
+    try:
+        reviewed, rows, heading = _preceding_phase6_block(text)
+        disputed = _disputed_loop_rows(text, heading)
+        if disputed:
+            raise WholeChange(f"the preceding verdict disagrees with released loop rows: {', '.join(disputed)}")
+        files = _repair_files(root, change, reviewed, head)
+        yardstick = {f"plans/changes/{change}/{name}" for name in ("spec.md", "design.md")}
+        if changed := sorted(yardstick.intersection(files)):
+            raise WholeChange(f"the repair changes {', '.join(changed)}")
+    except (WholeChange, Refused, OSError) as error:
+        why = one_line(neutralize_findings_paths(str(error), root))
+        return ReviewScope(note=f"whole change, the re-check could not be narrowed: {why}")
+    span = f"{reviewed}..{head}"
+    listed = ", ".join(f"`{one_line(path)}`" for path in files) or "none"
+    addressed = []
+    for cells in rows:
+        status = findings_reader.normalized_status(findings_reader.status_cell(cells) or "")
+        if status.startswith(("fixed", "taken")):
+            addressed.append("| " + " | ".join(cells) + " |")
+    table = "\n".join(addressed) or "none"
+    instruction = "\n\n".join(
+        [
+            "Scope of this re-check: the repair only, not the whole change. This replaces the whole diff "
+            "named as input above.",
+            f"Commit range: `{span}`. Read the non-merge commits on its first-parent chain "
+            f"(`git log -p --first-parent --no-merges {span}`) and the tree as it stands.",
+            f"Files the repair changed: {listed}",
+            "The preceding round's rows that this repair addressed. For each, judge whether its class is "
+            f"closed: every place that shares its mechanism, not only the place named.\n{table}",
+            "One part stays whole-change: the guard-test instruction below covers every guard test of the change.",
+        ]
+    )
+    return ReviewScope(instruction, f"scoped re-check of {span}; files: {listed}")
+
+
 def review(root: Path, change: str) -> None:
     """Phase 6: a fresh full check first, then the verdict, then release and mark the loop rows.
 
@@ -5348,6 +5509,8 @@ def review(root: Path, change: str) -> None:
     `findings.md` starts a fresh read-only Codex session. The first phase-6 review resumes a recorded
     Codex phase-2a session, otherwise starts fresh; loop marks resume the verdict thread. A valid
     verdict detected as German gets one replacement on its thread (`language_replacement`).
+    What the call reads, the whole change or the repair only, is `review_scope`'s answer; its call
+    line records it for every re-check.
     """
     ctx = preflight(root, change, CODEX)
     record = read_record(change, root)
@@ -5365,15 +5528,18 @@ def review(root: Path, change: str) -> None:
         # An earlier phase-6 block makes this a fresh read-only session: no 2a thread, no earlier
         # verdict thread, never the repair's (ADR 0017). The first review keeps ADR 0016's rule.
         recorded = None
+    reviewed = require_fresh_full_verification(root, change)
+    scope = review_scope(root, change, text, reviewed)
     prompt = phase_prompt(
         root,
         "06-review.md",
         change,
-        "\n\n".join(["Write only your verdict now.", PHASE6_GUARD_INSTRUCTION]),
+        "\n\n".join(["Write only your verdict now.", scope.instruction, PHASE6_GUARD_INSTRUCTION]),
         answer_format=PHASE6_MECHANISM_ANSWER_FORMAT,
     )
-    reviewed = require_fresh_full_verification(root, change)
-    begin_call(ctx, "review", CODEX, prompt)
+    if scope.note:
+        print(f"review: {scope.note}")
+    begin_call(ctx, "review", CODEX, prompt, reason=scope.note)
     answer, thread = run_codex(ctx, prompt, resume=recorded, verb="review")
     # The verdict accepts only what a loop round's answer may say (the swarm's rule, at the verdict
     # boundary): six-cell findings, or exactly `No finding.`. Guard-evidence lines travel beside
