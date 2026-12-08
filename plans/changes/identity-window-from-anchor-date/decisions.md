@@ -48,3 +48,10 @@ Four rows (S-1 to S-4). Measured for S-1 on 2026-12-08 with `git log origin/main
 - **[DETAIL] S-2 (MAJOR, settled here and in the plan):** reading B. The recorded `date` is valid only when it is an unquoted YAML date and equals the UTC day of the anchor commit's committer date (2026-12-04 for `4fd4ad61d`, committed 2026-12-04T20:29:24Z). A missing, malformed or differing date is a fault with a named reason in the live enforcer and in `ci_anchor_findings`; it never yields an empty window. `anchor_window_size` counts the same dated window the enforcer reads.
 - **[DETAIL] S-3:** reading B. The rule set gains a new §7 entry with a raised `version:` that states the date boundary; entry 11.0.0 stays as written (append-only). This makes the pull request a decision pull request; `docs/governance/regelwerk.md` is a held path and the orchestrator enters the edit as a plan step of its own.
 - **[DETAIL] S-4:** an anchor record without a `date`, the plain-string form included, becomes a named fault: "the anchor names no date; add `date: <the anchor commit's committer day, UTC>`". The `lakeswitch-ai:` line of the new §7 entry tells a receiving repository to add the date to its anchor before it takes the update.
+
+## Spec review round 2 — settled by the orchestrator (2026-12-08)
+
+Two rows.
+
+- **[DETAIL] S-5:** the order is: read the record, check that `date` is present and well-formed, apply the existing skips, then compare. A missing or malformed `date` is a named fault in every clone, because it needs no history. The comparison of `date` with the anchor commit's committer day (UTC) needs the commit: it runs after the skips, so a shallow clone and an anchor outside HEAD still skip, as the non-goals say. Criterion 4's refutation "passes or skips" is narrowed to a history that holds the anchor commit.
+- **[DETAIL] S-6:** reading A. The §7 entry is MAJOR, 13.0.0: the RB-P4 row promises less than before, and entry 11.0.0 classed the earlier narrowing of that row the same way.
