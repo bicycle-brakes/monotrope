@@ -35,13 +35,13 @@ Starts unless you say stop.
 5. `tests/test_model_registry.py` (new): compare all agent frontmatter models with their registry entries and exercise schema, every verb and role, routing, cost order and planted faults (drift tests: part 2). `tests/test_model_endpoints.py`, `tests/test_stage2.py`, `tests/test_stage2_declaration.py`, `tests/test_stage2_terms_expiry.py`, `tests/test_stage2_zai_terms.py`, `tests/test_stage2_go_access.py`, `tests/test_stage2_availability.py`, `tests/test_stage2_swarm.py`, `tests/test_stage2_research_dispatch.py`, and `tests/test_stage2_research_judge.py`: adapt existing fixtures and add cross-route admission, fallback and leak-check regressions.
 6. Moved to part 2 (bead `coding-harness-1nuy`): the broader WORKFLOW and AGENTS.md alignment and the blocking documentation check; the three draft prompt corrections are in step 10.
 7. Moved to part 2 (bead `coding-harness-1nuy`): ADR 0027, the amendments of the routing ADRs, the `flash_swarm` removal and the runner drift test.
-8. `plans/changes/model-registry-core/spec.md`, `plans/changes/model-registry-core/design.md`, `plans/changes/model-registry-core/plan.md`, and `plans/changes/model-registry-core/findings.md`: maintain review dispositions and evidence. Count added plus deleted implementation lines excluding tests and generated files: above 800 requires two independently reviewable pull requests with a verified boundary: registry reader and shared admission first, runner routes second; the final one closes the bead.
+8. `plans/changes/model-registry-core/spec.md`, `plans/changes/model-registry-core/design.md`, `plans/changes/model-registry-core/plan.md`, and `plans/changes/model-registry-core/findings.md`: maintain review dispositions and evidence. Count added plus deleted lines in `scripts/` only, excluding tests and generated files: above 800 requires two independently reviewable pull requests, with the restructured endpoint declaration, registry reader, shared admission and adapted declaration readers first, runner routes second; the final one closes the bead.
 
 Held files are orchestrator bootstrap edits after the accepted implementation attempt, never assigned to the Stage-2 implement or repair attempt. The orchestrator supplies the registry and provenance edits as input before dependent integration verification, without making the attempt commit held paths. This change depends on the independently delivered Z.ai replacement (bead `coding-harness-364q`); verify its actual merged behavior before integration. This change builds the Sonnet draft fallback at medium effort; before it merges, two failed Codex drafts stop with a named reason instead of dispatching GLM. The OpenCode Go write route is deferred until a confined write-capable route exists. Split (maintainer, 2026-12-08, decisions.md#Q-35): this change is part 1 — a working registry, shared admission and every runner and swarm route resolved from it; the legacy `flash_swarm` block stays in `model-endpoints.yaml` until part 2 removes it, and part 1 removes every code read of it (Q-41). Part 2 (bead `coding-harness-1nuy`) carries criteria 10, 11, 13, 20 and 25.
 
-9. `model-endpoints.yaml` (held; orchestrator): consolidate each endpoint's models into one list with research, ladder, free and Flash purpose membership, preserving the existing sets and terms; remove obsolete spec-review limit declarations. `model-registry.yaml` (held; orchestrator): add log-evidenced Codex and Claude limit patterns, recording the run for each, or report an empty list when no limit was observed. The implement attempt must not edit either held file.
+9. `model-endpoints.yaml` (held; orchestrator): consolidate each endpoint's models into one list with research, ladder, free and Flash purpose membership, using live `-free` discovery with one shared exclusion list and cost-ordered Flash membership, preserving applicable terms; remove obsolete spec-review limit declarations. `model-registry.yaml` (held; orchestrator): add Codex and Claude limit patterns with the run identifier, date and matched log line beside each; copy evidence excerpts to `plans/changes/model-registry-core/research.md` and report empty lists there when no limit was observed. The implement attempt must not edit either held file.
 10. `prompts/02-spec.md`, `prompts/02b-design.md`, and `prompts/03-plan.md` (held; orchestrator): correct the draft fallback to Sonnet after the accepted attempt. The attempt does not edit these files.
-11. Runner and swarm readers named above derive purpose sets from the endpoint list; remove every read of `flash_swarm`, read time limits, attempt counts and retry pauses only from the registry except research-swarm limits, and skip remaining routes on a recognized limit for their endpoint.
+11. Runner and swarm readers named above derive purpose sets from the endpoint list; remove every read of `flash_swarm`, read time limits, attempt counts and retry pauses only from the registry except research-swarm limits, and cancel remaining attempts and skip remaining routes on the endpoint after either recognized limit or unreachable failure.
 
 ## Verification
 
@@ -54,7 +54,7 @@ Check the detached job's exit using `python3 scripts/jobs.py list`; starting it 
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_model_registry.py::test_all_step_and_swarm_routes_resolve_from_registry — a route still uses an independent value.
+- 1: not yet written tests/test_model_registry.py::test_all_step_and_swarm_routes_resolve_from_registry — a route or runner limit still uses an independent value, or a named manual phase is absent or has execution limits.
 - 2: not yet written tests/test_model_registry.py::test_registry_is_human_decided — an agent-editable registry is accepted.
 - 3: not yet written tests/test_model_registry.py::test_all_call_paths_use_shared_admission — a call bypasses admission or an explicit exception is lost.
 - 4: not yet written tests/test_model_registry.py::test_missing_invalid_and_expired_terms_refuse_all_routes — an invalid record dispatches.
@@ -67,7 +67,7 @@ Check the detached job's exit using `python3 scripts/jobs.py list`; starting it 
 - 14: not a test — pull request review measures the implementation diff and verifies the split when it exceeds 800 added plus deleted lines excluding tests and generated files; one larger pull request refutes it.
 
 - 15: not yet written tests/test_model_registry.py::test_refusal_notifies_and_advances — a refused route dispatches or the next route is skipped without notice.
-- 16: not yet written tests/test_model_registry.py::test_limit_and_unreachable_failures_advance_preserving_retries — a recognized limit stops or an unmatched failure bypasses existing retries.
+- 16: not yet written tests/test_model_registry.py::test_limit_and_unreachable_failures_advance_preserving_retries — either recognized failure retries its endpoint or stops before an available next endpoint, or an unmatched failure bypasses existing retries.
 - 17: not yet written tests/test_model_registry.py::test_bounded_and_spike_explore_use_haiku — any model other than Haiku is selected.
 - 18: not yet written tests/test_model_registry.py::test_last_draft_fallback_is_sonnet — a model other than Sonnet or an effort other than medium is selected last.
 - 19: not yet written tests/test_model_registry.py::test_codex_implement_effort — implement uses a value other than medium.
@@ -76,9 +76,9 @@ Check the detached job's exit using `python3 scripts/jobs.py list`; starting it 
 - 22: not yet written tests/test_model_registry.py::test_seat_override_is_recorded_and_admitted — an research-ineligible or terms-invalid model is accepted, an eligible free model is refused, a selection persists, or the run record omits it.
 - 24: not yet written tests/test_model_registry.py::test_cost_filled_candidates_match_admitted_endpoint_models — the candidate set differs from admitted endpoint models.
 
-- 26: not yet written tests/test_model_registry.py::test_purpose_membership_uses_one_endpoint_list — separate lists govern membership or a purpose set changes.
+- 26: not yet written tests/test_model_registry.py::test_purpose_membership_uses_one_endpoint_list — free discovery becomes fixed or has separate exclusions, or Flash selection ignores subgroup, reachability or cost order.
 - 27: not yet written tests/test_model_registry.py::test_flash_swarm_block_is_not_read — loop startup or skipped models depend on the block.
-- 28: not a test — review each declared limit pattern against its retained run log and confirm empty lists are reported where no limit was observed.
+- 28: not a test — review every pattern against its run identifier, date and matched line in the registry and its excerpt in research; confirm research reports empty lists where no limit was observed.
 - 29: not a test — review the three prompt lines for the Sonnet draft fallback.
 
 ## Not touched
@@ -88,3 +88,4 @@ Hermes configuration, customer instances, provider data restrictions, leak-check
 ## Time used
 
 2026-12-07 23:47:44–23:50:22 UTC, 158 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-08 00:17:26–00:20:29 UTC, 183 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
