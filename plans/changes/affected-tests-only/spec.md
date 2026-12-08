@@ -37,7 +37,7 @@ Add measured test coverage to the existing targeted check (bead `coding-harness-
 
 ## Acceptance criteria
 
-Criteria 3 and 5 retain conflicting snapshot identities pending the decision below; the merge-relative slip count in criterion 11 cannot be measured before merge.
+Criteria 3 and 5 retain the maintainer’s recorded identity pending clarification below; the proposed ancestor rule cannot be silently substituted for it.
 
 1. When a targeted check selects tests, it includes every surviving whole test file selected by the existing static closure or named by a valid coverage map for a changed production file.
    *Refuted by:* either input names a surviving test file that is omitted.
@@ -45,10 +45,10 @@ Criteria 3 and 5 retain conflicting snapshot identities pending the decision bel
 2. When coverage data is missing, stale, incomplete, incompatible or unreadable, selection behaves as it did without coverage data.
    *Refuted by:* a broken map causes a narrower selection, failure to select, or a new refusal.
    *Basis:* `decisions.md#Q-2`
-3. When a coverage-enabled full verification succeeds with all tracked Python files equal to HEAD and complete data from every worker and Python child process, its local coverage map is published for that checkout and HEAD code snapshot.
+3. When a coverage-enabled full verification succeeds with all tracked Python files equal to HEAD and complete data from every worker and each measured Python child process, its local coverage map is published only after the entire verification succeeds for that checkout and HEAD snapshot. A child inheriting the measurement environment is attributed to the test file that started it.
    *Refuted by:* a successful complete run leaves no usable map for its snapshot.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-4`
-4. If a coverage-enabled full verification fails, is interrupted, changes its snapshot, or cannot combine complete worker and Python child-process data, it does not publish that run as a valid map.
+4. If a coverage-enabled full verification fails, is interrupted, changes its snapshot, or cannot combine complete worker and inheriting Python child-process data, it does not publish that run as a valid map.
    *Refuted by:* a partial or mixed map is accepted as complete.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-4`
 5. While a map is used, it is scoped to the checkout and keyed by the exact `verify_run.tree_snapshot` identity of the measured baseline (decision Q-2).
@@ -63,18 +63,30 @@ Criteria 3 and 5 retain conflicting snapshot identities pending the decision bel
 8. While the change is in use, a green targeted check does not replace the full check before phase 6 or merge.
    *Refuted by:* either admission accepts targeted green as full green.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-3`
-9. When coverage is collected, coverage.py locked in the development dependencies writes native data under `${XDG_STATE_HOME:-~/.local/state}/coding-harness/coverage/<checkout>/` without a hosted service.
-   *Refuted by:* another tracer, an unlocked dependency, a different data format or remote collection is used.
+9. When coverage is collected, coverage.py locked in the development dependencies writes native data under `${XDG_STATE_HOME:-~/.local/state}/coding-harness/coverage/<checkout>/` without a hosted service; the format of the map read by the selector remains subject to the decision below.
+   *Refuted by:* another tracer, an unlocked dependency, a non-native collection format or remote collection is used.
    *Basis:* `decisions.md#Q-4`
 10. When the kit is built, every new coverage map module and test plugin is listed as a mechanism and its empty-repository probe passes without coverage.py installed.
     *Refuted by:* a new module or plugin lacks a mechanism entry, or the probe fails without coverage.py.
     *Basis:* `decisions.md#Q-6`
-11. When the pull request reports results, it reports three repetitions at six workers for each of three named deltas (a script, a test file and shared infrastructure), their selection and duration against the 1,340-second test-file baseline of 2026-12-07, alongside the 2,274-second full-check baseline and the slip count since this change’s merge, identifying uncountable observations and excluding implement-route checks.
-    *Refuted by:* the comparison, count, date or incomplete-evidence disclosure is missing.
+11. When the pull request reports results, it reports three repetitions at six workers for each of three named deltas (a script, a test file and shared infrastructure), their selection and duration against the 1,340-second test-file baseline of 2026-12-07, alongside the 2,274-second full-check baseline, stating that no post-merge runs have yet been counted, identifying incomplete evidence and excluding implement-route checks.
+    *Refuted by:* the comparison, date, zero-runs disclosure or incomplete-evidence disclosure is missing.
     *Basis:* `decisions.md#Q-5`, `decisions.md#Q-7`
 12. While this pull request and its edited documents describe a slip, they treat it as a selector correctness finding rather than an accepted minor limit.
     *Refuted by:* the pull request accepts a recorded miss as a minor limit.
     *Basis:* `decisions.md#Q-5`
+14. When the slip report is run, it includes a separate count of coverage-selected runs with incomplete or uncountable evidence disclosed.
+    *Refuted by:* coverage-selected runs cannot be distinguished in the report or incomplete evidence is omitted.
+    *Basis:* `decisions.md#Q-5`, `decisions.md#Q-7`
+15. When a coverage-enabled verification finishes, only the full test suite contributes coverage and the map is published after all verification gates pass, including for an explicitly enabled manual run.
+    *Refuted by:* a later failed gate leaves a published map, the ruleset test session contaminates it, or a successful enabled manual verification does not publish.
+    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-7`
+16. When the runner starts phase-6 full verification on a committed tree, it enables collection; attempt verification and targeted fallbacks do not enable it.
+    *Refuted by:* a phase-6 run omits collection or an attempt run enables it.
+    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-7`
+17. When a receiving repository enables coverage collection, it can load the delivered plugin and is told to declare coverage.py and load that plugin in its own test configuration.
+    *Refuted by:* the delivered plugin is missing or the documented setup cannot activate it.
+    *Basis:* `decisions.md#Q-6`, `decisions.md#Q-7`
 13. When implementation starts, a module cut of the runner change (bead `coding-harness-vg9`) that moves code out of `scripts/stage2.py` or splits `tests/test_stage2.py` has merged.
     *Refuted by:* phase 4 starts before that merge.
     *Basis:* `decisions.md#Q-1`
@@ -92,27 +104,45 @@ No new ADR file or ADR number, coverage-only replacement of static links, new ve
 - `make verify` green, and the pull request reports the measurements in criterion 11.
 - The pull request adds no file under `docs/adr/` and carries the amendment to `docs/adr/0025-targeted-check-after-repair.md`; the maintainer decides it by merge.
 - Protected areas and non-goals are checked against the pull request's file list.
-- The last commit carries `Closes-Bead: coding-harness-s3kf`.
+- The pull request compares one traced and one untraced full run at the same worker count, reports both durations and treats overhead above ten percent as a finding.
+- No earlier than fourteen days after merge, the orchestrator reports the post-merge slip count on the bead and closes it with that count. The closing commit trailer is used when that closure is due.
 
 ## Open decisions
 
 [DETAIL] Reuse whole test files as the selection unit: this preserves the existing closure contract and avoids inventing test-level narrowing. Consequently any speed gain is unmeasured and cannot come from unioning those selections alone.
 
-[DETAIL] Coverage collection is enabled with `HARNESS_COVERAGE_MAP=1`; runner-started full checks set it, while manual and CI runs do not unless explicitly enabled. Report traced and untraced full-check times at equal worker counts; overhead above ten percent is a finding. Keep the last five code snapshots per checkout. A receiving repository declares coverage.py itself; when it is absent, selection retains the static closure and prints one notice per run. Whoever observes a slip files a selector finding. These choices make collection and its limits observable (review rows S-3–S-10; `decisions.md#Q-7`).
+[DETAIL] Enable collection with `HARNESS_COVERAGE_MAP=1`; retain five maps, use a separate delivered plugin and show one notice per run when collection is unavailable. The static closure remains in the union because children with reduced environments cannot be observed reliably. Record a slip as a selector finding. The overhead comparison uses one run per mode; this makes the minimum requested comparison reproducible (review rows S-3–S-15 and S-17–S-21; `decisions.md#Q-7`).
 
-[DECISION] Snapshot identity (review row S-2)
+[DECISION] Coverage map identity (review rows S-15 and S-16)
 
-Topic: Which baseline identifies a reusable coverage map?
-Intention: The selector needs a map from before the attempted edits while preserving the agreed isolation.
-Today: Decision Q-2 names the exact `verify_run.tree_snapshot`; the round-one detail instead proposes a hash of tracked Python files at the `against` commit. The two identities are different, and findings or other non-Python edits change the former.
-Repository change: The chosen identity determines which full-run measurements may be reused by an attempt.
-Architecture change: Both options retain local checkout-scoped storage; they differ in what makes a stored map valid.
+Topic: When may a recorded coverage map be reused?
+Intention: The targeted check needs coverage measured before an attempt.
+Today: The maintainer's Q-2 names the exact `verify_run.tree_snapshot` and a store per checkout. The later orchestrator detail proposes a shared store and an ancestor commit instead; the review shows that the exact identity does not match the normal runner routes.
+Repository change: The choice controls which earlier measurements contribute tests and when the existing static selection is used alone.
+Architecture change: Both options retain local storage and the static selection; the proposed shared store permits reuse across worktrees and commits.
 
-Goal in one sentence: Make map reuse possible without silently replacing the agreed identity.
-Options: Use the `against` commit's Python-content identity: reuse survives non-Python changes, but those changes do not invalidate coverage. Keep the exact full-tree identity: all measured changes invalidate reuse, but a matching pre-attempt snapshot may be unavailable.
-Recommendation: Use the Python-content identity, because the selector can compare it with the attempt's baseline while findings change.
-If you say "yes" (Ja, ok): The map is keyed and validated by the tracked Python contents of the `against` commit, accepting that other files do not invalidate it.
-What is lost: Python-content identity loses full-tree sensitivity; exact full-tree identity loses reuse when unrelated tracked or untracked content differs.
-Downside you accept: Python-content identity can reuse a map after a non-Python input changes; exact full-tree identity can force the static fallback more often.
+Goal in one sentence: Choose when old measurements are allowed to add tests.
+Options: Use a shared ancestor map and all Python changes since it; this permits reuse but can use older measurements. Keep the recorded exact checkout and snapshot identity; this preserves isolation but normal runner routes will not find a matching map.
+Recommendation: Use a shared ancestor map and all Python changes since it, because normal runner routes can then use measurements.
+If you say "yes" (Ja, ok): The selector may reuse a map shared across worktrees for an ancestor commit, accepting that its measurements can be older than the current commit.
+What is lost: The ancestor option loses exact snapshot isolation; the exact option loses normal runner reuse.
+Downside you accept: The ancestor option can miss runtime relationships introduced since measurement; the exact option falls back on normal runner routes.
+
+Which downside do you accept?
+
+[DECISION] Selector map format (review row S-20)
+
+Topic: What stored format should the selector read?
+Intention: The selector must read measured relationships and recover safely when data is unavailable.
+Today: The maintainer's Q-4 states coverage.py's own data file is the format. A later orchestrator detail proposes a separate versioned derived map readable without coverage.py.
+Repository change: The choice determines whether the selector reads native coverage data or a derived map.
+Architecture change: A derived map adds a local representation; native data keeps one representation but requires the library at selection time.
+
+Goal in one sentence: Choose how coverage observations reach the selector.
+Options: Read a versioned derived map without coverage.py, accepting an additional format; read coverage.py's native data, accepting a dependency at selection time.
+Recommendation: Read the native data, because it preserves the recorded decision and avoids a second format.
+If you say "yes" (Ja, ok): The selector reads coverage.py's native data and falls back when the dependency is unavailable, accepting that dependency at selection time.
+What is lost: Native data loses independent reading; the derived map loses a single data representation.
+Downside you accept: Native data needs coverage.py during selection; a derived map adds a format and conversion.
 
 Which downside do you accept?
