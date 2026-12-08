@@ -29,7 +29,7 @@ Chosen: resolve through the existing registry reader and execution paths; the me
 
 ## Interfaces
 
-The runner and swarm components receive validated route records from `scripts/model_registry.py`; dispatchers apply shared admission and the existing leak check before provider calls. Research preparation records one-run seat overrides in the existing run record; research call limits continue to come from `research-swarm-limits.yaml`.
+The runner and swarm components receive validated route records from `scripts/model_registry.py`; dispatchers apply shared admission and the existing leak check before provider calls. Research preparation passes one-run seat overrides to the run-level explore call line; research call limits continue to come from `research-swarm-limits.yaml`.
 
 ## Data model
 
@@ -39,7 +39,7 @@ Each new spec-review block records the model declared at call time; research cal
 
 The proposed decision is to have existing runner and research components resolve route policies and model-call settings from the validated, maintainer-held registry while retaining the existing admission and leak-check boundaries. The alternative of adding an automatic routing service is rejected because it adds operational machinery and conflicts with the fixed-file decision. Consequences: one maintained source for routes, with migration and tests needed for each call path. The registry decision is already drafted in `docs/adr/0027-one-model-registry.md`; this slice's recorded decision explicitly excludes a new ADR file (decisions.md, slice detail S-2).
 
-The shared pure fallback decision module evaluates the declared routes and event history, renders event descriptions, and advances to another endpoint after a refusal or recognized limit. The registry reader rejects unknown events and invalid role declarations before dispatch.
+The shared pure fallback decision module evaluates the declared routes and event history, renders event descriptions, and advances to another endpoint after a refusal or recognized limit. The registry reader rejects unknown events and invalid role declarations for the affected step before dispatch. The same function selects repeats; the verb applies their pause. During migration the reader accepts legacy `when` alone with a notice and rejects `when` together with `on`.
 
 ## Architecture delta
 

@@ -38,7 +38,7 @@ The runner uses the maintainer-held registry to choose and execute its declared 
    *Refuted by:* A verb decides independently, or a route runs out of order or without its declared event.
    *Basis:* `decisions.md#Q-46`.
 3. When implement or repair selects its work route, implement uses Sonnet then Codex and repair uses Codex twice then Sonnet, subject to declared fallback triggers and endpoint skipping.
-   *Refuted by:* A different route order or count is selected, .
+   *Refuted by:* The shipped registry selects a different route order or count.
    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-18`, `decisions.md#Q-28`, `decisions.md#Q-37`.
 4. When Codex drafts or reviews, its effort is high.
    *Refuted by:* Either call dispatches at a different effort.
@@ -67,7 +67,7 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 12. When Codex implements, its effort is medium.
     *Refuted by:* Implement dispatches Codex at another effort.
     *Basis:* `decisions.md#Q-4`, `decisions.md#Q-9`.
-13. When `prepare-explore --seats` overrides research seats, the selection applies only to that run and is recorded durably in the call line of `research.md`.
+13. When `prepare-explore --seats` overrides research seats, the selection applies only to that run and is recorded durably in the run-level explore call line of `research.md` as `seats override: <role>=<model>` for each override.
     *Refuted by:* The override persists into another run or is absent from that call line.
     *Basis:* `decisions.md#Q-33`, `decisions.md#Q-38`.
 14. When a research-seat override names a model, it is accepted only if admitted for research by its endpoint under the registry policy with applicable read and valid terms, including the free-research exemption.
@@ -76,7 +76,7 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 15. When a model call is dispatched, the existing shared admission and leak checks apply before dispatch.
     *Refuted by:* A primary, retry, fallback, probe or swarm call bypasses either applicable check.
     *Basis:* `decisions.md#Q-3`, `decisions.md#Q-12`.
-16. When the registry is read and a declared model violates an existing role constraint, the step stops before any route with a message naming the constraint.
+16. When a step’s declaration violates an existing role constraint, that step alone stops before any route with a message naming the constraint.
     *Refuted by:* Any route dispatches for the step or the refusal does not identify its constraint.
     *Basis:* `decisions.md#Q-19`, `decisions.md#Q-25`.
 
@@ -92,7 +92,7 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 20. When a review-loop round runs, its shared deadline derives from the same registry reviewer timeout that bounds each reviewer call.
     *Refuted by:* Changing the timeout changes only one of those limits.
     *Basis:* `decisions.md#Q-42`.
-21. When a new spec review is recorded, it records the model declared for that review at call time.
+21. When a new spec review is recorded, it records the model declared for the route that actually ran at call time, and its heading shows that model’s id.
     *Refuted by:* The review block omits that model or records the current model later instead.
     *Basis:* `decisions.md#Q-47`.
 22. When a spec-review block is checked for qualification, it is checked against its recorded model at call time; older blocks without that record retain the existing check against `claude-opus-5-5` or the declared fallback.
@@ -104,7 +104,7 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 
 ## Non-goals
 
-- Registry reader, shared admission and purpose-set readers belong to the first slice; code and document drift gates, kit skeleton, removal of `flash_swarm` and routing ADR amendments belong to part 2 (bead `coding-harness-1nuy`).
+- Registry reader changes beyond validation of `on` and trio `count`, shared admission and purpose-set readers belong to the first slice; code and document drift gates, kit skeleton, removal of `flash_swarm` and routing ADR amendments belong to part 2 (bead `coding-harness-1nuy`).
 - No new automatic routing service, graphical editor, Hermes configuration, confined OpenCode Go write route, or first-round spec-review role is built here.
 - Provider terms, data restrictions, leak-check policy, historical decision text and the documented limitation of switching models inside an interactive session remain unchanged.
 
@@ -132,3 +132,17 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 [DETAIL] Role constraints are checked on registry read before dispatch; seat overrides persist in the research call line, and both reviewer deadlines share the declared timeout (slice review S-5 to S-8).
 
 [DETAIL] The shipped registry has no OpenCode Go write route; no additional ban is introduced (slice review S-9).
+
+[DETAIL] S-12: Prove declared settings with planted registries; remove the parity test with the constants it compares, and check that every shipped step resolves to a route without fixing model names.
+
+[DETAIL] S-13: Extend the existing reader and its tests only for `on` and trio `count`; other reader work remains in the first slice.
+
+[DETAIL] S-14: The closed events are `call_failed`, `check_failed`, `timed_out`, `unreadable`, `limit`, and `refused`. Fallbacks declare `on: [<event>, ...]`; trios declare `count: <int>`. Draft routes two and three use `[call_failed, check_failed, timed_out, unreadable]`; the spec-review fallback uses `[call_failed, timed_out, unreadable]`; implement's Codex route and repair's second and third routes use `[check_failed]`. `limit` and `refused` advance independently of `on`. Until the orchestrator converts the held registry after the accepted attempt, a route with `when` and no `on` is read as the four ordinary failure events and emits a notice naming the route; a route with both is refused.
+
+[DETAIL] S-15: The shared decision function chooses repeats as well as next routes: with attempts left, `call_failed`, `check_failed`, `timed_out`, and `unreadable` repeat the route; `limit` and `refused` never repeat. The verb applies the declared pause.
+
+[DETAIL] S-16: A role constraint stops only the step whose own declaration violates it, leaving unrelated steps runnable.
+
+[DETAIL] S-17: The record and heading identify the route that actually ran; legacy blocks headed `Opus 5.5` retain their existing qualification check.
+
+[DETAIL] S-18: The run-level explore call line records each override explicitly, so it remains distinguishable from a cost-filled selection.
