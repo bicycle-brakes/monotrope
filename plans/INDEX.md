@@ -918,7 +918,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/review-loop-deep-a/plan.md`](changes/review-loop-deep-a/plan.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/research.md`](changes/review-loop-deep-a/research.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/spec.md`](changes/review-loop-deep-a/spec.md) | draft | partial | 2026-10-25 | to be filed |
+| [`changes/spec-review-further-rounds/decisions.md`](changes/spec-review-further-rounds/decisions.md) | draft | none | 2026-12-08 | coding-harness-yv9i.6 |
+| [`changes/spec-review-further-rounds/findings.md`](changes/spec-review-further-rounds/findings.md) | draft | none | 2026-12-09 | coding-harness-yv9i.6 |
+| [`changes/spec-review-further-rounds/plan.md`](changes/spec-review-further-rounds/plan.md) | draft | none | 2026-12-09 | coding-harness-yv9i.6 |
 | [`changes/spec-review-further-rounds/research.md`](changes/spec-review-further-rounds/research.md) | draft | none | 2026-12-08 | coding-harness-yv9i.6 |
+| [`changes/spec-review-further-rounds/spec.md`](changes/spec-review-further-rounds/spec.md) | draft | none | 2026-12-09 | coding-harness-yv9i.6 |
 | [`changes/stage2-session/adr-0007-session-amendment.md`](changes/stage2-session/adr-0007-session-amendment.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/decisions.md`](changes/stage2-session/decisions.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/design.md`](changes/stage2-session/design.md) | draft | partial | 2026-10-07 | coding-harness-amp |
