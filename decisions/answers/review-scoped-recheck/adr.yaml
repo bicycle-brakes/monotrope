@@ -1,0 +1,12 @@
+schema_version: 1
+change: review-scoped-recheck
+question: adr
+answer: 'no'
+reason: 'No new ADR: the scope rule of the phase-6 re-check is recorded as a dated
+  amendment in ADR 0017, and ADR 0021''s whole-diff sentence is read with it.'
+shown:
+  proposed: 'yes'
+  proposal_reason: The change amends existing accepted architecture decisions about
+    phase-6 review scope.
+answered_by: framework-architect
+answered_at: 2026-12-08
