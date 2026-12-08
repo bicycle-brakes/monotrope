@@ -2491,12 +2491,28 @@ def test_subscription_claude_omits_unset_profile(world: World, monkeypatch: pyte
         assert "CLAUDE_CONFIG_DIR" not in env, repr(value)
 
 
-def test_glm_keeps_temporary_profile(world: World) -> None:
-    """Criterion 6. Planted fault: a keyed GLM call receives the caller's profile or a nonempty directory."""
+def test_glm_keeps_temporary_profile(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 6. Planted fault: a keyed GLM call receives the caller's profile or a nonempty directory.
+
+    The keyed GLM route left today is the draft's third attempt, after two failed Codex attempts.
+    """
     caller = os.environ["CLAUDE_CONFIG_DIR"]
-    successful_implementation(world)
-    assert world.run("implement") == 0
-    glm = world.calls("claude")[0]
+    draft_world(world)
+    red = red_verify(OTHER_RED)["stdout"]
+    world.script(
+        codex=[codex_ok("T1", "drafted", plant={"plans/changes/demo/plan.md": PLAN_CARD}), codex_ok("T2", "again")],
+        claude=[
+            {
+                "stdout": "glm drafted",
+                "plant": {
+                    "plans/changes/demo/spec.md": "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n",
+                },
+            }
+        ],
+    )
+    gate_red_then_green(LocalCommands(monkeypatch), red, reds=2)
+    assert world.run("draft") == 0
+    (glm,) = world.calls("claude")
     assert glm["env"]["ANTHROPIC_BASE_URL"] == stage2.GLM_BASE_URL, "the attempt did not run the keyed GLM route"
     assert glm["env"]["CLAUDE_CONFIG_DIR"] != caller, "the GLM call received the caller's profile"
     assert glm["config_listing"] == [], "the GLM configuration directory was not a fresh empty one"
