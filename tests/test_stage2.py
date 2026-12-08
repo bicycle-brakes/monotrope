@@ -36292,9 +36292,18 @@ def test_repair_scope_saved_ref_contains_refusal_reason(world: World) -> None:
     assert "src/stray.txt" in git(world.root, "show", "-s", "--format=%B", ref)
 
 
+def _archived_or_active_plan(change: str) -> Path:
+    """A change's plan: in its active folder, or in its one archived copy (closed changes are archived)."""
+    active = REPO_ROOT / "plans" / "changes" / change / "plan.md"
+    if active.is_file():
+        return active
+    (archived,) = sorted((REPO_ROOT / "plans" / "changes" / "archive").glob(f"*-{change}/plan.md"))
+    return archived
+
+
 def test_repair_plan_directory_grant_matches_spec() -> None:
     """The plan must not grant descendants of a bare tracked directory."""
-    plan = (REPO_ROOT / "plans/changes/repair-scope-guard/plan.md").read_text(encoding="utf-8")
+    plan = _archived_or_active_plan("repair-scope-guard").read_text(encoding="utf-8")
     step = plan.split("\n2. ", 1)[1].split("\n3. ", 1)[0]
     assert "only for slash-ended directories" in step
     assert "existing tracked directories" not in step
