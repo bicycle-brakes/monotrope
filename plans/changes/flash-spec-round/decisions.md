@@ -327,3 +327,18 @@ In the context of a spec that is redrafted after each Opus round, facing a role-
 - **[DETAIL] S-25:** the call that records the second skip starts Opus in the same call.
 - **[DETAIL] S-26:** criterion 29 is not a runner check: the phase-6 review reads the shipped role texts and confirms each widens its pass as S-17 states; the runner discards nothing by question.
 - **[DETAIL] S-27:** a timeout is a failure and gets the single retry; the per-pass call limit bounds each attempt.
+
+## Q-12 · Fourth spec-review round
+
+asked: 2026-12-08
+answer: "authorized — Ja: the implementation starts now, in parallel to the model registry, and the yes also covers a fourth spec-review round if the runner demands one."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: bead coding-harness-1ajx; the plan card is ready (appetite 8 hours), three spec-review rounds are used.
+  Intention: the orchestrator had run a final draft (b4bb2ec96) after the third round; the runner admits detail lines only after that round, so the review is stale and the implement step was refused on 2026-12-08 (job ec8543). The same mistake as in model-registry-core (its Q-46). The maintainer was asked whether the change starts now, beside the model registry, with a fourth round included if needed.
+  Today: the spec review begins with Opus; this change puts five cheap passes before the first Opus round.
+  Repository change: this record; Opus reviews the spec once more, then the implement step starts. The central declaration of the round goes into the place the model registry reserves (`spec_review.first_round`, model-registry-core detail S-19) or, while that is not merged, into model-endpoints.yaml.
+  Architecture change: none.
+
+In the context of a spec review made stale by a final draft after the third round, facing a change the maintainer wants beside the model registry, we decided for one fourth spec-review round and a start in parallel, to have the cheap round sooner, accepting a conflict in scripts/stage2.py for the change that merges second — 2026-12-08
