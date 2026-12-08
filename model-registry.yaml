@@ -225,6 +225,12 @@ failure_patterns:
   opencode-go:
     limit_or_unreachable:
       - '(?<![\w-])429(?![\w-])|rate[ _-]?limit|too many requests|\bunavailable\b'
+  # Codex and Claude (criterion 28): searched on 2026-12-08, no failure with a
+  # retained log line was found — limits happened (2026-11-22 Codex; several
+  # Claude limits), but the runner kept only "call failed: exit 1". Both lists
+  # stay empty; the search and its sources stand in
+  # plans/changes/model-registry-core/research.md. A pattern is added with its
+  # run identifier, date and matched log line beside it.
   openai-codex:
     limit_or_unreachable: []
   claude-code-plan:
