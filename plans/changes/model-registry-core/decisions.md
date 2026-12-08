@@ -813,3 +813,10 @@ In the context of prompts that name a fallback part 1 removes, facing held files
 - **[DETAIL] S-13:** the held edits come first, by the orchestrator, before the implement attempt: the registry's manual entries and the moved limits in `model-registry.yaml`, and the restructured `model-endpoints.yaml`; the plan states this order.
 - **[DETAIL] S-14:** the Flash subgroup holds every admitted paid ladder model, so a prepared run is unchanged (the three cheapest reachable); a run without preparation takes the subgroup's first three by cost — an accepted change of that fallback path, which read the fixed legacy list.
 - **[DETAIL] S-15:** every pattern, limit and unreachable alike, carries its evidence (run identifier, date, matched log line); an endpoint without an observed failure keeps an empty list.
+
+## Spec review round 3 (the last) — settled as details for the final draft (orchestrator, 2026-12-08)
+
+- **[DETAIL] S-16:** the `--stage2-off` routes are runner steps with declared routes (criterion 1): the registry gains a `stage1` route set (implement and repair on Sonnet, explore on Haiku), a held edit made by the orchestrator before the attempt (round-2 detail S-13).
+- **[DETAIL] S-17:** criterion 6's exemption covers both failures criterion 16 names — a recognized usage limit and a recognized unreachable provider.
+- **[DETAIL] S-18:** the spec-review fallback and the `session` verb read the central list too: the spec-review fallback by the purpose `spec_review_fallback`, `session` by membership of any purpose of its endpoint. No reader keeps its own copy of `modelle`.
+- **[DETAIL] S-19:** the first-round model and roles of the spec review (coding-harness-1ajx, flash-spec-round Q-9) are not part of this change; the registry schema leaves room for them as a `spec_review.first_round` entry, which that change fills when it lands after this one.
