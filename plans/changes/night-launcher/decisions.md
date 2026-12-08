@@ -638,3 +638,18 @@ Seventeen rows (S-45 to S-61). Seven leave with the watchdog (Q-25): S-46, S-47,
 - **[DETAIL] S-61:** Pi's night guard is a file of the Pi adapter, shipped with the kit; the renderer writes into that file and the drift gate checks it. The runner's `scripts/stage2_session_policy.mjs` stays at home and unchanged. Criterion 29 binds the adapter's file, and the attended session of criterion 50 loads the same file.
 
 This is the final draft after round three: the redraft that follows removes the watchdog and carries Q-25 to Q-28 and these details in one spec version.
+
+## Q-29 · Fourth spec-review round
+
+asked: 2026-12-08
+answer: "authorized — the maintainer answered on 2026-12-08 in the Claude Code session (\"Ja, vierte Runde\"): one fourth spec-review round of the final draft that removes the watchdog (Q-25) and carries Q-26 to Q-28 and the round-3 details."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the spec rebuilt after round three is reviewed again.
+  Intention: the runner admits a spec review after round three only with this authorization.
+  Today: AGENTS.md phase 2a ends spec review after round three; the re-slice of Q-25 changed the spec through and through.
+  Repository change: none.
+  Architecture change: none.
+
+In the context of a spec re-sliced after its third review, facing an unreviewed contract with seven details the orchestrator settled alone, we decided on one fourth spec review, to achieve a checked spec before phase 4, accepting one more review run — 2026-12-08
