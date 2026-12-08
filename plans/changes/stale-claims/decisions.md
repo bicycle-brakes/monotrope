@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-06
 created: 2026-12-06
 last_reviewed: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 supersedes: null
 superseded_by: null
 bead: coding-harness-3npe
@@ -130,3 +130,14 @@ context: |
   Architecture change: none.
 
 In the context of claims whose recorded branch is not on origin, facing the risk of parking a lane whose work is only local, we decided that a missing branch is its own finding and the lane keeps its slot, to protect local-only work, accepting a second finding type in the stale check — 2026-12-07
+
+## Review loop round 1 — decisions by the orchestrator (2026-12-08)
+
+Of 24 rows: 15 taken, four duplicates (L1-7 of L1-12, L1-8 of L1-13, L1-16 of L1-2, L1-17 of L1-9), five not taken:
+
+- **[DETAIL] L1-10:** `--over-limit` without `tools/bd` refuses: the exception must be recorded in the tracker, and nothing can be recorded without it.
+- **[DETAIL] L1-11:** a failed tracker read lets the stale report run marked incomplete, while opening, parking and resuming refuse: a limit that cannot be counted must not admit a lane.
+- **L1-22 — accepted limit:** the repeated `git fetch` costs time, not correctness; named in the pull request.
+- **L1-23 — decided by the maintainer (Q-4, S-34 C):** a branch missing on origin is its own finding and the lane keeps its slot.
+
+The taken rows include both BLOCKERs: the tracker is read through `scripts/bead_render.py` only (L1-12, ADR 0004), and every count rests on the record shape `tools/bd export` really writes, proven against a real export instead of the fixture's own shape (L1-13). L1-20: `harness-limits.yaml` travels as a skeleton each repository fills, not as an unchanged mechanism file (maintainer, 2026-12-06, coding-harness-coaa). L1-21: the remote and its default branch are read, not fixed as `origin/main` — the kit runs in other repositories (direction of 2026-12-07).
