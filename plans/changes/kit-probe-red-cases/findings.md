@@ -331,3 +331,16 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-08: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1467 files, 6952 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1467 files, 6963 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-08
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-2 | MAJOR | SPEC | fix-r1 | plans/changes/kit-probe-red-cases/research.md, “Measurement at base and head” and “Measurement with complete commands and exit statuses” | The recorded per-case outcomes at head were measured at commit `7fc7dd737`, before the later test change at `fbf309ed2`. The subsequent measurements at `fc256d8e` record the overall verdict and case counts, but do not record either named case’s presence and outcome at that commit. Thus the record does not establish that both cases passed at the last code commit. Mechanism: stale-per-case-measurement (criterion 4) | Codex | open | — |
+
+Reviewed commit: 1542f2c28fefa56346bce37dc7ff219e30f55709
+
+Phase 6 verdict: codex 01a25352-8863-7f43-a0f7-a50528b87787, 2026-12-08
+Reviewer session: codex 01a25352-8863-7f43-a0f7-a50528b87787 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
