@@ -12,9 +12,15 @@ The rules are the maintainer's ten decisions of 2026-10-08
   expected outcome — or a skip record with its reason (Q-3);
 - a `bounded` change owes at least one counted record or a skip record with
   its reason (Q-6);
-- an `architectural` change owes five only when it claims the ADR file its
-  diff edits, like every other class; an ADR edit it does not claim is the
-  unclaimed finding, not the five (ADR 0014).
+- an `architectural` change owes five from its own adoption day, whether or
+  not its diff edits an ADR: `decisions/adoption.yaml` records that day under
+  `interview-minimums-architectural`, the later of it and the gate's day
+  decides, and the effective day itself stays exempt. A repository without
+  the entry keeps the old rule — no architectural class minimum — and the
+  gate reports the not-adopted minimum on every run that measures an
+  architectural change dated after the gate's day; an entry that is present
+  but cannot be read stops the run (exit 3). An ADR edit a change does not
+  claim is the unclaimed finding, not the five (ADR 0014).
 
 Counted means: `status: answered`, `answered_by: maintainer`, and the first
 occurrence of its question id in the file (Q-5). Agent answers, open
@@ -28,6 +34,8 @@ Prospective only (Q-4, Q-8): a change is subject when its spec `date` is
 later than the repository's adoption day (`decisions/adoption.yaml`, read
 through `scripts/adoption.py`; ADR 0014); the stock, active and archived,
 stays exempt. A repository without that record is not measured (exit 3).
+The architectural minimum runs on its own entry in the same record, and the
+later of the two days governs it — a change between the days owes nothing.
 
 The diff is the `stage2.change_diff()` states — `git diff <base>` covers
 committed, staged and unstaged paths, untracked files come from
@@ -75,12 +83,23 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # change is subject when its spec date is strictly later than that day (Q-8).
 GATE = "interview-minimums"
 
+# The architectural minimum runs on its own entry of the same record, read
+# separately: the later of the two days decides and exempts that day itself.
+# An entry that is present but invalid stops the run; an absent one keeps the
+# old rule, and the run reports the not-adopted minimum when it measures an
+# architectural change dated after the gate's day.
+ARCH_GATE = "interview-minimums-architectural"
+
 CHANGES_DIR = "plans/changes"
 ARCHIVE = "archive"
 ADR_DIR = "docs/adr"
 
 CLASSES = ("spike", "bounded", "feature", "architectural")
-MINIMUMS = {"feature": 3, "spike": 3, "bounded": 1, "architectural": 0}
+# The class minimums once a repository has adopted them. The architectural
+# minimum holds only from its own adoption day (`ARCH_GATE` above); without
+# that entry the old rule stands — an architectural change owes no class
+# minimum — and the run reports the not-adopted minimum instead.
+MINIMUMS = {"feature": 3, "spike": 3, "bounded": 1, "architectural": 5}
 
 # A first line `---`, the header, the next line that is `---` — the same
 # block rule check_adr_answers.py parses spec headers with, byte for byte,
@@ -99,6 +118,15 @@ _RECORD = re.compile(r"^(Q-[^\s·]+)[ \t]*·[ \t]*(.*)$")
 _SKIP_HEADING = re.compile(r"^SKIP[ \t]*·[ \t]*interview[ \t]*$")
 _FIELDS = ("asked", "answer", "answered_by", "status", "reason")
 _FIELD_LINE = re.compile(r"^(?P<name>" + "|".join(_FIELDS) + r"):[ \t]*(?P<value>.*)$")
+
+
+def required_minimum(klass: str, arch_adopted: bool) -> int:
+    """The counted records a class owes. The one reader of `MINIMUMS`: the
+    architectural five holds only where the repository recorded its own
+    adoption day (`ARCH_GATE`); without it the old rule — none — stands."""
+    if klass == "architectural" and not arch_adopted:
+        return 0
+    return MINIMUMS[klass]
 
 
 class CannotMeasure(Exception):  # noqa: N818 — a verdict, not an error class
@@ -388,6 +416,15 @@ def measure(root: Path, only: str | None = None) -> tuple[list[str], int]:
         day = adoption.adopted_on(root, GATE)
     except adoption.NotRecorded as cannot:
         raise CannotMeasure(str(cannot)) from None
+    try:
+        arch_day = adoption.adopted_or_absent(root, ARCH_GATE)
+    except adoption.NotRecorded as cannot:
+        # an entry that is present but invalid stops the whole run — a broken
+        # human-decided record must never read as a measured verdict
+        raise CannotMeasure(str(cannot)) from None
+    # the later of the two days governs the architectural class minimum and
+    # exempts that day itself; without the entry the old rule stands
+    arch_cutoff = max(day, arch_day) if arch_day is not None else None
     changed = _changed_paths(root)
     adr_paths = sorted(p for p in changed if p.startswith(ADR_DIR + "/"))
     # The changes of the diff: active folders holding any path of it.
@@ -437,6 +474,8 @@ def measure(root: Path, only: str | None = None) -> tuple[list[str], int]:
     measured = 0
     named_found = False
     named_measured = False
+    named_arch_exempt: date | None = None  # the architectural day that exempted the named change
+    old_rule_architectural = 0  # architectural changes measured while the entry is absent
 
     # The ADR duty attaches to the work, not to the folder's age or class
     # (G-2, G-5; loop row L1-3): each owner owes five counted records whatever
@@ -447,6 +486,9 @@ def measure(root: Path, only: str | None = None) -> tuple[list[str], int]:
         if only and owner == only:
             named_found = True
             named_measured = True
+        owner_klass, owner_date = _spec_class_and_date(root / CHANGES_DIR / owner / "spec.md")
+        if arch_day is None and owner_klass == "architectural" and owner_date is not None and owner_date > day:
+            old_rule_architectural += 1
         decisions = root / CHANGES_DIR / owner / "decisions.md"
         text = decisions.read_text(encoding="utf-8") if decisions.is_file() else ""
         counted = _counted(_parse_records(text)[0])
@@ -463,6 +505,15 @@ def measure(root: Path, only: str | None = None) -> tuple[list[str], int]:
         named_found = True
         klass, spec_date = _spec_class_and_date(folder / "spec.md")
         subject = spec_date is None or spec_date > day
+        # the architectural minimum holds from its own adoption day: a change
+        # dated after the gate's day and on or before that day — the day
+        # itself included — is exempt where the gate day alone would measure it
+        arch_exempt = (
+            klass == "architectural"
+            and arch_cutoff is not None
+            and spec_date is not None
+            and day < spec_date <= arch_cutoff
+        )
         if klass == "feature" and subject and folder not in unreadable:
             # the answer and the claim agree (ADR 0014); a missing or refused
             # answer is the gate adr-answers' finding, not a second one here,
@@ -472,19 +523,25 @@ def measure(root: Path, only: str | None = None) -> tuple[list[str], int]:
             continue  # already measured above
         if klass not in CLASSES:
             continue
+        if arch_exempt:
+            if only:
+                named_arch_exempt = arch_day
+            continue  # exempt by the architectural day — the output names it
         if not subject:
             continue  # Q-4/Q-8: the stock stays exempt — a change whose date
             # cannot be read is measured, never silently exempted (F-10)
         measured += 1
         if only:
             named_measured = True
+        if arch_day is None and klass == "architectural" and spec_date is not None and spec_date > day:
+            old_rule_architectural += 1
         decisions = folder / "decisions.md"
         text = decisions.read_text(encoding="utf-8") if decisions.is_file() else ""
         records, skips = _parse_records(text)
         counted = _counted(records)
         skip_ok = _has_reasoned_skip(skips)
 
-        required = MINIMUMS[klass]
+        required = required_minimum(klass, arch_day is not None)
         if klass == "bounded":
             if counted < 1 and not skip_ok:  # Q-6
                 findings.append(
@@ -499,6 +556,9 @@ def measure(root: Path, only: str | None = None) -> tuple[list[str], int]:
                     "record(s) and no reasoned skip in decisions.md"
                 )
             continue
+        if klass == "architectural" and arch_day is None:
+            continue  # the old rule: no architectural class minimum until the
+            # repository records the day for it — the run reports that below
         if required and counted < required:
             findings.append(f"{name} ({klass}): {counted} of {required} counted interview record(s) in decisions.md")
 
@@ -510,10 +570,23 @@ def measure(root: Path, only: str | None = None) -> tuple[list[str], int]:
         if not named_found:
             findings.append(f"--change {only}: no change folder under {CHANGES_DIR}/ — nothing was measured")
         elif not named_measured:
-            print(
-                f"interview-minimums: {only} is exempt by the adoption day "
-                f"({day.isoformat()}) — the class minimums do not hold for it."
-            )
+            if named_arch_exempt is not None:
+                print(
+                    f"interview-minimums: {only} is exempt by the architectural "
+                    f"adoption day ({named_arch_exempt.isoformat()}) — the class "
+                    "minimums do not hold for it."
+                )
+            else:
+                print(
+                    f"interview-minimums: {only} is exempt by the adoption day "
+                    f"({day.isoformat()}) — the class minimums do not hold for it."
+                )
+    if arch_day is None and old_rule_architectural:
+        print(
+            f"interview-minimums: the five-answer architectural minimum is not adopted here "
+            f"({adoption.RECORD} holds no day for {ARCH_GATE}) — {old_rule_architectural} "
+            f"architectural change(s) dated after {day.isoformat()} were measured under the old rule."
+        )
     return findings, measured
 
 

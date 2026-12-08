@@ -34,6 +34,7 @@ from test_stage2 import (  # noqa: E402
     World,
     _beside_docs_gate,
     codex_ok,  # noqa: E402
+    codex_step,  # noqa: E402
     draft_world,  # noqa: E402
     formatted_attempt,  # noqa: E402
     git,  # noqa: E402
@@ -42,6 +43,7 @@ from test_stage2 import (  # noqa: E402
     phase6_cells,  # noqa: E402
     plant_lifecycle,  # noqa: E402
     prompt_entry,  # noqa: E402
+    prompt_of,  # noqa: E402
     record_cells,  # noqa: E402
     red_verify,  # noqa: E402
     repair_step,  # noqa: E402
@@ -125,12 +127,13 @@ def test_red_selected_pytest_skips_full_verification(world: World, case: str) ->
     venv_pytest(world)
     baseline = git(world.root, "rev-parse", "HEAD")
     world.script(
-        claude=[one_test_step(), {"stdout": "must not run"}, {"stdout": "must not run"}],
-        python3=[red] * 3,
+        claude=[one_test_step()],
+        codex=[codex_step(one_test_step(), 2)],
+        python3=[red, red],
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 1
-    assert len(world.calls("python3")) == 3
+    assert len(world.calls("python3")) == 2
     assert world.calls("make") == [], "a red selected pytest still started `make verify`"
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
     text = world.text()
@@ -190,13 +193,14 @@ def test_cheap_test_selection_matches_changed_functions_and_ledger(world: World)
     }
     second_red = {"stdout": "nothing that names a test\n", "exit": 1}
     world.script(
-        claude=[attempt, second, {"stdout": "third"}],
-        python3=[first_red, second_red, second_red],
+        claude=[attempt],
+        codex=[codex_step(second, 2)],
+        python3=[first_red, second_red],
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 1
     calls = world.calls("python3")
-    assert len(calls) == 3 and world.calls("make") == []
+    assert len(calls) == 2 and world.calls("make") == []
     head = ["-m", "pytest", "-q", "-n", "auto"]
     first = [
         *head,
@@ -209,11 +213,6 @@ def test_cheap_test_selection_matches_changed_functions_and_ledger(world: World)
     # The retry adds exactly the surviving failed id; the deleted file's id is dropped.
     expected = sorted([*first[len(head) :], "tests/test_existing.py::test_keep"])
     assert calls[1]["argv"] == [*head, *expected]
-    # The attempt before reported no id, so the third run holds the changed and ledger sources only.
-    # The unwritten ledger id is named by the runner itself, never passed to pytest (bead
-    # coding-harness-bxxt.9); the attempt stays red because implement owes it, not because pytest
-    # saw the id.
-    assert calls[2]["argv"] == first
 
 
 def test_failed_test_ids_are_read_from_the_pytest_summary() -> None:
@@ -281,20 +280,21 @@ def test_cheap_green_still_requires_full_verification(world: World) -> None:
     # Since bead coding-harness-bxxt.6 the full check runs the gates of the one list itself, the world's
     # document gate (a seconds member of the verify job) before the protected `make verify`; it is counted
     # apart, so the full check's launch order stays exactly as pinned.
-    names = [call["name"] for call in _beside_docs_gate(world.calls())]
+    names = [call["name"] for call in _beside_docs_gate(world.route_calls())]
     assert names[:2] == ["claude", "make"], names[:2]
     assert "make" in names, "the full check did not run for an uncovered attempt"
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0", "a red full check checkpointed"
 
 
 def test_cheap_failures_reach_findings_and_next_route_safely(world: World) -> None:
-    """Ledger 6. Planted fault: the evidence is lost, a credential escapes, the span or the ladder changes."""
+    """Ledger 6. Planted fault: the evidence is lost, a credential escapes, the span or the route changes."""
     red = {"stdout": f"scripts/a.py:1:1: F401 `a` imported but unused\nsecret {KEY} in the finding\n", "exit": 1}
     venv_ruff(world)
     baseline = git(world.root, "rev-parse", "HEAD")
     world.script(
-        claude=[formatted_attempt(), {"stdout": "second"}, {"stdout": "third"}],
-        ruff=[{}, {}, red] * 4,
+        claude=[formatted_attempt()],
+        codex=[codex_step({"stdout": "second"}, 2)],
+        ruff=[{}, {}, red] * 3,
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 1
@@ -302,13 +302,16 @@ def test_cheap_failures_reach_findings_and_next_route_safely(world: World) -> No
     assert "`.venv/bin/ruff check` exited 1" in text, "the identified command and exit were lost"
     assert "F401" in text, "the actual failure output was lost"
     assert "[credential]" in text and KEY not in text, "a credential escaped into the findings"
-    later = world.calls("claude")[1]["prompt_file"]
+    later = prompt_of(world.calls("codex")[0])
     assert "F401" in later and KEY not in later, "the next attempt's prompt lost the evidence or gained the key"
-    models = [call["argv"][call["argv"].index("--model") + 1] for call in world.calls("claude")]
-    # The ladder is the runner's own: two Flash attempts, then the Stage-1 Sonnet fallback.
-    assert models == ["glm-5.3-flash", "glm-5.3-flash", "claude-sonnet-5-5"], "the ladder changed"
+    assert [call["argv"][call["argv"].index("--model") + 1] for call in world.calls("claude")] == [stage2.SONNET[1]], (
+        "the first route changed"
+    )
+    assert [call["argv"][call["argv"].index("-m") + 1] for call in world.calls("codex")] == [stage2.CODEX[1]], (
+        "the retry route changed"
+    )
     plan = world.plan.read_text(encoding="utf-8")
-    assert plan.count("measured by the runner") == 3 and plan.count("· rejected ·") == 3, "a span disappeared"
+    assert plan.count("measured by the runner") == 2 and plan.count("· rejected ·") == 2, "a span disappeared"
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
 
 
@@ -438,8 +441,7 @@ def test_findings_restore_notice_matches_the_verdict(world: World) -> None:
     assert git(world.root, "show", "HEAD:src/app.py") == "value = 2"
     # A rejected attempt whose findings edit was restored: the note stands first in the next
     # prompt's entry, beside the real failure, and no earlier evidence is gone. The red make
-    # steps spend attempts 1 and 2; attempt 3's stand-in step is missing, so its empty answer
-    # stops the run with every audit line kept.
+    # steps spend both attempts of the run, so the chain runs out with every audit line kept.
     red = red_verify(("pytest", ["FAILED tests/test_x.py::test_x - assert"]))
     world.script(
         claude=[
@@ -447,18 +449,19 @@ def test_findings_restore_notice_matches_the_verdict(world: World) -> None:
                 "stdout": "implemented",
                 "plant": {"src/app.py": "value = 4\n"},
                 "append": {"plans/changes/demo/findings.md": "\nPhase 6 verdict: forged, 2026-10-28\n"},
-            },
-            {"stdout": "implemented without touching findings"},
+            }
         ],
-        make=[red, red, {"stdout": "green\n"}],
+        codex=[codex_step({"stdout": "implemented without touching findings"}, 2)],
+        make=[red, red],
     )
     assert world.run("implement") == 1
-    # Attempt 3 (the Stage-1 route) still makes its call - the empty answer is a failed call that
-    # stops the run - so both counts cover it: four calls, four audit lines, no checkpoint.
-    assert len(world.calls("claude")) == 4
-    assert world.text().count("Stage-2 call,") == 5, "an earlier attempt's audit line was erased"
-    prompt = world.calls("claude")[2]["prompt_file"]
-    entry = prompt_entry(prompt, 1, "flash")
+    # Both attempts of the run make their call, so both counts cover them: two calls here, two
+    # audit lines of their own, no checkpoint after the exhausted chain.
+    assert len(world.calls("claude")) == 2
+    assert len(world.calls("codex")) == 1
+    assert world.text().count("Stage-2 call,") == 4, "an earlier attempt's audit line was erased"
+    prompt = prompt_of(world.calls("codex")[0])
+    entry = prompt_entry(prompt, 1, "sonnet")
     assert entry[0] == f"- {RESTORED}", "the rejected attempt's restore note does not stand first"
     assert any("`make verify` exited 1" in line for line in entry), "the real failure was lost beside the note"
     committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
@@ -478,16 +481,21 @@ def test_unstartable_or_timed_out_cheap_checks_never_pass(world: World, case: st
         venv_pytest(world)
     if case == "missing":
         (world.root / ".venv" / "bin" / "python3").unlink()
+    if case in ("missing", "not-executable"):
+        # The starting-tree check refuses a missing or non-executable interpreter before any call
+        # (test_stage2_preflight_gates.py, phase-6 F-1); it is stood aside so the cheap check meets the fault.
+        monkeypatch.setattr(stage2, "entry_preflight", lambda *_args, **_kwargs: [])
     programs = overstaying_cheap_pytest(monkeypatch) if case == "timeout" else None
     baseline = git(world.root, "rev-parse", "HEAD")
     world.script(
-        claude=[one_test_step(), {"stdout": "must not run"}, {"stdout": "must not run"}],
-        python3=[{}] * 3,
+        claude=[one_test_step()],
+        codex=[codex_step(one_test_step(), 2)],
+        python3=[{}] * 2,
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 1
     if programs is not None:
-        assert [row["outcome"] for row in programs.waits()] == ["timeout"] * 3, "the overstay was not simulated"
+        assert [row["outcome"] for row in programs.waits()] == ["timeout"] * 2, "the overstay was not simulated"
     assert world.calls("make") == [], "an unstartable or over-bound cheap check still reached `make verify`"
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
     expected = {
@@ -532,12 +540,13 @@ def test_a_timed_out_cheap_pytest_names_its_selected_tests(world: World, monkeyp
     venv_pytest(world)
     programs = overstaying_cheap_pytest(monkeypatch)
     world.script(
-        claude=[one_test_step(), {"stdout": "must not run"}, {"stdout": "must not run"}],
-        python3=[{}] * 3,
+        claude=[one_test_step()],
+        codex=[codex_step(one_test_step(), 2)],
+        python3=[{}] * 2,
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 1
-    assert [row["outcome"] for row in programs.waits()] == ["timeout"] * 3, "the overstay was not simulated"
+    assert [row["outcome"] for row in programs.waits()] == ["timeout"] * 2, "the overstay was not simulated"
     assert "did not finish" in world.text()
     assert "selected tests: tests/test_new.py" in world.text()
 
@@ -1641,7 +1650,7 @@ def test_runner_records_survive_restore_of_an_untouched_findings_file(world: Wor
         claude=[
             {
                 "stdout": "implemented",
-                "plant": {"src/app.py": "credential = '@KEY@'\n"},
+                "plant": {"src/app.py": f"credential = '{KEY}'\n"},
             },
             {"stdout": "must not run"},
         ],
@@ -1692,9 +1701,9 @@ def test_parent_gone_batch_preserves_runner_records(world: World, monkeypatch) -
                 "stdout": "implemented",
                 "plant": {"src/app.py": "value = 2\n"},
                 "append": {"plans/changes/demo/findings.md": FORGED},
-            },
-            {"stdout": "implemented", "plant": {"src/app.py": "value = 3\n"}},
+            }
         ],
+        codex=[codex_step({"stdout": "implemented", "plant": {"src/app.py": "value = 3\n"}}, 2)],
         make=[{"stdout": "green\n"}] * 2,
     )
     assert world.run("implement") == 0
@@ -1808,16 +1817,8 @@ def test_runner_record_is_not_duplicated_within_one_attempt(world: World, monkey
     scan_records_planted(monkeypatch, SKIPPED_RECORD)
     red = red_verify(("pytest", ["FAILED tests/test_x.py::test_x - assert"]))
     world.script(
-        claude=[
-            {
-                "stdout": "implemented",
-                "plant": {"src/app.py": "value = 2\n"},
-            },
-            {
-                "stdout": "implemented",
-                "plant": {"src/app.py": "value = 3\n"},
-            },
-        ],
+        claude=[{"stdout": "implemented", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[codex_step({"stdout": "implemented", "plant": {"src/app.py": "value = 3\n"}}, 2)],
         make=[red, {"stdout": "green\n"}],
     )
     assert world.run("implement") == 0

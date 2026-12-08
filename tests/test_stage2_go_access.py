@@ -1389,3 +1389,22 @@ def test_native_api_probes_keep_their_assessed_destinations(world, monkeypatch, 
         foreign_call()
     assert len(harness.sent) == 2, "a mismatched configuration or a foreign host reached a send"
     assert installed == [(api, base), (api, base)], "a refused probe rewrote the dispatch evidence"
+
+
+def test_probe_docstring_does_not_declare_special_phase_four_run():
+    """The compatibility probe is optional, while its findings records remain documented."""
+    doc = stage2.probe.__doc__ or ""
+    assert "Declared special run of phase 4" not in doc
+    assert "recorded in the change's findings" in doc
+
+
+@pytest.mark.parametrize("reference", ["usage", "docstring"])
+def test_probe_workflow_agrees_with_runner_description(reference):
+    """Neither runner description contradicts the workflow about a special run."""
+    workflow = (Path(__file__).resolve().parent.parent / "docs/WORKFLOW.md").read_text()
+    probe_entry = workflow.split("- `probe` —", 1)[1].split("\n- `session` —", 1)[0]
+    runner_text = stage2.__doc__ if reference == "usage" else stage2.probe.__doc__
+    assert runner_text is not None
+    assert "declared special run" not in " ".join(runner_text.lower().split())
+    assert "declared special run" not in " ".join(probe_entry.split())
+    assert "findings.md" in probe_entry
