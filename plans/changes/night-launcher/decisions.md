@@ -386,3 +386,18 @@ In the context of a launcher change parked on nine grouped questions, facing res
 - **[DETAIL] S-20:** the launcher's host list is derived from the same registry as CAN_ASK, the parsers and the registrations — one inventory, one test.
 - **[DETAIL] S-22:** the host table has fixed columns for the limitations: asks the host can express, rules it cannot render natively, self-wake, whether the hook sees the environment, host check recorded.
 - **[DETAIL] S-23:** launcher inputs are the command-line arguments, the environment, the settings files and the per-repository declarations; a declaration that names a program is accepted only for the registered host programs.
+
+## Q-15 · L1: which hosts may run at night, and where that is recorded
+
+asked: 2026-12-08
+answer: "A — build the launcher for all five hosts, but enable a host only with its proof: one small machine-readable file records per host whether the proof exists; only the maintainer changes it; the launcher reads it and refuses every host without proof. Codex and Pi stay disabled until their proof is recorded."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: bead coding-harness-a6ns.5, one night launcher for Claude Code, Antigravity, Codex, Pi and OpenCode (spec-review rows S-5, S-6, S-7).
+  Intention: the decision of 2026-11-25 admits at night only hosts with a verified guard before each tool call; for Codex and Pi no such proof is recorded, and criterion 18 of plans/changes/agent-policy-list lists Codex as unsupported. Offered: A build for all five and enable with proof only (recommended), B enable Codex and Pi at once (lifts the 2026-11-25 decision), C build for Claude Code and Antigravity only.
+  Today: what is supported stands in a table in the documentation; no program can read it.
+  Repository change: one human-decided file holds per host whether its host check and live proof are recorded; the launcher reads it and refuses a host without them.
+  Architecture change: admitting a host becomes a checked declaration instead of a sentence in the documentation; in a receiving repository the file lies under monotrope/config/, so every project admits its hosts itself.
+
+In the context of five hosts of which only two have a proven guard, facing a launcher that is meant to serve all of them, we decided to build it for all five and to enable a host only with its recorded proof, and against enabling Codex and Pi at once or building for two hosts only, to keep the security decision of 2026-11-25 in force and make a later host one entry, accepting that Codex and Pi cannot run at night until their proof exists — 2026-12-08
