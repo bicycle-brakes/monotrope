@@ -278,3 +278,5 @@ Stage-2 call, 2026-12-08: draft · attempt 3 · route glm · endpoint glm-coding
 > - `plans/changes/night-launcher/design.md`
 > - `plans/changes/night-launcher/plan.md`
 > - `plans/changes/night-launcher/spec.md`
+
+Stage-2 call, 2026-12-08: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1480 files, 6965 commits, 12 rules.

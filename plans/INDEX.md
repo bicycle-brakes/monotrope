@@ -805,7 +805,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/model-catalog-catch-up/research.md`](changes/model-catalog-catch-up/research.md) | draft | none | 2026-12-05 | coding-harness-xzjs |
 | [`changes/model-catalog-catch-up/spec.md`](changes/model-catalog-catch-up/spec.md) | draft | none | 2026-12-06 | coding-harness-xzjs |
 | [`changes/night-launcher/decisions.md`](changes/night-launcher/decisions.md) | draft | none | 2026-12-05 | coding-harness-a6ns.5 |
+| [`changes/night-launcher/design.md`](changes/night-launcher/design.md) | draft | none | 2026-12-08 | coding-harness-a6ns.5 |
+| [`changes/night-launcher/findings.md`](changes/night-launcher/findings.md) | draft | none | 2026-12-08 | coding-harness-a6ns.5 |
+| [`changes/night-launcher/plan.md`](changes/night-launcher/plan.md) | draft | none | 2026-12-08 | coding-harness-a6ns.5 |
 | [`changes/night-launcher/research.md`](changes/night-launcher/research.md) | draft | none | 2026-12-04 | coding-harness-a6ns.5 |
+| [`changes/night-launcher/spec.md`](changes/night-launcher/spec.md) | draft | none | 2026-12-08 | coding-harness-a6ns.5 |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |
