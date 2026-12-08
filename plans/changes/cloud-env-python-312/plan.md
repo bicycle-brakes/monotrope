@@ -57,6 +57,10 @@ python3 scripts/jobs.py start -- make verify
 
 Explore used Stage 1, route `haiku`, model `claude-haiku-5-5`, on 2026-12-07; the reason Stage 2 was off is not recorded in `research.md`.
 
+## Runner route — 2026-12-08
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-12-07 17:40:02–17:41:58 UTC, 116 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -67,3 +71,6 @@ Explore used Stage 1, route `haiku`, model `claude-haiku-5-5`, on 2026-12-07; th
 2026-12-07 21:32:50–21:54:15 UTC, 1286 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 
 Orchestrator hand finish, 2026-12-08: the implement attempt's `tools/cloud-env/setup.sh` change is kept unchanged. Its nine new tests were red in the kit probe's throwaway repository, because `tests/test_ci.py` travels with the kit while `tools/cloud-env/setup.sh` stays home; they move unchanged to `tests/test_cloud_env.py`, which stays home (`tests/` is `bestand` in `scripts/kit/manifest.yaml`). No `REIST_NICHT` entry and no cap change. The cloud README states 3.12 for both repositories.
+2026-12-08 00:45:19–01:06:37 UTC, 1277 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-08 01:06:54–01:30:38 UTC, 1424 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-08 01:31:10–02:04:36 UTC, 2006 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

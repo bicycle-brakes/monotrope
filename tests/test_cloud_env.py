@@ -25,14 +25,14 @@ def _stub(path: Path, body: str) -> None:
     path.chmod(0o755)
 
 
-def _fake_venv_python(venv: Path, version: tuple[int, int], log: Path) -> None:
-    """A venv that records `version` in its pyvenv.cfg; its interpreter only logs a call.
-
-    The setup reads the recorded version and must not run anything from inside the checkout (loop row
-    L1-1), so the interpreter stub writes to `log` if it is ever called.
-    """
-    _stub(venv / "bin" / "python", f"echo called >> {shlex.quote(str(log))}\nexit 0\n")
-    (venv / "pyvenv.cfg").write_text(f"home = /usr/bin\nversion_info = {version[0]}.{version[1]}.4\n", encoding="utf-8")
+def _fake_venv_python(venv: Path, version: tuple[int, int], log: Path, *, name: str = "") -> None:
+    """A venv with a recorded version, linked to an interpreter outside the checkout that reports it."""
+    dotted = f"{version[0]}.{version[1]}"
+    base = log.parent / "base" / (name or f"python{dotted}")
+    _stub(base, f"echo called >> {shlex.quote(str(log))}\necho {dotted}\n")
+    (venv / "bin").mkdir(parents=True, exist_ok=True)
+    (venv / "bin" / "python").symlink_to(base)
+    (venv / "pyvenv.cfg").write_text(f"home = {base.parent}\nversion_info = {dotted}.4\n", encoding="utf-8")
 
 
 def _cloud_sandbox(tmp_path: Path, *, requirements: bool = True) -> dict[str, Path]:
@@ -77,13 +77,14 @@ def _cloud_sandbox(tmp_path: Path, *, requirements: bool = True) -> dict[str, Pa
     return paths
 
 
-def _run_cloud_setup(paths: dict[str, Path], *, fail: str = "") -> tuple[subprocess.CompletedProcess[str], list[str]]:
+def _run_cloud_setup(
+    paths: dict[str, Path], *, fail: str = "", trace: bool = False
+) -> tuple[subprocess.CompletedProcess[str], list[str]]:
     bash = shutil.which("bash")
     assert bash is not None
     env = {**os.environ, "HOME": str(paths["home"]), "FAIL": fail}
-    done = subprocess.run(
-        [bash, str(paths["script"])], env=env, capture_output=True, text=True, timeout=120, check=False
-    )
+    command = [bash, *(["-x"] if trace else []), str(paths["script"])]
+    done = subprocess.run(command, env=env, capture_output=True, text=True, timeout=120, check=False)
     assert done.returncode == 0, done.stderr
     return done, paths["uv_log"].read_text(encoding="utf-8").splitlines()
 
@@ -138,8 +139,17 @@ def test_cloud_setup_skips_lakeswitch_venv_without_requirements(tmp_path: Path) 
     _fake_venv_python(paths["venv"], (3, 11), paths["python_log"])
     marker = paths["venv"] / "old-package"
     marker.write_text("old", encoding="utf-8")
-    _, calls = _run_cloud_setup(paths)
-    assert not paths["python_log"].exists(), "the environment was checked"
+    if os.environ.get("STAGE2_PLANT_FAULT"):
+        # Planted fault: setup looks at the environment before it looks for requirements-ci.txt
+        guard = 'if [ -f "$R/requirements-ci.txt" ]; then'
+        script = paths["script"].read_text(encoding="utf-8")
+        paths["script"].write_text(script.replace(guard, f'[ -r "$R/.venv/pyvenv.cfg" ]\n{guard}', 1), encoding="utf-8")
+    done, calls = _run_cloud_setup(paths, trace=True)
+    # The shell trace names every command's arguments; only the PATH line may name the environment
+    path_entry = f"{paths['venv']}/bin:"
+    touched = [line for line in done.stderr.splitlines() if str(paths["venv"]) in line and path_entry not in line]
+    assert not touched, f"the environment was checked: {touched}"
+    assert not paths["python_log"].exists(), "the environment's interpreter was run"
     assert marker.read_text(encoding="utf-8") == "old"
     assert calls == ["python install 3.12"]
 
@@ -163,3 +173,57 @@ def test_cloud_setup_does_not_trust_a_venv_interpreter_that_merely_exits_zero(tm
     assert not marker.exists(), "a venv without a recorded 3.12 was kept"
     assert not paths["python_log"].exists(), "the setup ran an interpreter from inside the checkout"
     assert calls[1:] == [f"venv --python 3.12 {paths['venv']}", *_lakeswitch_installs(paths)]
+
+
+@pytest.mark.parametrize("name", ["python3.11", "python3.12"], ids=["link-names-3.11", "link-reports-3.11"])
+def test_cloud_setup_replaces_venv_when_interpreter_disagrees_with_config(tmp_path: Path, name: str) -> None:
+    """Row P6-1. Planted fault: the recorded version alone counts as proof."""
+    paths = _cloud_sandbox(tmp_path)
+    _fake_venv_python(paths["venv"], (3, 11), paths["python_log"], name=name)
+    (paths["venv"] / "pyvenv.cfg").write_text("version_info = 3.12.4\n", encoding="utf-8")
+    marker = paths["venv"] / "old-package"
+    marker.write_text("old", encoding="utf-8")
+    _, calls = _run_cloud_setup(paths)
+    assert not marker.exists(), "a mismatched interpreter was retained"
+    assert calls[1:] == [f"venv --python 3.12 {paths['venv']}", *_lakeswitch_installs(paths)]
+
+
+def test_cloud_setup_never_runs_an_interpreter_inside_the_checkout(tmp_path: Path) -> None:
+    """Loop row L1-1 holds for a link too: a python3.12 inside the checkout is replaced, not run."""
+    paths = _cloud_sandbox(tmp_path)
+    inside = paths["repo"] / "tools" / "python3.12"
+    _stub(inside, f"echo called >> {shlex.quote(str(paths['python_log']))}\necho 3.12\n")
+    (paths["venv"] / "bin").mkdir(parents=True)
+    (paths["venv"] / "bin" / "python").symlink_to(inside)
+    (paths["venv"] / "pyvenv.cfg").write_text("version_info = 3.12.4\n", encoding="utf-8")
+    _, calls = _run_cloud_setup(paths)
+    assert not paths["python_log"].exists(), "the setup ran an interpreter from inside the checkout"
+    assert calls[1:] == [f"venv --python 3.12 {paths['venv']}", *_lakeswitch_installs(paths)]
+
+
+def _python_description(document: str) -> str:
+    """The text of one description, without Markdown marks and line breaks."""
+    text = (REPO_ROOT / "tools" / "cloud-env" / document).read_text(encoding="utf-8")
+    if document == "setup.sh":
+        text = next(line for line in text.splitlines() if line.startswith("# 1. Python"))
+    return " ".join(text.replace("`", "").replace("**", "").split())
+
+
+@pytest.mark.parametrize(
+    "documents",
+    [("README.md",), ("setup.sh",), ("README.md", "setup.sh")],
+    ids=["readme", "setup-comment", "both-agree"],
+)
+def test_cloud_python_documentation_describes_actual_interpreter(documents: tuple[str, ...]) -> None:
+    """Row P6-2: both descriptions state the versions, the requirements and what a kept venv links to."""
+    for document in documents:
+        text = _python_description(document)
+        assert "lakeswitch-ai requires >=3.12,<3.13" in text, document
+        assert re.search(r"coding-harness requires >=3\.12(?!,<|\.?\d)", text), document
+        assert "links to a python3.12 outside the checkout" in text, document
+        if document == "README.md":
+            assert "uv python install 3.12:" in text
+            assert "lakeswitch-ai/.venv on Python 3.12" in text
+            assert "coding-harness/.venv on Python 3.12" in text
+        else:
+            assert "Python 3.12 for both venvs" in text

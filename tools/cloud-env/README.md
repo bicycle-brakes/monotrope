@@ -20,8 +20,9 @@ snapshot expires (about seven days).
   looks there first; a mismatch skips the install (fail closed).
 - **`lakeswitch-ai/.venv`** on Python 3.12 from `requirements-ci.txt`, plus an
   editable install of the package: the same pins CI installs. An existing venv
-  on another interpreter is removed and created anew; if that fails, setup says
-  so and installs nothing into it.
+  is kept only if `pyvenv.cfg` records 3.12 and `bin/python` links to a
+  `python3.12` outside the checkout that reports 3.12. Any other venv is removed
+  and created anew; if that fails, setup says so and installs nothing into it.
 - **`coding-harness/.venv`** on Python 3.12 with `--require-hashes`: what
   `make venv` builds.
 - **Tracker** via `tools/bd bootstrap --yes` in `adhd-relief` and

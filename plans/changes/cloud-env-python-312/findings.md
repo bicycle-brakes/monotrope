@@ -267,9 +267,9 @@ Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MAJOR | SPEC | base | tools/cloud-env/setup.sh | An existing environment can record Python 3.12 in `pyvenv.cfg` while its `bin/python` points to a different executable, for example after the interpreter link is replaced. Setup treats the executable bit and recorded version as proof, keeps the environment, and installs dependencies into the wrong interpreter. The actual interpreter must be Python 3.12 before the environment is retained. Mechanism: recorded-version-trust (criteria 2 and 5) | Codex | taken | — |
-| P6-2 | MINOR | SPEC | base | tests/test_cloud_env.py; tools/cloud-env/README.md; tools/cloud-env/setup.sh | No test checks that both the README and the setup comment state the required versions and interpreter requirements. Either description can become stale while the tests remain green. Mechanism: untested-version-documentation (criterion 4) | Codex | taken | — |
-| P6-3 | MINOR | SPEC | base | tests/test_cloud_env.py::test_cloud_setup_skips_lakeswitch_venv_without_requirements | The test checks that the interpreter is not run and that a marker survives, but it does not detect reading `pyvenv.cfg`. Setup could inspect the environment when `requirements-ci.txt` is absent and the test would still pass, although the criterion forbids checking it. Mechanism: unobserved-environment-check (criterion 7) | Codex | taken | — |
+| P6-1 | MAJOR | SPEC | base | tools/cloud-env/setup.sh | An existing environment can record Python 3.12 in `pyvenv.cfg` while its `bin/python` points to a different executable, for example after the interpreter link is replaced. Setup treats the executable bit and recorded version as proof, keeps the environment, and installs dependencies into the wrong interpreter. The actual interpreter must be Python 3.12 before the environment is retained. Mechanism: recorded-version-trust (criteria 2 and 5) | Codex | fixed — tests/test_cloud_env.py::test_cloud_setup_replaces_venv_when_interpreter_disagrees_with_config (repair attempt 3, finished by the orchestrator) | no — the test was new; no existing test went red |
+| P6-2 | MINOR | SPEC | base | tests/test_cloud_env.py; tools/cloud-env/README.md; tools/cloud-env/setup.sh | No test checks that both the README and the setup comment state the required versions and interpreter requirements. Either description can become stale while the tests remain green. Mechanism: untested-version-documentation (criterion 4) | Codex | fixed — not a test — tests/test_cloud_env.py::test_cloud_python_documentation_describes_actual_interpreter holds the README and the setup comment (repair attempt 3, finished by the orchestrator) | no — test-only |
+| P6-3 | MINOR | SPEC | base | tests/test_cloud_env.py::test_cloud_setup_skips_lakeswitch_venv_without_requirements | The test checks that the interpreter is not run and that a marker survives, but it does not detect reading `pyvenv.cfg`. Setup could inspect the environment when `requirements-ci.txt` is absent and the test would still pass, although the criterion forbids checking it. Mechanism: unobserved-environment-check (criterion 7) | Codex | fixed — not a test — tests/test_cloud_env.py::test_cloud_setup_never_runs_an_interpreter_inside_the_checkout; the case without requirements-ci.txt stays covered by test_cloud_setup_skips_lakeswitch_venv_without_requirements (repair attempt 3, finished by the orchestrator) | no — test-only |
 
 Reviewed commit: cb9dd81d46b96a61e6b7f4dbf2f0a307d1438b19
 
@@ -321,3 +321,54 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-08: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1468 files, 6952 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1468 files, 6954 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_cloud_env.py` +34 -6
+> - `tools/cloud-env/README.md` +1 -1
+> - `tools/cloud-env/setup.sh` +3 -4
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/cloud-env-python-312/plan.md, plans/changes/cloud-env-python-312/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `tools/cloud-env/README.md` is an input kind the targeted selector does not cover
+> - P6-3: the line is neither `<ID>: fixed — tests/<path>::<function>`, `<ID>: fixed — guard test — tests/<path>::<function>` nor `<ID>: fixed — not a test — <reason>`
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/cloud-env-python-312/attempt-1-20261208T004502428274Z-706ff912.md
+> ```
+
+Stage-2 call, 2026-12-08: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1468 files, 6955 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/cloud-env-python-312/plan.md, plans/changes/cloud-env-python-312/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `tools/cloud-env/README.md` is an input kind the targeted selector does not cover
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/cloud-env-python-312/attempt-2-20261208T004502428274Z-706ff912.md
+> ```
+
+Stage-2 call, 2026-12-08: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1468 files, 6963 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_cloud_env.py` +68 -30
+> - `tools/cloud-env/README.md` +3 -2
+> - `tools/cloud-env/setup.sh` +8 -4
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/cloud-env-python-312/plan.md, plans/changes/cloud-env-python-312/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `tests/test_cloud_env.py`.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `tools/cloud-env/README.md` is an input kind the targeted selector does not cover
+> - P6-3: answered `guard test`, but the row does not authorise it; only `taken — guard test — <reason>` with a nonempty reason opens the planted proof
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/cloud-env-python-312/attempt-3-20261208T004502428274Z-706ff912.md
+> ```

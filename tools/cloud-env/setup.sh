@@ -10,7 +10,7 @@ BD_VERSION=1.3.4
 BD_SHA256=175c26904bde3ff9168d2282ff6b56f17b17f60c22fa5acb3dacc9fb3465303a  # = tools/beads/checksums/beads_1.3.4_linux_amd64.tar.gz.sha256
 BD_DEST="$HOME/.local/bin/bd-$BD_VERSION"
 
-# 1. Python 3.12 for both venvs (lakeswitch-ai requires >=3.12,<3.13, coding-harness requires >=3.12)
+# 1. Python 3.12 for both venvs (lakeswitch-ai requires >=3.12,<3.13, coding-harness requires >=3.12); a kept venv links to a python3.12 outside the checkout
 uv python install 3.12
 
 # 2. bd, pinned and checksum-verified (fail closed). An existing binary counts
@@ -39,11 +39,14 @@ grep -q 'lakeswitch-ai/.venv/bin' "$HOME/.bashrc" 2>/dev/null || \
 R=/home/user/lakeswitch-ai
 if [ -f "$R/requirements-ci.txt" ]; then
   # A venv confirmed to be 3.12 is kept; any other, unreadable ones included, is
-  # replaced. Nothing is installed unless that replacement succeeded. The check
-  # reads the version the venv records (pyvenv.cfg, written by uv or venv) and
-  # runs nothing from inside the checkout.
+  # replaced. Nothing is installed unless that replacement succeeded. Confirmed
+  # means: pyvenv.cfg records 3.12, and bin/python resolves to a python3.12
+  # outside the checkout that reports 3.12. No file inside the checkout is run.
   VENV_READY=1
-  if ! { [ -x "$R/.venv/bin/python" ] && grep -Eq '^version(_info)?[[:space:]]*=[[:space:]]*3\.12\.' "$R/.venv/pyvenv.cfg" 2>/dev/null; }; then
+  PY="$(readlink -f "$R/.venv/bin/python" 2>/dev/null)"
+  if ! { [[ "$PY" == */python3.12 && "$PY" != "$(readlink -f "$R")"/* ]] && [ -x "$PY" ] &&
+    grep -Eq '^version(_info)?[[:space:]]*=[[:space:]]*3\.12\.' "$R/.venv/pyvenv.cfg" 2>/dev/null &&
+    [ "$("$PY" -I -c 'import sys; print("%d.%d" % sys.version_info[:2])' 2>/dev/null)" = "3.12" ]; }; then
     if ! rm -rf "$R/.venv"; then
       echo "could not remove $R/.venv, dependencies not installed" >&2
       VENV_READY=0
