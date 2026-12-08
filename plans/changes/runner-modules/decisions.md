@@ -1,0 +1,232 @@
+---
+title: "Decisions — runner-modules"
+class: architectural
+status: draft
+implementation_status: none
+date: 2026-12-08
+created: 2026-12-08
+last_reviewed: 2026-12-08
+updated: 2026-12-08
+supersedes: null
+superseded_by: null
+bead: coding-harness-vg9
+owner: Data Architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: claude-code, version: "2026-12-08", model: "claude-fable-5-2"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [decisions, interview]
+---
+
+# runner modules — Decisions
+
+Phase 1a for `runner-modules` (bead `coding-harness-vg9`). The maintainer answered the questions M1 to M5 of the bead notes, one follow-up and one question on the remaining research items in the conversation on 2026-12-08, in German, through the question dialog with options and their downsides. Research run: `c9f37d5ca435b7f494993dc101bc8840`; all 81 handoff items are linked below.
+
+## Q-1 · M1: class and ADR
+
+asked: 2026-12-08
+answer: "Architectural mit eigenem ADR"
+answered_by: maintainer
+status: answered
+research_items:
+  - c9f37d5ca435b7f494993dc101bc8840/H-25
+  - c9f37d5ca435b7f494993dc101bc8840/H-26
+  - c9f37d5ca435b7f494993dc101bc8840/H-27
+  - c9f37d5ca435b7f494993dc101bc8840/H-28
+  - c9f37d5ca435b7f494993dc101bc8840/H-31
+  - c9f37d5ca435b7f494993dc101bc8840/H-32
+  - c9f37d5ca435b7f494993dc101bc8840/H-35
+  - c9f37d5ca435b7f494993dc101bc8840/H-36
+  - c9f37d5ca435b7f494993dc101bc8840/H-54
+  - c9f37d5ca435b7f494993dc101bc8840/H-75
+  - c9f37d5ca435b7f494993dc101bc8840/H-78
+  - c9f37d5ca435b7f494993dc101bc8840/H-79
+  - c9f37d5ca435b7f494993dc101bc8840/H-52
+  - c9f37d5ca435b7f494993dc101bc8840/H-56
+  - c9f37d5ca435b7f494993dc101bc8840/H-58
+  - c9f37d5ca435b7f494993dc101bc8840/H-60
+  - c9f37d5ca435b7f494993dc101bc8840/H-61
+  - c9f37d5ca435b7f494993dc101bc8840/H-63
+  - c9f37d5ca435b7f494993dc101bc8840/H-66
+  - c9f37d5ca435b7f494993dc101bc8840/H-70
+  - c9f37d5ca435b7f494993dc101bc8840/H-10
+  - c9f37d5ca435b7f494993dc101bc8840/H-38
+  - c9f37d5ca435b7f494993dc101bc8840/H-59
+context: |
+  Topic: the change's class and where its decision is recorded.
+  Intention: the runner's module boundaries are a recorded architecture decision.
+  Today: `scripts/stage2.py` is one file of about 16,600 lines (measured 2026-12-07: 16,582); ADR 0025 and `SHARED_INFRASTRUCTURE` name it as the unit that forces the full check, and the targeted check runs the whole `tests/test_stage2.py` "until coding-harness-vg9 splits it". One research seat assessed the class as bounded. Offered: architectural with an ADR of its own (the orchestrator's recommendation); architectural as an amendment of an existing ADR; feature without an ADR.
+  Repository change: class architectural, one new ADR with the next free number at merge (0027 belongs to the model registry, 0028 to the kit boundary, 0029 to the night launcher, 0030 to review-fewer-rounds). The ADR records the module boundaries, the seam rule of Q-2 and that the full-check fallback for the runner and its test file is relaxed slice by slice: a module that is cut out, with its own test file, follows the targeted route; what is still in `scripts/stage2.py` keeps the fallback. `SHARED_INFRASTRUCTURE` and ADR 0025's wording change in the same decision pull request as the slice that relaxes them.
+  Architecture change: the runner becomes a facade over modules; the module graph is the new architecture delta in `design.md`.
+
+In the context of a 16,600-line runner whose boundaries nothing records, facing a choice between an ADR of its own, an amendment and no ADR, we decided for class architectural with its own ADR, to make the boundaries and the relaxed fallback binding, accepting a decision pull request per slice that changes the fallback. — 2026-12-08
+
+## Q-2 · M2: seams — a facade over side-effect-free cores with a data contract
+
+asked: 2026-12-08
+answer: "Was ist der sinnvollste Weg wenn Teile mal in Rust gebaut werden sollen? […] Zusätzlich soll make verify schneller werden dadurch"
+answered_by: maintainer
+status: answered
+research_items:
+  - c9f37d5ca435b7f494993dc101bc8840/H-1
+  - c9f37d5ca435b7f494993dc101bc8840/H-2
+  - c9f37d5ca435b7f494993dc101bc8840/H-3
+  - c9f37d5ca435b7f494993dc101bc8840/H-4
+  - c9f37d5ca435b7f494993dc101bc8840/H-5
+  - c9f37d5ca435b7f494993dc101bc8840/H-7
+  - c9f37d5ca435b7f494993dc101bc8840/H-8
+  - c9f37d5ca435b7f494993dc101bc8840/H-9
+  - c9f37d5ca435b7f494993dc101bc8840/H-11
+  - c9f37d5ca435b7f494993dc101bc8840/H-12
+  - c9f37d5ca435b7f494993dc101bc8840/H-13
+  - c9f37d5ca435b7f494993dc101bc8840/H-19
+  - c9f37d5ca435b7f494993dc101bc8840/H-20
+  - c9f37d5ca435b7f494993dc101bc8840/H-21
+  - c9f37d5ca435b7f494993dc101bc8840/H-22
+  - c9f37d5ca435b7f494993dc101bc8840/H-23
+  - c9f37d5ca435b7f494993dc101bc8840/H-33
+  - c9f37d5ca435b7f494993dc101bc8840/H-34
+  - c9f37d5ca435b7f494993dc101bc8840/H-39
+  - c9f37d5ca435b7f494993dc101bc8840/H-40
+  - c9f37d5ca435b7f494993dc101bc8840/H-64
+  - c9f37d5ca435b7f494993dc101bc8840/H-65
+  - c9f37d5ca435b7f494993dc101bc8840/H-67
+  - c9f37d5ca435b7f494993dc101bc8840/H-68
+  - c9f37d5ca435b7f494993dc101bc8840/H-69
+  - c9f37d5ca435b7f494993dc101bc8840/H-71
+  - c9f37d5ca435b7f494993dc101bc8840/H-73
+  - c9f37d5ca435b7f494993dc101bc8840/H-74
+context: |
+  Topic: how the new modules are joined to the runner.
+  Intention: parts of the runner can later be rebuilt in Rust, and `make verify` gets faster through the split.
+  Today: `stage2_session`, `stage2_swarm` and `stage2_availability` receive the running `stage2` module as a parameter; `stage2_free` and `stage2_go` are imported at module level; other scripts read names of `scripts/stage2.py` by attribute or by AST (`VERBS`, `RUNNER_HELD`, the endpoint constants, the exception family). Offered at first: a thin facade with the runner as a parameter (the earlier recommendation); modules importing each other; a package with sub-packages. The maintainer asked which way suits a later Rust rebuild; the orchestrator answered that a module then must exchange plain data and never the runner object, and offered: facade plus side-effect-free cores with a data contract (recommended); the runner as a parameter as before; every module a program with a JSON contract at once. The maintainer answered with the added goal that `make verify` gets faster. The orchestrator reads this as the recommended option plus that goal, and said so in the next question, which the maintainer answered without objection.
+  Repository change: `scripts/stage2.py` stays the one entry point and becomes a thin facade: the command surface (path, flags, exit codes, output), the verb table, `main`, `RUNNER_HELD` and every name another file reads stay there. A newly cut module takes and returns plain data only — paths, text, numbers, simple records — and never the runner module or an object of it. Computing and checking live in cores without side effects; files, processes, git and the clock stay in the facade or in a thin shell around a core. One refusal vocabulary and exit-code map; registries and the clock seam move as one unit. An architecture test holds the rule: no new module imports `stage2`, none receives it, the module graph has no cycle. The modules that take the runner as a parameter today keep doing so until their own slice.
+  Architecture change: the seam between facade and cores is a data contract, so a core can be replaced by another implementation behind the same contract.
+
+In the context of a split that should allow a later Rust rebuild and a faster verify, facing a choice between passing the runner, mutual imports, a package and cores with a data contract, we decided for a facade over side-effect-free cores that exchange plain data, to make each core replaceable and testable alone, accepting more work on the signatures than passing the runner would need. — 2026-12-08
+
+## Q-3 · M3: tests per module
+
+asked: 2026-12-08
+answer: "Eigene Testdatei je Modul, Kerntests ohne Git und Prozesse"
+answered_by: maintainer
+status: answered
+research_items:
+  - c9f37d5ca435b7f494993dc101bc8840/H-15
+  - c9f37d5ca435b7f494993dc101bc8840/H-17
+  - c9f37d5ca435b7f494993dc101bc8840/H-62
+context: |
+  Topic: how the runner's tests follow the split.
+  Intention: the tests are built on the modules, and they run faster.
+  Today: `tests/test_stage2.py` has 38,540 lines and takes about 22 of a 35-minute verify (measured 2026-12-07); most cases build a temporary git repository and start subprocesses. Offered: an own test file per module with core tests free of git and processes (the orchestrator's recommendation); moving tests unchanged; the first with a fixed time target per cut.
+  Repository change: each module gets its own test file, moved out of `tests/test_stage2.py` in behaviour-preserving steps. A core is tested directly with data, without a temporary repository and without a subprocess; the facade keeps the end-to-end cases it needs. Red-first for an extraction is a structural test that is red while the module does not exist. Each slice measures `make verify` before and after and names both figures in its pull request; a slice that makes it slower is a finding. A differential check — the same command through the runner before and after the slice, compared on exit code and output — guards behaviour.
+  Architecture change: none beyond Q-2.
+
+In the context of a test file that takes most of the verify time, facing a choice between moving tests unchanged and rebuilding core tests on data, we decided for an own test file per module with core tests free of git and processes, to gain speed from the tests themselves, accepting that moved tests change their form and need the differential check. — 2026-12-08
+
+## Q-4 · M4: order
+
+asked: 2026-12-08
+answer: "Spec jetzt, erster Schnitt nach beiden Registry-Scheiben"
+answered_by: maintainer
+status: answered
+research_items:
+  - c9f37d5ca435b7f494993dc101bc8840/H-6
+  - c9f37d5ca435b7f494993dc101bc8840/H-41
+  - c9f37d5ca435b7f494993dc101bc8840/H-43
+  - c9f37d5ca435b7f494993dc101bc8840/H-45
+  - c9f37d5ca435b7f494993dc101bc8840/H-46
+  - c9f37d5ca435b7f494993dc101bc8840/H-51
+context: |
+  Topic: when the first cut starts.
+  Intention: the speed gain and affected-tests-only (bead `coding-harness-s3kf`) do not wait for weeks, and the cut does not collide with the registry.
+  Today: the runner order of 2026-12-08 was wq1m, then s9r (isolated attempts), then vg9; the second registry slice (model-registry-routes) touches nearly every call path of `scripts/stage2.py`. Offered: spec now, first cut after both registry slices have merged (the orchestrator's recommendation); as before, after wq1m and s9r; at once, beside the registry.
+  Repository change: spec, design, ADR draft and plan are written now. The first cut starts when model-registry-admission and model-registry-routes are merged; s9r no longer has to come first. Other open changes that edit `scripts/stage2.py` merge main after each slice; the slice does not wait for them. Scrub and the shared secrets stay outside. Implement and repair run on Sonnet and Codex.
+  Architecture change: none.
+
+In the context of several changes that edit the same file, facing a choice between waiting for all, cutting at once and cutting after the registry, we decided to write the spec now and cut after both registry slices, to avoid the largest collision and still start soon, accepting merge work for the smaller open changes. — 2026-12-08
+
+## Q-5 · M5: the kit, and a first core as a Rust program
+
+asked: 2026-12-08
+answer: "Zusätzlich ein erstes Modul als Rust-Programm"
+answered_by: maintainer
+status: answered
+research_items:
+  - c9f37d5ca435b7f494993dc101bc8840/H-37
+context: |
+  Topic: whether the modules travel with the kit and whether Rust is part of this change.
+  Intention: the seam is proven with a real second implementation.
+  Today: kit-into-instance Q-2 lets the runner travel; the kit manifest places `scripts/` under the `bestand` catch-all. No Rust code and no Rust toolchain exist in the repository, CI or the kit. Offered: the modules travel and Rust is a seam rule only (the orchestrator's recommendation); in addition a first core as a Rust program; the modules travel and Rust is no matter of the spec. The maintainer chose the second.
+  Repository change: the modules travel with the runner as `mechanismus`. One core is built as a Rust program with a JSON contract in this change (which one: Q-6). The Python core stays beside it behind the same contract until the Rust program has run equal on the change's test data; which of the two the runner calls is declared in one place. The Rust toolchain enters CI; what a receiving repository needs — a built binary or the toolchain — is a criterion of the spec.
+  Architecture change: the repository gains a second implementation language for runner cores.
+
+In the context of a seam meant for a later Rust rebuild, facing a choice between a rule alone and a first Rust program, we decided to build one core as a Rust program in this change, to prove the seam early, accepting the Rust toolchain in CI and a larger change. — 2026-12-08
+
+## Q-6 · Which core becomes the Rust program
+
+asked: 2026-12-08
+answer: "Erst messen, dann wählen"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the choice of the first Rust core (follow-up to Q-5).
+  Intention: Rust serves the speed goal of Q-2, not only the proof of the seam.
+  Today: where the runner spends computing time is not measured; the measured time lies in tests and model calls. Candidates: the leak check, the findings reader, the test selection. Offered: measure first, then choose (the orchestrator's recommendation); the leak check; the findings reader.
+  Repository change: the first plan step measures which side-effect-free cores cost the most time in the test run; the most expensive one becomes the Rust program. If it is the leak check, the Python and the Rust version run side by side and are compared before the Rust one decides anything.
+  Architecture change: none beyond Q-5.
+
+In the context of an unmeasured runner, facing a choice between a fixed candidate and a measurement, we decided to measure first and take the most expensive core, to let Rust serve the speed goal, accepting one measuring step before the cut. — 2026-12-08
+
+## Q-7 · The remaining research items: details, order against other changes, more web research, disputed facts and one neighbour
+
+asked: 2026-12-08
+answer: "Details entscheidest du, keine weitere Web-Recherche"
+answered_by: maintainer
+status: answered
+research_items:
+  - c9f37d5ca435b7f494993dc101bc8840/H-14
+  - c9f37d5ca435b7f494993dc101bc8840/H-16
+  - c9f37d5ca435b7f494993dc101bc8840/H-18
+  - c9f37d5ca435b7f494993dc101bc8840/H-24
+  - c9f37d5ca435b7f494993dc101bc8840/H-29
+  - c9f37d5ca435b7f494993dc101bc8840/H-30
+  - c9f37d5ca435b7f494993dc101bc8840/H-42
+  - c9f37d5ca435b7f494993dc101bc8840/H-44
+  - c9f37d5ca435b7f494993dc101bc8840/H-47
+  - c9f37d5ca435b7f494993dc101bc8840/H-48
+  - c9f37d5ca435b7f494993dc101bc8840/H-49
+  - c9f37d5ca435b7f494993dc101bc8840/H-50
+  - c9f37d5ca435b7f494993dc101bc8840/H-53
+  - c9f37d5ca435b7f494993dc101bc8840/H-55
+  - c9f37d5ca435b7f494993dc101bc8840/H-57
+  - c9f37d5ca435b7f494993dc101bc8840/H-72
+  - c9f37d5ca435b7f494993dc101bc8840/H-76
+  - c9f37d5ca435b7f494993dc101bc8840/H-77
+  - c9f37d5ca435b7f494993dc101bc8840/H-80
+  - c9f37d5ca435b7f494993dc101bc8840/H-81
+research_neighbours:
+  keep:
+    - plans/changes/slow-test-fixes/spec.md
+  drop: []
+  add: []
+context: |
+  Topic: the 20 handoff items the answers above do not cover.
+  Intention: nothing of the research is lost, and the maintainer is asked no question the code answers.
+  Today: the items are details of the build, questions about other open changes, three requests for more web research, disagreements between seats about facts, and a split vote on the neighbour slow-test-fixes. Offered: the orchestrator decides them, no further web research (its recommendation); each put to the maintainer.
+  Repository change: the orchestrator settles the items below; slow-test-fixes stays a named neighbour; no further web research runs; items outside this change go into one collecting bead.
+  Architecture change: none.
+
+In the context of 20 items that are details, checkable facts or outside the change, facing a choice between one answer and about ten more questions, we decided that the orchestrator settles them with reasons, to keep the maintainer's attention for decisions, accepting that these settlements are the orchestrator's. — 2026-12-08
+
+Details (orchestrator, 2026-12-08):
+
+- **H-14, H-16, H-18, H-72:** no further web research; no outside standard or tool anchors the split. The cohesion rule is the repository's own (Q-2: a core computes or checks one thing and exchanges plain data).
+- **H-24:** doctrine links that point at a constant in `scripts/stage2.py` are retargeted in the slice that moves the constant; a constant another file reads stays reachable on the facade.
+- **H-29, H-53:** outside this change — translating German comments in `scripts/` and `tests/` (house rule 1: a pull request of its own) and the Go model status in ADR 0007's text. Both go into the change's one collecting bead.
+- **H-30:** a slice is one module with its test file and its own phase 6 and pull request; the 800-line count applies per slice, and moved lines are named apart from new ones in the pull request. The number of slices is set by the module graph in `design.md`, not here.
+- **H-42, H-44, H-49:** the document-gate preflight of runner-preflight-gates and the model-availability preflight are two things; the shared-secrets decision of availability-scrub-import stays outside this change (Q-4). Which single gate path the split keeps is stated in `design.md` after reading both at the head.
+- **H-47:** a criterion of another change that names where a function lives binds that change; a slice that moves such a function names the criterion in its pull request.
+- **H-48:** slow-test-fixes' own contradiction (decision D-1 against criterion 5 and D-7) is that change's matter and goes into the collecting bead.
+- **H-50:** for the slice already built under coding-harness-vg9.2 the live code governs; the spec header there is corrected as a record, outside this change.
+- **H-55, H-57:** the size baseline is measured afresh at the head before the first cut and stated with its commit; earlier figures stay as dated history.
+- **H-76, H-77, H-80:** disputed facts (how verbs are dispatched, which module-level imports exist, how slow-test-fixes relates). The spec author reads the code at the head and states the fact; H-80 is answered by keeping the neighbour.
