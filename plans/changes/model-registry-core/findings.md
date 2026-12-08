@@ -90,3 +90,63 @@ Spec review commit: cad4aaffc43c8dae9d5ab45955f5d43069b7f5a7
 | S-22 | [AMBIGUITY] | SPEC | spec-review-4 | plans/changes/model-registry-core/spec.md criterion 26 (free subgroup); model-endpoints.yaml `free_stage.include`, `research_swarm.online_free.include`; scripts/stage2.py:2885-2893; scripts/stage2_swarm.py:318-326, :488-489; scripts/stage2_free.py:71-72 | Criterion 26 merges the two free exclusion lists into one, and its refutation forbids independent purpose lists that decide membership. It says nothing about the two `include` lists, which mean opposite things today. The review loop's `free_stage.include` adds ids beyond the `-free` suffix (`include_adds=True`). The research swarm's `online_free.include`, when not empty, limits the suffix's ids to the ones listed (`include_adds=False`, and `invocation_problem` refuses an online-free model outside it). Reading A: each purpose keeps its own include list with today's meaning. An id planted in `online_free.include` then decides research free membership on its own, which the refutation counts against the criterion. Reading B: one shared include list, with one meaning for both. If it adds, the research swarm can no longer narrow its free seats. If it limits, a non-empty list ends the review loop's live discovery of every other `-free` id. Both lists are empty today, so every reading passes the current declaration and they differ from the first include anyone adds. | Opus | open | — |
 | S-23 | [AMBIGUITY] | SPEC | spec-review-4 | plans/changes/model-registry-core/spec.md criterion 26; Open decisions [DETAIL] S-18; model-endpoints.yaml `opencode-go` `modelle` and `modelle_terms.beam-free`; scripts/stage2_free.py:44-64; scripts/stage2.py:2846; scripts/stage2_availability.py:1211; scripts/stage2_swarm.py:491 | Both free selections refuse an id the endpoint admits as paid, and they read "paid" from `modelle` (`stage2_free.model_veto`). Detail S-18 says no reader keeps its own model list, and criterion 26 refutes independent purpose lists. The spec does not say which part of the central list takes over this check. The held declaration already contains a model that separates the readings. `beam-free` ends in `-free`, stands in `modelle`, has every purpose, and is marked `uebersprungen`, and the declaration says a marked record belongs to no subgroup. Reading A: every record of the central list counts as paid, whatever its purposes or mark. `beam-free` stays out of both free rounds, as it is today. Reading B: only the `review_ladder` subgroup counts as paid. While the mark stands, `beam-free` is in no subgroup and is not refused. Once the live catalog lists it again, it joins the review loop's free round and the research free seats under the free class's exemption from reading terms. | Opus | open | — |
 | S-24 | [AMBIGUITY] | SPEC | spec-review-4 | plans/changes/model-registry-core/spec.md criterion 26 (Flash subgroup); Open decisions [DETAIL] S-14; model-endpoints.yaml `modelle_terms.*.purposes` | Criterion 26 says two things about the Flash round: memberships come from the central list's purpose subgroups, and the Flash subgroup contains every admitted paid ladder model. The held declaration writes a separate `flash` tag on each record next to `review_ladder`, and the spec does not say which governs when the two differ. Reading A: the `flash` tag is the membership. A ladder model without the tag stays out of the Flash round, and a model tagged `flash` without `review_ladder` (for example `longcat-2.0` tagged `[research, flash]`) can be picked for it. Reading B: Flash membership is derived from the admitted `review_ladder` subgroup, and the `flash` tag is ignored or only checked for agreement. Input that separates them: a planted record tagged `[review_ladder]` alone, with the highest `anfragen_5h`. A prepared run leaves it out of the Flash round under A and picks it first under B. Today every record carries the two tags together, so both readings pass the current declaration. | Opus | open | — |
+
+Stage-2 call, 2026-12-08: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1491 files, 6988 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_model_registry.py::test_agent_frontmatter_matches_registry` (not yet written)
+> `tests/test_model_registry.py::test_all_call_paths_use_shared_admission` (not yet written)
+> `tests/test_model_registry.py::test_all_step_and_swarm_routes_resolve_from_registry` (not yet written)
+> `tests/test_model_registry.py::test_bounded_and_spike_explore_use_haiku` (not yet written)
+> `tests/test_model_registry.py::test_codex_draft_and_review_effort` (not yet written)
+> `tests/test_model_registry.py::test_codex_implement_effort` (not yet written)
+> `tests/test_model_registry.py::test_codex_repair_effort` (not yet written)
+> `tests/test_model_registry.py::test_cost_filled_candidates_match_admitted_endpoint_models` (not yet written)
+> `tests/test_model_registry.py::test_every_attempt_runs_leak_check` (not yet written)
+> `tests/test_model_registry.py::test_flash_swarm_block_is_not_read` (not yet written)
+> `tests/test_model_registry.py::test_implement_and_repair_fallback_order` (not yet written)
+> `tests/test_model_registry.py::test_last_draft_fallback_is_sonnet` (not yet written)
+> `tests/test_model_registry.py::test_limit_and_unreachable_failures_advance_preserving_retries` (not yet written)
+> `tests/test_model_registry.py::test_missing_invalid_and_expired_terms_refuse_all_routes` (not yet written)
+> `tests/test_model_registry.py::test_purpose_membership_uses_one_endpoint_list` (not yet written)
+> `tests/test_model_registry.py::test_refusal_notifies_and_advances` (not yet written)
+> `tests/test_model_registry.py::test_registry_is_human_decided` (not yet written)
+> `tests/test_model_registry.py::test_review_ladder_uses_declared_cost` (not yet written)
+> `tests/test_model_registry.py::test_seat_override_is_recorded_and_admitted` (not yet written)
+> ```
+
+Stage-2 call, 2026-12-08: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1491 files, 6990 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_model_registry.py::test_agent_frontmatter_matches_registry` (not yet written)
+> `tests/test_model_registry.py::test_all_call_paths_use_shared_admission` (not yet written)
+> `tests/test_model_registry.py::test_all_step_and_swarm_routes_resolve_from_registry` (not yet written)
+> `tests/test_model_registry.py::test_bounded_and_spike_explore_use_haiku` (not yet written)
+> `tests/test_model_registry.py::test_codex_draft_and_review_effort` (not yet written)
+> `tests/test_model_registry.py::test_codex_implement_effort` (not yet written)
+> `tests/test_model_registry.py::test_codex_repair_effort` (not yet written)
+> `tests/test_model_registry.py::test_cost_filled_candidates_match_admitted_endpoint_models` (not yet written)
+> `tests/test_model_registry.py::test_every_attempt_runs_leak_check` (not yet written)
+> `tests/test_model_registry.py::test_flash_swarm_block_is_not_read` (not yet written)
+> `tests/test_model_registry.py::test_implement_and_repair_fallback_order` (not yet written)
+> `tests/test_model_registry.py::test_last_draft_fallback_is_sonnet` (not yet written)
+> `tests/test_model_registry.py::test_limit_and_unreachable_failures_advance_preserving_retries` (not yet written)
+> `tests/test_model_registry.py::test_missing_invalid_and_expired_terms_refuse_all_routes` (not yet written)
+> `tests/test_model_registry.py::test_purpose_membership_uses_one_endpoint_list` (not yet written)
+> `tests/test_model_registry.py::test_refusal_notifies_and_advances` (not yet written)
+> `tests/test_model_registry.py::test_registry_is_human_decided` (not yet written)
+> `tests/test_model_registry.py::test_review_ladder_uses_declared_cost` (not yet written)
+> `tests/test_model_registry.py::test_seat_override_is_recorded_and_admitted` (not yet written)
+> ```
