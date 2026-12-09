@@ -156,12 +156,6 @@ def _anchor_text(value: str | None) -> str:
     return text if value is None else f"{text}{adoption.ANCHOR_KEY}: {value}\n"
 
 
-def _dated(monkeypatch: pytest.MonkeyPatch, author: str, committer: str | None = None) -> None:
-    """The author and committer instants of every commit made from here on."""
-    monkeypatch.setenv("GIT_AUTHOR_DATE", author)
-    monkeypatch.setenv("GIT_COMMITTER_DATE", author if committer is None else committer)
-
-
 @pytest.mark.parametrize(
     "value",
     [
@@ -180,14 +174,14 @@ def test_configured_anchor_requires_valid_date(tmp_path: Path, monkeypatch: pyte
     The anchor is committed at 2026-03-10T23:30 two hours west of UTC: its UTC day is 03-11.
     """
     another_day = "date: 2026-03-10}}" in value
-    _dated(monkeypatch, "2026-03-10T23:30:00-0200")
+    test_repo_settings._dated(monkeypatch, "2026-03-10T23:30:00-0200")
     root, anchor = test_repo_settings._history_repo(
         tmp_path, pre=[("src/before.py", "grow: before", "A <a@example.invalid>", "A <a@example.invalid>")]
     )
     shallow = tmp_path / "shallow"
     _git(tmp_path, "clone", "--quiet", "--depth", "1", "--no-local", f"file://{root}", "shallow")
     good = _anchor_text(f"{{commit: {anchor}, date: 2026-03-11}}")
-    assert (root / RECORD).read_text(encoding="utf-8").endswith("date: 2026-03-11\n")
+    assert adoption.commit_identity_anchor(root, checkout_only=True).day == date(2026, 3, 11)
     _record(root, good)
     assert test_repo_settings.ci_anchor_findings(root) == []
     assert test_repo_settings.history_findings(root) == (None, [])
@@ -222,6 +216,31 @@ def test_configured_anchor_requires_valid_date(tmp_path: Path, monkeypatch: pyte
     if value in ("{commit}", "{{commit: {commit}}}"):
         with pytest.raises(adoption.NotRecorded, match="add `date:"):
             adoption.commit_identity_anchor(root, checkout_only=True)
+
+
+@pytest.mark.parametrize(
+    ("record", "remedy"),
+    [
+        ("commit_identity_anchor: {commit: abc, date: '2026-03-11'}", "correct `date:"),
+        ("commit_identity_anchor: {commit: abc, date: 2026-02-30}", "correct `date:"),
+        ("adopted: {example: 2026-02-30}", "correct `example:"),
+    ],
+)
+def test_date_faults_name_existing_value_for_both_readers(tmp_path: Path, record: str, remedy: str) -> None:
+    """Both readers identify an existing invalid date without suggesting a duplicate key."""
+    text = f"schema_version: 1\n{record}\n"
+    _record(tmp_path, text)
+    messages = []
+    for reader in (lambda: adoption._anchor_record(text), lambda: adoption.adopted_on(tmp_path, "example")):
+        with pytest.raises(adoption.NotRecorded) as fault:
+            reader()
+        messages.append(str(fault.value))
+    if "'2026-03-11'" in record:
+        assert remedy in messages[0] and "add `date:" not in messages[0]
+    else:
+        assert messages[0] == messages[1]
+        assert "impossible date" in messages[0] and "not valid YAML" not in messages[0]
+        assert remedy in messages[0] and "add `" not in messages[0]
 
 
 def test_anchor_fallback_keeps_commit_and_date_together(tmp_path: Path) -> None:
@@ -262,7 +281,7 @@ def test_anchor_window_size_uses_author_date_and_excludes_merges(
     root.mkdir()
 
     def commit(name: str, author: str, committer: str | None = None) -> str:
-        _dated(monkeypatch, author, committer)
+        test_repo_settings._dated(monkeypatch, author, committer)
         _git(root, "commit", "--quiet", "--allow-empty", "-m", name)
         return _git(root, "rev-parse", "HEAD")
 

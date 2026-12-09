@@ -45,6 +45,7 @@ import check_adr_answers  # noqa: E402 — the one strict YAML reader of the dec
 RECORD = "decisions/adoption.yaml"
 ANCHOR_KEY = "commit_identity_anchor"
 _ANCHOR_DATE_REMEDY = f"under `{ANCHOR_KEY}`, add `date: <the anchor commit's committer day, UTC>` (unquoted)"
+_ANCHOR_DATE_CORRECTION = f"under `{ANCHOR_KEY}`, correct `date: <the anchor commit's committer day, UTC>` (unquoted)"
 
 
 class NotRecorded(Exception):  # noqa: N818 — a verdict, not an error class
@@ -53,6 +54,33 @@ class NotRecorded(Exception):  # noqa: N818 — a verdict, not an error class
 
 def _remedy(gate: str) -> str:
     return f"{RECORD} needs `schema_version: 1` and, under `adopted:`, the line `  {gate}: YYYY-MM-DD` (unquoted)"
+
+
+def _load_record(text: str, gate: str | None = None) -> object:
+    """Read both consumers' record and identify impossible dates at their actual key."""
+    try:
+        return check_adr_answers.strict_load(text)
+    except yaml.YAMLError as exc:
+        remedy = f" — {_remedy(gate)}" if gate is not None else ""
+        raise NotRecorded(f"{RECORD} is not valid YAML ({' '.join(str(exc).split())}){remedy}") from None
+    except ValueError as exc:
+        node = yaml.compose(text)
+        if isinstance(node, yaml.MappingNode):
+            for key, value in node.value:
+                if key.value not in ("adopted", ANCHOR_KEY) or not isinstance(value, yaml.MappingNode):
+                    continue
+                for field, scalar in value.value:
+                    if scalar.tag != "tag:yaml.org,2002:timestamp":
+                        continue
+                    try:
+                        datetime.fromisoformat(scalar.value.replace("Z", "+00:00"))
+                    except ValueError:
+                        if key.value == ANCHOR_KEY and field.value == "date":
+                            remedy = _ANCHOR_DATE_CORRECTION
+                        else:
+                            remedy = f"under `{key.value}:`, correct `{field.value}: YYYY-MM-DD` (unquoted)"
+                        raise NotRecorded(f"{RECORD} has an impossible date — {remedy}") from None
+        raise NotRecorded(f"{RECORD} has an invalid value ({' '.join(str(exc).split())})") from None
 
 
 def _adopted(root: Path, gate: str) -> dict:
@@ -64,10 +92,7 @@ def _adopted(root: Path, gate: str) -> dict:
         raise NotRecorded(f"{RECORD} does not exist — {_remedy(gate)}") from None
     except (OSError, UnicodeDecodeError) as exc:
         raise NotRecorded(f"{RECORD} cannot be read ({exc}) — {_remedy(gate)}") from None
-    try:
-        data = check_adr_answers.strict_load(text)
-    except (yaml.YAMLError, ValueError) as exc:  # ValueError: an impossible date such as 2026-02-30
-        raise NotRecorded(f"{RECORD} is not valid YAML ({' '.join(str(exc).split())}) — {_remedy(gate)}") from None
+    data = _load_record(text, gate)
     if not isinstance(data, dict):
         raise NotRecorded(f"{RECORD} is not a YAML mapping — {_remedy(gate)}")
     version = data.get("schema_version")
@@ -114,25 +139,7 @@ def _anchor_record(text: str) -> AnchorRecord:
     that is not configured: returned, not raised, so the history check skips
     with the named reason.
     """
-    try:
-        data = check_adr_answers.strict_load(text)
-    except yaml.YAMLError as exc:
-        raise NotRecorded(f"{RECORD} is not valid YAML ({' '.join(str(exc).split())})") from None
-    except ValueError as exc:  # an impossible date such as 2026-02-30
-        # Compose without constructing timestamps so the bad scalar can be located.
-        node = yaml.compose(text)
-        if isinstance(node, yaml.MappingNode):
-            for key, value in node.value:
-                if key.value == "adopted" and isinstance(value, yaml.MappingNode):
-                    for gate, day in value.value:
-                        if day.tag == "tag:yaml.org,2002:timestamp":
-                            try:
-                                date.fromisoformat(day.value)
-                            except ValueError:
-                                raise NotRecorded(f"{RECORD} has an impossible date — {_remedy(gate.value)}") from None
-        raise NotRecorded(
-            f"{RECORD} is not valid YAML: impossible date or value ({exc}) — {_ANCHOR_DATE_REMEDY}"
-        ) from None
+    data = _load_record(text)
     if not isinstance(data, dict):
         raise NotRecorded(f"{RECORD} is not a YAML mapping")
     if ANCHOR_KEY not in data:
@@ -150,11 +157,11 @@ def _anchor_record(text: str) -> AnchorRecord:
             reason=f"no anchor is configured: `{ANCHOR_KEY}` in {RECORD} names no commit",
         )
     day = value.get("date") if isinstance(value, dict) else None
-    if day is None:
+    if not isinstance(value, dict) or "date" not in value:
         raise NotRecorded(f"{RECORD} names an anchor commit without a date — {_ANCHOR_DATE_REMEDY}")
     if type(day) is not date:
         raise NotRecorded(
-            f"{RECORD} holds {day!r} as the anchor date, which is no unquoted date — {_ANCHOR_DATE_REMEDY}"
+            f"{RECORD} holds {day!r} as the anchor date, which is no unquoted date — {_ANCHOR_DATE_CORRECTION}"
         )
     return AnchorRecord(commit=commit.strip(), declared=True, reason="", day=day)
 
