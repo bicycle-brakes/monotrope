@@ -60,3 +60,10 @@ Six rows (S-5 to S-10), inside Q-1.
 - **[DETAIL] S-8:** the section "The spec review before the plan card" of `docs/WORKFLOW.md` and the section "After the spec review" of `prompts/02-spec.md` give the numbered heading in full, `Q-<n> · Further spec-review round <N>`; the doctrine check requires it in both, beside the fourth-round form.
 - **[DETAIL] S-9:** criterion 8's places also name the `spec-review` entry of the verb list in `docs/WORKFLOW.md` and the section "After the spec review" of `prompts/02-spec.md`; no named place keeps a fixed upper number of rounds.
 - **[DETAIL] S-10:** when the record for the next round exists, a stale-review remedy says to run `spec-review` again and names the round the record releases; it states how many rounds have run and no upper number. The open-BLOCKER and detail-answer remedies read the record the same way.
+
+## Spec review round 3 — settled by the orchestrator as detail answers (2026-12-09)
+
+Two rows (S-11, S-12), inside Q-1. They go into the spec as detail lines and nothing else in the spec body changes.
+
+- **[DETAIL] S-11:** no runner refusal or remedy keeps the hard-stop wording. A text that says no round runs after the fourth, or that counts rounds "of three", fails the check even when it also names the numbered heading; the tests assert the absence of both phrases in the verb's refusal and in implement's remedies.
+- **[DETAIL] S-12:** reading A. The two refusals that end in "commit the spec, then rerun spec-review" (reviewed fingerprint in no commit; body versions not countable) keep their text at every round count. Only remedies that today name a fourth round or a count "of three" change.

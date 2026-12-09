@@ -96,4 +96,8 @@ Historical handovers, other changes and architecture decision records stay untou
 
 [DETAIL] S-10: An existing grant makes the next review the actionable remedy, with the completed count and no cap.
 
+[DETAIL] S-11: No runner refusal or remedy keeps the hard-stop wording: a text that says no round runs after the fourth, or that counts rounds "of three", fails the check even when it also names the numbered heading.
+
+[DETAIL] S-12: Reading A. The two refusals that end in "commit the spec, then rerun spec-review" keep their text at every round count; only remedies that today name a fourth round or a count "of three" change.
+
 [DETAIL] The implementation appetite is four hours including repairs; this reversible stop keeps the bounded change time-limited, and neither research nor the interview specifies an appetite.
