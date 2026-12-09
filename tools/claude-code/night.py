@@ -105,7 +105,7 @@ def project_root(cwd: Path) -> Path:
         )
     except OSError:
         return cwd
-    top = done.stdout.strip() if done.returncode == 0 else ""
+    top = done.stdout.removesuffix("\n") if done.returncode == 0 else ""
     return Path(top) if top else cwd
 
 

@@ -1316,6 +1316,14 @@ def test_night_dispatch_preserves_directory_and_interactive_prompt(night_world: 
         assert flag not in words, f"the session must stay interactive; {flag} leaked into the command"
 
 
+def test_night_dispatch_accepts_worktree_root_with_trailing_space(night_world: SimpleNamespace) -> None:
+    repo = night_world.root.with_name("checkout ")
+    night_world.root.rename(repo)
+    night_world.monkey.chdir(repo)
+    assert night_session.main(["--", "continue"]) == 0
+    assert shlex.split(night_terminal_command(night_world))[1] == str(repo)
+
+
 @pytest.mark.parametrize(
     ("fault", "origin"),
     [

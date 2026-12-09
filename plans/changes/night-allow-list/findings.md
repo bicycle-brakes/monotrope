@@ -620,7 +620,7 @@ Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | tools/claude-code/night.py:98, scripts/night_session.py:127 | A matching checkout whose root directory name ends in a space loses that space when `project_root` strips Git’s output. The resulting path does not identify the checkout, so the overlay omits its Edit rule and `/night` refuses to open a terminal. The actual worktree root must be retained. Mechanism: worktree-root-whitespace; Choke point: project_root (criteria 2 and 6) | Codex | taken | — |
+| F-1 | MAJOR | SPEC | base | tools/claude-code/night.py:98, scripts/night_session.py:127 | A matching checkout whose root directory name ends in a space loses that space when `project_root` strips Git’s output. The resulting path does not identify the checkout, so the overlay omits its Edit rule and `/night` refuses to open a terminal. The actual worktree root must be retained. Mechanism: worktree-root-whitespace; Choke point: project_root (criteria 2 and 6) | Codex | fixed — tests/test_night_profile.py::test_overlay_preserves_trailing_space_in_worktree_root, tests/test_stage2_session.py::test_night_dispatch_accepts_worktree_root_with_trailing_space | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -630,3 +630,7 @@ Reviewed commit: 33c56d9b99fb687b9bb863270450f1992d8e1226
 
 Phase 6 verdict: codex 01a258e0-01bd-7b70-a5f2-3493eb60ac37, 2026-12-09
 Reviewer session: codex 01a258e0-01bd-7b70-a5f2-3493eb60ac37 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1493 files, 7165 commits, 12 rules.
+
+Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/night-allow-list/plan.md, plans/changes/night-allow-list/spec.md — unchanged

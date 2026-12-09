@@ -574,6 +574,14 @@ def test_matching_origin_worktree_rules_use_absolute_root(
     assert not any(WORKTREE_PLACEHOLDER in rule for rule in allow), "the placeholder itself survived into the overlay"
 
 
+def test_overlay_preserves_trailing_space_in_worktree_root(workspace: SimpleNamespace, tmp_path: Path) -> None:
+    repo = git_repo(tmp_path / "checkout ", LISTED_ORIGIN_SSH)
+    done = run_night(workspace, "-p", "night check", cwd=repo)
+    assert done.returncode == 0, done.stderr
+    allow = recorded_overlay(workspace)["permissions"]["allow"]
+    assert f"Edit(//{str(repo).lstrip('/')}/**)" in allow
+
+
 @pytest.mark.parametrize(
     "origin",
     [None, "", "https://github.com/other-owner/other-repo.git", "../just-a-sibling"],
