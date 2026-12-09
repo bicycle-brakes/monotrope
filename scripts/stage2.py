@@ -4951,6 +4951,12 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
         )
     recheck = stale is None and newest.is_fallback
     can_run = review_round_open(root, change, rounds, recheck)
+    round_remedy = (
+        f"Run `python3 scripts/stage2.py spec-review {change}` for the free Opus re-check of the same round; "
+        "no further-round authorization is needed."
+        if recheck
+        else next_round_remedy(root, change, rounds)
+    )
     answers = detail_outcome(newest, rounds, bodies)
     ambiguity = next(
         (
@@ -4962,12 +4968,18 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
     )
     if ambiguity is not None:
         if can_run:
-            remedy = "settle the row and review the spec again before a model starts."
+            remedy = (
+                next_round_remedy(root, change, rounds)
+                if rounds >= 3 and not recheck
+                else (round_remedy if recheck else "settle the row and review the spec again before a model starts.")
+            )
         else:
             remedy = (
-                "no further review round can run, so the maintainer settles the row in decisions.md with a "
+                f"round {rounds + 1} is not released, so the maintainer settles the row in decisions.md with a "
                 f"question headed `Q-<n> · Ambiguity {ambiguity}`, a non-empty `asked` and `answer`, "
-                "`status: answered` and `answered_by: maintainer`, or the change is re-sliced."
+                "`status: answered` and `answered_by: maintainer`, or authorizes that round with a question "
+                f"headed {round_record_headings(rounds)} and an answer beginning `authorized`, or the change "
+                "is re-sliced."
             )
         return ReviewAdmission(
             klass=klass,
@@ -4995,7 +5007,7 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
                 recheck=recheck,
                 review_problem=(
                     f"the newest qualifying spec review of {change} has open BLOCKER row {blocker} "
-                    "after three rounds; the maintainer authorizes a fourth round or re-slices the change."
+                    f"after {rounds} spec-review rounds. {round_remedy}"
                 ),
             )
     if answers.restricted and not answers.applies:
@@ -5007,12 +5019,12 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
             review_problem=(
                 f"the newest qualifying spec review of {change} is stale: a `[DETAIL]` answer was added after "
                 "the review and the spec body changed in another way too; detail answers admit no other edit, "
-                "not even the final draft after the third round. Run `python3 scripts/stage2.py spec-review "
-                f"{change}` again first"
+                "not even the final draft after the third round. "
                 + (
-                    f" ({rounds} of three spec-review rounds have run)."
+                    f"Run `python3 scripts/stage2.py spec-review {change}` again first ({rounds} spec-review "
+                    "rounds have run)."
                     if rounds < 3
-                    else " - the maintainer authorizes a fourth round in decisions.md - or the change is re-sliced."
+                    else round_remedy
                 )
             ),
         )
@@ -5025,17 +5037,13 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
                     if newest.fingerprint is not None
                     else "the committed spec body versions after the review cannot be counted; "
                 ) + "commit the spec, then rerun spec-review."
-            elif can_run:
+            elif rounds < 3:
                 remedy = (
-                    f"Run `python3 scripts/stage2.py spec-review {change}` again first ({rounds} of three "
-                    "spec-review rounds have run)."
+                    f"Run `python3 scripts/stage2.py spec-review {change}` again first ({rounds} spec-review "
+                    "rounds have run)."
                 )
             else:
-                remedy = (
-                    f"{rounds} spec-review rounds have run and the final draft after the third admits one spec "
-                    "body edit only; the maintainer authorizes a fourth round in decisions.md or the change "
-                    "is re-sliced."
-                )
+                remedy = f"The final draft after the third round admits one spec body edit only. {round_remedy}"
             try:
                 section_readable = open_decisions_section(disk.decode("utf-8")).readable
                 section_notice = (
@@ -5097,31 +5105,55 @@ def pause(seconds: int) -> None:
 
 
 FOURTH_ROUND_TITLE = re.compile(r"fourth spec-review round\b", re.I)
-FOURTH_ROUND_GRANT = re.compile(r"[\"'`\s]*authori[sz]ed\b", re.I)
+FURTHER_ROUND_TITLE = re.compile(r"further spec-review round ([1-9][0-9]*)", re.I)
+ROUND_GRANT = re.compile(r"[\"'`\s]*authori[sz]ed\b", re.I)
 
 
-def fourth_round_authorized(root: Path, change: str) -> bool:
-    """Whether the maintainer's answer in decisions.md releases this change's one fourth review round (spec criterion 3).
+def round_authorized(root: Path, change: str, number: int) -> bool:
+    """Whether the maintainer's answer in decisions.md releases review round `number`, four or later.
 
-    Only a question of this change counts, headed `Q-<n> · Fourth spec-review round` and answered
-    by the maintainer (the interview reader's own selection, `maintainer_answers`) with an answer
-    that begins `authorized`. It releases round four and nothing beyond it: after four rounds the
-    change is re-sliced. A note that merely quotes the rule, or an answer that declines, releases
-    nothing; no wording elsewhere in the file counts.
+    Only a question of this change counts, answered by the maintainer (the interview reader's own
+    selection, `maintainer_answers`) with an answer that begins `authorized`. Its title is the whole
+    `Further spec-review round <number>`; for round four `Fourth spec-review round` counts too. Each
+    record releases the one round it names. A note that merely quotes the rule, or an answer that
+    declines, releases nothing; no wording elsewhere in the file counts.
     """
     try:
         text = (root / "plans" / "changes" / change / "decisions.md").read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return False
-    return any(
-        FOURTH_ROUND_TITLE.match(record["title"]) and FOURTH_ROUND_GRANT.match(record["answer"])
-        for record in check_interview_minimums.maintainer_answers(text)
-    )
+    for record in check_interview_minimums.maintainer_answers(text):
+        numbered = FURTHER_ROUND_TITLE.fullmatch(record["title"])
+        named = (numbered is not None and numbered.group(1) == str(number)) or (
+            number == 4 and FOURTH_ROUND_TITLE.match(record["title"]) is not None
+        )
+        if named and ROUND_GRANT.match(record["answer"]):
+            return True
+    return False
 
 
 def review_round_open(root: Path, change: str, rounds: int, recheck: bool) -> bool:
     """Whether the `spec-review` verb may run another round: the one rule the verb and the admission share."""
-    return recheck or rounds < 3 or (rounds == 3 and fourth_round_authorized(root, change))
+    return recheck or rounds < 3 or round_authorized(root, change, rounds + 1)
+
+
+def round_record_headings(rounds: int) -> str:
+    """The headings that release the round after `rounds`; round four has two."""
+    numbered = f"`Q-<n> · Further spec-review round {rounds + 1}`"
+    return f"`Q-<n> · Fourth spec-review round` or {numbered}" if rounds == 3 else numbered
+
+
+def next_round_remedy(root: Path, change: str, rounds: int) -> str:
+    """The remedy of an admission refusal once three or more rounds have run."""
+    if round_authorized(root, change, rounds + 1):
+        return (
+            f"Run `python3 scripts/stage2.py spec-review {change}` again first: round {rounds + 1} is released "
+            f"and {rounds} spec-review rounds have run."
+        )
+    return (
+        f"The maintainer authorizes round {rounds + 1} in decisions.md with a question headed "
+        f"{round_record_headings(rounds)} and an answer beginning `authorized`, or the change is re-sliced."
+    )
 
 
 def ambiguity_settled(root: Path, change: str, row_id: str) -> bool:
@@ -5653,8 +5685,8 @@ def spec_review(root: Path, change: str) -> None:
     the body on disk must still be those bytes when the call ends. A call that fails, runs
     over the configured limit, or answers unreadably is retried once after the configured
     pause; then the declared fallback reviews through Pi, its leak check first. A fallback
-    review is re-checked by Opus in the same round on the next call; a fourth round runs only
-    when decisions.md records the maintainer's authorization.
+    review is re-checked by Opus in the same round on the next call; every round beyond the
+    third runs only when decisions.md records the maintainer's authorization for it.
     """
     ctx = preflight(root, change, OPUS)
     require_committed_review_spec(root, change)
@@ -5675,11 +5707,10 @@ def spec_review(root: Path, change: str) -> None:
         recheck = review_staleness(root, change, newest, current) is None and newest.is_fallback
     if not review_round_open(root, change, rounds, recheck):
         raise Refused(
-            f"{rounds} spec-review rounds have run for {change}; a fourth round runs only when "
-            f"plans/changes/{change}/decisions.md holds a question headed `Q-<n> · Fourth spec-review round`, "
+            f"{rounds} spec-review rounds have run for {change}; round {rounds + 1} runs only when "
+            f"plans/changes/{change}/decisions.md holds a question headed {round_record_headings(rounds)}, "
             "with non-empty `asked` and `answer`, `status: answered` and `answered_by: maintainer`; "
-            "the answer begins `authorized`, and no round runs after "
-            "the fourth; otherwise the change is re-sliced."
+            "the answer begins `authorized`; otherwise the change is re-sliced."
         )
     spec = ctx.folder / "spec.md"
     commit = _git_output(root, "rev-parse", "HEAD").strip()

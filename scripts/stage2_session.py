@@ -53,24 +53,28 @@ import uuid
 from pathlib import Path
 
 import stage2_go
+import terminal_dispatch
 import venv_guard  # noqa: F401
 import yaml
 
 SESSION_ROOT = ".stage2-sessions"
-SCRIPT_NAME = "terminal-session.applescript"
 PROMPT_LIMIT = 32 * 1024
 COMMAND_LIMIT = 64 * 1024
 CLI_TIMEOUT = 30.0
-OSASCRIPT_TIMEOUT = 30.0
+
+# The one Terminal dispatch, shared with `/night` through
+# `scripts/terminal_dispatch.py` (night-allow-list): the fixed AppleScript and
+# the osascript call live there. These aliases keep the session's own names,
+# and the dispatch below passes this module's timeout global, so its tests can
+# shorten it without touching the shared constant.
+SCRIPT_NAME = terminal_dispatch.SCRIPT_NAME
+APPLESCRIPT = terminal_dispatch.APPLESCRIPT
+OSASCRIPT_TIMEOUT = terminal_dispatch.OSASCRIPT_TIMEOUT
 
 # The endpoints a session can dispatch, and the one CLI each drives. Anything
 # else stays undeclared for sessions, whatever its modelle list says. The id
 # `opencode-go/<model>` names the endpoint; the program that serves it is Pi.
 TRANSPORTS = {"openai-codex": "codex", "opencode-go": "pi"}
-
-# The fixed AppleScript source. The shell command arrives as argv data and is
-# never spliced into this text, so prompt content cannot become AppleScript.
-APPLESCRIPT = 'on run argv\ntell application "Terminal"\nactivate\ndo script (item 1 of argv)\nend tell\nend run\n'
 
 LAUNCH_LIMITS = (
     "## The limits of this launch\n\n"
@@ -520,26 +524,8 @@ def terminal_command(root: Path, env: dict[str, str], argv: list[str]) -> str:
 
 
 def dispatch(terminal: str, script: Path, command: str) -> tuple[bool, str]:
-    """Hand the one command line to Terminal as argv data. Returns (accepted, why-not)."""
-    try:
-        done = subprocess.run(
-            [terminal, str(script), command],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=OSASCRIPT_TIMEOUT,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return False, f"osascript did not answer within {OSASCRIPT_TIMEOUT:g}s"
-    except OSError as error:
-        return False, f"osascript could not be started ({error})"
-    if done.returncode != 0:
-        lines = (done.stderr or done.stdout or "").strip().splitlines()
-        tail = lines[-1][:200] if lines else "no output"
-        return False, f"osascript exited {done.returncode}: {tail}"
-    return True, ""
+    """Hand the one command line to Terminal through the shared dispatch. Returns (accepted, why-not)."""
+    return terminal_dispatch.dispatch(terminal, script, command, OSASCRIPT_TIMEOUT)
 
 
 # ---------------------------------------------------------------------------

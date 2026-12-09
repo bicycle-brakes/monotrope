@@ -147,9 +147,12 @@ settled rows that need no further spec edit, or until the third review round
 has run. After the third round one final draft works the last rows in without
 a new review; rows still open that are no BLOCKER become named limits in
 `plan.md`. A BLOCKER, or an `[AMBIGUITY]` whose answer changes the spec, goes
-to the maintainer, who either authorizes a fourth round, with a question of the
-change in `decisions.md` headed `Q-<n> · Fourth spec-review round` and answered
-`authorized`, or has the change re-sliced. A `spike` needs no spec review.
+to the maintainer, who either authorizes the next round or has the change
+re-sliced. Each round beyond the third needs its own answered maintainer record
+in `decisions.md`: a question of the change headed
+`Q-<n> · Further spec-review round <N>`, `<N>` being the number of that round,
+with an answer that begins `authorized`. For round four the older heading
+`Q-<n> · Fourth spec-review round` keeps working. One record releases one round. A `spike` needs no spec review.
 
 The revised `spec.md` is the one yardstick from here on: plan, code and
 the phase 6 review measure against it, not against the 2a rows. On the runner
