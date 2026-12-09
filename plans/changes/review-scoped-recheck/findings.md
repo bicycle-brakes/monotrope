@@ -1971,3 +1971,20 @@ The review call's answer was neither six-cell findings nor exactly `No finding.`
 > | F-1 | BLOCKER | SPEC | base | plans/changes/review-scoped-recheck/spec.md criterion 7 and detail S-17; docs/WORKFLOW.md “Side findings”; docs/adr/0017-codex-repairs-taken-findings.md decision 5 | [DIVERGENT] For an eligible out-of-repair MINOR finding that takes a few lines to fix but requires another phase-6 re-check, criterion 7 requires a hand fix. The workflow and ADR permit moving it to a bead instead. Detail S-17 says the additional re-check satisfies one condition for an accepted minor limit, but does not change criterion 7’s requirement to fix a finding judged fixable in a few lines. The three texts therefore give opposite dispositions for the same case. |
 > 
 > Guard evidence: tests/test_stage2.py::test_scoped_doctrine_rejects_contradictions — fault: adds a sentence requiring every phase-6 re-check to read the whole diff to each governing text in turn — catches without switch: yes, the same assertion catches that sentence when it is present in the governing file.
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: F-1 · leak check clean over 1469 files, 7315 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/check_finding_duplicates.py::moved_findings; scripts/check_finding_duplicates.py::_rows_from_text | The gate treats a row as unchanged even when it moves from a non-phase-6 table into a phase-6 block. For example, moving an existing MAJOR row with status `rejected — moved to bead demo-a1` from phase 2a to phase 6 produces no gate finding, although phase-6 rows moved to a bead must be exactly MINOR. Mechanism: section-blind-history-match; Choke point: scripts/check_finding_duplicates.py::moved_findings (criterion 8) | Codex | taken — a row that moves from another table into a phase-6 block is a new phase-6 row for the gate, so a moved-to-bead row there must be exactly MINOR | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2.py::test_scoped_doctrine_rejects_contradictions — fault: appends a sentence requiring every phase-6 re-check to read the whole diff to each governing text in turn — catches without switch: yes, the same check rejects that sentence when it appears in the source text.
+
+Reviewed commit: 7274dfeec6f1f1ffa4b96ee4e12085a7f69144c0
+
+Phase 6 verdict: codex 01a25cea-333f-74a1-a1bd-7ba5a937fd80, 2026-12-09
+Reviewer session: codex 01a25cea-333f-74a1-a1bd-7ba5a937fd80 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
