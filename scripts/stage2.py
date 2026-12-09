@@ -4919,7 +4919,11 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
     )
     if ambiguity is not None:
         if can_run:
-            remedy = "settle the row and review the spec again before a model starts."
+            remedy = (
+                next_round_remedy(root, change, rounds)
+                if rounds >= 3 and not recheck
+                else "settle the row and review the spec again before a model starts."
+            )
         else:
             remedy = (
                 f"round {rounds + 1} is not released, so the maintainer settles the row in decisions.md with a "

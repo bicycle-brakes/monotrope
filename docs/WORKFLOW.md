@@ -2596,8 +2596,8 @@ day session would ask:
    the newest review is Opus and at least two rounds have run. With a fallback
    review or before round two, the exception does not apply: an open `[AMBIGUITY]`
    row still holds admission. Settle the row and run another review when a round
-   is available; otherwise the maintainer settles it under the exhausted-round
-   rule or the change is re-sliced. A `MINOR` answer that changes the spec follows
+   is available; otherwise the maintainer settles it with an ambiguity record, authorizes the next
+   round with its further-round record, or has the change re-sliced. A `MINOR` answer that changes the spec follows
    the existing review-currency rules.
    Answer `MAJOR` rows as
    `[DETAIL]` entries in `decisions.md`; then it starts implementation without

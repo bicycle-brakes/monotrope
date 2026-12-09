@@ -9414,13 +9414,16 @@ def spec_review_repeat_problems(workflow: str, spec_prompt: str = "") -> list[st
     return problems
 
 
-def further_round_workflow_places(workflow: str) -> dict[str, str]:
-    """The places in docs/WORKFLOW.md that state the rule for rounds beyond the third."""
+def further_round_workflow_places(workflow: str, agents: str, spec_prompt: str, review_prompt: str) -> dict[str, str]:
+    """The six instruction places that state the rule for rounds beyond the third."""
     verb = re.search(r"^- `spec-review` — .*?(?=^- `)", workflow, re.M | re.S)
     return {
         "the 2a phase row": table_row(workflow, "| 2a | Spec review") or "",
         "the section on the spec review": section(workflow, "### The spec review before the plan card"),
         "the verb list": verb.group(0) if verb else "",
+        "AGENTS.md phase row": table_row(agents, "| 2a | Spec-Review") or "",
+        "spec prompt": section(spec_prompt, "## After the spec review"),
+        "review prompt gate": re.search(r"\*\*Gate:\*\*.*?(?=\*\*Session:)", review_prompt, re.S).group(0),
     }
 
 
@@ -9429,7 +9432,11 @@ def further_round_text_problems(places: dict[str, str]) -> list[str]:
     problems: list[str] = []
     for name, text in places.items():
         flat = " ".join(text.split())
-        if not re.search(r"every round beyond the third needs its own maintainer record", flat, re.I):
+        if not re.search(
+            r"(?:every|each) round beyond the third (?:needs its own (?:answered )?maintainer record|only by its own recorded maintainer answer)",
+            flat,
+            re.I,
+        ):
             problems.append(f"{name} does not require a maintainer record for every round beyond the third.")
         if re.search(r"at most \w+ (?:spec-review )?rounds|no round runs after|a fourth only|of three", flat, re.I):
             problems.append(f"{name} states a fixed upper number of rounds.")
@@ -9450,21 +9457,22 @@ def further_round_section_problems(name: str, text: str) -> list[str]:
 
 def test_doctrine_repeats_review_after_edit() -> None:
     """Criterion 3: the live chain repeats review after an edit and leaves further rounds to the maintainer."""
-    workflow, _agents, spec_prompt, _review_prompt = spec_review_texts()
+    workflow, agents, spec_prompt, review_prompt = spec_review_texts()
     assert spec_review_repeat_problems(workflow, spec_prompt) == []
-    places = further_round_workflow_places(workflow)
+    places = further_round_workflow_places(workflow, agents, spec_prompt, review_prompt)
     assert further_round_text_problems(places) == []
     for name, text in places.items():
         flat = " ".join(text.split())
-        silent = re.sub(r"every round beyond the third", "a later round", flat, flags=re.I)
+        silent = re.sub(r"(?:every|each) round beyond the third", "a later round", flat, flags=re.I)
         assert further_round_text_problems({name: silent}), f"{name} without the per-round rule must go red"
         for cap in ("at most three rounds", "no round runs after the fourth", "2 of three"):
             assert further_round_text_problems({name: f"{flat} {cap}"}), f"{name} with `{cap}` must go red"
-    spec_review_section = places["the section on the spec review"]
-    assert further_round_section_problems("docs/WORKFLOW.md", spec_review_section) == []
-    for old, new in (("Further spec-review round <N>", "Extra round <N>"), ("re-slic", "re-draft")):
-        wounded = " ".join(spec_review_section.split()).replace(old, new)
-        assert further_round_section_problems("docs/WORKFLOW.md", wounded), f"a section without `{old}` must go red"
+    for name in ("the section on the spec review", "spec prompt"):
+        text = places[name]
+        assert further_round_section_problems(name, text) == []
+        for old, new in (("Further spec-review round <N>", "Extra round <N>"), ("re-slic", "re-draft")):
+            wounded = " ".join(text.split()).replace(old, new)
+            assert further_round_section_problems(name, wounded), f"a section without `{old}` must go red"
     planted = (
         workflow
         + "\nA fourth spec-review round runs without the maintainer's authorization when the loop demands it.\n"
@@ -9476,6 +9484,27 @@ def test_doctrine_repeats_review_after_edit() -> None:
         "Fourth spec-review round", "Extra round"
     )
     assert spec_review_repeat_problems(other_form, spec_prompt), "a form the runner does not read must go red"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "the 2a phase row",
+        "the section on the spec review",
+        "the verb list",
+        "AGENTS.md phase row",
+        "spec prompt",
+        "review prompt gate",
+    ],
+)
+def test_further_round_doctrine_covers_each_place(name: str) -> None:
+    """Every named place detects a planted omission of the per-round rule."""
+    places = further_round_workflow_places(*spec_review_texts())
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        places[name] = re.sub(r"(?:every|each) round beyond the third", "a later round", places[name], flags=re.I)
+    assert further_round_text_problems({name: places[name]}) == []
+    if name in ("the section on the spec review", "spec prompt"):
+        assert further_round_section_problems(name, places[name]) == []
 
 
 def test_spec_review_prompt_states_the_strict_answer_format() -> None:
@@ -10880,7 +10909,7 @@ def test_ambiguity_refusal_retains_settlement(world: World, rounds: int) -> None
     assert "`Q-<n> · Ambiguity S-1`" in refused_admission(world, rounds, "ambiguity")
 
 
-@pytest.mark.parametrize("kind", ["stale", "blocker", "detail"])
+@pytest.mark.parametrize("kind", ["stale", "blocker", "detail", "ambiguity"])
 @pytest.mark.parametrize("rounds", [3, 4])
 def test_granted_next_round_remedies(world: World, rounds: int, kind: str) -> None:
     """Criterion 14: with a grant the remedy is the new review, with the released and the completed count."""
