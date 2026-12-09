@@ -146,5 +146,15 @@ Route declarations may carry a step-unique `label` of lowercase letters, digits 
 
 [DETAIL] S-17: The record and heading identify the route that actually ran; legacy blocks headed `Opus 5.5` retain their existing qualification check.
 
+[DETAIL] S-27: Reading B. Stop outcomes are checked first: a moved HEAD, a rolled-back checkpoint or an exposed credential ends the step with `stop` even when the same call also matches a usage-limit or unreachable pattern; no later route runs on such a state.
+
+[DETAIL] S-28: Reading A. The reader accepts the optional route key `label` and refuses a label that is not lower-case `[a-z0-9-]+` or that repeats within a step; this is the third and last reader change of this slice beside `on` and `count`.
+
+[DETAIL] S-29: Reading B. A `--seats` list as long as the trio's open seats keeps its present meaning and the pinned seat stays; a list as long as the declared `count` replaces every seat in the registry's seat order, the pinned seat first; any other length is refused with both lengths named.
+
+[DETAIL] S-30: A `--seats` item is `<model>` or `<endpoint>:<model>`. A bare model resolves to the one endpoint that declares it in the registry; a model declared on several endpoints is refused unless the item names the endpoint; an endpoint that does not declare the model is refused. A seat may so run on an endpoint other than `opencode-go`.
+
+[DETAIL] S-31: Reading A. The heading id is the record: a new block is headed with the model id the registry declared for the step, and the check compares that id with the block's audit-line model. No further field is written; the refutation part "recorded model disagrees with heading id" does not apply.
+
 
 The ordinary events are `call_failed`, `check_failed`, `timed_out` and `unreadable`. Draft routes two and three declare all four; the spec-review fallback declares `call_failed`, `timed_out` and `unreadable`; implement’s Codex route and repair’s second and third routes declare `check_failed`. During migration, legacy `when` without `on` means all four ordinary events and emits a route notice; both together are refused. `limit` and `refused` advance to another endpoint regardless of `on`; `stop` ends the step.
