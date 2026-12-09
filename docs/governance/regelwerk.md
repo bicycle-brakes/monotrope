@@ -208,10 +208,12 @@ before that day is not checked: the boundary guards against oversight, not
 against intent, and this limit is accepted.
 The anchor record's `date` becomes binding: it must be an unquoted date equal to
 the UTC day of the anchor commit's committer time, and a record without it, or
-with another day, is a named fault, never a whole or an empty window. The day is
-compared where the anchor can be checked; in a shallow clone or on a branch
-that does not contain the anchor, RB-P4 skips with its named reason and the
-date is not compared there.
+with another day, is a named fault, never a whole or an empty window. A missing,
+malformed or impossible `date` is refused wherever the record is read, before
+any skip, a shallow clone and a branch without the anchor included. Only the
+comparison of the recorded day with the anchor commit's own day needs the
+anchor: in a shallow clone or on a branch that does not contain the anchor,
+RB-P4 skips with its named reason and that comparison is not made there.
 
 MAJOR, because the set of commits RB-P4 promises to check changes.
 
