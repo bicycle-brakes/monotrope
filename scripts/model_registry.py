@@ -151,8 +151,10 @@ def _steps(steps: object, declared: _Declaration) -> None:
     by_class = _mapping(explore["by_class"], "steps.explore.by_class")
     _keys(by_class, "steps.explore.by_class", CLASSES)
     for klass, target in by_class.items():
-        if target != "research_swarm" and (target == "explore" or target not in STEPS):
-            raise RegistryError(f"steps.explore.by_class.{klass} names no declared step: {target!r}")
+        if target != "research_swarm" and target not in ROUTE_STEPS:
+            raise RegistryError(
+                f"steps.explore.by_class.{klass} must name a declared route step or research_swarm: {target!r}"
+            )
     for name in ROUTE_STEPS:
         _route_step(steps[name], f"steps.{name}", declared, first_round=name == "spec_review")
     _policy(steps["review_loop"], "steps.review_loop", declared, timed=True)
@@ -229,6 +231,8 @@ def _evidence(evidence: object, where: str) -> str:
         _text(evidence["model"], f"{where}.model")
     if "round" in evidence:
         _whole(evidence["round"], f"{where}.round")
+    if "time" in evidence:
+        _text(evidence["time"], f"{where}.time")
     date = evidence["date"]
     if type(date) is not dt.date:
         if not isinstance(date, str) or not model_admission.DATE_ONLY.fullmatch(date):

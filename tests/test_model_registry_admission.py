@@ -232,6 +232,22 @@ def test_registry_validation_refuses_missing_and_malformed_records(tmp_path: Pat
     model_registry.load(registry_root(tmp_path, data))
 
 
+@pytest.mark.parametrize("value", [5, {"a": 1}, "", "  "])
+def test_evidence_time_requires_nonempty_text(tmp_path: Path, value: object) -> None:
+    data = registry_data()
+    _first_failure(data)["evidence"]["time"] = value
+    with pytest.raises(model_registry.RegistryError, match=r"evidence.*time"):
+        model_registry.load(registry_root(tmp_path, data))
+
+
+@pytest.mark.parametrize("target", ["explore", "review_loop", "nowhere"])
+def test_class_target_requires_route_step_or_research(tmp_path: Path, target: str) -> None:
+    data = registry_data()
+    data["steps"]["explore"]["by_class"]["bounded"] = target
+    with pytest.raises(model_registry.RegistryError, match=r"by_class.bounded.*route"):
+        model_registry.load(registry_root(tmp_path, data))
+
+
 def test_registry_resolution_returns_declared_records_without_dispatch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
