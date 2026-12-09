@@ -2715,7 +2715,11 @@ def test_every_call_leaves_its_line_in_findings(world: World) -> None:
         ), f"the free member {member} left no call line"
 
 
-def test_a_findings_file_the_runner_creates_has_a_registry_header(world: World) -> None:
+def test_a_findings_file_the_runner_creates_has_a_registry_header(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # This case is about the Opus review's own write; the Flash spec round has its own tests.
+    monkeypatch.setattr(stage2, "first_round_gate", lambda *_args: True)
     world.findings.unlink()
     world.script(claude=[{"stdout": rows(1)}])
     assert world.run("spec-review") == 0
@@ -2772,6 +2776,8 @@ def pinned_stamp_date(monkeypatch: pytest.MonkeyPatch, day: dt.date) -> PinnedSt
 def test_every_write_to_findings_keeps_its_updated_stamp_current(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """Repair round 1, F-7: a findings.md older than today stays one the gate `frontmatter-current` accepts."""
     day = pinned_stamp_date(monkeypatch, dt.date(2026, 11, 8))
+    # The stamp of the Opus review's write is measured; the Flash spec round has its own tests.
+    monkeypatch.setattr(stage2, "first_round_gate", lambda *_args: True)
     world.findings.write_text(old_header(), encoding="utf-8")
     assert updated_of(world.findings) == dt.date(2026, 9, 29)
     world.script(
@@ -9278,8 +9284,11 @@ def test_the_spec_review_starts_opus_with_read_only_tools(world: World) -> None:
     assert "plans/changes/demo/" in prompt
 
 
-def test_a_findings_file_the_spec_review_creates_names_claude_code(world: World) -> None:
+def test_a_findings_file_the_spec_review_creates_names_claude_code(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # Criterion 29. Planted fault: the producer map stays at `codex` or `pi`.
+    monkeypatch.setattr(stage2, "first_round_gate", lambda *_args: True)
     world.findings.unlink()
     world.script(claude=[{"stdout": rows(1)}])
     assert world.run("spec-review") == 0
@@ -10957,9 +10966,17 @@ def further_round_record(number: int | str, answer: str = "authorized", *, answe
 
 
 @pytest.mark.parametrize("rounds", [0, 1, 2])
-def test_first_three_spec_rounds_need_no_further_authorization(world: World, rounds: int) -> None:
-    """Criterion 1: rounds one to three run without any record."""
+def test_first_three_spec_rounds_need_no_further_authorization(
+    world: World, monkeypatch: pytest.MonkeyPatch, rounds: int
+) -> None:
+    """Criterion 1: rounds one to three run without any record.
+
+    A change with no review yet starts with the Flash round (flash-spec-round): a round that reports
+    nothing lets the Opus review follow in the same call, and that first round needs no record either.
+    """
     seed_review_rounds(world, rounds)
+    if rounds == 0:
+        flash_world(world, monkeypatch)
     world.script(claude=[{"stdout": rows(1)}])
     assert world.run("spec-review") == 0
     assert len(stage2.spec_review_blocks(world.text())) == rounds + 1
@@ -39256,6 +39273,492 @@ def test_every_inherited_line_form_counts_as_a_place(world: World, first: str, s
     ]
 
 
+# ---------------------------------------------------------------------------
+# The Flash spec round before the first Opus review (bead coding-harness-1ajx)
+# ---------------------------------------------------------------------------
+
+FLASH_NAMES = ["ambiguity", "testability", "contradiction", "gap"]
+FLASH_LABELS = [*FLASH_NAMES, "role-free"]
+FLASH_NEXT = "next: decide the Flash rows of demo in findings.md, then spec-review demo"
+
+
+def flash_roles(*names: str) -> list[dict]:
+    """Declared passes: one named role per name, each with a marker of its own, and the role-free pass."""
+    return [{"name": name, "text": f"RT-{name}-MARK"} for name in names] + [{"free": True}]
+
+
+def shipped_first_round() -> dict:
+    return {"model": "deepseek-v4.1-flash", "roles": flash_roles(*FLASH_NAMES)}
+
+
+def declare_first_round(world: World, declaration: object) -> None:
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    block = data.setdefault("spec_review", {})
+    if declaration is None:
+        block.pop("first_round", None)
+    else:
+        block["first_round"] = declaration
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+
+
+def flash_row(severity: str = "MAJOR", ident: str = "X1") -> str:
+    return f"| {ident} | {severity} | SPEC | base | spec.md:1 | a finding of {ident} |"
+
+
+class FlashReviewer:
+    """Stands in for the Pi call: records every call and answers by pass label and attempt."""
+
+    def __init__(self, world: World, monkeypatch: pytest.MonkeyPatch, answer=None) -> None:
+        self.world = world
+        self.answer = answer or (lambda _label, _attempt: "No finding.")
+        self.calls: list[dict] = []
+        self.lock = threading.Lock()
+        monkeypatch.setattr(stage2, "run_reviewer", self)
+
+    def __call__(self, _ctx, model, prompt, _key, *, free=False, timeout_seconds=0, **_kwargs):
+        found = re.search(r"RT-([a-z]+)-MARK", prompt)
+        label = found.group(1) if found else "role-free"
+        if "## The spec body under review" in prompt:
+            label = "fallback"
+        with self.lock:
+            attempt = 1 + sum(call["label"] == label for call in self.calls)
+            self.calls.append(
+                {
+                    "label": label,
+                    "model": model,
+                    "prompt": prompt,
+                    "free": free,
+                    "timeout": timeout_seconds,
+                    "claude": len(self.world.calls("claude")),
+                }
+            )
+        result = self.answer(label, attempt)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    def labels(self) -> list[str]:
+        return sorted(call["label"] for call in self.calls)
+
+
+def flash_world(
+    world: World, monkeypatch: pytest.MonkeyPatch, answer=None, declaration: object = "shipped"
+) -> FlashReviewer:
+    """A change with no review yet, the declared round, a stand-in reviewer and a scripted Opus."""
+    declare_first_round(world, shipped_first_round() if declaration == "shipped" else declaration)
+    world.write_findings()
+    world.script(claude=[{"stdout": rows(1)}, {"stdout": rows(1)}])
+    return FlashReviewer(world, monkeypatch, answer)
+
+
+def only(label: str, answer: str):
+    """An answer function: the named pass says `answer`, every other pass reports nothing."""
+    return lambda asked, _attempt: answer if asked == label else "No finding."
+
+
+def all_fail(_label: str, _attempt: int) -> Exception:
+    return stage2.CallFailed("boom: the model is unreachable")
+
+
+def flash_record(world: World) -> dict:
+    return stage2.flash_blocks(world.text())[-1][0]
+
+
+def flash_table(world: World) -> list[list[str]]:
+    body = stage2.flash_blocks(world.text())[-1][1]
+    found = [stage2.split_row(line) for line in body]
+    return [cells for cells in found if cells and re.fullmatch(r"F\d+-\d+", cells[0])]
+
+
+def flash_status(world: World, row_id: str, status: str) -> None:
+    lines = world.text().split("\n")
+    for index, line in enumerate(lines):
+        cells = stage2.split_row(line)
+        if cells and cells[0] == row_id:
+            cells[7] = status
+            lines[index] = "| " + " | ".join(cells) + " |"
+    world.findings.write_text("\n".join(lines), encoding="utf-8")
+
+
+def flash_decisions(world: World, text: str) -> None:
+    (world.root / "plans" / "changes" / "demo" / "decisions.md").write_text(text + "\n", encoding="utf-8")
+
+
+def redraft_spec(world: World) -> None:
+    spec = world.root / "plans" / "changes" / "demo" / "spec.md"
+    spec.write_text(spec.read_text(encoding="utf-8") + "\nA redrafted sentence.\n", encoding="utf-8")
+    git(world.root, "add", "--", "plans/changes/demo/spec.md")
+    git(world.root, "commit", "--quiet", "-m", "redraft after the Flash round")
+
+
+def test_flash_spec_round_criterion_1(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch, only("gap", flash_row()))
+    assert world.run("spec-review") == 0
+    assert fake.labels() == sorted(FLASH_LABELS)
+    assert all(call["claude"] == 0 for call in fake.calls)
+    assert world.calls("claude") == [], "Opus started before the Flash rows were settled"
+
+
+def test_flash_spec_round_criterion_2(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch, only("gap", flash_row()))
+    assert world.run("spec-review") == 0
+    flash_status(world, "F4-1", "rejected — not a hole")
+    assert world.run("spec-review") == 0
+    assert len(fake.calls) == 5, "a second Flash round started"
+    assert len(world.calls("claude")) == 1
+
+
+def test_flash_spec_round_criterion_3(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch, all_fail)
+    assert world.run("spec-review") == 0
+    first = len(fake.calls)
+    fake.answer = only("gap", flash_row())
+    assert world.run("spec-review") == 0
+    assert len(fake.calls) == first + 5, "the skipped round was not retried"
+    assert flash_record(world)["outcome"] == "completed"
+
+
+def test_flash_spec_round_criterion_4(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch, declaration=None)
+    world.write_findings(fallback_review_block(world, TEST_LADDER[0]))
+    assert world.run("spec-review") == 0
+    assert fake.calls == []
+    assert len(world.calls("claude")) == 1
+
+
+def test_flash_spec_round_criterion_5(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    barrier = threading.Barrier(len(FLASH_LABELS))
+
+    def meet(_label: str, _attempt: int) -> str:
+        barrier.wait(timeout=20)
+        return "No finding."
+
+    fake = flash_world(world, monkeypatch, meet)
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["spec_review"]["call_limit_minutes"] = 7
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    assert world.run("spec-review") == 0
+    assert all(item["answered"] for item in flash_record(world)["passes"]), "the passes did not run in parallel"
+    assert {(call["model"], call["timeout"]) for call in fake.calls} == {("deepseek-v4.1-flash", 7 * 60)}
+
+
+def test_flash_spec_round_criterion_6(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    repository = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
+    declared = (repository.get("spec_review") or {}).get("first_round")
+    assert declared, "the shipped spec_review.first_round declaration is missing"
+    fake = flash_world(world, monkeypatch, declaration=declared)
+    assert world.run("spec-review") == 0
+    assert {call["model"] for call in fake.calls} == {"deepseek-v4.1-flash"}
+    assert [item["role"] for item in flash_record(world)["passes"]] == FLASH_LABELS
+
+
+def test_flash_default_declaration_cannot_be_masked_by_fixture(
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "model-endpoints.yaml").write_text("spec_review: {}\n", encoding="utf-8")
+    monkeypatch.setitem(test_flash_spec_round_criterion_6.__globals__, "REPO_ROOT", tmp_path)
+    with pytest.raises(AssertionError, match="shipped spec_review.first_round declaration is missing"):
+        test_flash_spec_round_criterion_6(world, monkeypatch)
+
+
+def test_flash_spec_round_criterion_7(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    changed = {"model": TEST_LADDER[1], "roles": flash_roles("renamed", "added")}
+    changed["roles"][0]["text"] = "RT-renamed-MARK with an edited sentence"
+    fake = flash_world(world, monkeypatch, declaration=changed)
+    assert world.run("spec-review") == 0
+    assert fake.labels() == ["added", "renamed", "role-free"]
+    assert {call["model"] for call in fake.calls} == {TEST_LADDER[1]}
+    assert any("with an edited sentence" in call["prompt"] for call in fake.calls)
+    assert [item["role"] for item in flash_record(world)["passes"]] == ["renamed", "added", "role-free"]
+
+
+def test_flash_spec_round_criterion_8(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    spec = world.root / "plans" / "changes" / "demo" / "spec.md"
+    long_body = "".join(f"line {number}\n" for number in range(5000))
+    spec.write_text(spec.read_text(encoding="utf-8") + long_body, encoding="utf-8")
+    git(world.root, "add", "--", "plans/changes/demo/spec.md")
+    git(world.root, "commit", "--quiet", "-m", "a long spec")
+    fake = flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    whole = spec.read_text(encoding="utf-8")
+    assert whole.startswith("---\n")
+    assert len(fake.calls) == 5
+    assert all(whole in call["prompt"] for call in fake.calls)
+
+
+def test_flash_spec_round_criterion_9(world: World) -> None:
+    declare_first_round(world, shipped_first_round())
+    world.write_findings()
+    world.script(pi=[{"stdout": "No finding."} for _ in range(10)], claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    calls = world.reviews("pi")
+    assert len(calls) == 5
+    for call in calls:
+        argv = call["argv"]
+        assert argv[argv.index("--tools") + 1] == stage2.PI_TOOLS and "--no-tools" not in argv
+        assert Path(call["cwd"]).resolve() == world.root.resolve()
+        for source in ("plans/changes/demo/decisions.md", "plans/changes/demo/research.md", "adr_files", "neighbours"):
+            assert source in call["prompt_file"]
+
+
+def test_flash_spec_round_criterion_10(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    base = (world.root / "prompts" / "02a-spec-review.md").read_text(encoding="utf-8").rstrip()
+    named = [call for call in fake.calls if call["label"] != "role-free"]
+    assert len(named) == 4
+    for call in named:
+        prompt = call["prompt"]
+        assert prompt.index(base) < prompt.index(f"RT-{call['label']}-MARK")
+
+
+def test_flash_spec_round_criterion_11(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    base = (world.root / "prompts" / "02a-spec-review.md").read_text(encoding="utf-8").rstrip()
+    free = [call["prompt"] for call in fake.calls if call["label"] == "role-free"]
+    assert len(free) == 1 and base in free[0]
+    assert "## Your reviewer role" not in free[0] and "-MARK" not in free[0]
+
+
+def test_flash_spec_round_criterion_12(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    answer = flash_row(ident="X1") + "\n" + flash_row("MINOR", ident="X2")
+    flash_world(world, monkeypatch, lambda _label, _attempt: answer)
+    assert world.run("spec-review") == 0
+    table = flash_table(world)
+    assert [cells[0] for cells in table] == [f"F{p}-{n}" for p in range(1, 6) for n in (1, 2)]
+    assert [cells[6] for cells in table] == ["deepseek-v4.1-flash"] * 10
+    assert all(
+        label in cells[5] for cells, label in zip(table, [label for label in FLASH_LABELS for _ in (1, 2)], strict=True)
+    )
+    assert {cells[2] for cells in table} == {"SPEC"}
+
+
+def test_flash_spec_round_criterion_13(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, only("ambiguity", flash_row("[AMBIGUITY]")))
+    assert world.run("spec-review") == 0
+    assert world.run("spec-review") == 2
+    assert world.calls("claude") == []
+    flash_decisions(world, "- **[DETAIL] F1-1:** reading A, because it keeps the boundary.")
+    assert world.run("spec-review") == 0
+    assert len(world.calls("claude")) == 1
+
+
+def test_flash_spec_round_criterion_14(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    answer = flash_row("MAJOR", "X1") + "\n" + flash_row("MINOR", "X2")
+    flash_world(world, monkeypatch, only("ambiguity", answer))
+    assert world.run("spec-review") == 0
+    capsys.readouterr()
+    assert world.run("spec-review") == 2
+    error = capsys.readouterr().err
+    assert "F1-1" in error and "F1-2" in error
+    # A detail line settles no MAJOR row; a bare `rejected` and `in spec` settle nothing.
+    flash_decisions(world, "[DETAIL] F1-1: not for a MAJOR row.\n[DETAIL] F1-2: a MINOR answer.")
+    for status in ("open", "rejected", "in spec"):
+        flash_status(world, "F1-1", status)
+        assert world.run("spec-review") == 2
+        error = capsys.readouterr().err
+        assert "F1-1" in error and "F1-2" not in error
+    assert world.calls("claude") == []
+    flash_status(world, "F1-1", "rejected — the case is ruled in criterion 1")
+    assert world.run("spec-review") == 0
+    assert len(world.calls("claude")) == 1
+
+
+def test_flash_spec_round_criterion_15(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flash_world(world, monkeypatch, only("ambiguity", flash_row()))
+    assert world.run("spec-review") == 0
+    flash_status(world, "F1-1", "taken — a real hole")
+    capsys.readouterr()
+    assert world.run("spec-review") == 2
+    assert "F1-1" in capsys.readouterr().err
+    assert world.calls("claude") == []
+    redraft_spec(world)
+    assert world.run("spec-review") == 0
+    assert len(world.calls("claude")) == 1
+
+
+def test_flash_spec_round_criterion_16(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flash_world(world, monkeypatch, only("gap", flash_row()))
+    assert world.run("spec-review") == 0
+    assert FLASH_NEXT in capsys.readouterr().out.splitlines()
+
+
+def test_flash_spec_round_criterion_17(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["outcome"] == "completed"
+    assert len(world.calls("claude")) == 1
+    assert "## Phase 2a — Opus 5.5, " in world.text()
+
+
+def test_flash_spec_round_criterion_18(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    def answer(label: str, _attempt: int):
+        if label == "ambiguity":
+            return stage2.StepTimedOut("ran into the call limit")
+        return "some prose" if label == "testability" else "No finding."
+
+    fake = flash_world(world, monkeypatch, answer)
+    assert world.run("spec-review") == 0
+    assert fake.labels().count("ambiguity") == 2 and fake.labels().count("testability") == 2
+    assert fake.labels().count("gap") == 1
+    reminded = [call["prompt"] for call in fake.calls if call["label"] == "testability"]
+    assert stage2.FORMAT_REMINDER not in reminded[0] and stage2.FORMAT_REMINDER in reminded[1]
+    assert "pass 1 (ambiguity): failed — ran into the call limit" in world.text()
+    assert "pass 2 (testability): failed — " in world.text()
+
+
+def test_flash_spec_round_criterion_19(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, all_fail)
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["outcome"] == "skipped"
+    assert "Skipped: no pass answered (pass 1: boom: the model is unreachable" in world.text()
+
+
+def test_flash_spec_round_criterion_20(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    def answer(label: str, attempt: int):
+        return flash_row() if label == "gap" else all_fail(label, attempt)
+
+    fake = flash_world(world, monkeypatch, answer)
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["outcome"] == "completed"
+    made = len(fake.calls)
+    assert world.run("spec-review") == 2, "the partial round's row is not settled"
+    assert len(fake.calls) == made
+
+
+def test_flash_spec_round_criterion_21(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    pin_spec_review(world)
+    monkeypatch.setattr(stage2, "pause", lambda _seconds: None)
+    fake = flash_world(world, monkeypatch, only("fallback", rows(1)))
+    world.script(claude=[{"exit": 1}, {"exit": 1}])
+    assert world.run("spec-review") == 0
+    order = [call["label"] for call in fake.calls]
+    assert sorted(order[:5]) == sorted(FLASH_LABELS) and order[5:] == ["fallback"]
+    assert [call["claude"] for call in fake.calls] == [0, 0, 0, 0, 0, 2]
+
+
+def test_flash_spec_round_criterion_22(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    kept, _left_out = stage2.qualifying_reviews(world.text())
+    assert stage2.review_rounds(kept) == 1
+    assert len(stage2.spec_review_blocks(world.text())) == 1
+
+
+def test_flash_spec_round_criterion_23(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, only("gap", flash_row()))
+    assert world.run("spec-review") == 0
+    assert not world.record().exists()
+    assert not stage2.LOOP_AUDIT_LINE.search(world.text())
+
+
+def test_flash_spec_round_criterion_24(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = flash_world(world, monkeypatch)
+    real = stage2.checked_prompt
+
+    def blocking(ctx, endpoint, prompt, *args):
+        if "RT-gap-MARK" in prompt:
+            raise stage2.Refused("the leak check is not clean; the call does not start.")
+        return real(ctx, endpoint, prompt, *args)
+
+    monkeypatch.setattr(stage2, "checked_prompt", blocking)
+    before = world.text()
+    assert world.run("spec-review") == 2
+    assert "leak check" in capsys.readouterr().err
+    assert fake.calls == [] and world.calls("claude") == []
+    assert world.text() == before
+    monkeypatch.setattr(stage2, "checked_prompt", real)
+    (world.root / "src" / "leak.txt").write_text(LEAK, encoding="utf-8")
+    assert world.run("spec-review") == 2
+    assert fake.calls == [] and world.calls("claude") == []
+    assert world.text() == before
+
+
+def test_flash_spec_round_criterion_26(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flash_world(world, monkeypatch, all_fail)
+    assert world.run("spec-review") == 0
+    assert "next: spec-review demo" in capsys.readouterr().out.splitlines()
+    assert world.calls("claude") == []
+
+
+def test_flash_spec_round_criterion_27(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch, all_fail)
+    assert world.run("spec-review") == 0
+    assert "Opus may start without a Flash round" not in world.text()
+    assert world.run("spec-review") == 0
+    assert "Opus may start without a Flash round" in world.text()
+    assert flash_record(world)["opus_may_start_without_round"] is True
+    assert len(world.calls("claude")) == 1
+    made = len(fake.calls)
+    assert world.run("spec-review") == 0
+    assert len(fake.calls) == made
+
+
+FLASH_NAMED = {"name": "gap", "text": "RT-gap-MARK"}
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        None,
+        "not a mapping",
+        {"model": "deepseek-v4.1-flash", "roles": []},
+        {"model": "deepseek-v4.1-flash", "roles": [{"free": True}]},
+        {"model": "deepseek-v4.1-flash", "roles": [{"name": "gap"}, {"free": True}]},
+        {"model": "deepseek-v4.1-flash", "roles": [FLASH_NAMED]},
+        {"model": "deepseek-v4.1-flash", "roles": [FLASH_NAMED, {"free": True}, {"free": True}]},
+        {"model": "deepseek-v4.1-flash", "roles": [FLASH_NAMED, {"free": True, "text": "x"}]},
+        {"model": "claude-opus-5-5", "roles": [FLASH_NAMED, {"free": True}]},
+        {"endpoint": "claude-code-plan", "model": "deepseek-v4.1-flash", "roles": [FLASH_NAMED, {"free": True}]},
+        "unread-terms",
+    ],
+    ids=[
+        "missing",
+        "malformed",
+        "no-roles",
+        "no-named-role",
+        "role-without-text",
+        "no-free-entry",
+        "two-free-entries",
+        "free-entry-with-text",
+        "not-a-go-model",
+        "other-endpoint",
+        "unread-terms",
+    ],
+)
+def test_flash_spec_round_criterion_28(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], declaration: object
+) -> None:
+    unread = declaration == "unread-terms"
+    fake = flash_world(world, monkeypatch, declaration=shipped_first_round() if unread else declaration)
+    if unread:
+        path = world.root / "model-endpoints.yaml"
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+        del entry["modelle_terms"]["deepseek-v4.1-flash"]
+        path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    assert world.run("spec-review") == 2
+    assert "first_round" in capsys.readouterr().err
+    assert fake.calls == [] and world.calls() == []
+    # A later Opus call starts no Flash round, so the broken declaration does not hold it.
+    world.write_findings(opus_review_block(world))
+    assert world.run("spec-review") == 0
+    assert fake.calls == [] and len(world.calls("claude")) == 1
+
+
 def test_a_path_with_a_leading_dot_counts_as_a_place(world: World) -> None:
     """Criterion 5 (phase-6 row F-1). Planted fault: the leading dot is stripped before the path is resolved."""
     workflow = world.root / ".github" / "workflows" / "ci.yml"
@@ -39612,6 +40115,204 @@ def test_explore_scrubs_stored_key_from_failed_call(
     captured = capsys.readouterr()
     assert "short-key" not in captured.out + captured.err
     assert "short-key" not in world.research.read_text()
+
+
+def test_flash_gate_reads_status_with_the_shared_grammar(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, only("ambiguity", flash_row()))
+    assert world.run("spec-review") == 0
+    for status in ("Taken — a real hole", "TAKEN – a real hole", "taken—x"):
+        flash_status(world, "F1-1", status)
+        record, body = stage2.flash_blocks(world.text())[-1]
+        try:
+            stage2.require_flash_settled(
+                stage2.Context(world.root, "demo", world.root / "plans/changes/demo", "demo"),
+                record,
+                body,
+                record["fingerprint"],
+            )
+        except stage2.Refused as error:
+            assert "taken rows not repaired" in str(error)
+        else:
+            pytest.fail("a taken row must require a redraft")
+    flash_status(world, "F1-1", "rejected - see criterion 3")
+    assert world.run("spec-review") == 0
+
+
+def test_flash_block_keeps_leak_receipts_when_the_catalog_fails(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch)
+
+    def fail(*_args, **_kwargs):
+        raise stage2.CallFailed("catalog unavailable")
+
+    monkeypatch.setattr(stage2, "discover_free", fail)
+    assert world.run("spec-review") == 0
+    assert world.text().count("Stage-2 call, ") == 5
+    assert flash_record(world)["outcome"] == "skipped"
+
+
+def test_flash_prompt_names_the_flash_triage_contract(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    for call in fake.calls:
+        assert "Flash pass through OpenCode Go" in call["prompt"]
+        assert "[DETAIL] answers in decisions.md, never in the spec body" in call["prompt"]
+
+
+def test_runner_refusal_in_a_flash_pass_ends_the_call(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, lambda _label, _attempt: stage2.Refused("bad address"))
+    before = world.text()
+    assert world.run("spec-review") == 2
+    assert world.text() == before
+    assert not world.calls("claude")
+
+
+def test_flash_retry_after_a_full_timeout_still_runs(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    limit = stage2.spec_review_call_config(world.root)["timeout_seconds"]
+    clock = [100.0]
+    monkeypatch.setattr(stage2, "monotonic_now", lambda: clock[0])
+
+    def answer(label, attempt):
+        if label == "ambiguity" and attempt == 1:
+            clock[0] += limit
+            return stage2.StepTimedOut("full call limit elapsed")
+        return "No finding."
+
+    fake.answer = answer
+    assert world.run("spec-review") == 0
+    calls = [call for call in fake.calls if call["label"] == "ambiguity"]
+    assert len(calls) == 2, "a full timeout must receive a retry"
+    assert all(call["timeout"] == limit for call in fake.calls), "every attempt needs the full call limit"
+    assert flash_record(world)["outcome"] == "completed"
+
+
+def test_flash_round_has_one_deadline(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    clock = [100.0]
+    monkeypatch.setattr(stage2, "monotonic_now", lambda: clock[0])
+
+    def answer(_label, attempt):
+        if attempt == 1:
+            clock[0] = 110.0
+            return stage2.CallFailed("retry")
+        return "No finding."
+
+    fake.answer = answer
+    assert world.run("spec-review") == 0
+    assert all(call["timeout"] == 1800 for call in fake.calls)
+
+
+def test_flash_row_reviewer_cell_names_the_model(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, only("gap", flash_row()))
+    assert world.run("spec-review") == 0
+    row = flash_table(world)[0]
+    assert row[6] == "deepseek-v4.1-flash"
+    assert "gap" in row[5]
+
+
+@pytest.mark.parametrize("boundary", ["repeat-admission", "thread-join"])
+def test_flash_pass_keeps_the_full_limit_for_all_three_attempts(
+    world: World, monkeypatch: pytest.MonkeyPatch, boundary: str
+) -> None:
+    fake = flash_world(world, monkeypatch)
+    limit = stage2.spec_review_call_config(world.root)["timeout_seconds"]
+    clock = [100.0]
+    monkeypatch.setattr(stage2, "monotonic_now", lambda: clock[0])
+    joins = []
+    real_join = threading.Thread.join
+
+    def join(thread, timeout=None):
+        if thread.name.startswith("stage2-flash-"):
+            joins.append(timeout)
+        return real_join(thread, timeout=timeout)
+
+    monkeypatch.setattr(threading.Thread, "join", join)
+
+    def answer(label, attempt):
+        if label == "ambiguity" and attempt == 1:
+            return stage2.StepTimedOut("timeout")
+        if label == "ambiguity" and attempt == 2:
+            if boundary == "repeat-admission":
+                clock[0] += 2 * limit
+            return "unreadable answer"
+        return "No finding."
+
+    fake.answer = answer
+    assert world.run("spec-review") == 0
+    calls = [call for call in fake.calls if call["label"] == "ambiguity"]
+    if boundary == "repeat-admission":
+        assert len(calls) == 3, "the format reminder must receive its own full call limit"
+        assert all(call["timeout"] == limit for call in calls)
+    else:
+        assert joins and all(timeout is None for timeout in joins), "the round must wait for every bounded pass"
+
+
+@pytest.mark.parametrize("other_models", [[], [{"id": "another-model"}], [{"id": "one"}, {"id": "two"}]])
+def test_flash_missing_catalog_model_records_two_skips(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], other_models: list[dict]
+) -> None:
+    fake = flash_world(world, monkeypatch)
+    store = {stage2.OPENCODE: {"models": other_models}}
+    monkeypatch.setattr(stage2, "discover_free", lambda *_args, **_kwargs: {"models_store": store})
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["outcome"] == "skipped"
+    assert all("missing" in item["reason"] for item in flash_record(world)["passes"])
+    assert "next: spec-review demo" in capsys.readouterr().out
+    assert not fake.calls and not world.calls("claude")
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["opus_may_start_without_round"] is True
+    assert len(world.calls("claude")) == 1
+    assert not fake.calls
+
+
+def test_flash_model_gone_from_the_refreshed_overlay_is_a_skip_on_the_real_call_path(world: World) -> None:
+    """Phase-6 row F-1, with the real discovery and reviewer call. Planted fault: the absent model reaches Pi."""
+    declare_first_round(world, shipped_first_round())
+    world.write_findings()
+    world.script(claude=[{"stdout": rows(1)}], pi_overlay=list(TEST_FREE))
+    assert world.run("spec-review") == 0, "a model absent from the catalog refused the call instead of a skip"
+    assert flash_record(world)["outcome"] == "skipped"
+    assert world.reviews("pi") == [] and world.calls("claude") == []
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["opus_may_start_without_round"] is True
+    assert world.reviews("pi") == [] and len(world.calls("claude")) == 1
+
+
+@pytest.mark.parametrize("boundary", ["pi-version", "catalog-refresh"])
+def test_flash_dispatch_rechecks_expired_admission(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], boundary: str
+) -> None:
+    fake = flash_world(world, monkeypatch)
+    expired = [False]
+    original_admission = stage2.declaration_problem
+    original_pi = stage2.require_pi
+    original_catalog = stage2.discover_free
+
+    def admission(root, endpoint, model):
+        if endpoint == stage2.OPENCODE and expired[0]:
+            return "the model's data terms expired at UTC midnight"
+        return original_admission(root, endpoint, model)
+
+    def pi():
+        result = original_pi()
+        if boundary == "pi-version":
+            expired[0] = True
+        return result
+
+    def catalog(*args, **kwargs):
+        result = original_catalog(*args, **kwargs)
+        if boundary == "catalog-refresh":
+            expired[0] = True
+        return result
+
+    monkeypatch.setattr(stage2, "declaration_problem", admission)
+    monkeypatch.setattr(stage2, "require_pi", pi)
+    monkeypatch.setattr(stage2, "discover_free", catalog)
+    before = world.text()
+    assert world.run("spec-review") == 2, "expired admission must refuse dispatch"
+    assert "expired" in capsys.readouterr().err
+    assert not fake.calls and not world.calls("claude")
+    assert world.text() == before
 
 
 def test_fallback_refusal_names_free_recheck(world: World) -> None:

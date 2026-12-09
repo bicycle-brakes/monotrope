@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-09-30
 last_reviewed: 2026-09-30
-updated: 2026-10-30
+updated: 2026-12-08
 owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-09-30"}
@@ -130,6 +130,18 @@ this ADR no longer keeps phases 1 and 4 with Anthropic.
    (explore, implement, repair, a research seat) needs its own decision. The
    Kimi exclusion of decision 3 is lifted on this ground; Kimi models are
    admitted like any other.
+
+   **Amended on 2026-12-08 (bead `coding-harness-1ajx`, `decisions.md` Q-5 of
+   change flash-spec-round).** The first round of the spec review is such a
+   role of its own, and this amendment is its decision: one OpenCode Go model
+   reads the spec in a cheap first round before the first Opus round (ADR
+   0016, amendment of the same day). Which model that is, and which role texts
+   its passes carry, is declaration: the `spec_review.first_round` entry of
+   the central model declaration names them, and changing the model, a role
+   text or the set of roles is a decision pull request on that file, never an
+   amendment of this ADR. The model is admitted like every other Go model,
+   through its dated data-terms reading, and the leak check runs over every
+   pass prompt before the first call.
 
 ## Options considered
 
