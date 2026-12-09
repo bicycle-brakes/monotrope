@@ -1213,7 +1213,7 @@ def selection_removal_problems(loaded: dict) -> list[str]:
     """Criterion 5 as the problems found: a removed id a place that selects or pins models still names.
 
     `modelle` and `modelle_terms` are criterion 2's records; this holds the places beside them -
-    the flash swarm, the free rules' includes, the spec review's fallback and the swarm seats.
+    the flash swarm, the free rules' includes and the swarm seats (the spec review's fallback is the registry's).
     """
     problems = []
     entry = next(
@@ -1225,15 +1225,12 @@ def selection_removal_problems(loaded: dict) -> list[str]:
         {},
     )
     swarm_block = loaded.get("research_swarm") or {}
-    spec = loaded.get("spec_review") or {}
     for model in REMOVED_UNAVAILABLE:
         if model in (entry.get("flash_swarm") or []):
             problems.append(f"{model} remains in the paid flash_swarm")
         free_include = (entry.get("free_stage") or {}).get("include") or []
         if any(isinstance(record, dict) and record.get("id") == model for record in free_include):
             problems.append(f"{model} remains included by the free_stage rule")
-        if spec.get("fallback_model") == model:
-            problems.append(f"{model} remains the spec review's fallback model")
         for places in ("repository_seats", "online_seats"):
             for seat in swarm_block.get(places) or []:
                 if isinstance(seat, dict) and seat.get("model") == model:
@@ -1254,11 +1251,6 @@ def test_removed_models_absent_from_selection_declarations() -> None:
     entry["flash_swarm"] = [*(entry.get("flash_swarm") or []), "grok-4.7"]
     found = selection_removal_problems(planted)
     assert any("flash_swarm" in problem for problem in found), found
-    planted = copy.deepcopy(loaded)
-    # The declaration may no longer carry the block (the registry took it over): plant it whole.
-    planted["spec_review"] = {"fallback_model": "kimi-k3"}
-    found = selection_removal_problems(planted)
-    assert any("fallback" in problem for problem in found), found
     planted = copy.deepcopy(loaded)
     planted.setdefault("research_swarm", {})["online_seats"] = [{"endpoint": "opencode-go", "model": "qwen3.8-max"}]
     found = selection_removal_problems(planted)

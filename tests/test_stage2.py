@@ -9237,16 +9237,17 @@ def seed_review_rounds(world: World, rounds: int, *, stale_newest: bool = False,
 
 
 def pin_spec_review(world: World, model: str = TEST_LADDER[0], minutes: int = 30, pause_seconds: int = 30) -> None:
-    """Declare the fallback model and the call settings in the world's `spec_review` block (spec criteria 13 and 15)."""
-    path = world.root / "model-endpoints.yaml"
-    data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    data["spec_review"] = {
-        "call_limit_minutes": minutes,
-        "pause_seconds": pause_seconds,
-        "fallback_endpoint": "opencode-go",
-        "fallback_model": model,
-    }
-    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    """Declare the fallback model and the call settings of the spec review in the world's registry (criteria 13, 15).
+
+    The registry is the one source of the spec review's routes: the world gets its own `model-registry.yaml`,
+    the shipped one with the second route's model, both call limits and the retry pause planted.
+    """
+    data = yaml.safe_load((stage2.REGISTRY_FALLBACK / "model-registry.yaml").read_text(encoding="utf-8"))
+    first, second = data["steps"]["spec_review"]["routes"][:2]
+    first["timeout_seconds"] = second["timeout_seconds"] = minutes * 60
+    first["retry_pause_seconds"] = pause_seconds
+    second["model"] = model
+    (world.root / "model-registry.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
 
 
 def commit_at(
