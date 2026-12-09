@@ -4908,6 +4908,12 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
         )
     recheck = stale is None and newest.is_fallback
     can_run = review_round_open(root, change, rounds, recheck)
+    round_remedy = (
+        f"Run `python3 scripts/stage2.py spec-review {change}` for the free Opus re-check of the same round; "
+        "no further-round authorization is needed."
+        if recheck
+        else next_round_remedy(root, change, rounds)
+    )
     answers = detail_outcome(newest, rounds, bodies)
     ambiguity = next(
         (
@@ -4922,7 +4928,7 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
             remedy = (
                 next_round_remedy(root, change, rounds)
                 if rounds >= 3 and not recheck
-                else "settle the row and review the spec again before a model starts."
+                else (round_remedy if recheck else "settle the row and review the spec again before a model starts.")
             )
         else:
             remedy = (
@@ -4958,7 +4964,7 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
                 recheck=recheck,
                 review_problem=(
                     f"the newest qualifying spec review of {change} has open BLOCKER row {blocker} "
-                    f"after {rounds} spec-review rounds. {next_round_remedy(root, change, rounds)}"
+                    f"after {rounds} spec-review rounds. {round_remedy}"
                 ),
             )
     if answers.restricted and not answers.applies:
@@ -4975,7 +4981,7 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
                     f"Run `python3 scripts/stage2.py spec-review {change}` again first ({rounds} spec-review "
                     "rounds have run)."
                     if rounds < 3
-                    else next_round_remedy(root, change, rounds)
+                    else round_remedy
                 )
             ),
         )
@@ -4994,10 +5000,7 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
                     "rounds have run)."
                 )
             else:
-                remedy = (
-                    "The final draft after the third round admits one spec body edit only. "
-                    f"{next_round_remedy(root, change, rounds)}"
-                )
+                remedy = f"The final draft after the third round admits one spec body edit only. {round_remedy}"
             try:
                 section_readable = open_decisions_section(disk.decode("utf-8")).readable
                 section_notice = (

@@ -9414,23 +9414,29 @@ def spec_review_repeat_problems(workflow: str, spec_prompt: str = "") -> list[st
     return problems
 
 
-def further_round_workflow_places(workflow: str, agents: str, spec_prompt: str, review_prompt: str) -> dict[str, str]:
+def further_round_workflow_places(
+    workflow: str, agents: str, spec_prompt: str, review_prompt: str
+) -> dict[str, str | None]:
     """The six instruction places that state the rule for rounds beyond the third."""
     verb = re.search(r"^- `spec-review` — .*?(?=^- `)", workflow, re.M | re.S)
+    gate = re.search(r"\*\*Gate:\*\*.*?(?=\*\*Session:)", review_prompt, re.S)
     return {
-        "the 2a phase row": table_row(workflow, "| 2a | Spec review") or "",
+        "the 2a phase row": table_row(workflow, "| 2a | Spec review"),
         "the section on the spec review": section(workflow, "### The spec review before the plan card"),
-        "the verb list": verb.group(0) if verb else "",
-        "AGENTS.md phase row": table_row(agents, "| 2a | Spec-Review") or "",
+        "the verb list": verb.group(0) if verb else None,
+        "AGENTS.md phase row": table_row(agents, "| 2a | Spec-Review"),
         "spec prompt": section(spec_prompt, "## After the spec review"),
-        "review prompt gate": re.search(r"\*\*Gate:\*\*.*?(?=\*\*Session:)", review_prompt, re.S).group(0),
+        "review prompt gate": gate.group(0) if gate else None,
     }
 
 
-def further_round_text_problems(places: dict[str, str]) -> list[str]:
+def further_round_text_problems(places: dict[str, str | None]) -> list[str]:
     """Each place states the per-round record and keeps no fixed upper number of rounds."""
     problems: list[str] = []
     for name, text in places.items():
+        if not text:
+            problems.append(f"{name} anchor is missing.")
+            continue
         flat = " ".join(text.split())
         if not re.search(
             r"(?:every|each) round beyond the third (?:needs its own (?:answered )?maintainer record|only by its own recorded maintainer answer)",
@@ -9462,6 +9468,7 @@ def test_doctrine_repeats_review_after_edit() -> None:
     places = further_round_workflow_places(workflow, agents, spec_prompt, review_prompt)
     assert further_round_text_problems(places) == []
     for name, text in places.items():
+        assert text is not None
         flat = " ".join(text.split())
         silent = re.sub(r"(?:every|each) round beyond the third", "a later round", flat, flags=re.I)
         assert further_round_text_problems({name: silent}), f"{name} without the per-round rule must go red"
@@ -9469,6 +9476,7 @@ def test_doctrine_repeats_review_after_edit() -> None:
             assert further_round_text_problems({name: f"{flat} {cap}"}), f"{name} with `{cap}` must go red"
     for name in ("the section on the spec review", "spec prompt"):
         text = places[name]
+        assert text is not None
         assert further_round_section_problems(name, text) == []
         for old, new in (("Further spec-review round <N>", "Extra round <N>"), ("re-slic", "re-draft")):
             wounded = " ".join(text.split()).replace(old, new)
@@ -9500,6 +9508,7 @@ def test_doctrine_repeats_review_after_edit() -> None:
 def test_further_round_doctrine_covers_each_place(name: str) -> None:
     """Every named place detects a planted omission of the per-round rule."""
     places = further_round_workflow_places(*spec_review_texts())
+    assert places[name] is not None
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         places[name] = re.sub(r"(?:every|each) round beyond the third", "a later round", places[name], flags=re.I)
     assert further_round_text_problems({name: places[name]}) == []
@@ -39405,3 +39414,27 @@ def test_explore_scrubs_stored_key_from_failed_call(
     captured = capsys.readouterr()
     assert "short-key" not in captured.out + captured.err
     assert "short-key" not in world.research.read_text()
+
+
+def test_fallback_refusal_names_free_recheck(world: World) -> None:
+    """An open blocker in a fallback needs the same-round re-check, not a grant."""
+    detail_decisions_spec(world)
+    world.write_findings(
+        *[opus_review_block(world, 1) for _ in range(3)],
+        detail_review_block(world, [("S-1", "BLOCKER", "open")], kind="fallback"),
+    )
+    write_round_records(world)
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.recheck and admission.review_problem is not None
+    assert "free Opus re-check" in admission.review_problem
+    assert "authorizes round" not in admission.review_problem and "re-sliced" not in admission.review_problem
+
+
+def test_doctrine_missing_review_prompt_marker_is_named() -> None:
+    """A renamed gate marker reports the missing anchor rather than crashing."""
+    workflow, agents, spec_prompt, review_prompt = spec_review_texts()
+    review_prompt = review_prompt.replace("**Gate:**", "**Renamed:**", 1)
+    places = further_round_workflow_places(workflow, agents, spec_prompt, review_prompt)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        places["review prompt gate"] = "The anchor was silently replaced."
+    assert further_round_text_problems(places) == ["review prompt gate anchor is missing."]
