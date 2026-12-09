@@ -754,3 +754,20 @@ context: |
   Architecture change: none.
 
 In the context of held hook files that a renderer writes, facing the choice between a renderer change by the attempt, by hand before it, or in a pull request of its own, we decided that the attempt changes the renderer and is accepted with the drift gate alone red, and the orchestrator renders and commits the two held files before phase 6, to achieve that the code goes through the runner and the held files stay the orchestrator's write, accepting a deliberately red state on the branch between the two commits. — 2026-12-09
+
+## Q-34 · What criterion 42 promises for an unattended Pi session (row S-99)
+
+asked: 2026-12-09
+answer: "A"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the reach of criterion 42, the write confinement of an unattended Pi session (spec-review round 5, row S-99, MAJOR).
+  Intention: Pi has no sandbox, and the guard this change builds reads file tools and the recognized shell write forms only; a call such as `python3 -c "open('/x','w')"` passes it, so criterion 42 as worded can never go green.
+  Today: criteria 26 and 30 limit themselves to file tools and recognized shell forms; criterion 42 does not. Pi stays disabled until its proof is recorded (Q-15, Q-22).
+  Options put: (A, recommended) criterion 42 carries the same limit as criteria 26 and 30; the rest is the named, dated limit of Q-30 that bead `coding-harness-a6ns.9` closes. (B) Pi leaves this change, against Q-22. (C) criterion 42 stays strict and Pi is admitted only with a sandbox, so the criterion cannot be checked in this change.
+  Counter-argument to A: a reader of the criterion alone takes Pi for confined; the gap then stands only in the host table and the ADR.
+  Repository change: criterion 42 names the limit; the host table's column for the Q-30 limit covers Pi.
+  Architecture change: none.
+
+In the context of a Pi guard without a sandbox, facing the choice between narrowing criterion 42, moving Pi out and keeping the criterion strict, we decided that criterion 42 binds file tools and the recognized shell write forms, as criteria 26 and 30 do, to achieve a criterion the built guard can meet, accepting that other write forms stay the named Q-30 limit until bead `coding-harness-a6ns.9`. — 2026-12-09
