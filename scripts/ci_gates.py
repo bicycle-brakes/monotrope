@@ -212,6 +212,10 @@ OHNE_AUFRUFER: dict[str, str] = {
         "entry point of its own: the one fail-closed model admission decision and central endpoint list reader; "
         "tests/test_model_registry_admission.py runs it"
     ),
+    "stage2_routes.py": (
+        "Library of scripts/stage2.py and scripts/model_registry.py; "
+        "tests/test_model_registry_routes.py exercises route decisions"
+    ),
     "model_registry.py": (
         "Library - the validated reader of model-registry.yaml, never an entry point of its own; "
         "tests/test_model_registry_admission.py runs it"

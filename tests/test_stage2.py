@@ -9463,17 +9463,12 @@ def spec_review_prompt_problems(prompt: str) -> list[str]:
 
 
 def test_repository_declares_the_spec_review_fallback() -> None:
-    """Loop row L3-2: the repository's own declaration names the fallback, the call limit and the pause."""
+    """Loop row L3-2: the registry's own spec-review fallback is an admitted model of its endpoint."""
+    registry = stage2.declared_routes(REPO_ROOT, "spec_review")
+    fallback = registry[1]
     data = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
-    block = data.get("spec_review")
-    assert isinstance(block, dict), "model-endpoints.yaml declares no `spec_review` block"
-    assert {"call_limit_minutes", "pause_seconds", "fallback_endpoint", "fallback_model"} <= set(block)
-    config = stage2.spec_review_call_config(REPO_ROOT)
-    assert config["fallback_model"] is not None and config["fallback_endpoint"] == stage2.OPENCODE
-    assert config["timeout_seconds"] == block["call_limit_minutes"] * 60
-    assert config["pause_seconds"] == block["pause_seconds"]
-    entry = next(e for e in data["endpunkte"] if e["name"] == stage2.OPENCODE)
-    record = entry.get("modelle_terms", {}).get(config["fallback_model"])
+    entry = next(e for e in data["endpunkte"] if e["name"] == fallback.endpoint)
+    record = entry.get("modelle_terms", {}).get(fallback.model)
     assert record is not None, "the fallback is no admitted model of its endpoint: no terms reading"
     assert "spec_review_fallback" in record.get("purposes", []), "the fallback lacks its purpose"
 
@@ -9695,19 +9690,6 @@ def test_spec_commit_day_uses_utc(world: World, monkeypatch: pytest.MonkeyPatch)
     assert stage2.spec_last_commit_day(world.root, "demo") == dt.date(2020, 1, 1)
 
 
-@pytest.mark.parametrize("content", ["- item\n", "scalar\n", "false\n"])
-def test_spec_review_config_refuses_non_mapping(world: World, content: str) -> None:
-    (world.root / "model-endpoints.yaml").write_text(content)
-    try:
-        stage2.spec_review_call_config(world.root)
-    except stage2.Refused as error:
-        assert "field mapping" in str(error)
-    except AttributeError:
-        pytest.fail("non-mapping configuration must be refused")
-    else:
-        pytest.fail("non-mapping configuration must be refused")
-
-
 @pytest.mark.parametrize(
     "step",
     [{"exit": 1}, {"stdout": ""}, {"stdout": "A refusal in prose."}],
@@ -9717,9 +9699,6 @@ def test_spec_review_retries_then_falls_back(
     world: World, monkeypatch: pytest.MonkeyPatch, step: dict, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Criterion 13 (spec): one retry after the configured pause, then the declared fallback through Pi."""
-    defaults = stage2.spec_review_call_config(world.root)
-    assert defaults["timeout_seconds"] == 30 * 60 and defaults["pause_seconds"] == 30
-    assert defaults["fallback_model"] is None, "no fallback is declared before the configuration names one"
     pin_spec_review(world)
     waits: list[int] = []
     monkeypatch.setattr(stage2, "pause", waits.append)
@@ -9729,7 +9708,6 @@ def test_spec_review_retries_then_falls_back(
     assert len(world.calls("claude")) == 2 and len(world.reviews("pi")) == 1
     assert f"## Phase 2a — fallback {TEST_LADDER[0]}, " in world.text()
     assert f"Spec fingerprint: {current_fingerprint(world)}" in world.text()
-    assert stage2.spec_review_call_config(world.root)["timeout_seconds"] == defaults["timeout_seconds"]
     assert "no fallback" not in capsys.readouterr().err
 
 
@@ -14459,7 +14437,7 @@ def test_must_run_instructions_distinguish_repair_and_implement_verification(blo
     assert "before phase 6" in text
 
 
-@pytest.mark.parametrize("endpoint", [stage2.CODEX, stage2.SONNET])
+@pytest.mark.parametrize("endpoint", [stage2.CODEX, ("claude-code-plan", "claude-sonnet-5-5", "medium")])
 def test_repair_prompt_consistently_describes_targeted_verification(
     world: World, monkeypatch: pytest.MonkeyPatch, endpoint: tuple[str, str, str | None]
 ) -> None:
@@ -17709,7 +17687,7 @@ def test_runner_time_entry_identifies_attempt_and_midnight_span(world: World, mo
     # The src/app.py-only attempt has no linked test: the full fallback's scope follows the verdict word.
     head = (
         f"2026-10-20 23:59:30–2026-10-21 00:00:16 UTC, 45 s — implement · attempt 1 · route sonnet · "
-        f"model {stage2.SONNET[1]} · accepted"
+        f"model {('claude-code-plan', 'claude-sonnet-5-5', 'medium')[1]} · accepted"
     )
     assert entry.startswith(head + " · full `make verify` ran (result: green)")
     assert entry.endswith(" · measured by the runner")
@@ -22547,7 +22525,7 @@ def test_journal_stamp_only_edit_is_refused(
     assert (world.root / "src/app.py").read_text(encoding="utf-8") == "value = 1\n"
 
 
-@pytest.mark.parametrize("endpoint", [stage2.CODEX, stage2.SONNET])
+@pytest.mark.parametrize("endpoint", [stage2.CODEX, ("claude-code-plan", "claude-sonnet-5-5", "medium")])
 def test_repair_prompts_state_scope_restrictions(world: World, endpoint: tuple[str, str, str | None]) -> None:
     """Criterion 2. Planted fault: either tool route omits the scope rule or a prohibition."""
     ctx = stage2.Context(world.root, "demo", world.plan.parent, "demo-1")
@@ -33799,7 +33777,7 @@ def test_implement_starts_with_sonnet(world: World) -> None:
     calls = world.calls("claude")
     assert len(calls) == 1, "a healthy first attempt did not stay alone"
     argv = calls[0]["argv"]
-    assert argv[argv.index("--model") + 1] == stage2.SONNET[1]
+    assert argv[argv.index("--model") + 1] == ("claude-code-plan", "claude-sonnet-5-5", "medium")[1]
     assert world.calls("codex") == [], "the first attempt started Codex without a failed post-run check"
 
 
@@ -33884,7 +33862,7 @@ def test_implement_stage2_off_stays_single_sonnet(world: World, monkeypatch: pyt
     assert world.run("implement", "demo", "--stage2-off", reason) == 0
     assert len(world.calls("claude")) == 1 and world.calls("codex") == [], "Stage 1 made a further call"
     argv = world.calls("claude")[0]["argv"]
-    assert argv[argv.index("--model") + 1] == stage2.SONNET[1]
+    assert argv[argv.index("--model") + 1] == ("claude-code-plan", "claude-sonnet-5-5", "medium")[1]
     assert f"reason: {reason}" in world.plan.read_text(encoding="utf-8"), "the route block lost the reason"
     assert "attempt 1 · route stage-1" in world.text()
 
@@ -33897,7 +33875,7 @@ def test_small_explore_uses_haiku_without_zai(world: World, monkeypatch: pytest.
     world.script(claude=[{"stdout": "Fact from `src/app.py` and its symbol `value`."}])
     assert world.run("explore") == 0
     call = world.calls("claude")[0]
-    assert call["argv"][call["argv"].index("--model") + 1] == stage2.HAIKU[1]
+    assert call["argv"][call["argv"].index("--model") + 1] == ("claude-code-plan", "claude-haiku-5-5", None)[1]
     assert "ANTHROPIC_BASE_URL" not in call["env"] and "ANTHROPIC_AUTH_TOKEN" not in call["env"]
     assert "attempt 1 · route haiku" in world.research.read_text(encoding="utf-8")
 
@@ -35434,16 +35412,6 @@ def test_spec_review_severity_splice_refuses_changed_shared_instruction() -> Non
     with pytest.raises(ValueError, match="severity"):
         builder(stage2.ANSWER_FORMAT.replace("The severity cell is free text", "Severity is free text"))
     assert builder(stage2.ANSWER_FORMAT) == stage2.SPEC_REVIEW_ANSWER_FORMAT
-
-
-def test_spec_review_config_refuses_unadmitted_fallback_endpoint(world: World) -> None:
-    (world.root / "model-endpoints.yaml").write_text("spec_review:\n  fallback_endpoint: typo\n")
-    try:
-        stage2.spec_review_call_config(world.root)
-    except stage2.Refused as error:
-        assert stage2.OPENCODE in str(error)
-    else:
-        pytest.fail("an unadmitted fallback endpoint must be refused when configuration is read")
 
 
 def test_fallback_replacing_recheck_respects_round_cap(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -39030,7 +38998,7 @@ def test_runner_early_rejection_span_reaches_refusing_check(world: World, monkey
     (entry,) = runner_entries(world.plan)
     assert entry == (
         f"2026-10-20 10:00:00–10:00:39 UTC, 39 s — implement · attempt 1 · route sonnet · "
-        f"model {stage2.SONNET[1]} · rejected · measured by the runner"
+        f"model {('claude-code-plan', 'claude-sonnet-5-5', 'medium')[1]} · rejected · measured by the runner"
     )
 
 

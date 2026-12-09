@@ -7,6 +7,7 @@ stand-ins; the decision proofs run the shared route decision on declared routes 
 
 from __future__ import annotations
 
+import copy
 import inspect
 import json
 import shutil
@@ -32,11 +33,15 @@ from test_stage2 import (  # noqa: E402
     OTHER_RED,
     LocalCommands,
     World,
+    codex_ok,
+    commit_review_findings,
     draft_world,
     gate_red_then_green,
     git,
+    pin_spec_review,
     red_verify,
     rows,
+    seed_2a_session,
 )
 from test_stage2 import world as stage2_world  # noqa: E402
 
@@ -244,7 +249,6 @@ def test_fallback_notice_uses_event_description(monkeypatch: pytest.MonkeyPatch)
     walk = stage2_routes.RouteWalk(routes, announce=notes.append)
     labels(walk, ["call_failed"])
     assert any("second" in note and "PLANTED-VOCABULARY-PROSE" in note for note in notes), notes
-    assert stage2_routes.describe_on(["call_failed", "check_failed"]).startswith("PLANTED-VOCABULARY-PROSE")
 
 
 # ---------------------------------------------------------------------------
@@ -703,3 +707,248 @@ def test_spec_review_qualification_preserves_historical_models(tmp_path: Path) -
     # A registry that now declares another model changes nothing about a recorded block.
     plant(tmp_path, lambda d: d["steps"]["spec_review"]["routes"][0].update(model="claude-sonnet-5-5"))
     assert len(stage2.qualifying_reviews(recorded)[0]) == 1
+
+
+def test_review_member_matches_captured_output(tmp_path: Path) -> None:
+    def change(data: dict) -> None:
+        data["failure_patterns"][GO]["limit_or_unreachable"] = [
+            {
+                "pattern": "planted-capacity",
+                "evidence": {"run": "test", "date": "2026-12-08", "line": "planted-capacity"},
+            }
+        ]
+
+    root = plant(tmp_path, change)
+    failure = stage2.CallFailed("pi call failed: exit 1", output="stderr: planted-capacity", exit_status=1)
+    assert stage2.rate_limited(failure, root)
+
+
+def test_no_dead_route_sources() -> None:
+    assert not hasattr(stage2, "HAIKU")
+    assert not hasattr(stage2, "SONNET")
+    assert not hasattr(stage2_routes, "describe_on")
+    assert not hasattr(stage2, "SWARM_CLASSES"), "the class routing is the registry's, not a constant"
+
+
+# ---------------------------------------------------------------------------
+# The declared policy is consumed by its call paths (loop round 1, rows L1-1 to L1-9)
+# ---------------------------------------------------------------------------
+
+
+def spy_launch(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, float | None]]:
+    """Record the program and the call limit of every model launch, then run the launch as it was."""
+    seen: list[tuple[str, float | None]] = []
+    real = stage2.launch
+
+    def spy(command, root, env, secret=None, timeout=None, limit=None, **more):
+        if command[0] in ("codex", "claude"):
+            seen.append((command[0], timeout))
+        return real(command, root, env, secret, timeout=timeout, limit=limit, **more)
+
+    monkeypatch.setattr(stage2, "launch", spy)
+    return seen
+
+
+def test_declared_policy_is_consumed(world: World) -> None:
+    """L1-1: the class routing and the review loop's endpoint are the registry's."""
+    # The review loop's endpoint is the declared one, not a constant of the runner.
+    root = plant(world.root, lambda d: d["steps"]["review_loop"].update(endpoint=CLAUDE))
+    assert stage2.loop_endpoint(root) == CLAUDE
+    assert stage2.endpoint_entry(root)["name"] == CLAUDE
+    # A research trio's data class is the declared one.
+    seated = plant(world.root, lambda d: d["research_swarm"]["seats"]["repository"].update(data_class="public-web"))
+    assert availability.seat_class(seated, stage2, "repository") == "public-web"
+    # The class routing: a feature declared to the single explorer runs it, not the research swarm.
+    plant(world.root, lambda d: d["steps"]["explore"]["by_class"].update(feature="bounded_explore"))
+    text = world.research.read_text(encoding="utf-8")
+    world.research.write_text(text.replace("class: bounded", "class: feature"), encoding="utf-8")
+    world.script(claude=[{"stdout": "Fact from `src/app.py` and its symbol `value`."}])
+    assert world.run("explore") == 0, "the declared class routing was not followed"
+    assert len(world.calls("claude")) == 1
+
+
+def test_declared_data_class_is_the_admission_class(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L1-1: a step declared for a data class no endpoint is cleared for is refused before any call."""
+    boom = {"exit": 1, "stderr": "boom"}
+    failing_draft(world, monkeypatch, [boom, boom], lambda d: d["steps"]["draft"].update(data_class="kundendaten"))
+    assert world.run("draft") == 2
+    assert world.calls("codex") == [] and world.calls("claude") == [], "a call started for a refused data class"
+
+
+def test_declared_route_limits_reach_every_work_verb(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L1-2: a call limit declared on a route is applied by the verb that runs it."""
+    boom = {"exit": 1, "stderr": "boom"}
+
+    def change(data: dict) -> None:
+        for position, seconds in enumerate((111, 222, 333)):
+            data["steps"]["draft"]["routes"][position]["timeout_seconds"] = seconds
+        data["steps"]["review"]["routes"][0]["timeout_seconds"] = 555
+
+    failing_draft(world, monkeypatch, [boom, boom], change)
+    seen = spy_launch(monkeypatch)
+    assert world.run("draft") == 1
+    assert seen == [("codex", 111.0), ("codex", 222.0), ("claude", 333.0)], seen
+    # A Codex call that names no route takes the limit of the verb's first Codex route.
+    answers = fake_codex(monkeypatch)
+    limits: list[object] = []
+    stand_in = stage2.launch
+
+    def recording(command, root, env, secret=None, **more):
+        limits.append(more.get("timeout"))
+        return stand_in(command, root, env, secret, **more)
+
+    monkeypatch.setattr(stage2, "launch", recording)
+    stage2.run_codex(context(world.root), "prompt", verb="review")
+    assert limits == [555], limits
+    assert len(answers) == 1
+
+
+def test_explore_applies_its_declared_limit(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L1-2: the explorer's declared call limit reaches its launch."""
+    plant(world.root, lambda d: d["steps"]["bounded_explore"]["routes"][0].update(timeout_seconds=444))
+    seen = spy_launch(monkeypatch)
+    world.script(claude=[{"stdout": "Fact from `src/app.py` and its symbol `value`."}])
+    assert world.run("explore") == 0
+    assert seen == [("claude", 444.0)], seen
+
+
+def test_explore_and_review_walk_their_route_list(world: World) -> None:
+    """L1-3: a later route declared for bounded explore or the phase-6 review runs after a failed first one."""
+    explorer = {
+        "endpoint": CLAUDE,
+        "model": "claude-sonnet-5-5",
+        "effort": "low",
+        "timeout_seconds": None,
+        "attempts": 1,
+        "on": ["call_failed"],
+    }
+    plant(world.root, lambda d: d["steps"]["bounded_explore"]["routes"].append(explorer))
+    world.script(claude=[{"exit": 1, "stderr": "boom"}, {"stdout": "Fact from `src/app.py` and its symbol `value`."}])
+    assert world.run("explore") == 0, "the second declared explore route did not run"
+    models = [call["argv"][call["argv"].index("--model") + 1] for call in world.calls("claude")]
+    assert models == ["claude-haiku-5-5", "claude-sonnet-5-5"], models
+
+
+def test_review_walks_its_route_list(world: World) -> None:
+    """L1-3: a second declared review route runs after the first one's call failed."""
+    second = {
+        "endpoint": CODEX,
+        "model": "gpt-6.1-terra",
+        "effort": "high",
+        "timeout_seconds": None,
+        "attempts": 1,
+        "on": ["call_failed"],
+    }
+    seed_2a_session(world)
+    plant(world.root, lambda d: d["steps"]["review"]["routes"].append(second))
+    world.script(codex=[{"exit": 1, "stderr": "boom"}, codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree")])
+    commit_review_findings(world)
+    assert world.run("review") == 0, "the second declared review route did not run"
+    assert len(world.calls("codex")) >= 2
+
+
+def test_research_member_failure_is_classified_by_declared_patterns(tmp_path: Path) -> None:
+    """L1-4: a research member's failed end is worded by the registry's patterns of its endpoint."""
+    root = plant(tmp_path, lambda d: d["failure_patterns"][GO].update(limit_or_unreachable=[LIMIT]))
+    holder = types.SimpleNamespace(root=root)
+    limited = {
+        "outcome": "failed",
+        "endpoint": GO,
+        "stdout": "",
+        "stderr": "ERROR: usage limit reached",
+        "returncode": 1,
+    }
+    plain = {**limited, "stderr": "boom"}
+    timed_out = {**limited, "outcome": "timed-out"}
+    assert "usage limit or an unreachable endpoint" in stage2_research_run.Run.end_reason(holder, limited)
+    assert stage2_research_run.Run.end_reason(holder, plain) == "the call ended failed"
+    assert stage2_research_run.Run.end_reason(holder, timed_out) == "the call ended timed-out"
+    # Another declared pattern is the one that decides: the old text matches nothing now.
+    other = plant(
+        tmp_path / "other" if not (tmp_path / "other").mkdir() else tmp_path,
+        lambda d: d["failure_patterns"][GO].update(
+            limit_or_unreachable=[
+                {"pattern": "elsewhere", "evidence": {"run": "planted", "date": "2026-12-08", "line": "elsewhere"}}
+            ]
+        ),
+    )
+    assert stage2_research_run.Run.end_reason(types.SimpleNamespace(root=other), limited) == "the call ended failed"
+
+
+def test_endpoint_without_pattern_record_is_an_ordinary_failure(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L1-5: a failed call on an endpoint with no pattern record retries and falls back as any failure does."""
+    root = world.root
+    plant(root, lambda d: d["failure_patterns"].pop(CODEX))
+    try:
+        found = model_registry.load(root).failure_patterns(CODEX)
+    except model_registry.RegistryError:
+        pytest.fail("an endpoint without a pattern record raised a registry error instead of recognising nothing")
+    assert found == []
+    boom = {"exit": 1, "stderr": "boom"}
+    failing_draft(world, monkeypatch, [boom, boom], lambda d: d["failure_patterns"].pop(CODEX))
+    assert world.run("draft") == 1
+    assert len(world.calls("codex")) == 2, "the failed call did not take the ordinary retry"
+    assert len(world.calls("claude")) == 1
+
+
+def test_research_preparation_runs_when_the_endpoint_layout_is_gone(tmp_path: Path) -> None:
+    """L1-6: the registry's declared count replaces the endpoint trio layout; a missing count still needs it."""
+    data = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
+    for key in ("repository_seats", "online_seats"):
+        data["research_swarm"].pop(key, None)
+
+    def counted(root: Path, declare: bool) -> Path:
+        root.mkdir()
+        (root / "model-endpoints.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+
+        def change(registry: dict) -> None:
+            for label in ("repository", "online"):
+                if declare:
+                    registry["research_swarm"]["seats"][label]["count"] = 3
+                else:
+                    registry["research_swarm"]["seats"][label].pop("count", None)
+
+        return plant(root, change)
+
+    root = counted(tmp_path / "declared", True)
+    try:
+        availability.research_settings(root, stage2)
+    except stage2.Refused as error:
+        pytest.fail(f"a declared count still needed the endpoint layout: {error}")
+    with pytest.raises(stage2.Refused, match="must list exactly three seats"):
+        availability.research_settings(counted(tmp_path / "undeclared", False), stage2)
+
+
+def test_obsolete_spec_review_source_is_gone() -> None:
+    """L1-8: no reader of the old `spec_review:` block of the endpoint declaration remains."""
+    assert not hasattr(stage2, "spec_review_call_config")
+    source = inspect.getsource(stage2)
+    for name in ("call_limit_minutes", "fallback_model"):
+        assert name not in source, f"{name} is still read by the runner"
+
+
+def test_timed_out_fallback_review_keeps_its_event(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L1-9: a timed-out fallback review is `timed_out`, so a later route declared for it runs."""
+
+    def change(data: dict) -> None:
+        third = copy.deepcopy(data["steps"]["spec_review"]["routes"][1])
+        third.pop("when", None)
+        third.update(on=["timed_out"], label="again")
+        data["steps"]["spec_review"]["routes"].append(third)
+
+    pin_spec_review(world)
+    plant(world.root, change)
+    monkeypatch.setattr(stage2, "pause", lambda _seconds: None)
+    real = stage2.run_reviewer
+    calls: list[str] = []
+
+    def reviewer(*args, **kwargs):
+        calls.append(args[1])
+        if len(calls) == 1:
+            raise stage2.StepTimedOut("pi was stopped by the limit")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(stage2, "run_reviewer", reviewer)
+    world.script(claude=[{"exit": 1}, {"exit": 1}], pi=[rows(1)])
+    assert world.run("spec-review") == 0, "the route declared for a timed-out fallback did not run"
+    assert len(calls) == 2, calls

@@ -561,7 +561,7 @@ def research_slot_plan(roles, selected_free):
 SEAT_KEYS = {"endpoint", "model"}
 
 
-def seat_problems(data: dict) -> list[str]:
+def seat_problems(data: dict, declared_counts: tuple[str, ...] = ()) -> list[str]:
     """What the six research seats and the availability rule require, as the problems found (Q-12, Q-14).
 
     Each trio is exactly three seats, each either pinned to one `{endpoint, model}` with no fallback list
@@ -570,6 +570,10 @@ def seat_problems(data: dict) -> list[str]:
     central list `modelle_terms`, elsewhere by the endpoint's `modelle`. A `-free` id never fills a seat,
     online seats run on `opencode-go`, and repository seats need an endpoint cleared for `framework`
     with a stated residency. One model fills at most one seat of a trio.
+
+    A trio whose label is in `declared_counts` has its seat count and pinned seats declared by the registry
+    (`model-registry.yaml`); its endpoint layout is read and validated only while the registry declares no
+    count, so the layout can leave `model-endpoints.yaml` without refusing the preparation.
     """
     from stage2_availability import rule_problem
 
@@ -585,6 +589,8 @@ def seat_problems(data: dict) -> list[str]:
         return {}
 
     for key, label in (("repository_seats", "repository"), ("online_seats", "online")):
+        if label in declared_counts:
+            continue
         seats = block.get(key)
         if not isinstance(seats, list) or len(seats) != 3:
             problems.append(f"{key} must list exactly three seats")

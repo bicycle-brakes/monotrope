@@ -705,12 +705,22 @@ def _endpoint(data: dict, name: str) -> dict | None:
     return next((e for e in data.get("endpunkte") or [] if isinstance(e, dict) and e.get("name") == name), None)
 
 
+def registry_of(root: Path, runner):
+    """The validated registry of this working tree (the checkout's own when the tree has none), or a refusal."""
+    try:
+        return model_registry.load_for(root, Path(__file__).resolve().parent.parent)
+    except model_registry.RegistryError as error:
+        raise runner.Refused(f"model-registry.yaml is refused: {error}") from error
+
+
 def research_settings(root: Path, runner) -> tuple[dict, dict]:
     """The validated declaration and the research rule, or the refusal (exit 2) naming the fault."""
     data = read_declaration(root)
     if isinstance(data, str):
         raise runner.Refused(data)
-    problems = stage2_swarm.seat_problems(data)
+    registry = registry_of(root, runner)
+    counted = tuple(label for label in ("repository", "online") if registry.trio_count(label) is not None)
+    problems = stage2_swarm.seat_problems(data, counted)
     malformed = stage2_swarm.exclusion_problem(data, "")
     if malformed:
         problems.append(malformed)
@@ -819,8 +829,8 @@ class _Selection:
         self.root, self.change, self.runner, self.rule = root, change, runner, rule
         # The trios this preparation seats: the registry's layout with any one-run choice, else the declaration's.
         layout = seats or {
-            "repository": data["research_swarm"]["repository_seats"],
-            "online": data["research_swarm"]["online_seats"],
+            "repository": data["research_swarm"].get("repository_seats", []),
+            "online": data["research_swarm"].get("online_seats", []),
         }
         self.data = data
         self.go = _endpoint(data, GO) or {}
@@ -940,7 +950,7 @@ class _Selection:
         return self.probed[key] is None
 
     def fill(self, label: str, seats: list[dict]) -> list[dict | None]:
-        data_class = "framework" if label == "repository" else "public-web"
+        data_class = seat_class(self.root, self.runner, label)
         chosen: list[dict | None] = [None] * len(seats)
         taken: set[str] = set()
         for number, seat in enumerate(seats):
@@ -984,7 +994,7 @@ class _Selection:
         """
         if label == "repository" and not self.go_framework:
             return None
-        data_class = "framework" if label == "repository" else "public-web"
+        data_class = seat_class(self.root, self.runner, label)
         taken = {f"{seat['endpoint']}/{seat['model']}" for seat in seats if seat and "model" in seat}
         taken |= set(avoid or ())
         for entry in self.pool:
@@ -1164,7 +1174,9 @@ def intelligence_lines(state: dict) -> list[str]:
     return lines
 
 
-SEAT_CLASS = {"repository": "framework", "online": "public-web"}
+def seat_class(root: Path, runner, label: str) -> str:
+    """The data class the registry declares for a research trio: the class its seats are admitted for."""
+    return registry_of(root, runner).seat(label)["data_class"]
 
 
 def registry_layout(registry, label: str, endpoint_layout: list[dict], notices: list[str]) -> list[dict]:
@@ -1227,9 +1239,9 @@ def resolve_override(root: Path, runner, label: str, item: str) -> dict:
     else:
         endpoint = named
     if endpoint == GO and is_free:
-        problem = model_admission.decide(data, GO, model, data_class=SEAT_CLASS[label], membership="free")
+        problem = model_admission.decide(data, GO, model, data_class=seat_class(root, runner, label), membership="free")
     else:
-        problem = research_probe_problem(runner, root, endpoint, model, SEAT_CLASS[label])
+        problem = research_probe_problem(runner, root, endpoint, model, seat_class(root, runner, label))
     if problem:
         raise runner.Refused(f"--seats {label}: {endpoint}/{model} is not admitted for research: {problem}")
     return {"endpoint": endpoint, "model": model, "chosen": True}
@@ -1302,7 +1314,8 @@ def prepare_research(
         path.unlink(missing_ok=True)
     runner.folder_of(root, change)
     klass = runner.declared_class(root, change, klass)
-    if klass not in runner.SWARM_CLASSES:
+    registry = registry_of(root, runner)
+    if registry.explore_target(klass) != "research_swarm":
         raise runner.Refused(f"prepare-explore belongs to feature or architectural changes, not {klass}.")
     data, rule = research_settings(root, runner)
     terms_evidence = preparation_terms(runner, _endpoint(data, GO) or {})
@@ -1310,9 +1323,9 @@ def prepare_research(
     runner.require_pi()
     block = data["research_swarm"]
     notices: list[str] = []
-    registry = model_registry.load_for(root, Path(__file__).resolve().parent.parent)
     layout = {
-        label: registry_layout(registry, label, block[f"{label}_seats"], notices) for label in ("repository", "online")
+        label: registry_layout(registry, label, block.get(f"{label}_seats", []), notices)
+        for label in ("repository", "online")
     }
     for notice in notices:
         print(f"Notice: {notice}")

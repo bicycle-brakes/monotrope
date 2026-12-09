@@ -304,9 +304,9 @@ def test_cheap_failures_reach_findings_and_next_route_safely(world: World) -> No
     assert "[credential]" in text and KEY not in text, "a credential escaped into the findings"
     later = prompt_of(world.calls("codex")[0])
     assert "F401" in later and KEY not in later, "the next attempt's prompt lost the evidence or gained the key"
-    assert [call["argv"][call["argv"].index("--model") + 1] for call in world.calls("claude")] == [stage2.SONNET[1]], (
-        "the first route changed"
-    )
+    assert [call["argv"][call["argv"].index("--model") + 1] for call in world.calls("claude")] == [
+        ("claude-code-plan", "claude-sonnet-5-5", "medium")[1]
+    ], "the first route changed"
     assert [call["argv"][call["argv"].index("-m") + 1] for call in world.calls("codex")] == [stage2.CODEX[1]], (
         "the retry route changed"
     )

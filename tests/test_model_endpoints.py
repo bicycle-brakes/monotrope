@@ -1255,11 +1255,12 @@ def test_removed_models_absent_from_selection_declarations() -> None:
     found = selection_removal_problems(planted)
     assert any("flash_swarm" in problem for problem in found), found
     planted = copy.deepcopy(loaded)
-    planted["spec_review"]["fallback_model"] = "kimi-k3"
+    # The declaration may no longer carry the block (the registry took it over): plant it whole.
+    planted["spec_review"] = {"fallback_model": "kimi-k3"}
     found = selection_removal_problems(planted)
     assert any("fallback" in problem for problem in found), found
     planted = copy.deepcopy(loaded)
-    planted["research_swarm"]["online_seats"][0]["model"] = "qwen3.8-max"
+    planted.setdefault("research_swarm", {})["online_seats"] = [{"endpoint": "opencode-go", "model": "qwen3.8-max"}]
     found = selection_removal_problems(planted)
     assert any("online_seats" in problem for problem in found), found
     planted = copy.deepcopy(loaded)

@@ -64,6 +64,7 @@ import stage2_availability
 import stage2_go
 import stage2_research_limits
 import stage2_research_map
+import stage2_routes
 import stage2_swarm
 from stage2_research_dispatch import GateVerdict, Slot, dispatch
 from stage2_research_history import ResearchHistoryError, build_research_history
@@ -2019,6 +2020,24 @@ class Run:
                 continue  # only what preparation probed reachable is ever selected (S-3)
             yield {"endpoint": GO, "model": model}
 
+    def end_reason(self, record: dict, what: str = "the call") -> str:
+        """How a member's failed end is worded, classified against the registry's declared failure patterns.
+
+        A failed call whose exit status and combined output match its endpoint's declared usage-limit or
+        unreachable pattern is named as such (criterion 9, the same `matches_failure` the route-list verbs
+        and the review loop use); any other end keeps its recorded outcome. The seat's one substitute and
+        the per-member replacement rules are unchanged: the classification changes what the record says.
+        """
+        outcome = str(record["outcome"])
+        if outcome == "failed":
+            patterns = model_registry.load_for(self.root, Path(__file__).resolve().parent.parent).failure_patterns(
+                record["endpoint"]
+            )
+            output = "\n".join(str(record.get(field) or "") for field in ("stdout", "stderr", "error"))
+            if stage2_routes.matches_failure(patterns, output, record.get("returncode")):
+                return f"{what} ended failed on a usage limit or an unreachable endpoint (a declared pattern)"
+        return f"{what} ended {outcome}"
+
     def assign_swap(self, key: tuple[str, int], reason: str, slot_id: str) -> dict | None:
         """Assign the seat's one substitute, admission checked before persisting (Q-7, criterion 19).
 
@@ -2342,7 +2361,7 @@ class Run:
                 self.record_failure(
                     entry["endpoint"],
                     entry["model"],
-                    f"the substitute call ended {record['outcome']}",
+                    self.end_reason(record, "the substitute call"),
                     entry["slot_id"],
                 )
                 continue
@@ -2351,7 +2370,7 @@ class Run:
                 continue
             if key in self.expired_keys:
                 continue  # an expired persisted substitute fails without a second swap (criterion 25)
-            swap = self.assign_swap(key, f"the finder call ended {record['outcome']}", entry["slot_id"])
+            swap = self.assign_swap(key, self.end_reason(record, "the finder call"), entry["slot_id"])
             if swap is not None:
                 subs.append(self.substitute_entry(entry, "finders", None))
         if not subs:
@@ -2373,7 +2392,7 @@ class Run:
                 self.record_failure(
                     entry["endpoint"],
                     entry["model"],
-                    f"the substitute call ended {record['outcome']}",
+                    self.end_reason(record, "the substitute call"),
                     entry["slot_id"],
                 )
         return [self.records[self.final_of.get(e["slot_id"], e["slot_id"])] for e in entries]
@@ -2644,16 +2663,14 @@ class Run:
                 # A resumed substitute's one attempt has ended: its own model joins the failure
                 # history (criterion 9), the logical slot stays unsuccessful, and no second
                 # substitute is assigned (criterion 1, criterion 25).
-                self.record_failure(
-                    entry["endpoint"], entry["model"], f"the call ended {record['outcome']}", entry["slot_id"]
-                )
+                self.record_failure(entry["endpoint"], entry["model"], self.end_reason(record), entry["slot_id"])
                 continue
             key = self.seat_key(entry)
             if key is None:
                 continue  # a free seat stays best-effort and receives no substitute (criterion 6)
             if key in self.expired_keys:
                 continue  # lifted slots never dispatch and never re-swap (criterion 25)
-            swap = self.assign_swap(key, f"the call ended {record['outcome']}", entry["slot_id"])
+            swap = self.assign_swap(key, self.end_reason(record), entry["slot_id"])
             if swap is not None:
                 subs.append(self.substitute_entry(entry, "topics", entry["topic"]))
         corrections = []
@@ -2711,7 +2728,7 @@ class Run:
                         self.record_failure(
                             entry["endpoint"],
                             entry["model"],
-                            f"the substitute call ended {record['outcome']}",
+                            self.end_reason(record, "the substitute call"),
                             entry["slot_id"],
                         )
                     continue
@@ -2767,7 +2784,7 @@ class Run:
                         self.record_failure(
                             entry["endpoint"],
                             entry["model"],
-                            f"the substitute call ended {record['outcome']}",
+                            self.end_reason(record, "the substitute call"),
                             entry["slot_id"],
                         )
         for logical in self.logical_topics:

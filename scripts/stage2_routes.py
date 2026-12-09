@@ -70,11 +70,6 @@ def describe(event: str) -> str:
     return DESCRIPTIONS[event]
 
 
-def describe_on(events: Sequence[str]) -> str:
-    """The prose of a route's declared events, joined in the vocabulary's own words."""
-    return "; or ".join(describe(event) for event in events)
-
-
 def default_label(position: int) -> str:
     """The label of a route without one; `position` counts from 1."""
     return f"route-{position}"

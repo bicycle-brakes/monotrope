@@ -234,8 +234,6 @@ GLM = ("glm-coding-plan", "glm-5.4", "max")
 SUBSCRIPTION_TERMS_ENDPOINTS = model_admission.SUBSCRIPTION_TERMS_ENDPOINTS
 # The Flash swarm of a run without an availability preparation (model-registry-admission, criterion 16).
 FLASH_SIZE = model_admission.FLASH_SIZE
-HAIKU = ("claude-code-plan", "claude-haiku-5-5", None)
-SONNET = ("claude-code-plan", "claude-sonnet-5-5", "medium")
 
 
 def _codex_efforts() -> dict[str, str]:
@@ -328,6 +326,22 @@ def route_walk(root: Path, routes: list[stage2_routes.Route]) -> stage2_routes.R
     return stage2_routes.RouteWalk(routes, patterns=registry.failure_patterns)
 
 
+def step_data_class(root: Path, step: str, stage1: bool = False) -> str:
+    """The data class the registry declares for a step: the class its calls are admitted for."""
+    return declared_registry(root).data_class(step, stage1=stage1)
+
+
+def route_limit(route: stage2_routes.Route) -> tuple[float | None, str | None]:
+    """A declared route's call limit as `launch` takes it: the seconds and the words naming the limit.
+
+    A route that declares no limit (`timeout_seconds: null`) has none; every work verb applies this one
+    reading, so a limit declared on a route is never ignored by the verb that runs it (criterion 1).
+    """
+    if not route.timeout_seconds:
+        return None, None
+    return float(route.timeout_seconds), f"the route's limit of {route.timeout_seconds / 60:g} minutes"
+
+
 def review_route(root: Path) -> tuple[str, str, str | None]:
     """The phase-6 review's declared route: a read-only Codex session (its first and only route)."""
     return declared_routes(root, "review")[0].triple
@@ -343,7 +357,6 @@ def is_codex(endpoint: tuple[str, str, str | None] | None) -> bool:
 # ones (ADR 0020 draft). Stated before the spec exists - explore-only `--class`
 # or the headers of `research.md` and `spec.md` - and every available statement must agree.
 CLASSES = ("spike", "bounded", "feature", "architectural")
-SWARM_CLASSES = ("feature", "architectural")
 # A new ADR file of a draft: four digits, a slug of lowercase letters, digits and hyphens. Counted against the
 # merge base of the baseline and origin/main, so a second draft may edit the ADR the first one committed.
 NEW_ADR = re.compile(r"docs/adr/\d{4}-[a-z0-9][a-z0-9-]*\.md")
@@ -2114,6 +2127,8 @@ class Context:
     go_admission: Callable[[Path, str], str | None] | None = None
     # The Go purpose subgroup this context's calls are admitted for.
     purpose: str = "review_ladder"
+    # The data class the step's registry declaration admits this context's calls for.
+    data_class: str = "framework"
 
     @property
     def findings(self) -> Path:
@@ -2169,7 +2184,9 @@ def excluded_problem(root: Path, model: str) -> str | None:
     return model_admission.exclusion_problem(data, model)
 
 
-def declaration_problem(root: Path, endpoint: str, model: str, purpose: str = "review_ladder") -> str | None:
+def declaration_problem(
+    root: Path, endpoint: str, model: str, purpose: str = "review_ladder", data_class: str = "framework"
+) -> str | None:
     """Why the declaration does not clear this endpoint and model for framework content, or None.
 
     For the `opencode-go` endpoint a model is also refused while its data terms
@@ -2181,7 +2198,13 @@ def declaration_problem(root: Path, endpoint: str, model: str, purpose: str = "r
     `opencode-go` the model must be a member of the requested `purpose`.
     """
     return model_admission.decide(
-        model_admission.read(root), endpoint, model, purpose=purpose, terms=True, today=terms_today
+        model_admission.read(root),
+        endpoint,
+        model,
+        data_class=data_class,
+        purpose=purpose,
+        terms=True,
+        today=terms_today,
     )
 
 
@@ -2235,8 +2258,12 @@ def preflight(
     required: tuple[str, ...] = (),
     admission_problem: Callable[[Path, str], str | None] | None = None,
     purpose: str = "review_ladder",
+    data_class: str = "framework",
 ) -> Context:
     """The refusals that precede everything else: change, artefacts and declaration.
+
+    `data_class` is the class the step's registry declaration admits its calls for; the context carries it
+    to every later admission of the same step.
 
     `admission_problem` replaces the individual declaration for the free class:
     it receives the root and the model id and returns a problem or None (ADR
@@ -2255,11 +2282,11 @@ def preflight(
     problem = (
         admission_problem(root, endpoint[1])
         if admission_problem is not None
-        else declaration_problem(root, endpoint[0], endpoint[1], purpose)
+        else declaration_problem(root, endpoint[0], endpoint[1], purpose, data_class)
     )
     if problem:
         raise Refused(problem)
-    return Context(root, change, folder, bead, go_admission=admission_problem, purpose=purpose)
+    return Context(root, change, folder, bead, go_admission=admission_problem, purpose=purpose, data_class=data_class)
 
 
 def findings_header(ctx: Context, producer: str) -> str:
@@ -2317,7 +2344,7 @@ def checked_prompt(
     problem = (
         admission_problem(ctx.root, endpoint[1])
         if admission_problem is not None
-        else declaration_problem(ctx.root, endpoint[0], endpoint[1], ctx.purpose)
+        else declaration_problem(ctx.root, endpoint[0], endpoint[1], ctx.purpose, ctx.data_class)
     )
     if problem:
         raise AdmissionRefused(problem)
@@ -2330,7 +2357,7 @@ def checked_prompt(
     problem = (
         admission_problem(ctx.root, endpoint[1])
         if admission_problem is not None
-        else declaration_problem(ctx.root, endpoint[0], endpoint[1], ctx.purpose)
+        else declaration_problem(ctx.root, endpoint[0], endpoint[1], ctx.purpose, ctx.data_class)
     )
     if problem:
         raise Refused(problem)
@@ -2424,15 +2451,24 @@ def work_prompt(
 
 
 def endpoint_entry(root: Path) -> dict:
-    """The `opencode-go` entry of `model-endpoints.yaml`, read fresh at call time."""
+    """The review loop's endpoint entry of `model-endpoints.yaml`, read fresh at call time.
+
+    The endpoint is the registry's `steps.review_loop.endpoint` (`loop_endpoint`), never a constant.
+    """
+    name = loop_endpoint(root)
     try:
         data = yaml.safe_load((root / "model-endpoints.yaml").read_text(encoding="utf-8")) or {}
     except (OSError, UnicodeDecodeError, yaml.YAMLError):
         raise Refused("model-endpoints.yaml cannot be read") from None
-    entry = next((e for e in data.get("endpunkte") or [] if isinstance(e, dict) and e.get("name") == OPENCODE), None)
+    entry = next((e for e in data.get("endpunkte") or [] if isinstance(e, dict) and e.get("name") == name), None)
     if entry is None:
-        raise Refused(f"model-endpoints.yaml declares no endpoint {OPENCODE}")
+        raise Refused(f"model-endpoints.yaml declares no endpoint {name}")
     return entry
+
+
+def loop_endpoint(root: Path) -> str:
+    """The endpoint the review loop's rounds are derived from, as the registry declares it."""
+    return declared_registry(root).review_loop_endpoint()
 
 
 def _terms(entry: dict, model: str) -> dict:
@@ -3428,8 +3464,13 @@ def run_codex(
     verb: str,
     secret: str | None = None,
     route: tuple[str, str, str | None] | None = None,
+    timeout: float | None = None,
+    limit: str | None = None,
 ) -> tuple[str, str]:
     """One Codex call, first or resumed, pinned the same way. Returns (answer, thread id).
+
+    The call limit is the declared route's (`timeout`, with its words in `limit`); a caller that names no
+    route gets the limit of the first Codex route the registry declares for its verb.
 
     A review reads in the CLI's `read-only` sandbox; a draft or an implement
     attempt writes in `workspace-write`. For a draft, the runner puts back
@@ -3448,6 +3489,8 @@ def run_codex(
         if not found:
             raise Refused(f"the registry declares no Codex route for {verb}.")
         route = found[0].triple
+        if timeout is None:
+            timeout, limit = route_limit(found[0])
     _, model, effort = route
     if not effort:
         raise Refused(f"the registry declares no effort for the Codex route of {verb}.")
@@ -3472,7 +3515,8 @@ def run_codex(
             str(answer_file),
             prompt,
         ]
-        done = launch(command, ctx.root, foreign_env({}), secret)
+        limited = {"timeout": timeout, "limit": limit} if timeout else {}
+        done = launch(command, ctx.root, foreign_env({}), secret, **limited)
         thread = thread_id(done.stdout or "")
         if done.returncode != 0:
             raise failed_with_answer_file(fail("codex", done, f"exit {done.returncode}", secret), answer_file)
@@ -3618,7 +3662,7 @@ def run_reviewer(
             "--thinking",
             "max",
             "--model",
-            f"{OPENCODE}/{model}",
+            f"{loop_endpoint(ctx.root)}/{model}",
             "--append-system-prompt",
             str(prompt_file),
             task or f"Review the change {ctx.change} as the appended instructions say.",
@@ -4146,61 +4190,6 @@ def spec_review_prompt(root: Path, change: str, body: bytes) -> str:
         raise Refused(f"plans/changes/{change}/spec.md cannot be read as UTF-8 ({error}).") from error
     extra = "## The spec body under review\n\n" + decoded
     return phase_prompt(root, "02a-spec-review.md", change, extra, answer_format=SPEC_REVIEW_ANSWER_FORMAT)
-
-
-def spec_review_call_config(root: Path) -> dict:
-    """The centrally configured spec-review call settings (spec criteria 13 and 15).
-
-    Defaults: a 30-minute call limit, a 30-second pause before the single retry, and no
-    fallback model - the fallback runs only when declared. The top-level `spec_review:`
-    block of `model-endpoints.yaml` overrides each in one place: `call_limit_minutes` (the
-    call limit in minutes), `pause_seconds` (the retry pause), `fallback_endpoint` (the
-    fallback reviews through the runner's own Pi) and `fallback_model`. The model is read
-    at call time, so a later configuration change never invalidates a written block: the
-    block records the model declared when it was written.
-    """
-    settings: dict = {
-        "timeout_seconds": 30 * 60,
-        "pause_seconds": 30,
-        "fallback_endpoint": OPENCODE,
-        "fallback_model": None,
-    }
-    try:
-        data = yaml.safe_load((root / "model-endpoints.yaml").read_text(encoding="utf-8"))
-        if data is None:
-            data = {}
-    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
-        raise Refused(f"model-endpoints.yaml cannot be read ({error}).") from error
-    if not isinstance(data, dict):
-        raise Refused("model-endpoints.yaml is not a field mapping; repair it.")
-    block = data.get("spec_review")
-    if block is None:
-        return settings
-    if not isinstance(block, dict):
-        raise Refused("the `spec_review:` block of model-endpoints.yaml is not a field mapping; repair it.")
-    minutes = block.get("call_limit_minutes")
-    if minutes is not None and (not isinstance(minutes, int) or isinstance(minutes, bool) or minutes <= 0):
-        raise Refused("spec_review's `call_limit_minutes` must be a positive whole number of minutes.")
-    if minutes is not None:
-        settings["timeout_seconds"] = minutes * 60
-    seconds = block.get("pause_seconds")
-    if seconds is not None and (not isinstance(seconds, int) or isinstance(seconds, bool) or seconds < 0):
-        raise Refused("spec_review's `pause_seconds` must be a whole number of seconds.")
-    if seconds is not None:
-        settings["pause_seconds"] = seconds
-    endpoint = block.get("fallback_endpoint")
-    if endpoint is not None:
-        if not isinstance(endpoint, str) or not endpoint.strip():
-            raise Refused("spec_review's `fallback_endpoint` must name an endpoint.")
-        if endpoint.strip() != OPENCODE:
-            raise Refused(f"spec_review's `fallback_endpoint` must be {OPENCODE}.")
-        settings["fallback_endpoint"] = endpoint.strip()
-    model = block.get("fallback_model")
-    if model is not None:
-        if not isinstance(model, str) or not model.strip():
-            raise Refused("spec_review's `fallback_model` must name a model id.")
-        settings["fallback_model"] = model.strip()
-    return settings
 
 
 @dataclass(frozen=True)
@@ -5113,7 +5102,7 @@ def run_fallback_review(
             f"the spec review's fallback endpoint must be {OPENCODE}, where the runner's Pi reviews; "
             f"{endpoint[0]} is not."
         )
-    problem = declaration_problem(ctx.root, endpoint[0], endpoint[1], "spec_review_fallback")
+    problem = declaration_problem(ctx.root, endpoint[0], endpoint[1], "spec_review_fallback", ctx.data_class)
     if problem is not None:
         raise AdmissionRefused(f"the fallback review is not admitted on its declared terms: {problem}")
     ctx.purpose = "spec_review_fallback"
@@ -5138,7 +5127,10 @@ def run_fallback_review(
             timeout_seconds=route.timeout_seconds,
         )
     except CallFailed as error:
-        raise CallFailed(
+        # The wrapper keeps the event of the failure it wraps: a timed-out fallback is `timed_out`, so a
+        # later route declared for that event can run (criterion 8).
+        wrapper = StepTimedOut if isinstance(error, StepTimedOut) else CallFailed
+        raise wrapper(
             f"the earlier review produced no readable review ({earlier_failure}) and the fallback review "
             f"failed too ({error})",
             exit_status=error.exit_status,
@@ -5163,7 +5155,7 @@ def spec_review(root: Path, change: str) -> None:
     when decisions.md records the maintainer's authorization.
     """
     routes = declared_routes(root, "spec_review")
-    ctx = preflight(root, change, routes[0].triple)
+    ctx = preflight(root, change, routes[0].triple, data_class=step_data_class(root, "spec_review"))
     require_committed_review_spec(root, change)
     try:
         findings_text = ctx.findings.read_text(encoding="utf-8") if ctx.findings.exists() else ""
@@ -5420,7 +5412,12 @@ def one_line(error: object) -> str:
 
 
 def language_replacement(
-    ctx: Context, answer: str, rows: list[list[str]], thread: str, notices: list[str]
+    ctx: Context,
+    answer: str,
+    rows: list[list[str]],
+    thread: str,
+    notices: list[str],
+    ran: stage2_routes.Route | None = None,
 ) -> tuple[str, list[list[str]], str, str | None]:
     """The one replacement of a verdict detected as German: (answer, rows, thread, the first thread it replaced).
 
@@ -5450,10 +5447,20 @@ def language_replacement(
             f"protected evidence ({one_line(neutralize_findings_paths(str(error), ctx.root))}), so no replacement was asked for and the first verdict stands."
         )
         return answer, rows, thread, None
-    review_call = review_route(ctx.root)
+    ran = ran if ran is not None else declared_routes(ctx.root, "review")[0]
+    review_call = ran.triple
     begin_call(ctx, "review (language retry)", review_call, LANGUAGE_REMINDER)
+    call_timeout, call_limit = route_limit(ran)
     try:
-        reply, reply_thread = run_codex(ctx, LANGUAGE_REMINDER, resume=thread, verb="review", route=review_call)
+        reply, reply_thread = run_codex(
+            ctx,
+            LANGUAGE_REMINDER,
+            resume=thread,
+            verb="review",
+            route=review_call,
+            timeout=call_timeout,
+            limit=call_limit,
+        )
     except CallFailed as error:
         notices.append(
             "Language notice: the first verdict was detected as non-English; the replacement call failed "
@@ -5595,8 +5602,9 @@ def review(root: Path, change: str) -> None:
     Codex phase-2a session, otherwise starts fresh; loop marks resume the verdict thread. A valid
     verdict detected as German gets one replacement on its thread (`language_replacement`).
     """
-    review_call = review_route(root)
-    ctx = preflight(root, change, review_call)
+    review_routes = declared_routes(root, "review")
+    review_call = review_routes[0].triple
+    ctx = preflight(root, change, review_call, data_class=step_data_class(root, "review"))
     record = read_record(change, root)
     if record is not None:
         refusal = undecided_refusal(record_rows(record), "decide them first")
@@ -5620,8 +5628,47 @@ def review(root: Path, change: str) -> None:
         answer_format=PHASE6_MECHANISM_ANSWER_FORMAT,
     )
     reviewed = require_fresh_full_verification(root, change)
-    begin_call(ctx, "review", review_call, prompt)
-    answer, thread = run_codex(ctx, prompt, resume=recorded, verb="review", route=review_call)
+    # The verdict walks the registry's review routes like every other step (criteria 1, 2, 6 and 7): a
+    # refused or failed route gives way to the next declared one; a later route starts a fresh session.
+    walk = route_walk(root, review_routes)
+    ran = review_routes[0]
+    failure: CallFailed | None = None
+    route_refusal: Refused | None = None
+    verdict: tuple[str, str] | None = None
+    for _attempt, declared in walk:
+        ran = declared
+        review_call = declared.triple
+        if walk.index > 0:
+            recorded = None
+        try:
+            begin_call(ctx, "review", review_call, prompt)
+        except AdmissionRefused as error:
+            route_refusal = error
+            walk.refuse(str(error))
+            continue
+        call_timeout, call_limit = route_limit(declared)
+        try:
+            verdict = run_codex(
+                ctx,
+                prompt,
+                resume=recorded,
+                verb="review",
+                route=review_call,
+                timeout=call_timeout,
+                limit=call_limit,
+            )
+        except CallFailed as error:
+            failure = error
+            walk.fail(
+                "timed_out" if isinstance(error, StepTimedOut) else "call_failed",
+                output=error.output or str(error),
+                exit_status=error.exit_status,
+            )
+    if verdict is None:
+        if failure is not None:
+            raise failure
+        raise route_refusal if route_refusal is not None else CallFailed("the review ran no route")
+    answer, thread = verdict
     # The verdict accepts only what a loop round's answer may say (the swarm's rule, at the verdict
     # boundary): six-cell findings, or exactly `No finding.`. Guard-evidence lines travel beside
     # them and never instead of them (spec, criterion 9); `answer_block` below keeps the full
@@ -5638,7 +5685,7 @@ def review(root: Path, change: str) -> None:
     notices: list[str] = []
     replaced_thread: str | None = None
     if german_verdict(rows):
-        answer, rows, thread, replaced_thread = language_replacement(ctx, answer, rows, thread, notices)
+        answer, rows, thread, replaced_thread = language_replacement(ctx, answer, rows, thread, notices, ran)
     # The replacement is held to the same contract as the first answer; a malformed verdict is
     # refused without a retry (spec, criterion 9), its text kept as rejected evidence.
     problem = next((found for row in rows if (found := mechanism_problem(row))), None)
@@ -5693,7 +5740,16 @@ def review(root: Path, change: str) -> None:
         [MARK_FORMAT, "Your verdict stands and is not changed.", f"The loop rows:\n{listing}", READ_REQUEST]
     )
     begin_call(ctx, "review (loop marks)", review_call, marks_prompt)
-    answer, _ = run_codex(ctx, marks_prompt, resume=thread, verb="review", route=review_call)
+    call_timeout, call_limit = route_limit(ran)
+    answer, _ = run_codex(
+        ctx,
+        marks_prompt,
+        resume=thread,
+        verb="review",
+        route=review_call,
+        timeout=call_timeout,
+        limit=call_limit,
+    )
     marks = parse_marks(answer)
     fill_marks(ctx.findings, [r[0] for r in released], marks)
     print(f"review: {len(marks)} of {len(released)} loop rows marked")
@@ -12959,7 +13015,10 @@ def explore(
     override - the answer lands in research.md (bead coding-harness-364q)."""
     if stage2_off is None:
         klass = declared_class(root, change, klass)
-        if klass in SWARM_CLASSES:
+        # The registry's `steps.explore.by_class` decides what runs for the class: the research swarm or
+        # the route step it names (criterion 1).
+        target = declared_registry(root).explore_target(klass)
+        if target == "research_swarm":
             import stage2_availability
             import stage2_swarm
 
@@ -12971,31 +13030,73 @@ def explore(
             return
         if availability_reported is not None:
             raise Refused(f"--availability-reported belongs to a swarm class; this change is {klass}.")
-        explore_route = declared_routes(root, "bounded_explore")[0]
+        explore_routes = declared_routes(root, target)
+        explore_step, explore_stage1 = target, False
     else:
         if availability_reported is not None or klass is not None:
             raise Refused("--stage2-off explores without a class or a selection receipt.")
         # The explicit Stage-1 route skips the class entirely: the registry's stage-1 explorer runs,
         # and only the reason is carried for the later plan (spec, criterion 20).
-        explore_route = declared_routes(root, "explore", stage1=True)[0]
-    endpoint = explore_route.triple
-    ctx = preflight(root, change, endpoint, bead_file="research.md")
+        explore_routes = declared_routes(root, "explore", stage1=True)
+        explore_step, explore_stage1 = "explore", True
+    ctx = preflight(
+        root,
+        change,
+        explore_routes[0].triple,
+        bead_file="research.md",
+        data_class=step_data_class(root, explore_step, explore_stage1),
+    )
     key = read_secret("GLM_KEY") if stage2_off is None else None  # Scrub only; never send it to the explorer.
-    route = explore_route.label
     extra = (
         f"{EXPLORER_ROLE} "
         "Report repository facts with source paths as prose ready to append to `research.md`. "
         "Do not design, recommend, edit a file or use review-table formatting."
     )
     prompt = work_prompt(root, "01-explore.md", change, extra)
-    begin_work_call(ctx, "explore", endpoint, prompt, 1, route, ctx.research, stage2_off)
-    answer = run_work_model(ctx, prompt, endpoint, writable=False, key=key)
-    if not names_a_repository_file(root, answer):
-        # Research names its sources; an answer that names no file of the repository is a refusal or a
-        # question, not research, and is shown rather than appended (bead coding-harness-e7m).
-        tail = "\n".join(answer.strip().splitlines()[-40:])
-        print(f"explore: the answer, as it came:\n{tail}", file=sys.stderr)
-        raise CallFailed("the exploration answer names no file of the repository; nothing was appended")
+    # The explorer walks the registry's routes like every other step (criteria 1, 2, 6 and 7).
+    walk = route_walk(root, explore_routes)
+    answer = ""
+    failure: CallFailed | None = None
+    refusal: Refused | None = None
+    done = False
+    endpoint = explore_routes[0].triple
+    route = explore_routes[0].label
+    for attempt, declared in walk:
+        endpoint = declared.triple
+        route = declared.label
+        reason = stage2_off or (stage2_routes.describe(walk.last_event) if walk.last_event is not None else None)
+        try:
+            begin_work_call(ctx, "explore", endpoint, prompt, attempt, route, ctx.research, reason)
+        except AdmissionRefused as error:
+            refusal = error
+            walk.refuse(str(error))
+            continue
+        call_timeout, call_limit = route_limit(declared)
+        try:
+            answer = run_work_model(
+                ctx, prompt, endpoint, writable=False, key=key, timeout=call_timeout, limit=call_limit
+            )
+        except CallFailed as error:
+            failure = error
+            walk.fail(
+                "timed_out" if isinstance(error, StepTimedOut) else "call_failed",
+                output=error.output or str(error),
+                exit_status=error.exit_status,
+            )
+            continue
+        if not names_a_repository_file(root, answer):
+            # Research names its sources; an answer that names no file of the repository is a refusal or a
+            # question, not research, and is shown rather than appended (bead coding-harness-e7m).
+            tail = "\n".join(answer.strip().splitlines()[-40:])
+            print(f"explore: the answer, as it came:\n{tail}", file=sys.stderr)
+            failure = CallFailed("the exploration answer names no file of the repository; nothing was appended")
+            walk.fail("unreadable")
+            continue
+        done = True
+    if not done:
+        if failure is not None:
+            raise failure
+        raise refusal if refusal is not None else CallFailed("the exploration ran no route")
     # The publication, not a plain append: the header's provenance fields are corrected and the skeleton's
     # opening notices removed in the same atomic replacement that lands the answer (spec, criteria 1-5).
     prepared = research_publication(
@@ -13832,14 +13933,35 @@ def run_attempts(
                 contributions.append((endpoint[1], "", ""))
                 if is_codex(endpoint):
                     # A fresh writing Codex call, never resumed; its thread is not kept (ADR 0017).
+                    call_timeout, call_limit = route_limit(declared)
                     if verb == "implement":
-                        answer, _ = run_codex(ctx, prompt, writable=True, verb=verb, secret=key, route=endpoint)
+                        answer, _ = run_codex(
+                            ctx,
+                            prompt,
+                            writable=True,
+                            verb=verb,
+                            secret=key,
+                            route=endpoint,
+                            timeout=call_timeout,
+                            limit=call_limit,
+                        )
                     else:
-                        answer, _ = run_codex(ctx, prompt, writable=True, verb=verb, route=endpoint)
+                        answer, _ = run_codex(
+                            ctx,
+                            prompt,
+                            writable=True,
+                            verb=verb,
+                            route=endpoint,
+                            timeout=call_timeout,
+                            limit=call_limit,
+                        )
                     if not answer.strip():
                         raise CallFailed("codex: the answer is empty")
                 else:
-                    answer = run_work_model(ctx, prompt, endpoint, writable=True, key=credential)
+                    call_timeout, call_limit = route_limit(declared)
+                    answer = run_work_model(
+                        ctx, prompt, endpoint, writable=True, key=credential, timeout=call_timeout, limit=call_limit
+                    )
             except CallFailed as error:
                 call_error = error
             else:
@@ -14570,7 +14692,13 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
     run. A failed model call stops; only a failed post-run check advances.
     """
     routes = declared_routes(root, "implement", stage1=stage2_off is not None)
-    ctx = preflight(root, change, routes[0].triple, required=("plan.md",))
+    ctx = preflight(
+        root,
+        change,
+        routes[0].triple,
+        required=("plan.md",),
+        data_class=step_data_class(root, "implement", stage2_off is not None),
+    )
     allowed = {ctx.findings.relative_to(root)}
     refuse_preexisting(root, allowed)
     baseline = _git_output(root, "rev-parse", "HEAD").strip()
@@ -15392,7 +15520,13 @@ def draft(root: Path, change: str) -> None:
     # `decisions.md` is read by the early statement check below, which refuses an unreadable file
     # with the remedy; the preflight does not read it a second time with a bare message.
     declared_draft = declared_routes(root, "draft")
-    ctx = preflight(root, change, declared_draft[0].triple, bead_file="research.md")
+    ctx = preflight(
+        root,
+        change,
+        declared_draft[0].triple,
+        bead_file="research.md",
+        data_class=step_data_class(root, "draft"),
+    )
     allowed = {ctx.findings.relative_to(root)}
     refuse_preexisting(root, allowed)
     refuse_unreadable_statements(root, change)
@@ -15444,10 +15578,13 @@ def draft(root: Path, change: str) -> None:
         call_error: CallFailed | None = None
         try:
             draft_contributions.append((endpoint[1], "", ""))
+            call_timeout, call_limit = route_limit(declared)
             if is_codex(endpoint):
-                run_codex(ctx, prompt, writable=True, verb="draft", route=endpoint)
+                run_codex(
+                    ctx, prompt, writable=True, verb="draft", route=endpoint, timeout=call_timeout, limit=call_limit
+                )
             else:
-                run_work_model(ctx, prompt, endpoint, writable=True, key=key)
+                run_work_model(ctx, prompt, endpoint, writable=True, key=key, timeout=call_timeout, limit=call_limit)
         except CallFailed as error:
             call_error = error
         if key is not None:
@@ -15699,7 +15836,13 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
     mention them.
     """
     repair_routes = declared_routes(root, "repair", stage1=stage2_off is not None)
-    ctx = preflight(root, change, repair_routes[0].triple, required=("plan.md",))
+    ctx = preflight(
+        root,
+        change,
+        repair_routes[0].triple,
+        required=("plan.md",),
+        data_class=step_data_class(root, "repair", stage2_off is not None),
+    )
     allowed = {ctx.findings.relative_to(root)}
     refuse_preexisting(root, allowed)
     record = read_record(change, root)
@@ -15975,8 +16118,9 @@ def rate_limited(outcome: object, root: Path | None = None) -> bool:
     failed = re.match(r"pi call failed: exit (\d+)", str(outcome))
     if failed is None:
         return False
-    patterns = declared_registry(root if root is not None else REGISTRY_FALLBACK).failure_patterns(OPENCODE)
-    return stage2_routes.matches_failure(patterns, str(outcome), int(failed.group(1)))
+    where = root if root is not None else REGISTRY_FALLBACK
+    patterns = declared_registry(where).failure_patterns(loop_endpoint(where))
+    return stage2_routes.matches_failure(patterns, outcome.output or str(outcome), int(failed.group(1)))
 
 
 @capture_terms_warnings()

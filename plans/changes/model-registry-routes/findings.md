@@ -584,3 +584,335 @@ Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model deepseek-
 Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1521 files, 7222 commits, 12 rules.
 
 Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1521 files, 7223 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-09
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L1-7 — `prompts/02-spec.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L1-7 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/model-registry-routes@f8ca8311/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route route-1 · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1521 files, 7234 commits, 12 rules.
+
+> Attempt 1 (route-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/ci_gates.py` +4 -0
+> - `scripts/stage2.py` +1 -3
+> - `scripts/stage2_routes.py` +0 -5
+> - `tests/test_model_registry_routes.py` +20 -1
+> - `tests/test_stage2.py` +7 -7
+> - `tests/test_stage2_fail_fast.py` +3 -3
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/ci_gates.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 2102 lines of this gate left out …]
+> INFO  (1):
+>   - leak check clean: 36 files, 5 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> preflight: draft · document gates over the starting tree, before any model call; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report)
+> failed: the draft failed after the allowed attempts; why each attempt failed and the files each changed: plans/changes/demo/findings.md
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=57628) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:29288: DeprecationWarning: This process (pid=57583) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_fails_a_test_that_swallows_the_refusal
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[0-False]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[0-True]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[2-False]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[2-True]
+> FAILED tests/test_kit.py::test_every_tracked_file_has_a_role - AssertionError...
+> FAILED tests/test_kit.py::test_the_role_check_goes_red_when_a_rule_is_removed
+> FAILED tests/test_stage2.py::test_two_failed_codex_repairs_fall_back_to_sonnet
+> FAILED tests/test_pi_contract.py::test_both_preparation_contracts_detect_planted_faults[research bypasses the shared selection-the research preparation refused the shipped Go catalog-refused: beam-free is a paid model; the free class does not admit it]
+> FAILED tests/test_stage2.py::test_each_repair_attempt_leaves_an_audit_line_the_count_reads
+> FAILED tests/test_stage2.py::test_a_review_whose_bytes_change_mid_call_writes_no_block
+> FAILED tests/test_stage2.py::test_work_verbs_skip_escaped_scan_parent[draft-True]
+> FAILED tests/test_stage2.py::test_a_draft_call_that_moves_head_stops_the_run
+> FAILED tests/test_stage2.py::test_an_excluded_paid_model_leaves_the_ladder_and_is_named
+> FAILED tests/test_stage2.py::test_repair_retry_uses_fresh_codex_with_diagnostics
+> FAILED tests/test_stage2.py::test_two_failed_codex_attempts_fall_back_to_glm_5_3
+> FAILED tests/test_stage2.py::test_three_failed_draft_attempts_exit_1_without_a_commit
+> FAILED tests/test_stage2.py::test_a_missing_glm_key_refuses_the_glm_draft_attempt
+> FAILED tests/test_stage2.py::test_a_glm_draft_that_writes_the_key_is_refused_without_a_commit
+> FAILED tests/test_stage2.py::test_a_failed_glm_draft_call_that_writes_the_key_is_refused
+> FAILED tests/test_stage2.py::test_a_glm_draft_that_writes_the_key_and_moves_head_still_refuses
+> FAILED tests/test_stage2.py::test_a_glm_draft_that_commits_the_key_is_refused
+> FAILED tests/test_stage2_fail_fast.py::test_draft_keeps_existing_scan_recording
+> FAILED tests/test_stage2_free.py::test_paid_admission_reason_wins_over_declaration_exclusion[research]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[draft-low-xhigh-medium]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[draft-medium-high-xhigh]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[repair-low-xhigh-medium]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[repair-medium-high-xhigh]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[review-low-xhigh-medium]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[review-medium-high-xhigh]
+> FAILED tests/test_stage2_runs.py::test_a_declaration_of_the_wrong_shape_is_reported_not_raised[- a\n- b\n]
+> FAILED tests/test_stage2_zai_terms.py::test_draft_over_zai_warns_within_seven_days
+> FAILED tests/test_stage2_zai_terms.py::test_expired_zai_terms_refuse_the_draft_fallback_before_its_call
+> 33 failed, 8609 passed, 17 skipped, 6 warnings in 1299.50s (0:21:39)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 97560 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-routes/attempt-1-20261209T144737023758Z-5321dc16.md
+> ````
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route route-2 · endpoint openai-codex · model gpt-6.1-terra · reason the previous attempt's post-run check failed · leak check clean over 1521 files, 7237 commits, 12 rules.
+
+> Attempt 2 (route-2) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>
+> tests/test_stage2.py:15683: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 35 files, 4 commits, 1 rules, 1 prompt texts
+> stage2: route codex-repair runs because the previous attempt's post-run check failed.
+> INFO  (1):
+>   - leak check clean: 37 files, 4 commits, 1 rules, 1 prompt texts
+> stage2: route stage-1 runs because the previous attempt's post-run check failed.
+> INFO  (1):
+>   - leak check clean: 37 files, 4 commits, 1 rules, 1 prompt texts
+> repair: the attempt's protected answer is saved at /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6162/popen-gw0/test_two_failed_codex_repairs_0/repo/.git/stage2/attempts/demo/attempt-3-20261209T151815436585Z-415020cb.md
+> repair: verified and committed · route stage-1 · attempt 3
+> ----------------------------- Captured stderr call -----------------------------
+> preflight: repair · document gates over the starting tree, before any model call; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report)
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> ___ test_a_declaration_of_the_wrong_shape_is_reported_not_raised[- a\n- b\n] ___
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6162/popen-gw0/test_a_declaration_of_the_wron0')
+> capsys = <_pytest.capture.CaptureFixture object at 0x10a8bd370>
+> declaration = '- a\n- b\n'
+>
+>     @pytest.mark.parametrize("declaration", ["endpunkte: 42\n", "- a\n- b\n"])
+>     def test_a_declaration_of_the_wrong_shape_is_reported_not_raised(tmp_path: Path, capsys, declaration: str) -> None:
+>         """Fault: `declaration_problem` raising TypeError or AttributeError out of the counter (phase 6, F-4)."""
+>         make_repo(tmp_path, {"plans/changes/run": {"findings.md": SIMPLE}}, endpoints=declaration)
+>         code, out, _ = run(tmp_path, "run", capsys=capsys)
+>         assert code == 0
+>         assert "0 of 3 foreign routes cleared" in out
+> >       assert "has a shape the declaration check cannot read" in out
+> E       AssertionError: assert 'has a shape the declaration check cannot read' in '| Change | Measured at | Loop rows: taken / rejected / undecided | Rows marked Broke a test: yes | Phase-6 rounds | P...-plan glm-5.3-flash — model-endpoints.yaml cannot be read\n- Tokens and cost per vendor: not recorded by the runner.\n'
+>
+> tests/test_stage2_runs.py:406: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_kit.py::test_the_role_check_goes_red_when_a_rule_is_removed
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_fails_a_test_that_swallows_the_refusal
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[0-False]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[0-True]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[2-False]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[2-True]
+> FAILED tests/test_kit.py::test_every_tracked_file_has_a_role - AssertionError...
+> FAILED tests/test_stage2.py::test_a_draft_call_that_moves_head_stops_the_run
+> FAILED tests/test_stage2.py::test_a_failed_glm_draft_call_that_writes_the_key_is_refused
+> FAILED tests/test_stage2.py::test_a_glm_draft_that_writes_the_key_is_refused_without_a_commit
+> FAILED tests/test_stage2.py::test_a_glm_draft_that_commits_the_key_is_refused
+> FAILED tests/test_stage2.py::test_a_missing_glm_key_refuses_the_glm_draft_attempt
+> FAILED tests/test_stage2.py::test_a_glm_draft_that_writes_the_key_and_moves_head_still_refuses
+> FAILED tests/test_stage2.py::test_each_repair_attempt_leaves_an_audit_line_the_count_reads
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[draft-low-xhigh-medium]
+> FAILED tests/test_stage2.py::test_repair_retry_uses_fresh_codex_with_diagnostics
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[draft-medium-high-xhigh]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[review-low-xhigh-medium]
+> FAILED tests/test_pi_contract.py::test_both_preparation_contracts_detect_planted_faults[research bypasses the shared selection-the research preparation refused the shipped Go catalog-refused: beam-free is a paid model; the free class does not admit it]
+> FAILED tests/test_stage2.py::test_two_failed_codex_attempts_fall_back_to_glm_5_3
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[repair-medium-high-xhigh]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[repair-low-xhigh-medium]
+> FAILED tests/test_stage2.py::test_work_verbs_skip_escaped_scan_parent[draft-True]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[review-medium-high-xhigh]
+> FAILED tests/test_stage2.py::test_three_failed_draft_attempts_exit_1_without_a_commit
+> FAILED tests/test_stage2_free.py::test_paid_admission_reason_wins_over_declaration_exclusion[research]
+> FAILED tests/test_stage2_zai_terms.py::test_expired_zai_terms_refuse_the_draft_fallback_before_its_call
+> FAILED tests/test_stage2.py::test_a_review_whose_bytes_change_mid_call_writes_no_block
+> FAILED tests/test_stage2_zai_terms.py::test_draft_over_zai_warns_within_seven_days
+> FAILED tests/test_stage2_fail_fast.py::test_draft_keeps_existing_scan_recording
+> FAILED tests/test_stage2.py::test_an_excluded_paid_model_leaves_the_ladder_and_is_named
+> FAILED tests/test_stage2.py::test_two_failed_codex_repairs_fall_back_to_sonnet
+> FAILED tests/test_stage2_runs.py::test_a_declaration_of_the_wrong_shape_is_reported_not_raised[- a\n- b\n]
+> 33 failed, 47 passed in 44.07s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-routes/attempt-2-20261209T144737023758Z-5321dc16.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 3 · route route-3 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason the previous attempt's post-run check failed · leak check clean over 1521 files, 7237 commits, 12 rules.
+
+> Attempt 3 (route-3) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/model_registry.py` +25 -1
+> - `scripts/stage2.py` +252 -102
+> - `scripts/stage2_availability.py` +26 -11
+> - `scripts/stage2_research_run.py` +26 -9
+> - `scripts/stage2_swarm.py` +7 -1
+> - `tests/test_model_endpoints.py` +3 -2
+> - `tests/test_model_registry_routes.py` +224 -0
+> - `tests/test_stage2.py` +5 -37
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed `scripts/stage2.py`, `scripts/stage2_availability.py`, `tests/test_model_registry_routes.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>
+> tests/test_stage2_zai_terms.py:176: AssertionError
+> _______ test_expired_zai_terms_refuse_the_draft_fallback_before_its_call _______
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6171/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x108ad6510>
+> capsys = <_pytest.capture.CaptureFixture object at 0x10872eea0>
+>
+>     def test_expired_zai_terms_refuse_the_draft_fallback_before_its_call(
+>         world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+>     ) -> None:
+>         """Phase 6, F6-1: `draft` preflights Codex only; the glm-5.4 attempt is refused at its own call check."""
+>         draft_world(world)
+>         set_zai_terms(world, "glm-5.4", valid_until="2026-12-08")
+>         git(world.root, "commit", "--quiet", "-am", "the subscription's end")  # a draft refuses a dirty tree
+>         on(monkeypatch, "2026-12-09")
+>         red = red_verify(OTHER_RED)["stdout"]
+>         world.script(
+>             codex=[codex_ok("T1", "drafted", plant={"plans/changes/demo/plan.md": PLAN_CARD}), codex_ok("T2", "again")],
+>             claude=[{"stdout": "must not run"}],
+>         )
+>         gate_red_then_green(LocalCommands(monkeypatch), red, reds=2)
+>         assert world.run("draft") != 0
+>         assert len(world.calls("codex")) == 2, "the refusal must come at the GLM attempt, after both Codex attempts"
+> >       assert world.calls("claude") == [], "a Z.ai draft call started on an expired subscription"
+> E       AssertionError: a Z.ai draft call started on an expired subscription
+> E       assert [{'agent_list...': None, ...}] == []
+> E         
+> E         Left contains one more item: {'agent_listing': None, 'agent_settings': None, 'argv': ['-p', 'Run the phase for demo exactly as the appended instruc...yzwyfjptgm40000gn/T/stage2-aqsmsvqc/work-prompt.md', '--model', 'claude-sonnet-5-5', ...], 'config_listing': None, ...}
+> E         Use -v to get more diff
+>
+> tests/test_stage2_zai_terms.py:223: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 34 files, 5 commits, 1 rules, 1 prompt texts
+> stage2: route codex-repair runs because the previous attempt's post-run check failed.
+> INFO  (1):
+>   - leak check clean: 36 files, 5 commits, 1 rules, 1 prompt texts
+> stage2: route sonnet runs because the previous attempt's post-run check failed.
+> INFO  (1):
+>   - leak check clean: 36 files, 5 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> preflight: draft · document gates over the starting tree, before any model call; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report)
+> failed: the draft failed after the allowed attempts; why each attempt failed and the files each changed: plans/changes/demo/findings.md
+> =========================== short test summary info ============================
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_fails_a_test_that_swallows_the_refusal
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[2-True]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[0-False]
+> FAILED tests/test_kit.py::test_every_tracked_file_has_a_role - AssertionError...
+> FAILED tests/test_kit.py::test_the_role_check_goes_red_when_a_rule_is_removed
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[0-True]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[2-False]
+> FAILED tests/test_stage2.py::test_a_failed_glm_draft_call_that_writes_the_key_is_refused
+> FAILED tests/test_stage2.py::test_a_glm_draft_that_writes_the_key_and_moves_head_still_refuses
+> FAILED tests/test_stage2.py::test_a_missing_glm_key_refuses_the_glm_draft_attempt
+> FAILED tests/test_stage2.py::test_an_excluded_paid_model_leaves_the_ladder_and_is_named
+> FAILED tests/test_stage2.py::test_a_glm_draft_that_commits_the_key_is_refused
+> FAILED tests/test_stage2.py::test_a_glm_draft_that_writes_the_key_is_refused_without_a_commit
+> FAILED tests/test_stage2.py::test_repair_retry_uses_fresh_codex_with_diagnostics
+> FAILED tests/test_stage2.py::test_each_repair_attempt_leaves_an_audit_line_the_count_reads
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[draft-low-xhigh-medium]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[draft-medium-high-xhigh]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[review-medium-high-xhigh]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[repair-medium-high-xhigh]
+> FAILED tests/test_pi_contract.py::test_both_preparation_contracts_detect_planted_faults[research bypasses the shared selection-the research preparation refused the shipped Go catalog-refused: beam-free is a paid model; the free class does not admit it]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[review-low-xhigh-medium]
+> FAILED tests/test_stage2.py::test_sol_effort_changes_propagate_without_other_edits[repair-low-xhigh-medium]
+> FAILED tests/test_stage2.py::test_a_draft_call_that_moves_head_stops_the_run
+> FAILED tests/test_stage2.py::test_three_failed_draft_attempts_exit_1_without_a_commit
+> FAILED tests/test_stage2.py::test_two_failed_codex_attempts_fall_back_to_glm_5_3
+> FAILED tests/test_stage2.py::test_work_verbs_skip_escaped_scan_parent[draft-True]
+> FAILED tests/test_stage2.py::test_two_failed_codex_repairs_fall_back_to_sonnet
+> FAILED tests/test_stage2.py::test_a_review_whose_bytes_change_mid_call_writes_no_block
+> FAILED tests/test_stage2_free.py::test_paid_admission_reason_wins_over_declaration_exclusion[research]
+> FAILED tests/test_stage2_runs.py::test_a_declaration_of_the_wrong_shape_is_reported_not_raised[- a\n- b\n]
+> FAILED tests/test_stage2_fail_fast.py::test_draft_keeps_existing_scan_recording
+> FAILED tests/test_stage2_zai_terms.py::test_draft_over_zai_warns_within_seven_days
+> FAILED tests/test_stage2_zai_terms.py::test_expired_zai_terms_refuse_the_draft_fallback_before_its_call
+> 33 failed, 63 passed in 55.48s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-routes/attempt-3-20261209T144737023758Z-5321dc16.md
+> ```

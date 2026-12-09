@@ -102,3 +102,6 @@ The first slice's registry reader beyond `on` and `count`, shared admission and 
 2026-12-09 12:27:11–12:29:59 UTC, 168 s — implement · attempt 2 · route route-2 · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-09 13:16:11–13:19:29 UTC, 198 s — implement · attempt 1 · route route-1 · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-09 13:21:44–13:28:16 UTC, 392 s — implement · attempt 2 · route route-2 · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-09 14:48:05–15:16:12 UTC, 1687 s — repair · attempt 1 · route route-1 · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-09 15:16:39–15:18:21 UTC, 103 s — repair · attempt 2 · route route-2 · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-09 15:18:48–15:28:19 UTC, 571 s — repair · attempt 3 · route route-3 · model claude-sonnet-5-5 · rejected · measured by the runner

@@ -369,7 +369,31 @@ class Registry:
         return copy.deepcopy(self._data["agents"])
 
     def failure_patterns(self, endpoint: str) -> list:
-        return self._get(self._data["failure_patterns"], endpoint, "failure pattern endpoint")["limit_or_unreachable"]
+        """The endpoint's declared usage-limit or unreachable patterns; none when it has no record.
+
+        An endpoint a route names without a pattern record simply recognises no failure: its failed call
+        takes the ordinary retry and fallback path, never an error of the registry (criteria 7 and 8).
+        """
+        block = self._data["failure_patterns"]
+        if endpoint not in block:
+            return []
+        return copy.deepcopy(block[endpoint]["limit_or_unreachable"])
+
+    def data_class(self, name: str, stage1: bool = False) -> str:
+        """The data class the step's declaration admits its calls for (the shared admission's class)."""
+        record = self.stage1(name) if stage1 else self.step(name)
+        return record["data_class"]
+
+    def explore_target(self, klass: str) -> str:
+        """What phase 1 runs for a change class: `research_swarm` or the name of a declared route step."""
+        by_class = self.step("explore")["by_class"]
+        if klass not in by_class:
+            raise RegistryError(f"the registry declares no explore route for the class {klass}")
+        return by_class[klass]
+
+    def review_loop_endpoint(self) -> str:
+        """The endpoint whose models the review loop's rounds are derived from."""
+        return self.step("review_loop")["endpoint"]
 
 
 class _UniqueRegistryLoader(yaml.SafeLoader):
