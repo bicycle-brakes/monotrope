@@ -22,16 +22,16 @@ For you:     Review marks state whether each recorded fix or rejection stands, a
 Done when:   Both reviewer instructions and the workflow agree with the queue, the specified cases pass tests, and make verify is green.
 Appetite:    2 hours for phase 4, including repairs; stop at the limit.
 Not now:     Correcting old marks automatically, adding a third mark, or changing the review verdict.
-Pre-mortem:  suppose it failed: most likely because the reviewer did not receive the recorded disposition and its reason.
+Pre-mortem:  suppose it failed: most likely because the reviewer did not receive the recorded status.
 Starts unless you say stop.
 ```
 
 ## Files and sequence
 
-1. In `scripts/stage2.py`, define both marks as judgments of the status in `MARK_FORMAT`, including the recorded repair of a released `taken` row with a filled `Broke a test` cell, and ensure the mark request carries each released row's complete status and reason; retain verdict-first ordering and the existing parser and mark values.
+1. In `scripts/stage2.py`, define both marks as judgments of the status alone in `MARK_FORMAT`, excluding the recorded reason and named test, including the recorded repair of a released `taken` row with a filled `Broke a test` cell, and ensure the mark request carries each released row's complete status and reason; retain verdict-first ordering and the existing parser and mark values.
 2. In `scripts/enqueue_pr.py`, make the disagreement diagnostic identify the recorded status and mark, retaining the existing fail-closed checks and latest-row selection.
 3. In `tests/test_stage2.py`, test the actual mark request for both meanings, fixed and rejected statuses with reasons, and the released `taken` repair case; in `tests/test_enqueue_pr.py`, exercise both settled statuses with `agree`, disagreement, absent and unknown marks, unsettled rows and the historical example, including the diagnostic.
-4. After the accepted implementation attempt, the orchestrator edits held `prompts/06-review.md` to define the marks and require a disagreement reason. Update `docs/WORKFLOW.md` to give the same meaning and queue consequence. No files are deleted. This bounded change has no design or ADR.
+4. After the accepted implementation attempt, the orchestrator edits held `prompts/06-review.md` to define the status-only marks, including the released `taken` repair case, and require a disagreement reason. Update `docs/WORKFLOW.md` to give the same meaning and queue consequence. No files are deleted. This bounded change has no design or ADR.
 
 Do not alter historical findings, existing mark values or the review verdict; no automatic migration or third mark is included.
 
@@ -48,9 +48,9 @@ Inspect the detached job's completed exit status and record the verification com
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_mark_request_explains_disposition — the actual request omits or reverses either meaning, including the released `taken` repair case.
-- 2: not yet written tests/test_stage2.py::test_mark_request_includes_recorded_dispositions — a status or reason is missing from a presented row.
-- 3: not yet written tests/test_stage2.py::test_claude_review_prompt_explains_disposition — the prompt omits a meaning or the disagreement reason.
+- 1: not yet written tests/test_stage2.py::test_mark_request_explains_disposition — the actual request omits or reverses either meaning, includes a reason or named test in the judgment, or omits the released `taken` repair case.
+- 2: not yet written tests/test_stage2.py::test_mark_request_includes_recorded_dispositions — a fixed, rejected or taken row lacks its complete Status cell.
+- 3: not yet written tests/test_stage2.py::test_claude_review_prompt_explains_disposition — the prompt omits a meaning, the released `taken` repair case or disagreement reason, or includes a reason or named test in the judgment.
 - 4: not yet written tests/test_enqueue_pr.py::test_workflow_explains_disposition_and_queue_consequence — the workflow omits or contradicts either meaning or says nothing about the refusal.
 - 5: not yet written tests/test_enqueue_pr.py::test_settled_dispositions_with_agree_pass — a fixed or rejected row is refused.
 - 6: not yet written tests/test_enqueue_pr.py::test_disagreement_refuses_the_disposition — a disagreement passes, or its diagnostic names no status or names the original finding.
@@ -62,3 +62,4 @@ Inspect the detached job's completed exit status and record the verification com
 
 2026-12-09 11:48:16–11:51:20 UTC, 184 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-09 12:22:53–12:25:54 UTC, 181 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-09 12:51:07–12:53:02 UTC, 115 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner

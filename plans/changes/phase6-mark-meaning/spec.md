@@ -25,20 +25,21 @@ Phase 6 marks judge whether the recorded disposition of each released review-loo
 ## Problem
 
 - On 2026-12-09 the research read the runner and reviewer prompt: both request `agree` or `disagree` without saying what is judged; the queue refuses disagreement. The orchestrator reported 22 such refusals on PR #523 at `dfc568252` and four on PR #525, without independent verification in this worktree.
+- The mark request lists rows as `- <ID> [<Severity>, <Dimension>] <Where>: <Finding>` without the Status cell (read on 2026-12-09).
 - The workflow text read on 2026-12-09 calls the reviewer's view information without explaining that disagreement prevents queue admission.
 
 ## Terms
 
-**Disposition:** the recorded status of a loop row: fixed or rejected. For a fixed row, the status holds when no fault of the finding remains; for a rejected row, it holds when the finding needs no repair. An incorrect reason or a named test that does not exercise the fault is raised as a separate finding in the same verdict, not marked as a disagreement with the status. For a released `taken` row with a filled `Broke a test` cell, the mark judges whether the recorded repair holds, as for a fixed row.
+**Disposition:** the recorded Status cell of a loop row, including `fixed`, `rejected` or `taken — <reason>`. For a fixed row, the status holds when no fault of the finding remains; for a rejected row, it holds when the finding needs no repair. The mark judges the status alone: an incorrect recorded reason or a named test that does not exercise the fault changes no mark and is not recorded by this change. For a released `taken` row with a filled `Broke a test` cell, the mark judges whether the recorded repair holds, as for a fixed row.
 
 ## Acceptance criteria
 
 1. When the Codex reviewer is asked to mark released rows, its instruction says the mark judges the recorded disposition, with `agree` meaning that the recorded status holds and `disagree` meaning that it does not; for a released `taken` row with a filled `Broke a test` cell, the mark judges whether the recorded repair holds as for a fixed row.
-   *Refuted by:* the instruction asks for agreement without defining the object, or reverses either meaning.
+   *Refuted by:* the instruction asks for agreement without defining the object, reverses either meaning, makes the recorded reason or named test part of the judgment, or omits the released `taken` row with a filled `Broke a test` cell.
 2. When the Codex reviewer is asked to mark released rows, each row presented includes its recorded disposition and any recorded reason.
-   *Refuted by:* a fixed or rejected row is presented without its status or a recorded reason.
-3. When the Claude-path reviewer is instructed to mark released rows, the prompt gives the same meaning for both marks and asks for a reason for disagreement.
-   *Refuted by:* the prompt leaves the object ambiguous, reverses a meaning, or omits the disagreement reason.
+   *Refuted by:* a fixed, rejected or taken row is presented without its Status cell, including any recorded reason.
+3. When the Claude-path reviewer is instructed to mark released rows, the prompt gives the same status-only meaning for both marks, including the recorded repair of a released `taken` row with a filled `Broke a test` cell, and asks for a reason for disagreement.
+   *Refuted by:* the prompt leaves the object ambiguous, reverses a meaning, makes the recorded reason or named test part of the judgment, omits the released `taken` row with a filled `Broke a test` cell, or omits the disagreement reason.
 4. When the workflow describes phase-6 marks, it states their disposition-based meaning and that disagreement prevents queue admission.
    *Refuted by:* the workflow presents disagreement as merely informational, gives another meaning, or states both meanings but says nothing about queue admission.
 5. When a released row is fixed or rejected and marked `agree`, the released-row queue check does not refuse that row.
