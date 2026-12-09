@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2
@@ -19,7 +19,7 @@ tags: [decisions, interview]
 
 # review scoped recheck — Decisions
 
-Phase 1a for `review-scoped-recheck` (bead `coding-harness-har2`). The maintainer answered four grouped questions in the conversation on 2026-12-08, in German; the groups H1 to H6 and their recommendations stand in the bead notes of 2026-12-07. Each record links the items of the complete research run `44539d038484e5211b87abe209e83076` its answer closes.
+Phase 1a for `review-scoped-recheck` (bead `coding-harness-har2`). The maintainer answered four grouped questions in the conversation on 2026-12-08, in German; the groups H1 to H6 and their recommendations stand in the bead notes of 2026-12-07. Each record links the items of the complete research run `44539d038484e5211b87abe209e83076` that its answer closes. The earlier run `79016d268f4ba5eebaba5dae3dd76422` was incomplete; both runs are recorded in `research.md`.
 
 The maintainer's word of the same day for the neighbouring changes holds here too: modularity — the scope rule of a re-check is one function with one caller, not a condition repeated in each path.
 

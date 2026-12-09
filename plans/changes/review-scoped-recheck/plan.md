@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2
@@ -50,7 +50,7 @@ Wait for the detached full verification and inspect its exit before phase 6.
 ## Criterion ledger
 
 - 1: tests/test_stage2.py::test_scoped_recheck_first_review_heading — a prefix or quoted heading narrows the first review.
-- 2: tests/test_stage2.py::test_scoped_recheck_serious_findings — non-MINOR severity or a rejected MAJOR selects repair scope.
+- 2: tests/test_stage2.py::test_scoped_recheck_serious_findings — non-MINOR severity or a rejected MAJOR selects a whole-change review.
 - 3: tests/test_stage2.py::test_scoped_recheck_minor_repair_range — a qualifying minor-only review omits the repair or mechanism.
 - 4: tests/test_stage2.py::test_scoped_recheck_uncertain_evidence_falls_back — clean or uncertain evidence narrows, refuses, or hides the fallback reason.
 - 5: tests/test_stage2.py::test_scoped_recheck_requires_full_verification — a failed full check permits a call.
@@ -84,3 +84,5 @@ then the test of criterion 12 reads `docs/WORKFLOW.md` only.
 2026-12-08 18:38:33–18:41:52 UTC, 199 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-08 19:25:47–19:29:13 UTC, 207 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-08 20:55:48–21:52:50 UTC, 3421 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
+2026-12-08 23:27:48–2026-12-09 00:35:59 UTC, 4091 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-09 00:36:44–02:36:57 UTC, 7213 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

@@ -38246,6 +38246,15 @@ def test_scoped_recheck_serious_findings(world: World, row: list[str]) -> None:
     assert_whole_change(*scope_review(world), "not exactly MINOR or is an ambiguity: F-2")
 
 
+def test_scoped_recheck_dispute_survives_later_verdict() -> None:
+    row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "finding", "m", "fixed", "no"]
+    disputed = released_block([[*row, "disagree — defect"]])
+    agreed = released_block([[*row, "agree"]])
+    later = "\n## Phase 6 — Codex, 2026-12-09\n"
+    assert stage2._disputed_loop_rows(disputed + later, 100) == ["L1-1"]
+    assert stage2._disputed_loop_rows(disputed + later + agreed, 100) == []
+
+
 def test_scoped_recheck_minor_repair_range(world: World) -> None:
     """Criterion 3. Planted fault: a qualifying re-check reads the whole change, omits the repair or the mechanism,
     or counts what a clean merge of main brought in as repair."""

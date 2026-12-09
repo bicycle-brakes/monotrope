@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2
@@ -83,3 +83,57 @@ Spec review commit: d25bd3a5a73401a38be0a643fdacd5d1174fa74c
 | S-25 | MINOR | SPEC | base | spec.md Terms "Repair scope"; AC 3; Open decisions S-14 | The reliability rule looks only at severities and history. It does not cover a repair that changes the yardstick itself, for example a MINOR SPEC finding repaired by rewording a criterion or its refutation in `spec.md`, or by editing `design.md`. The scoped re-check then reviews those files and the code the repair touched. Code the repair did not touch is never measured against the amended criterion, and later scoped rounds keep it out as well. The spec does not say whether a spec or design edit in the repair scope makes the scope unreliable, so the whole change is reviewed, or whether the review stays scoped. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-08: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1469 files, 7072 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1469 files, 7101 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1469 files, 7103 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1469 files, 7103 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1469 files, 7103 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1469 files, 7104 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1469 files, 7104 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1469 files, 7104 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1469 files, 7104 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1469 files, 7104 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1469 files, 7104 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1469 files, 7104 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1469 files, 7104 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1469 files, 7105 commits, 12 rules.
+
+Stage-2 call, 2026-12-08: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1469 files, 7105 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1469 files, 7114 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +4 -2
+> - `plans/changes/review-scoped-recheck/decisions.md` +1 -1
+> - `plans/changes/review-scoped-recheck/plan.md` +1 -1
+> - `scripts/check_finding_duplicates.py` +4 -1
+> - `scripts/stage2.py` +8 -8
+> - `tests/test_finding_duplicates.py` +14 -0
+> - `tests/test_stage2.py` +9 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` did not finish: sh was stopped by the runner's step limit after 45 minutes
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-scoped-recheck/attempt-1-20261208T232611377162Z-f8722339.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1469 files, 7145 commits, 12 rules.
+
+Runner restoration, 2026-12-09: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged

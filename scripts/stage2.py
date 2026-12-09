@@ -5412,20 +5412,20 @@ def _preceding_phase6_block(text: str) -> tuple[str, list[list[str]], int]:
     return reviewed[0], rows, start
 
 
-def _disputed_loop_rows(text: str, after: int) -> list[str]:
-    """The released loop rows below line `after` that a phase-6 mark disagrees with."""
-    disputed: list[str] = []
+def _disputed_loop_rows(text: str, _after: int) -> list[str]:
+    """The latest released mark per loop row across the entire findings file."""
+    latest: dict[str, str] = {}
     inside = False
-    for number, line in enumerate(findings_reader.physical_lines(text), start=1):
+    for line in findings_reader.physical_lines(text):
         if line.startswith("## "):
-            inside = number > after and line.startswith(RELEASE_HEADING)
+            inside = line.startswith(RELEASE_HEADING)
             continue
         if inside and KEPT_FROM.match(line):
             inside = False
         cells = split_row(line) if inside else None
-        if cells and len(cells) == len(RELEASED_COLUMNS) and cells[-1].lstrip("*_` ").lower().startswith("disagree"):
-            disputed.append(cells[0])
-    return disputed
+        if cells and len(cells) == len(RELEASED_COLUMNS) and LOOP_ID.fullmatch(cells[0]):
+            latest[cells[0]] = cells[-1]
+    return [row for row, mark in latest.items() if mark.strip().lower().startswith("disagree")]
 
 
 def _repair_files(root: Path, change: str, reviewed: str, head: str) -> list[str]:

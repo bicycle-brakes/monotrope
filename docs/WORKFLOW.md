@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-08
+updated: 2026-12-09
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -2409,14 +2409,16 @@ was: the range and files of a scoped one, or why it could not be narrowed.
 **Side findings.** A row of a scoped re-check whose `Where` names no file of the
 repair's file list is out of repair. Rows of a first review or of a
 whole-change re-check never are. The orchestrator fixes an out-of-repair
-`MINOR` finding in the change when a few lines by hand do it. Otherwise, and
+`MINOR` finding in the change when a few lines by hand do it and no further
+phase-6 re-check is needed. Otherwise, and
 only when the accepted-minor-limit conditions hold (display, messages or rare
 edge cases, never correctness or security; the pull request names the limit and
 the bead), it records the finding in the change's one collecting bead and marks
 the row `rejected — moved to bead <id>`, optionally followed by `: <reason>`. A
 fix that would need another phase-6 re-check counts as voiding an expensive
 review pass. `MAJOR`, `BLOCKER` and ineligible findings stay in the change. The
-gate `finding-duplicates` refuses a moved row that is not exactly `MINOR` and a
+gate `finding-duplicates` refuses a moved row that is not exactly `MINOR`, an
+ambiguity row, and a
 second collecting bead in one change. The rule below on a returning mechanism
 stays authoritative: a second finding of one mechanism is never disposed of as a
 side finding.

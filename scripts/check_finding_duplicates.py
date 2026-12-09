@@ -48,7 +48,7 @@ CANONICAL = re.compile(
     rf"(?: and {reader.FINDING_ID.pattern})*)(?:: .+)?"
 )
 # The Status of a side finding moved to its change's collecting bead; `: <reason>` may follow.
-MOVED = re.compile(r"rejected — moved to bead (?P<bead>[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)")
+MOVED = re.compile(r"rejected — moved to bead (?P<bead>[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)", re.I)
 # A row the gate reads: a finding row of the reader's grammar (`table_rows`),
 # with a width whose Status cell the reader knows.
 RowCells = tuple[str, ...]
@@ -211,6 +211,9 @@ def moved_findings(path: str, text: str) -> list[str]:
             findings.append(
                 f"{path}:{cells[0]}: only a row of Severity `MINOR` may be moved to a bead; found {cells[1]!r}"
             )
+        finding = cells[4] if len(cells) == 7 else cells[5]
+        if finding.lstrip().lower().startswith("[ambiguity]"):
+            findings.append(f"{path}:{cells[0]}: an ambiguity may not be moved to a bead")
         if moved.group("bead") not in beads:
             beads.append(moved.group("bead"))
     if len(beads) > 1:

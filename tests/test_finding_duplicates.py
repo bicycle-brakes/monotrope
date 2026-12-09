@@ -120,6 +120,20 @@ def test_moved_findings_require_minor_and_one_bead(tmp_path):
     assert len(found) == 1 and "demo-a1" in found[0] and "demo-b2" in found[0], "two collecting beads passed"
 
 
+def test_moved_capitalized_status_refuses_major():
+    row = ROW.format(id="F-1", status="Rejected — moved to bead demo-a1")
+    assert gate.moved_findings(PATH, "## Phase 6 — review\n" + row), "capitalized moved MAJOR passed"
+
+
+def test_moved_ambiguity_refused():
+    row = (
+        ROW.replace("MAJOR", "MINOR")
+        .replace("a finding", "[AMBIGUITY] unresolved")
+        .format(id="F-1", status="rejected — moved to bead demo-a1")
+    )
+    assert gate.moved_findings(PATH, "## Phase 6 — review\n" + row), "moved ambiguity passed"
+
+
 def test_new_duplicate_form_gate_keeps_moved_rows(tmp_path):
     rows = [(f"L1-{number}", "fixed") for number in range(3, 30)]
     history = table(("L1-1", "fixed"), ("L1-2", "rejected — Same as L1-1"), *rows)
