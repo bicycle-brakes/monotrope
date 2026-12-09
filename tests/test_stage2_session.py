@@ -1431,6 +1431,18 @@ def test_night_preserves_caller_profile(
     assert night_osascript_calls(night_world) == [], "a missing launcher still opened a window"
 
 
+@pytest.mark.parametrize("caller", [None, "", "profile with spaces"])
+def test_night_terminal_preserves_profile_presence(tmp_path: Path, caller: str | None) -> None:
+    """The terminal's inherited profile must not replace the caller's value or absence."""
+    launcher = tmp_path / "launcher.py"
+    launcher.write_text("import json, os\nprint(json.dumps(os.environ.get('CLAUDE_CONFIG_DIR')))\n", encoding="utf-8")
+    command = night_session.terminal_command(tmp_path, launcher, caller, "message")
+    environment = os.environ.copy()
+    environment["CLAUDE_CONFIG_DIR"] = "terminal-profile"
+    result = subprocess.run(command, shell=True, env=environment, capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == caller
+
+
 def test_night_refuses_unattended_invocation(night_world: SimpleNamespace, capsys: pytest.CaptureFixture[str]) -> None:
     """Only a person opens a night session: under `HARNESS_UNATTENDED=1` the entry point refuses.
 

@@ -89,7 +89,9 @@ def terminal_command(root: Path, launcher: Path, config_dir: str | None, message
     that begins with a hyphen prompt text.
     """
     parts = ["cd", shlex.quote(str(root)), "&&", "exec", "/usr/bin/env"]
-    if config_dir:
+    if config_dir is None:
+        parts += ["-u", "CLAUDE_CONFIG_DIR"]
+    else:
         parts.append(f"CLAUDE_CONFIG_DIR={shlex.quote(config_dir)}")
     parts += ["python3", shlex.quote(str(launcher)), "--", shlex.quote(message)]
     return " ".join(parts)

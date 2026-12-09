@@ -599,7 +599,7 @@ Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/night_session.py, terminal_command | If the calling session has no `CLAUDE_CONFIG_DIR` but the new Terminal shell sets or inherits one, the dispatched command leaves that value intact. The default launcher then reads the other profile’s settings, including its denies and asks, instead of the caller’s default profile. The dispatch must preserve the absence of the variable as well as an explicit value. Mechanism: inherited-terminal-profile; Choke point: terminal_command (criterion 18) | Codex | taken | — |
+| F-1 | MAJOR | SPEC | base | scripts/night_session.py, terminal_command | If the calling session has no `CLAUDE_CONFIG_DIR` but the new Terminal shell sets or inherits one, the dispatched command leaves that value intact. The default launcher then reads the other profile’s settings, including its denies and asks, instead of the caller’s default profile. The dispatch must preserve the absence of the variable as well as an explicit value. Mechanism: inherited-terminal-profile; Choke point: terminal_command (criterion 18) | Codex | fixed — tests/test_stage2_session.py::test_night_terminal_preserves_profile_presence | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -609,3 +609,7 @@ Reviewed commit: 0ddfebcbf3c95c91d8d38169101923eac6023a22
 
 Phase 6 verdict: codex 01a25885-0ee4-7893-9be9-3b0c543bb15b, 2026-12-09
 Reviewer session: codex 01a25885-0ee4-7893-9be9-3b0c543bb15b — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1493 files, 7157 commits, 12 rules.
+
+Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/night-allow-list/plan.md, plans/changes/night-allow-list/spec.md — unchanged
