@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-vxe6
@@ -60,6 +60,34 @@ Spec review commit: 42cbdf8dc57705f66a1d350dc4a18e73a18a88e2
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| S-7 | MINOR | SPEC | base | spec.md, Problem (second paragraph), AC4 and AC9; scripts/adoption.py:240-241; tests/test_repo_settings.py:2123-2135, :2244-2247; docs/governance/regelwerk.md:230 | Before this change no code read the anchor's `date`, and nothing defined which day it holds. The reader's docstring names only the shape `{commit: ..., date: YYYY-MM-DD}`. The 11.0.0 `lakeswitch-ai:` line tells LakeSwitch only to set its own anchor. The fixtures in the test file that travels with the kit write `date: 2026-12-05` next to an anchor committed when the test runs. AC4 now makes a well-formed date that differs from the anchor commit's UTC committer day a fault in the live check, and that check travels with the kit. The Problem section and AC9 cover only a receiving repository whose anchor has no date. A receiver that recorded a different day goes red after the update. Examples are the day the anchor was set, or a local-time day that differs from the UTC day. The spec does not say whether the `lakeswitch-ai:` line must tell receivers that a date already present has to equal the anchor commit's UTC committer day. The orchestrator would have to decide this while writing the held edit, and AC9 passes either way. | Opus | open | — |
+| S-7 | MINOR | SPEC | base | spec.md, Problem (second paragraph), AC4 and AC9; scripts/adoption.py:240-241; tests/test_repo_settings.py:2123-2135, :2244-2247; docs/governance/regelwerk.md:230 | Before this change no code read the anchor's `date`, and nothing defined which day it holds. The reader's docstring names only the shape `{commit: ..., date: YYYY-MM-DD}`. The 11.0.0 `lakeswitch-ai:` line tells LakeSwitch only to set its own anchor. The fixtures in the test file that travels with the kit write `date: 2026-12-05` next to an anchor committed when the test runs. AC4 now makes a well-formed date that differs from the anchor commit's UTC committer day a fault in the live check, and that check travels with the kit. The Problem section and AC9 cover only a receiving repository whose anchor has no date. A receiver that recorded a different day goes red after the update. Examples are the day the anchor was set, or a local-time day that differs from the UTC day. The spec does not say whether the `lakeswitch-ai:` line must tell receivers that a date already present has to equal the anchor commit's UTC committer day. The orchestrator would have to decide this while writing the held edit, and AC9 passes either way. | Opus | in spec — detail S-7 in the Open decisions | — |
 
 Stage-2 call, 2026-12-08: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1489 files, 7103 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1489 files, 7112 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1489 files, 7113 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1489 files, 7114 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1489 files, 7114 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1489 files, 7114 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1489 files, 7114 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1489 files, 7114 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1489 files, 7114 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1489 files, 7114 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1489 files, 7114 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1489 files, 7114 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1489 files, 7114 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1489 files, 7115 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1489 files, 7116 commits, 12 rules.
