@@ -508,3 +508,27 @@ Stage-2 call, 2026-12-09: implement · attempt 2 · route route-2 · endpoint op
 > Standard error, last lines:
 > criterion-ledger: 1 findings in 1 plan
 > ```
+
+Stage-2 call, 2026-12-09: implement · attempt 1 · route route-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1521 files, 7208 commits, 12 rules.
+
+> Attempt 1 (route-1) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> ```
+
+Stage-2 call, 2026-12-09: implement · attempt 2 · route route-2 · endpoint openai-codex · model gpt-6.1-terra · reason the previous attempt's post-run check failed · leak check clean over 1521 files, 7209 commits, 12 rules.
+
+> Attempt 2 (route-2) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> ```

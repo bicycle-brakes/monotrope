@@ -975,7 +975,7 @@ def test_intelligence_not_read_never_stops_the_preparation(
 def test_the_maintainers_choice_fills_the_go_seats_and_is_never_replaced(fx: Fixture, capsys) -> None:
     # Planted fault: --seats is ignored, or an unreachable chosen model is silently swapped for another.
     fx.edit_declaration(open_go_seats)
-    assert fx.prepare("--seats", "repository=glm-5.3-flash,longcat-2.0") == 0
+    assert fx.prepare("--seats", "repository=opencode-go:glm-5.3-flash,longcat-2.0") == 0
     state = fx.receipt()["state"]
     assert seats(state, "repository")[:2] == [
         (GO, "glm-5.3-flash", "maintainer's choice"),
@@ -984,7 +984,7 @@ def test_the_maintainers_choice_fills_the_go_seats_and_is_never_replaced(fx: Fix
     assert seats(state, "online")[0] == (GO, "deepseek-v4.1-flash", "cheapest")
     fx.script(**{"glm-5.3-flash": {"exit": 1, "stderr": "down"}})
     capsys.readouterr()
-    assert fx.prepare("--seats", "repository=glm-5.3-flash,longcat-2.0") == 1
+    assert fx.prepare("--seats", "repository=opencode-go:glm-5.3-flash,longcat-2.0") == 1
     assert "seat-unavailable: repository seat 1" in capsys.readouterr().err
 
 
@@ -1070,7 +1070,9 @@ def test_a_malformed_exclusion_list_refuses_before_any_probe(fx: Fixture) -> Non
 def test_the_maintainer_cannot_choose_an_excluded_model(fx: Fixture, capsys) -> None:
     fx.edit_declaration(lambda data: (open_go_seats(data), exclude("glm-5.3-flash")(data)))
     capsys.readouterr()
-    assert fx.prepare("--seats", "repository=glm-5.3-flash,longcat-2.0") == 1
+    # The override is admitted against the registry before any probe, so the refusal is a usage refusal.
+    assert fx.prepare("--seats", "repository=opencode-go:glm-5.3-flash,longcat-2.0") == 2
+    assert "excluded by model-endpoints.yaml" in capsys.readouterr().err
     assert "glm-5.3-flash" not in fx.probed()
 
 
@@ -1270,7 +1272,7 @@ def test_public_exclusion_removes_free_researcher_but_customer_exclusion_does_no
 
 def test_reachable_chosen_go_model_outside_pool_keeps_declared_cost(fx, capsys):
     fx.catalog.tools["mimo-v2.6-pro"] = {"id": "mimo-v2.6-pro", "tool_call": False}
-    assert fx.prepare("--seats", "online=mimo-v2.6-pro,longcat-2.0,glm-5.3-flash") == 0
+    assert fx.prepare("--seats", "online=mimo-v2.6-pro,longcat-2.0,opencode-go:glm-5.3-flash") == 0
     out = capsys.readouterr().out
     assert "opencode-go/mimo-v2.6-pro: requests 3250," in out
 
