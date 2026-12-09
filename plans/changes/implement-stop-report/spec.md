@@ -91,3 +91,7 @@ The model registry, prompts and other maintainer-held paths are outside this cha
 [DETAIL] Update `docs/WORKFLOW.md` to describe the distinct outcome so its existing no-work description remains accurate.
 
 [DETAIL] The implementation appetite is three hours including repairs; it is a reversible stop limit for this bounded change.
+
+[DETAIL] S-11: Reading A. "Exactly" fixes the spelling and the order of the four labels at line starts (decisions.md Q-2). Text may come before the first `expected:` line, and `proposal:` runs to the end of the answer, later label lines included; the report begins at the first `expected:` line that the other three labels follow in order. An opening sentence and a structural-choice block after the stop both leave the report complete, because the change exists to end such a run as stopped, not to spend the retry on it.
+
+[DETAIL] S-12: Reading A. Only the measured line (`no work done: the attempt left no model work …`) is the generic diagnosis that a stopped block drops. The unmeasured line with its measurement error stays in the stopped block: decisions.md Q-5 accepted a tree that is not proven clean, so the record must say that the work was not measured.
