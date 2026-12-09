@@ -945,3 +945,35 @@ Eight rows (S-19 to S-26), from the Opus re-check of the fallback review. This i
 - **S-24:** the refutation gains the accepting side: a new block whose recorded model, heading id and audit-line model disagree does not qualify.
 - **S-25:** a route may carry `label`, lower-case letters, digits and hyphens, unique within its step; it is what audit lines, notices and the plan's runner-route block show. Without one the label is `route-<position>`. The orchestrator's held edit gives the shipped routes today's labels (`codex`, `codex-repair`, `stage-1` and the others the runner prints now), and the shipped-file test expects a label on every route.
 - **S-26:** the reader refuses, by name: `on` on a step's first route; `on: []`; `on` that lists `limit`, `refused` or `stop`; and a later route with neither `on` nor the legacy `when` of detail S-14.
+
+## Q-48 · Trio size during the registry transition (review R-2)
+
+asked: 2026-12-09
+answer: "A: altes Layout gilt vorübergehend"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: which trio size holds while the held `model-registry.yaml` carries no `count` yet.
+  Intention: the implementation runs against today's configuration before the orchestrator adds the count to the held file.
+  Today: the registry carries no trio size; `model-endpoints.yaml` carries the layout. Offered: A — a missing count uses the existing layout for the transition (the orchestrator's recommendation); B — a missing count is refused at once.
+  Repository change: while a research trio in the registry declares no `count`, the runner uses the layout of `model-endpoints.yaml` and says so in a notice; once the orchestrator has added `count` in the held edit after the accepted attempt, the registry alone holds. A declared `count` always wins. The same transition form as legacy `when` (Q-46 details).
+  Architecture change: none; the registry stays the one source in the end state, with two sources only until the held edit.
+
+In the context of a registry that cannot be edited by the implementing attempt, facing a choice between a temporary second source and blocked runs, we decided that a missing trio count uses the existing layout until the held edit, to keep the affected runs executable, accepting two sources for that time. — 2026-12-09
+
+## Q-49 · Fourth spec-review round
+
+asked: 2026-12-09
+answer: "authorized — the maintainer answered on 2026-12-09 in the Claude Code session (interview, question 2: option A, described as releasing the fourth spec-review round): one fourth spec-review round, because the final draft after round three carried an open decision (Q-48) whose answer changes the spec body."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the spec changed after round three is reviewed again.
+  Intention: the runner admits a spec review after round three only with this authorization.
+  Today: three rounds have run; two implement runs stopped on the open decision block of the final draft (Codex asked the question back after 30 seconds, session of 2026-12-09 02:02 UTC).
+  Repository change: none beyond this record.
+  Architecture change: none.
+
+## Redraft after Q-48 — instruction by the orchestrator (2026-12-09)
+
+The draft works Q-48 into the criterion on research trios and into the plan, removes the `[DECISION]` block from the spec's Open decisions, and leaves no open decision: Open decisions holds only settled lines. Existing lines that begin with the detail mark stay word for word.

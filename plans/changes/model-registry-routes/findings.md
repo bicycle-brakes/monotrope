@@ -165,3 +165,73 @@ Stage-2 call, 2026-12-09: implement · attempt 2 · route codex · endpoint open
 > `tests/test_model_registry_routes.py::test_unmatched_failure_retains_retry` (not yet written)
 > `tests/test_model_registry_routes.py::test_work_route_order` (not yet written)
 > ```
+
+Stage-2 call, 2026-12-09: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1519 files, 7156 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/model-registry-routes/plan.md` +1 -1
+> - `scripts/ci_gates.py` +4 -0
+> - `scripts/model_registry.py` +32 -6
+> - `scripts/stage2_routes.py` +82 -0
+> - `tests/test_model_registry_routes.py` +114 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_model_registry_routes.py::test_all_call_paths_use_declared_settings` (not yet written)
+> `tests/test_model_registry_routes.py::test_bounded_and_spike_explore_use_haiku` (not yet written)
+> `tests/test_model_registry_routes.py::test_codex_draft_and_review_effort` (not yet written)
+> `tests/test_model_registry_routes.py::test_codex_implement_effort` (not yet written)
+> `tests/test_model_registry_routes.py::test_codex_repair_effort` (not yet written)
+> `tests/test_model_registry_routes.py::test_cost_filled_member_failure_replacement` (not yet written)
+> `tests/test_model_registry_routes.py::test_draft_final_fallback` (not yet written)
+> `tests/test_model_registry_routes.py::test_each_dispatch_checks_admission_and_leaks` (not yet written)
+> `tests/test_model_registry_routes.py::test_fallback_notice_uses_event_description` (not yet written)
+> `tests/test_model_registry_routes.py::test_fallback_order_and_trigger` (not yet written)
+> `tests/test_model_registry_routes.py::test_matching_failure_skips_endpoint` (not yet written)
+> `tests/test_model_registry_routes.py::test_refused_route_notice_and_fallback` (not yet written)
+> `tests/test_model_registry_routes.py::test_research_trio_layout_uses_registry` (not yet written)
+> `tests/test_model_registry_routes.py::test_reviewer_timeout_bounds_call_and_round` (not yet written)
+> `tests/test_model_registry_routes.py::test_role_constraint_refusal_names_check` (not yet written)
+> `tests/test_model_registry_routes.py::test_seat_override_admission` (not yet written)
+> `tests/test_model_registry_routes.py::test_seat_override_is_recorded_and_run_scoped` (not yet written)
+> `tests/test_model_registry_routes.py::test_spec_review_qualification_preserves_historical_models` (not yet written)
+> `tests/test_model_registry_routes.py::test_spec_review_records_declared_model` (not yet written)
+> `tests/test_model_registry_routes.py::test_unmatched_failure_retains_retry` (not yet written)
+> `tests/test_model_registry_routes.py::test_work_route_order` (not yet written)
+> ```
+
+Stage-2 call, 2026-12-09: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1521 files, 7156 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_model_registry_routes.py::test_all_call_paths_use_declared_settings` (not yet written)
+> `tests/test_model_registry_routes.py::test_bounded_and_spike_explore_use_haiku` (not yet written)
+> `tests/test_model_registry_routes.py::test_codex_draft_and_review_effort` (not yet written)
+> `tests/test_model_registry_routes.py::test_codex_implement_effort` (not yet written)
+> `tests/test_model_registry_routes.py::test_codex_repair_effort` (not yet written)
+> `tests/test_model_registry_routes.py::test_cost_filled_member_failure_replacement` (not yet written)
+> `tests/test_model_registry_routes.py::test_draft_final_fallback` (not yet written)
+> `tests/test_model_registry_routes.py::test_each_dispatch_checks_admission_and_leaks` (not yet written)
+> `tests/test_model_registry_routes.py::test_fallback_notice_uses_event_description` (not yet written)
+> `tests/test_model_registry_routes.py::test_fallback_order_and_trigger` (not yet written)
+> `tests/test_model_registry_routes.py::test_matching_failure_skips_endpoint` (not yet written)
+> `tests/test_model_registry_routes.py::test_refused_route_notice_and_fallback` (not yet written)
+> `tests/test_model_registry_routes.py::test_research_trio_layout_uses_registry` (not yet written)
+> `tests/test_model_registry_routes.py::test_reviewer_timeout_bounds_call_and_round` (not yet written)
+> `tests/test_model_registry_routes.py::test_role_constraint_refusal_names_check` (not yet written)
+> `tests/test_model_registry_routes.py::test_seat_override_admission` (not yet written)
+> `tests/test_model_registry_routes.py::test_seat_override_is_recorded_and_run_scoped` (not yet written)
+> `tests/test_model_registry_routes.py::test_spec_review_qualification_preserves_historical_models` (not yet written)
+> `tests/test_model_registry_routes.py::test_spec_review_records_declared_model` (not yet written)
+> `tests/test_model_registry_routes.py::test_unmatched_failure_retains_retry` (not yet written)
+> `tests/test_model_registry_routes.py::test_work_route_order` (not yet written)
+> ```
