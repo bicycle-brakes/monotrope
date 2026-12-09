@@ -5412,11 +5412,15 @@ def _preceding_phase6_block(text: str) -> tuple[str, list[list[str]], int]:
     return reviewed[0], rows, start
 
 
-def _disputed_loop_rows(text: str, _after: int) -> list[str]:
-    """The latest released mark per loop row across the entire findings file."""
+def _disputed_loop_rows(text: str, after: int) -> list[str]:
+    """The released marks belonging to the preceding phase-6 verdict."""
     latest: dict[str, str] = {}
     inside = False
-    for line in findings_reader.physical_lines(text):
+    for number, line in enumerate(findings_reader.physical_lines(text), start=1):
+        if number <= after:
+            continue
+        if line.startswith("## Phase 6"):
+            break
         if line.startswith("## "):
             inside = line.startswith(RELEASE_HEADING)
             continue
@@ -5498,7 +5502,10 @@ def review_scope(root: Path, change: str, text: str, head: str) -> ReviewScope:
             "One part stays whole-change: the guard-test instruction below covers every guard test of the change.",
         ]
     )
-    return ReviewScope(instruction, f"scoped re-check of {span}; files: {listed}")
+    audit_files = ", ".join(f"`{one_line(path)}`" for path in files[:10]) or "none"
+    if len(files) > 10:
+        audit_files += " …"
+    return ReviewScope(instruction, f"scoped re-check of {span}; files: {audit_files}")
 
 
 def review(root: Path, change: str) -> None:

@@ -291,3 +291,21 @@ def test_backticked_duplicate_targets_are_gaps_and_fail_gate(tmp_path):
             found = gate.measure(root, base, head)
             assert any("L1-2" in item for item in found), f"changed row passed: {status}"
             assert any("L1-3" in item for item in found), f"new row passed: {status}"
+
+
+def test_template_moved_ambiguity_is_refused(tmp_path):
+    header = "| ID | Severity | Dimension | Origin | Where | Finding | Status |\n| --- | --- | --- | --- | --- | --- | --- |\n"
+    row = "| F-1 | MINOR | SPEC | Codex | x.py | [AMBIGUITY] unresolved | rejected — moved to bead demo-a1 |\n"
+    root, base = base_repo(tmp_path, {PATH: HEADER})
+    head = commit(root, {PATH: HEADER + "## Phase 6 — review\n" + header + row})
+    assert any("ambiguity" in problem for problem in gate.measure(root, base, head))
+
+
+def test_moved_gate_ignores_unchanged_history(tmp_path):
+    row = ROW.format(id="F-1", status="rejected — moved to bead demo-a1")
+    history = HEADER + "## Phase 6 — review\n" + row + "\n"
+    root, base = base_repo(tmp_path, {PATH: history})
+    head = commit(root, {PATH: history + "\nA later note.\n"})
+    assert gate.measure(root, base, head) == []
+    changed = commit(root, {PATH: history.replace("a finding", "changed finding")})
+    assert any("F-1" in problem for problem in gate.measure(root, base, changed))

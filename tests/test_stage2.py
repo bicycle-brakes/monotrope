@@ -38250,9 +38250,24 @@ def test_scoped_recheck_dispute_survives_later_verdict() -> None:
     row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "finding", "m", "fixed", "no"]
     disputed = released_block([[*row, "disagree — defect"]])
     agreed = released_block([[*row, "agree"]])
-    later = "\n## Phase 6 — Codex, 2026-12-09\n"
-    assert stage2._disputed_loop_rows(disputed + later, 100) == ["L1-1"]
-    assert stage2._disputed_loop_rows(disputed + later + agreed, 100) == []
+    heading = "## Phase 6 — Codex, 2026-12-09\n"
+    text = heading + disputed + "\n" + heading + agreed
+    second = len((heading + disputed).splitlines()) + 1
+    assert stage2._disputed_loop_rows(text, second) == []
+    text = heading + agreed + "\n" + heading + disputed
+    second = len((heading + agreed).splitlines()) + 1
+    assert stage2._disputed_loop_rows(text, second) == ["L1-1"]
+
+
+def test_scoped_recheck_disputes_belong_to_preceding_verdict() -> None:
+    row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "finding", "m", "fixed", "no"]
+    heading = "## Phase 6 — Codex, 2026-12-09\n"
+    disputed = released_block([[*row, "disagree — defect"]])
+    agreed = released_block([[*row, "agree"]])
+    older = heading + disputed + "\n"
+    assert stage2._disputed_loop_rows(older + heading, len(older.splitlines()) + 1) == []
+    preceding = heading + disputed + "\n"
+    assert stage2._disputed_loop_rows(preceding + heading + agreed, 1) == ["L1-1"]
 
 
 def test_scoped_recheck_minor_repair_range(world: World) -> None:
@@ -38398,9 +38413,28 @@ def test_scoped_recheck_repair_inputs(world: World) -> None:
     assert "SECOND = 1" not in prompt, "a diff was written into the prompt"
 
 
-# The governing texts this check reads, each with what it must say. The prompts, the two ADRs and
-# criterion 11 of ladder-next-step are held for the orchestrator, who adds them here with their edits.
+# The governing texts and the scoped review and verification commitments each carries.
 SCOPED_DOCTRINE = {
+    "docs/adr/0017-codex-repairs-taken-findings.md": (
+        "A re-check reads the whole change unless every row of the preceding phase-6 block has Severity exactly `MINOR`",
+        "A fresh full `make verify` of the committed head precedes every phase-6 call",
+    ),
+    "docs/adr/0021-review-swarms-until-clean.md": (
+        "a later re-check follows the scope rule of ADR 0017 decision 5",
+        "precedes every phase-6 call",
+    ),
+    "prompts/04b-review-loop.md": (
+        "re-check is narrowed to the repair only when every row of the preceding",
+        "one full `make verify` runs on the final head before phase 6",
+    ),
+    "prompts/06-review.md": (
+        "unless every row of the preceding `## Phase 6` block has Severity exactly `MINOR`",
+        "A fresh full `make verify` of the committed head precedes every review",
+    ),
+    "plans/changes/ladder-next-step/spec.md": (
+        "a later re-check follows that change's scope rule",
+        "The full verification precedes every phase-6 call",
+    ),
     "docs/WORKFLOW.md": (
         "### What a phase-6 re-check reads",
         "every row of the preceding phase-6 block has Severity exactly `MINOR`",
@@ -38413,7 +38447,16 @@ SCOPED_DOCTRINE = {
 
 
 def scoped_doctrine_problems(texts: dict[str, str]) -> list[str]:
+    contradictions = (
+        "Every phase-6 re-check must read the whole diff.",
+        "A phase-6 call may proceed without a fresh full `make verify`.",
+    )
     return [
+        f"{name} contradicts the scope or verification rule"
+        for name, text in texts.items()
+        for contradiction in contradictions
+        if contradiction in flat(text)
+    ] + [
         f"{name} lacks '{needle}'"
         for name, needles in SCOPED_DOCTRINE.items()
         for needle in needles
@@ -38429,6 +38472,14 @@ def test_scoped_recheck_doctrine_consistency() -> None:
         for needle in needles:
             planted = {**texts, name: flat(texts[name]).replace(needle, "")}
             assert scoped_doctrine_problems(planted), (name, needle)
+
+
+@pytest.mark.parametrize("name", list(SCOPED_DOCTRINE))
+def test_scoped_doctrine_rejects_contradictions(name: str) -> None:
+    texts = {path: (REPO_ROOT / path).read_text(encoding="utf-8") for path in SCOPED_DOCTRINE}
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        texts[name] += "\nEvery phase-6 re-check must read the whole diff."
+    assert scoped_doctrine_problems(texts) == []
 
 
 def test_relative_state_root_does_not_replace_prose(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

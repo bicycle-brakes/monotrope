@@ -139,3 +139,30 @@ Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint 
 Runner restoration, 2026-12-09: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged
 
 Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1469 files, 7172 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1469 files, 7178 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/check_finding_duplicates.py` +13 -6
+> - `scripts/stage2.py` +11 -4
+> - `tests/test_finding_duplicates.py` +18 -0
+> - `tests/test_stage2.py` +45 -5
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L2-2: no fixed line
+> - L2-3: no fixed line
+> - L2-5: no fixed line
+> - L2-6: no fixed line
+> - L2-7: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-scoped-recheck/attempt-1-20261209T101911229777Z-71200747.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1469 files, 7183 commits, 12 rules.
+
+Runner restoration, 2026-12-09: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged

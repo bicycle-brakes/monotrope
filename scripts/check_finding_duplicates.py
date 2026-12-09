@@ -188,7 +188,7 @@ def text_at(root: Path, rev: str | None, path: str) -> str:
     return text
 
 
-def moved_findings(path: str, text: str) -> list[str]:
+def moved_findings(path: str, text: str, before: dict[str, list[RowCells]] | None = None) -> list[str]:
     """A phase-6 row moved to a bead is exactly MINOR, and one change names one collecting bead.
 
     Every block under a heading that begins `## Phase 6` counts, as one change's findings.md holds
@@ -197,6 +197,8 @@ def moved_findings(path: str, text: str) -> list[str]:
     findings: list[str] = []
     beads: list[str] = []
     inside = False
+    remaining = {row_id: Counter(rows) for row_id, rows in (before or {}).items()}
+    changed_beads: set[str] = set()
     for line in reader.scan(text):
         if line.kind == "heading" and re.match(r"#{1,2}(?!#)", line.heading or ""):
             inside = (line.heading or "").startswith("## Phase 6")
@@ -207,16 +209,21 @@ def moved_findings(path: str, text: str) -> list[str]:
         moved = MOVED.match(reader.status_cell(cells) or "")
         if moved is None:
             continue
-        if cells[1] != "MINOR":
+        unchanged = remaining.get(cells[0], Counter())[tuple(cells)] > 0
+        if unchanged:
+            remaining[cells[0]][tuple(cells)] -= 1
+        else:
+            changed_beads.add(moved.group("bead"))
+        if not unchanged and cells[1] != "MINOR":
             findings.append(
                 f"{path}:{cells[0]}: only a row of Severity `MINOR` may be moved to a bead; found {cells[1]!r}"
             )
-        finding = cells[4] if len(cells) == 7 else cells[5]
-        if finding.lstrip().lower().startswith("[ambiguity]"):
+        finding = cells[4] if len(cells) == 7 and cells[2] == "CODE" else cells[5]
+        if not unchanged and finding.lstrip().lower().startswith("[ambiguity]"):
             findings.append(f"{path}:{cells[0]}: an ambiguity may not be moved to a bead")
         if moved.group("bead") not in beads:
             beads.append(moved.group("bead"))
-    if len(beads) > 1:
+    if len(beads) > 1 and changed_beads:
         findings.append(f"{path}: one change has one collecting bead; its phase-6 rows name {', '.join(beads)}")
     return findings
 
@@ -233,7 +240,7 @@ def measure(root: Path, base: str, head: str | None = None) -> list[str]:
     for old, new in changed_files(root, base, head):
         before = rows_at(root, base, old) if old is not None else {}
         text = text_at(root, head, new)
-        findings += moved_findings(new, text)
+        findings += moved_findings(new, text, before)
         after = _rows_from_text(text)
         for row_id, rows in sorted(after.items()):
             remaining = Counter(before.get(row_id, []))
