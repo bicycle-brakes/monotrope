@@ -3148,3 +3148,20 @@ Phase 6 budget route: authorization maintainer-2026-12-09-1 · mechanism P6-1 fa
 
 Phase 6 verdict: codex 01a25c62-f2d8-79c1-a4b2-c1df002c53e1, 2026-12-09
 Reviewer session: codex 01a25c62-f2d8-79c1-a4b2-c1df002c53e1 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1521 files, 7312 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | Phase 6 | scripts/stage2.py:17645; scripts/stage2_review_lenses.py:1207 | A free-round defect in any file touched by the first repair is labeled repair-introduced, even if the defect existed before that repair. Conversely, a defect in another file can have been caused by the repair. The calibration report therefore counts false misses or omits real ones instead of retaining unknown origins for orchestrator attribution. Mechanism: file-based-origin-inference; Choke point: round2_provenance (criterion 10) | Codex | open | — |
+| P6-2 | MAJOR | SPEC | Phase 6 | scripts/stage2_review_lenses.py:1025; scripts/stage2_review_lenses.py:1233 | The weekly cleanup command only filters a caller-supplied JSON file; it does not collect merged changes, their merge weeks, or outstanding deferred rows. An empty input produces an empty report even when an uncollected deferred finding exists, so the required completeness check cannot identify it. Mechanism: caller-supplied-cleanup-inventory; Choke point: weekly_cleanup_report (criterion 21) | Codex | open | — |
+| P6-3 | MAJOR | SPEC | Phase 6 | scripts/stage2_review_lenses.py:1045; scripts/stage2_review_lenses.py:1183 | The calibration export accepts a complete record in live mode as a shadow observation because eligibility never checks its mode. If an incomplete record precedes a complete record for the same change, the duplicate check also excludes the complete record. The resulting evidence can include the wrong population or omit an eligible change. Mechanism: calibration-eligibility-filter; Choke point: calibration_candidates (criterion 10) | Codex | open | — |
+
+Reviewed commit: bf24a3eeef6e891df28b11997a1361768cf38a35
+
+Phase 6 budget route: authorization maintainer-2026-12-09-2 · mechanism P6-1 of the third verdict: conflicting review instructions, aligned by hand in bf24a3eee · repair revision bf24a3eeef6e891df28b11997a1361768cf38a35
+
+Phase 6 verdict: codex 01a25ce4-12f8-7933-b2e2-73d0466ee348, 2026-12-09
+Reviewer session: codex 01a25ce4-12f8-7933-b2e2-73d0466ee348 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
