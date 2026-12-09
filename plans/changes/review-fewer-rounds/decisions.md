@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-09
 created: 2026-11-09
 last_reviewed: 2026-11-09
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-3rtn
@@ -924,3 +924,18 @@ context: |
   Architecture change: none.
 
 In the context of a Markdown gate that would turn almost every pull request red, facing a choice between a strict gate and exceptions, we decided on exceptions, to keep the gate usable, accepting that formal errors in planning files stay unseen — 2026-12-04
+
+## Q-47 · The legacy ladder's two guarantees under the declared review loop
+
+asked: 2026-12-08
+answer: "Ja, übernehmen, aber mit dem Gebot der Modularität"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the repair of phase-6 row P6-1 — with `review_loop` removed from the central configuration a fresh run falls back to the legacy ladder instead of refusing before a model call.
+  Intention: the repair removes the fallback; seven tests of the legacy ladder then turn red, and it has to be decided whether what they hold goes with the ladder.
+  Today: four repair attempts failed; the third removed the fallback and left exactly these seven tests red (test_ineligible_paid_models_are_skipped_and_named, test_an_endpoint_the_declaration_does_not_clear_refuses in its three review-loop cases, test_free_round_needs_no_eligible_paid_ladder, test_ineligible_flash_member_is_named_and_skipped in its two cases). Offered: the two guarantees hold for the declared review loop too and the tests move to the declared policy; or they go with the ladder.
+  Repository change: an ineligible paid model is named and skipped, and an endpoint the declaration does not clear refuses, under the declared `review_loop` as well; the seven tests move to the declared policy; the two checks live in one module of their own and are called from each path, not copied into it. A run without a declared `review_loop` refuses before any model call.
+  Architecture change: none beyond the ADR of this change.
+
+In the context of a repair that removes the fallback to the legacy ladder, facing a choice between keeping the ladder's two guarantees and dropping them with it, we decided to keep both for the declared review loop in one module of their own, to lose no protection with the old path, accepting the move of seven tests. — 2026-12-08
