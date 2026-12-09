@@ -10,7 +10,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from datetime import date
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
@@ -279,6 +279,26 @@ def test_anchor_window_size_uses_author_date_and_excludes_merges(
     assert adoption.anchor_window_size(root, anchor, date(2026, 3, 10)) == 3
 
 
+def test_impossible_adopted_date_names_its_own_line() -> None:
+    text = "schema_version: 1\nadopted:\n  example-gate: 2026-02-30\ncommit_identity_anchor: {commit: abc, date: 2026-01-01}\n"
+    with pytest.raises(adoption.NotRecorded) as fault:
+        adoption._anchor_record(text)
+    assert "example-gate" in str(fault.value)
+    assert "under `adopted:`" in str(fault.value)
+    assert "under `commit_identity_anchor`" not in str(fault.value)
+
+
+def test_pull_request_fixture_records_anchor_committer_day(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        original = _anchor_text
+        monkeypatch.setitem(
+            globals(), "_anchor_text", lambda value: original(value.rsplit("date: ", 1)[0] + "date: 1900-01-01}")
+        )
+    root, anchor, _ = _pull_request_checkout(tmp_path)
+    record = adoption.commit_identity_anchor(root)
+    assert adoption.anchor_day_fault(root, anchor, record.day) is None
+
+
 def _pull_request_checkout(tmp_path: Path) -> tuple[Path, str, str]:
     """A hosted pull-request checkout: the record with its anchor only on `origin/main`.
 
@@ -296,7 +316,9 @@ def _pull_request_checkout(tmp_path: Path) -> tuple[Path, str, str]:
     anchor = _git(root, "rev-parse", "HEAD")
     _record(
         root,
-        _anchor_text(f"{{commit: {anchor}, date: 2026-12-05}}"),
+        _anchor_text(
+            f"{{commit: {anchor}, date: {datetime.fromtimestamp(int(_git(root, 'show', '-s', '--format=%ct', anchor)), UTC).date()}}}"
+        ),
     )
     _git(root, "add", "-A")
     _git(root, "commit", "--quiet", "-m", "record: the anchor stands")

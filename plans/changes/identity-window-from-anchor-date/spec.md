@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-vxe6
@@ -37,7 +37,7 @@ Runner commits authored on or after the boundary without a required trailer rema
 3. When author and committer timestamps put a commit on opposite sides of the boundary, the author timestamp determines its inclusion after conversion to UTC.
    *Refuted by:* A re-committed older change is checked because of its committer date, or a time-zone offset changes the result relative to the same UTC instant.
 4. If a configured anchor names a commit, the live check and this repository’s CI anchor check require an unquoted YAML date, and, when the anchor can be checked, require it to equal the UTC calendar day of that commit’s committer timestamp; a violation is a named date fault.
-   *Refuted by:* A missing date (including a plain-string anchor), a quoted or malformed date passes or skips either check, even in a shallow clone or when the anchor is absent or outside HEAD; or a different valid date passes or skips either check when its anchor can be checked. A missing date names the remedy: add `date: <the anchor commit’s committer day, UTC>`. The live check applies its existing shallow, unresolvable and outside-HEAD skips after checking date shape and before comparing the date with the commit; the CI anchor check retains its separate requirement that this repository's anchor resolves.
+   *Refuted by:* A missing date (including a plain-string anchor), a quoted or malformed date passes or skips either check, even in a shallow clone or when the anchor is absent or outside HEAD; or a different valid date passes or skips either check when the history is not shallow and contains its anchor. A missing date names the remedy: add `date: <the anchor commit’s committer day, UTC>`. The live check applies its existing shallow, unresolvable and outside-HEAD skips after checking date shape and before comparing the date with the commit; the CI anchor check retains its separate requirement that this repository's anchor resolves.
 5. When no anchor commit is configured, the existing named skip and main-branch fallback remain available.
    *Refuted by:* A probe without an anchor fails for lacking a date, or a valid anchor on main is not read.
 6. When the check reads the window, it still detects an incomplete or unreadable Git history instead of treating it as a valid filtered result.
@@ -46,8 +46,8 @@ Runner commits authored on or after the boundary without a required trailer rema
    *Refuted by:* The current rule or new entry omits either boundary, the new entry has a different version, or the historical 11.0.0 entry is edited instead of preserved.
 8. When the repository checks the size of the anchor window, it counts non-merge commits in `anchor..HEAD` authored on or after the recorded date at 00:00 UTC.
    *Refuted by:* A pre-boundary commit or merge is counted, or a boundary-or-later commit is omitted.
-9. When the new governance history entry describes the kit update for a receiving repository, it tells the receiver to add the anchor date before taking the update.
-   *Refuted by:* The required `lakeswitch-ai:` line omits that instruction.
+9. When the new governance history entry describes the kit update for a receiving repository, it tells the receiver to add the anchor date before taking the update, and that an already recorded date must equal the anchor commit's committer day in UTC and be corrected with the update if it differs.
+   *Refuted by:* The required `lakeswitch-ai:` line omits either instruction.
 
 ## Non-goals
 

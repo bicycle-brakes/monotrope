@@ -119,6 +119,17 @@ def _anchor_record(text: str) -> AnchorRecord:
     except yaml.YAMLError as exc:
         raise NotRecorded(f"{RECORD} is not valid YAML ({' '.join(str(exc).split())})") from None
     except ValueError as exc:  # an impossible date such as 2026-02-30
+        # Compose without constructing timestamps so the bad scalar can be located.
+        node = yaml.compose(text)
+        if isinstance(node, yaml.MappingNode):
+            for key, value in node.value:
+                if key.value == "adopted" and isinstance(value, yaml.MappingNode):
+                    for gate, day in value.value:
+                        if day.tag == "tag:yaml.org,2002:timestamp":
+                            try:
+                                date.fromisoformat(day.value)
+                            except ValueError:
+                                raise NotRecorded(f"{RECORD} has an impossible date — {_remedy(gate.value)}") from None
         raise NotRecorded(
             f"{RECORD} is not valid YAML: impossible date or value ({exc}) — {_ANCHOR_DATE_REMEDY}"
         ) from None
@@ -231,7 +242,8 @@ def anchor_boundary(day: date) -> int:
 def anchor_day_fault(root: Path, commit: str, day: date) -> str | None:
     """The named date fault when `day` is not the UTC day `commit` was committed on, else None.
 
-    The caller asks only for a commit it can resolve. A git fault raises `NotRecorded`.
+    A mismatched recorded date returns a named fault. The caller asks only for a
+    commit it can resolve. A git fault raises `NotRecorded`.
     """
     shown = _git_read(root, "log", "-1", "--format=%ct", f"{commit}^{{commit}}", "--")
     if shown.returncode != 0:
@@ -254,7 +266,7 @@ def anchor_window_size(root: Path, commit: str, day: date) -> int | None:
     The window begins at 00:00 UTC on `day`, read from each commit's author instant.
 
     A branch older than the anchor does not contain it, so the history check skips there
-    (spec criterion 8) and this answer is `None`, never a failure. A git fault raises
+    (archived `commit-identity` spec criterion 8) and this answer is `None`, never a failure. A git fault raises
     `NotRecorded`: the window could not be read, which is not an empty one.
     """
     git = ["git", "-c", "core.hooksPath=/dev/null", "-C", str(root)]

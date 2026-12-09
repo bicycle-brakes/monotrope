@@ -91,3 +91,108 @@ Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model deepseek-
 Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1489 files, 7115 commits, 12 rules.
 
 Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1489 files, 7116 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1489 files, 7121 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/identity-window-from-anchor-date/plan.md` +2 -2
+> - `plans/changes/identity-window-from-anchor-date/spec.md` +3 -3
+> - `scripts/adoption.py` +14 -2
+> - `tests/test_adoption.py` +24 -2
+> - `tests/test_repo_settings.py` +2 -2
+> - `tests/test_this_repository_adoption.py` +1 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/identity-window-from-anchor-date/plan.md, plans/changes/identity-window-from-anchor-date/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_adoption.py`, `tests/test_archive_closed_changes.py`, `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_commit_identity_record.py`, `tests/test_explore_provenance.py`, `tests/test_repo_settings.py`, `tests/test_research_synthesis.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_research_deep_review.py`, `tests/test_this_repository_adoption.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `ruleset` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> >           test_the_recorded_anchor_lies_in_this_history_and_leaves_a_window()
+>
+> tests/test_this_repository_adoption.py:133: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+>     def test_the_recorded_anchor_lies_in_this_history_and_leaves_a_window() -> None:
+>         """Require a nonempty window when the anchor is in this branch’s history."""
+>         record = adoption.commit_identity_anchor(REPO_ROOT)
+>         assert record.commit, record.reason
+>         size = adoption.anchor_window_size(REPO_ROOT, record.commit, record.day)
+>         if size is None:
+>             pytest.skip(f"the anchor {record.commit} is not an ancestor of HEAD")
+> >       assert size > 0, "no commit follows the anchor, or none was authored on or after the recorded date"
+> E       AssertionError: no commit follows the anchor, or none was authored on or after the recorded date
+> E       assert 0 > 0
+>
+> tests/test_this_repository_adoption.py:81: AssertionError
+>
+> During handling of the above exception, another exception occurred:
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-5944/popen-gw0/test_anchor_window_allows_an_e0')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10c64fce0>
+>
+>     def test_anchor_window_allows_an_existing_anchor_off_the_branch(tmp_path: Path, monkeypatch) -> None:
+>         """An older branch must skip the window check until it contains the anchor."""
+>         import subprocess
+>         from types import SimpleNamespace
+>     
+>         def git(*args: str) -> str:
+>             return subprocess.run(
+>                 [
+>                     "git",
+>                     "-C",
+>                     str(tmp_path),
+>                     "-c",
+>                     "user.name=Test",
+>                     "-c",
+>                     "user.email=test@example.com",
+>                     "-c",
+>                     "commit.gpgsign=false",
+>                     "-c",
+>                     "core.hooksPath=/dev/null",
+>                     *args,
+>                 ],
+>                 check=True,
+>                 capture_output=True,
+>                 text=True,
+>             ).stdout.strip()
+>     
+>         git("init", "-q")
+>         git("commit", "--allow-empty", "-qm", "base")
+>         base = git("rev-parse", "HEAD")
+>         git("commit", "--allow-empty", "-qm", "anchor")
+>         anchor = git("rev-parse", "HEAD")
+>         git("checkout", "-q", "--detach", base)
+>         try:
+>             window = adoption.anchor_window_size
+>         except AttributeError:
+>             pytest.fail("the window check has no reader that answers 'not an ancestor' as a skip")
+>         day = date(2026, 1, 1)
+>         assert window(tmp_path, anchor, day) is None, "an anchor off the branch must skip, not fail"
+>         monkeypatch.setattr(sys.modules[__name__], "REPO_ROOT", tmp_path)
+>         record = SimpleNamespace(commit=anchor, reason="", day=day)
+>         monkeypatch.setattr(adoption, "commit_identity_anchor", lambda _root: record)
+>         with pytest.raises(pytest.skip.Exception, match="not an ancestor"):
+>             test_the_recorded_anchor_lies_in_this_history_and_leaves_a_window()
+>         # An anchor on the branch whose dated window is empty is a failure, not a skip.
+>         git("checkout", "-q", "--detach", anchor)
+>         git("commit", "--allow-empty", "-qm", "after the anchor")
+>         record.commit, record.day = anchor, date(9999, 1, 1)
+>         assert window(tmp_path, anchor, record.day) == 0
+> >       with pytest.raises(AssertionError, match="window is empty"):
+> E       AssertionError: Regex pattern did not match.
+> E        Regex: 'window is empty'
+> E        Input: 'no commit follows the anchor, or none was authored on or after the recorded date\nassert 0 > 0'
+>
+> tests/test_this_repository_adoption.py:132: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_this_repository_adoption.py::test_anchor_window_allows_an_existing_anchor_off_the_branch
+> 1 failed, 882 passed, 1 skipped in 256.27s (0:04:16)
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/identity-window-from-anchor-date/attempt-1-20261209T000723963235Z-da347902.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1489 files, 7125 commits, 12 rules.
+
+Runner restoration, 2026-12-09: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/identity-window-from-anchor-date/plan.md, plans/changes/identity-window-from-anchor-date/spec.md — unchanged

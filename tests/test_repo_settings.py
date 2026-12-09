@@ -2036,7 +2036,7 @@ def history_findings(root: Path) -> tuple[str | None, list[str]]:
     a receiving repository before their maintainer records one, S-17), an anchor
     outside this history, a shallow clone, an empty window (S-28 — an empty set is no
     result, RB-G7). An unreadable window raises `CommitIdentityFault` instead: a git
-    fault is never a result (criterion 9).
+    fault is never a result (criterion 9). A date mismatch raises `NotRecorded`.
     """
     record = adoption.commit_identity_anchor(root)
     if record.commit is None:
@@ -2063,8 +2063,8 @@ def ci_anchor_findings(root: Path) -> list[str]:
 
     The history check skips while no anchor stands — a probe and a receiving repository
     stay green — so this repository needs the counterpart (criterion 14): here the anchor
-    must stand and resolve. A record without the key, a key that names no commit, and an
-    anchor that cannot be resolved are each a finding (review row L1-11: a demand that
+    must stand and resolve. A missing key, a key that names no commit, an unresolvable
+    anchor, and a mismatched anchor date are each a finding (review row L1-11: a demand that
     sleeps while the key is missing lets the blocking check vanish unnoticed). The function
     travels with this file (`mechanismus`); its application to this repository's own record
     stands in `tests/test_this_repository_adoption.py`, which does not travel (manifest:

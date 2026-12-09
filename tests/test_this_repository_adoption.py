@@ -78,7 +78,7 @@ def test_the_recorded_anchor_lies_in_this_history_and_leaves_a_window() -> None:
     size = adoption.anchor_window_size(REPO_ROOT, record.commit, record.day)
     if size is None:
         pytest.skip(f"the anchor {record.commit} is not an ancestor of HEAD")
-    assert size > 0, "no commit follows the anchor, so the check's window is empty"
+    assert size > 0, "no commit follows the anchor, or none was authored on or after the recorded date"
 
 
 def test_anchor_window_allows_an_existing_anchor_off_the_branch(tmp_path: Path, monkeypatch) -> None:
@@ -129,5 +129,5 @@ def test_anchor_window_allows_an_existing_anchor_off_the_branch(tmp_path: Path, 
     git("commit", "--allow-empty", "-qm", "after the anchor")
     record.commit, record.day = anchor, date(9999, 1, 1)
     assert window(tmp_path, anchor, record.day) == 0
-    with pytest.raises(AssertionError, match="window is empty"):
+    with pytest.raises(AssertionError, match="no commit follows the anchor, or none was authored"):
         test_the_recorded_anchor_lies_in_this_history_and_leaves_a_window()
