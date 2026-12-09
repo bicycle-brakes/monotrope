@@ -618,3 +618,22 @@ Reviewed commit: 35afde46e83240747ede6836cc431dc8eb9d8c83
 
 Phase 6 verdict: codex 01a257d9-c741-7330-9ce2-82b61679ec66, 2026-12-08
 Reviewer session: codex 01a257d9-c741-7330-9ce2-82b61679ec66 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1490 files, 7157 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_stage2.py::test_other_children_do_not_inherit_claude_profile — fault: adding `CLAUDE_CONFIG_DIR` to the shared environment allow-list exposes the caller’s profile to non-Claude children — catches without switch: yes; the test checks their recorded environments.
+> 
+> Guard evidence: tests/test_stage2_research_availability.py::test_every_claude_call_carries_the_isolation_flags — fault: removing `--safe-mode` from Claude work, probe and research-seat commands — catches without switch: yes; the test checks each command for the flag.
+
+Reviewed commit: 62d8e35e424688fba6b90672ea62f5bc87ccdb53
+
+Phase 6 verdict: codex 01a25895-2e28-7233-932e-ab102d3a0860, 2026-12-09
+Reviewer session: codex 01a25895-2e28-7233-932e-ab102d3a0860 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
