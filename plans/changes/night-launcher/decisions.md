@@ -720,3 +720,20 @@ context: |
   Architecture change: none.
 
 In the context of a final draft changed after its fourth review, facing a stale review that blocks implement, we decided on one fifth spec-review round, to achieve a current review of the spec phase 4 builds, accepting one more review run — 2026-12-09
+
+## Q-32 · What happens to `/night` (row S-91)
+
+asked: 2026-12-09
+answer: "A"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the `/night` entry point of Claude Code (spec-review round 5, row S-91, MAJOR).
+  Intention: the spec never mentions `/night`; with a thin launcher and no fragment file every `/night` call would end with exit 3.
+  Today: `tools/claude-code/install.sh` installs `night_session.py` and `commands/night.md`; `night_session.py` reads `night-settings.json` beside the installed launcher, checks the repository against the fragment's list and opens a new Terminal window.
+  Options put: (A, recommended) rewire: `/night` keeps opening a Terminal window in which only `scripts/night.py start claude …` of the main checkout runs; the repository list goes, and a repository without an admission file is refused with exit 2. (B) remove `/night`, `night_session.py` and `commands/night.md`. (C) later in a bead of its own; until then `/night` says it is being replaced and starts nothing.
+  Counter-argument to A: the Terminal window stays a second way to start beside the one launcher, and replacing the repository list by the admission file is a quiet change of rule.
+  Repository change: `night_session.py` and `commands/night.md` call the launcher; the fragment's repository list is removed.
+  Architecture change: none; the launcher stays the one place that decides a start.
+
+In the context of a `/night` command that reads a fragment file this change removes, facing the choice between rewiring it, removing it and deferring it, we decided that `/night` opens a Terminal window that runs only the main checkout's `scripts/night.py start claude`, with the admission file in place of the repository list, to achieve that the accustomed start keeps working and the launcher alone decides, accepting a Terminal dispatch outside the launcher and a little more scope. — 2026-12-09
