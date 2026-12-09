@@ -1299,7 +1299,7 @@ Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | tests/test_model_registry_admission.py::parity_problems; scripts/stage2.py | The registry parity check ignores `exit_status` when comparing failure patterns. Adding a restrictive status list such as `[999]` to the valid `opencode-go` pattern still passes the check, although the registry would reject a matching rate-limit line at exit status 1 while the active runner recognizes it. Mechanism: failure-pattern-parity; Choke point: parity_problems (criterion 20) | Codex | taken — the parity check compares a failure pattern's `exit_status` with the runner's recognition, so a planted restrictive status list is reported | — |
+| F-1 | MAJOR | SPEC | base | tests/test_model_registry_admission.py::parity_problems; scripts/stage2.py | The registry parity check ignores `exit_status` when comparing failure patterns. Adding a restrictive status list such as `[999]` to the valid `opencode-go` pattern still passes the check, although the registry would reject a matching rate-limit line at exit status 1 while the active runner recognizes it. Mechanism: failure-pattern-parity; Choke point: parity_problems (criterion 20) | Codex | fixed — guard test — tests/test_model_registry_failure_parity.py::test_failure_pattern_parity_detects_restrictive_exit_status | yes — measured by the orchestrator on 2026-12-09: with the `exit_status` clause removed from `parity_problems` the test fails ("exit status divergence passed"), with it 45 tests pass |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -1309,3 +1309,52 @@ Reviewed commit: 468da4aa57ca451455947f85008a1f2440bdd28e
 
 Phase 6 verdict: codex 01a25c84-db3a-7930-b855-d100eb744731, 2026-12-09
 Reviewer session: codex 01a25c84-db3a-7930-b855-d100eb744731 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1513 files, 7305 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_model_registry_admission.py` +17 -2
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_model_registry_admission.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - F-1: tests/test_model_registry_admission.py::test_failure_pattern_parity_detects_restrictive_exit_status: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-1-20261209T215610128227Z-5a470a6b.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1513 files, 7309 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_model_registry_admission.py` +0 -7
+> - `tests/test_model_registry_failure_parity.py` +10 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_model_registry_admission.py`, `tests/test_model_registry_failure_parity.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: gate `leerprobe` (block) did not run to the end: sh was stopped by the runner's tool limit after 5 minutes
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-2-20261209T215610128227Z-5a470a6b.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1514 files, 7309 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_model_registry_admission.py`, `tests/test_model_registry_failure_parity.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner targeted checks: gate `leerprobe` (block) did not run to the end: sh was stopped by the runner's tool limit after 5 minutes
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-3-20261209T215610128227Z-5a470a6b.md
+> ```

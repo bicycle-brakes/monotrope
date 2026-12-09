@@ -789,9 +789,17 @@ def parity_problems(registry: model_registry.Registry) -> list[str]:
         if pinned:
             expected["preferred"] = pinned
         same(f"seat {name}", registry.seat(name), expected)
+    patterns = registry.failure_patterns(GO)
+    statuses = {1, *(status for item in patterns for status in item.get("exit_status", []))}
+    statuses.add(max(statuses) + 1)
     for line in ("429 Too Many Requests", "Rate limit", "Unavailable"):
-        declared = any(re.search(item["pattern"], line, re.IGNORECASE) for item in registry.failure_patterns(GO))
-        same(f"failure pattern on {line!r}", declared, bool(stage2._RATE_LIMITED.search(line)))
+        for status in statuses:
+            declared = any(
+                re.search(item["pattern"], line, re.IGNORECASE)
+                and ("exit_status" not in item or status in item["exit_status"])
+                for item in patterns
+            )
+            same(f"failure pattern on {line!r} at exit {status}", declared, bool(stage2._RATE_LIMITED.search(line)))
     return problems
 
 
