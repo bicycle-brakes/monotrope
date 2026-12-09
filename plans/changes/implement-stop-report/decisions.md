@@ -245,3 +245,60 @@ the run's baseline commit, and names the ref and the restoring command in
 the stopped message and in the findings block, to achieve that the next
 `implement` starts without hand work and nothing is lost, accepting that
 the earlier work must be fetched from the ref. — 2026-12-09
+
+## Q-8 · The stopped attempt's own unmeasured edits (finding S-15)
+
+context: |
+  Topic: what happens to the edits of the stopped attempt itself when its
+  work could not be measured (spec review round 3, finding S-15, MAJOR).
+  Intention: Q-5 lets an unmeasured attempt with a stop report end as
+  stopped; Q-7 decided that nothing is lost.
+  Today: the spec saves only earlier attempts' edits, and its detail "An
+  unmeasured tree is not presumed clean" does not say whether the stopped
+  attempt's own tree is saved.
+  Reading A — the stopped attempt's tree is saved under
+  `refs/stage2/attempts/` before the restore whenever its work was not
+  measured, and the stopped message and the findings block name that ref.
+  Reading B — the detail only means the restore still runs; the stopped
+  attempt's own edits go with the restore and no copy is kept.
+  Counter-argument to A: the rules for the restore grow finer with every
+  review round, and a fourth round may find more.
+  Repository change: the spec states reading A as a criterion with its
+  refuting input (a raising work measurement beside a complete stop report).
+  Architecture change: none.
+  Question: A or B? Recommended: A, as it follows from Q-7.
+asked: 2026-12-09, the directing conversation
+answer: A
+answered_by: maintainer
+status: answered
+
+In the context of a stopped attempt whose own work could not be measured,
+facing the choice between saving its tree before the restore and letting
+its edits go, we decided that the runner saves that tree under
+`refs/stage2/attempts/` and names the ref as it does for earlier attempts,
+to achieve that Q-7's "nothing is lost" holds for the unmeasured case too,
+accepting one more saved ref per such stop. — 2026-12-09
+
+## Q-9 · Fourth spec-review round
+
+context: |
+  Topic: whether the draft that carries Q-8 gets a fourth spec review.
+  Intention: a current Opus review of the spec phase 4 builds; finding S-15
+  is MAJOR, so it cannot be settled by a detail line, and the redraft makes
+  the round-3 review stale.
+  Today: three spec-review rounds have run; the runner admits a fourth only
+  by this recorded maintainer answer.
+  Options put: (A, recommended) authorize the fourth round. (B) no further
+  round; the lane stays parked.
+  Repository change: none.
+  Architecture change: none.
+  Question: A or B? Recommended: A.
+asked: 2026-12-09, the directing conversation
+answer: authorized — one fourth round after the redraft that carries Q-8
+answered_by: maintainer
+status: answered
+
+In the context of a spec redrafted after its third review, facing a stale
+review that blocks implement, we decided on one fourth spec-review round,
+to achieve a current review of the spec phase 4 builds, accepting one more
+review run. — 2026-12-09
