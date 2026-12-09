@@ -42,3 +42,11 @@ Instructions for the next draft; none of them changes Q-1.
 - **S-2: Reading B.** The queue's refusal names the row's recorded status beside the mark (for example `L1-3 (fixed — tests/…): disagree — …`); AC6 gets a refuting case for a message that names no status.
 - **S-3:** AC4's refutation gains the case of a workflow text that states both meanings and is silent on the queue; it is red.
 - **S-4:** a released row whose status is `taken — <reason>` with a filled `Broke a test` cell: the instruction says the mark judges whether the recorded repair holds, as for a fixed row. No other wording is invented.
+
+## Spec review round 2 — answered by the orchestrator inside Q-1 (2026-12-09)
+
+Instructions for the next draft; none of them changes Q-1.
+
+- **S-5: no finding is raised while marking.** The verdict is final before the reviewer sees the released rows, and the mark answer holds only `<ID>: agree` or `<ID>: disagree` lines. The round-1 sentence "raised as a separate finding in the same verdict" is withdrawn: Terms and the instruction say that the mark judges the row's status alone, and that a wrong recorded reason or a named test that does not exercise the fault changes no mark and is not recorded by this change. The mark parser is not extended.
+- **S-6:** the Refuted-by lines of AC1 and AC3 gain two cases: an instruction that makes the recorded reason or the named test part of what the mark judges is red; an instruction with no sentence on a released `taken` row with a filled `Broke a test` cell is red.
+- **S-7:** the list in the mark request shows the Status cell of every released row, a `taken — <reason>` row included; AC2's refutation names a taken row listed without its status. The spec states today's list form (`- <ID> [<Severity>, <Dimension>] <Where>: <Finding>`, no status) as the starting point.
