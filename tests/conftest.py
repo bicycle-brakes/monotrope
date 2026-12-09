@@ -78,65 +78,6 @@ def pytest_runtest_teardown():
         stand_in_log_guard.suspend(False)
 
 
-# The runner's route labels before the registry carried them, and the events its `when` prose stood for.
-# The held `model-registry.yaml` gets these `label` and `on` keys from the orchestrator after the routes
-# change; until then a working tree that carries no registry of its own (every test world) is served by a
-# copy with them, so the existing suite keeps reading the labels it was written against.
-LEGACY_LABELS = {
-    "bounded_explore": ["haiku"],
-    "draft": ["codex", "codex-repair", "sonnet"],
-    "spec_review": ["opus", "fallback"],
-    "implement": ["sonnet", "codex"],
-    "repair": ["codex", "codex-repair", "stage-1"],
-    "review": ["codex"],
-}
-LEGACY_EVENTS = {
-    ("draft", 1): ["call_failed", "check_failed", "timed_out", "unreadable"],
-    ("draft", 2): ["call_failed", "check_failed", "timed_out", "unreadable"],
-    ("spec_review", 1): ["call_failed", "timed_out", "unreadable"],
-    ("implement", 1): ["check_failed"],
-    ("repair", 1): ["check_failed"],
-    ("repair", 2): ["check_failed"],
-}
-
-
-def labeled_registry_copy(repo: Path, target: Path) -> Path:
-    """`repo`'s registry with route labels and `on` lists, beside a copy of its endpoint declaration."""
-    import shutil
-
-    import yaml
-
-    data = yaml.safe_load((repo / "model-registry.yaml").read_text(encoding="utf-8"))
-    for name, labels in LEGACY_LABELS.items():
-        for position, route in enumerate(data["steps"][name]["routes"]):
-            route["label"] = labels[position]
-            if "when" in route:
-                del route["when"]
-                route["on"] = LEGACY_EVENTS[(name, position)]
-    for name in ("explore", "implement", "repair"):
-        for route in data["stage1"][name]["routes"]:
-            route["label"] = "stage-1"
-    target.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(repo / "model-endpoints.yaml", target / "model-endpoints.yaml")
-    (target / "model-registry.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    return target
-
-
-@pytest.fixture(autouse=True, scope="session")
-def labeled_registry_fallback(tmp_path_factory: pytest.TempPathFactory) -> Iterator[None]:
-    """Serve registry-less test worlds with the labeled copy of the shipped registry."""
-    repo = Path(__file__).resolve().parent.parent
-    sys.path.insert(0, str(repo / "scripts"))
-    import stage2
-
-    previous = stage2.REGISTRY_FALLBACK
-    stage2.REGISTRY_FALLBACK = labeled_registry_copy(repo, tmp_path_factory.mktemp("registry-fallback"))
-    try:
-        yield
-    finally:
-        stage2.REGISTRY_FALLBACK = previous
-
-
 @pytest.fixture(autouse=True)
 def runner_clock_reads() -> Iterator[None]:
     """Fail a test during which runner code read a machine clock outside `clock_now`."""

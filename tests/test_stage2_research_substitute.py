@@ -301,6 +301,8 @@ def test_preparation_probes_spare_per_trio(request: pytest.FixtureRequest, capsy
     assert "Designated spare (repository): opencode-go/longcat-2.0" in out
     assert "Designated spare (online): opencode-go/glm-5.3-flash" in out
     selection = object.__new__(stage2_availability._Selection)
+    # The trio's data class comes from the shipped registry (model-registry-routes).
+    selection.root, selection.runner = REPO_ROOT, stage2
     selection.pool = [{"model": "one"}, {"model": "two"}]
     selection.go_framework = False
     selection.usable = lambda *_args: True

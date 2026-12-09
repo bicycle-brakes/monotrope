@@ -2,7 +2,7 @@
 
 **Model:** gpt-6.1-terra — Codex (`gpt-6.1-terra`) at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), started by
 `python3 scripts/stage2.py draft <change>`: one call writes spec, design and
-plan (phases 2, 2b and 3), and GLM 5.3 after two failed attempts; the same
+plan (phases 2, 2b and 3), and Sonnet at medium effort after two failed attempts; the same
 demand as spec and plan. Where Stage 2 is off, Opus 5.5 at effort `xhigh`
 (`claude --model claude-opus-5-5 --effort xhigh`) writes it.
 **Input:** `spec.md` as revised after phase 2a, `research.md`, `decisions.md`.

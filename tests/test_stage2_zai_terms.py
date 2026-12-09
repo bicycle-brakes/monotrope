@@ -151,10 +151,10 @@ def test_zai_without_a_terms_block_refuses(tmp_path: Path, monkeypatch: pytest.M
 # ---------------------------------------------------------------------------
 
 
-def test_draft_over_zai_warns_within_seven_days(
+def test_draft_fallback_carries_no_zai_notice_within_seven_days(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """The notice reaches the one verb that still rides Z.ai: the draft's last fallback call."""
+    """The draft's last fallback is Sonnet on the Claude plan (model-registry-routes Q-4, Q-45): no Z.ai notice."""
     draft_world(world)
     set_zai_terms(world, "glm-5.4", valid_until="2026-12-08")
     git(world.root, "commit", "--quiet", "-am", "the subscription's end")  # a draft refuses a dirty tree
@@ -173,10 +173,8 @@ def test_draft_over_zai_warns_within_seven_days(
     )
     gate_red_then_green(LocalCommands(monkeypatch), red, reds=2)
     assert world.run("draft") == 0
-    assert "Terms warning: the Z.ai subscription for glm-5.4 ends on 2026-12-08 (3 days left)" in (
-        capsys.readouterr().out
-    )
-    assert world.calls("claude"), "the Z.ai fallback call did not run inside the warning window"
+    assert "Z.ai subscription" not in capsys.readouterr().out
+    assert world.calls("claude"), "the Sonnet fallback call did not run"
 
 
 def test_draft_over_zai_prints_no_warning_outside_the_window(
@@ -204,10 +202,10 @@ def test_draft_over_zai_prints_no_warning_outside_the_window(
     assert "Terms warning" not in capsys.readouterr().out
 
 
-def test_expired_zai_terms_refuse_the_draft_fallback_before_its_call(
+def test_expired_zai_terms_no_longer_stop_the_draft_fallback(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Phase 6, F6-1: `draft` preflights Codex only; the glm-5.4 attempt is refused at its own call check."""
+    """Was phase 6, F6-1 (the glm-5.4 attempt refused): Z.ai left the draft (Q-4, Q-45); Sonnet runs third."""
     draft_world(world)
     set_zai_terms(world, "glm-5.4", valid_until="2026-12-08")
     git(world.root, "commit", "--quiet", "-am", "the subscription's end")  # a draft refuses a dirty tree
@@ -215,14 +213,20 @@ def test_expired_zai_terms_refuse_the_draft_fallback_before_its_call(
     red = red_verify(OTHER_RED)["stdout"]
     world.script(
         codex=[codex_ok("T1", "drafted", plant={"plans/changes/demo/plan.md": PLAN_CARD}), codex_ok("T2", "again")],
-        claude=[{"stdout": "must not run"}],
+        claude=[
+            {
+                "stdout": "drafted the fallback",
+                "plant": {
+                    "plans/changes/demo/spec.md": "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n"
+                },
+            }
+        ],
     )
     gate_red_then_green(LocalCommands(monkeypatch), red, reds=2)
-    assert world.run("draft") != 0
-    assert len(world.calls("codex")) == 2, "the refusal must come at the GLM attempt, after both Codex attempts"
-    assert world.calls("claude") == [], "a Z.ai draft call started on an expired subscription"
+    assert world.run("draft") == 0
+    assert len(world.calls("codex")) == 2 and len(world.calls("claude")) == 1, "Sonnet must run after both Codex"
     captured = capsys.readouterr()
-    assert "the Z.ai subscription for glm-5.4 expired on 2026-12-08" in captured.out + captured.err
+    assert "Z.ai subscription" not in captured.out + captured.err
 
 
 # ---------------------------------------------------------------------------

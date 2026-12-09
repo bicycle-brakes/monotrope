@@ -266,13 +266,32 @@ def test_work_route_order() -> None:
     assert labels(walk, ["check_failed", "check_failed"]) == [item.label for item in implement]
     walk = stage2_routes.RouteWalk(repair, announce=quiet[0])
     assert labels(walk, ["check_failed"] * 3) == [item.label for item in repair]
-    # Legacy `when` accepts every ordinary event until the orchestrator migrates it.
+    # The shipped `on: [check_failed]` advances implement only after a failed post-run check.
     walk = stage2_routes.RouteWalk(implement, announce=quiet[0])
-    assert labels(walk, ["call_failed"]) == [item.label for item in implement]
-    # The planned explicit trigger advances only after a failed post-run check.
-    explicit = [implement[0], route(CODEX, implement[1].label, ["check_failed"])]
-    walk = stage2_routes.RouteWalk(explicit, announce=quiet[0])
     assert labels(walk, ["call_failed"]) == [implement[0].label]
+
+
+SHIPPED_LABELS = {
+    "bounded_explore": ["haiku"],
+    "draft": ["codex", "codex-repair", "sonnet"],
+    "spec_review": ["opus", "fallback"],
+    "implement": ["sonnet", "codex"],
+    "repair": ["codex", "codex-repair", "stage-1"],
+    "review": ["codex"],
+}
+
+
+def test_shipped_registry_carries_the_runner_labels_and_no_when() -> None:
+    """Plan, after the accepted attempt: every route has the runner's label, and no route keeps `when`."""
+    data = yaml.safe_load((REPO_ROOT / "model-registry.yaml").read_text(encoding="utf-8"))
+    for name, expected in SHIPPED_LABELS.items():
+        assert [item.get("label") for item in data["steps"][name]["routes"]] == expected, name
+    for name in ("explore", "implement", "repair"):
+        assert [item.get("label") for item in data["stage1"][name]["routes"]] == ["stage-1"], name
+    routes = [item for block in (data["steps"], data["stage1"]) for step in block.values() for item in step.get("routes", [])]
+    assert routes and not [item for item in routes if "when" in item], "a shipped route keeps the legacy when"
+    for trio in ("repository", "online"):
+        assert data["research_swarm"]["seats"][trio].get("count") == 3, trio
 
 
 def test_codex_draft_and_review_effort(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

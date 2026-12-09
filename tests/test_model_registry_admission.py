@@ -175,7 +175,7 @@ REGISTRY_FAULTS = {
     "route-key": (lambda d: d["steps"]["draft"]["routes"][0].update(extra=1), "steps.draft.routes[0]"),
     "route-model": (lambda d: d["steps"]["draft"]["routes"][0].update(model="ghost"), "steps.draft.routes[0]"),
     "route-attempts": (lambda d: d["steps"]["review"]["routes"][0].update(attempts=0), "attempts"),
-    "later-route-without-when": (lambda d: d["steps"]["draft"]["routes"][1].pop("when"), "when"),
+    "later-route-without-on": (lambda d: d["steps"]["draft"]["routes"][1].pop("on"), "lacks on"),
     "explore-data-class": (lambda d: d["steps"]["explore"].update(data_class="framework"), "steps.explore"),
     "class-missing": (lambda d: d["steps"]["explore"]["by_class"].pop("spike"), "by_class"),
     "class-target": (lambda d: d["steps"]["explore"]["by_class"].update(bounded="nowhere"), "by_class.bounded"),
@@ -278,10 +278,11 @@ def test_registry_resolution_returns_declared_records_without_dispatch(
         registry.seat,
         registry.manual,
         registry.agent,
-        registry.failure_patterns,
     ):
         with pytest.raises(model_registry.RegistryError, match="ghost"):
             resolve("ghost")
+    # An endpoint without a pattern record recognises no failure (model-registry-routes, criteria 7 and 8).
+    assert registry.failure_patterns("ghost") == []
 
 
 # ---------------------------------------------------------------------------

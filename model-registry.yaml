@@ -45,7 +45,8 @@ steps:
   bounded_explore:
     data_class: framework
     routes:
-      - endpoint: claude-code-plan
+      - label: haiku
+        endpoint: claude-code-plan
         model: claude-haiku-5-5
         effort: null
         timeout_seconds: null
@@ -55,78 +56,88 @@ steps:
     # Phases 2, 2b and 3.
     data_class: framework
     routes:
-      - endpoint: openai-codex
+      - label: codex
+        endpoint: openai-codex
         model: gpt-6.1-terra
         effort: high
         timeout_seconds: null
         attempts: 1
-      - endpoint: openai-codex
+      - label: codex-repair
+        endpoint: openai-codex
         model: gpt-6.1-terra
         effort: high
         timeout_seconds: null
         attempts: 1
-        when: the first draft attempt failed
-      - endpoint: claude-code-plan
+        "on": [call_failed, check_failed, timed_out, unreadable]
+      - label: sonnet
+        endpoint: claude-code-plan
         model: claude-sonnet-5-5
         effort: medium
         timeout_seconds: null
         attempts: 1
-        when: two Codex draft attempts failed
+        "on": [call_failed, check_failed, timed_out, unreadable]
 
   spec_review:
     # Phase 2a (ADR 0016).
     data_class: framework
     routes:
-      - endpoint: claude-code-plan
+      - label: opus
+        endpoint: claude-code-plan
         model: claude-opus-5-5
         effort: xhigh
         timeout_seconds: 1800
         attempts: 2
         retry_pause_seconds: 30
-      - endpoint: opencode-go
+      - label: fallback
+        endpoint: opencode-go
         model: deepseek-v4.1-flash
         effort: null
         timeout_seconds: 1800
         attempts: 1
-        when: both Opus attempts failed
+        "on": [call_failed, timed_out, unreadable]
 
   implement:
     # Phase 4.
     data_class: framework
     routes:
-      - endpoint: claude-code-plan
+      - label: sonnet
+        endpoint: claude-code-plan
         model: claude-sonnet-5-5
         effort: medium
         timeout_seconds: null
         attempts: 1
-      - endpoint: openai-codex
+      - label: codex
+        endpoint: openai-codex
         model: gpt-6.1-terra
         effort: medium
         timeout_seconds: null
         attempts: 1
-        when: the first implement post-run check failed
+        "on": [check_failed]
 
   repair:
     # Taken findings (ADR 0017).
     data_class: framework
     routes:
-      - endpoint: openai-codex
+      - label: codex
+        endpoint: openai-codex
         model: gpt-6.1-terra
         effort: medium
         timeout_seconds: null
         attempts: 1
-      - endpoint: openai-codex
+      - label: codex-repair
+        endpoint: openai-codex
         model: gpt-6.1-terra
         effort: medium
         timeout_seconds: null
         attempts: 1
-        when: the first Codex post-run check failed
-      - endpoint: claude-code-plan
+        "on": [check_failed]
+      - label: stage-1
+        endpoint: claude-code-plan
         model: claude-sonnet-5-5
         effort: medium
         timeout_seconds: null
         attempts: 1
-        when: two Codex post-run checks failed
+        "on": [check_failed]
 
   review_loop:
     # Phase 4b (ADR 0021): the round's rung of the ladder. Members are derived.
@@ -140,7 +151,8 @@ steps:
     # Phase 6; a re-check is a fresh read-only session.
     data_class: framework
     routes:
-      - endpoint: openai-codex
+      - label: codex
+        endpoint: openai-codex
         model: gpt-6.1-terra
         effort: high
         timeout_seconds: null
@@ -154,7 +166,8 @@ stage1:
   explore:
     data_class: framework
     routes:
-      - endpoint: claude-code-plan
+      - label: stage-1
+        endpoint: claude-code-plan
         model: claude-haiku-5-5
         effort: null
         timeout_seconds: null
@@ -162,7 +175,8 @@ stage1:
   implement:
     data_class: framework
     routes:
-      - endpoint: claude-code-plan
+      - label: stage-1
+        endpoint: claude-code-plan
         model: claude-sonnet-5-5
         effort: medium
         timeout_seconds: null
@@ -170,7 +184,8 @@ stage1:
   repair:
     data_class: framework
     routes:
-      - endpoint: claude-code-plan
+      - label: stage-1
+        endpoint: claude-code-plan
         model: claude-sonnet-5-5
         effort: medium
         timeout_seconds: null
@@ -226,6 +241,7 @@ research_swarm:
       data_class: framework
       policy: cost_filled
       endpoint: opencode-go
+      count: 3
       preferred:
         - endpoint: claude-code-plan
           model: claude-haiku-5-5
@@ -233,6 +249,7 @@ research_swarm:
       data_class: public-web
       policy: cost_filled
       endpoint: opencode-go
+      count: 3
 
 # ---------------------------------------------------------------------------
 # Manual phases: run by the orchestrating session itself. Declared and checked;
