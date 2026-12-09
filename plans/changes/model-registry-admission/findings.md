@@ -608,3 +608,5 @@ Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claud
 > tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-3-20261208T232021051288Z-dd917976.md
 > ````
+
+Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1513 files, 7130 commits, 12 rules.

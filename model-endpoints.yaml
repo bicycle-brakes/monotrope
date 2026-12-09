@@ -526,7 +526,7 @@ endpunkte:
       version `tools/pi/package.json` declares, the repository's own install
       (ADR 0019) — only. The loop runs until a round is clean (ADR 0021):
       round 1 is the discovered free-model swarm, round 2 the parallel
-      `flash_swarm`, then one eligible `review_ladder` model per round, cheapest first:
+      Flash swarm (the `flash` subgroup), then one eligible `review_ladder` model per round, cheapest first:
       the runner orders the set by `anfragen_5h` descending, ties by id, a
       model without the value last and named. A Flash member that fails is
       replaced by the cheapest admitted model not in the round and not yet
@@ -649,8 +649,8 @@ research_swarm:
   # Analysis Intelligence Index, read live at each preparation, and a
   # recommendation. The orchestrator asks the maintainer which models to use
   # before the run; a different answer goes back as `prepare-explore --seats`
-  # and is never silently replaced. A `modelle_terms` record alone admits a Go
-  # model for research; its `purposes` say for what else. Go seats
+  # and is never silently replaced. A `modelle_terms` record admits a Go
+  # model for research when its `purposes` name `research`. Go seats
   # name no model since 2026-10-21: the Flash models change too often (Q-18).
   repository_seats:
     - {endpoint: opencode-go}
@@ -679,8 +679,8 @@ research_swarm:
 # exit, the call limit, an empty or unreadable answer) the runner waits
 # `pause_seconds` and retries Opus once; a second failure runs the fallback
 # model through the runner's Pi on `fallback_endpoint`, after the leak check.
-# The fallback must be a model the endpoint's `modelle_terms` admits with a current
-# terms reading. Switching the fallback model is one value: an existing
+# The fallback must be a model the endpoint's `modelle_terms` admits with the
+# `spec_review_fallback` purpose and a current terms reading. Switching the fallback model is one value: an existing
 # fallback block keeps the model it records, so a switch never voids a written
 # review. `fallback_endpoint` itself admits only `opencode-go` today; the runner
 # refuses any other endpoint.
