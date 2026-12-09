@@ -170,6 +170,7 @@ REGISTRY_FAULTS = {
     "manual-timeout": (lambda d: d["manual"]["verify"].update(timeout_seconds=5), "manual.verify"),
     "manual-attempts": (lambda d: d["manual"]["commit"].update(attempts=1), "manual.commit"),
     "manual-empty-model": (lambda d: d["manual"]["interview"].update(model=""), "manual.interview"),
+    "manual-integer-phase": (lambda d: d["manual"]["verify"].update(phase=42), "manual.verify.phase"),
     "route-effort": (lambda d: d["steps"]["draft"]["routes"][0].update(effort="huge"), "steps.draft.routes[0]"),
     "route-key": (lambda d: d["steps"]["draft"]["routes"][0].update(extra=1), "steps.draft.routes[0]"),
     "route-model": (lambda d: d["steps"]["draft"]["routes"][0].update(model="ghost"), "steps.draft.routes[0]"),
@@ -264,7 +265,7 @@ def test_registry_resolution_returns_declared_records_without_dispatch(
     assert registry.probe("free") == data["availability_probes"]["free"]
     assert registry.research_role("judge") == data["research_swarm"]["roles"]["judge"]
     assert registry.seat("online") == data["research_swarm"]["seats"]["online"]
-    assert registry.manual("verify")["model"] == data["manual"]["verify"]["model"]
+    assert registry.manual("verify") == data["manual"]["verify"]
     assert registry.agent("explorer") == data["agents"]["explorer"]
     assert registry.failure_patterns("openai-codex") == []
     registry.step("review")["routes"].clear()

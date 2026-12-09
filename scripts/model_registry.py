@@ -199,9 +199,6 @@ def _manual(block: object) -> None:
         where = f"manual.{name}"
         record = _mapping(record, where)
         _keys(record, where, ("phase", "model"))
-        phase = record["phase"]
-        if type(phase) is int:
-            record["phase"] = str(phase)
         _text(record["phase"], f"{where}.phase")
         _text(record["model"], f"{where}.model")
 

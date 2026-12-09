@@ -243,10 +243,10 @@ manual:
     phase: 1a
     model: orchestrating session
   verify:
-    phase: 5
+    phase: "5"
     model: orchestrating session
   commit:
-    phase: 7
+    phase: "7"
     model: orchestrating session
   # The hand-run paths of a spike (decisions.md S-4): its spec review and its
   # review are read by the orchestrating session, not dispatched by the runner.
@@ -254,7 +254,7 @@ manual:
     phase: 2a
     model: orchestrating session
   spike_review:
-    phase: 6
+    phase: "6"
     model: orchestrating session
 
 # ---------------------------------------------------------------------------
