@@ -40,6 +40,7 @@ from uuid import uuid4
 
 import leakcheck
 import model_admission
+import model_registry
 import stage2_go
 import stage2_research_map
 import stage2_swarm
@@ -48,7 +49,6 @@ import yaml
 
 GO = "opencode-go"
 PROBE_TEXT = "Availability probe only. Reply with OK. Do not review code or request tools."
-PROBE_SECONDS = 60
 CATALOG_SECONDS = 70
 STATE_LABELS = {
     "selected": "selected",
@@ -58,12 +58,31 @@ STATE_LABELS = {
     "not-probed": "not probed",
 }
 
-# A probe's first limit, and the one longer retry a timed-out probe gets (R-7 of the review-swarm review).
-PROBE_SECONDS = 60
-PROBE_RETRY_SECONDS = 180
-# A free model's probe carries a real-size prompt (bead k9rw), so it gets twice the small probe's limits.
-FREE_PROBE_SECONDS = 120
-FREE_PROBE_RETRY_SECONDS = 360
+
+def probe_limits(runner, root: Path, free: bool = False) -> tuple[int, int]:
+    """A probe's first limit, and the one longer retry a timed-out probe gets (R-7 of the review-swarm review).
+
+    Both come from the registry's `availability_probes`; a free model's probe carries a real-size prompt
+    (bead k9rw), so the registry gives it its own, longer limits.
+    """
+    del runner  # every caller passes its runner; the limits come from the registry alone
+    registry = model_registry.load_for(root, Path(__file__).resolve().parent.parent)
+    record = registry.probe("free" if free else "paid")
+    return record["timeout_seconds"], record["retry_timeout_seconds"]
+
+
+def _shipped_probe_limits() -> dict[str, tuple[int, int]]:
+    """The shipped registry's probe limits, for readers (tests, reports) that name no working tree."""
+    registry = model_registry.load(Path(__file__).resolve().parent.parent)
+    return {
+        name: (registry.probe(name)["timeout_seconds"], registry.probe(name)["retry_timeout_seconds"])
+        for name in ("paid", "free")
+    }
+
+
+# Views of the shipped registry only: no probe reads them, every probe reads `probe_limits` at its call.
+PROBE_SECONDS, PROBE_RETRY_SECONDS = _shipped_probe_limits()["paid"]
+FREE_PROBE_SECONDS, FREE_PROBE_RETRY_SECONDS = _shipped_probe_limits()["free"]
 
 
 def now() -> dt.datetime:
@@ -494,10 +513,12 @@ def probe_go(
     *,
     admission=None,
     verb: str = "prepare-explore",
-    timeout_seconds: int = PROBE_SECONDS,
+    timeout_seconds: int | None = None,
     text: str = PROBE_TEXT,
 ) -> None:
     """One tool-free Go probe: pinned Pi wrapper, no tools, scratch directories, one text, one limit.
+
+    Without a `timeout_seconds` the registry's paid-probe limit applies.
 
     `text` is the small static probe, or a free model's real-size one; the leak check sees the same text.
 
@@ -511,6 +532,8 @@ def probe_go(
     review), and the longer try must use the same probe.
     """
     _checked_probe(runner, root, change, GO, model, audit, admission, verb, text)
+    if timeout_seconds is None:
+        timeout_seconds = probe_limits(runner, root)[0]
     policy = go_policy(runner, root)
     row = stage2_go.definition_of(store or {}, GO, model)
     if row is None:
@@ -594,6 +617,7 @@ def probe_go(
 def probe_claude(runner, root: Path, change: str, model: str, audit: list[str]) -> None:
     """One tool-free probe through the official Claude Code client: no tools, restricted, no session."""
     _checked_probe(runner, root, change, "claude-code-plan", model, audit)
+    probe_seconds = probe_limits(runner, root)[0]
     command = [
         "claude",
         "-p",
@@ -617,8 +641,8 @@ def probe_claude(runner, root: Path, change: str, model: str, audit: list[str]) 
             Path(tmp),
             runner.foreign_env({}),
             None,
-            timeout=PROBE_SECONDS,
-            limit=f"the probe limit of {PROBE_SECONDS} seconds",
+            timeout=probe_seconds,
+            limit=f"the probe limit of {probe_seconds} seconds",
         )
     if done.returncode != 0:
         raise _failed(runner, "claude", done, f"exit {done.returncode}", None)
@@ -791,8 +815,13 @@ class _ProbeAudit(list[str]):
 class _Selection:
     """One preparation: model outcomes, the substitute pool and the lazy, unique probes."""
 
-    def __init__(self, root, change, runner, data, rule, catalog) -> None:
+    def __init__(self, root, change, runner, data, rule, catalog, seats=None) -> None:
         self.root, self.change, self.runner, self.rule = root, change, runner, rule
+        # The trios this preparation seats: the registry's layout with any one-run choice, else the declaration's.
+        layout = seats or {
+            "repository": data["research_swarm"]["repository_seats"],
+            "online": data["research_swarm"]["online_seats"],
+        }
         self.data = data
         self.go = _endpoint(data, GO) or {}
         self.catalog = {item["id"]: item for item in catalog["models"]}
@@ -805,19 +834,14 @@ class _Selection:
         ids = {
             *self.catalog,
             *(self.go.get("modelle_terms") or {}),
-            *(
-                seat["model"]
-                for name in ("repository_seats", "online_seats")
-                for seat in data["research_swarm"][name]
-                if seat["endpoint"] == GO and "model" in seat
-            ),
+            *(seat["model"] for trio in layout.values() for seat in trio if seat["endpoint"] == GO and "model" in seat),
         }
         for model in sorted(ids):
             if model.endswith("-free"):
                 continue
             self.models[f"{GO}/{model}"] = self._go_outcome(model)
-        for name in ("repository_seats", "online_seats"):
-            for seat in data["research_swarm"][name]:
+        for trio in layout.values():
+            for seat in trio:
                 if seat["endpoint"] != GO:
                     self.models.setdefault(f"{seat['endpoint']}/{seat['model']}", self._claude_outcome(seat))
         self.pool = [
@@ -997,7 +1021,7 @@ def probe_free_research(selection: _Selection, selected: list[str]) -> tuple[lis
     reachable: list[str] = []
     failed: dict[str, str] = {}
     for model in selected:
-        for limit in (FREE_PROBE_SECONDS, FREE_PROBE_RETRY_SECONDS):
+        for limit in probe_limits(runner, root, free=True):
             try:
                 probe_go(
                     runner,
@@ -1140,8 +1164,92 @@ def intelligence_lines(state: dict) -> list[str]:
     return lines
 
 
-def chosen_seats(seats: dict[str, list[dict]], choice: dict[str, list[str]] | None, runner) -> dict[str, list[dict]]:
-    """The declared seats with the maintainer's Go models in place of the open or pinned Go seats, in order."""
+SEAT_CLASS = {"repository": "framework", "online": "public-web"}
+
+
+def registry_layout(registry, label: str, endpoint_layout: list[dict], notices: list[str]) -> list[dict]:
+    """One trio's seats: the registry's declared count and pinned preferred seats, else the endpoint layout.
+
+    A declared `count` always wins: the preferred seats first, then open seats of the policy's endpoint up to
+    the count. While the declaration omits a count (a transition only) the existing endpoint layout is used
+    and a notice says so.
+    """
+    seat = registry.seat(label)
+    count = seat.get("count")
+    if count is None:
+        notices.append(
+            f"research seats {label}: the registry declares no count; the endpoint layout is used until it does."
+        )
+        return [dict(item) for item in endpoint_layout]
+    pinned = [{"endpoint": item["endpoint"], "model": item["model"]} for item in seat.get("preferred", [])]
+    return [*pinned, *({"endpoint": seat["endpoint"]} for _ in range(count - len(pinned)))]
+
+
+def resolve_override(root: Path, runner, label: str, item: str) -> dict:
+    """One `--seats` item (`<model>` or `<endpoint>:<model>`) as a seat, admitted for research, or a refusal.
+
+    A bare model resolves to the one endpoint that declares it (a free Go model is declared by the free
+    policy); a model declared on several endpoints needs the endpoint named, and an endpoint that does not
+    declare the model is refused. Admission is the shared research decision with its read and valid terms; a
+    free Go model keeps its exemption from the terms.
+    """
+    data = read_declaration(root)
+    if isinstance(data, str):
+        raise runner.Refused(data)
+    entries = [entry for entry in data.get("endpunkte") or [] if isinstance(entry, dict)]
+    names = {entry.get("name") for entry in entries}
+    head, sep, tail = item.partition(":")
+    named, model = (head, tail) if sep and head in names else (None, item)
+    free_policy = None
+    go_entry = next((entry for entry in entries if entry.get("name") == GO), None)
+    if go_entry is not None and isinstance(go_entry.get("free_stage"), dict):
+        free_policy = model_admission.free_policy(go_entry["free_stage"])
+    is_free = (
+        free_policy is not None
+        and model not in free_policy.exclude
+        and (model in free_policy.include or (bool(free_policy.suffix) and model.endswith(free_policy.suffix)))
+        and model not in model_admission.declared_ids(go_entry or {})
+    )
+    declaring = [entry["name"] for entry in entries if model in model_admission.declared_ids(entry)]
+    if is_free:
+        declaring.append(GO)
+    if named is None:
+        if not declaring:
+            raise runner.Refused(f"--seats {label}: no endpoint declares the model {model}.")
+        if len(declaring) > 1:
+            raise runner.Refused(
+                f"--seats {label}: {model} is declared on several endpoints ({', '.join(declaring)}); "
+                f"name one as <endpoint>:{model}."
+            )
+        endpoint = declaring[0]
+    elif named not in declaring:
+        raise runner.Refused(f"--seats {label}: the endpoint {named} does not declare the model {model}.")
+    else:
+        endpoint = named
+    if endpoint == GO and is_free:
+        problem = model_admission.decide(data, GO, model, data_class=SEAT_CLASS[label], membership="free")
+    else:
+        problem = research_probe_problem(runner, root, endpoint, model, SEAT_CLASS[label])
+    if problem:
+        raise runner.Refused(f"--seats {label}: {endpoint}/{model} is not admitted for research: {problem}")
+    return {"endpoint": endpoint, "model": model, "chosen": True}
+
+
+def override_record(seats: dict[str, list[dict]]) -> list[str]:
+    """`<role>=<model>` for every seat a one-run `--seats` choice put in place, in seat order."""
+    return [f"{label}={seat['model']}" for label, trio in seats.items() for seat in trio if seat.get("chosen")]
+
+
+def chosen_seats(
+    seats: dict[str, list[dict]], choice: dict[str, list[str]] | None, runner, root: Path | None = None
+) -> dict[str, list[dict]]:
+    """The seats with the maintainer's one-run choice in place.
+
+    A list as long as the trio's Go seats keeps its present meaning (the pinned seat stays); a list as long as
+    the whole trio replaces every seat in the registry's seat order, the pinned seat first; any other length is
+    refused with both lengths named. With a `root` each item resolves through `resolve_override`; without
+    one a bare model is a Go model.
+    """
     if not choice:
         return seats
     result = {}
@@ -1151,13 +1259,26 @@ def chosen_seats(seats: dict[str, list[dict]], choice: dict[str, list[str]] | No
             result[label] = trio
             continue
         go_seats = [number for number, seat in enumerate(trio) if seat["endpoint"] == GO]
-        if len(models) != len(go_seats) or len(set(models)) != len(models):
+        if len(set(models)) != len(models):
             raise runner.Refused(
                 f"--seats {label} names {len(models)} models; the trio has {len(go_seats)} distinct Go seats."
             )
+        if len(models) == len(go_seats):
+            targets = go_seats
+        elif len(models) == len(trio):
+            targets = list(range(len(trio)))
+        else:
+            raise runner.Refused(
+                f"--seats {label} names {len(models)} models; the trio has {len(go_seats)} distinct Go seats, "
+                f"or {len(trio)} seats in all."
+            )
         updated = [dict(seat) for seat in trio]
-        for number, model in zip(go_seats, models, strict=True):
-            updated[number] = {"endpoint": GO, "model": model, "chosen": True}
+        for number, model in zip(targets, models, strict=True):
+            updated[number] = (
+                resolve_override(root, runner, label, model)
+                if root is not None
+                else {"endpoint": GO, "model": model, "chosen": True}
+            )
         result[label] = updated
     unknown = set(choice) - set(seats)
     if unknown:
@@ -1188,7 +1309,16 @@ def prepare_research(
     neighbours = given_neighbours(root, change, runner)
     runner.require_pi()
     block = data["research_swarm"]
-    seats = chosen_seats({"repository": block["repository_seats"], "online": block["online_seats"]}, choice, runner)
+    notices: list[str] = []
+    registry = model_registry.load_for(root, Path(__file__).resolve().parent.parent)
+    layout = {
+        label: registry_layout(registry, label, block[f"{label}_seats"], notices) for label in ("repository", "online")
+    }
+    for notice in notices:
+        print(f"Notice: {notice}")
+    seats = chosen_seats(layout, choice, runner, root)
+    # The one-run choice, kept on the run's identity line: every seat the maintainer's `--seats` put in place.
+    overrides = override_record(seats)
     go_entry = _endpoint(data, GO) or {}
     declared = go_entry.get("modelle_terms")
     # Every declared Go model is classified against the fresh overlay, so each skip carries its own reason.
@@ -1211,7 +1341,7 @@ def prepare_research(
         if error.exit_code == 2:
             raise runner.Refused(str(error)) from error
         raise runner.CallFailed(f"the Go catalog is unmeasured: {error}; no probe or research call starts.") from error
-    selection = _Selection(root, change, runner, data, rule, catalog)
+    selection = _Selection(root, change, runner, data, rule, catalog, seats)
     chosen = {label: selection.fill(label, trio) for label, trio in seats.items()}
     # One designated spare per trio (S-18, criterion 7): probed here, so a mid-run
     # swap has a reachable candidate without ever probing during the run. The two
@@ -1263,6 +1393,7 @@ def prepare_research(
             "policy": catalog["policy"],
         },
         "seats": chosen,
+        "seats_override": overrides,
         "unfilled": {
             label: [number + 1 for number, item in enumerate(items) if item is None] for label, items in chosen.items()
         },
@@ -1345,8 +1476,12 @@ def consume_research(root: Path, change: str, token: str | None, runner, klass: 
     return {**state, "report_id": token}
 
 
-def research_roles(state: dict, data: dict) -> dict:
-    """The graph's roles from the consumed selection: seats from the receipt, Opus roles from the declaration."""
+def research_roles(state: dict, data: dict, registry=None) -> dict:
+    """The graph's roles from the consumed selection: seats from the receipt, the three roles from the registry.
+
+    With a `registry` (the run's own) each role's endpoint, model and effort are the registry's declaration;
+    without one the declaration's models are read as before (callers that name no registry).
+    """
     block = data["research_swarm"]
     paid = block["paid_endpoint"]
 
@@ -1354,14 +1489,25 @@ def research_roles(state: dict, data: dict) -> dict:
         return {"endpoint": item["endpoint"], "model": item["model"]}
 
     repository = [seat(item) for item in state["seats"]["repository"]]
-    opus = {"endpoint": paid, "model": block["judge"], "effort": "xhigh"}
+    if registry is not None:
+
+        def declared(name: str) -> dict:
+            record = registry.research_role(name)
+            return {key: record[key] for key in ("endpoint", "model", "effort")}
+
+        topic_author, finder_merge, judge = (declared(name) for name in ("topic_author", "finder_merge", "judge"))
+    else:
+        opus = {"endpoint": paid, "model": block["judge"], "effort": "xhigh"}
+        judge = opus
+        finder_merge = {**opus, "model": block.get("finder_merge", block["judge"])}
+        topic_author = {**opus, "model": block["topic_author"], "effort": "high"}
     return {
         "finder_agents": [dict(item) for item in repository],
         "repository_agents": repository,
         "online_agents": [seat(item) for item in state["seats"]["online"]],
-        "finder_merge": {**opus, "model": block.get("finder_merge", block["judge"])},
-        "topic_author": {**opus, "model": block["topic_author"], "effort": "high"},
-        "judge": opus,
+        "finder_merge": finder_merge,
+        "topic_author": topic_author,
+        "judge": judge,
     }
 
 
@@ -1476,7 +1622,7 @@ def prepare(root: Path, change: str, runner) -> None:
         if model in skipped:
             continue
         is_free = model in free["selected"] and free_text is not None
-        limits = (FREE_PROBE_SECONDS, FREE_PROBE_RETRY_SECONDS) if is_free else (PROBE_SECONDS, PROBE_RETRY_SECONDS)
+        limits = probe_limits(runner, root, free=is_free)
         # A probe that only ran out of time is tried once more with a longer limit: a slow but
         # reachable model must not disappear from the run silently (R-7 of the review-swarm review).
         for attempt, limit in enumerate(limits, 1):

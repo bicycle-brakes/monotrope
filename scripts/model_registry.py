@@ -13,6 +13,7 @@ import re
 from pathlib import Path
 
 import model_admission
+import stage2_routes
 import venv_guard  # noqa: F401
 import yaml
 
@@ -35,7 +36,7 @@ SEATS = ("repository", "online")
 MANUAL = ("interview", "verify", "commit", "spike_spec_review", "spike_review")
 EFFORTS = (None, "low", "medium", "high", "xhigh", "max")
 ROUTE_REQUIRED = ("endpoint", "model", "effort", "timeout_seconds", "attempts")
-ROUTE_OPTIONAL = ("when", "retry_pause_seconds")
+ROUTE_OPTIONAL = ("when", "on", "label", "retry_pause_seconds")
 
 
 class RegistryError(ValueError):
@@ -105,8 +106,27 @@ def _route(route: object, where: str, first: bool, declared: _Declaration) -> No
         _whole(route["timeout_seconds"], f"{where}.timeout_seconds")
     if "retry_pause_seconds" in route:
         _whole(route["retry_pause_seconds"], f"{where}.retry_pause_seconds", 0)
-    if not first or "when" in route:
-        _text(route.get("when"), f"{where}.when")
+    if "label" in route:
+        label = route["label"]
+        if not isinstance(label, str) or stage2_routes.LABEL.fullmatch(label) is None:
+            raise RegistryError(f"{where}.label must be lower-case letters, digits and hyphens")
+    if "on" in route and "when" in route:
+        raise RegistryError(f"{where} declares both on and the legacy when")
+    if "on" in route:
+        if first:
+            raise RegistryError(f"{where}.on is refused on the first route")
+        events = route["on"]
+        if not isinstance(events, list) or not events:
+            raise RegistryError(f"{where}.on must be a non-empty list of route events")
+        for event in events:
+            if event in stage2_routes.UNDECLARABLE:
+                raise RegistryError(f"{where}.on may not declare {event}: it is decided by the runner")
+            if event not in stage2_routes.ORDINARY:
+                raise RegistryError(f"{where}.on names an unknown event {event!r}")
+    if "when" in route:
+        _text(route["when"], f"{where}.when")
+    if not first and "on" not in route and "when" not in route:
+        raise RegistryError(f"{where} lacks on (or the legacy when)")
 
 
 def _route_step(record: object, where: str, declared: _Declaration, first_round: bool = False) -> None:
@@ -116,16 +136,21 @@ def _route_step(record: object, where: str, declared: _Declaration, first_round:
     routes = record["routes"]
     if not isinstance(routes, list) or not routes:
         raise RegistryError(f"{where}.routes must be a non-empty list")
+    labels: set[str] = set()
     for number, route in enumerate(routes):
         _route(route, f"{where}.routes[{number}]", number == 0, declared)
+        label = route.get("label", stage2_routes.default_label(number + 1))
+        if label in labels:
+            raise RegistryError(f"{where}.routes[{number}].label {label!r} repeats within the step")
+        labels.add(label)
     if "first_round" in record:
         _mapping(record["first_round"], f"{where}.first_round")
 
 
-def _policy(record: object, where: str, declared: _Declaration, timed: bool = False) -> None:
+def _policy(record: object, where: str, declared: _Declaration, timed: bool = False, counted: bool = False) -> None:
     record = _mapping(record, where)
     required = ("policy", "endpoint", "data_class", *(("reviewer_timeout_seconds",) if timed else ()))
-    _keys(record, where, required, ("preferred",))
+    _keys(record, where, required, ("preferred", "count") if counted else ("preferred",))
     if record["policy"] != "cost_filled":
         raise RegistryError(f"{where}.policy must be cost_filled")
     declared.endpoint(record["endpoint"], where)
@@ -141,6 +166,10 @@ def _policy(record: object, where: str, declared: _Declaration, timed: bool = Fa
             item = _mapping(item, place)
             _keys(item, place, ("endpoint", "model"))
             declared.model(item["endpoint"], item["model"], place)
+    if "count" in record:
+        size = _whole(record["count"], f"{where}.count")
+        if size < len(record.get("preferred", [])):
+            raise RegistryError(f"{where}.count is smaller than the preferred-seat list")
 
 
 def _steps(steps: object, declared: _Declaration) -> None:
@@ -187,7 +216,7 @@ def _research(block: object, declared: _Declaration) -> None:
     seats = _mapping(block["seats"], "research_swarm.seats")
     _keys(seats, "research_swarm.seats", SEATS)
     for name, record in seats.items():
-        _policy(record, f"research_swarm.seats.{name}", declared)
+        _policy(record, f"research_swarm.seats.{name}", declared, counted=True)
 
 
 def _manual(block: object) -> None:
@@ -283,6 +312,44 @@ class Registry:
     def stage1(self, name: str) -> dict:
         return self._get(self._data["stage1"], name, "stage1 route")
 
+    def routes(self, name: str, stage1: bool = False) -> list[stage2_routes.Route]:
+        """The step's ordered routes, normalised: a default label, `on` (a legacy `when` reads as all four).
+
+        `stage1` selects the `--stage2-off` routes of the verb instead of its foreign-model routes.
+        """
+        record = self.stage1(name) if stage1 else self.step(name)
+        found: list[stage2_routes.Route] = []
+        for number, item in enumerate(record["routes"], 1):
+            legacy = "when" in item and "on" not in item
+            if "on" in item:
+                events = tuple(item["on"])
+            elif legacy or number > 1:
+                events = stage2_routes.ORDINARY
+            else:
+                events = ()
+            found.append(
+                stage2_routes.Route(
+                    endpoint=item["endpoint"],
+                    model=item["model"],
+                    effort=item["effort"],
+                    timeout_seconds=item["timeout_seconds"],
+                    attempts=item["attempts"],
+                    pause_seconds=item.get("retry_pause_seconds", 0),
+                    on=events,
+                    label=item.get("label", stage2_routes.default_label(number)),
+                    legacy_when=legacy and number > 1,
+                )
+            )
+        return found
+
+    def trio_count(self, name: str) -> int | None:
+        """The declared seat count of a research trio, or None while the declaration omits it."""
+        return self.seat(name).get("count")
+
+    def reviewer_timeout_seconds(self) -> int:
+        """The limit of one reviewer call of a review-loop round."""
+        return self.step("review_loop")["reviewer_timeout_seconds"]
+
     def probe(self, name: str) -> dict:
         return self._get(self._data["availability_probes"], name, "availability probe")
 
@@ -320,6 +387,14 @@ class _UniqueRegistryLoader(yaml.SafeLoader):
                     raise RegistryError(f"duplicate registry key {key!r}")
                 seen.add(key)
         return super().construct_mapping(node, deep=deep)
+
+
+def load_for(root: Path, fallback: Path) -> Registry:
+    """The registry of the working tree `root`, or the `fallback` checkout's when the tree carries none.
+
+    A tree with its own `model-registry.yaml` is always read from itself, never mixed with the fallback.
+    """
+    return load(root if (root / "model-registry.yaml").is_file() else fallback)
 
 
 def load(root: Path) -> Registry:

@@ -80,6 +80,7 @@ def test_bead_records_unreadable_export_returns_none(
 import runner_clock_guard  # noqa: E402
 import stage2  # noqa: E402
 import stage2_go  # noqa: E402
+import stage2_routes  # noqa: E402
 import stage2_runs  # noqa: E402
 import time_records  # noqa: E402
 import verify_duration  # noqa: E402
@@ -1330,7 +1331,7 @@ def test_the_remaining_time_never_outlives_the_round_deadline(monkeypatch: pytes
     """R-8 of the review-swarm review: the round's limit is one deadline, not one per call."""
     # Planted fault: the exact fake-clock remaining budget or expiry is wrong.
     clock = FakeClock(monkeypatch, UTC_START)
-    assert stage2.remaining(None) == stage2.REVIEWER_MINUTES * 60
+    assert stage2.remaining(None) == stage2.reviewer_seconds(stage2.REGISTRY_FALLBACK)
     deadline = clock.mono() + 30
     assert 0 < stage2.remaining(deadline) <= 30, "the budget left overpaid or underpaid the deadline"
     clock.run_past(deadline)
@@ -5269,15 +5270,17 @@ def test_each_draft_attempt_has_its_audit_line_and_reason(world: World, monkeypa
         text,
         re.M,
     )
+    # The reason is the shared event vocabulary's prose, never a trigger text of the verb's own.
+    reason = re.escape(stage2_routes.describe("check_failed"))
     assert re.search(
         rf"^Stage-2 call, {day}: draft · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra"
-        rf" · reason the first draft attempt failed · leak check clean over {count}\.$",
+        rf" · reason {reason} · leak check clean over {count}\.$",
         text,
         re.M,
     )
     assert re.search(
-        rf"^Stage-2 call, {day}: draft · attempt 3 · route glm · endpoint glm-coding-plan · model {re.escape(stage2.GLM[1])}"
-        rf" · reason two Codex draft attempts failed · leak check clean over {count}\.$",
+        rf"^Stage-2 call, {day}: draft · attempt 3 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5"
+        rf" · reason {reason} · leak check clean over {count}\.$",
         text,
         re.M,
     )
@@ -11827,8 +11830,8 @@ def test_a_call_over_the_time_limit_is_stopped(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Criterion 4/15: a member that outlasts the limit is stopped; stopping every member fails the attempt."""
-    assert stage2.REVIEWER_MINUTES == 45
-    monkeypatch.setattr(stage2, "REVIEWER_MINUTES", 0.03)
+    assert stage2.reviewer_seconds(world.root) == 45 * 60
+    monkeypatch.setattr(stage2, "reviewer_seconds", lambda _root: 0.03 * 60)
     # Planted fault: simulated expiry fails to stop a reviewer, or a stop consumes the round.
     clock = FakeClock(monkeypatch, UTC_START)
     launched_both = threading.Event()  # no member's clock advance runs before both have launched
@@ -11849,7 +11852,7 @@ def test_a_call_over_the_time_limit_is_stopped(
     handed = programs.waits()
     assert len(handed) == 2, "a stopped member was replaced past the shared expiry"
     assert all(row["outcome"] == "timeout" for row in handed), handed
-    assert all(abs(row["timeout"] - stage2.REVIEWER_MINUTES * 60) < 1e-9 for row in handed), handed
+    assert all(abs(row["timeout"] - 0.03 * 60) < 1e-9 for row in handed), handed
     assert not world.record().exists()
     # Since DL-B-14 the stop names the round's one deadline, which a single member's call shares.
     assert "stopped by the round time limit of" in capsys.readouterr().err
@@ -28466,7 +28469,7 @@ def test_render_table_escapes_a_pipe_in_a_cell() -> None:
 def test_a_replacement_the_deadline_stopped_is_not_consumed(world: World, monkeypatch) -> None:
     """Criterion 9 (DL-B-10): a rung whose launch the deadline prevented writes no call line and is not consumed."""
     _flash_next(world)
-    monkeypatch.setattr(stage2, "REVIEWER_MINUTES", 3 / 60)
+    monkeypatch.setattr(stage2, "reviewer_seconds", lambda _root: 3)
     clock = FakeClock(monkeypatch, UTC_START)
     original = stage2.checked_prompt
     burned: list[str] = []
@@ -28476,7 +28479,7 @@ def test_a_replacement_the_deadline_stopped_is_not_consumed(world: World, monkey
         # later round starts a fresh one and its call must not inherit the planted overspend.
         if endpoint[1] == "mimo-v2.6-pro" and not burned:
             burned.append(endpoint[1])
-            clock.advance(stage2.REVIEWER_MINUTES * 60)
+            clock.advance(3)
         return original(ctx, endpoint, prompt, admission)
 
     monkeypatch.setattr(stage2, "checked_prompt", slow)
@@ -28517,7 +28520,7 @@ def test_a_replacement_admitted_after_the_deadline_is_not_started(world: World, 
     def admission(entry, model):
         problem = original_problem(entry, model)
         if model == "mimo-v2.6-pro" and getattr(in_dispatch, "active", False):
-            clock.advance(stage2.REVIEWER_MINUTES * 60 + 1)
+            clock.advance(stage2.reviewer_seconds(world.root) + 1)
             admission_finished.append(model)
         return problem
 
@@ -28569,7 +28572,7 @@ def test_the_real_declaration_excludes_no_declared_model() -> None:
 def test_a_deadline_stop_names_the_round_limit(world: World, monkeypatch) -> None:
     """Criterion 12 (DL-B-14): a call stopped by the round deadline names that limit, not 45 minutes."""
     _flash_next(world)
-    monkeypatch.setattr(stage2, "REVIEWER_MINUTES", 2 / 60)
+    monkeypatch.setattr(stage2, "reviewer_seconds", lambda _root: 2)
     # Planted fault: the simulated expiry reports the reviewer limit, or no limit at all.
     clock = FakeClock(monkeypatch, UTC_START)
 

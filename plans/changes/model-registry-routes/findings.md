@@ -254,3 +254,194 @@ Spec review commit: 9520382e331378e9b9d5ffde9026b30b9bef232e
 | S-29 | [AMBIGUITY] | SPEC | spec-review-4 | plans/changes/model-registry-routes/spec.md criteria 13 and 19; scripts/stage2_availability.py `chosen_seats`; model-endpoints.yaml `research_swarm.repository_seats` | Today `--seats repository=a,b` must name exactly as many models as the trio has Go seats, and fills them in order; the pinned `claude-code-plan` Haiku seat cannot be named. Criterion 13 makes the pinned seat replaceable, but the spec does not say how one `--seats` value reaches it. Reading A: a trio's list always names all `count` seats and replaces the whole trio. Today's two-model form is then refused, and nobody can override only the open seats while keeping Haiku. Reading B: a list as long as the open seats keeps its present meaning and the pinned seat stays. Only a full-length list replaces the pinned seat too, and which model lands on it depends on a seat order (preferred first, or last as in today's layout) that the spec does not give. Planted case: `--seats repository=x,y` with `count: 3` and one preferred seat. A refuses it; B runs Haiku, x and y. The record form `seats override: <role>=<model>` does not say either whether `<role>` is the trio or a numbered seat. Three `repository=…` entries cannot show which seat was the pinned one, so criterion 13's identity-line check cannot tell a replaced pinned seat from a replaced open one. | Opus | in spec | — |
 | S-30 | MAJOR | SPEC | spec-review-4 | plans/changes/model-registry-routes/spec.md criterion 14; scripts/stage2_availability.py `chosen_seats` (every chosen model written as `endpoint: GO`) | Criterion 14 accepts a model declared on several endpoints only when "an endpoint [is] named", and lets a seat be replaced by a model on its "declaring endpoint", which need not be opencode-go. The spec gives no command-line form for naming an endpoint in a `--seats` value. Today's form `TRIO=model,model` has no endpoint part, and every chosen model is taken as an opencode-go model. The implementer has to invent the syntax and how it is parsed. Until then the refutation case "declared on multiple endpoints without an endpoint named, is accepted" has no defined input. Nor does replacing the pinned Haiku seat with a model on `claude-code-plan`. | Opus | in spec | — |
 | S-31 | [AMBIGUITY] | SPEC | spec-review-4 | plans/changes/model-registry-routes/spec.md criteria 21 and 22; Open decisions [DETAIL] S-17; scripts/stage2.py `SpecReviewBlock.audit_matches` | Criterion 22's refutation names three things that must agree: "its recorded model, heading id and audit-line model". Criterion 21 says only that a new block "records the model" and that its heading shows the id; it does not name a line, key or position for the record. Reading A: the heading id is the record, and no new field is written. New blocks are told from legacy ones only by heading form (a model id against `Opus 5.5`). The case "recorded model disagrees with heading id" then cannot occur, so that part of the refutation is empty. A legacy `fallback <id>` heading also already looks like a recorded block. Reading B: a separate record line is written, in a form the implementer invents. A block with a model-id heading, a matching audit line and no such line is then either checked as legacy or refused, and the spec does not say which. Planted case: `## Phase 2a — claude-opus-5-5, <day>` with a matching audit line and no extra record. A admits it; B with refusal does not. | Opus | in spec | — |
+
+Stage-2 call, 2026-12-09: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1519 files, 7194 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/model-registry-routes/plan.md` +23 -23
+> - `scripts/model_registry.py` +83 -6
+> - `scripts/stage2.py` +376 -174
+> - `scripts/stage2_availability.py` +180 -30
+> - `scripts/stage2_research_run.py` +19 -6
+> - `scripts/stage2_routes.py` +228 -0
+> - `tests/conftest.py` +59 -0
+> - `tests/test_model_registry_admission.py` +7 -113
+> - `tests/test_model_registry_routes.py` +678 -0
+> - `tests/test_stage2.py` +14 -11
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/model_registry.py`, `scripts/stage2.py`, `scripts/stage2_availability.py`, `tests/test_model_registry_routes.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> scripts/stage2.py:5203:9: B007 Loop control variable `attempt` not used within loop body
+>      |
+> 5201 |     failure: CallFailed | None = None
+> 5202 |     refusal: Refused | None = None
+> 5203 |     for attempt, declared in walk:
+>      |         ^^^^^^^ B007
+> 5204 |         endpoint = declared.triple
+> 5205 |         first_route = walk.index == 0
+>      |
+>      = help: Rename unused `attempt` to `_attempt`
+>
+> scripts/stage2_availability.py:62:18: ARG001 Unused function argument: `runner`
+>    |
+> 62 | def probe_limits(runner, root: Path, free: bool = False) -> tuple[int, int]:
+>    |                  ^^^^^^ ARG001
+> 63 |     """A probe's first limit, and the one longer retry a timed-out probe gets (R-7 of the review-swarm review).
+>    |
+>
+> tests/test_model_registry_routes.py:82:25: ARG001 Unused function argument: `root`
+>    |
+> 80 |     seen: list[list[str]] = []
+> 81 |
+> 82 |     def launch(command, root, env, secret=None, **_more):
+>    |                         ^^^^ ARG001
+> 83 |         seen.append(list(command))
+> 84 |         Path(command[command.index("-o") + 1]).write_text("answer", encoding="utf-8")
+>    |
+>
+> tests/test_model_registry_routes.py:82:31: ARG001 Unused function argument: `env`
+>    |
+> 80 |     seen: list[list[str]] = []
+> 81 |
+> 82 |     def launch(command, root, env, secret=None, **_more):
+>    |                               ^^^ ARG001
+> 83 |         seen.append(list(command))
+> 84 |         Path(command[command.index("-o") + 1]).write_text("answer", encoding="utf-8")
+>    |
+>
+> tests/test_model_registry_routes.py:82:36: ARG001 Unused function argument: `secret`
+>    |
+> 80 |     seen: list[list[str]] = []
+> 81 |
+> 82 |     def launch(command, root, env, secret=None, **_more):
+>    |                                    ^^^^^^ ARG001
+> 83 |         seen.append(list(command))
+> 84 |         Path(command[command.index("-o") + 1]).write_text("answer", encoding="utf-8")
+>    |
+>
+> tests/test_model_registry_routes.py:216:99: ARG005 Unused lambda argument: `d`
+>     |
+> 214 |     second(data).update(on=["check_failed"])
+> 215 |     del second(data)["label"]
+> 216 |     root = plant(tmp_path / "valid" if (tmp_path / "valid").mkdir() is None else tmp_path, lambda d: None)
+>     |                                                                                                   ^ ARG005
+> 217 |     (root / "model-registry.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+> 218 |     loaded = model_registry.load(root).routes("draft")
+>     |
+>
+> tests/test_model_registry_routes.py:266:99: ARG005 Unused lambda argument: `d`
+>     |
+> 264 |     assert [effort_of(argv) for argv in seen] == ["high", "high"]
+> 265 |     # Planted: another effort declared for each verb is the effort dispatched.
+> 266 |     root = plant(tmp_path / "planted" if not (tmp_path / "planted").mkdir() else tmp_path, lambda d: None)
+>     |                                                                                                   ^ ARG005
+> 267 |
+> 268 |     def change(data: dict) -> None:
+>     |
+>
+> tests/test_model_registry_routes.py:321:99: ARG005 Unused lambda argument: `d`
+>     |
+> 321 | def failing_draft(world: World, monkeypatch: pytest.MonkeyPatch, codex: list[dict], change=lambda d: None) -> None:
+>     |                                                                                                   ^ ARG005
+> 322 |     """A draft whose Codex calls follow `codex`, then a Sonnet attempt; every document check stays red."""
+> 323 |     plant(world.root, change)
+>     |
+>
+> Found 8 errors.
+> No fixes available (1 hidden fix can be enabled with the `--unsafe-fixes` option).
+> ```
+
+Stage-2 call, 2026-12-09: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1521 files, 7195 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> scripts/stage2.py:5203:9: B007 Loop control variable `attempt` not used within loop body
+>      |
+> 5201 |     failure: CallFailed | None = None
+> 5202 |     refusal: Refused | None = None
+> 5203 |     for attempt, declared in walk:
+>      |         ^^^^^^^ B007
+> 5204 |         endpoint = declared.triple
+> 5205 |         first_route = walk.index == 0
+>      |
+>      = help: Rename unused `attempt` to `_attempt`
+>
+> scripts/stage2_availability.py:62:18: ARG001 Unused function argument: `runner`
+>    |
+> 62 | def probe_limits(runner, root: Path, free: bool = False) -> tuple[int, int]:
+>    |                  ^^^^^^ ARG001
+> 63 |     """A probe's first limit, and the one longer retry a timed-out probe gets (R-7 of the review-swarm review).
+>    |
+>
+> tests/test_model_registry_routes.py:82:25: ARG001 Unused function argument: `root`
+>    |
+> 80 |     seen: list[list[str]] = []
+> 81 |
+> 82 |     def launch(command, root, env, secret=None, **_more):
+>    |                         ^^^^ ARG001
+> 83 |         seen.append(list(command))
+> 84 |         Path(command[command.index("-o") + 1]).write_text("answer", encoding="utf-8")
+>    |
+>
+> tests/test_model_registry_routes.py:82:31: ARG001 Unused function argument: `env`
+>    |
+> 80 |     seen: list[list[str]] = []
+> 81 |
+> 82 |     def launch(command, root, env, secret=None, **_more):
+>    |                               ^^^ ARG001
+> 83 |         seen.append(list(command))
+> 84 |         Path(command[command.index("-o") + 1]).write_text("answer", encoding="utf-8")
+>    |
+>
+> tests/test_model_registry_routes.py:82:36: ARG001 Unused function argument: `secret`
+>    |
+> 80 |     seen: list[list[str]] = []
+> 81 |
+> 82 |     def launch(command, root, env, secret=None, **_more):
+>    |                                    ^^^^^^ ARG001
+> 83 |         seen.append(list(command))
+> 84 |         Path(command[command.index("-o") + 1]).write_text("answer", encoding="utf-8")
+>    |
+>
+> tests/test_model_registry_routes.py:216:99: ARG005 Unused lambda argument: `d`
+>     |
+> 214 |     second(data).update(on=["check_failed"])
+> 215 |     del second(data)["label"]
+> 216 |     root = plant(tmp_path / "valid" if (tmp_path / "valid").mkdir() is None else tmp_path, lambda d: None)
+>     |                                                                                                   ^ ARG005
+> 217 |     (root / "model-registry.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+> 218 |     loaded = model_registry.load(root).routes("draft")
+>     |
+>
+> tests/test_model_registry_routes.py:266:99: ARG005 Unused lambda argument: `d`
+>     |
+> 264 |     assert [effort_of(argv) for argv in seen] == ["high", "high"]
+> 265 |     # Planted: another effort declared for each verb is the effort dispatched.
+> 266 |     root = plant(tmp_path / "planted" if not (tmp_path / "planted").mkdir() else tmp_path, lambda d: None)
+>     |                                                                                                   ^ ARG005
+> 267 |
+> 268 |     def change(data: dict) -> None:
+>     |
+>
+> tests/test_model_registry_routes.py:321:99: ARG005 Unused lambda argument: `d`
+>     |
+> 321 | def failing_draft(world: World, monkeypatch: pytest.MonkeyPatch, codex: list[dict], change=lambda d: None) -> None:
+>     |                                                                                                   ^ ARG005
+> 322 |     """A draft whose Codex calls follow `codex`, then a Sonnet attempt; every document check stays red."""
+> 323 |     plant(world.root, change)
+>     |
+>
+> Found 8 errors.
+> No fixes available (1 hidden fix can be enabled with the `--unsafe-fixes` option).
+> ```

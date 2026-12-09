@@ -675,119 +675,13 @@ def test_failure_pattern_evidence_and_empty_endpoint_lists(tmp_path: Path) -> No
         assert "failure_patterns" in str(refused.value), name
 
 
-def parity_problems(registry: model_registry.Registry) -> list[str]:
-    """Every registry value that differs from its active runner counterpart."""
-    problems: list[str] = []
-
-    def same(name: str, declared: object, active: object) -> None:
-        if declared != active:
-            problems.append(f"{name}: registry {declared!r}, runner {active!r}")
-
-    def route(call: tuple, effort: str | None, *, timeout=None, attempts=1, pause=None) -> tuple:
-        return (call[0], call[1], effort, timeout, attempts, pause)
-
-    def routes(name: str, record: dict, active: list[tuple]) -> None:
-        found = [
-            (
-                item["endpoint"],
-                item["model"],
-                item["effort"],
-                item["timeout_seconds"],
-                item["attempts"],
-                item.get("retry_pause_seconds"),
-            )
-            for item in record["routes"]
-        ]
-        same(name, found, active)
-        same(f"{name} data_class", record["data_class"], "framework")
-        same(f"{name} when", [bool(item.get("when")) for item in record["routes"][1:]], [True] * (len(active) - 1))
-
-    config = stage2.spec_review_call_config(REPO_ROOT)
-    codex = {verb: route(stage2.CODEX, effort) for verb, effort in stage2.CODEX_EFFORTS.items()}
-    haiku = route(stage2.HAIKU, stage2.HAIKU[2])
-    sonnet = route(stage2.SONNET, stage2.SONNET[2])
-    routes("bounded_explore", registry.step("bounded_explore"), [haiku])
-    # The one declared deferred difference (to `model-registry-routes`): the draft's last route is Sonnet
-    # at medium effort here, while the runner still falls back to GLM.
-    draft = registry.step("draft")
-    deferred = ("claude-code-plan", "claude-sonnet-5-5", "medium", None, 1, None)
-    routes("draft", draft, [codex["draft"], codex["draft"], deferred])
-    same("the deferred GLM route", (stage2.GLM[0], stage2.GLM[1]), ("glm-coding-plan", "glm-5.4"))
-    limit = config["timeout_seconds"]
-    routes(
-        "spec_review",
-        registry.step("spec_review"),
-        [
-            route(stage2.OPUS, stage2.OPUS[2], timeout=limit, attempts=2, pause=config["pause_seconds"]),
-            (config["fallback_endpoint"], config["fallback_model"], None, limit, 1, None),
-        ],
-    )
-    routes("implement", registry.step("implement"), [sonnet, codex["implement"]])
-    routes("repair", registry.step("repair"), [codex["repair"], codex["repair"], sonnet])
-    routes("review", registry.step("review"), [codex["review"]])
-    loop = registry.step("review_loop")
-    same(
-        "review_loop",
-        loop,
-        {
-            "data_class": "framework",
-            "policy": "cost_filled",
-            "endpoint": stage2.OPENCODE,
-            "reviewer_timeout_seconds": stage2.REVIEWER_MINUTES * 60,
-        },
-    )
-    same(
-        "explore.by_class",
-        registry.step("explore")["by_class"],
-        {k: "research_swarm" if k in stage2.SWARM_CLASSES else "bounded_explore" for k in stage2.CLASSES},
-    )
-    for name, call in (("explore", haiku), ("implement", sonnet), ("repair", sonnet)):
-        routes(f"stage1 {name}", registry.stage1(name), [call])
-    for name, first, retry in (
-        ("paid", availability.PROBE_SECONDS, availability.PROBE_RETRY_SECONDS),
-        ("free", availability.FREE_PROBE_SECONDS, availability.FREE_PROBE_RETRY_SECONDS),
-    ):
-        same(f"probe {name}", registry.probe(name), {"timeout_seconds": first, "retry_timeout_seconds": retry})
-    data = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
-    roles = availability.research_roles({"seats": {"repository": [], "online": []}}, data)
-    for name in ("topic_author", "finder_merge", "judge"):
-        active = {key: roles[name][key] for key in ("endpoint", "model", "effort")}
-        same(f"role {name}", registry.research_role(name), {"data_class": swarm.ROLE_CLASS[name], **active})
-    for name in ("repository", "online"):
-        seats = data["research_swarm"][f"{name}_seats"]
-        expected = {
-            "data_class": swarm.ROLE_CLASS[name],
-            "policy": "cost_filled",
-            "endpoint": next(seat["endpoint"] for seat in seats if "model" not in seat),
-        }
-        pinned = [seat for seat in seats if "model" in seat]
-        if pinned:
-            expected["preferred"] = pinned
-        same(f"seat {name}", registry.seat(name), expected)
-    for line in ("429 Too Many Requests", "Rate limit", "Unavailable"):
-        declared = any(re.search(item["pattern"], line, re.IGNORECASE) for item in registry.failure_patterns(GO))
-        same(f"failure pattern on {line!r}", declared, bool(stage2._RATE_LIMITED.search(line)))
-    return problems
-
-
-def test_registry_values_match_active_runner_with_declared_exceptions(tmp_path: Path) -> None:
-    assert parity_problems(model_registry.load(REPO_ROOT)) == []
-    faults = {
-        "attempts": lambda d: d["steps"]["review"]["routes"][0].update(attempts=2),
-        "effort": lambda d: d["steps"]["implement"]["routes"][0].update(effort="high"),
-        "data-class": lambda d: d["steps"]["repair"].update(data_class="public-web"),
-        "stage1": lambda d: d["stage1"]["repair"]["routes"][0].update(effort="high"),
-        "class-routing": lambda d: d["steps"]["explore"]["by_class"].update(spike="research_swarm"),
-        "seat-policy": lambda d: d["research_swarm"]["seats"]["repository"].pop("preferred"),
-        "role": lambda d: d["research_swarm"]["roles"]["judge"].update(effort="high"),
-        "probe": lambda d: d["availability_probes"]["paid"].update(timeout_seconds=61),
-        "reviewer-limit": lambda d: d["steps"]["review_loop"].update(reviewer_timeout_seconds=60),
-        "pattern": lambda d: _first_failure(d).update(pattern="endpoint is unavailable"),
-    }
-    for name, fault in faults.items():
-        data = registry_data()
-        fault(data)
-        assert parity_problems(model_registry.load(registry_root(tmp_path, data))), f"{name}: the divergence passed"
+def test_every_shipped_step_resolves_a_route() -> None:
+    """The shipped registry resolves each runner step to at least one route (no fixed model is asserted)."""
+    registry = model_registry.load(REPO_ROOT)
+    for step in ("bounded_explore", "draft", "spec_review", "implement", "repair", "review"):
+        assert registry.routes(step), step
+    for step in ("explore", "implement", "repair"):
+        assert registry.routes(step, stage1=True), step
 
 
 def test_review_free_admission_honours_current_exclusion(tmp_path: Path) -> None:

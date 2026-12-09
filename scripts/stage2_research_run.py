@@ -56,6 +56,7 @@ import unicodedata
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 
+import model_registry
 import plans_registry
 import research_handoff
 import research_records
@@ -752,7 +753,11 @@ class Run:
             raise runner.Refused(f"the research swarm time limits are unusable: {error}") from error
         self.data = self.read_data()
         try:
-            self.roles = stage2_availability.research_roles(self.selection, self.data)
+            self.roles = stage2_availability.research_roles(
+                self.selection,
+                self.data,
+                model_registry.load_for(self.root, Path(__file__).resolve().parent.parent),
+            )
             free = (self.selection.get("free") or {}).get("selected")
             self.free = list(free) if isinstance(free, list) else []
             if not isinstance(free, list):
@@ -766,7 +771,7 @@ class Run:
         self.given = stage2_availability.given_neighbours(self.root, self.change, runner)
         author = self.roles["topic_author"]
         self.ctx = runner.preflight(
-            self.root, self.change, (author["endpoint"], author["model"], "high"), "research.md"
+            self.root, self.change, (author["endpoint"], author["model"], author["effort"]), "research.md"
         )
         if any(seat["endpoint"] == GO for seat in self.all_seats()):
             runner.require_pi()
@@ -3149,6 +3154,16 @@ class Run:
         self.runner.write_atomic(directory / f"{self.run_id}.md", front.encode("utf-8") + envelope)
         return research_records.sidecar_rel(self.change, self.run_id), digest
 
+    def identity_line(self) -> str:
+        """The run's identity line; a one-run seat choice stays on it as `seats override: <role>=<model>`."""
+        line = (
+            f"run {self.run_id} · class {self.klass} · baseline HEAD {self.manifest['head'][:12]} · "
+            f"input digest {self.manifest['digest'][:16]}"
+        )
+        for item in self.selection.get("seats_override") or []:
+            line += f" · seats override: {item}"
+        return line
+
     def compose_public(self, status: str, evidence: tuple[str, str]) -> str:
         """The slim publication envelope: heading, identity, evidence reference, synthesis, status line."""
         parts = [
@@ -3156,8 +3171,7 @@ class Run:
             # The prepared publication and its producer day survive a later-day resume.
             # Date this envelope consistently; publish_research stamps the actual edit day.
             f"## Research swarm — {self.publication_day}",
-            f"run {self.run_id} · class {self.klass} · baseline HEAD {self.manifest['head'][:12]} · "
-            f"input digest {self.manifest['digest'][:16]}",
+            self.identity_line(),
             # The reference names the sidecar relative to the change folder; the stored path is repository-relative.
             research_records.reference_line(f"{research_records.EVIDENCE_DIR}/{Path(evidence[0]).name}", evidence[1]),
         ]
@@ -3190,8 +3204,7 @@ class Run:
             # The prepared publication and its producer day survive a later-day resume.
             # Date this envelope consistently; publish_research stamps the actual edit day.
             f"## Research swarm — {self.publication_day}",
-            f"run {self.run_id} · class {self.klass} · baseline HEAD {self.manifest['head'][:12]} · "
-            f"input digest {self.manifest['digest'][:16]}",
+            self.identity_line(),
             fence(
                 "research-swarm/v2 manifest",
                 json.dumps(self.manifest_record(status), ensure_ascii=False, sort_keys=True, indent=2),
