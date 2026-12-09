@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-04
 created: 2026-12-04
 last_reviewed: 2026-12-04
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-oswk
@@ -592,3 +592,20 @@ Reviewed commit: 4f0a4de8e09439791c96d33d480c3638a57b2c15
 
 Phase 6 verdict: codex 01a257b2-39d8-7211-b79f-dd91a5b4f2f2, 2026-12-08
 Reviewer session: codex 01a257b2-39d8-7211-b79f-dd91a5b4f2f2 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1493 files, 7156 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/night_session.py, terminal_command | If the calling session has no `CLAUDE_CONFIG_DIR` but the new Terminal shell sets or inherits one, the dispatched command leaves that value intact. The default launcher then reads the other profile’s settings, including its denies and asks, instead of the caller’s default profile. The dispatch must preserve the absence of the variable as well as an explicit value. Mechanism: inherited-terminal-profile; Choke point: terminal_command (criterion 18) | Codex | taken | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_tracker_trust.py::test_installer_and_helper_agree_on_list_path — fault: removes the trust-list path from the installer’s missing-list message — catches without switch: yes; the assertion requires the helper’s path in the installer output.
+
+Reviewed commit: 0ddfebcbf3c95c91d8d38169101923eac6023a22
+
+Phase 6 verdict: codex 01a25885-0ee4-7893-9be9-3b0c543bb15b, 2026-12-09
+Reviewer session: codex 01a25885-0ee4-7893-9be9-3b0c543bb15b — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
