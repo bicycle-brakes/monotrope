@@ -318,3 +318,12 @@ def test_moved_headered_code_ambiguity_refused():
         "| F-1 | MINOR | CODE | reviewer | src/app.py | [AMBIGUITY] unclear | rejected — moved to bead demo-a1 |\n"
     )
     assert any("ambiguity" in problem for problem in gate.moved_findings(PATH, text))
+
+
+def test_moved_status_requires_end_or_reason():
+    heading = "## Phase 6 — review\n"
+    valid = ROW.replace("MAJOR", "MINOR").format(id="F-1", status="rejected — moved to bead demo-a1")
+    other = ROW.format(id="F-2", status="rejected — moved to bead demo-b2 for a separate reason")
+    assert gate.moved_findings(PATH, heading + valid + "\n" + other) == [], (
+        "a different rejected status must not count as a moved row or a second collecting bead"
+    )

@@ -48,7 +48,7 @@ CANONICAL = re.compile(
     rf"(?: and {reader.FINDING_ID.pattern})*)(?:: .+)?"
 )
 # The Status of a side finding moved to its change's collecting bead; `: <reason>` may follow.
-MOVED = re.compile(r"rejected — moved to bead (?P<bead>[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)", re.I)
+MOVED = re.compile(r"rejected — moved to bead (?P<bead>[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)(?=$|: .+)", re.I)
 # A row the gate reads: a finding row of the reader's grammar (`table_rows`),
 # with a width whose Status cell the reader knows.
 RowCells = tuple[str, ...]
