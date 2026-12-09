@@ -34,6 +34,7 @@ from test_stage2 import (  # noqa: E402
     World,
     draft_world,
     gate_red_then_green,
+    git,
     red_verify,
     rows,
 )
@@ -52,11 +53,19 @@ def base_data() -> dict:
 
 
 def plant(root: Path, change) -> Path:
-    """Write a registry of planted values (and the shipped endpoint declaration) into `root`."""
+    """Write a registry of planted values into `root`; a root without an endpoint declaration gets the shipped one.
+
+    A test world keeps its own declaration, and a registry planted into a repository is committed, so the
+    verb under test starts on a clean tree.
+    """
     data = base_data()
     change(data)
-    shutil.copyfile(REPO_ROOT / "model-endpoints.yaml", root / "model-endpoints.yaml")
+    if not (root / "model-endpoints.yaml").exists():
+        shutil.copyfile(REPO_ROOT / "model-endpoints.yaml", root / "model-endpoints.yaml")
     (root / "model-registry.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    if (root / ".git").exists():
+        git(root, "add", "model-registry.yaml")
+        git(root, "commit", "--quiet", "--allow-empty", "-m", "planted registry")
     return root
 
 
@@ -253,8 +262,12 @@ def test_work_route_order() -> None:
     assert labels(walk, ["check_failed", "check_failed"]) == [item.label for item in implement]
     walk = stage2_routes.RouteWalk(repair, announce=quiet[0])
     assert labels(walk, ["check_failed"] * 3) == [item.label for item in repair]
-    # A failed call is no post-run check: implement stops instead of falling to Codex.
+    # Legacy `when` accepts every ordinary event until the orchestrator migrates it.
     walk = stage2_routes.RouteWalk(implement, announce=quiet[0])
+    assert labels(walk, ["call_failed"]) == [item.label for item in implement]
+    # The planned explicit trigger advances only after a failed post-run check.
+    explicit = [implement[0], route(CODEX, implement[1].label, ["check_failed"])]
+    walk = stage2_routes.RouteWalk(explicit, announce=quiet[0])
     assert labels(walk, ["call_failed"]) == [implement[0].label]
 
 
@@ -467,7 +480,9 @@ def override_root(tmp_path: Path) -> Path:
     """A declaration with one model on one endpoint, one on two, an ineligible one and a free-suffix rule."""
     data = declaration()
     entry_of(data)["modelle_terms"]["fresh"] = admissible_terms(purposes=["review_ladder", "flash"])
-    entry_of(data, "glm-coding-plan")["modelle"].append("alpha")
+    # `twin` is declared by two endpoints; `alpha` and `scout` stay unambiguous on Go.
+    entry_of(data)["modelle_terms"]["twin"] = admissible_terms(purposes=["research"])
+    entry_of(data, "glm-coding-plan")["modelle"].append("twin")
     write_declaration(tmp_path, data)
     return tmp_path
 
@@ -557,10 +572,10 @@ def test_seat_override_admission(tmp_path: Path) -> None:
     with pytest.raises(stage2.Refused, match="no endpoint declares"):
         resolve(root, stage2, "repository", "ghost")
     ambiguous = entry_of(declaration(), "glm-coding-plan")
-    assert "alpha" not in ambiguous["modelle"]
+    assert "twin" not in ambiguous["modelle"]
     with pytest.raises(stage2.Refused, match="several endpoints"):
-        resolve(root, stage2, "repository", "alpha")
-    assert resolve(root, stage2, "repository", f"{GO}:alpha")["endpoint"] == GO
+        resolve(root, stage2, "repository", "twin")
+    assert resolve(root, stage2, "repository", f"{GO}:twin")["endpoint"] == GO
     with pytest.raises(stage2.Refused, match="does not declare"):
         resolve(root, stage2, "repository", f"{CODEX}:alpha")
     # Declared but not admitted for research: refused with the shared decision's reason.
@@ -632,7 +647,7 @@ def test_reviewer_timeout_bounds_call_and_round(tmp_path: Path) -> None:
     assert stage2.reviewer_seconds(root) == 1234
     assert stage2.remaining(None, root) == 1234.0
     # The round's deadline is built from the same reading, not from a limit of its own.
-    source = inspect.getsource(stage2.review_loop)
+    source = inspect.getsource(stage2._review_round)
     assert "monotonic_now() + reviewer_seconds(root)" in source
     assert "REVIEWER_MINUTES" not in source and not hasattr(stage2, "REVIEWER_MINUTES")
     other = plant(

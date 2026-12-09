@@ -445,3 +445,66 @@ Stage-2 call, 2026-12-09: implement · attempt 2 · route codex · endpoint open
 > Found 8 errors.
 > No fixes available (1 hidden fix can be enabled with the `--unsafe-fixes` option).
 > ```
+
+Stage-2 call, 2026-12-09: implement · attempt 1 · route route-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1521 files, 7205 commits, 12 rules.
+
+> Attempt 1 (route-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/model-registry-routes/plan.md` +23 -23
+> - `tests/test_model_registry_routes.py` +18 -7
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .............F........                                                   [100%]
+> =================================== FAILURES ===================================
+> ____________________________ test_work_route_order _____________________________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_work_route_order() -> None:
+>         implement = stage2.declared_routes(REPO_ROOT, "implement")
+>         assert [item.endpoint for item in implement] == [CLAUDE, CODEX]
+>         repair = stage2.declared_routes(REPO_ROOT, "repair")
+>         assert [item.endpoint for item in repair] == [CODEX, CODEX, CLAUDE]
+>         quiet = [lambda _text: None]
+>         walk = stage2_routes.RouteWalk(implement, announce=quiet[0])
+>         assert labels(walk, ["check_failed", "check_failed"]) == [item.label for item in implement]
+>         walk = stage2_routes.RouteWalk(repair, announce=quiet[0])
+>         assert labels(walk, ["check_failed"] * 3) == [item.label for item in repair]
+>         # A failed call is no post-run check: implement stops instead of falling to Codex.
+>         walk = stage2_routes.RouteWalk(implement, announce=quiet[0])
+> >       assert labels(walk, ["call_failed"]) == [implement[0].label]
+> E       AssertionError: assert ['route-1', 'route-2'] == ['route-1']
+> E         
+> E         Left contains one more item: 'route-2'
+> E         Use -v to get more diff
+>
+> tests/test_model_registry_routes.py:267: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_model_registry_routes.py::test_work_route_order - Assertion...
+> 1 failed, 21 passed in 22.41s
+> ```
+
+Stage-2 call, 2026-12-09: implement · attempt 2 · route route-2 · endpoint openai-codex · model gpt-6.1-terra · reason the previous attempt's post-run check failed · leak check clean over 1521 files, 7206 commits, 12 rules.
+
+> Attempt 2 (route-2) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/model-registry-routes/plan.md` +23 -23
+> - `tests/test_model_registry_routes.py` +5 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_model_registry_routes.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1; a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: gate `criterion-ledger` (block) exited 1
+> plans/changes/model-registry-admission/plan.md:75: criterion 20: "test_registry_values_match_active_runner_with_declared_exceptions" is not defined in tests/test_model_registry_admission.py — write the test or change the entry
+>
+> Standard error, last lines:
+> criterion-ledger: 1 findings in 1 plan
+> ```

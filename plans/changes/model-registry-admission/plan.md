@@ -72,7 +72,7 @@ Inspect the detached job exit with `python3 scripts/jobs.py list` before phase 6
 - 17: tests/test_model_registry_admission.py::test_legacy_flash_swarm_block_is_never_read — deleting or mutating `flash_swarm` changes `new_state`, `skipped_models` or any runner behavior.
 - 18: tests/test_model_registry_admission.py::test_session_accepts_any_active_endpoint_purpose — an admitted `opencode-go` model carrying a purpose in `modelle_terms` is refused for absence from `opencode-go.modelle`, or a skipped/expired model is admitted.
 - 19: tests/test_model_registry_admission.py::test_failure_pattern_evidence_and_empty_endpoint_lists — a declared pattern lacks structured run context, date or matching log line in `model-registry.yaml`, or an endpoint without observed failure has a non-empty list. The test reads no change folder: the excerpt in `research.md` and the report of the empty endpoints there are checked once, at phase 6 (spec, S-30).
-- 20: tests/test_model_registry_admission.py::test_registry_values_match_active_runner_with_declared_exceptions — an undeclared divergence in any counterpart including attempts, data class, stage1, class routing or seat policies passes, or case-insensitive sample verdicts differ.
+- 20: not a test — the parity test went with the runner constants it compared when the call paths began to read the registry (model-registry-routes, spec detail S-12); the dispatch from declared values is held there by the planted-registry tests in tests/test_model_registry_routes.py
 
 ## What stays untouched
 

@@ -53,35 +53,35 @@ Check the detached verification job's exit with `python3 scripts/jobs.py list`; 
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_model_registry_routes.py::test_all_call_paths_use_declared_settings — an independent value wins over a changed registry value.
-- 2: not yet written tests/test_model_registry_routes.py::test_fallback_order_and_trigger — a later route runs without its declared reason.
-- 3: not yet written tests/test_model_registry_routes.py::test_work_route_order — implement or repair selects a different sequence.
+- 1: tests/test_model_registry_routes.py::test_all_call_paths_use_declared_settings — an independent value wins over a changed registry value.
+- 2: tests/test_model_registry_routes.py::test_fallback_order_and_trigger — a later route runs without its declared reason.
+- 3: tests/test_model_registry_routes.py::test_work_route_order — implement or repair selects a different sequence.
 - 3: not a test — phase 6 checks the shipped registry against criterion 3; an incorrect fixed value refutes it.
-- 4: not yet written tests/test_model_registry_routes.py::test_codex_draft_and_review_effort — a call uses an effort other than high.
+- 4: tests/test_model_registry_routes.py::test_codex_draft_and_review_effort — a call uses an effort other than high.
 - 4: not a test — phase 6 checks the shipped registry against criterion 4; an incorrect fixed value refutes it.
-- 5: not yet written tests/test_model_registry_routes.py::test_codex_repair_effort — repair uses an effort other than medium.
+- 5: tests/test_model_registry_routes.py::test_codex_repair_effort — repair uses an effort other than medium.
 - 5: not a test — phase 6 checks the shipped registry against criterion 5; an incorrect fixed value refutes it.
-- 6: not yet written tests/test_model_registry_routes.py::test_refused_route_notice_and_fallback — refusal is silent or stops the eligible next route.
-- 7: not yet written tests/test_model_registry_routes.py::test_matching_failure_skips_endpoint — a matching failure retries or calls the same endpoint again.
-- 8: not yet written tests/test_model_registry_routes.py::test_unmatched_failure_retains_retry — an unmatched failure skips an eligible retry.
-- 9: not yet written tests/test_model_registry_routes.py::test_cost_filled_member_failure_replacement — one failed member discards its endpoint.
-- 10: not yet written tests/test_model_registry_routes.py::test_bounded_and_spike_explore_use_haiku — another model is selected.
+- 6: tests/test_model_registry_routes.py::test_refused_route_notice_and_fallback — refusal is silent or stops the eligible next route.
+- 7: tests/test_model_registry_routes.py::test_matching_failure_skips_endpoint — a matching failure retries or calls the same endpoint again.
+- 8: tests/test_model_registry_routes.py::test_unmatched_failure_retains_retry — an unmatched failure skips an eligible retry.
+- 9: tests/test_model_registry_routes.py::test_cost_filled_member_failure_replacement — one failed member discards its endpoint.
+- 10: tests/test_model_registry_routes.py::test_bounded_and_spike_explore_use_haiku — another model is selected.
 - 10: not a test — phase 6 checks the shipped registry against criterion 10; an incorrect fixed value refutes it.
-- 11: not yet written tests/test_model_registry_routes.py::test_draft_final_fallback — the fallback uses another model or effort.
+- 11: tests/test_model_registry_routes.py::test_draft_final_fallback — the fallback uses another model or effort.
 - 11: not a test — phase 6 checks the shipped registry against criterion 11; an incorrect fixed value refutes it.
-- 12: not yet written tests/test_model_registry_routes.py::test_codex_implement_effort — implement uses an effort other than medium.
+- 12: tests/test_model_registry_routes.py::test_codex_implement_effort — implement uses an effort other than medium.
 - 12: not a test — phase 6 checks the shipped registry against criterion 12; an incorrect fixed value refutes it.
-- 13: not yet written tests/test_model_registry_routes.py::test_seat_override_is_recorded_and_run_scoped — a pinned seat cannot be replaced, the override persists or is missing from the record.
-- 14: not yet written tests/test_model_registry_routes.py::test_seat_override_admission — an absent or ambiguous model is accepted, an ineligible model is accepted, or an exempt free model is refused.
-- 15: not yet written tests/test_model_registry_routes.py::test_each_dispatch_checks_admission_and_leaks — a call reaches a provider without a required check.
-- 16: not yet written tests/test_model_registry_routes.py::test_role_constraint_refusal_names_check — an invalid role model dispatches or the refusal omits its constraint.
+- 13: tests/test_model_registry_routes.py::test_seat_override_is_recorded_and_run_scoped — a pinned seat cannot be replaced, the override persists or is missing from the record.
+- 14: tests/test_model_registry_routes.py::test_seat_override_admission — an absent or ambiguous model is accepted, an ineligible model is accepted, or an exempt free model is refused.
+- 15: tests/test_model_registry_routes.py::test_each_dispatch_checks_admission_and_leaks — a call reaches a provider without a required check.
+- 16: tests/test_model_registry_routes.py::test_role_constraint_refusal_names_check — an invalid role model dispatches or the refusal omits its constraint.
 
-- 17: not yet written tests/test_model_registry_routes.py::test_unknown_fallback_event_is_rejected — an unknown event is accepted.
-- 18: not yet written tests/test_model_registry_routes.py::test_fallback_notice_uses_event_description — independently maintained prose is used.
-- 19: not yet written tests/test_model_registry_routes.py::test_research_trio_layout_uses_registry — a declared count is ignored or an absent count does not use the endpoint layout with a notice.
-- 20: not yet written tests/test_model_registry_routes.py::test_reviewer_timeout_bounds_call_and_round — only one deadline changes.
-- 21: not yet written tests/test_model_registry_routes.py::test_spec_review_records_declared_model — the call-time model is absent.
-- 22: not yet written tests/test_model_registry_routes.py::test_spec_review_qualification_preserves_historical_models — a valid prior review is rejected after a model change.
+- 17: tests/test_model_registry_routes.py::test_unknown_fallback_event_is_rejected — an unknown event is accepted.
+- 18: tests/test_model_registry_routes.py::test_fallback_notice_uses_event_description — independently maintained prose is used.
+- 19: tests/test_model_registry_routes.py::test_research_trio_layout_uses_registry — a declared count is ignored or an absent count does not use the endpoint layout with a notice.
+- 20: tests/test_model_registry_routes.py::test_reviewer_timeout_bounds_call_and_round — only one deadline changes.
+- 21: tests/test_model_registry_routes.py::test_spec_review_records_declared_model — the call-time model is absent.
+- 22: tests/test_model_registry_routes.py::test_spec_review_qualification_preserves_historical_models — a valid prior review is rejected after a model change.
 - 23: not a test — phase 6 reads the three held draft prompts against criterion 23.
 
 ## Not touched
@@ -98,3 +98,5 @@ The first slice's registry reader beyond `on` and `count`, shared admission and 
 2026-12-09 11:19:58–11:24:03 UTC, 245 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-09 11:48:54–12:07:34 UTC, 1120 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-09 12:08:07–12:08:39 UTC, 32 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-09 12:21:54–12:26:17 UTC, 263 s — implement · attempt 1 · route route-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-09 12:27:11–12:29:59 UTC, 168 s — implement · attempt 2 · route route-2 · model gpt-6.1-terra · rejected · measured by the runner
