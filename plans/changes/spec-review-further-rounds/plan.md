@@ -37,20 +37,20 @@ Phase 1 used Stage 1 through `claude-code-plan`, model `claude-haiku-5-5`; resea
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_first_three_spec_rounds_need_no_further_authorization — an ordinary early round is refused for a missing record.
-- 2: not yet written tests/test_stage2.py::test_existing_fourth_round_grant_remains_valid — the original grant fails or releases a later round.
-- 3: not yet written tests/test_stage2.py::test_numbered_further_round_grants — a matching fifth or later grant is refused.
-- 4: not yet written tests/test_stage2.py::test_further_round_grant_only_releases_named_round — an early or already used grant admits the wrong round.
-- 5: not yet written tests/test_stage2.py::test_further_round_refusal_names_required_record — invalid or missing grants pass or the required heading is wrong.
-- 6: not yet written tests/test_stage2.py::test_fallback_recheck_needs_no_additional_round_grant — a re-check consumes another round or requires a new grant.
-- 7: not yet written tests/test_stage2.py::test_further_round_preserves_review_currency — fingerprint or detail-answer admission differs for a further round.
+- 1: tests/test_stage2.py::test_first_three_spec_rounds_need_no_further_authorization — an ordinary early round is refused for a missing record.
+- 2: tests/test_stage2.py::test_existing_fourth_round_grant_remains_valid — the original grant fails or releases a later round.
+- 3: tests/test_stage2.py::test_numbered_further_round_grants — a matching fifth or later grant is refused.
+- 4: tests/test_stage2.py::test_further_round_grant_only_releases_named_round — an early or already used grant admits the wrong round.
+- 5: tests/test_stage2.py::test_further_round_refusal_names_required_record — invalid or missing grants pass or the required heading is wrong.
+- 6: tests/test_stage2.py::test_fallback_recheck_needs_no_additional_round_grant — a re-check consumes another round or requires a new grant.
+- 7: tests/test_stage2.py::test_further_round_preserves_review_currency — fingerprint or detail-answer admission differs for a further round.
 - 8: tests/test_stage2.py::test_doctrine_repeats_review_after_edit — a named instruction omits the per-round rule or keeps a fixed upper limit.
-- 9: not yet written tests/test_stage2.py::test_numbered_round_heading_matches_whole_canonical_number — a prefix, leading zero or suffix qualifies, or case changes fail.
-- 10: not yet written tests/test_stage2.py::test_implement_refusals_name_next_round_remedy — stale, blocker or ambiguity refusals omit an available route, a round-four heading, or the next round; an existing grant still prompts for a record or reports a fixed cap.
+- 9: tests/test_stage2.py::test_numbered_round_heading_matches_whole_canonical_number — a prefix, leading zero or suffix qualifies, or case changes fail.
+- 10: tests/test_stage2.py::test_implement_refusals_name_next_round_remedy — stale, blocker or ambiguity refusals omit an available route, a round-four heading, or the next round; an existing grant still prompts for a record or reports a fixed cap.
 - 11: tests/test_stage2.py::test_doctrine_repeats_review_after_edit — the documented numbered heading differs from the accepted heading.
 - 12: tests/test_stage2.py::test_doctrine_repeats_review_after_edit — workflow or spec prompt omits re-slicing as an alternative.
-- 13: not yet written tests/test_stage2.py::test_ambiguity_refusal_retains_settlement — an ambiguity remedy omits the settlement record.
-- 14: not yet written tests/test_stage2.py::test_granted_next_round_remedies — an existing grant is ignored or the remedy reports a fixed cap or wrong round count.
+- 13: tests/test_stage2.py::test_ambiguity_refusal_retains_settlement — an ambiguity remedy omits the settlement record.
+- 14: tests/test_stage2.py::test_granted_next_round_remedies — an existing grant is ignored or the remedy reports a fixed cap or wrong round count.
 
 ## Do not touch
 
@@ -61,3 +61,5 @@ Leave historical handovers, other changes, ADRs, model routing and the phase-4b 
 2026-12-08 23:24:41–23:30:47 UTC, 366 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-09 00:07:50–00:13:59 UTC, 369 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-09 00:54:54–00:57:09 UTC, 135 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-09 01:56:43–02:47:38 UTC, 3055 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-09 02:48:06–03:18:06 UTC, 1800 s — implement · attempt 2 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

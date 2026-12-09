@@ -9381,8 +9381,8 @@ def spec_review_repeat_problems(workflow: str, spec_prompt: str = "") -> list[st
     """Criterion 3: draft and review repeat until a current review settles the rows or round three.
 
     Loop rows L2-11, L2-12, L3-4 and L3-5: the chain and the spec prompt must name the re-review,
-    the three-round limit and the fourth round's recorded form, and that form must be the one
-    `stage2.fourth_round_authorized` reads; no text lets a fourth round run without it.
+    the third round and the fourth round's recorded form, and that form must be the one
+    `stage2.round_authorized` reads; no text lets a further round run without a record.
     """
     problems: list[str] = []
     steps = draft_chain(workflow) or ""
@@ -9395,9 +9395,9 @@ def spec_review_repeat_problems(workflow: str, spec_prompt: str = "") -> list[st
         if not re.search(r"draft and review\s+repeat", between):
             problems.append("the draft chain shows the card after the second draft without a re-review.")
         if not re.search(r"third\s+review\s+round", between):
-            problems.append("the draft chain names no three-round limit.")
-        if not re.search(r"authorizes a\s+fourth\s+round", between) or "re-sliced" not in between:
-            problems.append("the draft chain does not leave round four to the maintainer or a re-slice.")
+            problems.append("the draft chain does not name the third round.")
+        if not re.search(r"authorizes a\s+further\s+round", between) or "re-sliced" not in between:
+            problems.append("the draft chain does not leave a further round to the maintainer or a re-slice.")
     after = section(spec_prompt, "## After the spec review")
     if not re.search(r"draft and review\s+repeat", after) or not re.search(r"third\s+review\s+round", after):
         problems.append("prompts/02-spec.md does not repeat draft and review up to the third round.")
@@ -9414,10 +9414,57 @@ def spec_review_repeat_problems(workflow: str, spec_prompt: str = "") -> list[st
     return problems
 
 
+def further_round_workflow_places(workflow: str) -> dict[str, str]:
+    """The places in docs/WORKFLOW.md that state the rule for rounds beyond the third."""
+    verb = re.search(r"^- `spec-review` — .*?(?=^- `)", workflow, re.M | re.S)
+    return {
+        "the 2a phase row": table_row(workflow, "| 2a | Spec review") or "",
+        "the section on the spec review": section(workflow, "### The spec review before the plan card"),
+        "the verb list": verb.group(0) if verb else "",
+    }
+
+
+def further_round_text_problems(places: dict[str, str]) -> list[str]:
+    """Each place states the per-round record and keeps no fixed upper number of rounds."""
+    problems: list[str] = []
+    for name, text in places.items():
+        flat = " ".join(text.split())
+        if not re.search(r"every round beyond the third needs its own maintainer record", flat, re.I):
+            problems.append(f"{name} does not require a maintainer record for every round beyond the third.")
+        if re.search(r"at most \w+ (?:spec-review )?rounds|no round runs after|a fourth only|of three", flat, re.I):
+            problems.append(f"{name} states a fixed upper number of rounds.")
+    return problems
+
+
+def further_round_section_problems(name: str, text: str) -> list[str]:
+    """A section with the rule gives the numbered heading the runner accepts, and keeps re-slicing."""
+    flat = " ".join(text.split())
+    problems: list[str] = []
+    form = re.search(r"`Q-<n> · (Further spec-review round <N>)`", flat)
+    if form is None or not stage2.FURTHER_ROUND_TITLE.fullmatch(form.group(1).replace("<N>", "5")):
+        problems.append(f"{name} does not give the numbered heading the runner accepts.")
+    if not re.search(r"re-slic", flat):
+        problems.append(f"{name} no longer names re-slicing as the alternative.")
+    return problems
+
+
 def test_doctrine_repeats_review_after_edit() -> None:
-    """Criterion 3: the live chain repeats review after an edit and leaves the fourth round to the maintainer."""
+    """Criterion 3: the live chain repeats review after an edit and leaves further rounds to the maintainer."""
     workflow, _agents, spec_prompt, _review_prompt = spec_review_texts()
     assert spec_review_repeat_problems(workflow, spec_prompt) == []
+    places = further_round_workflow_places(workflow)
+    assert further_round_text_problems(places) == []
+    for name, text in places.items():
+        flat = " ".join(text.split())
+        silent = re.sub(r"every round beyond the third", "a later round", flat, flags=re.I)
+        assert further_round_text_problems({name: silent}), f"{name} without the per-round rule must go red"
+        for cap in ("at most three rounds", "no round runs after the fourth", "2 of three"):
+            assert further_round_text_problems({name: f"{flat} {cap}"}), f"{name} with `{cap}` must go red"
+    spec_review_section = places["the section on the spec review"]
+    assert further_round_section_problems("docs/WORKFLOW.md", spec_review_section) == []
+    for old, new in (("Further spec-review round <N>", "Extra round <N>"), ("re-slic", "re-draft")):
+        wounded = " ".join(spec_review_section.split()).replace(old, new)
+        assert further_round_section_problems("docs/WORKFLOW.md", wounded), f"a section without `{old}` must go red"
     planted = (
         workflow
         + "\nA fourth spec-review round runs without the maintainer's authorization when the loop demands it.\n"
@@ -10639,7 +10686,7 @@ def fourth_round_record(
 def test_fourth_round_is_not_released_by_wording(world: World, text: str) -> None:
     """L2-4, L2-9, L2-13: only a maintainer-answered fourth-round question that authorizes releases a round."""
     (world.root / "plans" / "changes" / "demo" / "decisions.md").write_text(text, encoding="utf-8")
-    assert not stage2.fourth_round_authorized(world.root, "demo")
+    assert not stage2.round_authorized(world.root, "demo", 4)
     seed_review_rounds(world, 3)
     world.script(claude=[{"stdout": rows(1)}])
     assert world.run("spec-review") == 2
@@ -10653,12 +10700,195 @@ def test_one_authorization_releases_exactly_one_extra_round(world: World) -> Non
         + fourth_round_record("Q-21", "authorized — another round"),
         encoding="utf-8",
     )
-    assert stage2.fourth_round_authorized(world.root, "demo")
+    assert stage2.round_authorized(world.root, "demo", 4)
     seed_review_rounds(world, 3)
     world.script(claude=[{"stdout": rows(1)}, {"stdout": rows(1)}])
     assert world.run("spec-review") == 0
     assert world.run("spec-review") == 2
     assert len(stage2.spec_review_blocks(world.text())) == 4
+
+
+def write_round_records(world: World, *records: str) -> None:
+    """The demo change's decisions.md holding exactly the given records."""
+    (world.root / "plans" / "changes" / "demo" / "decisions.md").write_text("".join(records), encoding="utf-8")
+
+
+def further_round_record(number: int | str, answer: str = "authorized", *, answered_by: str = "maintainer") -> str:
+    """A numbered further-round question; the record id follows the number so that ids stay distinct."""
+    return fourth_round_record(
+        f"Q-{number}", answer, answered_by=answered_by, title=f"Further spec-review round {number}"
+    )
+
+
+@pytest.mark.parametrize("rounds", [0, 1, 2])
+def test_first_three_spec_rounds_need_no_further_authorization(world: World, rounds: int) -> None:
+    """Criterion 1: rounds one to three run without any record."""
+    seed_review_rounds(world, rounds)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    assert len(stage2.spec_review_blocks(world.text())) == rounds + 1
+
+
+def test_existing_fourth_round_grant_remains_valid(world: World) -> None:
+    """Criterion 2: the original heading admits round four and no later round."""
+    write_round_records(world, fourth_round_record("Q-20", "authorized — one fourth round"))
+    assert stage2.review_round_open(world.root, "demo", 3, False)
+    assert not stage2.review_round_open(world.root, "demo", 4, False)
+    seed_review_rounds(world, 3)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+
+
+@pytest.mark.parametrize(
+    ("number", "answer"),
+    [(4, "authorized"), (5, '"Authorized — round five"'), (6, "AUTHORISED"), (12, "'authorised'")],
+)
+def test_numbered_further_round_grants(world: World, number: int, answer: str) -> None:
+    """Criterion 3: a numbered record for the next round admits it, round four and rounds past five included."""
+    write_round_records(world, further_round_record(number, answer))
+    seed_review_rounds(world, number - 1)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    assert len(stage2.spec_review_blocks(world.text())) == number
+
+
+@pytest.mark.parametrize(("rounds", "named"), [(4, 6), (5, 5), (3, 5)], ids=["early", "used", "skipping"])
+def test_further_round_grant_only_releases_named_round(world: World, rounds: int, named: int) -> None:
+    """Criterion 4: a record for another round admits nothing."""
+    write_round_records(world, further_round_record(named))
+    seed_review_rounds(world, rounds)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 2
+    assert world.calls() == []
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        "",
+        "# Decisions\n\nA note: `Q-<n> · Further spec-review round {n}` answered `authorized` releases it.\n",
+        "declined",
+        "agent",
+    ],
+    ids=["missing", "quoted-rule", "declined", "not-the-maintainer"],
+)
+@pytest.mark.parametrize("rounds", [3, 4])
+def test_further_round_refusal_names_required_record(
+    world: World, capsys: pytest.CaptureFixture[str], rounds: int, record: str
+) -> None:
+    """Criterion 5: without a qualifying record the verb refuses and names the heading and the number."""
+    number = rounds + 1
+    if record == "declined":
+        record = further_round_record(number, "declined — not authorized")
+    elif record == "agent":
+        record = further_round_record(number, answered_by="agent")
+    write_round_records(world, record.replace("{n}", str(number)))
+    seed_review_rounds(world, rounds)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 2
+    error = capsys.readouterr().err
+    assert f"`Q-<n> · Further spec-review round {number}`" in error
+    assert ("`Q-<n> · Fourth spec-review round`" in error) is (rounds == 3)
+    assert "of three" not in error and "after the fourth" not in error
+    assert world.calls() == []
+
+
+@pytest.mark.parametrize(
+    ("title", "admitted"),
+    [
+        ("FURTHER Spec-Review ROUND 5", True),
+        ("Further spec-review round 50", False),
+        ("Further spec-review round 05", False),
+        ("Further spec-review round 5 and 6", False),
+        ("Further spec-review round 5.", False),
+        ("A Further spec-review round 5", False),
+    ],
+)
+def test_numbered_round_heading_matches_whole_canonical_number(world: World, title: str, admitted: bool) -> None:
+    """Criterion 9: the whole title with a canonical number, case ignored."""
+    write_round_records(world, fourth_round_record("Q-20", "authorized", title=title))
+    assert stage2.round_authorized(world.root, "demo", 5) is admitted
+
+
+def test_fallback_recheck_needs_no_additional_round_grant(world: World) -> None:
+    """Criterion 6: the Opus re-check of a fallback stays in its round and needs no further record."""
+    blocks = [opus_review_block(world, 1) for _ in range(3)]
+    blocks.append(fallback_review_block(world, TEST_LADDER[0]))
+    world.write_findings(*blocks)
+    write_round_records(world)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    kept, _left_out = stage2.qualifying_reviews(world.text())
+    assert len(kept) == 5 and stage2.review_rounds(kept) == 4
+
+
+def test_further_round_preserves_review_currency(world: World) -> None:
+    """Criterion 7: the newest further review is judged by fingerprint and detail answers as before."""
+    detail_decisions_spec(world)
+    write_round_records(world, further_round_record(5))
+    world.write_findings(
+        *[opus_review_block(world, 1) for _ in range(4)],
+        detail_review_block(world, [("S-1", "MINOR", "open")]),
+    )
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 5 and admission.review_problem is None
+    commit_detail_body(world, decisions_body(decisions="[DETAIL] S-1: Answer and reason."), "a detail answer")
+    assert stage2.review_admission(world.root, "demo").review_problem is None
+    commit_detail_body(
+        world, decisions_body(criterion="Changed.", decisions="[DETAIL] S-1: Answer and reason."), "another edit"
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None and "is stale" in problem
+
+
+def refused_admission(world: World, rounds: int, kind: str) -> str:
+    """The admission refusal of the given kind after `rounds` review rounds."""
+    detail_decisions_spec(world)
+    severity = {"blocker": "BLOCKER", "ambiguity": "[AMBIGUITY]"}.get(kind, "MINOR")
+    world.write_findings(
+        *[opus_review_block(world, 1) for _ in range(rounds - 1)],
+        detail_review_block(world, [("S-1", severity, "open")]),
+    )
+    if kind == "stale":
+        commit_detail_body(world, decisions_body(criterion="First edit."), "first edit")
+        commit_detail_body(world, decisions_body(criterion="Second edit."), "second edit")
+    elif kind == "detail":
+        commit_detail_body(
+            world, decisions_body(criterion="Changed.", decisions="None open.\n[DETAIL] S-1: Answer."), "mixed edit"
+        )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None
+    expected = {"stale": "is stale", "detail": "`[DETAIL]` answer", "blocker": "BLOCKER row S-1"}
+    assert expected.get(kind, "open ambiguity row S-1") in problem
+    return problem
+
+
+@pytest.mark.parametrize("kind", ["stale", "blocker", "detail", "ambiguity"])
+@pytest.mark.parametrize("rounds", [3, 4])
+def test_implement_refusals_name_next_round_remedy(world: World, rounds: int, kind: str) -> None:
+    """Criterion 10: without a grant each refusal names the next round's record and re-slicing."""
+    problem = refused_admission(world, rounds, kind)
+    assert f"`Q-<n> · Further spec-review round {rounds + 1}`" in problem
+    assert ("`Q-<n> · Fourth spec-review round`" in problem) is (rounds == 3)
+    assert "re-sliced" in problem
+    assert "of three" not in problem and "after the fourth" not in problem
+
+
+@pytest.mark.parametrize("rounds", [3, 4])
+def test_ambiguity_refusal_retains_settlement(world: World, rounds: int) -> None:
+    """Criterion 13: the settlement record stays a remedy beside a further round."""
+    assert "`Q-<n> · Ambiguity S-1`" in refused_admission(world, rounds, "ambiguity")
+
+
+@pytest.mark.parametrize("kind", ["stale", "blocker", "detail"])
+@pytest.mark.parametrize("rounds", [3, 4])
+def test_granted_next_round_remedies(world: World, rounds: int, kind: str) -> None:
+    """Criterion 14: with a grant the remedy is the new review, with the released and the completed count."""
+    write_round_records(world, further_round_record(rounds + 1))
+    problem = refused_admission(world, rounds, kind)
+    assert "scripts/stage2.py spec-review demo" in problem
+    assert f"round {rounds + 1} is released and {rounds} spec-review rounds have run" in problem
+    assert "Q-<n>" not in problem and "of three" not in problem and "after the fourth" not in problem
 
 
 def test_the_morning_inventory_takes_no_verb(world: World, capsys: pytest.CaptureFixture[str]) -> None:
@@ -38619,7 +38849,8 @@ def test_detail_restriction_remedy_matches_round(world: World) -> None:
         world, decisions_body(criterion="Changed.", decisions="None open.\n[DETAIL] S-1: Answer."), "answer and edit"
     )
     problem = stage2.review_admission(world.root, "demo").review_problem or ""
-    assert "2 of three" in problem and "authorizes a fourth" not in problem
+    assert "2 spec-review rounds have run" in problem and "of three" not in problem
+    assert "Further spec-review round" not in problem
 
 
 def test_legacy_detail_with_other_edit_keeps_final_draft(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
