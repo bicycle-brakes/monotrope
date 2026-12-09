@@ -1916,3 +1916,22 @@ Stage-2 call, 2026-12-09: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1469 files, 7224 commits, 12 rules.
 
 Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: F-1, F-2 · leak check clean over 1469 files, 7246 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py::_disputed_loop_rows | A preceding verdict can disagree with a row under the valid historical heading `## Phase 4b — GLM loop rows, released <date>`. This function recognizes only the newer heading, so an otherwise MINOR-only re-check is scoped even though the disputed repair requires a whole-change review. Mechanism: released-heading-mismatch; Choke point: _disputed_loop_rows | Codex | taken — the scope selector reads released loop rows through the findings reader's own heading recognition, the historical `GLM loop rows` heading included; structural remedy for F-1..F-3: the selector uses the one findings reader and falls back to the whole change whenever a preceding block is not read completely | — |
+| F-2 | MAJOR | SPEC | base | scripts/stage2.py::mechanism_exempt; scripts/check_finding_duplicates.py::moved_findings | In a seven-column table with an explicit `ID \| Severity \| Dimension \| Origin \| Where \| Finding \| Status` header, a row with Dimension `CODE` is mistaken for the historical headerless format. If its Finding begins `[AMBIGUITY]`, the scope selector reads the Where cell instead and can narrow the re-check; the moved-finding gate also fails to reject that ambiguity. Mechanism: header-blind-legacy-row | Codex | taken — a table with an explicit header is read by its header, never as the headerless historical format; the moved-finding gate reads the same way (same remedy as F-1: one reader, whole change on any doubt) | — |
+| F-3 | MAJOR | SPEC | base | scripts/stage2.py::_preceding_phase6_block | A preceding table can have nine-column headers but a seven-column MINOR row, or a row with an unreadable status. The findings reader treats these as unreadable, but the scope selector checks only the cell count and can narrow the review instead of falling back to the whole change. Mechanism: incomplete-row-validation; Choke point: _preceding_phase6_block | Codex | taken — a preceding row the findings reader calls unreadable (cell count against its header, or an unreadable status) makes the re-check a whole-change review (same remedy as F-1) | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2.py::test_scoped_doctrine_rejects_contradictions — fault: appends a sentence requiring every phase-6 re-check to read the whole diff to a governing text — catches without switch: yes, the same assertion detects that sentence if it is present in the actual text.
+
+Reviewed commit: 76bb6c7d0c6b594926ce4c4464b2937041955c14
+
+Phase 6 verdict: codex 01a25b92-6d5e-7463-9d05-1e0a2312412d, 2026-12-09
+Reviewer session: codex 01a25b92-6d5e-7463-9d05-1e0a2312412d — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
