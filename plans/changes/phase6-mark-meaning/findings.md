@@ -335,3 +335,7 @@ Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1495 files, 7290 commits, 12 rules.
 
 Runner restoration, 2026-12-09: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/phase6-mark-meaning/plan.md, plans/changes/phase6-mark-meaning/spec.md — unchanged
+
+Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1495 files, 7298 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1495 files, 7300 commits, 12 rules.

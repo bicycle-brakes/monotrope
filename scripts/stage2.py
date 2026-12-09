@@ -427,7 +427,10 @@ MARK_FORMAT = (
     "finding remains; for a rejected row it holds when the finding needs no repair; for a released `taken` "
     "row with a filled `Broke a test` cell, judge whether the recorded repair holds, as for a fixed row. "
     "An incorrect recorded reason, or a named test that does not exercise the fault, changes no mark. "
-    "A row that still stands `taken` keeps the change out of the merge queue whatever its mark."
+    "The `Broke a test` cell records the repair run's evidence and is no finding of its own: its value "
+    "alone, `yes` or `no`, changes no mark. "
+    "A row that still stands `taken` keeps the change out of the merge queue whatever its mark, and so "
+    "does a row without a mark or with a mark the queue does not recognise."
 )
 RAISING_FAULT_SENTENCE = (
     "When the fault itself raises an exception, catch that specific exception in the regression test body "
