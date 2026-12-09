@@ -979,3 +979,22 @@ In the context of a final draft that carried an open decision after round three,
 ## Redraft after Q-48 — instruction by the orchestrator (2026-12-09)
 
 The draft works Q-48 into the criterion on research trios and into the plan, removes the `[DECISION]` block from the spec's Open decisions, and leaves no open decision: Open decisions holds only settled lines. Existing lines that begin with the detail mark stay word for word.
+
+## Q-50 · Which research seats a one-run `--seats` choice may override (review R-3)
+
+asked: 2026-12-09
+answer: "B: alle Plätze"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether `--seats` may replace the pinned seat of a research trio for one run, or only its open seats.
+  Intention: a one-run model choice is checked unambiguously.
+  Today: a trio has one pinned seat (the `preferred` entry, on its own endpoint) and open seats filled on the seat's endpoint; Q-33 of 2026-12-07 settled that `--seats` holds for one run, is recorded, and takes only models the registry declares with read, valid terms. Offered: A — only the open seats (the orchestrator's recommendation); B — every seat.
+  Repository change: `--seats` may name a model for any seat of a trio, the pinned one included. For each chosen model the check finds the endpoint that declares it in the registry and admits it there under Q-33's conditions; a model declared on no endpoint, or on more than one without the endpoint being named, is refused before any call. A replaced pinned seat is recorded on the run's identity line like every override; without `--seats` the pinned seat stands.
+  Architecture change: none; admission stays mandatory for every seat.
+
+In the context of a one-run seat choice, facing a choice between overriding only the open seats and overriding every seat, we decided that `--seats` may replace every seat, the pinned one included, to keep a single run fully steerable, accepting that the check must determine the endpoint of each chosen model and that the pinned seat can be absent from a run. — 2026-12-09
+
+## Redraft after Q-50 — instruction by the orchestrator (2026-12-09)
+
+The draft works Q-50 into the criteria on research seats and into the plan, removes the `[DECISION]` block on seat overrides, and raises no new decision: where a detail is open it takes the reading that changes today's behaviour least and names it as a settled line. Existing lines that begin with the detail mark stay word for word.
