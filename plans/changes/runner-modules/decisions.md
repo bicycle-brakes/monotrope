@@ -283,3 +283,16 @@ Twelve rows (S-17 to S-28), inside Q-1 to Q-8.
 - **[DETAIL] S-26:** reading B. The facade cut of detail S-5 applies to modules this change creates; `stage2_free.py` and `stage2_go.py` are selected as today.
 - **[DETAIL] S-27:** reading A. Only new modules under `scripts/` get the role `mechanismus`; the ADR, the tests and the corpus keep their catch-all roles.
 - **[DETAIL] S-28 (MAJOR, settled here and in the plan):** a slice has two commits. The first draws the pure boundary inside `scripts/stage2.py` — the computation becomes a function over JSON values, called by the code around it, with the existing tests green — and records the corpus from the existing tests at that commit. The second moves that function into its core. The differential compares the two; that the first commit changes no behaviour is carried by the existing suite.
+
+## Spec review round 3 — settled by the orchestrator for the final draft (2026-12-09)
+
+Eight rows (S-29 to S-36). This is the third round; the final draft carries these.
+
+- **[DETAIL] S-29 (MAJOR, settled here and in the plan):** the effect module is the one patch point. A helper that moves there is called through the module at call time (`effects.today()`), by the shells and by the facade alike. The facade keeps each moved name as a forwarding function, so `stage2_session.py`, `stage2_availability.py` and `stage2_research_run.py` read it through the runner object unchanged. A test that patched such a name on `stage2` patches the effect module instead; those tests are listed in the pull request. Only the helpers the first core's shell needs move in this change.
+- **[DETAIL] S-30:** reading A. A created module's own test file is `tests/test_<module stem>.py`; the selector gains this naming rule for the modules this change creates.
+- **[DETAIL] S-31:** reading A. `scripts/stage2.py` is a hard stop for the walk from a created module: its linked tests are not collected and its importers are not walked.
+- **[DETAIL] S-32:** the effect module and the exception module join `SHARED_INFRASTRUCTURE`; an edit to either takes the full check.
+- **[DETAIL] S-33:** reading B, bounded. The boundary commit may adapt only the tests that call or patch a changed signature directly; they are listed in the pull request, and the rest of the suite runs unmodified.
+- **[DETAIL] S-34:** the corpus holds every distinct call the full existing suite makes to the boundary function, deduplicated. Criterion 6 is also refuted when a recount at the boundary commit finds a distinct input the corpus lacks.
+- **[DETAIL] S-35:** the forbidden effects also name environment variables, randomness and mutable state of the module or the process; the architecture test fails a core that reads `os.environ`, imports `random` or `secrets`, or assigns a module-level name after import.
+- **[DETAIL] S-36:** the instrument is a wall-clock timer (`time.perf_counter`) placed for the measurement around each candidate's pure part and summed over one run of `tests/test_stage2.py` at six workers; no function profiler, because its overhead per call would reorder the candidates. The measurement section names the instrument, and the timers are not committed.
