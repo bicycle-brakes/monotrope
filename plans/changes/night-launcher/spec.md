@@ -3,8 +3,8 @@ title: "Spec — night-launcher"
 status: draft
 implementation_status: none
 date: 2026-12-08
-last_reviewed: 2026-12-08
-updated: 2026-12-08
+last_reviewed: 2026-12-09
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-a6ns.5
@@ -110,9 +110,9 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 20. When the documentation names the night command, it is the launcher; the Antigravity shell function and the pass-through form of the installed launcher are no longer required.
     *Refuted by:* The documentation still asks for `agy-night` or for `night.py -p` to start a night session.
     *Basis:* `decisions.md#Q-8`, `decisions.md#Q-10`.
-21. When the launcher reads an input, it takes it as untrusted: arguments are passed as a list and never through a shell, a program is started only under its registered name, a settings file is read only as a regular file, and only environment variables on a named allow-list are read by the launcher.
+21. When the launcher reads an input, it takes it as untrusted: arguments are passed as a list and never through a shell, a program is started only under its registered name, a settings file is read only as a regular file, and only `PATH`, `HOME`, `XDG_STATE_HOME`, `CLAUDE_CONFIG_DIR` and, for `record-check` only, `HARNESS_UNATTENDED` are read by the launcher.
     *Refuted by:* An argument runs as shell syntax, a declaration points at another executable, a symbolic link is read as a settings file, or the launcher reads a variable outside the allow-list.
-    *Basis:* `decisions.md#Q-14`.
+    *Basis:* `decisions.md#Q-14`, `decisions.md#Q-35`.
 22. When an unattended start is requested, the launcher reads the working-tree host admission file under `monotrope/config/` and refuses with exit 2 before any child when it is missing, malformed or does not enable the host; the attended `record-check` verb may use a provisional entry.
     *Refuted by:* A child starts although the file is missing, malformed or disables the host, or the refusal has another exit code.
     *Basis:* `decisions.md#Q-19`, `decisions.md#Q-24`.
@@ -173,9 +173,9 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 41. When `tools/claude-code/install.sh` runs, it installs the thin Claude Code launcher and no settings fragment.
     *Refuted by:* The installer installs a launcher that builds a start of its own, or still installs `night-settings.json`.
     *Basis:* `decisions.md#Q-3`, `decisions.md#Q-8`.
-42. While a Pi session is unattended, an ask is blocked whether or not the session has a window to ask in, and its file tools stay inside the night profile's writable places and off the protected inputs.
-    *Refuted by:* An ask waits for an answer, a write lands outside the writable places, or a protected input is edited.
-    *Basis:* `decisions.md#Q-22`, `decisions.md#Q-21`, `decisions.md#Q-16`.
+42. While a launcher-started Pi session is unattended, an ask is blocked whether or not the session has a window to ask in, and writes through file tools and recognized shell forms stay inside the night profile's writable places and off the protected inputs.
+    *Refuted by:* An ask waits for an answer, or a file tool or recognized shell form writes outside the writable places or edits a protected input.
+    *Basis:* `decisions.md#Q-22`, `decisions.md#Q-21`, `decisions.md#Q-16`, `decisions.md#Q-34`.
 43. While a Pi session is attended — a person started it through the runner's session verb — its guard asks as before and keeps the limits of ADR 0012.
     *Refuted by:* An attended session loses an ask or a limit of ADR 0012, or its file tools are confined by the night profile.
     *Basis:* `decisions.md#Q-22`, `decisions.md#Q-12`.
@@ -183,7 +183,7 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
     *Refuted by:* A start at sandbox-and-guard lacks the sandbox or the guard, or a start at guard only lacks the guard.
     *Basis:* `decisions.md#Q-16`, `decisions.md#Q-2`.
 45. When a night session is started, the start needs neither a change name nor a handover, and it opens no new Terminal window: the host runs where the launcher was called.
-    *Refuted by:* The launcher asks for a change name or a handover, or dispatches the host into a new Terminal window.
+    *Refuted by:* The launcher asks for a change name or a handover, or the launcher itself dispatches the host into a new Terminal window; `/night` is the separately admitted Terminal entry (criterion 49).
     *Basis:* `decisions.md#Q-12`, `decisions.md#Q-21`, `decisions.md#Q-18`.
 46. When a host makes its working directory writable, the launcher refuses a start from the main checkout with exit 2 before any child.
     *Refuted by:* Such a host starts in the main checkout, or refusal uses another code.
@@ -195,6 +195,10 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 48. When a host check is recorded, it and the host table record whether the host rereads settings; an unmeasured host is treated as rereading.
     *Refuted by:* A check or host table omits the observation, or an unmeasured host is treated as unable to reread.
     *Basis:* `decisions.md#Q-23`, `decisions.md#Q-28`.
+
+49. When `/night` is invoked, it opens a Terminal window running only the main checkout launcher’s `start claude` command; the launcher uses admission instead of the former repository list.
+    *Refuted by:* The command reads the former list, runs another start path, or a repository without admission starts a host.
+    *Basis:* `decisions.md#Q-32`.
 
 ## Non-goals
 
@@ -218,6 +222,8 @@ Read in this worktree on 2026-12-08 at commit `12203c38f`, unless a point names 
 - `decisions.md` of this change: phases 2, 2b and 3 do not edit it.
 - The enqueue rule of 2026-11-25 and the rule of the merge queue: unchanged.
 - Day permissions: an attended session's permissions remain as they are.
+
+The implementation attempt changes the policy renderer and its tests; it may be accepted with only the policy-drift gate red. The orchestrator immediately renders and commits the held hook files before phase 6 (decision Q-33).
 
 ## Definition of Done
 
@@ -254,6 +260,8 @@ The details below are freely revisable and state their reasons; they do not answ
 [DETAIL] S-17: What travels as part of the kit: the launcher, its adapters, the rule list, the hook adapters, Pi's guard renderer. What does not: the host folders (`.claude/`, `.agents/`, `.codex/`), `tools/` with the pinned Pi, and the runner with its session module and its policy extension; their roles stay as the kit change sets them. Reason: a receiving repository declares its own hosts and brings its own agent programs.
 
 [DETAIL] S-20: One registry, the package `scripts/night_hosts/`, is the only place a host is named: program, ask capability, payload parser, guard registration, forbidden switches, sandbox, night form and adapter module. The launcher's host list, the ask capabilities, the parsers and the registrations are read from it, and a test refuses an entry that lacks a part its guard needs. `opencode` is an entry of its own whose adapter delegates to the Pi adapter. Pi's guard is an extension, so its entry carries no hook parser and no hook registration, and Pi cannot ask at night. Reason: one inventory cannot disagree with itself.
+
+[DETAIL] S-101 (decision Q-35): The registered host program is resolved by name on the caller’s `PATH`; a manipulated `PATH` is the Q-30 limit. The user’s Claude Code settings are read only to reject a symbolic link and hand the settings to the host, never evaluated by the launcher. Reason: the fixed allow-list makes input reads testable.
 
 [DETAIL] S-23: The launcher's inputs and how each is read: arguments as a list, with the prompt being everything after `--`, never through a shell; environment variables only from a named allow-list, and `HARNESS_UNATTENDED` is read only to refuse an unattended `record-check`; the launcher sets it for each child; settings files only as regular files, a symbolic link refused — this holds for the user's own settings too, and the refusal names the file; a declaration that names a program is accepted only for the registered host programs, which the adapter resolves itself. Reason: the launcher runs before any guard exists, so it must trust nothing it reads.
 

@@ -2,7 +2,7 @@
 title: "Design — night-launcher"
 category: design
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 status: draft
 implementation_status: none
 date: 2026-12-08
@@ -30,11 +30,11 @@ Chosen: one registry and adapters, because each host retains a testable boundary
 
 ## Interfaces
 
-The person calls `python3 scripts/night.py <host> [--model <id>] [--run <id>] [-- <prompt>]`; the launcher checks the main checkout's working-tree admission, version and proof, validates its profile, and invokes the registered adapter without a shell. It refuses invalid inputs before a child. A lane handoff re-executes the main checkout's launcher; a host whose working directory is inherently writable is refused from main. A provisional uncommitted admission is usable only by an attended host check, never an unattended start.
+The person calls `python3 scripts/night.py <host> [--model <id>] [--run <id>] [-- <prompt>]`; the launcher checks the main checkout's working-tree admission, version and proof, validates its profile, and invokes the registered adapter without a shell. It refuses invalid inputs before a child. A lane handoff re-executes the main checkout's launcher; a host whose working directory is inherently writable is refused outside a lane. A provisional uncommitted admission is usable only by an attended host check, never an unattended start.
 
 The shared rule list supplies native configuration and guards; file-tool hooks receive target paths, and shell rules check named targets. Runner implement and repair attempts need an exemption from bounding-input denial under Q-26, but a launcher-started session cannot confer that exemption on itself. The runner must establish this authority outside the session's control and retain its existing output and held-path checks; an environment variable or child-supplied argument alone is not authority. If this distinction cannot be enforced, implementation stops for a design decision.
 
-The orchestrator updates committed Claude Code and Antigravity hook registrations after the accepted attempt; the attended Antigravity host check measures file-tool names and payloads before that protection is claimed. Pi's adapter owns the travelling guard extension, used by night Pi sessions; attended sessions keep the runner's existing policy extension unchanged.
+The attempt changes the renderer and tests; it may be accepted with only the drift gate red, then the orchestrator renders and commits the held hook files before phase 6 (Q-33). `/night` opens a Terminal running only the main checkout launcher; admission replaces its repository list (Q-32). the attended Antigravity host check measures file-tool names and payloads before that protection is claimed. Pi's adapter owns the travelling guard extension, used by night Pi sessions; attended sessions keep the runner's existing policy extension unchanged.
 
 ## Data model
 
