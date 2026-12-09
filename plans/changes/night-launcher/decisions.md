@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-05
 created: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-a6ns.5
@@ -705,3 +705,18 @@ Ten rows (S-79 to S-88) from the read by hand that the maintainer asked for. All
 - **[DETAIL] S-86:** two calls. `night.py record-check <host>` starts the check session; `night.py record-check <host> --observed <file>` reads the observation and writes the record. The observation file is YAML with one key per required case, each with `outcome` and `note`.
 - **[DETAIL] S-87:** an entry may carry a fifth field, `open_sandbox_test`; the launcher refuses, with exit 2, a sandbox host at guard only whose entry lacks it. A sandbox host is one whose registry entry declares `sandbox: true` — Codex and Claude Code in this change; Antigravity is declared without one until a check measures it.
 - **[DETAIL] S-88:** criterion 42 carries the same restriction as criteria 26 and 30 (file tools and recognized shell forms). The host table of criterion 19 gains a column for the named limit of Q-30. The Definition of Done lists the sentence in `docs/WORKFLOW.md` that a session started through the launcher uses the run id it is given (S-64).
+
+## Q-31 · Further spec-review round 5
+
+asked: 2026-12-08
+answer: "authorized — the maintainer asked for a fifth review of the final draft on 2026-12-08 in the Claude Code session and confirmed it on 2026-12-09 (interview, question 9): once bead coding-harness-yv9i.6 (further spec-review rounds) is merged, round 5 runs on this draft, then implement."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the final draft after round four and the extra read (S-79 to S-88) gets a fifth spec review by the runner.
+  Intention: a real Opus round on the spec that phase 4 builds, instead of the read by hand alone.
+  Today: the runner admits a round beyond the third only by its own recorded maintainer answer (docs/WORKFLOW.md, "Further rounds", merged with pull request #530 on 2026-12-09); implement was refused on 2026-12-08 because the newest qualifying review is stale.
+  Repository change: none.
+  Architecture change: none.
+
+In the context of a final draft changed after its fourth review, facing a stale review that blocks implement, we decided on one fifth spec-review round, to achieve a current review of the spec phase 4 builds, accepting one more review run — 2026-12-09
