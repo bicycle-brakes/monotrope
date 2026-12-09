@@ -112,9 +112,9 @@ repair evidence contract.
    0015's blanket reviewer/repairer separation; it does not give review calls
    write tools or move any review to another model.
 
-   **Scope of a re-check (amended 2026-12-09, change `review-scoped-recheck`, proposed until the maintainer merges its decision pull request).** A re-check reads the whole change unless every row of the preceding phase-6 block has Severity exactly `MINOR` and the repair's commit range can be established;
+   **Scope of a re-check (amended 2026-12-09, change `review-scoped-recheck`; in force with the merge of the pull request that carries this amendment, which also carries the runner's rule).** A re-check reads the whole change unless every row of the preceding phase-6 block has Severity exactly `MINOR` and the repair's commit range can be established;
    then it reads that range, the files those commits changed, and whether the class of each repaired finding is closed.
-   A clean preceding block, an unreadable severity or reviewed commit, a commit that is no ancestor, or a later merge that resolved a conflict keep the whole change, and the call line says why.
+   The whole change is also kept when the preceding block is clean or holds an ambiguity row, when a row, the reviewed commit or the newest phase-6 heading cannot be read, when the preceding verdict marked `disagree` on a released loop row, when the reviewed commit is not on the first-parent chain or a later merge is not a clean merge of main, and when the repair changes `spec.md` or `design.md`; the call line says why. `docs/WORKFLOW.md` (phase 6, "The whole change is read") carries the same list and the runner applies it.
    A fresh full `make verify` of the committed head precedes every phase-6 call, scoped or not. 
    A `MINOR` side finding outside the repair is fixed by hand in the change
    when a few lines do it; otherwise, under the accepted-minor-limit

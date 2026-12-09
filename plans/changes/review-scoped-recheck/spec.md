@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2
@@ -16,6 +16,7 @@ tags: [spec, review]
 class: feature
 appetite: 6
 change: review-scoped-recheck
+adr_files: [docs/adr/0017-codex-repairs-taken-findings.md, docs/adr/0021-review-swarms-until-clean.md]
 adr_question: {proposed: "yes", reason: "The change amends existing accepted architecture decisions about phase-6 review scope."}
 neighbours: [plans/changes/review-mechanism/spec.md, plans/changes/adr-0021-consumed-ladder/spec.md, plans/changes/ladder-next-step/spec.md, plans/changes/phase6-guard-evidence/spec.md, plans/changes/repair-scope-guard/spec.md, plans/changes/red-first-baseline/spec.md, plans/changes/review-loop-deep-a/spec.md, plans/changes/review-diff-4000/spec.md]
 ---

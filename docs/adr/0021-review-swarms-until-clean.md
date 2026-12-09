@@ -284,8 +284,8 @@ phase-6 review, which checks that last repair through its full `make verify`
 and the reviewer's read of the whole diff. This holds also when the loop's
 diff was cut at the line bound, because phase 6 reads the complete diff in
 the worktree (`decisions.md` Q-5). Amended 2026-12-09 (change
-`review-scoped-recheck`, proposed until the maintainer merges its decision
-pull request): the first phase-6 review after a consumed ladder reads the
+`review-scoped-recheck`; in force with the merge of the pull request that
+carries this amendment): the first phase-6 review after a consumed ladder reads the
 whole change; a later re-check follows the scope rule of ADR 0017 decision 5
 (the whole change unless every row of the preceding block is exactly `MINOR`
 and the repair range can be established), and the fresh full `make verify`
