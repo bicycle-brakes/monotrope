@@ -86,9 +86,9 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 18. When fallback notices describe an event, their prose is generated from the shared event vocabulary.
     *Refuted by:* A notice uses independently maintained trigger prose.
     *Basis:* `decisions.md#Q-46`.
-19. When research trios are prepared, their seat count and pinned preferred seats come from the registry.
-    *Refuted by:* Endpoint layout or a code constant overrides either registry value.
-    *Basis:* `decisions.md#Q-33`, `decisions.md#Q-46`.
+19. When research trios are prepared, their declared seat count and pinned preferred seats come from the registry; during transition only, a missing count uses the existing endpoint layout with a notice, while a declared count always wins.
+    *Refuted by:* The endpoint layout overrides a declared count, a missing count fails to use the existing layout with a notice, a code constant overrides a declared preferred seat, or a declared count is not a positive integer or is smaller than the preferred-seat list and is accepted.
+    *Basis:* `decisions.md#Q-33`, `decisions.md#Q-46`, `decisions.md#Q-48`.
 20. When a review-loop round runs, its shared deadline derives from the same registry reviewer timeout that bounds each reviewer call.
     *Refuted by:* Changing the timeout changes only one of those limits.
     *Basis:* `decisions.md#Q-42`.
@@ -116,6 +116,8 @@ Route declarations may carry a step-unique `label` of lowercase letters, digits 
 - Maintainer-held declarations are edited only by the orchestrator when needed; implementation and repair attempts do not edit held paths.
 
 ## Definition of Done
+
+- Phase 6 reviews the shipped registry against the fixed route and effort values in criteria 3–5 and 10–12; planted-registry tests separately prove dispatch follows declared values, without adding the deferred drift gate.
 
 - `make verify` passes on the final head; planted-fault tests exercise route resolution and endpoint failure handling.
 - The implementation and this change's artifacts move together; routing ADR amendments remain in part 2; the orchestrator updates `prompts/02-spec.md`, `prompts/02b-design.md` and `prompts/03-plan.md`.
@@ -147,19 +149,19 @@ Route declarations may carry a step-unique `label` of lowercase letters, digits 
 
 The ordinary events are `call_failed`, `check_failed`, `timed_out` and `unreadable`. Draft routes two and three declare all four; the spec-review fallback declares `call_failed`, `timed_out` and `unreadable`; implement’s Codex route and repair’s second and third routes declare `check_failed`. During migration, legacy `when` without `on` means all four ordinary events and emits a route notice; both together are refused. `limit` and `refused` advance to another endpoint regardless of `on`; `stop` ends the step.
 
-[DECISION] Trio size during the registry transition (review R-2)
+[DECISION] Research seat overrides (review R-3)
 
-Topic: Die Größe der Forschungsgruppen während der Umstellung.
-Intention: Die Implementierung muss mit der heute vorhandenen Konfiguration umgehen, bevor die geschützte Datei nachgezogen wird.
-Today: Die Registry enthält noch keine Gruppengröße; die bisherige Endpunktdatei enthält das Layout.
-Repository change: Entweder gilt vorübergehend das bisherige Layout oder die neue Prüfung weist die bisherige Datei bis zur nachträglichen Ergänzung zurück.
-Architecture change: Langfristig bleibt die Registry die einzige Quelle; die Wahl betrifft die Übergangszeit.
+Topic: Welche Forschungsplätze sich für einen einzelnen Lauf ändern lassen.
+Intention: Die Spezifikation muss festlegen, wie eine manuelle Modellauswahl geprüft wird.
+Today: Die Forschungsgruppe enthält einen fest zugewiesenen Platz und weitere Plätze bei einem anderen Anbieter.
+Repository change: Die Auswahl überschreibt entweder nur die offenen Plätze oder auch den fest zugewiesenen Platz.
+Architecture change: Die Zulassung bleibt Pflicht; bei einer Wahl für alle Plätze muss der passende Anbieter bestimmt werden.
 
-Goal in one sentence: Die Umstellung soll eine eindeutig prüfbare Regel für fehlende Gruppengrößen haben.
-Options: A — vorübergehend das bisherige Layout verwenden; bestehende Abläufe bleiben ausführbar, aber es gibt vorübergehend zwei Quellen. B — die Gruppengröße sofort verlangen; eine fehlende Angabe wird erkannt, aber Abläufe bleiben bis zur geschützten Ergänzung blockiert.
-Recommendation: A — weil die Implementierung die geschützte Datei nicht selbst ergänzen darf und damit ihre Prüfungen ausführbar bleiben.
-If you say "yes" (Ja, ok): Fehlende Gruppengrößen verwenden während der Umstellung das bisherige Layout; nach der geschützten Ergänzung gilt die Registry, mit dem Nachteil einer vorübergehend zweiten Quelle.
-What is lost: A verliert die sofortige Ablehnung fehlender Angaben; B verliert die Ausführbarkeit vor der geschützten Ergänzung.
-Downside you accept: A — vorübergehend zwei Quellen; B — die betroffenen Abläufe sind bis zur Ergänzung blockiert.
+Goal in one sentence: Eine einmalige Modellauswahl soll eindeutig und sicher geprüft werden.
+Options: A — nur offene Plätze ändern; der fest zugewiesene Platz bleibt erhalten, lässt sich aber nicht kurzfristig ersetzen. B — alle Plätze ändern; auch der feste Platz lässt sich ersetzen, aber die Prüfung muss den richtigen Anbieter ermitteln.
+Recommendation: A — weil sie die bestehende Auswahl beibehält und den festen Platz schützt.
+If you say "yes" (Ja, ok): Nur offene Plätze beim bisherigen Anbieter lassen sich für einen Lauf überschreiben; der feste Platz bleibt unveränderbar.
+What is lost: A verliert die kurzfristige Ersetzung des festen Platzes; B verliert dessen feste Besetzung.
+Downside you accept: A — der feste Platz lässt sich für diesen Lauf nicht ersetzen; B — die Prüfung muss den richtigen Anbieter ermitteln und der feste Platz kann entfallen.
 
 Soll A mit diesem Nachteil gelten?
