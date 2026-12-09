@@ -29,22 +29,22 @@ Phase 6 marks judge whether the recorded disposition of each released review-loo
 
 ## Terms
 
-**Disposition:** the recorded status of a loop row and its supporting reason, such as a fix or a rejection.
+**Disposition:** the recorded status of a loop row: fixed or rejected. For a fixed row, the status holds when no fault of the finding remains; for a rejected row, it holds when the finding needs no repair. An incorrect reason or a named test that does not exercise the fault is raised as a separate finding in the same verdict, not marked as a disagreement with the status. For a released `taken` row with a filled `Broke a test` cell, the mark judges whether the recorded repair holds, as for a fixed row.
 
 ## Acceptance criteria
 
-1. When the Codex reviewer is asked to mark released rows, its instruction says the mark judges the recorded disposition, with `agree` meaning that the fix or rejection stands and `disagree` meaning that it does not.
+1. When the Codex reviewer is asked to mark released rows, its instruction says the mark judges the recorded disposition, with `agree` meaning that the recorded status holds and `disagree` meaning that it does not; for a released `taken` row with a filled `Broke a test` cell, the mark judges whether the recorded repair holds as for a fixed row.
    *Refuted by:* the instruction asks for agreement without defining the object, or reverses either meaning.
 2. When the Codex reviewer is asked to mark released rows, each row presented includes its recorded disposition and any recorded reason.
    *Refuted by:* a fixed or rejected row is presented without its status or a recorded reason.
 3. When the Claude-path reviewer is instructed to mark released rows, the prompt gives the same meaning for both marks and asks for a reason for disagreement.
    *Refuted by:* the prompt leaves the object ambiguous, reverses a meaning, or omits the disagreement reason.
 4. When the workflow describes phase-6 marks, it states their disposition-based meaning and that disagreement prevents queue admission.
-   *Refuted by:* the workflow presents disagreement as merely informational or gives another meaning.
+   *Refuted by:* the workflow presents disagreement as merely informational, gives another meaning, or states both meanings but says nothing about queue admission.
 5. When a released row is fixed or rejected and marked `agree`, the released-row queue check does not refuse that row.
    *Refuted by:* either settled status with `agree` produces a released-row problem.
-6. When a released row is marked `disagree`, the released-row queue check refuses it as a disagreement with its disposition.
-   *Refuted by:* a disagreement is admitted or the diagnostic describes disagreement with the original finding.
+6. When a released row is marked `disagree`, the released-row queue check refuses it with a diagnostic naming its recorded status and mark.
+   *Refuted by:* a disagreement is admitted, the diagnostic describes disagreement with the original finding, or it names no recorded status.
 7. When a released row is unsettled, has no mark or has an unrecognised mark, the released-row queue check refuses it.
    *Refuted by:* any of those cases passes the released-row check.
 8. When a previously released mark exists, this change does not automatically rewrite or reinterpret it from its reason.
