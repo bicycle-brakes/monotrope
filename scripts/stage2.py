@@ -1459,7 +1459,7 @@ def mechanism_suffix(finding: str) -> tuple[str, str | None] | None:
     )
 
 
-def mechanism_exempt(cells: list[str]) -> bool:
+def mechanism_exempt(cells: list[str], header: tuple[str, ...] | None = None) -> bool:
     """Whether a row reports no failure mechanism and needs no name: an ambiguity finding.
 
     The Severity cell begins with the ambiguity mark or `AMBIGUITY`, or the Finding
@@ -1467,8 +1467,7 @@ def mechanism_exempt(cells: list[str]) -> bool:
     existing open-ambiguity detection, applied to the exemption.
     """
     severity = cells[1].strip().lower()
-    finding_index = 4 if len(cells) == 7 and cells[2] == "CODE" else 5
-    finding = cells[finding_index].lstrip().lower()
+    finding = findings_reader.finding_cell(cells, header).lstrip().lower()
     return (
         severity.startswith("ambiguity")
         or severity.startswith(AMBIGUITY_MARK.lower())
@@ -5379,35 +5378,30 @@ def _preceding_phase6_block(text: str) -> tuple[str, list[list[str]], int]:
     if not headings or by_prefix[-1:] != headings[-1:]:
         raise WholeChange("the newest `## Phase 6` line is not a heading of the form `## Phase 6 — <who>, <date>`")
     start = headings[-1]
-    rows: list[list[str]] = []
-    reviewed: list[str] = []
-    previous = ""
-    commit_line = re.compile(rf"{re.escape(REVIEWED_COMMIT_KEY)}([0-9a-f]{{40}})[ \t]*")
-    for line in lines:
-        if line.position <= start:
-            continue
-        if line.kind in ("kept", "heading"):
-            break
-        if line.kind == "broken" or line.gap or (line.kind == "text" and previous == "row"):
-            raise WholeChange("a row of the preceding phase-6 block cannot be read")
-        previous = line.kind
-        if match := commit_line.fullmatch(line.raw):
-            reviewed.append(match.group(1))
-        if line.kind != "row":
-            continue
-        cells = list(line.cells or ())
-        if findings_reader.furniture(cells):
-            continue
-        if len(cells) not in findings_reader.ROW_WIDTHS["phase6"]:
-            raise WholeChange("a row of the preceding phase-6 block has an unreadable severity")
-        rows.append(cells)
+    end = next(
+        (line.position for line in lines if line.position > start and line.kind in ("kept", "heading")), len(lines) + 1
+    )
+    section = "\n".join(findings_reader.physical_lines(text)[start - 1 : end - 1])
+    parsed = findings_reader.parse_findings(section, change="", path="findings.md")
+    if parsed.gaps:
+        raise WholeChange("a row of the preceding phase-6 block cannot be read")
+    records = parsed.blocks[0].rows
+    rows = [record.cells for record in records]
     if not rows:
         raise WholeChange("the preceding phase-6 block has no finding row")
-    serious = [cells[0] for cells in rows if cells[1] != "MINOR" or mechanism_exempt(cells)]
+    serious = [
+        record.cells[0]
+        for record in records
+        if record.cells[1] != "MINOR" or mechanism_exempt(record.cells, record.header)
+    ]
     if serious:
         raise WholeChange(
             f"the preceding round has a row that is not exactly MINOR or is an ambiguity: {', '.join(serious)}"
         )
+    commit_line = re.compile(rf"{re.escape(REVIEWED_COMMIT_KEY)}([0-9a-f]{{40}})[ \t]*")
+    reviewed = [
+        match.group(1) for line in lines if start < line.position < end and (match := commit_line.fullmatch(line.raw))
+    ]
     if len(reviewed) != 1:
         raise WholeChange("the preceding phase-6 block has no single readable `Reviewed commit:` line")
     return reviewed[0], rows, start
@@ -5415,21 +5409,24 @@ def _preceding_phase6_block(text: str) -> tuple[str, list[list[str]], int]:
 
 def _disputed_loop_rows(text: str, after: int) -> list[str]:
     """The released marks belonging to the preceding phase-6 verdict."""
+    lines = list(findings_reader.scan(text))
+    end = next(
+        (
+            line.position
+            for line in lines
+            if line.position > after and line.kind == "heading" and (line.heading or "").startswith("## Phase 6")
+        ),
+        len(findings_reader.physical_lines(text)) + 1,
+    )
+    section = "\n".join(findings_reader.physical_lines(text)[after : end - 1])
+    parsed = findings_reader.parse_findings(section, change="", path="findings.md")
+    if parsed.gaps:
+        raise WholeChange("released loop rows cannot be read completely")
     latest: dict[str, str] = {}
-    inside = False
-    for number, line in enumerate(findings_reader.physical_lines(text), start=1):
-        if number <= after:
-            continue
-        if line.startswith("## Phase 6"):
-            break
-        if line.startswith("## "):
-            inside = line.startswith(RELEASE_HEADING)
-            continue
-        if inside and KEPT_FROM.match(line):
-            inside = False
-        cells = split_row(line) if inside else None
-        if cells and len(cells) == len(RELEASED_COLUMNS) and LOOP_ID.fullmatch(cells[0]):
-            latest[cells[0]] = cells[-1]
+    for block in parsed.blocks:
+        if block.kind == "released":
+            for row in block.rows:
+                latest[row.cells[0]] = row.cells[-1]
     return [row for row, mark in latest.items() if mark.strip().lower().startswith("disagree")]
 
 

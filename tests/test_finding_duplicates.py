@@ -309,3 +309,12 @@ def test_moved_gate_ignores_unchanged_history(tmp_path):
     assert gate.measure(root, base, head) == []
     changed = commit(root, {PATH: history.replace("a finding", "changed finding")})
     assert any("F-1" in problem for problem in gate.measure(root, base, changed))
+
+
+def test_moved_headered_code_ambiguity_refused():
+    text = (
+        "## Phase 6 — Codex, 2026-12-09\n\n"
+        "| ID | Severity | Dimension | Origin | Where | Finding | Status |\n"
+        "| F-1 | MINOR | CODE | reviewer | src/app.py | [AMBIGUITY] unclear | rejected — moved to bead demo-a1 |\n"
+    )
+    assert any("ambiguity" in problem for problem in gate.moved_findings(PATH, text))

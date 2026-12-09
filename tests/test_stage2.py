@@ -38926,3 +38926,29 @@ def test_explore_scrubs_stored_key_from_failed_call(
     captured = capsys.readouterr()
     assert "short-key" not in captured.out + captured.err
     assert "short-key" not in world.research.read_text()
+
+
+def test_scoped_recheck_historical_released_disagreement() -> None:
+    row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "finding", "m", "fixed", "no"]
+    released = released_block([[*row, "disagree — defect"]]).replace("Phase 4b — loop rows", "Phase 4b — GLM loop rows")
+    assert stage2._disputed_loop_rows(STRICT_HEADING + "\n" + released, 1) == ["L1-1"]
+
+
+def test_scoped_recheck_headered_code_ambiguity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    header = "| ID | Severity | Dimension | Origin | Where | Finding | Status |"
+    row = "| F-1 | MINOR | CODE | reviewer | src/app.py | [AMBIGUITY] unclear | fixed |"
+    text = f"{STRICT_HEADING}\n\n{header}\n{row}\n\n{stage2.REVIEWED_COMMIT_KEY}{'a' * 40}\n"
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_: ["src/app.py"])
+    assert stage2.review_scope(tmp_path, "demo", text, "b" * 40).instruction == stage2.WHOLE_CHANGE_SCOPE
+
+
+@pytest.mark.parametrize("fault", ["width", "status"])
+def test_scoped_recheck_unreadable_reader_row(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
+    header = "| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Test |"
+    row = "| F-1 | MINOR | SPEC | reviewer | src/app.py | finding | fixed |"
+    if fault == "status":
+        header = "| ID | Severity | Dimension | Origin | Where | Finding | Status |"
+        row = row.replace("fixed", "unreadable-status")
+    text = f"{STRICT_HEADING}\n\n{header}\n{row}\n\n{stage2.REVIEWED_COMMIT_KEY}{'a' * 40}\n"
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_: ["src/app.py"])
+    assert stage2.review_scope(tmp_path, "demo", text, "b" * 40).instruction == stage2.WHOLE_CHANGE_SCOPE

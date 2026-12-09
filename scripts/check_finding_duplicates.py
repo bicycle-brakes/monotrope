@@ -197,15 +197,22 @@ def moved_findings(path: str, text: str, before: dict[str, list[RowCells]] | Non
     findings: list[str] = []
     beads: list[str] = []
     inside = False
+    header = None
     remaining = {row_id: Counter(rows) for row_id, rows in (before or {}).items()}
     changed_beads: set[str] = set()
     for line in reader.scan(text):
         if line.kind == "heading" and re.match(r"#{1,2}(?!#)", line.heading or ""):
             inside = (line.heading or "").startswith("## Phase 6")
+            header = None
             continue
+        if line.kind not in ("row", "broken"):
+            header = None
         if not inside or line.kind != "row":
             continue
         cells = list(line.cells or ())
+        if reader.is_header(cells):
+            header = tuple(cells)
+            continue
         moved = MOVED.match(reader.status_cell(cells) or "")
         if moved is None:
             continue
@@ -218,7 +225,7 @@ def moved_findings(path: str, text: str, before: dict[str, list[RowCells]] | Non
             findings.append(
                 f"{path}:{cells[0]}: only a row of Severity `MINOR` may be moved to a bead; found {cells[1]!r}"
             )
-        finding = cells[4] if len(cells) == 7 and cells[2] == "CODE" else cells[5]
+        finding = reader.finding_cell(cells, header)
         if not unchanged and finding.lstrip().lower().startswith("[ambiguity]"):
             findings.append(f"{path}:{cells[0]}: an ambiguity may not be moved to a bead")
         if moved.group("bead") not in beads:
