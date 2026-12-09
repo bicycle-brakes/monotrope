@@ -1358,3 +1358,20 @@ Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claud
 > - Runner targeted checks: gate `leerprobe` (block) did not run to the end: sh was stopped by the runner's tool limit after 5 minutes
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-3-20261209T215610128227Z-5a470a6b.md
 > ```
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7320 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/model_registry.py:_steps | An `explore.by_class` target of `review_loop` is refused even though it names a declared step. The registry reader must accept declared steps as targets. Mechanism: restricted-class-targets; Choke point: model_registry._steps (criterion 2) | Codex | taken — an `explore.by_class` target may be any declared step; the reader refuses only a target that names no declared step | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s Flash swarm size from three to two — catches without switch: yes, the unconditional assertion checks the runner’s size against three.
+
+Reviewed commit: 19118701a44d3ebe73dc93c112233dc4a0dd39c4
+
+Phase 6 verdict: codex 01a25d05-0555-75f2-bec1-9cc3164ca14e, 2026-12-09
+Reviewer session: codex 01a25d05-0555-75f2-bec1-9cc3164ca14e — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
