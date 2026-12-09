@@ -2522,9 +2522,10 @@ each learned on the night of 2026-10-29/30:
   touched files, and the gates the touched kinds of file feed (for example
   `plans_registry.py --check`, `check_frontmatter_current.py`,
   `check_criterion_ledger.py`, `ci_gates.py --check-ci`). Green, the next
-  round starts. One full `make verify` under the lock runs on the final head
-  before phase 6 and before the pull request leaves draft; CI stays the full
-  gate. A runner repair gets the same shape from the runner (bead
+  round starts. The full `make verify` on the final head before phase 6 is the
+  one `review` runs itself; the orchestrator starts none by hand before
+  `review` or `repair` (maintainer, 2026-12-09). `repair` chooses its own
+  check (targeted, or full as its named fallback); CI stays the full gate. A runner repair gets the same shape from the runner (bead
   coding-harness-gxwg): after its format step and cheap checks, `repair` runs
   the whole touched and linked test files, `ruff` on the touched Python files
   and the local gates the touched kinds of file feed, outside the lock, and
