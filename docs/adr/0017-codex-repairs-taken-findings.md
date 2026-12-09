@@ -117,11 +117,12 @@ repair evidence contract.
    The whole change is also kept when the preceding block is clean or holds an ambiguity row, when a row, the reviewed commit or the newest phase-6 heading cannot be read, when the preceding verdict marked `disagree` on a released loop row, when the reviewed commit is not on the first-parent chain or a later merge is not a clean merge of main, and when the repair changes `spec.md` or `design.md`; the call line says why. `docs/WORKFLOW.md` (phase 6, "The whole change is read") carries the same list and the runner applies it.
    A fresh full `make verify` of the committed head precedes every phase-6 call, scoped or not. 
    A `MINOR` side finding outside the repair is fixed by hand in the change
-   when a few lines do it and no further phase-6 re-check is needed; otherwise,
-   under the accepted-minor-limit conditions, it moves to the change's one
-   collecting bead and its row reads `rejected — moved to bead <id>`. A fix
-   that would need another phase-6 re-check meets that limit's "expensive
-   review pass" condition. A MAJOR or BLOCKER stays in the change.
+   when a few lines do it, whether or not that fix needs another phase-6
+   re-check; otherwise, under the accepted-minor-limit conditions, it moves to
+   the change's one collecting bead and its row reads
+   `rejected — moved to bead <id>`. For such a larger finding, a fix that would
+   need another phase-6 re-check meets that limit's "expensive review pass"
+   condition. A MAJOR or BLOCKER stays in the change.
 6. **The loop budget and run count stand.** A fixed row counts as taken;
    round 3 requires a taken or fixed row in round 2, and the maximum stays
    three rounds. The orchestrator writes `Broke a test` from the repair
