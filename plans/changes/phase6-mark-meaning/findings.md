@@ -63,3 +63,51 @@ Spec review commit: 5cfecf5036e5b1f39d22a67425a806fcd1754a4d
 |---|---|---|---|---|---|---|---|---|
 | S-8 | MAJOR | SPEC | base | spec.md, Terms, AC1 and AC3 (Refuted-by lines); decisions.md S-5; scripts/stage2.py:423, 5715 | AC1 and AC3 cannot go red for an instruction that says nothing about the recorded reason or the named test. Case: the instruction reads "agree means the recorded status holds, disagree means it does not; for a released taken row with a filled Broke a test cell, judge whether the recorded repair holds as for a fixed row". Each listed row shows its Status cell, as AC2 requires, for example `fixed — tests/x.py::test_y`. This instruction defines what is judged, reverses no meaning, does not itself make the reason or test part of the judgment, and covers the taken row. It therefore passes both Refuted-by lines. However, decisions.md S-5 requires the instruction to say that a wrong recorded reason, or a named test that does not exercise the fault, changes no mark. Terms also defines the disposition as "the recorded Status cell", and that cell contains the reason. A reviewer shown `fixed — tests/x.py::test_y` and asked whether "the recorded status holds" can still mark `disagree` because test_y does not exercise the fault. The queue would then refuse a change whose fault is gone, which is the failure this change exists to remove. No criterion counts a missing exclusion sentence as red. | Opus | in spec | — |
 | S-9 | MINOR | SPEC | base | spec.md, AC8, Non-goals, Definition of Done | AC8's refutation covers only an old mark that is "silently changed to or admitted as `agree`". Suppose an implementation reads `disagree — the fault is fixed` as `agree`, either in `released_problems` or by rewriting the cell, and prints a notice saying it did. That passes the Refuted-by line, yet AC8's "does not automatically rewrite or reinterpret" and the non-goal "automatic correction of historical marks" both exclude it. The Definition of Done's file-list check does not catch it either: such a rule would sit in scripts/enqueue_pr.py or scripts/stage2.py, which this change edits anyway. No input turns AC8 red for a reinterpretation that is not silent. | Opus | in spec | — |
+
+Stage-2 call, 2026-12-09: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1495 files, 7219 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +8 -2
+> - `plans/changes/phase6-mark-meaning/plan.md` +7 -7
+> - `prompts/06-review.md` +7 -1
+> - `scripts/enqueue_pr.py` +4 -1
+> - `scripts/stage2.py` +18 -5
+> - `tests/test_enqueue_pr.py` +38 -0
+> - `tests/test_stage2.py` +41 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/stage2.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ...............F.                                                        [100%]
+> =================================== FAILURES ===================================
+> ___________ test_workflow_explains_disposition_and_queue_consequence ___________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_workflow_explains_disposition_and_queue_consequence() -> None:
+>         """Criterion 4. Planted fault: the workflow calls the mark information only or omits the refusal."""
+>         text = " ".join((REPO / "docs" / "WORKFLOW.md").read_text(encoding="utf-8").split())
+>         assert "judges the row's recorded disposition" in text
+>         assert "`agree` means the recorded status holds" in text
+>         assert "`disagree` means it does not" in text
+>         assert "it prevents queue admission" in text
+> >       assert "is the information" not in text
+> E       assert 'is the information' not in '--- title: ...antic index.'
+> E         
+> E         'is the information' is contained here:
+> E            did not" is the information. Kimi was dropped on 2026-09-30 and admitted again on 2026-10-30 (ADR 0007, decision 6): which models on the declared endpoints run is the declaration's job, in `model-endpoints.yaml`. ### Which change gets what | Change | Spec review (2a) | Review loop (4b) | Review (6) | |---|---|---|---| | a one-sentence change, a `spike` | no stage 2 | no stage 2 | no stage 2 | | `bounded` | Opus 5.5, required before the plan card | the ladder | Codex, a fresh session [… 58 characters left out …]
+> E         
+> E         ...Full output truncated (2 lines hidden), use '-vv' to show
+>
+> tests/test_enqueue_pr.py:482: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_enqueue_pr.py::test_workflow_explains_disposition_and_queue_consequence
+> 1 failed, 16 passed in 29.62s
+> ```
+
+Stage-2 call, 2026-12-09: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1495 files, 7219 commits, 12 rules.
