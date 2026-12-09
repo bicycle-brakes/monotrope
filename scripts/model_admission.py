@@ -373,8 +373,8 @@ def decide(
     """Why this call is not admitted, or None. The one fail-closed decision.
 
     `membership` is `paid` (the endpoint's declared members for `purpose`), `free` (not a declared paid
-    model; the caller checked its frozen selection first) or None. `terms` applies the endpoint's own terms
-    rule on `today`. Clearance binds every class but `public-web`; `public_only` demands an endpoint cleared
+    model; the caller checked its frozen selection first) or None. Paid Go calls always check terms;
+    `terms` also requests the endpoint's own terms rule on `today`. Clearance binds every class but `public-web`; `public_only` demands an endpoint cleared
     for public data alone.
     """
     if isinstance(data, str):
@@ -396,6 +396,9 @@ def decide(
     elif membership == "free":
         if model in declared_ids({**found, "name": endpoint}):
             return unlisted or f"the model {model} is {stage2_free.PAID_REASON}"
+    if endpoint == GO and membership == "paid":
+        today = today or (lambda: dt.datetime.now(dt.UTC).date())
+        terms = True
     if terms:
         if today is None:
             return f"the terms of {model} cannot be judged without a date"

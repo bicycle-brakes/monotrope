@@ -1147,7 +1147,7 @@ Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/model_admission.py:decide; scripts/stage2_swarm.py:invocation_problem | A direct paid admission decision for an `opencode-go` model with expired or missing terms can return no refusal because `terms` defaults to false. The shared boundary must enforce applicable terms before admitting a paid call; callers should not have to opt into that protection. Mechanism: optional-terms-enforcement; Choke point: model_admission.decide (criteria 5–6) | Codex | taken — the shared admission boundary enforces applicable terms for a paid opencode-go model by default; a caller no longer opts in | — |
+| F-1 | MAJOR | SPEC | base | scripts/model_admission.py:decide; scripts/stage2_swarm.py:invocation_problem | A direct paid admission decision for an `opencode-go` model with expired or missing terms can return no refusal because `terms` defaults to false. The shared boundary must enforce applicable terms before admitting a paid call; callers should not have to opt into that protection. Mechanism: optional-terms-enforcement; Choke point: model_admission.decide (criteria 5–6) | Codex | fixed — tests/test_model_registry_admission.py::test_paid_go_decision_checks_expired_terms_without_opt_in, tests/test_model_registry_admission.py::test_paid_go_swarm_invocation_checks_expired_terms | — |
 | F-2 | MAJOR | SPEC | base | scripts/model_registry.py:_manual; model-registry.yaml:manual | A manual phase declared as an integer, such as `phase: 42`, loads instead of being refused and resolves as the string `"42"` rather than the declared value. Manual phases require non-empty strings, and resolution must return the exact declared record. Mechanism: manual-phase-coercion; Choke point: model_registry._manual (criteria 2–3) | Codex | taken — a manual phase that is not a non-empty string is refused, and resolution returns the declared record unchanged | — |
 | F-3 | MINOR | SPEC | base | tests/test_model_registry_admission.py:parity_problems | Adding a non-empty `when` condition to the first route of a step passes the registry parity test: it compares condition presence only on routes after the first. The promised comparison therefore cannot detect this undeclared condition on the primary route. Mechanism: primary-condition-parity-gap; Choke point: parity_problems (criterion 20) | Codex | rejected — the parity test goes with the runner constants it compares in the second slice (model-registry-routes, spec detail S-12, already implemented there); tightening it here is work that slice deletes | — |
 
@@ -1159,3 +1159,114 @@ Reviewed commit: 72f3f00616de5e9ccc55f7bb309eda95356a6017
 
 Phase 6 verdict: codex 01a25b65-1fbb-7710-ab08-7c441bce3909, 2026-12-09
 Reviewer session: codex 01a25b65-1fbb-7710-ab08-7c441bce3909 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+## Hand steps for the orchestrator — 2026-12-09
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- F-2 — `model-registry.yaml:manual` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: F-2 in findings.md.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1513 files, 7243 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/model_admission.py` +5 -2
+> - `tests/test_model_registry_admission.py` +14 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_model_registry_admission.py`, `tests/test_pi_contract.py`, `tests/test_research_capture.py`, `tests/test_research_synthesis.py`, `tests/test_stage2_availability.py`, `tests/test_stage2_declaration.py`, `tests/test_stage2_free.py`, `tests/test_stage2_go_access.py`, `tests/test_stage2_repository_pathlock.py`, `tests/test_stage2_research_availability.py`, `tests/test_stage2_research_catalog.py`, `tests/test_stage2_research_deep_review.py`, `tests/test_stage2_research_substitute.py`, `tests/test_stage2_session.py`, `tests/test_stage2_swarm.py`, `tests/test_stage2_terms_expiry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6178/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10a3c9790>
+> boundary = 'dispatch', cross_during_scan = False
+>
+>     @pytest.mark.parametrize("boundary", ["probe", "selected-probe", "dispatch"])
+>     @pytest.mark.parametrize("cross_during_scan", [False, True])
+>     def test_research_probes_and_dispatch_recheck_expiry(
+>         world: World, monkeypatch: pytest.MonkeyPatch, boundary: str, cross_during_scan: bool
+>     ) -> None:
+>         """Criterion 5: saved research admission cannot outlive paid terms, even across a leak scan."""
+>         from types import SimpleNamespace
+>     
+>         import stage2_research_run as research
+>         from stage2_research_dispatch import Slot
+>     
+>         model = TEST_LADDER[0]
+>         set_terms(world, model, valid_until="2026-10-31")
+>         day = dt.date(2026, 10, 31)
+>         monkeypatch.setattr(stage2, "terms_today", lambda: day)
+>         launches = []
+>     
+>         def launch(*args, **_kwargs):
+>             launches.append(args)
+>             return SimpleNamespace(returncode=0, stdout="OK", stderr="")
+>     
+>         def scan(*_args, **_kwargs):
+>             nonlocal day
+>             if cross_during_scan and expire:
+>                 day = dt.date(2026, 11, 1)
+>             return SimpleNamespace(
+>                 verdict=SimpleNamespace(render=lambda: "clean", exit_code=lambda: 0),
+>                 files=1,
+>                 commits=0,
+>                 rules=1,
+>             )
+>     
+>         monkeypatch.setattr(stage2, "launch", launch)
+>         monkeypatch.setattr(stage2.leakcheck, "check", scan)
+>         entry = {"role": "repository", "endpoint": availability.GO, "model": model}
+>         run = SimpleNamespace(root=world.root, runner=stage2, change="demo", free=[], entries={"saved": entry})
+>         slot = Slot("saved", availability.GO, True, (0,), 60, {}, "research prompt")
+>         audit = []
+>         expire = False
+>     
+>         def probe():
+>             if boundary == "selected-probe":
+>                 selection = SimpleNamespace(
+>                     runner=stage2,
+>                     root=world.root,
+>                     change="demo",
+>                     key="test-key",
+>                     audit=audit,
+>                     models_store=go_store(model),
+>                     probed={},
+>                     models={f"{availability.GO}/{model}": {"state": "not-probed", "admitted": True}},
+>                 )
+>                 return availability._Selection.reachable(selection, availability.GO, model, "framework")
+>             return availability.probe_go(stage2, world.root, "demo", model, "test-key", audit, go_store(model))
+>     
+>         if boundary != "dispatch":
+>             probe()
+>             assert len(launches) == 1
+>         else:
+> >           assert not research.Run.gate(run, slot).blocked
+> E           assert not True
+> E            +  where True = GateVerdict(blocked=True, record={'clean': False, 'refused': "the model deepseek-v4.1-flash's data terms expired on 2026-10-31; the reading admits no further call"}, skip_reason=None).blocked
+> E            +    where GateVerdict(blocked=True, record={'clean': False, 'refused': "the model deepseek-v4.1-flash's data terms expired on 2026-10-31; the reading admits no further call"}, skip_reason=None) = <function Run.gate at 0x1097e2700>(namespace(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6178/pope...='demo', free=[], entries={'saved': {'role': 'repository', 'endpoint': 'opencode-go', 'model': 'deepseek-v4.1-flash'}}), Slot(slot_id= [… 132 characters left out …]
+> E            +      where <function Run.gate at 0x1097e2700> = <class 'stage2_research_run.Run'>.gate
+> E            +        where <class 'stage2_research_run.Run'> = <module 'stage2_research_run' from '<repo>/scripts/stage2_research_run.py'>.Run
+>
+> tests/test_stage2_terms_expiry.py:872: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_declaration.py::test_warm_cache_preserves_live_research_admission
+> FAILED tests/test_stage2_terms_expiry.py::test_dispatch_time_warnings_reach_every_callers_evidence[2026-11-04-research-run]
+> FAILED tests/test_stage2_terms_expiry.py::test_dispatch_time_warnings_reach_every_callers_evidence[2026-10-31-research-run]
+> FAILED tests/test_stage2_terms_expiry.py::test_research_probes_and_dispatch_recheck_expiry[True-dispatch]
+> FAILED tests/test_stage2_terms_expiry.py::test_research_probes_and_dispatch_recheck_expiry[False-dispatch]
+> 5 failed, 1256 passed in 671.02s (0:11:11)
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-1-20261209T153432938614Z-da30f38c.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1513 files, 7245 commits, 12 rules.
+
+Runner restoration, 2026-12-09: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged

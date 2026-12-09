@@ -901,3 +901,17 @@ def test_free_research_probe_rechecks_declaration_on_retry(tmp_path, monkeypatch
     assert reachable == [], "a model refused by the current declaration must not dispatch again"
     assert len(calls) == 1
     assert "new-free" in failed
+
+
+def test_paid_go_decision_checks_expired_terms_without_opt_in():
+    data = declaration()
+    entry_of(data)["modelle_terms"]["alpha"]["valid_until"] = "2000-01-01"
+    problem = model_admission.decide(data, GO, "alpha", today=today)
+    assert problem is not None and "expir" in problem.lower()
+
+
+def test_paid_go_swarm_invocation_checks_expired_terms():
+    data = declaration()
+    entry_of(data)["modelle_terms"]["scout"]["valid_until"] = "2000-01-01"
+    problem = swarm.invocation_problem(data, "online", GO, "scout")
+    assert problem is not None and "expir" in problem.lower()
