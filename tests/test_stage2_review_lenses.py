@@ -1152,9 +1152,10 @@ def test_free_roster_shortfall_excludes_sole_implementer() -> None:
     assert result["shortfall"] == 3
 
 
-def test_two_seat_calibration_has_no_chao_verdict() -> None:
-    result = lenses.calibration_record({"lenses": {"x": {"seats": 2, "defect_seat_counts": []}}})
-    assert result["lenses"]["x"]["chao_calls_rereview"] is None
+def test_two_seat_calibration_reports_chao_rereview() -> None:
+    for counts, expected in (([], True), ([1], True), ([2], False), ([1, 2], True)):
+        result = lenses.calibration_record({"lenses": {"x": {"seats": 2, "defect_seat_counts": counts}}})
+        assert result["lenses"]["x"]["chao_calls_rereview"] is expected
 
 
 def test_incomplete_two_seat_lens_waits_without_sole_family_rule():

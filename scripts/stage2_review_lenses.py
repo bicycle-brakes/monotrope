@@ -1094,7 +1094,7 @@ def calibration_record(record: dict) -> dict:
         panel = seat_panel([int(count) for count in counts or []], seats)
         panel["zero_findings"] = panel["S"] == 0
         # An undefined Chao value calls for re-review in that diagnostic comparison (Q-45).
-        panel["chao_calls_rereview"] = (panel["chao"] is None or panel["chao"] > panel["S"]) if seats == 3 else None
+        panel["chao_calls_rereview"] = (panel["chao"] is None or panel["chao"] > panel["S"]) if seats >= 2 else None
         lenses[lens_id] = panel
     round2_rows = []
     for row in record.get("round2") or []:

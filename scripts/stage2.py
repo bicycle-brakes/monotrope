@@ -5998,13 +5998,10 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
             "no reviewer was called. Run review again."
         )
     # The re-check is booked before the call and its verdict: a crash after the
-    # verdict was written can never leave the budget unspent (criterion 15). A
-    # call that ends without a verdict releases the booking below.
-    booked: dict | None = None
+    # verdict was written can never leave the budget unspent (criterion 15).
     route_line: str | None = None
     if budget is not None:
         run, phase6, ordinary = budget
-        booked = json.loads(json.dumps(phase6))
         if recheck:
             ordinary_left = phase6["rechecks_used"] < ordinary
             if ordinary_left and (night or authorization is not None):
@@ -6019,16 +6016,7 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
         # The first review spends nothing and writes the store, so the release
         # that follows cannot reset it.
         save_phase6_budget(root, change, run, phase6, record, text)
-    verdicts_before = _phase6_verdicts(ctx.findings)
-    try:
-        thread = _review_verdict(root, ctx, change, prompt, recorded, recheck, reviewed, route_line, text, record)
-    except BaseException:
-        if booked is not None and _phase6_verdicts(ctx.findings) <= verdicts_before:
-            # No verdict followed: the booked re-check is released, so a failed or
-            # malformed call burns nothing.
-            with contextlib.suppress(CallFailed):
-                save_phase6_budget(root, change, budget[0], booked, record, text)
-        raise
+    thread = _review_verdict(root, ctx, change, prompt, recorded, recheck, reviewed, route_line, text, record)
 
     released = release(root, change)
     if not released:
