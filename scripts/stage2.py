@@ -5192,6 +5192,7 @@ def spec_review(root: Path, change: str) -> None:
     walk = route_walk(root, routes)
     failure: CallFailed | None = None
     refusal: Refused | None = None
+    body_changed = False
     for _attempt, declared in walk:
         endpoint = declared.triple
         first_route = walk.index == 0
@@ -5217,6 +5218,7 @@ def spec_review(root: Path, change: str) -> None:
                 )
                 rows = readable_review(answer)
                 if spec_body_bytes(spec) != body:
+                    body_changed = True
                     raise CallFailed(
                         "the spec body changed during the review; no block is written for bytes the reviewer "
                         "did not read."
@@ -5249,6 +5251,9 @@ def spec_review(root: Path, change: str) -> None:
             refusal = error
             walk.refuse(str(error))
         except CallFailed as error:
+            if body_changed:
+                # The spec moved under the reviewer: no route event, so no retry and no fallback follows.
+                raise
             failure = error
             unreadable = str(error).startswith("the answer is neither six-cell findings")
             walk.fail(

@@ -5051,6 +5051,20 @@ def draft_world(world: World) -> None:
     git(world.root, "update-ref", "refs/remotes/origin/main", "HEAD")
 
 
+def glm_draft_world(world: World) -> None:
+    """`draft_world` with a key-bearing third draft route: GLM on the Z.ai plan, declared in the world's registry.
+
+    The shipped registry ends the draft on Sonnet, which carries no key (model-registry-routes, criterion 23).
+    The runner follows whatever the registry declares, so the key handling of a draft route - the missing key,
+    the credential scan after a call, a failed call and a moved HEAD - is proven on a registry that declares one.
+    """
+    data = yaml.safe_load((stage2.REGISTRY_FALLBACK / "model-registry.yaml").read_text(encoding="utf-8"))
+    endpoint, model, effort = stage2.GLM
+    data["steps"]["draft"]["routes"][2].update(label="glm", endpoint=endpoint, model=model, effort=effort)
+    (world.root / "model-registry.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    draft_world(world)
+
+
 def commit_decisions(world: World, body: str, message: str) -> str:
     """Replace demo's decisions.md with `body`, committed — the statement tests need committed
     input, or the pre-existing-change refusal would refuse first and pass them for the wrong
@@ -5464,7 +5478,7 @@ def test_a_draft_call_that_moves_head_stops_the_run(
     draft_world(world)
     started = [0]
 
-    def committing_codex(ctx, prompt, resume=None, writable=False, verb=""):
+    def committing_codex(ctx, prompt, resume=None, writable=False, verb="", **_call):
         del prompt, resume, writable, verb
         git(ctx.root, "commit", "--quiet", "--allow-empty", "-m", "the model committed")
         started[0] += 1
@@ -6374,7 +6388,7 @@ def test_a_failed_first_draft_gets_one_codex_repair_with_its_diagnostics(
 
 def test_two_failed_codex_attempts_fall_back_to_glm_5_3(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     # Criterion 19. Planted fault: the GLM route on `glm-5.3-flash`, a shell tool, or a fourth attempt.
-    draft_world(world)
+    glm_draft_world(world)
     red = red_verify(OTHER_RED)["stdout"]
     world.script(
         codex=[codex_ok("T1", "drafted", plant={"plans/changes/demo/plan.md": PLAN_CARD}), codex_ok("T2", "again")],
@@ -6473,7 +6487,7 @@ def test_three_failed_draft_attempts_exit_1_without_a_commit(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # Criterion 22. Planted fault: the loop ends without raising, or a commit is still made.
-    draft_world(world)
+    glm_draft_world(world)
     red = red_verify(OTHER_RED)["stdout"]
     world.script(
         codex=[
@@ -6507,7 +6521,7 @@ def test_a_missing_glm_key_refuses_the_glm_draft_attempt(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # Criterion 24. Planted fault: a `None` key passed to the GLM call.
-    draft_world(world)
+    glm_draft_world(world)
     Path(os.environ["CC_SECRETS"]).write_text("OTHER=1\n", encoding="utf-8")
     red = red_verify(OTHER_RED)["stdout"]
     world.script(
@@ -6524,7 +6538,7 @@ def test_a_glm_draft_that_writes_the_key_is_refused_without_a_commit(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # Criterion 25. Planted fault: the scan skipped on the GLM route.
-    draft_world(world)
+    glm_draft_world(world)
     red = red_verify(OTHER_RED)["stdout"]
     world.script(
         codex=[{"stdout": "drafted"}, {"stdout": "again"}],
@@ -6545,7 +6559,7 @@ def test_a_failed_glm_draft_call_that_writes_the_key_is_refused(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # Repair L2-4. Planted fault: the failed-call branch scans nothing, so the key stays in findings.md.
-    draft_world(world)
+    glm_draft_world(world)
     red = red_verify(OTHER_RED)["stdout"]
     world.script(
         codex=[{"stdout": "drafted"}, {"stdout": "again"}],
@@ -6564,9 +6578,9 @@ def test_a_glm_draft_that_writes_the_key_and_moves_head_still_refuses(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     # Repair L3-2. Planted fault: the moved-HEAD stop runs before the credential scan, so the key stays.
-    draft_world(world)
+    glm_draft_world(world)
 
-    def committing_glm(ctx, prompt, endpoint, writable=False, key=None):
+    def committing_glm(ctx, prompt, endpoint, writable=False, key=None, **_call):
         del prompt, endpoint, writable
         (ctx.root / "plans" / "changes" / "demo" / "spec.md").write_text(f"the key was {key}\n", encoding="utf-8")
         git(ctx.root, "commit", "--quiet", "--allow-empty", "-m", "the model committed")
@@ -6589,9 +6603,9 @@ def test_a_glm_draft_that_commits_the_key_is_refused(
 ) -> None:
     # 2a's F-4. Planted fault: the credential scan compares against the model's new HEAD, so the
     # committed key file reads as clean and the moved-HEAD stop leaves the key in file and commit.
-    draft_world(world)
+    glm_draft_world(world)
 
-    def committing_glm(ctx, prompt, endpoint, writable=False, key=None):
+    def committing_glm(ctx, prompt, endpoint, writable=False, key=None, **_call):
         del prompt, endpoint, writable
         (ctx.root / "plans" / "changes" / "demo" / "spec.md").write_text(f"the key was {key}\n", encoding="utf-8")
         git(ctx.root, "add", "-A")
@@ -15274,7 +15288,7 @@ def test_repair_retry_uses_fresh_codex_with_diagnostics(world: World) -> None:
     prompt = prompt_of(second)
     assert "Attempt 1 (codex):" in prompt and "`make verify` exited 1" in prompt
     text = world.text()
-    assert "attempt 2 · route codex-repair" in text and "reason first Codex post-run check failed" in text
+    assert "attempt 2 · route codex-repair" in text and "reason the previous attempt's post-run check failed" in text
 
 
 @pytest.mark.parametrize("deleted_attempt", [1, 2])
@@ -15663,10 +15677,10 @@ def test_two_failed_codex_repairs_fall_back_to_sonnet(world: World) -> None:
         "attempt 1 · route codex",
         "attempt 2 · route codex-repair",
         "attempt 3 · route stage-1",
-        "reason first Codex post-run check failed",
-        "reason two Codex post-run checks failed",
+        "reason the previous attempt's post-run check failed",
     ):
         assert line in text, line
+    assert text.count("reason the previous attempt's post-run check failed") == 2, "attempts 2 and 3 each name it"
     assert "attempt 4" not in text
     assert len(world.calls("make")) == 3
 
@@ -15848,8 +15862,8 @@ def test_each_repair_attempt_leaves_an_audit_line_the_count_reads(world: World) 
     count = r"\d+ files, \d+ commits, \d+ rules"
     for attempt, route, endpoint, model, reason in (
         (1, "codex", "openai-codex", "gpt-6.1-terra", ""),
-        (2, "codex-repair", "openai-codex", "gpt-6.1-terra", " · reason first Codex post-run check failed"),
-        (3, "stage-1", "claude-code-plan", "claude-sonnet-5-5", " · reason two Codex post-run checks failed"),
+        (2, "codex-repair", "openai-codex", "gpt-6.1-terra", " · reason the previous attempt's post-run check failed"),
+        (3, "stage-1", "claude-code-plan", "claude-sonnet-5-5", " · reason the previous attempt's post-run check failed"),
     ):
         assert re.search(
             rf"^Stage-2 call, {day}: repair · attempt {attempt} · route {route} · endpoint {endpoint} · "
@@ -24915,9 +24929,17 @@ def test_sol_effort_changes_propagate_without_other_edits(
     review_effort: str,
 ) -> None:
     # Criterion 5. Planted faults: an argv keeps the shipped value, or a retry, resume or re-check loses the setting.
-    monkeypatch.setattr(
-        stage2, "CODEX_EFFORTS", {"draft": draft_effort, "repair": repair_effort, "review": review_effort}
-    )
+    # The registry is the one source of a route's effort (model-registry-routes): the world declares its own.
+    efforts = {"draft": draft_effort, "repair": repair_effort, "review": review_effort}
+    monkeypatch.setattr(stage2, "CODEX_EFFORTS", efforts)
+    data = yaml.safe_load((stage2.REGISTRY_FALLBACK / "model-registry.yaml").read_text(encoding="utf-8"))
+    for step, effort in efforts.items():
+        for route in data["steps"][step]["routes"]:
+            if route["endpoint"] == "openai-codex":
+                route["effort"] = effort
+    (world.root / "model-registry.yaml").write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    git(world.root, "add", "model-registry.yaml")
+    git(world.root, "commit", "--quiet", "-m", "registry with planted efforts")
     if verb == "draft":
         draft_world(world)
         red = red_verify(OTHER_RED)["stdout"]
@@ -25168,7 +25190,7 @@ def test_the_drafting_prompts_name_the_draft_verb() -> None:
         line = model_line((PROMPTS / name).read_text(encoding="utf-8"))
         assert "Codex (`gpt-6.1-terra`)" in line, name
         assert "python3 scripts/stage2.py draft <change>" in line, name
-        assert "GLM 5.3 after two failed attempts" in line, name
+        assert "Sonnet at medium effort after two failed attempts" in line, name
         planted = line.replace("python3 scripts/stage2.py draft <change>", "the model writes them by hand", 1)
         assert "python3 scripts/stage2.py draft <change>" not in planted, name
 
@@ -27569,7 +27591,7 @@ def test_work_verbs_skip_escaped_scan_parent(
 ) -> None:
     """A passing run checkpoints equally with a contained or escaped changed scan path."""
     if verb == "draft":
-        draft_world(world)
+        glm_draft_world(world)  # only a key-bearing route scans; the shipped draft routes carry no key
         red = red_verify(OTHER_RED)
         # The gate launches answer from the scenario's `sh` steps: one red start frame ends the
         # first two attempts (the executor stops at the first blocking red), then greens for the
