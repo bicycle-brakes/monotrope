@@ -1292,3 +1292,20 @@ Reviewer session: codex 01a25c36-a37b-7611-ba41-4af75cff4164 — a fresh session
 Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1513 files, 7290 commits, 12 rules.
 
 Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1513 files, 7300 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | tests/test_model_registry_admission.py::parity_problems; scripts/stage2.py | The registry parity check ignores `exit_status` when comparing failure patterns. Adding a restrictive status list such as `[999]` to the valid `opencode-go` pattern still passes the check, although the registry would reject a matching rate-limit line at exit status 1 while the active runner recognizes it. Mechanism: failure-pattern-parity; Choke point: parity_problems (criterion 20) | Codex | taken — the parity check compares a failure pattern's `exit_status` with the runner's recognition, so a planted restrictive status list is reported | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s Flash selection size from three to two — catches without switch: yes, because the test restores the production constant captured at import and asserts that it equals three.
+
+Reviewed commit: 468da4aa57ca451455947f85008a1f2440bdd28e
+
+Phase 6 verdict: codex 01a25c84-db3a-7930-b855-d100eb744731, 2026-12-09
+Reviewer session: codex 01a25c84-db3a-7930-b855-d100eb744731 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
