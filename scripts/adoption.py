@@ -86,7 +86,8 @@ def _load_record(text: str, gate: str | None = None) -> object:
                             remedy = f"under `{key.value}:`, correct `{field.value}: YYYY-MM-DD` (unquoted)"
                         requested = f" — {_remedy(gate)}" if gate is not None else ""
                         raise NotRecorded(f"{RECORD} has an impossible date — {remedy}{requested}") from None
-        raise NotRecorded(f"{RECORD} has an invalid value ({' '.join(str(exc).split())})") from None
+        remedy = f" — {_remedy(gate)}" if gate is not None else ""
+        raise NotRecorded(f"{RECORD} has an invalid value ({' '.join(str(exc).split())}){remedy}") from None
 
 
 def _adopted(root: Path, gate: str) -> dict:

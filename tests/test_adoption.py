@@ -64,6 +64,21 @@ def test_an_impossible_date_is_refused_with_the_remedy(tmp_path: Path) -> None:
     assert "interview-minimums: YYYY-MM-DD" in str(refused.value)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "schema_version: 1\nadopted: 2026-02-30\n",
+        "schema_version: 2026-02-30\nadopted: {}\n",
+        "schema_version: 1\nadopted:\n  nested:\n    day: 2026-02-30\n",
+    ],
+)
+def test_invalid_values_outside_recognized_dates_include_gate_remedy(tmp_path: Path, text: str) -> None:
+    _record(tmp_path, text)
+    with pytest.raises(adoption.NotRecorded) as refused:
+        adoption.adopted_on(tmp_path, "interview-minimums")
+    assert "interview-minimums: YYYY-MM-DD" in str(refused.value)
+
+
 def test_an_absent_entry_is_none_and_a_present_invalid_one_refuses(tmp_path: Path) -> None:
     # The absent/invalid distinction the architectural minimum reads: absence
     # keeps the caller's older rule, a recorded day that cannot be read stops it.
