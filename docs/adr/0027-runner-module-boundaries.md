@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: codex, version: "2026-12-08"}
@@ -46,5 +46,5 @@ A slice moves a core and its tests while retaining command and safety behavior. 
 
 ## Validation
 
-* Architecture tests reject forbidden dependencies, effects and cycles; corpus and command comparisons detect behavior changes.
+* Architecture tests reject forbidden dependencies, effects and cycles; corpus parity and retained end-to-end command tests detect behavior changes.
 * Each slice records full verify timing evidence; phase 6 checks the fallback boundary and the decision pull request carries the ADR.

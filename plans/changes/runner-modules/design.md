@@ -32,7 +32,7 @@ The command user and existing readers retain `scripts/stage2.py` and its names. 
 
 ## Data model
 
-No persistent runner state is added by the split; shells supply plain inputs to cores and retain ownership of existing records. The kit carries extracted Python modules as mechanism. A shared effect-helper module, imported by the facade and shells, owns the helpers needed by shells; no shell receives the runner object.
+No persistent runner state is added by the split; shells supply plain inputs to cores and retain ownership of existing records. The kit carries extracted Python modules as mechanism. A shared effect-helper module owns only helpers needed by the first shell; the facade and shells call it at call time, the facade forwards existing names, and tests patch this single module. No shell receives the runner object.
 
 ## ADR draft
 
@@ -62,7 +62,7 @@ flowchart LR
 
 ## Measurement
 
-Phase 4 records the head commit, date, candidate functions or line ranges and cumulative wall times for side-effect-free computation excluding I/O here after both registry slices merge. Measure the runner row logic, test selection and leak checker; choose the highest-cost candidate inside `scripts/stage2.py` for this slice, with lexical tie-break. Record the updated external-reader inventory here before extraction.
+Phase 4 records the head commit, date, candidate functions or line ranges and cumulative wall times for side-effect-free computation excluding I/O here after both registry slices merge. Time each pure part with `time.perf_counter`, summed over one `tests/test_stage2.py` run at six workers; do not commit timers. Measure the runner row logic, test selection and leak checker; choose the highest-cost candidate inside `scripts/stage2.py` for this slice, with lexical tie-break. Record the updated external-reader inventory here before extraction.
 
 ## Later slices
 

@@ -30,20 +30,20 @@ The runner is split into replaceable cores without changing its command behavior
 
 ## Terms
 
-**Core:** a `*_core.py` file of deterministic computation or checking on JSON-representable values; it receives no callables and returns refusals as values. A sibling shell obtains external state, performs effects and translates refusals into the existing exceptions; it receives no runner object. Shared effect helpers needed by shells live in one module imported by the facade and shells, and the architecture test enforces that boundary.
+**Core:** a `*_core.py` file of deterministic computation or checking on JSON-representable values; it receives no callables and returns refusals as values. A sibling shell obtains external state, performs effects and translates refusals into the existing exceptions; it receives no runner object. Only effect helpers needed by the first core’s shell move to one shared module. The facade and shells call them through that module at call time; the facade retains forwarding functions for existing readers, and the shared module is the single patch point.
 **Core test:** a test file importing only cores; it neither starts processes nor touches git.
 **Slice:** one module and its tests, independently reviewed and shipped.
 
 ## Acceptance criteria
 
 1. While the runner is split, its command path, flags, output, exit codes and non-test externally read names remain compatible.
-   *Refuted by:* The same invocation or external attribute or AST reader behaves differently after a slice.
+   *Refuted by:* The same invocation or external attribute or AST reader behaves differently after a slice, or a patch to the shared effect module fails to reach a facade forwarder or shell at call time.
    *Basis:* `decisions.md#Q-2`.
 2. When a slice moves runner logic, its existing admission, leak checks, snapshots, rollback and checkpoints retain their behavior.
    *Refuted by:* Admission accepts a forbidden model, a call bypasses its leak check, a snapshot changes, a checkpoint differs, or rollback fails to restore the prior state.
    *Basis:* `decisions.md#Q-2`.
-3. While a newly extracted core runs, it exchanges JSON-representable values without callables and performs no file, process, network, git or clock side effects.
-   *Refuted by:* A core accepts a callable or non-JSON value, returns a non-JSON value, raises a runner refusal, or accesses files, processes, network, git or the clock. Public core parameters and returns use only JSON types (`dict`, `list`, `str`, `int`, `float`, `bool`, `None`); corpus values survive a JSON round trip.
+3. While a newly extracted core runs, it exchanges JSON-representable values without callables and performs no file, process, network, git or clock side effects and reads no environment variables, randomness or mutable module or process state.
+   *Refuted by:* A core accepts a callable or non-JSON value, returns a non-JSON value, raises a runner refusal, accesses files, processes, network, git or the clock, reads environment variables or randomness, or depends on mutable module or process state. The architecture test rejects `os.environ`, imports of `random` or `secrets`, and assignments to module-level names after import. Public core parameters and returns use only JSON types (`dict`, `list`, `str`, `int`, `float`, `bool`, `None`); corpus values survive a JSON round trip.
    *Basis:* `decisions.md#Q-2`.
 4. While new modules are loaded, none imports or receives the runner and their dependency graph is acyclic.
    *Refuted by:* An import of stage2, a passed runner object or a cycle is found in a new module.
@@ -51,8 +51,8 @@ The runner is split into replaceable cores without changing its command behavior
 5. When a core is extracted, cases that directly call or patch its moved functions leave `tests/test_stage2.py` and become direct data tests in its own test file without git or subprocesses.
    *Refuted by:* The module has no dedicated tests, a direct case remains in `tests/test_stage2.py`, or a core test touches git or starts a process. End-to-end runner cases remain.
    *Basis:* `decisions.md#Q-3`.
-6. When a core is extracted, its JSON input/output corpus captured from existing tests after drawing a pure boundary in the runner, before moving it, matches the extracted core.
-   *Refuted by:* A recorded input returns a different JSON result, the corpus is missing, or the pre-move boundary was not checked by the existing suite.
+6. When a core is extracted, its JSON input/output corpus contains every distinct call made by the full existing suite to the pure boundary in the runner before moving it, deduplicated, and matches the extracted core.
+   *Refuted by:* A recorded input returns a different JSON result, the corpus is missing, a recount at the boundary commit finds a distinct input missing, or the pre-move boundary was not checked by the existing suite. Only tests directly calling or patching a changed signature may be adapted at the boundary commit; the pull request lists them and the rest of the suite runs unmodified.
    *Basis:* `decisions.md#Q-3`.
 7. When the slice is evaluated, its pull request records one full `make verify` duration before and after on the same machine with no other verify running, with both commits.
    *Refuted by:* A measurement, commit or comparable run condition is missing.
@@ -61,8 +61,8 @@ The runner is split into replaceable cores without changing its command behavior
 8. While either model-registry-admission or model-registry-routes is unmerged, no phase-4 work starts, including profiling and the architecture test.
    *Refuted by:* Profiling, the architecture test or any other phase-4 work starts while either registry slice remains unmerged.
    *Basis:* `decisions.md#Q-4`.
-9. The change records in `design.md` a profile of cumulative wall time in `tests/test_stage2.py` for the leak check, findings reader and test selection candidates, each with its head-commit functions or line ranges for side-effect-free computation, excluding surrounding I/O, date and most expensive candidate. The findings candidate is the runner’s own row logic. The first core is the highest-cost candidate inside `scripts/stage2.py`; the separate leak checker remains a candidate for the Rust follow-up only.
-   *Refuted by:* The measurement section, a candidate, function list, cost, date, commit or highest-cost candidate is missing.
+9. The change records in `design.md` a profile of cumulative wall time in `tests/test_stage2.py` for the leak check, findings reader and test selection candidates, each with its head-commit functions or line ranges for side-effect-free computation, excluding surrounding I/O, date and most expensive candidate. Use `time.perf_counter` around each pure part, summed over one run of `tests/test_stage2.py` at six workers; do not commit the timers. The findings candidate is the runner’s own row logic. The first core is the highest-cost candidate inside `scripts/stage2.py`; the separate leak checker remains a candidate for the Rust follow-up only.
+   *Refuted by:* The measurement section, a candidate, function list, cost, date, commit, specified instrument and run conditions, or highest-cost candidate is missing.
    *Basis:* `decisions.md#Q-6`, `decisions.md#Q-8`.
 10. While this change is implemented, each core has exactly one implementation.
     *Refuted by:* A second copy of extracted logic remains in `stage2.py` or a module this change creates; existing mirrors in `scripts/findings_reader.py` and `scripts/enqueue_pr.py` remain pinned by their test.
@@ -70,8 +70,8 @@ The runner is split into replaceable cores without changing its command behavior
 11. When a slice creates modules under `scripts/`, the kit manifest lists each as `mechanismus`.
     *Refuted by:* A created script module is absent from the manifest or has another role.
     *Basis:* `decisions.md#Q-5`, `decisions.md#Q-8`.
-12. When a touched module created by this change has its own test file, targeted selection stops its reverse import chain at `scripts/stage2.py`, while the remaining runner and its original test file retain the full-check fallback.
-    *Refuted by:* An extracted slice still forces the fallback, or a remaining runner edit skips it. Existing `stage2_free.py` and `stage2_go.py` retain their current selection; a shell without its own test does not qualify.
+12. When a touched module created by this change has its own test file, targeted selection stops its reverse import chain at `scripts/stage2.py`, while the remaining runner and its original test file retain the full-check fallback. Its own test file is `tests/test_<module stem>.py`; the facade is a hard stop, so its linked tests are not collected and its importers are not walked. The shared effect and exception modules join `SHARED_INFRASTRUCTURE` and retain the full fallback.
+    *Refuted by:* An extracted slice still forces the fallback, or an edit to the remaining runner, its original test file, the shared effect module or the shared exception module skips it. Existing `stage2_free.py` and `stage2_go.py` retain their current selection; a shell without its own test does not qualify.
     *Basis:* `decisions.md#Q-1`.
 
 13. The change delivers the runner-modules ADR, the architecture test, the measurement and one extracted core with its moved tests in one pull request.
