@@ -3133,3 +3133,18 @@ Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1521 files, 7280 commits, 12 rules.
 
 Runner restoration, 2026-12-09: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1521 files, 7292 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | BLOCKER | SPEC | base | AGENTS.md:24, AGENTS.md:29, docs/WORKFLOW.md:89, prompts/04b-review-loop.md:4, prompts/04b-review-loop.md:35, prompts/06-review.md:38 | [DIVERGENT] The current workflow table and review prompts still require rounds until a clean round or the old ladder is consumed, while the focused-run instructions require one focused round and at most one free round for a fresh run. An orchestrator following the unqualified gate receives the opposite stopping rule. Mechanism: conflicting-review-instructions (criterion 20) | Codex | fixed — not a test — the six named places (AGENTS.md workflow row and stage-2 paragraph, docs/WORKFLOW.md row 4b, prompts/04b-review-loop.md opening and Gate, prompts/06-review.md "Verdict first") now give the focused rule for a fresh run and keep the ladder rule only for a run started before the focused loop; held paths, by the orchestrator; the 319 tests that pin these texts are green | — |
+
+Reviewed commit: bee9a5c5757553d53617c7af8cf3ed6dc07ac7ae
+
+Phase 6 budget route: authorization maintainer-2026-12-09-1 · mechanism P6-1 failed-launch refund of the re-check budget and P6-2 two-seat Chao indication, both repaired in bee9a5c57 · repair revision bee9a5c5757553d53617c7af8cf3ed6dc07ac7ae
+
+Phase 6 verdict: codex 01a25c62-f2d8-79c1-a4b2-c1df002c53e1, 2026-12-09
+Reviewer session: codex 01a25c62-f2d8-79c1-a4b2-c1df002c53e1 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check

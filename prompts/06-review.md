@@ -36,7 +36,9 @@ read-only: the reviewer merges nothing and pushes nothing.
 
 **Verdict first.** Write your verdict — the table and, under it, the line
 `Phase 6 verdict: <reviewer> <session>, <date>` — before you read any loop
-row. The loop rows are the findings of the loop's rounds — it runs until a
+row. The loop rows are the findings of the loop's rounds. A fresh run is a
+focused run: one round of lens questions, then at most one free round (ADR
+0030). A run started before the focused loop runs until a
 round is clean or the ladder is consumed: a free-model swarm, a Flash swarm,
 then the paid ladder, one round at a time (ADR 0021). On a consumed ladder the
 loop names `next: repair <change>` while a taken row is unrepaired and
