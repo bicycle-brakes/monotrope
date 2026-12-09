@@ -49,3 +49,14 @@ Four rows, inside Q-1.
 - **[DETAIL] S-2 (MAJOR, settled here and in the plan):** implement's admission refusals name the same remedy as the verb: once three or more rounds stand, every refusal that pointed to a fourth round names the record for the next round — its exact heading with the round number — or re-slicing. The message "no further review round can run" goes.
 - **[DETAIL] S-3 (MAJOR, settled here and in the plan):** criterion 8 names its texts: the Gate line of `prompts/02a-spec-review.md`, row 2a of the phase table and the section "The spec review before the plan card" in `docs/WORKFLOW.md`, and the matching row of `AGENTS.md`. Each says that a round beyond the third needs its own maintainer record. The doctrine test reads these places and fails when one still states a fixed upper number of rounds. Where a path is held, the edit is the orchestrator's step after the accepted attempt, and the test is written to go green with it.
 - **[DETAIL] S-4:** the heading is matched whole and without regard to case: `Further spec-review round <N>`, `<N>` in decimal digits without a leading zero, nothing after it. `round 50` does not release round five.
+
+## Spec review round 2 — settled by the orchestrator (2026-12-09)
+
+Six rows (S-5 to S-10), inside Q-1.
+
+- **[DETAIL] S-5:** reading A. After exactly three rounds every remedy names both headings, `Q-<n> · Fourth spec-review round` and `Q-<n> · Further spec-review round 4`, as the verb's refusal does; from four rounds on it names the numbered heading for the next round.
+- **[DETAIL] S-6:** reading B. The open-ambiguity refusal names three ways: the record for the next round, the maintainer's `Q-<n> · Ambiguity <row id>` settlement, which keeps working, and re-slicing.
+- **[DETAIL] S-7:** reading A. The answer is read as the fourth-round grant is read today: leading quotation marks and case are ignored, so `answer: "Authorized — round five"` releases. "Quoted" in criterion 5 means a note that quotes the rule, not an answer in quotation marks.
+- **[DETAIL] S-8:** the section "The spec review before the plan card" of `docs/WORKFLOW.md` and the section "After the spec review" of `prompts/02-spec.md` give the numbered heading in full, `Q-<n> · Further spec-review round <N>`; the doctrine check requires it in both, beside the fourth-round form.
+- **[DETAIL] S-9:** criterion 8's places also name the `spec-review` entry of the verb list in `docs/WORKFLOW.md` and the section "After the spec review" of `prompts/02-spec.md`; no named place keeps a fixed upper number of rounds.
+- **[DETAIL] S-10:** when the record for the next round exists, a stale-review remedy says to run `spec-review` again and names the round the record releases; it states how many rounds have run and no upper number. The open-BLOCKER and detail-answer remedies read the record the same way.
