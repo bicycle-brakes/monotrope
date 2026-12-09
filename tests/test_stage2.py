@@ -10966,9 +10966,17 @@ def further_round_record(number: int | str, answer: str = "authorized", *, answe
 
 
 @pytest.mark.parametrize("rounds", [0, 1, 2])
-def test_first_three_spec_rounds_need_no_further_authorization(world: World, rounds: int) -> None:
-    """Criterion 1: rounds one to three run without any record."""
+def test_first_three_spec_rounds_need_no_further_authorization(
+    world: World, monkeypatch: pytest.MonkeyPatch, rounds: int
+) -> None:
+    """Criterion 1: rounds one to three run without any record.
+
+    A change with no review yet starts with the Flash round (flash-spec-round): a round that reports
+    nothing lets the Opus review follow in the same call, and that first round needs no record either.
+    """
     seed_review_rounds(world, rounds)
+    if rounds == 0:
+        flash_world(world, monkeypatch)
     world.script(claude=[{"stdout": rows(1)}])
     assert world.run("spec-review") == 0
     assert len(stage2.spec_review_blocks(world.text())) == rounds + 1
