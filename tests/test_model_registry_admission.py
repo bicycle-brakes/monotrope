@@ -386,6 +386,14 @@ def test_shared_admission_fails_closed_on_missing_skipped_or_expired_terms(tmp_p
     assert stage2.paid_problem(root, entry_of(data), "claude-haiku-5-5")
 
 
+@pytest.mark.parametrize("endpoint,model", [(GO, "alpha"), ("glm-coding-plan", "glm-model")])
+@pytest.mark.parametrize("source", ["   ", [1]])
+def test_terms_refuse_unusable_source(endpoint: str, model: str, source: object) -> None:
+    data = declaration()
+    entry_of(data, endpoint)["modelle_terms"][model]["quelle"] = source
+    assert decide(data, endpoint, model), f"{endpoint} admitted an unusable terms source"
+
+
 def test_codex_and_claude_require_no_model_terms_reading(tmp_path: Path) -> None:
     data = declaration()
     root = write_declaration(tmp_path, data)

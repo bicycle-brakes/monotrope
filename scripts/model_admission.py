@@ -215,7 +215,8 @@ def _reading_problem(record: dict, model: str) -> str | None:
     gelesen = record.get("gelesen")
     if not isinstance(gelesen, str) or not DATE_ONLY.fullmatch(gelesen) or not valid_date(gelesen):
         return f"the model {model} has no dated reading of its data terms (gelesen is not an ISO date YYYY-MM-DD)"
-    if not record.get("quelle"):
+    source = record.get("quelle")
+    if not isinstance(source, str) or not source.strip():
         return f"the model {model} has no dated reading of its data terms (gelesen/quelle missing)"
     return None
 
