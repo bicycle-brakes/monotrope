@@ -34,8 +34,8 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 1. When a runner verb, research role or seat, availability probe or `--stage2-off` route runs, it resolves its route policy, endpoint, model, effort, data class, call limits, attempts and pauses from the registry where declared, with research call limits retained in `research-swarm-limits.yaml`.
    *Refuted by:* Any such call selects a declared value from an independent constant or uses a different value from the registry.
    *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-11`, `decisions.md#Q-19`, `decisions.md#Q-22`, `decisions.md#Q-42`.
-2. When a route list advances after an ordinary event, one shared decision function applies the ordered routes and their machine-readable `on` events to choose the next route or end.
-   *Refuted by:* A verb decides independently, or a route runs out of order or without its declared event.
+2. When a route list advances after an ordinary event, one shared decision function scans later routes in order for the first whose `on` contains the latest event, or ends the step if none matches.
+   *Refuted by:* A verb decides independently, an eligible later route is skipped, or a route runs without the latest declared event.
    *Basis:* `decisions.md#Q-46`.
 3. When implement or repair selects its work route, implement uses Sonnet then Codex and repair uses Codex twice then Sonnet, subject to declared fallback triggers and endpoint skipping.
    *Refuted by:* The shipped registry selects a different route order or count.
@@ -47,13 +47,13 @@ The runner uses the maintainer-held registry to choose and execute its declared 
    *Refuted by:* Repair dispatches Codex at another effort.
    *Basis:* `decisions.md#Q-9`.
 6. When admission refuses a route, the runner identifies the refused route in a notice and advances to the next declared route on another endpoint regardless of its `on` events.
-   *Refuted by:* A refused route dispatches, its notice omits the route, or a next route on another endpoint is not tried.
+   *Refuted by:* A refused route dispatches, its notice omits the route, its route label is ambiguous, or a next route on another endpoint is not tried.
    *Basis:* `decisions.md#Q-18`.
-7. If a route-list call matches its endpoint's declared usage-limit or unreachable pattern, remaining attempts on that route and later routes on that endpoint are skipped and the next declared route on another endpoint runs regardless of its `on` events.
+7. If a route-list call exits non-zero and matches its endpoint's declared usage-limit or unreachable pattern, remaining attempts on that route and later routes on that endpoint are skipped and the next declared route on another endpoint runs regardless of its `on` events.
    *Refuted by:* A matching failure retries that route or dispatches a later route on the same endpoint or stops despite a next route on another endpoint.
    *Basis:* `decisions.md#Q-24`, `decisions.md#Q-37`.
-8. If a route-list failure matches no declared usage-limit or unreachable pattern, existing retry and fallback rules remain in force.
-   *Refuted by:* An unmatched failure skips an otherwise eligible retry or fallback.
+8. If a route-list failure matches no declared usage-limit or unreachable pattern, existing retry and fallback rules and terminal stops remain in force; moved HEAD, a rolled-back checkpoint, an exposed credential and every other outcome that ends the step today without fallback produce `stop`, which ends the step.
+   *Refuted by:* An unmatched failure skips an otherwise eligible retry or fallback, or a terminal stop dispatches a later route.
    *Basis:* `decisions.md#Q-24`, `decisions.md#Q-37`.
 9. When a cost-filled review or research member fails with a recognized usage limit or unreachable failure, the stage uses the registry failure patterns and retains its per-member dropping and replacement rules.
    *Refuted by:* The stage uses an independent pattern or skips all remaining members on that endpoint solely because one member failed.
@@ -67,8 +67,8 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 12. When Codex implements, its effort is medium.
     *Refuted by:* Implement dispatches Codex at another effort.
     *Basis:* `decisions.md#Q-4`, `decisions.md#Q-9`.
-13. When `prepare-explore --seats` overrides research seats, the selection applies only to that run and is recorded durably in the run-level explore call line of `research.md` as `seats override: <role>=<model>` for each override.
-    *Refuted by:* The override persists into another run or is absent from that call line.
+13. When `prepare-explore --seats` overrides research seats, the selection applies only to that run and is recorded durably in the run identity line in the slim swarm envelope of `research.md` as `seats override: <role>=<model>` for each override.
+    *Refuted by:* The override persists into another run or is absent from that identity line.
     *Basis:* `decisions.md#Q-33`, `decisions.md#Q-38`.
 14. When a research-seat override names a model, it is accepted only if admitted for research by its endpoint under the registry policy with applicable read and valid terms, including the free-research exemption.
     *Refuted by:* An ineligible model is accepted or an eligible free model is refused solely for missing terms.
@@ -80,8 +80,8 @@ The runner uses the maintainer-held registry to choose and execute its declared 
     *Refuted by:* Any route dispatches for the step or the refusal does not identify its constraint.
     *Basis:* `decisions.md#Q-19`, `decisions.md#Q-25`.
 
-17. When the registry is read, it rejects unknown fallback events and represents route triggers with `on` rather than free-text `when`.
-    *Refuted by:* An unknown event is accepted or free-text `when` remains authoritative.
+17. When the registry is read, it rejects unknown fallback events and represents route triggers with `on` rather than free-text `when`, subject to the temporary legacy compatibility rule below.
+    *Refuted by:* An unknown event is accepted, or a declaration forbidden by the validation rules below is accepted.
     *Basis:* `decisions.md#Q-46`.
 18. When fallback notices describe an event, their prose is generated from the shared event vocabulary.
     *Refuted by:* A notice uses independently maintained trigger prose.
@@ -92,15 +92,17 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 20. When a review-loop round runs, its shared deadline derives from the same registry reviewer timeout that bounds each reviewer call.
     *Refuted by:* Changing the timeout changes only one of those limits.
     *Basis:* `decisions.md#Q-42`.
-21. When a new spec review is recorded, it records the model declared for the route that actually ran at call time, and its heading shows that model’s id.
-    *Refuted by:* The review block omits that model or records the current model later instead.
+21. When a new spec review is recorded, it records the model declared for the route that actually ran at call time, and its heading shows that model’s id, prefixed with `fallback` for a route after the first.
+    *Refuted by:* The review block omits that model, records the current model later instead, or misstates the route position.
     *Basis:* `decisions.md#Q-47`.
 22. When a spec-review block is checked for qualification, it is checked against its recorded model at call time; older blocks without that record retain the existing check against `claude-opus-5-5` or the declared fallback.
-    *Refuted by:* A later registry change invalidates a qualifying recorded review or an older qualifying block is refused.
+    *Refuted by:* A later registry change invalidates a qualifying recorded review or an older qualifying block is refused, or a new block qualifies despite disagreement between its recorded model, heading id and audit-line model.
     *Basis:* `decisions.md#Q-47`.
 23. When the three draft prompts state the final fallback, each names Sonnet at medium effort.
     *Refuted by:* Any of `prompts/02-spec.md`, `prompts/02b-design.md`, or `prompts/03-plan.md` still names GLM as that fallback or omits the medium effort.
     *Basis:* `decisions.md#Q-21`, `decisions.md#Q-45`.
+
+Route declarations may carry a step-unique `label` of lowercase letters, digits and hyphens; without it the label is `route-<position>`. Notices and existing audit and runner-route records use that label. A reader refuses `on` on the first route, empty `on`, `on` containing `limit`, `refused` or `stop`, and a later route lacking both `on` and legacy `when`. Only non-zero call exits are matched against failure patterns; timeout, failed post-run check and unreadable outcomes retain their own events regardless of output text.
 
 ## Non-goals
 
@@ -129,15 +131,12 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 
 [DETAIL] Keep role constraints that validate rather than select models; their future declaration is deferred to part 2 (decisions.md, round 4 S-20).
 
-[DETAIL] Role constraints are checked on registry read before dispatch; seat overrides persist in the research call line, and both reviewer deadlines share the declared timeout (slice review S-5 to S-8).
-
 [DETAIL] The shipped registry has no OpenCode Go write route; no additional ban is introduced (slice review S-9).
 
 [DETAIL] S-12: Prove declared settings with planted registries; remove the parity test with the constants it compares, and check that every shipped step resolves to a route without fixing model names.
 
 [DETAIL] S-13: Extend the existing reader and its tests only for `on` and trio `count`; other reader work remains in the first slice.
 
-[DETAIL] S-14: The closed events are `call_failed`, `check_failed`, `timed_out`, `unreadable`, `limit`, and `refused`. Fallbacks declare `on: [<event>, ...]`; trios declare `count: <int>`. Draft routes two and three use `[call_failed, check_failed, timed_out, unreadable]`; the spec-review fallback uses `[call_failed, timed_out, unreadable]`; implement's Codex route and repair's second and third routes use `[check_failed]`. `limit` and `refused` advance independently of `on`. Until the orchestrator converts the held registry after the accepted attempt, a route with `when` and no `on` is read as the four ordinary failure events and emits a notice naming the route; a route with both is refused.
 
 [DETAIL] S-15: The shared decision function chooses repeats as well as next routes: with attempts left, `call_failed`, `check_failed`, `timed_out`, and `unreadable` repeat the route; `limit` and `refused` never repeat. The verb applies the declared pause.
 
@@ -145,4 +144,22 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 
 [DETAIL] S-17: The record and heading identify the route that actually ran; legacy blocks headed `Opus 5.5` retain their existing qualification check.
 
-[DETAIL] S-18: The run-level explore call line records each override explicitly, so it remains distinguishable from a cost-filled selection.
+
+The ordinary events are `call_failed`, `check_failed`, `timed_out` and `unreadable`. Draft routes two and three declare all four; the spec-review fallback declares `call_failed`, `timed_out` and `unreadable`; implement’s Codex route and repair’s second and third routes declare `check_failed`. During migration, legacy `when` without `on` means all four ordinary events and emits a route notice; both together are refused. `limit` and `refused` advance to another endpoint regardless of `on`; `stop` ends the step.
+
+[DECISION] Trio size during the registry transition (review R-2)
+
+Topic: Die Größe der Forschungsgruppen während der Umstellung.
+Intention: Die Implementierung muss mit der heute vorhandenen Konfiguration umgehen, bevor die geschützte Datei nachgezogen wird.
+Today: Die Registry enthält noch keine Gruppengröße; die bisherige Endpunktdatei enthält das Layout.
+Repository change: Entweder gilt vorübergehend das bisherige Layout oder die neue Prüfung weist die bisherige Datei bis zur nachträglichen Ergänzung zurück.
+Architecture change: Langfristig bleibt die Registry die einzige Quelle; die Wahl betrifft die Übergangszeit.
+
+Goal in one sentence: Die Umstellung soll eine eindeutig prüfbare Regel für fehlende Gruppengrößen haben.
+Options: A — vorübergehend das bisherige Layout verwenden; bestehende Abläufe bleiben ausführbar, aber es gibt vorübergehend zwei Quellen. B — die Gruppengröße sofort verlangen; eine fehlende Angabe wird erkannt, aber Abläufe bleiben bis zur geschützten Ergänzung blockiert.
+Recommendation: A — weil die Implementierung die geschützte Datei nicht selbst ergänzen darf und damit ihre Prüfungen ausführbar bleiben.
+If you say "yes" (Ja, ok): Fehlende Gruppengrößen verwenden während der Umstellung das bisherige Layout; nach der geschützten Ergänzung gilt die Registry, mit dem Nachteil einer vorübergehend zweiten Quelle.
+What is lost: A verliert die sofortige Ablehnung fehlender Angaben; B verliert die Ausführbarkeit vor der geschützten Ergänzung.
+Downside you accept: A — vorübergehend zwei Quellen; B — die betroffenen Abläufe sind bis zur Ergänzung blockiert.
+
+Soll A mit diesem Nachteil gelten?
