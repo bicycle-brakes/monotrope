@@ -29,28 +29,36 @@ An implement attempt that stops without work makes its reason available and ends
 
 ## Terms
 
-**Complete stop report:** an answer containing the four ordered labels `expected:`, `found:`, `relevant:` and `proposal:`, each with nonblank content; content may span lines. These are the fields requested by the implementation prompt.
+**Complete stop report:** an answer with exactly the ordered labels `expected:`, `found:`, `relevant:` and `proposal:` at the start of their respective lines, spelled as shown. Each field runs until the next label; `proposal:` runs to the end of the answer. Each field has nonblank content, which may span lines.
 
 ## Acceptance criteria
 
-1. When a completed implement attempt leaves no model work, its complete answer is saved as protected evidence in the same worktree Git directory used for repair answers.
-   *Refuted by:* the answer is absent, truncated, unprotected, or saved elsewhere.
-2. When that evidence is saved, the runner prints its location to the caller.
-   *Refuted by:* the caller receives no usable evidence location.
-3. When a completed implement attempt leaves no model work and returns a complete stop report, the findings quote the report's four fields with their content in protected form.
-   *Refuted by:* a field is missing from the quotation, its content is altered beyond protection, or a secret appears in it.
-4. When a completed implement attempt leaves no model work and returns a complete stop report, the run ends as stopped with an exit code distinct from success, failure and refusal.
-   *Refuted by:* it reports ordinary failure or success, or shares one of those exit codes.
+1. When any implement call ends, the runner saves its full answer, or its partial answer on a failed call, as protected evidence in the worktree Git directory used for repair answers before post-call checks.
+   *Refuted by:* a missing, truncated, unprotected or differently located answer, or a check preceding the save.
+2. When evidence is saved for an implement attempt, its absolute path is printed to standard error before another attempt starts or the run ends.
+   *Refuted by:* a missing, non-absolute or late path.
+3. When a completed implement call returns a complete stop report and the runner measures no model work or cannot measure work, the findings quote the first four lines starting at `expected:` through the existing protected quote path.
+   *Refuted by:* different lines, an unprotected secret, or a line not cut by the existing quote path's limit.
+4. When a completed implement call returns a complete stop report and the runner measures no model work or cannot measure work, the run ends as stopped with exit code 4, subject to the terminal conditions in criterion 10.
+   *Refuted by:* success, ordinary failure, refusal or exit code 3 for a finished review loop instead.
 5. When an implement run ends as stopped, it starts no further model attempt and creates no acceptance checkpoint.
    *Refuted by:* another route starts or a checkpoint accepts the stopped attempt.
 6. When an implement call fails, even if its partial output resembles a complete stop report, it remains a failed call rather than a stopped run.
    *Refuted by:* partial output produces the stopped outcome.
-7. When a completed implement attempt leaves no model work without a complete stop report, the existing no-work failure and retry behavior applies.
+7. When a completed implement attempt has no work or work cannot be measured and its answer is not a complete stop report, the existing no-work failure and retry behavior applies.
    *Refuted by:* an incomplete or unrelated answer ends the run as stopped.
 8. When a completed implement attempt leaves model work, a stop-report-shaped answer alone does not classify it as stopped.
    *Refuted by:* a report overrides the existing work and verification verdict.
 9. If evidence cannot be protected or saved, the run fails without an acceptance checkpoint or a further model attempt.
    *Refuted by:* it claims a stop was recorded, accepts work, or retries after the evidence failure.
+10. If an existing terminal safety refusal or inability to start verification occurs, that terminal outcome takes precedence over a stop report.
+    *Refuted by:* a credential refusal or a failure to start verification returns the stopped outcome.
+11. When an implement run ends as stopped, its findings block calls the attempt stopped and does not label it a failed post-run check or include the generic no-work diagnosis.
+    *Refuted by:* the block calls the attempt failed or includes the generic no-work diagnosis.
+12. When an implement run ends as stopped, the runner restores the attempt baseline using its existing safe recovery rules while preserving runner records and saved evidence.
+    *Refuted by:* recoverable attempt edits remain, runner records disappear, or unsafe restoration proceeds.
+13. When an implement run ends as stopped, standard error identifies the outcome with the prefix `stopped:`.
+    *Refuted by:* a missing prefix or a `failed:` prefix.
 
 ## Non-goals
 
@@ -63,13 +71,23 @@ The model registry, prompts and other maintainer-held paths are outside this cha
 
 ## Definition of Done
 
-- `make verify` green; spec, plan, runner and tests move together in the pull request.
+- `make verify` green; spec, plan, runner, tests and `docs/WORKFLOW.md` move together in the pull request.
 - Protected areas untouched and non-goals unbuilt, shown by the pull request's file list.
 - The pull request closes the stop-report bead `coding-harness-b46l`; its last commit carries `Closes-Bead: coding-harness-b46l`.
 - Special runs: none.
 
 ## Open decisions
 
-[DETAIL] Recognize the prompt's four ordered, nonempty fields even when their content spans lines: this allows the longer report already requested by the prompt without treating an incomplete answer as a stop.
+[DETAIL] Quote the first four physical lines from `expected:`: this keeps the findings brief and the complete protected answer remains available.
+
+[DETAIL] Use exit code 4 and `stopped:` on standard error: 0, 1, 2 and 3 already have meanings in the runner.
+
+[DETAIL] Print every saved absolute evidence path to standard error immediately: it remains visible across retries and does not mix with normal output.
+
+[DETAIL] Restore the baseline using existing safety checks before reporting a stop; a refusal takes precedence if safe restoration is impossible. An unmeasured tree is not presumed clean.
+
+[DETAIL] Keep existing terminal safety and verification-start failures ahead of a stop, because the runner cannot safely treat either as an ordinary model stop.
+
+[DETAIL] Update `docs/WORKFLOW.md` to describe the distinct outcome so its existing no-work description remains accurate.
 
 [DETAIL] The implementation appetite is three hours including repairs; it is a reversible stop limit for this bounded change.

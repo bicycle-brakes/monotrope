@@ -28,26 +28,30 @@ Starts unless you say stop.
 
 ## Changes
 
-- `scripts/stage2.py`: retain implement answers through the existing protected evidence writer; detect the four ordered nonempty report fields only after a completed call and a measured no-work result. Print the evidence location, quote the protected report in findings, and end with a dedicated exit code distinct from 0, 1 and 2. Preserve existing recovery, safety refusals, time accounting and failure behavior; never retry or checkpoint a recorded stop.
-- `tests/test_stage2.py`: exercise both implement routes and the stop, failed-call, incomplete-answer, work-present and evidence-failure boundaries through the runner, including secret protection and the caller's exit code.
-- `plans/changes/implement-stop-report/spec.md` and `plans/changes/implement-stop-report/plan.md`: carry the accepted requirements and execution record; the runner writes the phase-4 time entry.
-- `plans/changes/implement-stop-report/findings.md`: the runner records the attempt and protected report; the implementation attempt must not edit findings itself.
+- `scripts/stage2.py`: retain every implement answer through the repair evidence writer before post-call checks; print each absolute evidence path to standard error before retry or exit. Recognize the four exact ordered line-start labels with nonblank multiline fields; the final field runs to the answer's end. For a completed call with measured no work or unmeasured work, quote the first four physical lines from `expected:` using the existing protected quote path and record a stopped block without generic no-work text. Restore the baseline using the existing safe recovery boundary while preserving runner records and evidence, stop without retry or acceptance checkpoint, and return exit 4 with `stopped:` on standard error. Existing terminal safety refusals and inability to start verification take precedence; failed calls and work-present attempts retain their existing outcomes. An evidence save or protection failure ends the run without retry or checkpoint.
+- `tests/test_stage2.py`: exercise both implement routes and each criterion, including exact label boundaries, multiline and empty fields, failed calls, unmeasured work, safe recovery, secret protection, output streams and precedence of terminal conditions.
+- `docs/WORKFLOW.md`: update the implement no-work and exit descriptions to include the stopped outcome and exit 4.
+- `plans/changes/implement-stop-report/spec.md`, `plans/changes/implement-stop-report/plan.md` and `plans/changes/implement-stop-report/findings.md`: carry the requirements, execution record and runner-owned attempt records.
 
-No held path is needed; leave `prompts/04-implement.md`, model routing, repair outcomes and the model registry untouched. The bounded class has no design phase or ADR.
+Leave `prompts/04-implement.md`, model routing, repair outcomes and the model registry untouched. The bounded class has no design phase or ADR.
 
 Explore route recorded in research: Claude Haiku 5.5 (`claude-code-plan`); the record does not state a Stage-2-off reason.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_implement_no_work_saves_protected_answer — missing, truncated or unprotected evidence fails.
-- 2: not yet written tests/test_stage2.py::test_implement_no_work_prints_evidence_location — no usable printed location fails.
-- 3: not yet written tests/test_stage2.py::test_implement_stop_quotes_protected_report — missing fields or exposed secrets fail.
-- 4: not yet written tests/test_stage2.py::test_implement_stop_has_distinct_exit_code — failure, success or refusal code fails.
-- 5: not yet written tests/test_stage2.py::test_implement_stop_neither_retries_nor_checkpoints — another call or checkpoint fails.
-- 6: not yet written tests/test_stage2.py::test_implement_failed_call_with_stop_text_is_failure — stopped result from partial output fails.
-- 7: not yet written tests/test_stage2.py::test_implement_incomplete_stop_retries_as_no_work — a stopped result fails.
-- 8: not yet written tests/test_stage2.py::test_implement_stop_text_with_work_does_not_stop — report overriding work fails.
-- 9: not yet written tests/test_stage2.py::test_implement_evidence_failure_stops_without_checkpoint — retry or checkpoint fails.
+- 1: not yet written tests/test_stage2.py::test_implement_attempt_saves_protected_answer — an answer is absent or not protected before checks.
+- 2: not yet written tests/test_stage2.py::test_implement_evidence_path_printed_before_next_attempt — the absolute path is missing or late.
+- 3: not yet written tests/test_stage2.py::test_implement_stop_quotes_first_four_lines — the wrong lines are quoted or a secret is exposed.
+- 4: not yet written tests/test_stage2.py::test_implement_stop_has_distinct_exit_code — a stop uses another outcome or exit code.
+- 5: not yet written tests/test_stage2.py::test_implement_stop_neither_retries_nor_checkpoints — another attempt or acceptance checkpoint occurs.
+- 6: not yet written tests/test_stage2.py::test_implement_failed_call_with_stop_text_is_failure — partial output causes a stopped outcome.
+- 7: not yet written tests/test_stage2.py::test_implement_incomplete_stop_retries_as_no_work — an incomplete report ends as stopped.
+- 8: not yet written tests/test_stage2.py::test_implement_stop_text_with_work_does_not_stop — a report overrides work.
+- 9: not yet written tests/test_stage2.py::test_implement_evidence_failure_stops_without_checkpoint — a save failure retries or accepts.
+- 10: not yet written tests/test_stage2.py::test_implement_terminal_failure_precedes_stop — a safety refusal or verification-start failure becomes stopped.
+- 11: not yet written tests/test_stage2.py::test_implement_findings_identify_stopped_attempt — the findings call the stop a failure or show generic no-work text.
+- 12: not yet written tests/test_stage2.py::test_implement_stop_restores_baseline_safely — recoverable edits remain or unsafe recovery proceeds.
+- 13: not yet written tests/test_stage2.py::test_implement_stop_stderr_prefix — stderr omits the stopped prefix.
 
 ## Verification
 
@@ -58,3 +62,4 @@ Inspect the detached job's result with `python3 scripts/jobs.py list`; phase 6 r
 ## Time used
 
 2026-12-09 16:03:40–16:05:19 UTC, 99 s — draft · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-09 18:25:16–18:28:08 UTC, 172 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
