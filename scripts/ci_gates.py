@@ -355,6 +355,11 @@ OHNE_AUFRUFER: dict[str, str] = {
         "focused review loop; tests/test_stage2_review_lenses.py runs it against plain dicts and "
         "small files; the orchestrator calls its report, authorize, night and export verbs by hand"
     ),
+    "stage2_review_start.py": (
+        "Library of scripts/stage2.py — the two checks every start of a review-loop run makes before "
+        "its first call (an uncleared endpoint refuses, a skipped paid model is named); "
+        "tests/test_stage2.py runs it through the review-loop verb"
+    ),
     "check_review_formalities.py": (
         "Changed-line formalities gate of review-fewer-rounds; its registration in "
         "decisions/gates.yaml follows with that change's orchestrator bootstrap, until then it has "
