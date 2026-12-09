@@ -905,6 +905,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/model-catalog-catch-up/plan.md`](changes/model-catalog-catch-up/plan.md) | draft | none | 2026-12-06 | coding-harness-xzjs |
 | [`changes/model-catalog-catch-up/research.md`](changes/model-catalog-catch-up/research.md) | draft | none | 2026-12-05 | coding-harness-xzjs |
 | [`changes/model-catalog-catch-up/spec.md`](changes/model-catalog-catch-up/spec.md) | draft | none | 2026-12-06 | coding-harness-xzjs |
+| [`changes/night-allow-list/decisions.md`](changes/night-allow-list/decisions.md) | draft | none | 2026-12-04 | coding-harness-oswk |
+| [`changes/night-allow-list/findings.md`](changes/night-allow-list/findings.md) | draft | none | 2026-12-04 | coding-harness-oswk |
+| [`changes/night-allow-list/plan.md`](changes/night-allow-list/plan.md) | draft | none | 2026-12-04 | coding-harness-oswk |
+| [`changes/night-allow-list/research.md`](changes/night-allow-list/research.md) | draft | none | 2026-12-04 | coding-harness-oswk |
+| [`changes/night-allow-list/spec.md`](changes/night-allow-list/spec.md) | draft | none | 2026-12-04 | coding-harness-oswk |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |
