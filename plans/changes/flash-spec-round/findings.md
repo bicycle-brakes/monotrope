@@ -790,3 +790,16 @@ Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1483 files, 7153 commits, 12 rules.
 
 Runner restoration, 2026-12-09: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 7163 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | tests/test_stage2.py::test_flash_spec_round_criterion_6 | If the shipped `spec_review.first_round` declaration is removed, this test substitutes its own fixture and still passes. The runner then refuses an eligible spec review because the declaration is missing, so the test cannot catch the loss of the required default configuration. Mechanism: fixture-masks-missing-declaration; Choke point: test_flash_spec_round_criterion_6 (criterion 6) | Codex | taken | — |
+
+Reviewed commit: e2f1740dcb552e57b7d7e2913a9b849dc9581f92
+
+Phase 6 verdict: codex 01a258e8-0245-7ef1-9c01-02b3a90bccb9, 2026-12-09
+Reviewer session: codex 01a258e8-0245-7ef1-9c01-02b3a90bccb9 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
