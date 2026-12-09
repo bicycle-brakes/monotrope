@@ -940,7 +940,7 @@ Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | phase-6 | scripts/model_admission.py `_reading_problem` | A paid model’s terms record with `quelle: "   "` or `quelle: [1]` passes the source check because the value is truthy. The call can therefore be admitted without a usable source for its terms reading; an invalid record must be refused before dispatch. This affects both OpenCode Go model terms and the Z.ai subscription terms. Mechanism: invalid-terms-source; Choke point: `_reading_problem` (criterion 6) | Codex | open | — |
+| F-1 | MAJOR | SPEC | phase-6 | scripts/model_admission.py `_reading_problem` | A paid model’s terms record with `quelle: "   "` or `quelle: [1]` passes the source check because the value is truthy. The call can therefore be admitted without a usable source for its terms reading; an invalid record must be refused before dispatch. This affects both OpenCode Go model terms and the Z.ai subscription terms. Mechanism: invalid-terms-source; Choke point: `_reading_problem` (criterion 6) | Codex | taken — a blank or non-string source is no usable source for a terms reading; the reading is refused before dispatch | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
