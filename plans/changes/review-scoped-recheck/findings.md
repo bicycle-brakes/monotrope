@@ -1939,3 +1939,21 @@ Reviewer session: codex 01a25b92-6d5e-7463-9d05-1e0a2312412d — a fresh session
 Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1469 files, 7256 commits, 12 rules.
 
 Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: F-1, F-2, F-3 · leak check clean over 1469 files, 7287 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | BLOCKER | SPEC | base | docs/WORKFLOW.md; docs/adr/0017-codex-repairs-taken-findings.md; plans/changes/review-scoped-recheck/spec.md | [DIVERGENT] For an eligible out-of-repair MINOR finding that takes a few lines to fix but would require another phase-6 re-check, the workflow permits moving it to a bead, while the specification and ADR require fixing it in the change. These instructions give opposite dispositions for the same finding. Mechanism: conflicting-side-finding-disposition (criteria 7, 12) | Codex | fixed — not a test — the workflow text follows the spec's own detail S-17 (a fix that would need another phase-6 re-check meets the accepted-minor limit's "expensive review pass" condition, the case Q-2 was answered for); ADR 0017 now carries the same condition in its amended paragraph, so the three texts give one disposition | — |
+| F-2 | MINOR | SPEC | base | scripts/check_finding_duplicates.py::moved_findings | A status such as `rejected — moved to bead demo-a1 for a separate reason` is not the specified moved-row form, because its continuation is not `: <reason>`. The gate nevertheless counts it as a moved row and can reject it for its severity or as a second collecting bead. Other rejected statuses that name a bead should be neither counted nor refused by this gate. Mechanism: moved-status-prefix-match (criterion 8) | Codex | taken — a moved row is the exact form of detail S-18: the bead id, then the end of the cell or `: <reason>`; any other rejected status that names a bead is neither counted nor refused | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2.py::test_scoped_doctrine_rejects_contradictions — fault: appends a sentence requiring every phase-6 re-check to read the whole diff to each governing text in turn — catches without switch: yes, the same check rejects that sentence if it occurs in the source text.
+
+Reviewed commit: 5093ee52d88adba1de3a23c7cb6da09fe5b233f2
+
+Phase 6 verdict: codex 01a25c33-31e9-7f63-a192-6629a360e497, 2026-12-09
+Reviewer session: codex 01a25c33-31e9-7f63-a192-6629a360e497 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
