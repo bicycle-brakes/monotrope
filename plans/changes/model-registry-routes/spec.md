@@ -67,12 +67,12 @@ The runner uses the maintainer-held registry to choose and execute its declared 
 12. When Codex implements, its effort is medium.
     *Refuted by:* Implement dispatches Codex at another effort.
     *Basis:* `decisions.md#Q-4`, `decisions.md#Q-9`.
-13. When `prepare-explore --seats` overrides research seats, the selection applies only to that run and is recorded durably in the run identity line in the slim swarm envelope of `research.md` as `seats override: <role>=<model>` for each override.
-    *Refuted by:* The override persists into another run or is absent from that identity line.
-    *Basis:* `decisions.md#Q-33`, `decisions.md#Q-38`.
-14. When a research-seat override names a model, it is accepted only if admitted for research by its endpoint under the registry policy with applicable read and valid terms, including the free-research exemption.
-    *Refuted by:* An ineligible model is accepted or an eligible free model is refused solely for missing terms.
-    *Basis:* `decisions.md#Q-33`, `decisions.md#Q-38`, `decisions.md#Q-39`.
+13. When `prepare-explore --seats` overrides research seats, any seat including a pinned preferred seat can be replaced, and the selection applies only to that run and is recorded durably in the run identity line in the slim swarm envelope of `research.md` as `seats override: <role>=<model>` for each override.
+    *Refuted by:* A pinned seat cannot be replaced, the override persists into another run, or it is absent from that identity line.
+    *Basis:* `decisions.md#Q-33`, `decisions.md#Q-38`, `decisions.md#Q-50`.
+14. When a research-seat override names a model, it is accepted only if its uniquely determined or explicitly named declaring endpoint admits it for research under the registry policy with applicable read and valid terms, including the free-research exemption.
+    *Refuted by:* A model absent from all endpoints, or declared on multiple endpoints without an endpoint named, is accepted; an ineligible model is accepted; or an eligible free model is refused solely for missing terms.
+    *Basis:* `decisions.md#Q-33`, `decisions.md#Q-38`, `decisions.md#Q-39`, `decisions.md#Q-50`.
 15. When a model call is dispatched, the existing shared admission and leak checks apply before dispatch.
     *Refuted by:* A primary, retry, fallback, probe or swarm call bypasses either applicable check.
     *Basis:* `decisions.md#Q-3`, `decisions.md#Q-12`.
@@ -87,8 +87,8 @@ The runner uses the maintainer-held registry to choose and execute its declared 
     *Refuted by:* A notice uses independently maintained trigger prose.
     *Basis:* `decisions.md#Q-46`.
 19. When research trios are prepared, their declared seat count and pinned preferred seats come from the registry; during transition only, a missing count uses the existing endpoint layout with a notice, while a declared count always wins.
-    *Refuted by:* The endpoint layout overrides a declared count, a missing count fails to use the existing layout with a notice, a code constant overrides a declared preferred seat, or a declared count is not a positive integer or is smaller than the preferred-seat list and is accepted.
-    *Basis:* `decisions.md#Q-33`, `decisions.md#Q-46`, `decisions.md#Q-48`.
+    *Refuted by:* The endpoint layout overrides a declared count, a missing count fails to use the existing layout with a notice, a preferred seat is absent without an override, a code constant overrides a declared preferred seat, or a declared count is not a positive integer or is smaller than the preferred-seat list and is accepted.
+    *Basis:* `decisions.md#Q-33`, `decisions.md#Q-46`, `decisions.md#Q-48`, `decisions.md#Q-50`.
 20. When a review-loop round runs, its shared deadline derives from the same registry reviewer timeout that bounds each reviewer call.
     *Refuted by:* Changing the timeout changes only one of those limits.
     *Basis:* `decisions.md#Q-42`.
@@ -148,20 +148,3 @@ Route declarations may carry a step-unique `label` of lowercase letters, digits 
 
 
 The ordinary events are `call_failed`, `check_failed`, `timed_out` and `unreadable`. Draft routes two and three declare all four; the spec-review fallback declares `call_failed`, `timed_out` and `unreadable`; implement’s Codex route and repair’s second and third routes declare `check_failed`. During migration, legacy `when` without `on` means all four ordinary events and emits a route notice; both together are refused. `limit` and `refused` advance to another endpoint regardless of `on`; `stop` ends the step.
-
-[DECISION] Research seat overrides (review R-3)
-
-Topic: Welche Forschungsplätze sich für einen einzelnen Lauf ändern lassen.
-Intention: Die Spezifikation muss festlegen, wie eine manuelle Modellauswahl geprüft wird.
-Today: Die Forschungsgruppe enthält einen fest zugewiesenen Platz und weitere Plätze bei einem anderen Anbieter.
-Repository change: Die Auswahl überschreibt entweder nur die offenen Plätze oder auch den fest zugewiesenen Platz.
-Architecture change: Die Zulassung bleibt Pflicht; bei einer Wahl für alle Plätze muss der passende Anbieter bestimmt werden.
-
-Goal in one sentence: Eine einmalige Modellauswahl soll eindeutig und sicher geprüft werden.
-Options: A — nur offene Plätze ändern; der fest zugewiesene Platz bleibt erhalten, lässt sich aber nicht kurzfristig ersetzen. B — alle Plätze ändern; auch der feste Platz lässt sich ersetzen, aber die Prüfung muss den richtigen Anbieter ermitteln.
-Recommendation: A — weil sie die bestehende Auswahl beibehält und den festen Platz schützt.
-If you say "yes" (Ja, ok): Nur offene Plätze beim bisherigen Anbieter lassen sich für einen Lauf überschreiben; der feste Platz bleibt unveränderbar.
-What is lost: A verliert die kurzfristige Ersetzung des festen Platzes; B verliert dessen feste Besetzung.
-Downside you accept: A — der feste Platz lässt sich für diesen Lauf nicht ersetzen; B — die Prüfung muss den richtigen Anbieter ermitteln und der feste Platz kann entfallen.
-
-Soll A mit diesem Nachteil gelten?
