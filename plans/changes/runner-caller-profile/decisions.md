@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-05
 created: 2026-12-05
 last_reviewed: 2026-12-05
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-m77s
@@ -52,3 +52,11 @@ Twelve rows: eight taken (L1-1, L1-2, L1-3, L1-4, L1-7, L1-8, L1-10, L1-12), fou
 - **[DETAIL] L1-1** (corrected 2026-12-08 after the repair was read): a leading `~` is expanded; a relative profile value stays resolved against the directory the runner starts in, as the spec says, and is not refused. The existence check of L1-2 (the resolved profile must be a directory) covers the hazard of a profile that resolves inside the worktree by accident. The first wording of this line ("refused, not resolved") did not match the repair that was accepted.
 - **[DETAIL] L1-10:** the receipt version is raised; receipts live 900 seconds, so no stored receipt needs a migration.
 
+
+## Phase-6 re-check row R1 — checked by the orchestrator at the maintainer's request (2026-12-09)
+
+R1 (MAJOR) said the runner should pass a profile path that does not exist yet, because criteria 1 to 3 name "every nonempty path". The refusal stays.
+
+- **Measured 2026-12-09, Claude Code 2.1.340:** `CLAUDE_CONFIG_DIR=<a path that does not exist> claude -p "Say OK" --max-turns 1` creates the directory (`.claude.json`, `backups`, `plugins`, `projects`, `sessions`) and answers `Not logged in · Please run /login`. A mistyped or stale path therefore starts a fresh, logged-out profile and every call on it fails without naming the path — the unnoticed failure this change exists to prevent (loop rows L1-2 and L1-9).
+- **Reading of criteria 1 to 3:** they say which path a call receives, not that a path with no profile behind it is usable. The refusal happens before any call and names the resolved path; no call receives a different path or none.
+- The spec is not edited after its reviews; this record is the place where the deviation from its literal wording stands.
