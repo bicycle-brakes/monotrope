@@ -82,6 +82,10 @@ Runner route selection, fallback order, retry pauses, limit/unreachable endpoint
 
 Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
 
+## Runner route — 2026-12-09
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-12-08 14:42:56–14:45:34 UTC, 158 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -91,3 +95,6 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 2026-12-08 23:20:48–23:27:50 UTC, 422 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-08 23:30:23–23:35:22 UTC, 298 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-08 23:36:05–23:39:23 UTC, 198 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-09 00:56:06–00:57:15 UTC, 68 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-09 00:57:42–00:58:47 UTC, 65 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-09 00:59:15–01:46:13 UTC, 2819 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

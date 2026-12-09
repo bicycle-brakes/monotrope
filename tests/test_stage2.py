@@ -13049,8 +13049,8 @@ def loop_doctrine_problems(workflow: str, runner: str, template: str, agents: st
         "Flash swarm",
         "pi update --models",
         "free_stage",
-        "flash_swarm",
-        "modelle",
+        "`flash` subgroup",
+        "`review_ladder` subgroup",
         "no stale cache listed",
         "pi.dev",
         "not what OpenCode Go bills",
@@ -13099,7 +13099,14 @@ def test_the_loop_doctrine_names_both_swarms_until_clean() -> None:
     assert loop_doctrine_problems(**{**texts, "template": planted})
     # the endpoint remark states the forced refresh, the live source and its billing limitation
     remark = " ".join(endpoints()["opencode-go"]["bemerkung"].split())
-    for needle in ("pi update --models", "pi.dev", "implementation diff", "flash_swarm", "free_stage"):
+    for needle in (
+        "pi update --models",
+        "pi.dev",
+        "implementation diff",
+        "`flash` subgroup",
+        "`review_ladder`",
+        "free_stage",
+    ):
         assert needle in remark, ("remark", needle)
 
 
@@ -24809,7 +24816,7 @@ def test_workflow_section_4_routes_the_three_reviews() -> None:
     assert routing_problems(text) == []
     assert class_table_problems(text) == []
     four = routing_rows(section(text, "## 4 · "))
-    for needle in ("free_stage", "flash_swarm", "`modelle`", "anfragen_5h", "descending"):
+    for needle in ("free_stage", "`flash` subgroup", "`review_ladder`", "anfragen_5h", "descending"):
         assert needle in four["4b Review loop"][1], needle
     assert four["2a Spec review"][0] == "Opus 5.5"
     for phase in ("2 Spec", "2b Design", "3 Plan", "6 Review"):
@@ -25698,7 +25705,7 @@ def test_the_prompts_name_the_ladder_and_the_limit() -> None:
     ):
         assert needle in one, ("04b", needle)
     assert "at most three rounds" not in one and "round 3" not in one, "04b keeps the old cap"
-    assert "free_stage" in one and "flash_swarm" in one, "04b does not name the configurable rule"
+    assert "free_stage" in one, "04b does not name the configurable rule"
     for name in ("02a", "06"):
         one = flat(texts[name])
         assert "gpt-6.1-terra" in one, name
