@@ -3,10 +3,10 @@ title: "Regelwerk — die normativen Regeln für Agents, Hooks, Gates, Human Gat
 category: governance
 subcategory: regelwerk
 status: current
-version: 12.0.0
+version: 13.0.0
 created: 2026-08-14
 last_reviewed: 2026-09-19
-updated: 2026-12-07
+updated: 2026-12-09
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-08-14"}
@@ -157,7 +157,7 @@ neue Regel · PATCH = Wortlaut oder Testname.
 | **RB-P1** | Jedes Artefakt nennt seine Klasse und die Hand, die es erzeugt hat; abgenommene Klassen nennen zusätzlich, wer abgenommen hat und wann; maschinell gerenderte nennen ihren Generator und die Prüfsumme ihrer Eingaben | 2 | `Ramp:provenance-validators` | P L I |
 | **RB-P2** | Klasse und Verzeichnis entsprechen einander eins zu eins, und die Karte steht neben dem Prüfer, nicht in ihm. Jede aktive Ebene hat einen Eintrag | 2 | `Ramp:provenance-validators` | P L I |
 | **RB-P3** | Generierte Blöcke tragen ihre Marker samt Eingabe-Prüfsumme, die CI rendert neu und vergleicht; außerhalb steht keine handgetippte Bestandszahl. **Was gegen einen Fehler schützen soll, wird bei jedem Lauf erzeugt und geprüft — oder gar nicht geführt** | 2 | `ci.yml#export-identity` · `Ramp:kit-transfer` | P L I |
-| **RB-P4** | Commits auf Entscheidungs-Pfaden tragen eine echte Identität aus der Rollenliste (oder die des Runners `stage2-runner`, oder GitHubs Merge-Identität, wenn der Autor in der Rollenliste steht), und ein Commit des Runners trägt einen Assistenz-Trailer (`Assisted-by`); die CI lehnt Verstöße ab | 4 | `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |
+| **RB-P4** | Commits auf Entscheidungs-Pfaden, die am oder nach dem Datum des Ankers (00:00 UTC, Autorenzeit) verfasst wurden, tragen eine echte Identität aus der Rollenliste (oder die des Runners `stage2-runner`, oder GitHubs Merge-Identität, wenn der Autor in der Rollenliste steht), und ein Commit des Runners trägt einen Assistenz-Trailer (`Assisted-by`); die CI lehnt Verstöße ab | 4 | `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` | P L I |
 | **RB-P5** | Der Verlauf ist append-only und wird nie ohne sein Datum zitiert. Ein Befundblock ist unveränderlich; Widerspruch kommt darunter, nie hinein | 4 | `tests/test_feedback_channel.py`::test_handover_records_are_immutable · `tests/test_provenance.py`::test_journal_is_never_cited_without_a_date | P L I |
 | **RB-P6** | Alle übrigen Commits tragen eine echte Identität, und jeder Commit, zu dem ein Assistent beigetragen hat, trägt den entsprechenden Trailer — auch auf Entscheidungs-Pfaden unter einer Identität der Rollenliste, wo keine Prüfung den Beitrag sehen kann, und je beitragendem Modell einer in einem Commit des Runners | 2 | `Ramp:commit-identity` | P L I |
 
@@ -194,6 +194,25 @@ Vier Teile, einzeln referenzierbar:
 ## 7 Änderungsverlauf
 
 Append-only. Jeder Eintrag trägt die vier Pflichtzeilen aus §4.
+
+### 13.0.0 — 2026-12-09
+
+**RB-P4** is bounded by the anchor's date as well as by the anchor commit: a
+commit after the anchor is checked only when its author time, in UTC, falls on
+or after 00:00 UTC of the `date` the anchor record carries. A branch that
+forked before the anchor no longer fails for commits made before the rule was
+adopted; every commit authored on or after that day is checked as before
+(maintainer, 2026-12-08, decisions.md Q-1 of `identity-window-from-anchor-date`).
+The anchor record's `date` becomes binding: it must be an unquoted date equal to
+the UTC day of the anchor commit's committer time, and a record without it, or
+with another day, is a named fault, never a whole or an empty window.
+
+MAJOR, because the set of commits RB-P4 promises to check changes.
+
+- **Geändert:** RB-P4 — its wording names the date boundary. No id changed, none removed
+- **Tests:** `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` reads the dated window; the anchor-date cases stand in `tests/test_adoption.py` and `tests/test_repo_settings.py`
+- **Agents/Hooks/Templates:** `scripts/adoption.py` reads and validates the anchor's `date`; `decisions/adoption.yaml` is unchanged (it already carries the date)
+- **lakeswitch-ai:** before taking this update, add `date: <the anchor commit's committer day, UTC>` to the `commit_identity_anchor` record in `decisions/adoption.yaml`; an anchor without a date, the plain commit string included, is refused with that instruction
 
 ### 12.0.0 — 2026-12-07
 

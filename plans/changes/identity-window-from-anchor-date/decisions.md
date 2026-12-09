@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-vxe6
@@ -55,3 +55,8 @@ Two rows.
 
 - **[DETAIL] S-5:** the order is: read the record, check that `date` is present and well-formed, apply the existing skips, then compare. A missing or malformed `date` is a named fault in every clone, because it needs no history. The comparison of `date` with the anchor commit's committer day (UTC) needs the commit: it runs after the skips, so a shallow clone and an anchor outside HEAD still skip, as the non-goals say. Criterion 4's refutation "passes or skips" is narrowed to a history that holds the anchor commit.
 - **[DETAIL] S-6:** reading A. The §7 entry is MAJOR, 13.0.0: the RB-P4 row promises less than before, and entry 11.0.0 classed the earlier narrowing of that row the same way.
+
+## Loop round 2 — corrections by the orchestrator (2026-12-09)
+
+- **L2-1:** the rule set moves in this pull request: `docs/governance/regelwerk.md` carries entry 13.0.0, `version: 13.0.0` and the RB-P4 wording with the date boundary (held path, entered by the orchestrator as plan step 4; the pull request is a decision pull request).
+- **L2-2 (correction of S-1 above, which stays as written):** S-1 says the change clears feat/advance-verb. That was not measured for the lane's runner commits of 2026-12-04 and 2026-12-08, which lie on or after the boundary (measured again 2026-12-09: three of 2026-12-08, two of 2026-12-04, six of 2026-11-24, none with a trailer). Whether one of the five later commits touches a decision path is not measured here. If one does, feat/advance-verb stays red after this change and needs a one-commit branch like feat/model-registry-admission; that is checked when the lane is unparked. Q-1's context sentence "runner commits before 2026-12-07 carry no assistant trailer" describes main's runner; a lane runs the runner of its checkout until main is merged in.
