@@ -889,7 +889,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/hermes-runner/plan.md`](changes/hermes-runner/plan.md) | draft | partial | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/research.md`](changes/hermes-runner/research.md) | draft | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/spec.md`](changes/hermes-runner/spec.md) | draft | none | 2026-10-05 | coding-harness-i3y |
+| [`changes/implement-stop-report/decisions.md`](changes/implement-stop-report/decisions.md) | draft | none | 2026-12-09 | coding-harness-b46l |
+| [`changes/implement-stop-report/findings.md`](changes/implement-stop-report/findings.md) | draft | none | 2026-12-09 | coding-harness-b46l |
+| [`changes/implement-stop-report/plan.md`](changes/implement-stop-report/plan.md) | draft | none | 2026-12-09 | coding-harness-b46l |
 | [`changes/implement-stop-report/research.md`](changes/implement-stop-report/research.md) | draft | none | 2026-12-09 | coding-harness-b46l |
+| [`changes/implement-stop-report/spec.md`](changes/implement-stop-report/spec.md) | draft | none | 2026-12-09 | coding-harness-b46l |
 | [`changes/kit-probe-red-cases/decisions.md`](changes/kit-probe-red-cases/decisions.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/kit-probe-red-cases/findings.md`](changes/kit-probe-red-cases/findings.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/kit-probe-red-cases/plan.md`](changes/kit-probe-red-cases/plan.md) | draft | none | 2026-12-07 | coding-harness-f921 |
