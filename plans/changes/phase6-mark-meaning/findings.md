@@ -234,3 +234,104 @@ Book each row from your own evidence as `fixed — tests/<path>::<function>`, se
 Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1495 files, 7265 commits, 12 rules.
 
 Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/phase6-mark-meaning/plan.md, plans/changes/phase6-mark-meaning/spec.md — unchanged
+
+Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1495 files, 7285 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1495 files, 7288 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_stage2.py` +34 -7
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/phase6-mark-meaning/plan.md, plans/changes/phase6-mark-meaning/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>
+>     def test_the_release_carries_each_rows_reviewer(world: World) -> None:
+>         """Criterion 19: every released row carries the rung its round had, not one fixed name."""
+>         world.write_record(
+>             [
+>                 ("L1-1", "taken — test_a", "yes"),
+>                 ("L1-2", "rejected — out of scope", ""),
+>                 ("L1-3", "taken — crit 4", "no"),
+>                 ("L1-4", "fixed — tests/test_example.py::test_fix", "yes"),
+>             ]
+>         )
+>         world.write_findings("## Phase 6 — deepseek-v4.1-flash, 2026-09-30", VERDICT)
+>         assert world.run("release-loop") == 0
+>         text = world.text()
+>         assert stage2.RELEASE_HEADING + " " in text and re.search(r"^Rounds run: 1$", text, re.M)
+>         released = [
+>             cells for cells in (stage2.split_row(line) for line in text.splitlines()) if cells and cells[0][:3] == "L1-"
+>         ]
+> >       assert [(c[0], c[6], c[7], c[8], c[9]) for c in released] == [
+>             ("L1-1", "deepseek-v4.1-flash", "taken — test_a", "yes", "—"),
+>             ("L1-2", "deepseek-v4.1-flash", "rejected — out of scope", "", "—"),
+>             ("L1-3", "deepseek-v4.1-flash", "taken — crit 4", "no", "—"),
+>         ]
+> E       AssertionError: assert [('L1-1', 'de..., 'yes', '—')] == [('L1-1', 'de...', 'no', '—')]
+> E         
+> E         Left contains one more item: ('L1-4', 'deepseek-v4.1-flash', 'fixed — tests/test_example.py::test_fix', 'yes', '—')
+> E         Use -v to get more diff
+>
+> tests/test_stage2.py:13248: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> release-loop: 4 loop rows appended to plans/changes/demo/findings.md
+> ____________________ test_review_lock_preserves_normal_flow ____________________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6258/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+>
+>     def test_review_lock_preserves_normal_flow(world: World) -> None:
+>         """Criterion 4. Planted fault: the lock reorders the flow, loses or doubles a released row, or keeps the record."""
+>         world.write_record(
+>             [
+>                 ("L1-1", "taken — test_a", "yes"),
+>                 ("L1-2", "rejected — out of scope", ""),
+>                 ("L1-3", "taken — crit 4", "no"),
+>                 ("L1-4", "fixed — tests/test_example.py::test_fix", "yes"),
+>             ]
+>         )
+>         world.script(codex=[codex_ok("T1", rows(2)), codex_ok("T1", "L1-1: agree\nL1-2: disagree — it is covered")])
+>         commit_review_findings(world)
+>         assert world.run("review") == 0
+>         text = world.text()
+>         assert text.index("Phase 6 verdict:") < text.index(stage2.RELEASE_HEADING), "the release ran before the verdict"
+>         released = [
+>             cells
+>             for cells in (stage2.split_row(line) for line in text.splitlines())
+>             if cells and len(cells) == 10 and cells[0].startswith("L1-")
+>         ]
+> >       assert [cells[0] for cells in released] == ["L1-1", "L1-2", "L1-3"], "a row was lost or released twice"
+> E       AssertionError: a row was lost or released twice
+> E       assert ['L1-1', 'L1-...L1-3', 'L1-4'] == ['L1-1', 'L1-2', 'L1-3']
+> E         
+> E         Left contains one more item: 'L1-4'
+> E         Use -v to get more diff
+>
+> tests/test_stage2.py:11106: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> review: full `make verify` green on a25bf7d7f50c before the reviewer starts
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> review: verdict appended to plans/changes/demo/findings.md; session codex T1
+> release-loop: 4 loop rows appended to plans/changes/demo/findings.md
+> INFO  (1):
+>   - leak check clean: 34 files, 3 commits, 1 rules, 1 prompt texts
+> review: 2 of 4 loop rows marked
+> ----------------------------- Captured stderr call -----------------------------
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_the_release_carries_each_rows_reviewer - As...
+> FAILED tests/test_stage2.py::test_review_lock_preserves_normal_flow - Asserti...
+> 2 failed, 20 passed in 3.72s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/phase6-mark-meaning/attempt-1-20261209T191636314997Z-a0920053.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1495 files, 7290 commits, 12 rules.
+
+Runner restoration, 2026-12-09: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/phase6-mark-meaning/plan.md, plans/changes/phase6-mark-meaning/spec.md — unchanged

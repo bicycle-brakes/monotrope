@@ -10895,7 +10895,12 @@ def test_codex_marks_each_loop_row_after_its_verdict(world: World) -> None:
 
 def _mark_request(world: World) -> str:
     world.write_record(
-        [("L1-1", "taken — test_a", "yes"), ("L1-2", "rejected — out of scope", ""), ("L1-3", "taken — crit 4", "no")]
+        [
+            ("L1-1", "taken — test_a", "yes"),
+            ("L1-2", "rejected — out of scope", ""),
+            ("L1-3", "taken — crit 4", "no"),
+            ("L1-4", "fixed — tests/test_example.py::test_fix", "yes"),
+        ]
     )
     world.script(codex=[codex_ok("T1", rows(2)), codex_ok("T1", "L1-1: agree")])
     commit_review_findings(world)
@@ -10912,12 +10917,19 @@ def test_mark_request_explains_disposition(world: World) -> None:
     assert "changes no mark" in request
 
 
-def test_mark_request_includes_recorded_dispositions(world: World) -> None:
-    """Criterion 2. Planted fault: a fixed, rejected or taken row is listed without its Status cell."""
+@pytest.mark.parametrize("fault", ["broke-cell", "fixed-status"])
+def test_mark_request_includes_recorded_dispositions(world: World, fault: str) -> None:
+    """The listing retains the repair evidence and every recorded disposition."""
     request = _mark_request(world)
-    assert "Status: taken — test_a" in request
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        if fault == "broke-cell":
+            request = request.replace(" | Broke a test: yes", "")
+        else:
+            request = request.replace(" | Status: fixed — tests/test_example.py::test_fix", "")
+    assert "Status: taken — test_a | Broke a test: yes" in request
     assert "Status: rejected — out of scope" in request
     assert "Status: taken — crit 4" in request
+    assert "Status: fixed — tests/test_example.py::test_fix" in request
 
 
 def test_claude_review_prompt_explains_disposition() -> None:
