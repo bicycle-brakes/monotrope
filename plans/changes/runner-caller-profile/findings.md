@@ -637,3 +637,21 @@ Reviewed commit: 62d8e35e424688fba6b90672ea62f5bc87ccdb53
 
 Phase 6 verdict: codex 01a25895-2e28-7233-932e-ab102d3a0860, 2026-12-09
 Reviewer session: codex 01a25895-2e28-7233-932e-ab102d3a0860 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1490 files, 7167 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| R1 | MAJOR | SPEC | criterion 1, 2, 3 | scripts/stage2.py:1092; scripts/stage2_availability.py:601, :744; scripts/stage2_research_run.py:1516 | When `CLAUDE_CONFIG_DIR` names a nonempty path whose directory does not yet exist, the runner refuses subscription work calls, research seats and availability preparation instead of passing the selected absolute path. The specification requires these calls to receive every nonempty selected path and does not require the directory to exist. Mechanism: nonexistent-profile-refusal; Choke point: caller_claude_profile (criteria 1–3) | Codex | rejected — deliberate: the refusal of a profile path that is no existing directory was taken from the review loop (rows L1-2 and L1-9) so that a mistyped path cannot silently start a fresh, logged-out profile; the refusal names the path. The spec did not ask for it; the deviation is reported to the maintainer in the handover of 2026-12-09 | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2.py::test_other_children_do_not_inherit_claude_profile — fault: adds `CLAUDE_CONFIG_DIR` to the foreign environment allow-list, exposing the caller’s profile to other children — catches without switch: yes.
+> Guard evidence: tests/test_stage2_research_availability.py::test_every_claude_call_carries_the_isolation_flags — fault: removes `--safe-mode` from the constructed work call, probe and research-seat commands — catches without switch: yes.
+
+Reviewed commit: dfc5682523b0a0a01e5156314360076e4e849814
+
+Phase 6 verdict: codex 01a25a27-1453-7113-abd1-358e9fe55613, 2026-12-09
+Reviewer session: codex 01a25a27-1453-7113-abd1-358e9fe55613 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
