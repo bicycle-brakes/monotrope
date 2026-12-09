@@ -326,9 +326,12 @@ def test_impossible_adopted_date_names_its_own_line() -> None:
 def test_pull_request_fixture_records_anchor_committer_day(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         original = _anchor_text
-        monkeypatch.setitem(
-            globals(), "_anchor_text", lambda value: original(value.rsplit("date: ", 1)[0] + "date: 1900-01-01}")
-        )
+
+        def wrong_day(value: str) -> str:
+            prefix, day_and_suffix = value.rsplit("date: ", 1)
+            return original(prefix + "date: 1900-01-01" + day_and_suffix[10:])
+
+        monkeypatch.setitem(globals(), "_anchor_text", wrong_day)
     root, anchor, _ = _pull_request_checkout(tmp_path)
     record = adoption.commit_identity_anchor(root)
     assert adoption.anchor_day_fault(root, anchor, record.day) is None

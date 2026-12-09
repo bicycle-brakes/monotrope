@@ -2044,7 +2044,10 @@ def history_findings(root: Path) -> tuple[str | None, list[str]]:
     not_checkable = window_skips(root, record.commit)
     if not_checkable is not None:
         return not_checkable, []
-    date_fault = adoption.anchor_day_fault(root, record.commit, record.day)
+    try:
+        date_fault = adoption.anchor_day_fault(root, record.commit, record.day)
+    except adoption.NotRecorded as exc:
+        raise CommitIdentityFault(str(exc)) from exc
     if date_fault is not None:
         raise adoption.NotRecorded(date_fault)
     provenance = provenance_map(root)
@@ -2286,7 +2289,10 @@ def test_recent_commits_carry_a_real_identity_and_trailers() -> None:
     skips with the record's own reason. Every skip names why the window is not
     checked; a git fault fails instead (criterion 9).
     """
-    reason, findings = history_findings(REPO_ROOT)
+    try:
+        reason, findings = history_findings(REPO_ROOT)
+    except (CommitIdentityFault, adoption.NotRecorded) as exc:
+        pytest.fail(str(exc))
     if reason is not None:
         pytest.skip(reason)
     assert findings == [], "\n".join(findings)

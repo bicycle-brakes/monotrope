@@ -776,3 +776,7 @@ Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-
 Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/identity-window-from-anchor-date/plan.md, plans/changes/identity-window-from-anchor-date/spec.md — unchanged
 
 Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1489 files, 7298 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1489 files, 7303 commits, 12 rules.
+
+Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/identity-window-from-anchor-date/plan.md, plans/changes/identity-window-from-anchor-date/spec.md — unchanged
