@@ -104,7 +104,10 @@ alone, and `--stage2-off <REASON>` to explore, implement and repair.
 4. one line in the phase's durable artefact naming the date, the verb, the
    endpoint, the model and the leak check's three numbers;
 5. an empty standard input, and an environment the runner built from an
-   allow-list - never the caller's.
+   allow-list - never the caller's. The one exception is the caller's selected
+   Claude profile (`CLAUDE_CONFIG_DIR`): a subscription Claude call receives
+   it, so the runner's Claude calls use the account the calling session chose
+   (docs/WORKFLOW.md, "Stage 2").
 
 **Reads: what each call can reach.** The Claude Code calls (explore, the
 draft's GLM attempt, implement, spec-review and the Sonnet 5.5 fallback attempts) start in the worktree
@@ -525,6 +528,11 @@ GLM_MODEL_VARIABLES = (
 # because no Z.ai source read on 2026-10-16 states the Coding Plan's window, and a window set
 # above the real one would overflow instead of compacting.
 GLM_CONTEXT_TOKENS = "200000"
+
+# The runner's working directory at startup: a relative `CLAUDE_CONFIG_DIR`
+# resolves against this one directory, once, so a child's own scratch working
+# directory can never select a different profile (bead coding-harness-m77s).
+STARTUP_CWD = Path.cwd()
 
 ROW_COLUMNS = ["ID", "Severity", "Dimension", "Origin", "Where", "Finding", "Reviewer", "Status", "Broke a test"]
 RELEASED_COLUMNS = [*ROW_COLUMNS, "Phase 6"]
@@ -1083,6 +1091,40 @@ def glm_env(key: str, config_dir: Path, model: str) -> dict[str, str]:
     }
     own.update({name: model for name in GLM_MODEL_VARIABLES})
     return foreign_env(own)
+
+
+def caller_claude_profile() -> Path | None:
+    """The caller's selected Claude profile: absolute, or None without one.
+
+    `CLAUDE_CONFIG_DIR` names the profile of the session that started this runner. Every
+    subscription Claude call the runner starts receives it, so the runner's Claude calls run
+    on the account the calling session chose and share its usage limit. An unset or empty
+    value selects no profile, and none is passed. A leading `~` is expanded. A relative value is
+    resolved against the runner's startup working directory - once, here, never inside a child,
+    whose own scratch working directory would otherwise select a different profile (bead
+    coding-harness-m77s). A path that is not an existing directory is refused by name.
+    """
+    raw = os.environ.get("CLAUDE_CONFIG_DIR", "")
+    if not raw:
+        return None
+    profile = (STARTUP_CWD / Path(raw).expanduser()).resolve()
+    if not profile.is_dir():
+        raise Refused(
+            f"CLAUDE_CONFIG_DIR selects the Claude profile {profile}, which is not an existing directory; "
+            "no subscription Claude call starts on it. Name an existing profile directory or unset the variable."
+        )
+    return profile
+
+
+def subscription_claude_env() -> dict[str, str]:
+    """The environment of one subscription Claude call: the allow-list plus the selected profile.
+
+    The one shared builder for the keyless work routes, the research swarm's Claude seats and
+    the availability probe; a keyed GLM call keeps its own empty temporary configuration
+    directory (`glm_env`), and every other child stays without the caller's profile.
+    """
+    profile = caller_claude_profile()
+    return foreign_env({} if profile is None else {"CLAUDE_CONFIG_DIR": str(profile)})
 
 
 # The process groups of the timed programs running now: an interrupted or terminated runner kills
@@ -8679,7 +8721,7 @@ def run_work_model(
             "text",
         ]
         if endpoint[0] != GLM[0] or key is None:
-            env = foreign_env({})
+            env = subscription_claude_env()
         else:
             config_dir = Path(tmp) / "claude-config"
             config_dir.mkdir()
@@ -14073,6 +14115,8 @@ def run_attempts(
     # so a rerun of the verb never overwrites an earlier run's evidence (spec, criterion 6).
     token = f"{utc_now().strftime('%Y%m%dT%H%M%S%fZ')}-{os.urandom(4).hex()}" if retain_answer else ""
     for attempt, (endpoint, credential, route, reason) in enumerate(routes, 1):
+        if endpoint != CODEX and credential is None:
+            caller_claude_profile()
         prompt = prompts[endpoint]
         extra: list[str] = []
         if entry_note:

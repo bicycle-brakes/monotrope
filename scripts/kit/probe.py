@@ -505,6 +505,13 @@ def _faelle(ziel: Path) -> dict[str, bool]:
     umgebung = {k: v for k, v in os.environ.items() if k != "BEAD_RENDER"}
     # Only the isolated probe may skip repository commands that do not travel.
     umgebung["HARNESS_KIT_PROBE"] = "1"
+    # The throwaway tree has no venv, so its shell scripts need to be told which interpreter to use: the
+    # caller's choice, else the one running this probe. A relative path is joined to the caller's directory
+    # with symlinks kept, because a venv's python is a symlink. A bare name stays a PATH lookup.
+    python = umgebung.get("PYTHON") or sys.executable
+    if "/" in python and not Path(python).is_absolute():
+        python = str(Path.cwd() / python)
+    umgebung["PYTHON"] = python
     subprocess.run(
         [sys.executable, "-m", "pytest", "tests/", "-q", "--tb=no", "-p", "no:cacheprovider", f"--junit-xml={bericht}"],
         cwd=ziel,

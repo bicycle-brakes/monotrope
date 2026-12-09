@@ -1557,7 +1557,9 @@ below.
 
 What every call then carries: one audit line (in `research.md` for Explore,
 otherwise `findings.md`), an empty standard input and an environment built
-from an allow-list, not the caller's. The runner starts Codex with the
+from an allow-list, not the caller's; the one deliberate pass-through is the
+caller's selected Claude profile (`CLAUDE_CONFIG_DIR`) for subscription Claude
+calls, described below. The runner starts Codex with the
 read-only sandbox for a review call, its session kept and its hooks and
 memories switched off. A draft's Codex call runs in the `workspace-write`
 sandbox; the runner puts back its writes outside the change folder before it
@@ -1609,6 +1611,39 @@ writes. GLM's file tools are outside the reach of the Claude Code file tools'
 `--restricted` (see "Reads" below; not measured); the loop's are not. The
 Stage-1 fallback uses normal Claude Code authentication and never reads
 either key.
+
+**The selected subscription profile is the one deliberate pass-through.**
+When the calling session selects a Claude profile (`CLAUDE_CONFIG_DIR`), the
+runner resolves a nonempty value to an absolute path once, against its own
+startup working directory, and passes it to every subscription Claude call:
+the keyless work routes (spec-review, the Sonnet fallback routes and the
+explicit `--stage2-off` routes), the research swarm's Claude seats and the
+Claude availability probe. Those calls then run on the account the calling
+session chose and share its usage limit. They also run in the same profile
+directory as the live interactive session; whether they read or write its
+account state, caches or history was not measured, and that possible sharing
+is accepted. Previously calls used the default
+profile, whose exhausted limit stopped spec-review on 2026-11-24. An unset or
+empty value passes nothing. A leading `~` is expanded, and a path that is not
+an existing directory is refused by name before the call starts.
+
+Measured on 2026-12-08 with Claude Code 2.1.336, the logged-in profile without
+the runner's flags reached an instruction file (A2). With the flags
+(`--restricted --safe-mode --strict-mcp-config`), no hook started and no
+instruction file reached the model; the logged-in profile showed 18 skills
+and 5 agents (B2), versus 18 skills and 4 agents in an empty directory (B).
+Those two runs also differed in login state, so they do not isolate the
+profile's contribution. An instruction file inside the profile directory and
+settings keys other than hooks remain unmeasured
+(`plans/changes/runner-caller-profile/research.md`).
+
+The explore availability receipt binds that resolved profile beside
+its other inputs (`claude_profile`, `None` when none is selected): a receipt
+prepared under one profile refuses under another, and an older receipt
+without the binding refuses too, before any research call starts. The keyed
+GLM calls keep their own fresh, empty temporary configuration directory, and
+no Codex, Pi or runner-owned verification child receives the caller's
+profile; the allow-list holds unchanged for them.
 
 `.claude/settings.json` asks before a `codex` typed directly in a Claude Code
 session (`Bash(codex *)`). That is a brake, not a lock: `sh -c`, an absolute
@@ -2551,9 +2586,10 @@ each learned on the night of 2026-10-29/30:
   touched files, and the gates the touched kinds of file feed (for example
   `plans_registry.py --check`, `check_frontmatter_current.py`,
   `check_criterion_ledger.py`, `ci_gates.py --check-ci`). Green, the next
-  round starts. One full `make verify` under the lock runs on the final head
-  before phase 6 and before the pull request leaves draft; CI stays the full
-  gate. A runner repair gets the same shape from the runner (bead
+  round starts. The full `make verify` on the final head before phase 6 is the
+  one `review` runs itself; the orchestrator starts none by hand before
+  `review` or `repair` (maintainer, 2026-12-09). `repair` chooses its own
+  check (targeted, or full as its named fallback); CI stays the full gate. A runner repair gets the same shape from the runner (bead
   coding-harness-gxwg): after its format step and cheap checks, `repair` runs
   the whole touched and linked test files, `ruff` on the touched Python files
   and the local gates the touched kinds of file feed, outside the lock, and
@@ -2687,14 +2723,27 @@ day session would ask:
    own worktrees without writing the tracker.
 
 **The night profile (since the night-stall-guard change, 2026-11-09; bead
-coding-harness-ibde).** An unattended session starts Claude Code through the
-night launcher so a permission question cannot hold the run:
+coding-harness-ibde; allow list since night-allow-list, 2026-12-04).** An
+unattended session starts Claude Code through the night launcher so a
+permission question cannot hold the run:
 `python3 ~/.claude/night.py` followed by the arguments a normal `claude` call
 would take. The launcher reads the explicit ask and deny rules of the supported
 settings scopes, turns every sourced ask rule into a deny in a private overlay,
 and runs `claude --settings <overlay> --permission-mode dontAsk` for this
 invocation only; the day settings are never rewritten, and the overlay lives in
-a temporary directory for the child's lifetime. A denied action therefore
+a temporary directory for the child's lifetime. The overlay also carries the
+fragment's recorded allow list (`tools/claude-code/night-settings.json`): the
+recorded shell commands and user-level path reads, and — only in a Git worktree
+whose origin matches, by host, owner and name, a repository the fragment lists
+under `nightRepositories` — Edit on that worktree's absolute root in
+Claude Code's absolute `//` form. Elsewhere those repository rules are
+omitted, and sourced denies and asks stay in force beside the allows. From a
+running session, `/night <message>` starts the same profile in a new terminal
+of the invoking directory — the launcher installed in the calling profile, the
+message as the first prompt of an interactive session — through the one shared
+terminal dispatch (`scripts/terminal_dispatch.py`); it refuses without a
+message, outside a matching checkout, or inside an unattended night session, and only the person can invoke it. A
+denied action therefore
 returns control at once instead of waiting for a person: the session continues
 with an authorised alternative, or parks the denied step and records it — it
 never disables the brake to get through. The launch is refused before `claude`
