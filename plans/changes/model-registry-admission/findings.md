@@ -915,3 +915,5 @@ Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claud
 > - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-3-20261209T015457266314Z-a4136c4b.md
 > ```
+
+Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1513 files, 7166 commits, 12 rules.
