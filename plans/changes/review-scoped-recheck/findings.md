@@ -1992,3 +1992,20 @@ Reviewer session: codex 01a25cea-333f-74a1-a1bd-7ba5a937fd80 — a fresh session
 Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1469 files, 7320 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: F-1 · leak check clean over 1469 files, 7326 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MINOR | SPEC | base | scripts/check_finding_duplicates.py::moved_findings | If a phase-6 block already contains a MAJOR row marked `rejected — moved to bead demo-a1`, a later change that adds a note to the same findings file passes the gate because the invalid row is unchanged. The gate must require every moved row to have Severity exactly `MINOR`. Mechanism: unchanged-moved-row-exemption; Choke point: moved_findings (criterion 8) | Codex | taken — the gate checks the severity of every moved row in a phase-6 block, changed or not, so an unchanged MAJOR row marked as moved is refused | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2.py::test_scoped_doctrine_rejects_contradictions — fault: appends a statement requiring every phase-6 re-check to read the whole diff to a governing text — catches without switch: yes, if that same contradictory statement is present in the text being checked.
+
+Reviewed commit: 1c5de70864710a50d061df445bd05400afd2a0a5
+
+Phase 6 verdict: codex 01a25d29-c4e8-7921-a3cb-097edafe7606, 2026-12-10
+Reviewer session: codex 01a25d29-c4e8-7921-a3cb-097edafe7606 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
