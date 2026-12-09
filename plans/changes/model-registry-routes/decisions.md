@@ -935,7 +935,7 @@ Seven rows (S-12 to S-18), all inside Q-46 and Q-47.
 
 ## Spec review round 3 of this slice — settled by the orchestrator for the final draft (2026-12-09)
 
-Eight rows (S-19 to S-26), from the Opus re-check of the fallback review. This is the third round; the final draft carries these. The final draft works each answer into the criterion, term, non-goal, Definition-of-Done item or plan step it concerns, and adds no line that begins with the detail mark to the spec's Open decisions: after the third round the admission takes one final draft or detail answers, never both.
+Eight rows (S-19 to S-26), from the Opus re-check of the fallback review. This is the third round; the final draft carries these. The final draft works each answer into the criterion, term, non-goal, Definition-of-Done item or plan step it concerns, and adds no line that begins with the detail mark to the spec's Open decisions: after the third round the admission takes one final draft or detail answers, never both. A line of the spec's Open decisions that already begins with the detail mark either stays word for word or is removed because its content now stands in a criterion; none is reworded or extended.
 
 - **S-19:** reading B, on the latest event only. When the current route has no attempt left, the function scans forward and returns the first later route whose `on` lists the latest event; routes that do not list it are passed over, and with none the step ends.
 - **S-20:** reading A. Only a call that exited non-zero is matched against the failure patterns; a match makes the event `limit`. A timeout, a failed post-run check and an unreadable answer stay what they are, whatever their text quotes.
