@@ -25,6 +25,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import enqueue_pr as ep  # noqa: E402
 import pr_sync  # noqa: E402
+import stage2  # noqa: E402
 
 GIT = shutil.which("git")
 REAL_SCRIPT = Path(ep.__file__).read_bytes()
@@ -423,11 +424,19 @@ def test_disagreement_refuses_the_disposition() -> None:
     assert "original finding" not in problems[0]
 
 
-def test_historical_disagreement_is_not_reinterpreted() -> None:
-    """Criterion 8. Planted fault: `disagree — the fault is fixed` is admitted as agreement or rewritten."""
-    text = released((FIXED, "disagree — the fault is fixed"))
-    assert ep.released_problems(text)
-    assert "disagree — the fault is fixed" in text
+def test_historical_disagreement_is_not_reinterpreted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 8: filling a later release must neither rewrite nor admit the historical mark."""
+    historical = released((FIXED, "disagree — the fault is fixed"))
+    findings = tmp_path / "findings.md"
+    findings.write_text(historical + "\n\n" + released((FIXED, "—")) + "\n", encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(stage2, "_last_release", lambda _text: 0)
+    stage2.fill_marks(findings, ["L1-1"], {"L1-1": "agree"})
+    written = findings.read_text(encoding="utf-8")
+    old, latest = written.split("## Phase 4b — loop rows, released", 2)[1:]
+    assert "disagree — the fault is fixed" in old
+    assert ep.released_problems("## Phase 4b — loop rows, released" + old)
+    assert "| agree |" in latest
 
 
 @pytest.mark.parametrize("status", [FIXED, "rejected — an accepted limit"])
