@@ -974,6 +974,8 @@ context: |
   Repository change: none beyond this record.
   Architecture change: none.
 
+In the context of a final draft that carried an open decision after round three, facing a choice between a fourth review round and re-slicing the change, we decided to authorize one fourth spec-review round, to have the settled spec reviewed before it is built, accepting one more Opus round. — 2026-12-09
+
 ## Redraft after Q-48 — instruction by the orchestrator (2026-12-09)
 
 The draft works Q-48 into the criterion on research trios and into the plan, removes the `[DECISION]` block from the spec's Open decisions, and leaves no open decision: Open decisions holds only settled lines. Existing lines that begin with the detail mark stay word for word.
