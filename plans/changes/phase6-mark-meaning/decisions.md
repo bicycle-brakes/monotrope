@@ -50,3 +50,10 @@ Instructions for the next draft; none of them changes Q-1.
 - **S-5: no finding is raised while marking.** The verdict is final before the reviewer sees the released rows, and the mark answer holds only `<ID>: agree` or `<ID>: disagree` lines. The round-1 sentence "raised as a separate finding in the same verdict" is withdrawn: Terms and the instruction say that the mark judges the row's status alone, and that a wrong recorded reason or a named test that does not exercise the fault changes no mark and is not recorded by this change. The mark parser is not extended.
 - **S-6:** the Refuted-by lines of AC1 and AC3 gain two cases: an instruction that makes the recorded reason or the named test part of what the mark judges is red; an instruction with no sentence on a released `taken` row with a filled `Broke a test` cell is red.
 - **S-7:** the list in the mark request shows the Status cell of every released row, a `taken — <reason>` row included; AC2's refutation names a taken row listed without its status. The spec states today's list form (`- <ID> [<Severity>, <Dimension>] <Where>: <Finding>`, no status) as the starting point.
+
+## Spec review round 3 — settled by the orchestrator as detail answers (2026-12-09)
+
+Two rows, inside Q-1. They go into the spec as detail lines; nothing else in the spec body changes.
+
+- **[DETAIL] S-8:** The instruction carries an exclusion sentence: a wrong recorded reason, or a named test that does not exercise the fault, changes no mark. An instruction without that sentence turns AC1 and AC3 red.
+- **[DETAIL] S-9:** AC8 is red for any reading or rewriting of an old `disagree` mark as `agree`, with or without a notice; historical marks stay as written and are refused as written.

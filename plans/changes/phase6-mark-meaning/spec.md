@@ -71,3 +71,7 @@ Historical findings remain evidence of what was recorded; this change does not r
 - [DETAIL] Keep the two existing marks: a third value adds no necessary distinction to the agreed disposition judgment.
 - [DETAIL] Preserve and apply existing marks as written; their original intent cannot reliably be inferred from free text. Previously mis-marked rows therefore still require explicit review outside this change.
 - [DETAIL] Set a two-hour phase-4 appetite including repairs, a reversible stop for this bounded change.
+
+[DETAIL] S-8: The instruction carries an exclusion sentence: a wrong recorded reason, or a named test that does not exercise the fault, changes no mark. An instruction without that sentence turns AC1 and AC3 red.
+
+[DETAIL] S-9: AC8 is red for any reading or rewriting of an old `disagree` mark as `agree`, with or without a notice; historical marks stay as written and are refused as written.
