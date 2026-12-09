@@ -113,3 +113,4 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 2026-12-09 09:02:49–09:35:18 UTC, 1949 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-09 09:35:48–10:10:00 UTC, 2052 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-09 10:10:34–10:44:18 UTC, 2024 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-09 13:17:40–15:15:30 UTC, 7070 s — repair · attempt 1 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

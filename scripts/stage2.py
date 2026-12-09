@@ -5444,6 +5444,12 @@ def run_flash_pass(
     current = prompt
     retried = reminded = False
     while True:
+        problem = declaration_problem(ctx.root, endpoint[0], endpoint[1])
+        if problem:
+            if retried or reminded:
+                outcome["reason"] = f"the repeat call was refused: {flash_reason(ctx, problem)}"
+                return outcome
+            raise AdmissionRefused(problem)
         unreadable = failed = None
         try:
             answer = run_reviewer(ctx, endpoint[1], current, key, free=False, timeout_seconds=limit)

@@ -872,9 +872,13 @@ Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/stage2.py:2272, scripts/stage2.py:5484 | The first Flash passes can start after their model’s terms expire: all prompts are admitted before the Pi version check and live catalog refresh, but admission is not checked again when the threads dispatch. If those steps cross UTC midnight on the terms’ expiry date, the passes use the previous day’s admission. Each dispatch must check that admission remains valid. Mechanism: stale-pass-admission; Choke point: run_flash_round | Codex | taken — each Flash pass checks its admission again at dispatch, so no pass starts on terms that ran out since the prompts were admitted | — |
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:2272, scripts/stage2.py:5484 | The first Flash passes can start after their model’s terms expire: all prompts are admitted before the Pi version check and live catalog refresh, but admission is not checked again when the threads dispatch. If those steps cross UTC midnight on the terms’ expiry date, the passes use the previous day’s admission. Each dispatch must check that admission remains valid. Mechanism: stale-pass-admission; Choke point: run_flash_round | Codex | fixed — tests/test_stage2.py::test_flash_dispatch_rechecks_expired_admission | — |
 
 Reviewed commit: deb54b2240c0157cee16fca79f381a406ca757ba
 
 Phase 6 verdict: codex 01a25ae0-9677-78f1-b1b3-949e24db7242, 2026-12-09
 Reviewer session: codex 01a25ae0-9677-78f1-b1b3-949e24db7242 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1501 files, 7218 commits, 12 rules.
+
+Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged

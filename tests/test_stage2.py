@@ -39999,3 +39999,40 @@ def test_flash_model_gone_from_the_refreshed_overlay_is_a_skip_on_the_real_call_
     assert world.run("spec-review") == 0
     assert flash_record(world)["opus_may_start_without_round"] is True
     assert world.reviews("pi") == [] and len(world.calls("claude")) == 1
+
+
+@pytest.mark.parametrize("boundary", ["pi-version", "catalog-refresh"])
+def test_flash_dispatch_rechecks_expired_admission(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], boundary: str
+) -> None:
+    fake = flash_world(world, monkeypatch)
+    expired = [False]
+    original_admission = stage2.declaration_problem
+    original_pi = stage2.require_pi
+    original_catalog = stage2.discover_free
+
+    def admission(root, endpoint, model):
+        if endpoint == stage2.OPENCODE and expired[0]:
+            return "the model's data terms expired at UTC midnight"
+        return original_admission(root, endpoint, model)
+
+    def pi():
+        result = original_pi()
+        if boundary == "pi-version":
+            expired[0] = True
+        return result
+
+    def catalog(*args, **kwargs):
+        result = original_catalog(*args, **kwargs)
+        if boundary == "catalog-refresh":
+            expired[0] = True
+        return result
+
+    monkeypatch.setattr(stage2, "declaration_problem", admission)
+    monkeypatch.setattr(stage2, "require_pi", pi)
+    monkeypatch.setattr(stage2, "discover_free", catalog)
+    before = world.text()
+    assert world.run("spec-review") == 2, "expired admission must refuse dispatch"
+    assert "expired" in capsys.readouterr().err
+    assert not fake.calls and not world.calls("claude")
+    assert world.text() == before
