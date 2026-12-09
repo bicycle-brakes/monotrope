@@ -55,10 +55,18 @@ An implement attempt that stops without work makes its reason available and ends
     *Refuted by:* a credential refusal or a failure to start verification returns the stopped outcome.
 11. When an implement run ends as stopped, its findings block calls the attempt stopped and does not label it a failed post-run check or include the generic no-work diagnosis.
     *Refuted by:* the block calls the attempt failed or includes the generic no-work diagnosis.
-12. When an implement run ends as stopped, the runner restores the attempt baseline using its existing safe recovery rules while preserving runner records and saved evidence.
-    *Refuted by:* recoverable attempt edits remain, runner records disappear, or unsafe restoration proceeds.
+12. When an implement run ends as stopped, the runner restores the run's baseline commit using its existing safe recovery rules while preserving runner records and saved evidence.
+    *Refuted by:* edits from an earlier attempt remain, runner records disappear, or unsafe restoration proceeds.
 13. When an implement run ends as stopped, standard error identifies the outcome with the prefix `stopped:`.
     *Refuted by:* a missing prefix or a `failed:` prefix.
+14. When a later implement attempt stops after earlier attempts left edits, the runner saves those edits, including new files, under a ref in `refs/stage2/attempts/` before restoring the run baseline.
+    *Refuted by:* an earlier tracked edit or new file is absent from the saved ref, or restoration happens before the save.
+15. When earlier attempts' edits are saved for a stopped run, the stopped message on standard error names the ref and a command to restore selected files from it.
+    *Refuted by:* the message omits the ref or a usable restoration command.
+16. When earlier attempts' edits are saved for a stopped run, the stopped findings block names the ref and a command to restore selected files from it.
+    *Refuted by:* the block omits the ref or a usable restoration command.
+17. If earlier attempts' edits cannot be saved before a stopped run restores its baseline, the runner fails without restoring those edits away.
+    *Refuted by:* the runner removes the unsaved edits or reports a completed stop.
 
 ## Non-goals
 
@@ -84,7 +92,7 @@ The model registry, prompts and other maintainer-held paths are outside this cha
 
 [DETAIL] Print every saved absolute evidence path to standard error immediately: it remains visible across retries and does not mix with normal output.
 
-[DETAIL] Restore the baseline using existing safety checks before reporting a stop; a refusal takes precedence if safe restoration is impossible. An unmeasured tree is not presumed clean.
+[DETAIL] Restore the run's baseline using existing safety checks before reporting a stop; a refusal takes precedence if safe restoration is impossible. An unmeasured tree is not presumed clean. A failed snapshot must prevent destructive restoration so the earlier work is not lost (decisions.md Q-7).
 
 [DETAIL] Keep existing terminal safety and verification-start failures ahead of a stop, because the runner cannot safely treat either as an ordinary model stop.
 
