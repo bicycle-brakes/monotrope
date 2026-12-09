@@ -917,3 +917,5 @@ Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claud
 > ```
 
 Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1513 files, 7166 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1513 files, 7169 commits, 12 rules.

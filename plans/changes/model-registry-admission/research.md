@@ -34,7 +34,7 @@ This change is the first slice of `plans/changes/archive/2026-12-08-model-regist
 >
 > What a design must settle (phase 1 and the interview): one record per phase/verb (primary model, fallbacks in order, effort, data class) that the runner, the prompts' Model lines and the docs are generated from or checked against; how a new provider is added (endpoint, transport such as Pi/Codex/Claude Code/HTTP, data-terms reading, leak-check data class) without code change; how the existing admission rules (allowlist by data class, terms expiry ADR 0022, leak check before every call) apply unchanged to every provider; who may change a phase's model (maintainer decision vs agent within declared bounds); a gate that refuses drift between the record and the runner. The OpenCode Go access point (coding-harness-4tr4) is the first slice and must fit this registry.
 
-## Evidence for the `opencode-go` failure pattern (orchestrator, 2026-12-08; criterion 28)
+## Evidence for the `opencode-go` failure pattern (orchestrator, 2026-12-08; criterion 19)
 
 The registry declares one pattern for `opencode-go`, the runner's `_RATE_LIMITED` expression. Its observed failure, copied from `plans/changes/archive/2026-11-06-free-member-rate-limit/research.md` (bead `coding-harness-pj98`):
 

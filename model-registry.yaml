@@ -293,7 +293,7 @@ failure_patterns:
           date: 2026-10-24
           time: about 02:40-02:50 UTC
           line: 'pi call failed: exit 1 (429: Upstream request failed: Endpoint is unavailable.)'
-  # Codex and Claude (criterion 28): searched on 2026-12-08, no failure with a
+  # Codex and Claude (criterion 19): searched on 2026-12-08, no failure with a
   # retained log line was found — limits happened (2026-11-22 Codex; several
   # Claude limits), but the runner kept only "call failed: exit 1". Both lists
   # stay empty; the search and its sources stand in
