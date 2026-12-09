@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-07
+updated: 2026-12-09
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1556,7 +1556,9 @@ below.
 
 What every call then carries: one audit line (in `research.md` for Explore,
 otherwise `findings.md`), an empty standard input and an environment built
-from an allow-list, not the caller's. The runner starts Codex with the
+from an allow-list, not the caller's; the one deliberate pass-through is the
+caller's selected Claude profile (`CLAUDE_CONFIG_DIR`) for subscription Claude
+calls, described below. The runner starts Codex with the
 read-only sandbox for a review call, its session kept and its hooks and
 memories switched off. A draft's Codex call runs in the `workspace-write`
 sandbox; the runner puts back its writes outside the change folder before it
@@ -1608,6 +1610,39 @@ writes. GLM's file tools are outside the reach of the Claude Code file tools'
 `--restricted` (see "Reads" below; not measured); the loop's are not. The
 Stage-1 fallback uses normal Claude Code authentication and never reads
 either key.
+
+**The selected subscription profile is the one deliberate pass-through.**
+When the calling session selects a Claude profile (`CLAUDE_CONFIG_DIR`), the
+runner resolves a nonempty value to an absolute path once, against its own
+startup working directory, and passes it to every subscription Claude call:
+the keyless work routes (spec-review, the Sonnet fallback routes and the
+explicit `--stage2-off` routes), the research swarm's Claude seats and the
+Claude availability probe. Those calls then run on the account the calling
+session chose and share its usage limit. They also run in the same profile
+directory as the live interactive session; whether they read or write its
+account state, caches or history was not measured, and that possible sharing
+is accepted. Previously calls used the default
+profile, whose exhausted limit stopped spec-review on 2026-11-24. An unset or
+empty value passes nothing. A leading `~` is expanded, and a path that is not
+an existing directory is refused by name before the call starts.
+
+Measured on 2026-12-08 with Claude Code 2.1.336, the logged-in profile without
+the runner's flags reached an instruction file (A2). With the flags
+(`--restricted --safe-mode --strict-mcp-config`), no hook started and no
+instruction file reached the model; the logged-in profile showed 18 skills
+and 5 agents (B2), versus 18 skills and 4 agents in an empty directory (B).
+Those two runs also differed in login state, so they do not isolate the
+profile's contribution. An instruction file inside the profile directory and
+settings keys other than hooks remain unmeasured
+(`plans/changes/runner-caller-profile/research.md`).
+
+The explore availability receipt binds that resolved profile beside
+its other inputs (`claude_profile`, `None` when none is selected): a receipt
+prepared under one profile refuses under another, and an older receipt
+without the binding refuses too, before any research call starts. The keyed
+GLM calls keep their own fresh, empty temporary configuration directory, and
+no Codex, Pi or runner-owned verification child receives the caller's
+profile; the allow-list holds unchanged for them.
 
 `.claude/settings.json` asks before a `codex` typed directly in a Claude Code
 session (`Bash(codex *)`). That is a brake, not a lock: `sh -c`, an absolute
