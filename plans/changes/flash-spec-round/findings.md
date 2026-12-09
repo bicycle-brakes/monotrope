@@ -865,3 +865,16 @@ Reviewed commit: 5e9c93d97ae0c1dc68d25ff3159da820885f12fb
 
 Phase 6 verdict: codex 01a25aa8-c68c-7ae1-9993-1c31c7793321, 2026-12-09
 Reviewer session: codex 01a25aa8-c68c-7ae1-9993-1c31c7793321 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1501 files, 7211 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:2272, scripts/stage2.py:5484 | The first Flash passes can start after their model’s terms expire: all prompts are admitted before the Pi version check and live catalog refresh, but admission is not checked again when the threads dispatch. If those steps cross UTC midnight on the terms’ expiry date, the passes use the previous day’s admission. Each dispatch must check that admission remains valid. Mechanism: stale-pass-admission; Choke point: run_flash_round | Codex | open | — |
+
+Reviewed commit: deb54b2240c0157cee16fca79f381a406ca757ba
+
+Phase 6 verdict: codex 01a25ae0-9677-78f1-b1b3-949e24db7242, 2026-12-09
+Reviewer session: codex 01a25ae0-9677-78f1-b1b3-949e24db7242 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
