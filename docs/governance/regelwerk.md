@@ -212,7 +212,7 @@ MAJOR, because the set of commits RB-P4 promises to check changes.
 - **Geändert:** RB-P4 — its wording names the date boundary. No id changed, none removed
 - **Tests:** `tests/test_repo_settings.py::test_recent_commits_carry_a_real_identity_and_trailers` reads the dated window; the anchor-date cases stand in `tests/test_adoption.py` and `tests/test_repo_settings.py`
 - **Agents/Hooks/Templates:** `scripts/adoption.py` reads and validates the anchor's `date`; `decisions/adoption.yaml` is unchanged (it already carries the date)
-- **lakeswitch-ai:** before taking this update, add `date: <the anchor commit's committer day, UTC>` to the `commit_identity_anchor` record in `decisions/adoption.yaml`; an anchor without a date, the plain commit string included, is refused with that instruction
+- **lakeswitch-ai:** before taking this update, add `date: <the anchor commit's committer day, UTC>` to the `commit_identity_anchor` record in `decisions/adoption.yaml`; an anchor without a date, the plain commit string included, is refused with that instruction. A date already recorded there must equal the anchor commit's committer day in UTC; where it differs (a local-time day, for example), correct it with this update
 
 ### 12.0.0 — 2026-12-07
 
