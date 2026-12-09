@@ -771,3 +771,20 @@ context: |
   Architecture change: none.
 
 In the context of a Pi guard without a sandbox, facing the choice between narrowing criterion 42, moving Pi out and keeping the criterion strict, we decided that criterion 42 binds file tools and the recognized shell write forms, as criteria 26 and 30 do, to achieve a criterion the built guard can meet, accepting that other write forms stay the named Q-30 limit until bead `coding-harness-a6ns.9`. — 2026-12-09
+
+## Q-35 · Which environment variables the launcher reads (row S-101)
+
+asked: 2026-12-09
+answer: "A"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the launcher's allow-list of environment variables (spec-review round 5, row S-101, MAJOR).
+  Intention: criterion 21 is refuted by a read outside the allow-list, but the spec names only `XDG_STATE_HOME` and the marker, so no refuting input can be built.
+  Today: `tools/claude-code/night.py` reads `CLAUDE_CONFIG_DIR`; a launcher that resolves host programs and finds the state directory needs `PATH` and `HOME`.
+  Options put: (A, recommended) one short fixed list: `PATH`, `HOME`, `XDG_STATE_HOME`, `CLAUDE_CONFIG_DIR` and the marker (for `record-check` only); a host program is found by its registered name on the caller's `PATH`, fixed paths stay forbidden (criterion 38); the user's own settings are read only to refuse a symbolic link and to hand them to the host, never evaluated. (B) a list per host in the registry. (C) no `PATH`; the registry names search places per host.
+  Counter-argument to A: `CLAUDE_CONFIG_DIR` is one host's variable in a list that holds for all, so a new host grows the shared list, against "one host, one module".
+  Repository change: the spec states the list in criterion 21's detail; a test reads a variable outside it as a refutation.
+  Architecture change: none.
+
+In the context of a launcher that must trust nothing it reads, facing the choice between one fixed list, a list per host and no `PATH` at all, we decided on the fixed list `PATH`, `HOME`, `XDG_STATE_HOME`, `CLAUDE_CONFIG_DIR` and the marker, with host programs found by their registered name on the caller's `PATH`, to achieve a criterion 21 a test can refute, accepting that a manipulated `PATH` belongs to the named Q-30 limit and that a host's own variable stands in the shared list. — 2026-12-09
