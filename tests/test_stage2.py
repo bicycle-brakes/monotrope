@@ -10893,6 +10893,44 @@ def test_codex_marks_each_loop_row_after_its_verdict(world: World) -> None:
     assert released["L1-3"][9] == "no answer"
 
 
+def _mark_request(world: World) -> str:
+    world.write_record(
+        [("L1-1", "taken — test_a", "yes"), ("L1-2", "rejected — out of scope", ""), ("L1-3", "taken — crit 4", "no")]
+    )
+    world.script(codex=[codex_ok("T1", rows(2)), codex_ok("T1", "L1-1: agree")])
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    return " ".join(world.calls("codex")[1]["argv"][-1].split())
+
+
+def test_mark_request_explains_disposition(world: World) -> None:
+    """Criterion 1. Planted fault: the request omits or reverses a meaning, or judges the reason or test."""
+    request = _mark_request(world)
+    assert "judges the row's recorded disposition, its Status cell, alone" in request
+    assert "`agree` means the recorded status holds and `disagree` means it does not" in request
+    assert "released `taken` row with a filled `Broke a test` cell" in request
+    assert "changes no mark" in request
+
+
+def test_mark_request_includes_recorded_dispositions(world: World) -> None:
+    """Criterion 2. Planted fault: a fixed, rejected or taken row is listed without its Status cell."""
+    request = _mark_request(world)
+    assert "Status: taken — test_a" in request
+    assert "Status: rejected — out of scope" in request
+    assert "Status: taken — crit 4" in request
+
+
+def test_claude_review_prompt_explains_disposition() -> None:
+    """Criterion 3. Planted fault: the Claude-path prompt leaves the object of the mark ambiguous."""
+    text = " ".join((REPO_ROOT / "prompts" / "06-review.md").read_text(encoding="utf-8").split())
+    assert "recorded disposition" in text
+    assert "`agree` means the recorded status holds" in text
+    assert "`disagree` means it does not" in text
+    assert "`Broke a test` cell" in text
+    assert "changes no mark" in text
+    assert "reason for" in text
+
+
 def test_a_failed_mark_call_leaves_the_marks_empty(world: World) -> None:
     world.write_record([("L1-1", "taken — test_a", "no")])
     world.script(codex=[codex_ok("T1", rows(1)), {"stdout": "", "exit": 1}])

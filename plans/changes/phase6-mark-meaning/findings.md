@@ -111,3 +111,70 @@ Stage-2 call, 2026-12-09: implement · attempt 1 · route sonnet · endpoint cla
 > ```
 
 Stage-2 call, 2026-12-09: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1495 files, 7219 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1495 files, 7227 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +8 -2
+> - `plans/changes/phase6-mark-meaning/plan.md` +7 -7
+> - `scripts/enqueue_pr.py` +4 -1
+> - `scripts/stage2.py` +11 -2
+> - `tests/test_enqueue_pr.py` +31 -0
+> - `tests/test_stage2.py` +38 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .........F........                                                       [100%]
+> =================================== FAILURES ===================================
+> ________________ test_claude_review_prompt_explains_disposition ________________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_claude_review_prompt_explains_disposition() -> None:
+>         """Criterion 3. Planted fault: the Claude-path prompt leaves the object of the mark ambiguous."""
+>         text = " ".join((REPO_ROOT / "prompts" / "06-review.md").read_text(encoding="utf-8").split())
+> >       assert "recorded disposition" in text
+> E       AssertionError: assert 'recorded disposition' in '# Phase 6 · Review **Model:** Opus 5.5 — finds what Sonnet misses, and reads the code a change calls instead of trust...t, which result, what should hold instead. The acceptance criterion goes in brackets at the end, never as the subject.'
+>
+> tests/test_stage2.py:10926: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_claude_review_prompt_explains_disposition
+> 1 failed, 17 passed in 8.91s
+> ```
+
+Stage-2 call, 2026-12-09: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1495 files, 7228 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ................F.                                                       [100%]
+> =================================== FAILURES ===================================
+> ________________ test_claude_review_prompt_explains_disposition ________________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_claude_review_prompt_explains_disposition() -> None:
+>         """Criterion 3. Planted fault: the Claude-path prompt leaves the object of the mark ambiguous."""
+>         text = " ".join((REPO_ROOT / "prompts" / "06-review.md").read_text(encoding="utf-8").split())
+> >       assert "recorded disposition" in text
+> E       AssertionError: assert 'recorded disposition' in '# Phase 6 · Review **Model:** Opus 5.5 — finds what Sonnet misses, and reads the code a change calls instead of trust...t, which result, what should hold instead. The acceptance criterion goes in brackets at the end, never as the subject.'
+>
+> tests/test_stage2.py:10926: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_claude_review_prompt_explains_disposition
+> 1 failed, 17 passed in 11.63s
+> ```

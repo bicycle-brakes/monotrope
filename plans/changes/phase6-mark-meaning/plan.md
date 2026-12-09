@@ -48,18 +48,20 @@ Inspect the detached job's completed exit status and record the verification com
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_mark_request_explains_disposition — the actual request omits or reverses either meaning, includes a reason or named test in the judgment, or omits the released `taken` repair case.
-- 2: not yet written tests/test_stage2.py::test_mark_request_includes_recorded_dispositions — a fixed, rejected or taken row lacks its complete Status cell.
-- 3: not yet written tests/test_stage2.py::test_claude_review_prompt_explains_disposition — the prompt omits a meaning, the released `taken` repair case or disagreement reason, or includes a reason or named test in the judgment.
-- 4: not yet written tests/test_enqueue_pr.py::test_workflow_explains_disposition_and_queue_consequence — the workflow omits or contradicts either meaning or says nothing about the refusal.
-- 5: not yet written tests/test_enqueue_pr.py::test_settled_dispositions_with_agree_pass — a fixed or rejected row is refused.
-- 6: not yet written tests/test_enqueue_pr.py::test_disagreement_refuses_the_disposition — a disagreement passes, or its diagnostic names no status or names the original finding.
+- 1: tests/test_stage2.py::test_mark_request_explains_disposition — the actual request omits or reverses either meaning, includes a reason or named test in the judgment, or omits the released `taken` repair case.
+- 2: tests/test_stage2.py::test_mark_request_includes_recorded_dispositions — a fixed, rejected or taken row lacks its complete Status cell.
+- 3: tests/test_stage2.py::test_claude_review_prompt_explains_disposition — the prompt omits a meaning, the released `taken` repair case or disagreement reason, or includes a reason or named test in the judgment.
+- 4: tests/test_enqueue_pr.py::test_workflow_explains_disposition_and_queue_consequence — the workflow omits or contradicts either meaning or says nothing about the refusal.
+- 5: tests/test_enqueue_pr.py::test_settled_dispositions_with_agree_pass — a fixed or rejected row is refused.
+- 6: tests/test_enqueue_pr.py::test_disagreement_refuses_the_disposition — a disagreement passes, or its diagnostic names no status or names the original finding.
 - 7: tests/test_enqueue_pr.py::test_released_loop_rows_and_disagreements_refuse — an unsettled or missing mark passes.
 - 7: tests/test_enqueue_pr.py::test_unrecognised_released_mark_refuses — an unknown mark passes.
-- 8: not yet written tests/test_enqueue_pr.py::test_historical_disagreement_is_not_reinterpreted — a fixed row marked `disagree — the fault is fixed` passes or is rewritten.
+- 8: tests/test_enqueue_pr.py::test_historical_disagreement_is_not_reinterpreted — a fixed row marked `disagree — the fault is fixed` passes or is rewritten.
 
 ## Time used
 
 2026-12-09 11:48:16–11:51:20 UTC, 184 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-09 12:22:53–12:25:54 UTC, 181 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-09 12:51:07–12:53:02 UTC, 115 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-09 14:16:00–14:17:14 UTC, 75 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-09 14:17:49–14:18:44 UTC, 55 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner

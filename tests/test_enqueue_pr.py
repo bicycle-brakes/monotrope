@@ -415,6 +415,37 @@ def test_released_loop_rows_and_disagreements_refuse(
         assert "L9-9" not in err, "a quoted kept line was read as a released row"
 
 
+def test_disagreement_refuses_the_disposition() -> None:
+    """Criterion 6. Planted fault: a disagreement passes, or the diagnostic names no recorded status."""
+    problems = ep.released_problems(released((FIXED, "disagree — the fix misses the case")))
+    assert len(problems) == 1
+    assert "recorded status" in problems[0] and FIXED in problems[0] and "disagree" in problems[0]
+    assert "original finding" not in problems[0]
+
+
+def test_historical_disagreement_is_not_reinterpreted() -> None:
+    """Criterion 8. Planted fault: `disagree — the fault is fixed` is admitted as agreement or rewritten."""
+    text = released((FIXED, "disagree — the fault is fixed"))
+    assert ep.released_problems(text)
+    assert "disagree — the fault is fixed" in text
+
+
+@pytest.mark.parametrize("status", [FIXED, "rejected — an accepted limit"])
+def test_settled_dispositions_with_agree_pass(status: str) -> None:
+    """Criterion 5. Planted fault: a fixed or rejected row marked agree is refused."""
+    assert ep.released_problems(released((status, "agree"))) == []
+
+
+def test_workflow_explains_disposition_and_queue_consequence() -> None:
+    """Criterion 4. Planted fault: the workflow calls the mark information only or omits the refusal."""
+    text = " ".join((REPO / "docs" / "WORKFLOW.md").read_text(encoding="utf-8").split())
+    assert "judges the row's recorded disposition" in text
+    assert "`agree` means the recorded status holds" in text
+    assert "`disagree` means it does not" in text
+    assert "A `disagree` mark prevents queue admission" in text
+    assert "the reviewer's view of the loop's rows is the information" not in text
+
+
 @pytest.mark.parametrize("missing", ["leading", "trailing"])
 @pytest.mark.parametrize("section", ["phase6", "released"])
 def test_malformed_table_rows_refuse_admission(
