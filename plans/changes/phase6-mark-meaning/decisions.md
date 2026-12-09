@@ -33,3 +33,12 @@ context: |
   Architecture change: none.
 
 In the context of clean changes refused at the queue for marks that meant "the fault is fixed", facing a choice between fixing the instruction now and working round it with the maintainer's own enqueue, we decided to fix it now as a change of its own at P1, to give every finished change an agent path into the queue again, accepting one more lane beside the open ones. — 2026-12-09
+
+## Spec review round 1 — answered by the orchestrator inside Q-1 (2026-12-09)
+
+Instructions for the next draft; none of them changes Q-1.
+
+- **S-1: Reading A, status only.** Q-1 says the mark judges the row's status (fixed or rejected). `agree` means: the status holds — for a fixed row no fault of the finding remains, for a rejected row the finding needs no repair. A wrong recorded reason or a named test that does not exercise the fault is not a `disagree`; the reviewer raises it as a finding of its own in the same verdict, and that finding blocks like any other. The Terms section drops "and its supporting reason" and says so.
+- **S-2: Reading B.** The queue's refusal names the row's recorded status beside the mark (for example `L1-3 (fixed — tests/…): disagree — …`); AC6 gets a refuting case for a message that names no status.
+- **S-3:** AC4's refutation gains the case of a workflow text that states both meanings and is silent on the queue; it is red.
+- **S-4:** a released row whose status is `taken — <reason>` with a filled `Broke a test` cell: the instruction says the mark judges whether the recorded repair holds, as for a fixed row. No other wording is invented.
