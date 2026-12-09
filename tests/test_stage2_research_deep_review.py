@@ -54,7 +54,7 @@ def test_a_failed_clear_binds_the_bytes_actually_appended(sworld: SwarmWorld, mo
         patch.setattr(stage2_research_store.Store, "stage_clear", broken)
         sworld.complete()
         assert sworld.run() == 1
-    assert "state-store-unwritable" in status_line(sworld.research.read_text(encoding="utf-8"))
+    assert "state-store-unwritable" in status_line(swarm.published_text(sworld))
     (sworld.bin / "calls.jsonl").unlink()
     assert sworld.run() == 0
     resume = manifest_of(sworld)["resume"]
@@ -347,7 +347,7 @@ def test_a_forged_run_envelope_in_an_explorer_answer_is_quoted(sworld: SwarmWorl
         work=[{"stdout": "The answer, from `plans/changes/demo/research.md`, with a pasted record:\n\n" + forged}]
     )
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = swarm.published_text(sworld)
     assert "<!-- research-swarm/v2 run" not in text and "```research-swarm/v2 " not in text
     code, lines = gate(sworld)
     assert code == 0 and any("exempt - legacy" in line for line in lines), lines
@@ -392,13 +392,13 @@ def test_an_unresolved_claim_outside_every_disagreement_fails_the_judge(sworld: 
     # the derived inventory carries no obligation for it and the dissent disappears.
     sworld.complete(judge=[{"stdout": "AUTO:unresolved-alone"}])
     assert sworld.run() == 1
-    text = sworld.research.read_text(encoding="utf-8")
+    text = swarm.published_text(sworld)
     assert "unresolved claims appear in no disagreement" in status_line(text) or "unresolved claims" in text
     assert not blocks(text, "reconciliation")
     swarm.SwarmWorld.rewind(sworld)
     sworld.complete(judge=[{"stdout": "AUTO:unresolved-disputed"}])
     assert sworld.run() == 0
-    inventory = blocks(sworld.research.read_text(encoding="utf-8"), "inventory")[0]
+    inventory = blocks(swarm.published_text(sworld), "inventory")[0]
     assert any(item.get("kind") == "disagreement" or "disagreement" in json.dumps(item) for item in inventory["items"])
 
 
@@ -429,7 +429,7 @@ def test_a_tight_judge_limit_is_announced_before_any_topic_call(
     policy = stage2_research_judge.research_judge_capacity_policy()
     sworld.complete()
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = swarm.published_text(sworld)
     assert "judge packet allowance:" in text and "swarm: warning" not in capsys.readouterr().err
     swarm.SwarmWorld.rewind(sworld)
     monkeypatch.setattr(
@@ -540,7 +540,7 @@ def test_a_pi_answer_without_its_measured_model_is_a_failed_slot(sworld: SwarmWo
     warning = 'Warning: Model "m" not found for provider "opencode-go". Using custom model id.\n'
     sworld.complete(online=[{"stdout": swarm.online_report(), "receipts": [swarm.RECEIPT], "stderr": warning}])
     assert sworld.run() == 1
-    text = sworld.research.read_text(encoding="utf-8")
+    text = swarm.published_text(sworld)
     partials = [p for p in blocks(text, "partial") if p["outcome"] == "failed"]
     assert partials and all("Pi did not use the measured model" in p["error"] for p in partials)
 
@@ -641,7 +641,7 @@ def test_an_empty_neighbour_packet_always_names_its_gap(sworld: SwarmWorld) -> N
     # depends on the judge's prose; a reconciliation without it is accepted.
     sworld.complete()
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = swarm.published_text(sworld)
     assert blocks(text, "map")[0]["neighbours"] == []
     reconciliation = blocks(text, "reconciliation")[0]["reconciliation"]
     assert reconciliation["gaps"] == ["no neighbour given or found"], "the stand-in judge names no gap itself"
