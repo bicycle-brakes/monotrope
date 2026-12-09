@@ -4,7 +4,7 @@ status: accepted
 implementation_status: done
 date: 2026-10-23
 last_reviewed: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-10w
@@ -92,7 +92,7 @@ Starts unless you say stop.
 - 6: tests/test_stage2.py::test_repair_retry_restores_aliased_and_directory_inputs_without_following — safe leaf detachment modifies its external target or loses a retry
 - 6: tests/test_stage2.py::test_runner_final_time_write_restores_alias_without_following — leaf symlink or hard-link recovery writes to the external target
 - 6: tests/test_stage2.py::test_runner_keeps_rejected_time_across_input_restore — a contained retry loses its measured time
-- 6: tests/test_stage2.py::test_a_failed_flash_process_restores_the_baseline_so_stage2_off_can_proceed — safe failed-call rollback no longer restores the baseline
+- 6: tests/test_stage2.py::test_a_failed_model_process_restores_the_baseline_so_stage2_off_can_proceed — safe failed-call rollback no longer restores the baseline
 - 6: tests/test_stage2.py::test_credential_scan_skips_escaped_changed_parent — the scan follows an escaping parent, refuses without recovery, or fails to remove and report a contained credential
 - 6: tests/test_stage2.py::test_work_verbs_skip_escaped_scan_parent — an escaping scan parent changes an otherwise passing draft, implement, repair or checkpoint run
 - 3: tests/test_stage2.py::test_checkpoint_restore_refusal_preserves_original_failure — a rollback refusal hides the blocked-path or unreadable-provenance reason

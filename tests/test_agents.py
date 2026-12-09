@@ -19,6 +19,15 @@ The checks over the repository itself — the declarations, the raised rule
 row, the closed valve — describe the change's end state; they turn green when
 the definitions, `docs/governance/regelwerk.md` and `scripts/ramp_valves.py`
 move together with this file.
+
+The file also carries the no-shell guard for the five identified read-only
+agents (RB-A2, bead coding-harness-5ane.22): each named definition must be
+present and declare an explicit, nonempty tool list restricted to the
+read-only allowlist. `_read_only_violations` is that guard's one choke
+point; the planted-shell fixture feeds it a temporary copy with `Bash`
+added and is always on, so no fault switch exists for it. RB-A2's remaining
+clauses — executor shell scopes and the four deny entries — stay under the
+valve `agents-tool-scopes`.
 """
 
 from __future__ import annotations
@@ -37,9 +46,20 @@ REGELWERK = REPO_ROOT / "docs" / "governance" / "regelwerk.md"
 
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from ramp_valves import REGEL_VENTILE  # noqa: E402
+from ramp_valves import REGEL_VENTILE, _enforcer_exists  # noqa: E402
 
 READ_ONLY_TOOLS = frozenset({"Read", "Grep", "Glob", "WebFetch", "WebSearch"})
+
+# The five identified read-only agents (bead coding-harness-5ane.22): the fixed baseline the
+# no-shell guard checks, by exact file name under .claude/agents/. Future roles are not classified
+# automatically; covering them belongs in the follow-up bead coding-harness-1ecn.
+READ_ONLY_BASELINES = (
+    "explorer.md",
+    "reviewer.md",
+    "consistency-auditor.md",
+    "migration-supervisor.md",
+    "preconditions-gate-runner.md",
+)
 REPOSITORY_EDITOR_TOOLS = frozenset({"Write", "Edit", "MultiEdit", "NotebookEdit"})
 WILDCARDS = frozenset("*?[]{}")
 PLANT_FAULT_ENV = "STAGE2_PLANT_FAULT"
@@ -54,6 +74,17 @@ AGENT_REPORT_CONTRACT_VALVE = (
     "RB-A4: a writing agent's result carries the section 'was ein Mensch prüft', may be UNKNOWN, "
     "and never lands in its own acceptance report",
     "tests/test_agents.py::test_agent_results_carry_the_human_check_section",
+    "2026-12-31",
+)
+
+# Criterion 6: RB-A2's remaining obligations stay under their own valve after this change narrowed
+# it (bead coding-harness-5ane.22). The read-only no-shell clause is enforced below; the valve
+# points at the deferred enforcer of the executor shell scopes and the four permissions.deny
+# entries, so its rule-set reference stays valid while only the partial test has landed.
+AGENT_TOOL_SCOPES_VALVE = (
+    "RB-A2 (remaining clauses): executor shell scopes and four permissions.deny entries "
+    "(read-only no-shell enforced by coding-harness-5ane.22)",
+    "tests/test_agents.py::test_read_only_agents_scope_and_deny_clauses",
     "2026-12-31",
 )
 
@@ -213,6 +244,125 @@ def _repository_definitions() -> list[_Definition]:
     files = sorted((REPO_ROOT / ".claude" / "agents").glob("*.md"))
     assert files, "Precondition: there are agent definitions under .claude/agents/."
     return [_parse_definition(path.read_text(encoding="utf-8"), path.name) for path in files]
+
+
+# ---------------------------------------------------------------------------
+# The no-shell guard (RB-A2, bead coding-harness-5ane.22)
+# ---------------------------------------------------------------------------
+
+
+def _declared_tools(front: dict[str, object]) -> list[str] | str:
+    """The tool names one definition declares, strictly parsed, or the declaration's fault.
+
+    Unlike `_tools_of` this accepts only the two declaration forms RB-A2
+    knows — an explicit nonempty comma-separated string or an explicit
+    nonempty list of nonempty string names — and reports every other shape
+    instead of coercing it: `_tools_of` stringifies non-string entries and
+    silently drops empty segments, which is exactly the leak a strict
+    allowlist must not have.
+    """
+    if "tools" not in front:
+        return "missing: no tools key"
+    raw = front["tools"]
+    if raw is None:
+        return "empty: null"
+    if isinstance(raw, str):
+        if not raw.strip():
+            return "empty: no names"
+        segments = raw.split(",")
+        if any(not segment.strip() for segment in segments):
+            return "malformed: empty segment"
+        return [segment.strip() for segment in segments]
+    if isinstance(raw, list):
+        if not raw:
+            return "empty: no names"
+        if any(not isinstance(entry, str) for entry in raw):
+            return "malformed: non-string entry"
+        if any(not entry.strip() for entry in raw):
+            return "malformed: blank entry"
+        return [entry.strip() for entry in raw]
+    return "malformed: neither string nor list"
+
+
+def _read_only_violations(agents_dir: Path) -> list[str]:
+    """The guard's one choke point, over a directory of agent definitions.
+
+    Every identified baseline must be present under its exact name and carry
+    an explicit, nonempty declaration of allowlisted read-only tools. Returns
+    one message per fault; an empty list when the directory holds. The real
+    definitions, the planted-shell copies and every fault fixture go through
+    this same function, so a demonstration cannot run a different checker
+    than the real check.
+    """
+    faults: list[str] = []
+    for file_name in READ_ONLY_BASELINES:
+        path = agents_dir / file_name
+        if not path.is_file():
+            faults.append(f"{file_name}: missing from the identified read-only baselines")
+            continue
+        definition = _parse_definition(path.read_text(encoding="utf-8"), file_name)
+        declared = _declared_tools(definition.front)
+        if isinstance(declared, str):
+            faults.append(f"{file_name}: {declared}")
+            continue
+        offenders = sorted(tool for tool in declared if tool not in READ_ONLY_TOOLS)
+        if offenders:
+            faults.append(f"{file_name}: tools outside the read-only allowlist: {offenders}")
+    return faults
+
+
+def _baseline_copy(destination: Path) -> Path:
+    """A fresh copy of the five identified definitions, for exercises through the shared checker."""
+    destination.mkdir(parents=True)
+    agents_dir = REPO_ROOT / ".claude" / "agents"
+    for file_name in READ_ONLY_BASELINES:
+        text = (agents_dir / file_name).read_text(encoding="utf-8")
+        (destination / file_name).write_text(text, encoding="utf-8")
+    return destination
+
+
+# Criterion 1: one unlisted tool each, planted into a temporary baseline copy.
+_UNLISTED_TOOL_FIXTURES: list[tuple[str, str]] = [
+    ("tools: Read, Grep, Glob, Bash", "Bash"),
+    ("tools: Write", "Write"),
+    ("tools: Read, Edit, Grep", "Edit"),
+    ("tools: MultiEdit", "MultiEdit"),
+    ("tools: NotebookEdit", "NotebookEdit"),
+    ("tools: Task", "Task"),
+    ("tools: mcp__files__read_file", "mcp__files__read_file"),
+    ("tools: Bash(git status)", "Bash(git status)"),
+    ("tools: Read, read", "read"),
+    ("tools: Read, WebRequest", "WebRequest"),
+]
+
+# Criterion 2: every invalid declaration form the spec names.
+_INVALID_DECLARATION_FIXTURES: list[tuple[str, str]] = [
+    ("description: no tools key at all", "missing: no tools key"),
+    ("tools:", "empty: null"),
+    ('tools: ""', "empty: no names"),
+    ("tools: []", "empty: no names"),
+    ("tools: 42", "malformed: neither string nor list"),
+    ("tools: {read: everything}", "malformed: neither string nor list"),
+    ("tools: true", "malformed: neither string nor list"),
+    ("tools: Read,,Grep", "malformed: empty segment"),
+    ("tools: Read, Grep,", "malformed: empty segment"),
+    # A leading comma is an empty segment too; quoted, since a plain scalar may not start with one.
+    ("tools: ',Read'", "malformed: empty segment"),
+    ('tools: [Read, ""]', "malformed: blank entry"),
+    ('tools:\n  - Read\n  - "  "', "malformed: blank entry"),
+    ("tools:\n  - Read\n  - 42", "malformed: non-string entry"),
+    ("tools:\n  - Read\n  -", "malformed: non-string entry"),
+]
+
+# Criterion 3: the valid forms — comma string and YAML list, including sloppy spacing.
+_VALID_DECLARATION_FIXTURES: list[str] = [
+    "tools: Read",
+    "tools: Read, Grep, Glob",
+    "tools: Read, Grep, Glob, WebFetch, WebSearch",
+    "tools: Read , Grep",
+    "tools:\n  - Read\n  - Grep\n  - Glob",
+    "tools:\n  - Read\n  - Grep\n  - Glob\n  - WebFetch\n  - WebSearch",
+]
 
 
 # ---------------------------------------------------------------------------
@@ -410,3 +560,102 @@ def test_allowlist_valve_closed_and_history_recorded() -> None:
         assert required in tests_line, f"the Tests line of 8.0.0 does not name {required}"
     for label in ("**Geändert:**", "**Agents/Hooks/Templates:**", "**lakeswitch-ai:**"):
         assert label in block, f"the 8.0.0 history entry lacks {label}"
+
+
+# ---------------------------------------------------------------------------
+# The no-shell guard tests (RB-A2, bead coding-harness-5ane.22)
+# ---------------------------------------------------------------------------
+
+
+def test_read_only_agents_have_no_bash(tmp_path: Path) -> None:
+    """The five identified read-only agents declare only read-only tools (criterion 1).
+
+    The unlisted-tool zoo runs through the same checker as the real
+    definitions: a checker that let an unlisted tool pass would green the
+    real tree and fail here first, on the planted copy.
+    """
+    faults = _read_only_violations(REPO_ROOT / ".claude" / "agents")
+    assert not faults, "a read-only baseline carries a tool outside the allowlist:\n  " + "\n  ".join(faults)
+    for index, (front_body, offender) in enumerate(_UNLISTED_TOOL_FIXTURES):
+        work = _baseline_copy(tmp_path / f"unlisted-{index}")
+        (work / "explorer.md").write_text(_fixture_text("explorer", front_body), encoding="utf-8")
+        planted = _read_only_violations(work)
+        expected = [f"explorer.md: tools outside the read-only allowlist: ['{offender}']"]
+        assert planted == expected, f"{front_body!r}: the unlisted tool {offender!r} passed: {planted}"
+
+
+def test_read_only_invalid_tools_are_rejected(tmp_path: Path) -> None:
+    """Each invalid declaration form fails with its named fault, valid forms pass (criteria 2 and 3)."""
+    for index, (front_body, fault) in enumerate(_INVALID_DECLARATION_FIXTURES):
+        work = _baseline_copy(tmp_path / f"invalid-{index}")
+        (work / "explorer.md").write_text(_fixture_text("explorer", front_body), encoding="utf-8")
+        planted = _read_only_violations(work)
+        assert planted == [f"explorer.md: {fault}"], f"{front_body!r}: expected {fault!r}, got {planted}"
+
+
+def test_read_only_valid_tools_are_accepted(tmp_path: Path) -> None:
+    """A valid nonempty allowlisted declaration passes as string or list (criterion 3)."""
+    for index, front_body in enumerate(_VALID_DECLARATION_FIXTURES):
+        work = _baseline_copy(tmp_path / f"valid-{index}")
+        (work / "explorer.md").write_text(_fixture_text("explorer", front_body), encoding="utf-8")
+        faults = _read_only_violations(work)
+        assert faults == [], f"a valid declaration was refused: {front_body!r} -> {faults}"
+
+
+def test_read_only_planted_shell_is_rejected(tmp_path: Path) -> None:
+    """A planted Bash is reported by the same checker the real tree runs through (criterion 4).
+
+    Always on, and always through a temporary copy: no repository definition
+    is changed, and no fault switch exists for this guard.
+    """
+    agents_dir = REPO_ROOT / ".claude" / "agents"
+    for index, planted_name in enumerate(READ_ONLY_BASELINES):
+        _, head, body = (agents_dir / planted_name).read_text(encoding="utf-8").split("---\n", 2)
+        front = yaml.safe_load(head)
+        assert "Bash" not in str(front["tools"]), f"{planted_name}: precondition, the real definition carries no shell"
+        # Parsed and written back, so no spelling of the declaration can break the planting (F-19, F-21).
+        for form, tools in (("string", "Read, Grep, Glob, Bash"), ("list", ["Read", "Grep", "Glob", "Bash"])):
+            work = _baseline_copy(tmp_path / f"planted-{index}-{form}")
+            planted = yaml.safe_dump({**front, "tools": tools}, allow_unicode=True)
+            (work / planted_name).write_text(f"---\n{planted}---\n{body}", encoding="utf-8")
+            expected = [f"{planted_name}: tools outside the read-only allowlist: ['Bash']"]
+            assert _read_only_violations(work) == expected, (
+                f"{planted_name} ({form}): the planted shell was not reported"
+            )
+
+
+def test_read_only_missing_baseline_is_rejected(tmp_path: Path) -> None:
+    """A missing or renamed baseline definition fails the checker (criterion 7)."""
+    for index, absent in enumerate(READ_ONLY_BASELINES):
+        work = _baseline_copy(tmp_path / f"missing-{index}")
+        (work / absent).unlink()
+        faults = _read_only_violations(work)
+        expected = [f"{absent}: missing from the identified read-only baselines"]
+        assert faults == expected, f"a removed baseline went unnoticed: {absent} -> {faults}"
+    renamed = _baseline_copy(tmp_path / "renamed")
+    (renamed / "explorer.md").rename(renamed / "explorer-under-a-new-name.md")
+    faults = _read_only_violations(renamed)
+    assert faults == ["explorer.md: missing from the identified read-only baselines"], (
+        f"a renamed baseline went unnoticed: {faults}"
+    )
+
+
+def test_read_only_valve_predicate_recognizes_enforcer() -> None:
+    """The valve predicate finds the no-shell test once it exists (criterion 5).
+
+    The reference is synthetic — built here, not read from the valve — and
+    the negative control pins the predicate against a constant True.
+    """
+    ref = "tests/test_agents.py::test_read_only_agents_have_no_bash"
+    assert _enforcer_exists(ref), f"the valve predicate does not recognize the existing test {ref!r}"
+    assert not _enforcer_exists("tests/test_agents.py::test_this_test_does_not_exist"), (
+        "the valve predicate reports tests that do not exist"
+    )
+
+
+def test_read_only_valve_tracks_remaining_clauses() -> None:
+    """The live valve names the deferred enforcer and deadline, never the enforced clause (criterion 6)."""
+    assert REGEL_VENTILE.get("agents-tool-scopes") == AGENT_TOOL_SCOPES_VALVE, (
+        "the live valve agents-tool-scopes differs from what criterion 6 requires: "
+        f"{REGEL_VENTILE.get('agents-tool-scopes')!r}"
+    )

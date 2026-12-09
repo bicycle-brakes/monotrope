@@ -627,12 +627,12 @@ def test_a_leak_refusal_starts_no_gate(world: World, verb: str) -> None:
     assert world.calls() == [], "a refused run started a gate or a model"
 
 
-def test_a_missing_key_starts_no_gate(world: World) -> None:
-    """Row L2-6. Planted fault: the starting-tree check runs before the secret read that refuses the run."""
+def test_implement_without_a_key_still_runs_gates(world: World) -> None:
+    """Implement does not require the Z.ai key before its starting-tree checks."""
     successful_implementation(world)
     Path(os.environ["CC_SECRETS"]).write_text("OTHER=1\n", encoding="utf-8")
-    assert world.run("implement") == 2
-    assert world.calls() == [], "a refused run started a gate or a model"
+    assert world.run("implement") == 0
+    assert world.calls("claude"), "implement did not start without the Z.ai key"
 
 
 def test_derived_fault_is_not_prompt_work(

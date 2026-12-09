@@ -75,12 +75,17 @@ def parse_frontmatter(text: str) -> dict | None:
     return loaded if isinstance(loaded, dict) else None
 
 
-def artefacts() -> list[Path]:
-    """Every Markdown file under `plans/`, except the generated and explanatory ones."""
-    if not PLANS.exists():
+def artefacts(root: Path | None = None) -> list[Path]:
+    """Every Markdown file under `plans/`, except the generated and explanatory ones.
+
+    With ``root``, another repository tree's plans directory is read (the research runner
+    regenerates a publication's index inside its own worktree root).
+    """
+    plans = (Path(root) / "plans") if root is not None else PLANS
+    if not plans.exists():
         return []
     return sorted(
-        p for p in PLANS.rglob("*.md") if p.name not in {"_README.md", "INDEX.md"} and not p.name.startswith("_")
+        p for p in plans.rglob("*.md") if p.name not in {"_README.md", "INDEX.md"} and not p.name.startswith("_")
     )
 
 
@@ -606,11 +611,12 @@ def check(branches: bool = False) -> Verdict:
     return verdict
 
 
-def render_index() -> str:
+def render_index(root: Path | None = None) -> str:
+    plans = (Path(root) / "plans") if root is not None else PLANS
     rows = []
-    for path in artefacts():
+    for path in artefacts(root):
         meta = _frontmatter(path) or {}
-        rel = str(path.relative_to(PLANS))
+        rel = str(path.relative_to(plans))
         rows.append(
             f"| [`{rel}`]({rel}) | {meta.get('status', '—')} | "
             f"{meta.get('implementation_status', '—')} | {meta.get('last_reviewed', '—')} | "

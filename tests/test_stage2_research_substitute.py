@@ -30,6 +30,7 @@ import stage2_availability  # noqa: E402
 import stage2_research_limits  # noqa: E402
 import stage2_research_run  # noqa: E402
 import stage2_research_store  # noqa: E402
+import test_stage2_swarm  # noqa: E402
 from terms_fixtures import admissible_terms  # noqa: E402
 from test_stage2 import world as _world_fixture  # noqa: E402
 from test_stage2_research_availability import fx as _fx_fixture  # noqa: E402
@@ -135,7 +136,8 @@ def store_of(world: SwarmWorld):
 
 
 def audit_text(world: SwarmWorld) -> str:
-    return world.research.read_text(encoding="utf-8")
+    """research.md plus the evidence sidecar, where the audit lines of a referenced run stand."""
+    return test_stage2_swarm.published_text(world)
 
 
 def calls_between(world: SwarmWorld, before: list[dict]) -> list[dict]:
