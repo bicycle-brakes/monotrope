@@ -364,7 +364,7 @@ def decide(
     entry: dict | None = None,  # noqa: ARG001 - retained for existing callers; current declaration wins
     membership: str | None = "paid",
     unlisted: str | None = None,
-    terms: bool = False,
+    terms: bool = False,  # noqa: ARG001 - retained for existing callers
     today: Callable[[], dt.date] | None = None,
     clearance: bool = True,
     public_only: bool = False,
@@ -373,8 +373,8 @@ def decide(
     """Why this call is not admitted, or None. The one fail-closed decision.
 
     `membership` is `paid` (the endpoint's declared members for `purpose`), `free` (not a declared paid
-    model; the caller checked its frozen selection first) or None. Paid Go calls always check terms;
-    `terms` also requests the endpoint's own terms rule on `today`. Clearance binds every class but `public-web`; `public_only` demands an endpoint cleared
+    model; the caller checked its frozen selection first) or None. Every endpoint enforces its own terms
+    rule, except eligible free Go calls. Clearance binds every class but `public-web`; `public_only` demands an endpoint cleared
     for public data alone.
     """
     if isinstance(data, str):
@@ -396,12 +396,8 @@ def decide(
     elif membership == "free":
         if model in declared_ids({**found, "name": endpoint}):
             return unlisted or f"the model {model} is {stage2_free.PAID_REASON}"
-    if endpoint == GO and membership == "paid":
+    if not (endpoint == GO and membership == "free"):
         today = today or (lambda: dt.datetime.now(dt.UTC).date())
-        terms = True
-    if terms:
-        if today is None:
-            return f"the terms of {model} cannot be judged without a date"
         problem = applicable_terms_problem({**found, "name": endpoint}, model, today)
         if problem:
             return problem

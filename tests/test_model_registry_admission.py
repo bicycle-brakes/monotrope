@@ -916,3 +916,19 @@ def test_paid_go_swarm_invocation_checks_expired_terms():
     entry_of(data)["modelle_terms"]["scout"]["valid_until"] = "2000-01-01"
     problem = swarm.invocation_problem(data, "online", GO, "scout")
     assert problem is not None and "expir" in problem.lower()
+
+
+def test_endpoint_terms_are_enforced_without_caller_opt_in() -> None:
+    data = declaration()
+    entry_of(data, "glm-coding-plan")["modelle_terms"]["glm-model"]["valid_until"] = "2000-01-01"
+    assert model_admission.decide(data, "glm-coding-plan", "glm-model"), "expired subscription admitted"
+    assert model_admission.decide(data, "unruled-endpoint", "x-model"), "endpoint without terms rule admitted"
+
+
+def test_research_declaration_enforces_subscription_terms(tmp_path: Path) -> None:
+    data = declaration()
+    entry_of(data, "glm-coding-plan")["modelle_terms"]["glm-model"]["valid_until"] = "2000-01-01"
+    root = write_declaration(tmp_path, data)
+    assert availability.research_declaration_problem(root, "glm-coding-plan", "glm-model"), (
+        "research admitted an expired subscription"
+    )
