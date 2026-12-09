@@ -116,3 +116,7 @@ The model registry, prompts and other maintainer-held paths are outside this cha
 [DETAIL] S-14: Reading A. The runner records a stopped run keeps in the tree are the entries of `findings.md` alone. `plan.md` goes back to the baseline commit with every other path, its time entries included, so the next `implement` starts without hand work (decisions.md Q-7); when a ref is saved, the ref holds that `plan.md`.
 
 [DETAIL] S-16: Earlier attempts left edits when the tree differs from the run's baseline commit in any path other than `findings.md` and the runner's own time entries in `plan.md`. A rejected attempt that changed no other file leaves no edit, so no ref is saved and none is named. When that difference cannot be measured, the ref is saved and named: nothing is lost on a doubt.
+
+[DETAIL] S-17: Reading A. "The runner fails" in criteria 17 and 21 ends the run at once with the ordinary failure (exit 1, a `failed:` line that names the save error); no further model attempt starts, on either implement route, and the tree is left as the attempt left it. An attempt that reported a stop does not become a no-work attempt because its tree could not be saved.
+
+[DETAIL] S-18: Reading B. The frontmatter `updated:` stamp the runner sets in `plan.md` before a retry is the runner's own bookkeeping, like its time entries: a difference from the baseline commit that consists of that stamp alone is no earlier edit, so no ref is saved and none is named.
