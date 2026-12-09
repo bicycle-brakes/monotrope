@@ -855,6 +855,10 @@ def test_installer_reports_missing_list_without_seeding(tmp_path: Path) -> None:
     # the checkout under test need not have one.
     quelle = tmp_path / "quelle"
     shutil.copytree(TOOLS, quelle / "tools" / "claude-code")
+    # The installer also ships the /night entry point and its dispatch from scripts/.
+    (quelle / "scripts").mkdir()
+    for name in ("night_session.py", "terminal_dispatch.py"):
+        shutil.copy2(REPO_ROOT / "scripts" / name, quelle / "scripts" / name)
     origin = "https://example.invalid/fremd/installer.git"
     _git(quelle, "init", "--initial-branch=main", "--quiet")
     _git(quelle, "remote", "add", "origin", origin)
@@ -991,8 +995,12 @@ def test_installer_and_helper_agree_on_list_path(tmp_path: Path, setting: str | 
     path = shlex.split(assignment.partition("=")[2])[0]
     installer = INSTALL
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-        copy = tmp_path / "installer-copy"
+        copy = tmp_path / "installer-copy" / "tools" / "claude-code"
         shutil.copytree(TOOLS, copy)
+        scripts = copy.parent.parent / "scripts"
+        scripts.mkdir()
+        for name in ("night_session.py", "terminal_dispatch.py"):
+            shutil.copy2(TOOLS.parent.parent / "scripts" / name, scripts / name)
         installer = copy / "install.sh"
         installer.write_text(
             installer.read_text().replace(

@@ -14,13 +14,15 @@ snapshot expires (about seven days).
 
 ## What it does
 
-- **Python 3.11 and 3.12** via `uv python install 3.11 3.12`: `lakeswitch-ai`
-  requires `>=3.11,<3.12`, `coding-harness` requires `>=3.12`, and the image
-  ships 3.13.
+- **Python 3.12** via `uv python install 3.12`: `lakeswitch-ai` requires
+  `>=3.12,<3.13`, `coding-harness` requires `>=3.12`, and the image ships 3.13.
 - **bd 1.3.4** to `~/.local/bin/bd-1.3.4`, checksum-verified: `tools/bd`
   looks there first; a mismatch skips the install (fail closed).
-- **`lakeswitch-ai/.venv`** from `requirements-ci.txt`, plus an editable
-  install of the package: the same pins CI installs.
+- **`lakeswitch-ai/.venv`** on Python 3.12 from `requirements-ci.txt`, plus an
+  editable install of the package: the same pins CI installs. An existing venv
+  is kept only if `pyvenv.cfg` records 3.12 and `bin/python` links to a
+  `python3.12` outside the checkout that reports 3.12. Any other venv is removed
+  and created anew; if that fails, setup says so and installs nothing into it.
 - **`coding-harness/.venv`** on Python 3.12 with `--require-hashes`: what
   `make venv` builds.
 - **Tracker** via `tools/bd bootstrap --yes` in `adhd-relief` and

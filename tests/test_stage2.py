@@ -101,6 +101,11 @@ def isolated_launch_cancellation(monkeypatch):
 # The phase-6 boundary as the runner has it, kept before any test replaces it (bead coding-harness-gxwg).
 REAL_FULL_GATE = stage2.require_fresh_full_verification
 
+# The session's real selected Claude profile, read at collection time before any fixture
+# replaces it: every test world carries a synthetic profile instead, and its test shows the
+# stand-ins never see this one (spec criterion 10, bead coding-harness-m77s).
+REAL_CALLER_CLAUDE_PROFILE = os.environ.get("CLAUDE_CONFIG_DIR")
+
 
 GIT = shutil.which("git")  # resolved before any test narrows the PATH
 
@@ -767,6 +772,11 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
 
     home = tmp_path / "home"
     home.mkdir()
+    # The world's synthetic Claude profile (decisions.md S-1): the runner passes a nonempty
+    # `CLAUDE_CONFIG_DIR` through to its subscription Claude calls, so the world selects one
+    # inside its temporary home and no test reads the session running the suite.
+    profile = home / ".claude"
+    profile.mkdir()
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     # `bash` stays a passthrough to the real bash: no runner verb starts it any more, and a test
@@ -813,6 +823,7 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
         "X_SECRET": "caller-secret",
         "ANTHROPIC_MODEL": "caller-model",
         "ANTHROPIC_BASE_URL": "http://caller.invalid",
+        "CLAUDE_CONFIG_DIR": str(profile),
     }.items():
         monkeypatch.setenv(name, value)
     monkeypatch.delenv(verify_lock.LOCK_ENV, raising=False)
@@ -2432,11 +2443,198 @@ def test_the_foreign_environment_is_the_runners(world: World) -> None:
     assert loop["HOME"] != os.environ["HOME"] and "PI_CODING_AGENT_DIR" in loop
     # The explorer rides the Claude plan like the spec review: no Z.ai base, no credential variable
     # (bead coding-harness-364q).
-    assert not [n for n in explorer if n.startswith(("ANTHROPIC_", "CLAUDE_"))], "the explorer carries a Z.ai variable"
+    assert not [n for n in explorer if n.startswith("ANTHROPIC_")], "the explorer carries a Z.ai variable"
+    # A subscription Claude call carries the caller's selected profile and no other Claude variable
+    # (runner-caller-profile, criterion 1).
+    assert [n for n in explorer if n.startswith("CLAUDE_")] == ["CLAUDE_CONFIG_DIR"]
+    assert explorer["CLAUDE_CONFIG_DIR"] == selected_profile(), "the explorer does not run on the caller's profile"
     assert all(value != KEY for value in explorer.values()), "an explorer call carries the GLM key"
     assert all(value != OKEY for value in explorer.values()), "a Claude call carries the OpenCode Go key"
     credentials = [n for n in loop if n.endswith(("_KEY", "_TOKEN", "_SECRET"))]
     assert credentials == ["OPENCODE_API_KEY"]
+
+
+def selected_profile() -> str:
+    """The world's selected profile, as the runner resolves it: absolute against the startup directory.
+
+    The value the `world` fixture sets is absolute, so this equals `caller_claude_profile()` for
+    the same environment without reading the caller's environment a second time.
+    """
+    return str(Path(os.environ["CLAUDE_CONFIG_DIR"]).resolve())
+
+
+def test_subscription_claude_uses_caller_profile(world: World) -> None:
+    """Criterion 1. Planted fault: a keyless work route drops the caller's selected profile.
+
+    Two subscription routes run: implement's explicit Stage-1 route (Sonnet, `--stage2-off`)
+    and the spec review (Opus). Both receive the world's selected profile as an absolute path;
+    the keyed GLM routes are the next test's subject.
+    """
+    successful_implementation(world)
+    assert world.run("implement", "demo", "--stage2-off", "Z.ai unavailable") == 0
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    stage1, opus = world.calls("claude")
+    assert stage1["argv"][stage1["argv"].index("--model") + 1] == "claude-sonnet-5-5"
+    assert opus["argv"][opus["argv"].index("--model") + 1] == "claude-opus-5-5"
+    for call in (stage1, opus):
+        assert call["env"]["CLAUDE_CONFIG_DIR"] == selected_profile(), call["env"].get("ANTHROPIC_BASE_URL")
+        assert "ANTHROPIC_BASE_URL" not in call["env"], "the subscription route carries a keyed variable"
+
+
+def test_subscription_claude_omits_unset_profile(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 5 for the work routes. Planted fault: an empty or unset value reaches a call."""
+    for value in (None, ""):
+        if value is None:
+            monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+        else:
+            monkeypatch.setenv("CLAUDE_CONFIG_DIR", value)
+        world.script(claude=[{"stdout": rows(1)}])
+        assert world.run("spec-review") == 0
+        env = world.calls("claude")[-1]["env"]
+        assert "CLAUDE_CONFIG_DIR" not in env, repr(value)
+
+
+def test_glm_keeps_temporary_profile(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 6. Planted fault: a keyed GLM call receives the caller's profile or a nonempty directory.
+
+    The keyed GLM route left today is the draft's third attempt, after two failed Codex attempts.
+    """
+    caller = os.environ["CLAUDE_CONFIG_DIR"]
+    draft_world(world)
+    red = red_verify(OTHER_RED)["stdout"]
+    world.script(
+        codex=[codex_ok("T1", "drafted", plant={"plans/changes/demo/plan.md": PLAN_CARD}), codex_ok("T2", "again")],
+        claude=[
+            {
+                "stdout": "glm drafted",
+                "plant": {
+                    "plans/changes/demo/spec.md": "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n",
+                },
+            }
+        ],
+    )
+    gate_red_then_green(LocalCommands(monkeypatch), red, reds=2)
+    assert world.run("draft") == 0
+    (glm,) = world.calls("claude")
+    assert glm["env"]["ANTHROPIC_BASE_URL"] == stage2.GLM_BASE_URL, "the attempt did not run the keyed GLM route"
+    assert glm["env"]["CLAUDE_CONFIG_DIR"] != caller, "the GLM call received the caller's profile"
+    assert glm["config_listing"] == [], "the GLM configuration directory was not a fresh empty one"
+
+
+@pytest.mark.parametrize("kind", ["missing", "file"])
+def test_subscription_claude_refuses_a_profile_that_is_no_directory(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], kind: str
+) -> None:
+    """Planted fault: a typo or a stale value silently selects an empty profile."""
+    profile = world.root.parent / "no-profile"
+    if kind == "file":
+        profile.write_text("not a directory\n", encoding="utf-8")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(profile))
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 2, "a profile that is no directory was accepted"
+    assert str(profile.resolve()) in capsys.readouterr().err, "the refusal does not name the path"
+    assert world.calls("claude") == [], "a call started on a profile that is no directory"
+
+
+@pytest.mark.parametrize("verb", ["review", "review-loop"])
+def test_missing_profile_directory_stops_only_claude_calls(
+    world: World, monkeypatch: pytest.MonkeyPatch, verb: str
+) -> None:
+    """A stale Claude profile must not prevent Codex or Pi from running."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(world.root / "missing-profile"))
+    if verb == "review":
+        seed_2a_session(world)
+        world.script(codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree")])
+        commit_review_findings(world)
+    else:
+        world.script(pi=[{"stdout": rows(1)}])
+    assert world.run(verb) == 0, f"{verb} was blocked by an unrelated Claude profile"
+    assert world.calls("codex") if verb == "review" else world.reviews("pi")
+
+
+def test_missing_profile_refused_before_the_call_line(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts import stage2_availability
+
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(world.root / "missing-profile"))
+    successful_implementation(world)
+    before = world.text()
+    assert world.run("implement", "demo", "--stage2-off", "unavailable") == 2
+    assert world.text() == before, "a call was recorded before profile validation"
+    audit: list[str] = []
+    with pytest.raises(stage2.Refused):
+        stage2_availability.probe_claude(stage2, world.root, "demo", stage2.OPUS[1], audit)
+    assert not audit, "a probe was recorded before profile validation"
+
+
+def test_finder_version_check_gets_the_resolved_profile(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    from scripts import stage2_research_run
+
+    profile = world.root / "profile-for-version"
+    profile.mkdir()
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(profile))
+    received = {}
+
+    def fake_run(*args, **kwargs):
+        received.update(kwargs.get("env") or {})
+        return subprocess.CompletedProcess(args[0], 0, stdout="999.0.0", stderr="")
+
+    monkeypatch.setattr(stage2_research_run.subprocess, "run", fake_run)
+    run = object.__new__(stage2_research_run.Run)
+    run.runner = stage2
+    run.check_claude_finder_version()
+    assert received.get("CLAUDE_CONFIG_DIR") == str(profile.resolve())
+
+
+def test_subscription_claude_expands_a_leading_tilde(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Planted fault: a literal `~/...` resolves below the runner's startup directory."""
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "~/.claude")
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0, "the home-relative profile was not found"
+    received = world.calls("claude")[0]["env"]["CLAUDE_CONFIG_DIR"]
+    assert received == str((Path(os.environ["HOME"]) / ".claude").resolve()), received
+
+
+def test_other_children_do_not_inherit_claude_profile(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 7. Planted fault: a Codex, Pi or verification child newly receives the caller's profile.
+
+    The full flow runs every other child: the loop's Pi members, the phase-6 Codex review and
+    the runner-owned verification gates between them. Only the subscription Claude call itself
+    carries the profile (criterion 1); nothing else in the record does. Only Pi's catalog
+    refresh and listing are exempt, by name, because their records observe no environment;
+    any other record without one fails the test.
+    """
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(stage2, "ENV_ALLOW", (*stage2.ENV_ALLOW, "CLAUDE_CONFIG_DIR"))
+    full_flow(world)
+    assert world.calls("claude"), "the flow started no subscription call"
+    exempt = {("pi", "refresh"), ("pi", "list")}
+    others = [
+        call for call in world.calls() if call["name"] != "claude" and (call["name"], call.get("kind")) not in exempt
+    ]
+    assert {"codex", "pi", "make"} <= {call["name"] for call in others}, "a child the criterion names never ran"
+    for call in others:
+        assert "env" in call, f"{call['name']} recorded no environment and is not exempt"
+        assert "CLAUDE_CONFIG_DIR" not in call["env"], call["name"]
+
+
+def test_world_never_reads_caller_claude_profile(world: World) -> None:
+    """Criterion 10. Planted fault: the fake Claude sees or lists the session's real profile.
+
+    The world selects a synthetic profile inside its temporary home; the stand-in receives that
+    one and lists it empty. The session's real profile, captured before any fixture ran, never
+    reaches the stand-in - whether the suite runs under a session with a selected profile or not.
+    """
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    call = world.calls("claude")[0]
+    received = call["env"]["CLAUDE_CONFIG_DIR"]
+    home = Path(os.environ["HOME"]).resolve()
+    assert received == str((home / ".claude").resolve()), "the stand-in received another profile"
+    assert Path(received).is_relative_to(home), "the profile lies outside the world's temporary home"
+    assert call["config_listing"] == [], "the stand-in listed a profile with contents"
+    if REAL_CALLER_CLAUDE_PROFILE:
+        assert Path(received) != Path(REAL_CALLER_CLAUDE_PROFILE).resolve()
 
 
 def test_no_call_carries_another_endpoints_key(world: World) -> None:
@@ -9381,8 +9579,8 @@ def spec_review_repeat_problems(workflow: str, spec_prompt: str = "") -> list[st
     """Criterion 3: draft and review repeat until a current review settles the rows or round three.
 
     Loop rows L2-11, L2-12, L3-4 and L3-5: the chain and the spec prompt must name the re-review,
-    the three-round limit and the fourth round's recorded form, and that form must be the one
-    `stage2.fourth_round_authorized` reads; no text lets a fourth round run without it.
+    the third round and the fourth round's recorded form, and that form must be the one
+    `stage2.round_authorized` reads; no text lets a further round run without a record.
     """
     problems: list[str] = []
     steps = draft_chain(workflow) or ""
@@ -9395,9 +9593,9 @@ def spec_review_repeat_problems(workflow: str, spec_prompt: str = "") -> list[st
         if not re.search(r"draft and review\s+repeat", between):
             problems.append("the draft chain shows the card after the second draft without a re-review.")
         if not re.search(r"third\s+review\s+round", between):
-            problems.append("the draft chain names no three-round limit.")
-        if not re.search(r"authorizes a\s+fourth\s+round", between) or "re-sliced" not in between:
-            problems.append("the draft chain does not leave round four to the maintainer or a re-slice.")
+            problems.append("the draft chain does not name the third round.")
+        if not re.search(r"authorizes a\s+further\s+round", between) or "re-sliced" not in between:
+            problems.append("the draft chain does not leave a further round to the maintainer or a re-slice.")
     after = section(spec_prompt, "## After the spec review")
     if not re.search(r"draft and review\s+repeat", after) or not re.search(r"third\s+review\s+round", after):
         problems.append("prompts/02-spec.md does not repeat draft and review up to the third round.")
@@ -9414,10 +9612,73 @@ def spec_review_repeat_problems(workflow: str, spec_prompt: str = "") -> list[st
     return problems
 
 
+def further_round_workflow_places(
+    workflow: str, agents: str, spec_prompt: str, review_prompt: str
+) -> dict[str, str | None]:
+    """The six instruction places that state the rule for rounds beyond the third."""
+    verb = re.search(r"^- `spec-review` — .*?(?=^- `)", workflow, re.M | re.S)
+    gate = re.search(r"\*\*Gate:\*\*.*?(?=\*\*Session:)", review_prompt, re.S)
+    return {
+        "the 2a phase row": table_row(workflow, "| 2a | Spec review"),
+        "the section on the spec review": section(workflow, "### The spec review before the plan card"),
+        "the verb list": verb.group(0) if verb else None,
+        "AGENTS.md phase row": table_row(agents, "| 2a | Spec-Review"),
+        "spec prompt": section(spec_prompt, "## After the spec review"),
+        "review prompt gate": gate.group(0) if gate else None,
+    }
+
+
+def further_round_text_problems(places: dict[str, str | None]) -> list[str]:
+    """Each place states the per-round record and keeps no fixed upper number of rounds."""
+    problems: list[str] = []
+    for name, text in places.items():
+        if not text:
+            problems.append(f"{name} anchor is missing.")
+            continue
+        flat = " ".join(text.split())
+        if not re.search(
+            r"(?:every|each) round beyond the third (?:needs its own (?:answered )?maintainer record|only by its own recorded maintainer answer)",
+            flat,
+            re.I,
+        ):
+            problems.append(f"{name} does not require a maintainer record for every round beyond the third.")
+        if re.search(r"at most \w+ (?:spec-review )?rounds|no round runs after|a fourth only|of three", flat, re.I):
+            problems.append(f"{name} states a fixed upper number of rounds.")
+    return problems
+
+
+def further_round_section_problems(name: str, text: str) -> list[str]:
+    """A section with the rule gives the numbered heading the runner accepts, and keeps re-slicing."""
+    flat = " ".join(text.split())
+    problems: list[str] = []
+    form = re.search(r"`Q-<n> · (Further spec-review round <N>)`", flat)
+    if form is None or not stage2.FURTHER_ROUND_TITLE.fullmatch(form.group(1).replace("<N>", "5")):
+        problems.append(f"{name} does not give the numbered heading the runner accepts.")
+    if not re.search(r"re-slic", flat):
+        problems.append(f"{name} no longer names re-slicing as the alternative.")
+    return problems
+
+
 def test_doctrine_repeats_review_after_edit() -> None:
-    """Criterion 3: the live chain repeats review after an edit and leaves the fourth round to the maintainer."""
-    workflow, _agents, spec_prompt, _review_prompt = spec_review_texts()
+    """Criterion 3: the live chain repeats review after an edit and leaves further rounds to the maintainer."""
+    workflow, agents, spec_prompt, review_prompt = spec_review_texts()
     assert spec_review_repeat_problems(workflow, spec_prompt) == []
+    places = further_round_workflow_places(workflow, agents, spec_prompt, review_prompt)
+    assert further_round_text_problems(places) == []
+    for name, text in places.items():
+        assert text is not None
+        flat = " ".join(text.split())
+        silent = re.sub(r"(?:every|each) round beyond the third", "a later round", flat, flags=re.I)
+        assert further_round_text_problems({name: silent}), f"{name} without the per-round rule must go red"
+        for cap in ("at most three rounds", "no round runs after the fourth", "2 of three"):
+            assert further_round_text_problems({name: f"{flat} {cap}"}), f"{name} with `{cap}` must go red"
+    for name in ("the section on the spec review", "spec prompt"):
+        text = places[name]
+        assert text is not None
+        assert further_round_section_problems(name, text) == []
+        for old, new in (("Further spec-review round <N>", "Extra round <N>"), ("re-slic", "re-draft")):
+            wounded = " ".join(text.split()).replace(old, new)
+            assert further_round_section_problems(name, wounded), f"a section without `{old}` must go red"
     planted = (
         workflow
         + "\nA fourth spec-review round runs without the maintainer's authorization when the loop demands it.\n"
@@ -9429,6 +9690,28 @@ def test_doctrine_repeats_review_after_edit() -> None:
         "Fourth spec-review round", "Extra round"
     )
     assert spec_review_repeat_problems(other_form, spec_prompt), "a form the runner does not read must go red"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "the 2a phase row",
+        "the section on the spec review",
+        "the verb list",
+        "AGENTS.md phase row",
+        "spec prompt",
+        "review prompt gate",
+    ],
+)
+def test_further_round_doctrine_covers_each_place(name: str) -> None:
+    """Every named place detects a planted omission of the per-round rule."""
+    places = further_round_workflow_places(*spec_review_texts())
+    assert places[name] is not None
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        places[name] = re.sub(r"(?:every|each) round beyond the third", "a later round", places[name], flags=re.I)
+    assert further_round_text_problems({name: places[name]}) == []
+    if name in ("the section on the spec review", "spec prompt"):
+        assert further_round_section_problems(name, places[name]) == []
 
 
 def test_spec_review_prompt_states_the_strict_answer_format() -> None:
@@ -10639,7 +10922,7 @@ def fourth_round_record(
 def test_fourth_round_is_not_released_by_wording(world: World, text: str) -> None:
     """L2-4, L2-9, L2-13: only a maintainer-answered fourth-round question that authorizes releases a round."""
     (world.root / "plans" / "changes" / "demo" / "decisions.md").write_text(text, encoding="utf-8")
-    assert not stage2.fourth_round_authorized(world.root, "demo")
+    assert not stage2.round_authorized(world.root, "demo", 4)
     seed_review_rounds(world, 3)
     world.script(claude=[{"stdout": rows(1)}])
     assert world.run("spec-review") == 2
@@ -10653,12 +10936,195 @@ def test_one_authorization_releases_exactly_one_extra_round(world: World) -> Non
         + fourth_round_record("Q-21", "authorized — another round"),
         encoding="utf-8",
     )
-    assert stage2.fourth_round_authorized(world.root, "demo")
+    assert stage2.round_authorized(world.root, "demo", 4)
     seed_review_rounds(world, 3)
     world.script(claude=[{"stdout": rows(1)}, {"stdout": rows(1)}])
     assert world.run("spec-review") == 0
     assert world.run("spec-review") == 2
     assert len(stage2.spec_review_blocks(world.text())) == 4
+
+
+def write_round_records(world: World, *records: str) -> None:
+    """The demo change's decisions.md holding exactly the given records."""
+    (world.root / "plans" / "changes" / "demo" / "decisions.md").write_text("".join(records), encoding="utf-8")
+
+
+def further_round_record(number: int | str, answer: str = "authorized", *, answered_by: str = "maintainer") -> str:
+    """A numbered further-round question; the record id follows the number so that ids stay distinct."""
+    return fourth_round_record(
+        f"Q-{number}", answer, answered_by=answered_by, title=f"Further spec-review round {number}"
+    )
+
+
+@pytest.mark.parametrize("rounds", [0, 1, 2])
+def test_first_three_spec_rounds_need_no_further_authorization(world: World, rounds: int) -> None:
+    """Criterion 1: rounds one to three run without any record."""
+    seed_review_rounds(world, rounds)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    assert len(stage2.spec_review_blocks(world.text())) == rounds + 1
+
+
+def test_existing_fourth_round_grant_remains_valid(world: World) -> None:
+    """Criterion 2: the original heading admits round four and no later round."""
+    write_round_records(world, fourth_round_record("Q-20", "authorized — one fourth round"))
+    assert stage2.review_round_open(world.root, "demo", 3, False)
+    assert not stage2.review_round_open(world.root, "demo", 4, False)
+    seed_review_rounds(world, 3)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+
+
+@pytest.mark.parametrize(
+    ("number", "answer"),
+    [(4, "authorized"), (5, '"Authorized — round five"'), (6, "AUTHORISED"), (12, "'authorised'")],
+)
+def test_numbered_further_round_grants(world: World, number: int, answer: str) -> None:
+    """Criterion 3: a numbered record for the next round admits it, round four and rounds past five included."""
+    write_round_records(world, further_round_record(number, answer))
+    seed_review_rounds(world, number - 1)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    assert len(stage2.spec_review_blocks(world.text())) == number
+
+
+@pytest.mark.parametrize(("rounds", "named"), [(4, 6), (5, 5), (3, 5)], ids=["early", "used", "skipping"])
+def test_further_round_grant_only_releases_named_round(world: World, rounds: int, named: int) -> None:
+    """Criterion 4: a record for another round admits nothing."""
+    write_round_records(world, further_round_record(named))
+    seed_review_rounds(world, rounds)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 2
+    assert world.calls() == []
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        "",
+        "# Decisions\n\nA note: `Q-<n> · Further spec-review round {n}` answered `authorized` releases it.\n",
+        "declined",
+        "agent",
+    ],
+    ids=["missing", "quoted-rule", "declined", "not-the-maintainer"],
+)
+@pytest.mark.parametrize("rounds", [3, 4])
+def test_further_round_refusal_names_required_record(
+    world: World, capsys: pytest.CaptureFixture[str], rounds: int, record: str
+) -> None:
+    """Criterion 5: without a qualifying record the verb refuses and names the heading and the number."""
+    number = rounds + 1
+    if record == "declined":
+        record = further_round_record(number, "declined — not authorized")
+    elif record == "agent":
+        record = further_round_record(number, answered_by="agent")
+    write_round_records(world, record.replace("{n}", str(number)))
+    seed_review_rounds(world, rounds)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 2
+    error = capsys.readouterr().err
+    assert f"`Q-<n> · Further spec-review round {number}`" in error
+    assert ("`Q-<n> · Fourth spec-review round`" in error) is (rounds == 3)
+    assert "of three" not in error and "after the fourth" not in error
+    assert world.calls() == []
+
+
+@pytest.mark.parametrize(
+    ("title", "admitted"),
+    [
+        ("FURTHER Spec-Review ROUND 5", True),
+        ("Further spec-review round 50", False),
+        ("Further spec-review round 05", False),
+        ("Further spec-review round 5 and 6", False),
+        ("Further spec-review round 5.", False),
+        ("A Further spec-review round 5", False),
+    ],
+)
+def test_numbered_round_heading_matches_whole_canonical_number(world: World, title: str, admitted: bool) -> None:
+    """Criterion 9: the whole title with a canonical number, case ignored."""
+    write_round_records(world, fourth_round_record("Q-20", "authorized", title=title))
+    assert stage2.round_authorized(world.root, "demo", 5) is admitted
+
+
+def test_fallback_recheck_needs_no_additional_round_grant(world: World) -> None:
+    """Criterion 6: the Opus re-check of a fallback stays in its round and needs no further record."""
+    blocks = [opus_review_block(world, 1) for _ in range(3)]
+    blocks.append(fallback_review_block(world, TEST_LADDER[0]))
+    world.write_findings(*blocks)
+    write_round_records(world)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    kept, _left_out = stage2.qualifying_reviews(world.text())
+    assert len(kept) == 5 and stage2.review_rounds(kept) == 4
+
+
+def test_further_round_preserves_review_currency(world: World) -> None:
+    """Criterion 7: the newest further review is judged by fingerprint and detail answers as before."""
+    detail_decisions_spec(world)
+    write_round_records(world, further_round_record(5))
+    world.write_findings(
+        *[opus_review_block(world, 1) for _ in range(4)],
+        detail_review_block(world, [("S-1", "MINOR", "open")]),
+    )
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 5 and admission.review_problem is None
+    commit_detail_body(world, decisions_body(decisions="[DETAIL] S-1: Answer and reason."), "a detail answer")
+    assert stage2.review_admission(world.root, "demo").review_problem is None
+    commit_detail_body(
+        world, decisions_body(criterion="Changed.", decisions="[DETAIL] S-1: Answer and reason."), "another edit"
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None and "is stale" in problem
+
+
+def refused_admission(world: World, rounds: int, kind: str) -> str:
+    """The admission refusal of the given kind after `rounds` review rounds."""
+    detail_decisions_spec(world)
+    severity = {"blocker": "BLOCKER", "ambiguity": "[AMBIGUITY]"}.get(kind, "MINOR")
+    world.write_findings(
+        *[opus_review_block(world, 1) for _ in range(rounds - 1)],
+        detail_review_block(world, [("S-1", severity, "open")]),
+    )
+    if kind == "stale":
+        commit_detail_body(world, decisions_body(criterion="First edit."), "first edit")
+        commit_detail_body(world, decisions_body(criterion="Second edit."), "second edit")
+    elif kind == "detail":
+        commit_detail_body(
+            world, decisions_body(criterion="Changed.", decisions="None open.\n[DETAIL] S-1: Answer."), "mixed edit"
+        )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None
+    expected = {"stale": "is stale", "detail": "`[DETAIL]` answer", "blocker": "BLOCKER row S-1"}
+    assert expected.get(kind, "open ambiguity row S-1") in problem
+    return problem
+
+
+@pytest.mark.parametrize("kind", ["stale", "blocker", "detail", "ambiguity"])
+@pytest.mark.parametrize("rounds", [3, 4])
+def test_implement_refusals_name_next_round_remedy(world: World, rounds: int, kind: str) -> None:
+    """Criterion 10: without a grant each refusal names the next round's record and re-slicing."""
+    problem = refused_admission(world, rounds, kind)
+    assert f"`Q-<n> · Further spec-review round {rounds + 1}`" in problem
+    assert ("`Q-<n> · Fourth spec-review round`" in problem) is (rounds == 3)
+    assert "re-sliced" in problem
+    assert "of three" not in problem and "after the fourth" not in problem
+
+
+@pytest.mark.parametrize("rounds", [3, 4])
+def test_ambiguity_refusal_retains_settlement(world: World, rounds: int) -> None:
+    """Criterion 13: the settlement record stays a remedy beside a further round."""
+    assert "`Q-<n> · Ambiguity S-1`" in refused_admission(world, rounds, "ambiguity")
+
+
+@pytest.mark.parametrize("kind", ["stale", "blocker", "detail", "ambiguity"])
+@pytest.mark.parametrize("rounds", [3, 4])
+def test_granted_next_round_remedies(world: World, rounds: int, kind: str) -> None:
+    """Criterion 14: with a grant the remedy is the new review, with the released and the completed count."""
+    write_round_records(world, further_round_record(rounds + 1))
+    problem = refused_admission(world, rounds, kind)
+    assert "scripts/stage2.py spec-review demo" in problem
+    assert f"round {rounds + 1} is released and {rounds} spec-review rounds have run" in problem
+    assert "Q-<n>" not in problem and "of three" not in problem and "after the fourth" not in problem
 
 
 def test_the_morning_inventory_takes_no_verb(world: World, capsys: pytest.CaptureFixture[str]) -> None:
@@ -36292,9 +36758,18 @@ def test_repair_scope_saved_ref_contains_refusal_reason(world: World) -> None:
     assert "src/stray.txt" in git(world.root, "show", "-s", "--format=%B", ref)
 
 
+def _archived_or_active_plan(change: str) -> Path:
+    """A change's plan: in its active folder, or in its one archived copy (closed changes are archived)."""
+    active = REPO_ROOT / "plans" / "changes" / change / "plan.md"
+    if active.is_file():
+        return active
+    (archived,) = sorted((REPO_ROOT / "plans" / "changes" / "archive").glob(f"*-{change}/plan.md"))
+    return archived
+
+
 def test_repair_plan_directory_grant_matches_spec() -> None:
     """The plan must not grant descendants of a bare tracked directory."""
-    plan = (REPO_ROOT / "plans/changes/repair-scope-guard/plan.md").read_text(encoding="utf-8")
+    plan = _archived_or_active_plan("repair-scope-guard").read_text(encoding="utf-8")
     step = plan.split("\n2. ", 1)[1].split("\n3. ", 1)[0]
     assert "only for slash-ended directories" in step
     assert "existing tracked directories" not in step
@@ -38610,7 +39085,8 @@ def test_detail_restriction_remedy_matches_round(world: World) -> None:
         world, decisions_body(criterion="Changed.", decisions="None open.\n[DETAIL] S-1: Answer."), "answer and edit"
     )
     problem = stage2.review_admission(world.root, "demo").review_problem or ""
-    assert "2 of three" in problem and "authorizes a fourth" not in problem
+    assert "2 spec-review rounds have run" in problem and "of three" not in problem
+    assert "Further spec-review round" not in problem
 
 
 def test_legacy_detail_with_other_edit_keeps_final_draft(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -39136,3 +39612,27 @@ def test_explore_scrubs_stored_key_from_failed_call(
     captured = capsys.readouterr()
     assert "short-key" not in captured.out + captured.err
     assert "short-key" not in world.research.read_text()
+
+
+def test_fallback_refusal_names_free_recheck(world: World) -> None:
+    """An open blocker in a fallback needs the same-round re-check, not a grant."""
+    detail_decisions_spec(world)
+    world.write_findings(
+        *[opus_review_block(world, 1) for _ in range(3)],
+        detail_review_block(world, [("S-1", "BLOCKER", "open")], kind="fallback"),
+    )
+    write_round_records(world)
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.recheck and admission.review_problem is not None
+    assert "free Opus re-check" in admission.review_problem
+    assert "authorizes round" not in admission.review_problem and "re-sliced" not in admission.review_problem
+
+
+def test_doctrine_missing_review_prompt_marker_is_named() -> None:
+    """A renamed gate marker reports the missing anchor rather than crashing."""
+    workflow, agents, spec_prompt, review_prompt = spec_review_texts()
+    review_prompt = review_prompt.replace("**Gate:**", "**Renamed:**", 1)
+    places = further_round_workflow_places(workflow, agents, spec_prompt, review_prompt)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        places["review prompt gate"] = "The anchor was silently replaced."
+    assert further_round_text_problems(places) == ["review prompt gate anchor is missing."]

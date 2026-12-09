@@ -10,6 +10,11 @@ sits on PATH, where the runner may never reach Pi; the wrapper stand-in is what
 window, starts a real CLI or reaches a model endpoint; the platform check is
 stubbed, so the suite runs on a machine that has no Terminal at all.
 
+The night section (plans/changes/night-allow-list) runs the `/night` entry
+point (`scripts/night_session.py`) in-process against a matching checkout of
+its own, with the same `osascript` stand-in, and holds it to the shared
+dispatch, the calling profile and its refusals.
+
 Each test comes with its fault: the fault that must turn it red is planted one
 variant at a time and named in the test.
 """
@@ -17,6 +22,7 @@ variant at a time and named in the test.
 from __future__ import annotations
 
 import datetime as dt
+import io
 import json
 import os
 import re
@@ -26,6 +32,7 @@ import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -34,8 +41,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import atomic_test_log  # noqa: E402
+import night_session  # noqa: E402
 import stage2  # noqa: E402
 import stage2_session  # noqa: E402
+import terminal_dispatch  # noqa: E402
 from atomic_test_log import read_records  # noqa: E402
 from terms_fixtures import admissible_terms  # noqa: E402
 
@@ -1240,3 +1249,242 @@ def test_the_amendment_moved_into_the_decision_record() -> None:
     assert re.search(r"^status: accepted$", head, re.M) and re.search(r"^provenance: human-decided$", head, re.M)
     draft = REPO_ROOT / "plans" / "changes" / "stage2-session" / "adr-0007-session-amendment.md"
     assert re.search(r"^Status: moved .*ADR 0012", draft.read_text(encoding="utf-8"), re.M | re.S)
+
+
+# ---------------------------------------------------------------------------
+# The /night entry point (plans/changes/night-allow-list)
+# ---------------------------------------------------------------------------
+
+NIGHT_ORIGIN_SSH = "git@github.com:bicycle-brakes/monotrope.git"
+
+
+@pytest.fixture
+def night_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
+    """A matching checkout of the listed repository, a calling profile with its launcher, the osascript stand-in."""
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    program = bin_dir / "osascript"
+    rendered = LAUNCH_STAND_IN.replace("@PYTHON@", sys.executable)
+    rendered = rendered.replace(atomic_test_log.MARKER, ATOMIC_LOG_SOURCE)
+    program.write_text(rendered, encoding="utf-8")
+    program.chmod(0o755)
+    (bin_dir / "scenario.json").write_text(json.dumps({"osascript": [{}]}), encoding="utf-8")
+    repo = tmp_path / "checkout"
+    repo.mkdir()
+    git(repo, "init", "--quiet", "--initial-branch=main")
+    git(repo, "remote", "add", "origin", NIGHT_ORIGIN_SSH)
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    shutil.copy(REPO_ROOT / "tools/claude-code/night.py", profile / "night.py")
+    shutil.copy(REPO_ROOT / "tools/claude-code/night-settings.json", profile / "night-settings.json")
+    git_dir = tmp_path / "gitbin"
+    git_dir.mkdir()
+    (git_dir / "git").symlink_to(shutil.which("git"))
+    monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{git_dir}")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(profile))
+    monkeypatch.delenv("HARNESS_UNATTENDED", raising=False)  # a night run's own marker must not refuse these cases
+    monkeypatch.setattr(night_session, "on_macos", lambda: True)
+    monkeypatch.chdir(repo)
+    return SimpleNamespace(root=repo, profile=profile, bin_dir=bin_dir, monkey=monkeypatch)
+
+
+def night_osascript_calls(ws: SimpleNamespace) -> list[dict]:
+    log = ws.bin_dir / "calls.jsonl"
+    if not log.exists():
+        return []
+    return [call for call in read_records(log) if call["name"] == "osascript"]
+
+
+def night_terminal_command(ws: SimpleNamespace) -> str:
+    """What the shared dispatch handed to Terminal, as the stand-in recorded it."""
+    (call,) = night_osascript_calls(ws)
+    assert len(call["argv"]) == 2, call["argv"]
+    return call["argv"][1]
+
+
+def test_night_dispatch_preserves_directory_and_interactive_prompt(night_world: SimpleNamespace) -> None:
+    """Criterion 6: the window opens in the invoking directory, with the calling profile's launcher and the message as the first prompt of an interactive session.
+
+    The fault: the invocation changes the directory, mangles the message, or starts a
+    headless session.
+    """
+    assert night_session.main(["--", "continue the change"]) == 0
+    words = shlex.split(night_terminal_command(night_world))
+    assert words[:5] == ["cd", str(night_world.root), "&&", "exec", "/usr/bin/env"], words
+    assert words[-4:] == ["python3", str(night_world.profile / "night.py"), "--", "continue the change"], words
+    for flag in ("-p", "--print", "--settings", "--permission-mode"):
+        assert flag not in words, f"the session must stay interactive; {flag} leaked into the command"
+
+
+def test_night_dispatch_accepts_worktree_root_with_trailing_space(night_world: SimpleNamespace) -> None:
+    repo = night_world.root.with_name("checkout ")
+    night_world.root.rename(repo)
+    night_world.monkey.chdir(repo)
+    assert night_session.main(["--", "continue"]) == 0
+    assert shlex.split(night_terminal_command(night_world))[1] == str(repo)
+
+
+@pytest.mark.parametrize(
+    ("fault", "origin"),
+    [
+        ("plain", None),
+        ("no-origin", ""),
+        ("other-origin", "https://github.com/other/elsewhere.git"),
+        ("unparsable-origin", "../just-a-sibling"),
+    ],
+    ids=["non-git", "no-origin", "other-origin", "unparsable-origin"],
+)
+def test_night_refuses_outside_repository(
+    night_world: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    fault: str,
+    origin: str | None,
+) -> None:
+    """Criterion 7: outside a matching checkout /night explains the restriction and opens no window.
+
+    The fault: a window opens, or the refusal does not say why.
+    """
+    if fault == "plain":
+        plain = night_world.root.parent / "plain"
+        plain.mkdir()
+        monkeypatch.chdir(plain)
+    elif fault == "no-origin":
+        git(night_world.root, "remote", "remove", "origin")
+    else:
+        git(night_world.root, "remote", "set-url", "origin", origin)
+    assert night_session.main(["--", "continue the change"]) == 2
+    assert "matching checkout" in capsys.readouterr().err
+    assert night_osascript_calls(night_world) == []
+
+
+@pytest.mark.parametrize(
+    "argv",
+    [[], ["--"], ["--", ""], ["--", "   "], ["  ", " "]],
+    ids=["none", "separator", "empty", "blank", "whitespace-words"],
+)
+def test_night_refuses_empty_message(
+    night_world: SimpleNamespace, argv: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 8: without a message /night refuses and opens no window.
+
+    The fault: an empty message dispatches.
+    """
+    assert night_session.main(argv) == 2
+    assert "message" in capsys.readouterr().err
+    assert night_osascript_calls(night_world) == []
+
+
+def test_night_dispatch_failure_is_reported(night_world: SimpleNamespace, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 11: a dispatch Terminal does not accept is reported as a failure.
+
+    The fault: a failed dispatch is reported as successful or silently ignored.
+    """
+    (night_world.bin_dir / "scenario.json").write_text(
+        json.dumps({"osascript": [{"exit": 1, "stderr": "execution error: Terminal not allowed."}]}),
+        encoding="utf-8",
+    )
+    assert night_session.main(["--", "continue the change"]) == 1
+    captured = capsys.readouterr()
+    assert "Terminal dispatch failed" in captured.err
+    assert "Terminal not allowed" in captured.err
+    assert "accepted" not in captured.out, "a failed dispatch must not be reported as accepted"
+
+
+def test_night_uses_shared_terminal_dispatch(night_world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 13: the window is opened by the one shared dispatch, carrying its AppleScript.
+
+    The fault: a separate terminal-opening AppleScript is introduced, or the shared
+    dispatch is bypassed.
+    """
+    seen: list[tuple[str, str]] = []
+    real = terminal_dispatch.dispatch
+
+    def recording(terminal: str, script, command: str, *args: object, **kwargs: object):
+        seen.append((Path(script).read_text(encoding="utf-8"), command))
+        return real(terminal, script, command, *args, **kwargs)
+
+    monkeypatch.setattr(terminal_dispatch, "dispatch", recording)
+    assert night_session.main(["--", "continue the change"]) == 0
+    assert len(seen) == 1, "the launch went around the shared dispatch"
+    assert seen[0][0] == terminal_dispatch.APPLESCRIPT, "/night carried an AppleScript of its own"
+    assert len(night_osascript_calls(night_world)) == 1
+
+
+def test_night_preserves_caller_profile(
+    night_world: SimpleNamespace,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+) -> None:
+    """Criterion 18: the new session keeps the caller's CLAUDE_CONFIG_DIR, so the launcher reads that profile's settings.
+
+    The fault: the variable is lost or changed and the new session uses another profile.
+    """
+    other = tmp_path / "other-profile"
+    other.mkdir()
+    shutil.copy(night_world.profile / "night.py", other / "night.py")
+    shutil.copy(night_world.profile / "night-settings.json", other / "night-settings.json")
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(other))
+    assert night_session.main(["--", "continue the change"]) == 0
+    words = shlex.split(night_terminal_command(night_world))
+    assert f"CLAUDE_CONFIG_DIR={other}" in words, words
+    assert str(other / "night.py") in words, "the launcher of the calling profile is what runs"
+    assert str(night_world.profile / "night.py") not in words, "another profile's launcher leaked in"
+
+    (other / "night.py").unlink()
+    (night_world.bin_dir / "calls.jsonl").unlink()
+    assert night_session.main(["--", "continue the change"]) == 2
+    assert "install" in capsys.readouterr().err
+    assert night_osascript_calls(night_world) == [], "a missing launcher still opened a window"
+
+
+@pytest.mark.parametrize("caller", [None, "", "profile with spaces"])
+def test_night_terminal_preserves_profile_presence(tmp_path: Path, caller: str | None) -> None:
+    """The terminal's inherited profile must not replace the caller's value or absence."""
+    launcher = tmp_path / "launcher.py"
+    launcher.write_text("import json, os\nprint(json.dumps(os.environ.get('CLAUDE_CONFIG_DIR')))\n", encoding="utf-8")
+    command = night_session.terminal_command(tmp_path, launcher, caller, "message")
+    environment = os.environ.copy()
+    environment["CLAUDE_CONFIG_DIR"] = "terminal-profile"
+    result = subprocess.run(command, shell=True, env=environment, capture_output=True, text=True, check=True)
+    assert json.loads(result.stdout) == caller
+
+
+def test_night_refuses_unattended_invocation(night_world: SimpleNamespace, capsys: pytest.CaptureFixture[str]) -> None:
+    """Only a person opens a night session: under `HARNESS_UNATTENDED=1` the entry point refuses.
+
+    The fault: a night session's model, allowed `python3 scripts/*`, runs the entry point
+    directly and opens another night session.
+    """
+    night_world.monkey.setenv("HARNESS_UNATTENDED", "1")
+    assert night_session.main(["--", "continue"]) == 2
+    assert "unattended" in capsys.readouterr().err.lower()
+    assert night_osascript_calls(night_world) == []
+
+
+def test_night_checks_installed_fragment(night_world: SimpleNamespace, capsys: pytest.CaptureFixture[str]) -> None:
+    """/night checks the checkout against the fragment beside the installed launcher, the one the new session uses.
+
+    The fault: /night validates the checkout's own fragment while the installed copy — stale
+    or listing other repositories — gives the new session different permissions.
+    """
+    fragment = night_world.profile / "night-settings.json"
+    data = json.loads(fragment.read_text(encoding="utf-8"))
+    data["nightRepositories"] = []
+    fragment.write_text(json.dumps(data), encoding="utf-8")
+    assert night_session.main(["--", "continue"]) == 2
+    assert "matching checkout" in capsys.readouterr().err
+    assert night_osascript_calls(night_world) == [], "a checkout the installed fragment omits still opened a window"
+
+
+def test_night_stdin_preserves_message(night_world: SimpleNamespace, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The start message reaches the entry point on standard input, never as a hand-quoted shell line.
+
+    The fault: `--stdin` is not read, so the message's quotes, substitutions and newlines
+    depend on the model quoting a shell line correctly.
+    """
+    message = "'$(echo never-run)' \"quoted\" ; `tick`\nsecond line"
+    monkeypatch.setattr(sys, "stdin", io.StringIO(message + "\n"))
+    assert night_session.main(["--stdin"]) == 0
+    assert shlex.split(night_terminal_command(night_world))[-1] == message
