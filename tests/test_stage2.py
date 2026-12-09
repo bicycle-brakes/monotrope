@@ -38962,13 +38962,21 @@ def test_flash_spec_round_criterion_5(world: World, monkeypatch: pytest.MonkeyPa
 
 def test_flash_spec_round_criterion_6(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     repository = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
-    # The registry is runner-held: the orchestrator adds the declaration after the implement attempt.
-    # Once it is there, this runs the repository's own declaration.
-    declared = (repository.get("spec_review") or {}).get("first_round") or shipped_first_round()
+    declared = (repository.get("spec_review") or {}).get("first_round")
+    assert declared, "the shipped spec_review.first_round declaration is missing"
     fake = flash_world(world, monkeypatch, declaration=declared)
     assert world.run("spec-review") == 0
     assert {call["model"] for call in fake.calls} == {"deepseek-v4.1-flash"}
     assert [item["role"] for item in flash_record(world)["passes"]] == FLASH_LABELS
+
+
+def test_flash_default_declaration_cannot_be_masked_by_fixture(
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "model-endpoints.yaml").write_text("spec_review: {}\n", encoding="utf-8")
+    monkeypatch.setitem(test_flash_spec_round_criterion_6.__globals__, "REPO_ROOT", tmp_path)
+    with pytest.raises(AssertionError, match="shipped spec_review.first_round declaration is missing"):
+        test_flash_spec_round_criterion_6(world, monkeypatch)
 
 
 def test_flash_spec_round_criterion_7(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

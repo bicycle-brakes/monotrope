@@ -797,9 +797,56 @@ Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | tests/test_stage2.py::test_flash_spec_round_criterion_6 | If the shipped `spec_review.first_round` declaration is removed, this test substitutes its own fixture and still passes. The runner then refuses an eligible spec review because the declaration is missing, so the test cannot catch the loss of the required default configuration. Mechanism: fixture-masks-missing-declaration; Choke point: test_flash_spec_round_criterion_6 (criterion 6) | Codex | taken | — |
+| F-1 | MAJOR | SPEC | base | tests/test_stage2.py::test_flash_spec_round_criterion_6 | If the shipped `spec_review.first_round` declaration is removed, this test substitutes its own fixture and still passes. The runner then refuses an eligible spec review because the declaration is missing, so the test cannot catch the loss of the required default configuration. Mechanism: fixture-masks-missing-declaration; Choke point: test_flash_spec_round_criterion_6 (criterion 6) | Codex | fixed — tests/test_stage2.py::test_flash_default_declaration_cannot_be_masked_by_fixture | yes — the criterion-6 test now fails when the shipped declaration is missing (repair attempt 1, accepted by hand: its full make verify was green and only the fixed line was missing) |
 
 Reviewed commit: e2f1740dcb552e57b7d7e2913a9b849dc9581f92
 
 Phase 6 verdict: codex 01a258e8-0245-7ef1-9c01-02b3a90bccb9, 2026-12-09
 Reviewer session: codex 01a258e8-0245-7ef1-9c01-02b3a90bccb9 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 7165 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_stage2.py` +2 -3
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it
+> - F-1: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-1-20261209T090213286478Z-56705241.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1483 files, 7169 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_stage2.py` +9 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it
+> - F-1: tests/test_stage2.py::test_flash_default_declaration_cannot_be_masked_by_fixture: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-2-20261209T090213286478Z-56705241.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1483 files, 7174 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-3-20261209T090213286478Z-56705241.md
+> ```
