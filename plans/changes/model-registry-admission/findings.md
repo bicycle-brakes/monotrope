@@ -1270,3 +1270,91 @@ Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1513 files, 7245 commits, 12 rules.
 
 Runner restoration, 2026-12-09: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1513 files, 7287 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/model_admission.py:decide; scripts/stage2_availability.py:research_declaration_problem | A direct admission decision for `glm-coding-plan/glm-5.3-flash` returns no refusal when its subscription has expired, because subscription terms are checked only when the caller opts in. An endpoint with no named terms rule can likewise pass when `terms` is false. The shared boundary must enforce the applicable rule itself. Mechanism: optional-endpoint-terms; Choke point: model_admission.decide (criteria 5–6) | Codex | fixed — tests/test_model_registry_admission.py::test_endpoint_terms_are_enforced_without_caller_opt_in, tests/test_model_registry_admission.py::test_research_declaration_enforces_subscription_terms | — |
+| F-2 | BLOCKER | SPEC | base | plans/changes/model-registry-admission/spec.md criterion 2 and Open decisions S-25; scripts/model_registry.py:_manual | [DIVERGENT] Criterion 2 requires every manual `phase` to be a non-empty string, while detail S-25 says a whole number is accepted and read as text. For `phase: 5`, the current implementation refuses the value, satisfying the criterion but contradicting the recorded detail. Mechanism: contradictory-manual-phase-contract | Codex | fixed — not a test — detail S-25 is amended in spec.md and decisions.md: `phase` is a non-empty string as criterion 2 says, the committed registry quotes its phases (c8ccf070b), and the refusal is pinned by tests/test_model_registry_admission.py::test_registry_validation_refuses_missing_and_malformed_records | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s Flash selection size from three to two — catches without switch: yes; the unconditional assertion requires both Flash size constants to equal three.
+
+Reviewed commit: c8ccf070b5ad83f4dfefee632cc89e6779ff2418
+
+Phase 6 verdict: codex 01a25c36-a37b-7611-ba41-4af75cff4164, 2026-12-09
+Reviewer session: codex 01a25c36-a37b-7611-ba41-4af75cff4164 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1513 files, 7290 commits, 12 rules.
+
+Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1513 files, 7300 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | tests/test_model_registry_admission.py::parity_problems; scripts/stage2.py | The registry parity check ignores `exit_status` when comparing failure patterns. Adding a restrictive status list such as `[999]` to the valid `opencode-go` pattern still passes the check, although the registry would reject a matching rate-limit line at exit status 1 while the active runner recognizes it. Mechanism: failure-pattern-parity; Choke point: parity_problems (criterion 20) | Codex | fixed — guard test — tests/test_model_registry_failure_parity.py::test_failure_pattern_parity_detects_restrictive_exit_status | yes — measured by the orchestrator on 2026-12-09: with the `exit_status` clause removed from `parity_problems` the test fails ("exit status divergence passed"), with it 45 tests pass |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s Flash selection size from three to two — catches without switch: yes, because the test restores the production constant captured at import and asserts that it equals three.
+
+Reviewed commit: 468da4aa57ca451455947f85008a1f2440bdd28e
+
+Phase 6 verdict: codex 01a25c84-db3a-7930-b855-d100eb744731, 2026-12-09
+Reviewer session: codex 01a25c84-db3a-7930-b855-d100eb744731 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1513 files, 7305 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_model_registry_admission.py` +17 -2
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_model_registry_admission.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - F-1: tests/test_model_registry_admission.py::test_failure_pattern_parity_detects_restrictive_exit_status: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-1-20261209T215610128227Z-5a470a6b.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1513 files, 7309 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_model_registry_admission.py` +0 -7
+> - `tests/test_model_registry_failure_parity.py` +10 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_model_registry_admission.py`, `tests/test_model_registry_failure_parity.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: gate `leerprobe` (block) did not run to the end: sh was stopped by the runner's tool limit after 5 minutes
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-2-20261209T215610128227Z-5a470a6b.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1514 files, 7309 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_model_registry_admission.py`, `tests/test_model_registry_failure_parity.py`; extra ruff targets none beyond the cheap checks; gates `leerprobe` (block), `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner targeted checks: gate `leerprobe` (block) did not run to the end: sh was stopped by the runner's tool limit after 5 minutes
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-3-20261209T215610128227Z-5a470a6b.md
+> ```

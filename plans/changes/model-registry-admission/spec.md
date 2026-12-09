@@ -148,7 +148,7 @@ A validated model registry reader, one shared fail-closed admission boundary and
 
 [DETAIL] S-24: `steps.explore` is a class dispatch, not a route step: it carries exactly `by_class` and needs no `data_class`; any other key on it (a planted `data_class` or `routes`) is refused.
 
-[DETAIL] S-25: values are normalised as `yaml.safe_load` gives them: `phase` may be a string or a whole number and is read as text; `date` may be a YAML date or a `YYYY-MM-DD` string; `round` is a positive whole number. A malformed manual entry is one that lacks `phase` or `model`, has an empty one, or carries another key.
+[DETAIL] S-25: `phase` is a non-empty string, as criterion 2 says; a whole number is refused, and the committed registry quotes its manual phases (amended 2026-12-09 after phase-6 rows F-2, decisions.md). The other values are normalised as `yaml.safe_load` gives them: `date` may be a YAML date or a `YYYY-MM-DD` string; `round` is a positive whole number. A malformed manual entry is one that lacks `phase` or `model`, has an empty one, or carries another key.
 
 [DETAIL] S-26: the remaining mappings are closed too: a route step holds exactly `data_class` and a non-empty `routes` list (`spec_review` may also hold `first_round`); `reviewer_timeout_seconds` is refused on a route step; step names and `stage1` names are the committed ones; the top level holds exactly `schema_version` and the eight sections. An unknown step, key or top-level name is refused.
 
