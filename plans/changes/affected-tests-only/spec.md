@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-s3kf
@@ -33,7 +33,7 @@ Add measured test coverage to the existing targeted check (bead `coding-harness-
 
 ## Terms
 
-**Coverage map**: local per-test observations of executed production files from a complete full test run. **Code snapshot**: a hash of the tracked Python file contents at one commit. A map is matched against the targeted check’s `against` commit. **Slip**: an observed green targeted run followed by a red full run on the same measurable tree, configuration and repository.
+**Coverage map**: local per-test observations of executed production files from a complete full test run. **Snapshot**: the exact `verify_run.tree_snapshot` identity recorded in decision Q-2; its practical reuse is under decision below. **Slip**: an observed green targeted run followed by a red full run on the same measurable tree, configuration and repository.
 
 ## Acceptance criteria
 
@@ -45,10 +45,10 @@ Criteria 3 and 5 retain the maintainer’s recorded identity pending clarificati
 2. When coverage data is missing, stale, incomplete, incompatible or unreadable, selection behaves as it did without coverage data.
    *Refuted by:* a broken map causes a narrower selection, failure to select, or a new refusal.
    *Basis:* `decisions.md#Q-2`
-3. When a coverage-enabled full verification succeeds with all tracked Python files equal to HEAD and complete data from every worker and each measured Python child process, its local coverage map is published only after the entire verification succeeds for that checkout and HEAD snapshot. A child inheriting the measurement environment is attributed to the test file that started it.
+3. When a coverage-enabled full verification succeeds on the exact measured baseline with complete data from every worker and every Python child process that left data, its local coverage map is published only after the entire verification succeeds for that checkout and measured baseline.
    *Refuted by:* a successful complete run leaves no usable map for its snapshot.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-4`
-4. If a coverage-enabled full verification fails, is interrupted, changes its snapshot, or cannot combine complete worker and inheriting Python child-process data, it does not publish that run as a valid map.
+4. If a coverage-enabled full verification fails, is interrupted, changes its snapshot, or cannot combine complete worker data and the data left by Python child processes, it does not publish that run as a valid map.
    *Refuted by:* a partial or mixed map is accepted as complete.
    *Basis:* `decisions.md#Q-2`, `decisions.md#Q-4`
 5. While a map is used, it is scoped to the checkout and keyed by the exact `verify_run.tree_snapshot` identity of the measured baseline (decision Q-2).
@@ -66,17 +66,20 @@ Criteria 3 and 5 retain the maintainer’s recorded identity pending clarificati
 9. When coverage is collected, coverage.py locked in the development dependencies writes native data under `${XDG_STATE_HOME:-~/.local/state}/coding-harness/coverage/<checkout>/` without a hosted service; the format of the map read by the selector remains subject to the decision below.
    *Refuted by:* another tracer, an unlocked dependency, a non-native collection format or remote collection is used.
    *Basis:* `decisions.md#Q-4`
-10. When the kit is built, every new coverage map module and test plugin is listed as a mechanism and its empty-repository probe passes without coverage.py installed.
-    *Refuted by:* a new module or plugin lacks a mechanism entry, or the probe fails without coverage.py.
+10. When the kit is built, every new coverage map module and test plugin is listed as a mechanism and the empty-repository probe passes.
+    *Refuted by:* a new module or plugin lacks a mechanism entry or the probe fails.
+    *Basis:* `decisions.md#Q-6`
+18. When coverage.py imports are blocked, the plugin and map module load and the selector falls back with a notice.
+    *Refuted by:* a blocked import prevents loading or selection, or the notice is absent.
     *Basis:* `decisions.md#Q-6`
 11. When the pull request reports results, it reports three repetitions at six workers for each of three named deltas (a script, a test file and shared infrastructure), their selection and duration against the 1,340-second test-file baseline of 2026-12-07, alongside the 2,274-second full-check baseline, stating that no post-merge runs have yet been counted, identifying incomplete evidence and excluding implement-route checks.
-    *Refuted by:* the comparison, date, zero-runs disclosure or incomplete-evidence disclosure is missing.
+    *Refuted by:* the comparison, date, zero-runs disclosure or incomplete-evidence disclosure is missing, fewer than three deltas or repetitions are reported, a worker count other than six is used, or implement-route checks are included.
     *Basis:* `decisions.md#Q-5`, `decisions.md#Q-7`
 12. While this pull request and its edited documents describe a slip, they treat it as a selector correctness finding rather than an accepted minor limit.
     *Refuted by:* the pull request accepts a recorded miss as a minor limit.
     *Basis:* `decisions.md#Q-5`
-14. When the slip report is run, it includes a separate count of coverage-selected runs with incomplete or uncountable evidence disclosed.
-    *Refuted by:* coverage-selected runs cannot be distinguished in the report or incomplete evidence is omitted.
+14. When the slip report is run, it counts runs that read a valid map and their slips separately, with incomplete or uncountable evidence disclosed.
+    *Refuted by:* either count is missing, runs that merely read a valid map are excluded, or incomplete evidence is omitted.
     *Basis:* `decisions.md#Q-5`, `decisions.md#Q-7`
 15. When a coverage-enabled verification finishes, only the full test suite contributes coverage and the map is published after all verification gates pass, including for an explicitly enabled manual run.
     *Refuted by:* a later failed gate leaves a published map, the ruleset test session contaminates it, or a successful enabled manual verification does not publish.
@@ -87,9 +90,14 @@ Criteria 3 and 5 retain the maintainer’s recorded identity pending clarificati
 17. When a receiving repository enables coverage collection, it can load the delivered plugin and is told to declare coverage.py and load that plugin in its own test configuration.
     *Refuted by:* the delivered plugin is missing or the documented setup cannot activate it.
     *Basis:* `decisions.md#Q-6`, `decisions.md#Q-7`
+19. When a measured test starts a Python child that executes a production file, the map associates that file with the starting test file.
+    *Refuted by:* a fixture map associates the file with no test file or with every test file.
+    *Basis:* `decisions.md#Q-4`, `decisions.md#Q-7`
 13. When implementation starts, a module cut of the runner change (bead `coding-harness-vg9`) that moves code out of `scripts/stage2.py` or splits `tests/test_stage2.py` has merged.
     *Refuted by:* phase 4 starts before that merge.
     *Basis:* `decisions.md#Q-1`
+
+Children killed before writing data are likewise not observable; their missing relationships remain a selector correctness risk.
 
 ## Non-goals
 
@@ -105,7 +113,7 @@ No new ADR file or ADR number, coverage-only replacement of static links, new ve
 - The pull request adds no file under `docs/adr/` and carries the amendment to `docs/adr/0025-targeted-check-after-repair.md`; the maintainer decides it by merge.
 - Protected areas and non-goals are checked against the pull request's file list.
 - The pull request compares one traced and one untraced full run at the same worker count, reports both durations and treats overhead above ten percent as a finding.
-- No earlier than fourteen days after merge, the orchestrator reports the post-merge slip count on the bead and closes it with that count. The closing commit trailer is used when that closure is due.
+- No earlier than fourteen days after merge, the orchestrator reports the count of runs that read a valid map and their slips on the bead and closes it with those counts. The closing commit trailer is used when that closure is due.
 
 ## Open decisions
 
@@ -144,5 +152,22 @@ Recommendation: Read the native data, because it preserves the recorded decision
 If you say "yes" (Ja, ok): The selector reads coverage.py's native data and falls back when the dependency is unavailable, accepting that dependency at selection time.
 What is lost: Native data loses independent reading; the derived map loses a single data representation.
 Downside you accept: Native data needs coverage.py during selection; a derived map adds a format and conversion.
+
+Which downside do you accept?
+
+[DECISION] Coverage and the existing no-link fallback (review row S-23)
+
+Topic: Whether measured coverage can prevent the full-check fallback for a changed file with no static test link.
+Intention: Clarify whether coverage may shorten a check when static links find no test.
+Today: The recorded answer keeps every existing fallback; a later detail proposes treating a coverage observation as a link.
+Repository change: The choice determines whether this case runs the full check or only selected tests.
+Architecture change: Both options retain the static selection and local coverage input; allowing coverage to satisfy the fallback changes its admission rule.
+
+Goal in one sentence: Choose the check for a changed file without a static test link.
+Options: Keep the full-check fallback, accepting more work; allow a coverage link to select a targeted check, accepting reliance on a past observation.
+Recommendation: Keep the full-check fallback because it preserves the recorded safeguard.
+If you say "yes" (Ja, ok): The full check remains mandatory for that case, accepting its longer runtime.
+What is lost: Keeping the fallback loses potential speed; allowing coverage loses the existing safeguard.
+Downside you accept: The full check takes longer; coverage-based admission can miss a relationship absent from the map.
 
 Which downside do you accept?

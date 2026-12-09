@@ -6,7 +6,7 @@ status: draft
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-s3kf
@@ -32,9 +32,9 @@ The full verification runner supplies complete per-test coverage observations an
 
 ## Data model
 
-The following model is provisional: the identity and format conflict with the maintainer answers in `decisions.md#Q-2` and `#Q-4` and are open in the spec. Do not implement them until settled.
+The following model is provisional: the identity, format and no-link fallback conflict with the maintainer answers in `decisions.md#Q-2` and `#Q-4` and are open in the spec. Do not implement them until settled.
 
-Coverage.py's native database stores per-test contexts and executed paths. Store it under the shared state root in a checkout-specific namespace and code-snapshot key; a code-written, validated completeness record binds the data, collection configuration and snapshot, published atomically only after a stable successful coverage-enabled full run with all worker and Python child-process data. Data is outside the worktree under the shared state root; retain five code snapshots per checkout. A code snapshot hashes tracked Python contents at a commit, and lookup compares the check’s `against` commit. A pytest plugin is activated by `HARNESS_COVERAGE_MAP=1`; runner-started full checks set the switch, while manual and CI checks opt in. A missing dependency produces a notice and the static fallback. Failed or partial collection never replaces a valid map. No repository-tracked coverage data is added.
+Coverage.py's native database stores per-test contexts and executed paths. Store it under the shared state root in a checkout-specific namespace and code-snapshot key; a code-written, validated completeness record binds the data, collection configuration and snapshot, published atomically only after a stable successful coverage-enabled full run with all worker data and the data left by measured Python child processes. Data is outside the worktree under the shared state root; retain five code snapshots per checkout. A code snapshot hashes tracked Python contents at a commit, and lookup compares the check’s `against` commit. A pytest plugin is activated by `HARNESS_COVERAGE_MAP=1`; runner-started full checks set the switch, while manual and CI checks opt in. A missing dependency produces a notice and the static fallback. Failed or partial collection never replaces a valid map. No repository-tracked coverage data is added.
 
 ## ADR draft
 
