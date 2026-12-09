@@ -872,7 +872,7 @@ Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/stage2.py:2272, scripts/stage2.py:5484 | The first Flash passes can start after their model’s terms expire: all prompts are admitted before the Pi version check and live catalog refresh, but admission is not checked again when the threads dispatch. If those steps cross UTC midnight on the terms’ expiry date, the passes use the previous day’s admission. Each dispatch must check that admission remains valid. Mechanism: stale-pass-admission; Choke point: run_flash_round | Codex | open | — |
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:2272, scripts/stage2.py:5484 | The first Flash passes can start after their model’s terms expire: all prompts are admitted before the Pi version check and live catalog refresh, but admission is not checked again when the threads dispatch. If those steps cross UTC midnight on the terms’ expiry date, the passes use the previous day’s admission. Each dispatch must check that admission remains valid. Mechanism: stale-pass-admission; Choke point: run_flash_round | Codex | taken — each Flash pass checks its admission again at dispatch, so no pass starts on terms that ran out since the prompts were admitted | — |
 
 Reviewed commit: deb54b2240c0157cee16fca79f381a406ca757ba
 
