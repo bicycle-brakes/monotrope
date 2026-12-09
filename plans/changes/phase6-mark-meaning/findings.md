@@ -218,3 +218,19 @@ Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model qwen3.7-p
 Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1495 files, 7243 commits, 12 rules.
 
 Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/phase6-mark-meaning/plan.md, plans/changes/phase6-mark-meaning/spec.md — unchanged
+
+Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1495 files, 7255 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-09
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L2-1 — `prompts/06-review.md` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L2-1 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/phase6-mark-meaning@38a9a930/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1495 files, 7265 commits, 12 rules.
+
+Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/phase6-mark-meaning/plan.md, plans/changes/phase6-mark-meaning/spec.md — unchanged

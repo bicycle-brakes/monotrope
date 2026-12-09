@@ -1372,8 +1372,6 @@ def _released_with(line: str) -> str:
 def test_released_runner_state_line_is_accepted(line: str) -> None:
     """Criterion 4. Planted fault: the runner's `Loop state: {…}` line with a pipe in its state is refused as an
     unrecognised table line in a released block."""
-    import stage2  # the copy of the prefix must not drift from the runner's own
-
     assert stage2.STATE_KEY == ep.LOOP_STATE_PREFIX
     assert ep.released_problems(_released_with(line)) == []
 
