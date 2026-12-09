@@ -768,3 +768,5 @@ Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claud
 > 3 failed, 24 passed in 2.67s
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/identity-window-from-anchor-date/attempt-3-20261209T175614356688Z-9409ade4.md
 > ```
+
+Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1489 files, 7285 commits, 12 rules.
