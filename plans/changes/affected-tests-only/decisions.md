@@ -264,7 +264,7 @@ Ten rows (S-12 to S-21). S-16 showed that the key rule of round one (detail S-2)
 
 ## Spec review round 3 — settled by the orchestrator for the final draft (2026-12-09)
 
-Seven rows (S-22 to S-28). This is the third round; the final draft carries these and no further review follows. The final draft works each answer into the criterion, term, non-goal, Definition-of-Done item or plan step it concerns, and adds no line that begins with the detail mark to the spec's Open decisions: after the third round the admission takes one final draft or detail answers, never both.
+Seven rows (S-22 to S-28). This is the third round; the final draft carries these and no further review follows. The final draft works each answer into the criterion, term, non-goal, Definition-of-Done item or plan step it concerns, and adds no line that begins with the detail mark to the spec's Open decisions: after the third round the admission takes one final draft or detail answers, never both. A line of the spec's Open decisions that already begins with the detail mark either stays word for word or is removed because its content now stands in a criterion; none is reworded or extended, and none is added.
 
 - **S-22:** one key only, the one of detail S-16: a map is recorded under the commit id of the traced run, and the selector takes the newest map whose commit is an ancestor of HEAD. Every mention of `verify_run.tree_snapshot` or of an equal snapshot as the map's key leaves the criteria, criterion 5 included.
 - **S-23:** reading B. A test file the map names for a changed file counts as its link, so a changed file without a static link gets a targeted check when the map covers it.
