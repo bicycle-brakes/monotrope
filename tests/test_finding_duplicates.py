@@ -125,6 +125,19 @@ def test_moved_capitalized_status_refuses_major():
     assert gate.moved_findings(PATH, "## Phase 6 — review\n" + row), "capitalized moved MAJOR passed"
 
 
+def test_moved_row_entering_phase6_is_new(tmp_path):
+    row = ROW.format(id="F-1", status="rejected — moved to bead demo-a1")
+    root, base = base_repo(tmp_path, {PATH: HEADER + "## Phase 2a — review\n" + row + "\n"})
+    head = commit(root, {PATH: HEADER + "## Phase 6 — review\n" + row + "\n"})
+    assert any("F-1" in finding for finding in gate.measure(root, base, head)), (
+        "a MAJOR row entering phase 6 passed as unchanged history"
+    )
+
+    phase6_base = commit(root, {PATH: HEADER + "## Phase 6 — earlier\n" + row + "\n"})
+    later = commit(root, {PATH: HEADER + "## Phase 6 — later\n" + row + "\n"})
+    assert gate.measure(root, phase6_base, later) == [], "unchanged phase-6 history was treated as new"
+
+
 def test_moved_ambiguity_refused():
     row = (
         ROW.replace("MAJOR", "MINOR")

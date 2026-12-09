@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-har2
@@ -1978,7 +1978,7 @@ Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/check_finding_duplicates.py::moved_findings; scripts/check_finding_duplicates.py::_rows_from_text | The gate treats a row as unchanged even when it moves from a non-phase-6 table into a phase-6 block. For example, moving an existing MAJOR row with status `rejected — moved to bead demo-a1` from phase 2a to phase 6 produces no gate finding, although phase-6 rows moved to a bead must be exactly MINOR. Mechanism: section-blind-history-match; Choke point: scripts/check_finding_duplicates.py::moved_findings (criterion 8) | Codex | taken — a row that moves from another table into a phase-6 block is a new phase-6 row for the gate, so a moved-to-bead row there must be exactly MINOR | — |
+| F-1 | MAJOR | SPEC | base | scripts/check_finding_duplicates.py::moved_findings; scripts/check_finding_duplicates.py::_rows_from_text | The gate treats a row as unchanged even when it moves from a non-phase-6 table into a phase-6 block. For example, moving an existing MAJOR row with status `rejected — moved to bead demo-a1` from phase 2a to phase 6 produces no gate finding, although phase-6 rows moved to a bead must be exactly MINOR. Mechanism: section-blind-history-match; Choke point: scripts/check_finding_duplicates.py::moved_findings (criterion 8) | Codex | fixed — tests/test_finding_duplicates.py::test_moved_row_entering_phase6_is_new | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -1988,3 +1988,7 @@ Reviewed commit: 7274dfeec6f1f1ffa4b96ee4e12085a7f69144c0
 
 Phase 6 verdict: codex 01a25cea-333f-74a1-a1bd-7ba5a937fd80, 2026-12-09
 Reviewer session: codex 01a25cea-333f-74a1-a1bd-7ba5a937fd80 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1469 files, 7320 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged

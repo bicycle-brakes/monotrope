@@ -152,9 +152,20 @@ def changed_files(root: Path, base: str, head: str | None = None) -> list[tuple[
     return pairs
 
 
-def _rows_from_text(text: str) -> dict[str, list[RowCells]]:
+def _rows_from_text(text: str, *, phase6_only: bool = False) -> dict[str, list[RowCells]]:
     rows: dict[str, list[RowCells]] = {}
-    for _, cells in reader.table_rows(text):  # the reader's one input grammar
+    if phase6_only:
+        inside = False
+        selected = []
+        for line in reader.scan(text):
+            if line.kind == "heading" and re.match(r"#{1,2}(?!#)", line.heading or ""):
+                inside = (line.heading or "").startswith("## Phase 6")
+            elif inside and line.kind == "row" and line.cells:
+                selected.append((line.position, list(line.cells)))
+        source = selected
+    else:
+        source = reader.table_rows(text)  # the reader's one input grammar
+    for _, cells in source:
         rows.setdefault(cells[0], []).append(tuple(cells))
     return rows
 
@@ -245,9 +256,10 @@ def measure(root: Path, base: str, head: str | None = None) -> list[str]:
     """The findings of the gate: changed rows whose duplicate form is not the canonical one."""
     findings: list[str] = []
     for old, new in changed_files(root, base, head):
-        before = rows_at(root, base, old) if old is not None else {}
+        before_text = text_at(root, base, old) if old is not None else ""
+        before = _rows_from_text(before_text)
         text = text_at(root, head, new)
-        findings += moved_findings(new, text, before)
+        findings += moved_findings(new, text, _rows_from_text(before_text, phase6_only=True))
         after = _rows_from_text(text)
         for row_id, rows in sorted(after.items()):
             remaining = Counter(before.get(row_id, []))
