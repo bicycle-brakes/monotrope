@@ -13031,8 +13031,8 @@ def loop_doctrine_problems(workflow: str, runner: str, template: str, agents: st
         "Flash swarm",
         "pi update --models",
         "free_stage",
-        "flash_swarm",
-        "modelle",
+        "`flash` subgroup",
+        "`review_ladder` subgroup",
         "no stale cache listed",
         "pi.dev",
         "not what OpenCode Go bills",
@@ -13081,7 +13081,14 @@ def test_the_loop_doctrine_names_both_swarms_until_clean() -> None:
     assert loop_doctrine_problems(**{**texts, "template": planted})
     # the endpoint remark states the forced refresh, the live source and its billing limitation
     remark = " ".join(endpoints()["opencode-go"]["bemerkung"].split())
-    for needle in ("pi update --models", "pi.dev", "implementation diff", "flash_swarm", "free_stage"):
+    for needle in (
+        "pi update --models",
+        "pi.dev",
+        "implementation diff",
+        "`flash` subgroup",
+        "`review_ladder`",
+        "free_stage",
+    ):
         assert needle in remark, ("remark", needle)
 
 
@@ -24791,7 +24798,7 @@ def test_workflow_section_4_routes_the_three_reviews() -> None:
     assert routing_problems(text) == []
     assert class_table_problems(text) == []
     four = routing_rows(section(text, "## 4 · "))
-    for needle in ("free_stage", "flash_swarm", "`modelle`", "anfragen_5h", "descending"):
+    for needle in ("free_stage", "`flash` subgroup", "`review_ladder`", "anfragen_5h", "descending"):
         assert needle in four["4b Review loop"][1], needle
     assert four["2a Spec review"][0] == "Opus 5.5"
     for phase in ("2 Spec", "2b Design", "3 Plan", "6 Review"):
@@ -25680,7 +25687,7 @@ def test_the_prompts_name_the_ladder_and_the_limit() -> None:
     ):
         assert needle in one, ("04b", needle)
     assert "at most three rounds" not in one and "round 3" not in one, "04b keeps the old cap"
-    assert "free_stage" in one and "flash_swarm" in one, "04b does not name the configurable rule"
+    assert "free_stage" in one, "04b does not name the configurable rule"
     for name in ("02a", "06"):
         one = flat(texts[name])
         assert "gpt-6.1-terra" in one, name
@@ -28078,7 +28085,10 @@ def test_an_excluded_paid_model_leaves_the_ladder_and_is_named(world: World) -> 
         ),
     )
     assert stage2.ladder(world.root) == ["deepseek-v4.1-flash", "mimo-v2.6-pro"]
-    assert stage2.new_state(world.root, {"selected": []})["paid"]["flash"] == ["deepseek-v4.1-flash"]
+    assert stage2.new_state(world.root, {"selected": []})["paid"]["flash"] == [
+        "deepseek-v4.1-flash",
+        "mimo-v2.6-pro",
+    ]
     assert any(
         item.startswith("mimo-v2.6-flash (") and "mimo dropped" in item for item in stage2.skipped_models(world.root)
     )

@@ -415,6 +415,7 @@ def invocation_problem(
     *,
     data_class: str | None = None,
     selected_free: Sequence[str] = (),
+    today=None,
 ) -> str | None:
     """Why this role may not launch this model on this endpoint with this data class, or None.
 
@@ -470,11 +471,12 @@ def invocation_problem(
         model,
         data_class=wanted,
         purpose="research",
+        today=today,
         unlisted=f"the endpoint {endpoint} does not declare the model {model}",
     )
 
 
-def role_launches(data: dict, roles: dict, selected_free: Sequence[str]) -> list[dict]:
+def role_launches(data: dict, roles: dict, selected_free: Sequence[str], *, today=None) -> list[dict]:
     """Every launch identity of one run, or ResearchCatalogError (exit 2) naming the first unpermitted role.
 
     `roles` is the resolved set (`stage2_availability.research_roles`) built from the consumed seat selection
@@ -495,7 +497,9 @@ def role_launches(data: dict, roles: dict, selected_free: Sequence[str]) -> list
     )
     launches = []
     for role, seat in plan:
-        problem = invocation_problem(data, role, seat["endpoint"], seat["model"], selected_free=selected_free)
+        problem = invocation_problem(
+            data, role, seat["endpoint"], seat["model"], selected_free=selected_free, today=today
+        )
         if problem:
             raise ResearchCatalogError(f"{role} {seat['endpoint']}/{seat['model']}: {problem}", 2)
         launches.append(

@@ -14,6 +14,7 @@ This module reads no model, network or credential. It imports neither the runner
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -129,7 +130,7 @@ def members(entry: dict, purpose: str = ANY) -> list[str]:
 def request_value(entry: dict, model: str) -> float | None:
     """The declared cost value `anfragen_5h` (requests per 5 hours, more is cheaper), or None."""
     value = terms_record(entry, model).get("anfragen_5h")
-    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
+    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0 or not math.isfinite(value):
         return None
     return float(value)
 
@@ -214,7 +215,8 @@ def _reading_problem(record: dict, model: str) -> str | None:
     gelesen = record.get("gelesen")
     if not isinstance(gelesen, str) or not DATE_ONLY.fullmatch(gelesen) or not valid_date(gelesen):
         return f"the model {model} has no dated reading of its data terms (gelesen is not an ISO date YYYY-MM-DD)"
-    if not record.get("quelle"):
+    source = record.get("quelle")
+    if not isinstance(source, str) or not source.strip():
         return f"the model {model} has no dated reading of its data terms (gelesen/quelle missing)"
     return None
 
@@ -359,7 +361,7 @@ def decide(
     *,
     data_class: str = "framework",
     purpose: str = ANY,
-    entry: dict | None = None,
+    entry: dict | None = None,  # noqa: ARG001 - retained for existing callers; current declaration wins
     membership: str | None = "paid",
     unlisted: str | None = None,
     terms: bool = False,
@@ -371,13 +373,13 @@ def decide(
     """Why this call is not admitted, or None. The one fail-closed decision.
 
     `membership` is `paid` (the endpoint's declared members for `purpose`), `free` (not a declared paid
-    model; the caller checked its frozen selection first) or None. `terms` applies the endpoint's own terms
-    rule on `today`. Clearance binds every class but `public-web`; `public_only` demands an endpoint cleared
+    model; the caller checked its frozen selection first) or None. Paid Go calls always check terms;
+    `terms` also requests the endpoint's own terms rule on `today`. Clearance binds every class but `public-web`; `public_only` demands an endpoint cleared
     for public data alone.
     """
     if isinstance(data, str):
         return data
-    found = entry if entry is not None else endpoint_of(data, endpoint)
+    found = endpoint_of(data, endpoint)
     if found is None:
         return f"model-endpoints.yaml declares no endpoint {endpoint}"
     excluded = exclusion_problem(data, model, data_class)
@@ -394,6 +396,9 @@ def decide(
     elif membership == "free":
         if model in declared_ids({**found, "name": endpoint}):
             return unlisted or f"the model {model} is {stage2_free.PAID_REASON}"
+    if endpoint == GO and membership == "paid":
+        today = today or (lambda: dt.datetime.now(dt.UTC).date())
+        terms = True
     if terms:
         if today is None:
             return f"the terms of {model} cannot be judged without a date"

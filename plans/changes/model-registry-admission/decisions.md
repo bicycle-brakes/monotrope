@@ -920,3 +920,23 @@ Seven rows (S-24 to S-30), six `[AMBIGUITY]` and one MINOR; each is answered by 
 - **[DETAIL] S-28:** `policy` takes the one value `cost_filled`; `preferred`, when present, is a list of mappings with exactly `endpoint` and `model`, both declared; a bare string or an item with another key is refused.
 - **[DETAIL] S-29:** reading B: after this slice no code reads `opencode-go.modelle` in any form, including the structural check of `entry_problem`, which reads `modelle_terms` for that endpoint. One test runs the Go paths (`review-loop`, `prepare-loop`, research, session) against a declaration without the key.
 - **[DETAIL] S-30:** the standing check is the evidence mapping in the registry; the excerpt in this change's `research.md` and the report of the two empty endpoints are checked once, at phase 6, and no standing test reads a change folder. A later pattern is admitted on its evidence mapping in its decision pull request.
+
+## Loop round 4 — notes by the orchestrator (2026-12-09)
+
+- **L4-4 (reading of spec detail S-22, which stays as written):** S-22's "limiting include … with its separate list" is superseded by criterion 14: no code reads `research_swarm.online_free`, and the block is removed. The research swarm takes the shared `free_stage` rule, whose `include` adds and whose `exclude` removes; narrowing the free seats to a named set is done per run with `--seats` (second slice, bead coding-harness-psfl).
+- **L4-1, L4-2, L4-3 (rejected here, carried to the second slice):** the `flash` tag is an equality check and not a selector; the Flash size has a declared value for prepared runs and a constant for unprepared ones; the research swarm checks the free rule against the literals `opencode-go` and `-free`. All three are settings the second slice moves into the registry; they are noted on bead coding-harness-psfl.
+
+## Q-50 · ADR 0027 travels with the first slice
+
+asked: 2026-12-09
+answer: "Ja, bleibt in Scheibe 1"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: which pull request carries ADR 0027.
+  Intention: the placement the maintainer gave on 2026-12-07 (Q-35: ADR 0027 in part 2) and the file's actual place agree.
+  Today: orchestrator details S-3/S-4 moved the ADR into this slice; loop row L2-1 reported the contradiction with Q-35. The ADR's status line says which decisions take effect with which slice. Offered: it stays in the first slice (the orchestrator's recommendation); it moves back into part 2.
+  Repository change: none; ADR 0027 stays in this pull request, which is a decision pull request the maintainer merges.
+  Architecture change: none beyond ADR 0027 itself.
+
+In the context of an ADR whose first three decisions this slice already builds on, facing a choice between keeping it here and moving it to part 2, we decided that ADR 0027 travels with the first slice, to keep the reader, the admission boundary and their decision record in one pull request, accepting that decision 4 is recorded before the slices that carry it out. This supersedes the placement in Q-35. — 2026-12-09

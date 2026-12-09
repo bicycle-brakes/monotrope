@@ -170,6 +170,7 @@ REGISTRY_FAULTS = {
     "manual-timeout": (lambda d: d["manual"]["verify"].update(timeout_seconds=5), "manual.verify"),
     "manual-attempts": (lambda d: d["manual"]["commit"].update(attempts=1), "manual.commit"),
     "manual-empty-model": (lambda d: d["manual"]["interview"].update(model=""), "manual.interview"),
+    "manual-integer-phase": (lambda d: d["manual"]["verify"].update(phase=42), "manual.verify.phase"),
     "route-effort": (lambda d: d["steps"]["draft"]["routes"][0].update(effort="huge"), "steps.draft.routes[0]"),
     "route-key": (lambda d: d["steps"]["draft"]["routes"][0].update(extra=1), "steps.draft.routes[0]"),
     "route-model": (lambda d: d["steps"]["draft"]["routes"][0].update(model="ghost"), "steps.draft.routes[0]"),
@@ -232,6 +233,22 @@ def test_registry_validation_refuses_missing_and_malformed_records(tmp_path: Pat
     model_registry.load(registry_root(tmp_path, data))
 
 
+@pytest.mark.parametrize("value", [5, {"a": 1}, "", "  "])
+def test_evidence_time_requires_nonempty_text(tmp_path: Path, value: object) -> None:
+    data = registry_data()
+    _first_failure(data)["evidence"]["time"] = value
+    with pytest.raises(model_registry.RegistryError, match=r"evidence.*time"):
+        model_registry.load(registry_root(tmp_path, data))
+
+
+@pytest.mark.parametrize("target", ["explore", "review_loop", "nowhere"])
+def test_class_target_requires_route_step_or_research(tmp_path: Path, target: str) -> None:
+    data = registry_data()
+    data["steps"]["explore"]["by_class"]["bounded"] = target
+    with pytest.raises(model_registry.RegistryError, match=r"by_class.bounded.*route"):
+        model_registry.load(registry_root(tmp_path, data))
+
+
 def test_registry_resolution_returns_declared_records_without_dispatch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -248,7 +265,7 @@ def test_registry_resolution_returns_declared_records_without_dispatch(
     assert registry.probe("free") == data["availability_probes"]["free"]
     assert registry.research_role("judge") == data["research_swarm"]["roles"]["judge"]
     assert registry.seat("online") == data["research_swarm"]["seats"]["online"]
-    assert registry.manual("verify")["model"] == data["manual"]["verify"]["model"]
+    assert registry.manual("verify") == data["manual"]["verify"]
     assert registry.agent("explorer") == data["agents"]["explorer"]
     assert registry.failure_patterns("openai-codex") == []
     registry.step("review")["routes"].clear()
@@ -368,6 +385,14 @@ def test_shared_admission_fails_closed_on_missing_skipped_or_expired_terms(tmp_p
     assert decide(data, "claude-code-plan", "claude-haiku-5-5") is None
     assert "no dated reading" in stage2.declaration_problem(root, GO, "claude-haiku-5-5")
     assert stage2.paid_problem(root, entry_of(data), "claude-haiku-5-5")
+
+
+@pytest.mark.parametrize("endpoint,model", [(GO, "alpha"), ("glm-coding-plan", "glm-model")])
+@pytest.mark.parametrize("source", ["   ", [1]])
+def test_terms_refuse_unusable_source(endpoint: str, model: str, source: object) -> None:
+    data = declaration()
+    entry_of(data, endpoint)["modelle_terms"][model]["quelle"] = source
+    assert decide(data, endpoint, model), f"{endpoint} admitted an unusable terms source"
 
 
 def test_codex_and_claude_require_no_model_terms_reading(tmp_path: Path) -> None:
@@ -719,3 +744,69 @@ def test_registry_refuses_duplicate_top_level_keys(tmp_path: Path) -> None:
     path.write_text(path.read_text(encoding="utf-8") + "\nsteps: {}\n", encoding="utf-8")
     with pytest.raises(model_registry.RegistryError, match="duplicate.*steps"):
         model_registry.load(root)
+
+
+def test_supplied_endpoint_cannot_override_current_declaration():
+    data = declaration()
+    stale = copy.deepcopy(entry_of(data))
+    removed = copy.deepcopy(data)
+    removed["endpunkte"] = [entry for entry in removed["endpunkte"] if entry["name"] != GO]
+    problem = decide(removed, GO, "alpha", entry=stale)
+    assert problem and "declares no endpoint" in problem
+    entry_of(data)["modelle_terms"]["alpha"]["uebersprungen"] = True
+    assert decide(data, GO, "alpha", entry=stale), "current skipped terms must refuse the call"
+
+
+def test_nonfinite_costs_are_unvalued_and_sort_last():
+    entry = entry_of(declaration())
+    for model, value in [("nan", float("nan")), ("inf", float("inf")), ("neg_inf", float("-inf"))]:
+        entry["modelle_terms"][model] = {"anfragen_5h": value}
+        assert model_admission.request_value(entry, model) is None
+    assert model_admission.ordered_models(entry, ["nan", "inf", "neg_inf", "alpha"]) == [
+        "alpha",
+        "inf",
+        "nan",
+        "neg_inf",
+    ]
+
+
+@pytest.mark.parametrize("change", ["exclude", "paid"])
+def test_free_research_probe_rechecks_declaration_on_retry(tmp_path, monkeypatch, change):
+    data = declaration()
+    write_declaration(tmp_path, data)
+    calls = []
+    selection = SimpleNamespace(runner=stage2, root=tmp_path, key="key", change="test", audit=[], models_store={})
+    monkeypatch.setattr(availability, "free_research_probe_text", lambda _root: "probe")
+
+    def probe(runner, root, _change_name, model, _key, _audit, _store, *, admission, **_kwargs):
+        problem = admission(root, model)
+        if problem:
+            raise runner.CallFailed(problem)
+        calls.append(model)
+        if len(calls) == 1:
+            if change == "exclude":
+                entry_of(data)["free_stage"]["exclude"] = [model]
+            else:
+                entry_of(data)["modelle_terms"][model] = admissible_terms()
+            write_declaration(root, data)
+            raise runner.CallFailed("stopped by timeout")
+
+    monkeypatch.setattr(availability, "probe_go", probe)
+    reachable, failed = availability.probe_free_research(selection, ["new-free"])
+    assert reachable == [], "a model refused by the current declaration must not dispatch again"
+    assert len(calls) == 1
+    assert "new-free" in failed
+
+
+def test_paid_go_decision_checks_expired_terms_without_opt_in():
+    data = declaration()
+    entry_of(data)["modelle_terms"]["alpha"]["valid_until"] = "2000-01-01"
+    problem = model_admission.decide(data, GO, "alpha", today=today)
+    assert problem is not None and "expir" in problem.lower()
+
+
+def test_paid_go_swarm_invocation_checks_expired_terms():
+    data = declaration()
+    entry_of(data)["modelle_terms"]["scout"]["valid_until"] = "2000-01-01"
+    problem = swarm.invocation_problem(data, "online", GO, "scout")
+    assert problem is not None and "expir" in problem.lower()
