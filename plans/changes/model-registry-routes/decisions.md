@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-psfl
@@ -932,3 +932,16 @@ Seven rows (S-12 to S-18), all inside Q-46 and Q-47.
 - **[DETAIL] S-16:** reading A. Only the step whose own declaration breaks its constraint stops.
 - **[DETAIL] S-17:** reading B. A block records the declared model of the route that ran, and its heading shows that model's id. A block written before this change, headed "Opus 5.5", qualifies as it does today (Q-47).
 - **[DETAIL] S-18:** reading B. The run-level explore call line in `research.md` gains `seats override: <role>=<model>` for every seat set by `--seats`; the criterion is refuted when an overridden run's explore line lacks it.
+
+## Spec review round 3 of this slice — settled by the orchestrator for the final draft (2026-12-09)
+
+Eight rows (S-19 to S-26), from the Opus re-check of the fallback review. This is the third round; the final draft carries these.
+
+- **[DETAIL] S-19:** reading B, on the latest event only. When the current route has no attempt left, the function scans forward and returns the first later route whose `on` lists the latest event; routes that do not list it are passed over, and with none the step ends.
+- **[DETAIL] S-20:** reading A. Only a call that exited non-zero is matched against the failure patterns; a match makes the event `limit`. A timeout, a failed post-run check and an unreadable answer stay what they are, whatever their text quotes.
+- **[DETAIL] S-21 (MAJOR, settled here and in the plan):** the event set gains a seventh, `stop`, that no route may declare: a call that moved HEAD, a checkpoint that was rolled back, an exposed credential, and every other outcome that ends the step today without a fallback. `stop` always ends the step. Criterion 8 is refuted when such an outcome reaches a later route.
+- **[DETAIL] S-22 (replaces detail S-18):** the swarm path writes no explore call line. The override is recorded on the run's identity line in the slim envelope of `research.md` (`run <id> · class … `), which gains `seats override: <role>=<model>`.
+- **[DETAIL] S-23:** reading A. The heading keeps the route marker and shows the model: `<model id>` for a step's first route, `fallback <model id>` for any later one. Primary or fallback follows the route's position, never the model id, so the re-check, the inventory and the detail exception work as today.
+- **[DETAIL] S-24:** the refutation gains the accepting side: a new block whose recorded model, heading id and audit-line model disagree does not qualify.
+- **[DETAIL] S-25:** a route may carry `label`, lower-case letters, digits and hyphens, unique within its step; it is what audit lines, notices and the plan's runner-route block show. Without one the label is `route-<position>`. The orchestrator's held edit gives the shipped routes today's labels (`codex`, `codex-repair`, `stage-1` and the others the runner prints now), and the shipped-file test expects a label on every route.
+- **[DETAIL] S-26:** the reader refuses, by name: `on` on a step's first route; `on: []`; `on` that lists `limit`, `refused` or `stop`; and a later route with neither `on` nor the legacy `when` of detail S-14.
