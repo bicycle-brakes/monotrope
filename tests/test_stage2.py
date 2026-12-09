@@ -39753,3 +39753,34 @@ def test_flash_pass_keeps_the_full_limit_for_all_three_attempts(
         assert all(call["timeout"] == limit for call in calls)
     else:
         assert joins and all(timeout is None for timeout in joins), "the round must wait for every bounded pass"
+
+
+@pytest.mark.parametrize("other_models", [[], [{"id": "another-model"}], [{"id": "one"}, {"id": "two"}]])
+def test_flash_missing_catalog_model_records_two_skips(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], other_models: list[dict]
+) -> None:
+    fake = flash_world(world, monkeypatch)
+    store = {stage2.OPENCODE: {"models": other_models}}
+    monkeypatch.setattr(stage2, "discover_free", lambda *_args, **_kwargs: {"models_store": store})
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["outcome"] == "skipped"
+    assert all("missing" in item["reason"] for item in flash_record(world)["passes"])
+    assert "next: spec-review demo" in capsys.readouterr().out
+    assert not fake.calls and not world.calls("claude")
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["opus_may_start_without_round"] is True
+    assert len(world.calls("claude")) == 1
+    assert not fake.calls
+
+
+def test_flash_model_gone_from_the_refreshed_overlay_is_a_skip_on_the_real_call_path(world: World) -> None:
+    """Phase-6 row F-1, with the real discovery and reviewer call. Planted fault: the absent model reaches Pi."""
+    declare_first_round(world, shipped_first_round())
+    world.write_findings()
+    world.script(claude=[{"stdout": rows(1)}], pi_overlay=list(TEST_FREE))
+    assert world.run("spec-review") == 0, "a model absent from the catalog refused the call instead of a skip"
+    assert flash_record(world)["outcome"] == "skipped"
+    assert world.reviews("pi") == [] and world.calls("claude") == []
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["opus_may_start_without_round"] is True
+    assert world.reviews("pi") == [] and len(world.calls("claude")) == 1

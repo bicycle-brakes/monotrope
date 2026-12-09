@@ -5459,6 +5459,12 @@ def run_flash_round(ctx: Context, config: dict, body: bytes, earlier_skips: int)
             break
         except (Refused, CallFailed) as error:
             unavailable = f"the live catalog could not be read: {flash_reason(ctx, error)}"
+    if not unavailable:
+        store = ctx.models_store
+        provider = store.get(OPENCODE) if isinstance(store, dict) else None
+        models = provider.get("models") if isinstance(provider, dict) else None
+        if isinstance(models, list) and not any(isinstance(row, dict) and row.get("id") == model for row in models):
+            unavailable = f"the configured model {model} is missing from the refreshed catalog"
     require_committed_review_spec(ctx.root, ctx.change)
     outcomes: list[dict]
     if unavailable:

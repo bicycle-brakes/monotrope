@@ -748,9 +748,45 @@ Stage-2 call, 2026-12-08: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/stage2.py:run_flash_round, scripts/stage2.py:run_flash_pass, scripts/stage2.py:run_reviewer | If the live catalog refresh succeeds but no longer contains the configured model, Pi’s overlay check raises `Refused`. The round exits 2 without recording the failed passes or a skipped round, so repeated calls can never reach the two-skip path to Opus. The configured model can therefore disappear from the catalog and hold the lane indefinitely. Mechanism: unavailable-model-refusal; Choke point: run_flash_round (criteria 18, 19, 26, 27) | Codex | taken | — |
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:run_flash_round, scripts/stage2.py:run_flash_pass, scripts/stage2.py:run_reviewer | If the live catalog refresh succeeds but no longer contains the configured model, Pi’s overlay check raises `Refused`. The round exits 2 without recording the failed passes or a skipped round, so repeated calls can never reach the two-skip path to Opus. The configured model can therefore disappear from the catalog and hold the lane indefinitely. Mechanism: unavailable-model-refusal; Choke point: run_flash_round (criteria 18, 19, 26, 27) | Codex | fixed — tests/test_stage2.py::test_flash_missing_catalog_model_records_two_skips, tests/test_stage2.py::test_flash_model_gone_from_the_refreshed_overlay_is_a_skip_on_the_real_call_path | — |
 
 Reviewed commit: 98f70a258ef4d8318333b3bdb6c59bd17830f195
 
 Phase 6 verdict: codex 01a257d9-af3a-7050-a6e4-3e52ff437778, 2026-12-08
 Reviewer session: codex 01a257d9-af3a-7050-a6e4-3e52ff437778 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 7114 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +6 -0
+> - `tests/test_stage2.py` +18 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` did not finish: sh was stopped by the runner's step limit after 45 minutes
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-1-20261208T232532323867Z-ddbdb747.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1483 files, 7142 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-2-20261208T232532323867Z-ddbdb747.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1483 files, 7153 commits, 12 rules.
+
+Runner restoration, 2026-12-09: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/flash-spec-round/design.md, plans/changes/flash-spec-round/plan.md, plans/changes/flash-spec-round/spec.md — unchanged
