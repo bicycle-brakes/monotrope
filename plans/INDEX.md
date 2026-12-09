@@ -909,7 +909,10 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |
 | [`changes/phase6-mark-meaning/decisions.md`](changes/phase6-mark-meaning/decisions.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
+| [`changes/phase6-mark-meaning/findings.md`](changes/phase6-mark-meaning/findings.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
+| [`changes/phase6-mark-meaning/plan.md`](changes/phase6-mark-meaning/plan.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
 | [`changes/phase6-mark-meaning/research.md`](changes/phase6-mark-meaning/research.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
+| [`changes/phase6-mark-meaning/spec.md`](changes/phase6-mark-meaning/spec.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
 | [`changes/question-frontier/decisions.md`](changes/question-frontier/decisions.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/findings.md`](changes/question-frontier/findings.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/plan.md`](changes/question-frontier/plan.md) | draft | partial | 2026-12-05 | coding-harness-e4zd |
