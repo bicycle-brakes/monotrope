@@ -1138,7 +1138,7 @@ admission and cost values live in `model-endpoints.yaml`.
 |---|---|---|
 | 1 Explore | **Haiku 5.5** | much input, little output, no deep reasoning; through Claude Code and the runner, for a `bounded` change or a `spike` (ADR 0020) |
 | 1 Explore swarm | **the research swarm** | for a `feature` or `architectural` change (ADR 0020): a finder trio maps the sources, six seats (three repository, three online; the Go seats are open and filled per run with the maintainer's choice on a cost-against-intelligence recommendation, Q-18) research eleven topics on the same brief, selected Go free models add public topics best-effort, and one fresh Opus 5.5 context reconciles; the runner dispatches every call through the declared endpoints, leak-checks each prompt, and an incomplete run exits 1 |
-| 2 Spec | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), one call for 2, 2b and 3 through the Codex CLI and `draft`, writing in the CLI's workspace-write sandbox; `glm-5.3` drafts through Claude Code against Z.ai after two failed Codex attempts (ADR 0016) |
+| 2 Spec | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), one call for 2, 2b and 3 through the Codex CLI and `draft`, writing in the CLI's workspace-write sandbox; Sonnet 5.5 at effort `medium` drafts through Claude Code after two failed Codex attempts (`steps.draft` in `model-registry.yaml`, ADR 0027; GLM drafted here under ADR 0016 until the registry switch) |
 | 2b Design | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 3 |
 | 3 Plan | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 2b |
 | 2a Spec review | **Opus 5.5** | effort `xhigh`, through Claude Code and `spec-review`, read-only tools |
@@ -1410,8 +1410,8 @@ into a shell. Thirteen verbs exist:
 - `prepare-explore` — the swarm's preparation (Q-12): fresh Go catalog, tool-free
   reachability probes, the six seats and their substitutes, a printed report
   and a single-use receipt; refuses for `bounded`, `spike` and `--stage2-off`.
-- `draft` — Codex, phases 2, 2b and 3 in one call; GLM 5.3 (`glm-5.3`) after
-  two failed Codex attempts ("The draft" below).
+- `draft` — Codex, phases 2, 2b and 3 in one call; Sonnet 5.5 at effort
+  `medium` after two failed Codex attempts ("The draft" below).
 - `spec-review` — Opus 5.5, phase 2a, a headless call with read-only tools and
   no session kept; one retry after the configured pause, then the declared
   fallback through Pi; at most three rounds ("The spec review before the plan
@@ -1583,7 +1583,7 @@ implementation answer the runner runs its post-run check (targeted, or the
 admitted full `make verify` on fallback); a failed post-check gets one fresh
 Codex attempt in its configured sandbox, and every attempt repeats the leak check. A failed model
 process stops instead of silently changing route, and a review-loop call (through Pi) that has
-not ended `REVIEWER_MINUTES` (45 minutes since 2026-10-24) after it started is stopped. For the other foreign CLIs,
+not ended within `steps.review_loop.reviewer_timeout_seconds` of `model-registry.yaml` (45 minutes since 2026-10-24) after it started is stopped. For the other foreign CLIs,
 isolation settings are configured on every call, not measured
 by these Pi contracts (the maintainer's decision of 2026-09-30, ADR 0007).
 The loop's Pi flags were first measured by hand on the pinned version;
@@ -1614,7 +1614,7 @@ session (`Bash(codex *)`). That is a brake, not a lock: `sh -c`, an absolute
 path or a script file passes it, as it does for the merge rules in §2.
 
 **Reads: confined for the Claude Code calls, asked for Codex and for the
-loop.** Every Claude Code call (explore, the draft's GLM attempt, implement,
+loop.** Every Claude Code call (explore, the draft's Sonnet attempt, implement,
 `spec-review` and the Sonnet 5.5 attempts) starts in the worktree
 with `--restricted` and no `--add-dir`.
 `claude --help` says `--restricted` "confines the file tools to the working
@@ -1685,17 +1685,18 @@ that file (`decisions/answers/<change>/adr.yaml`); `findings.md` then says the
 answer is owed. A new ADR file is one that exists now and that the merge base
 of the baseline and `origin/main` does not hold, so a second draft edits (or
 renames) the first draft's ADR instead of adding another. The chain is three attempts: Codex, a second
-Codex attempt with the first one's diagnostics, then `glm-5.3` with both — a
+Codex attempt with the first one's diagnostics, then Sonnet 5.5 at effort
+`medium` with both (the routes of `steps.draft` in `model-registry.yaml`) — a
 failed call is put back and moves along the same chain, a failed post-run
-check leaves its tree and its quoted block, and three failures exit 1. The
-GLM key is read only when the GLM attempt is due, and a draft takes no
+check leaves its tree and its quoted block, and three failures exit 1. No
+declared draft route needs a key, and a draft takes no
 `--stage2-off <REASON>`: where Stage 2 is off, Opus 5.5 drafts as §3 says, by hand.
 
 A drafted change runs in this order:
 
 1. `python3 scripts/stage2.py draft <change>` — Codex writes `spec.md`,
-   `design.md` and `plan.md`, up to three attempts, GLM 5.3 after two failed
-   Codex attempts.
+   `design.md` and `plan.md`, up to three attempts, Sonnet 5.5 at effort
+   `medium` after two failed Codex attempts.
 2. The orchestrating session reads the whole draft against the change's
    problem.
 3. `python3 scripts/stage2.py spec-review <change>` — Opus 5.5 reviews the
@@ -1946,7 +1947,7 @@ order; the `flash_swarm` list is legacy configuration no code reads — with the
 paid rounds' read-only tools. The Flash swarm and the ladder rounds receive
 the full change diff, subject to the same shared 4000-line bound, not the free
 stage's implementation-only diff.
-One deadline of `REVIEWER_MINUTES` covers the round's members and every
+One deadline, the registry's `steps.review_loop.reviewer_timeout_seconds`, covers the round's members and every
 replacement (R-8).
 
 **The read boundary is a request today, not a mechanism (R-5, accepted in

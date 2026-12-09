@@ -7,7 +7,7 @@ address the `model-endpoints.yaml` record admits (`stage2_go`), until a round
 is clean - a
 discovered free-model swarm first, the declared Flash swarm next, then one
 declared paid model per round (ADR 0021); Codex drafts the spec, the design
-and the plan (2, 2b and 3; GLM 5.3 after two failed Codex attempts) and
+and the plan (2, 2b and 3; Sonnet 5.5 after two failed Codex attempts) and
 reviews the change (6); Opus 5.5 reviews the spec (2a); Sonnet 5.5 implements
 (phase 4, a fresh writable Codex session after a failed post-run check) and
 Haiku 5.5 explores (phase 1) a `bounded` change or a `spike` without a Z.ai
@@ -21,7 +21,7 @@ between the rule and the call.
 
     python3 scripts/stage2.py prepare-explore <change> # report seat and free-model availability before phase 1
     python3 scripts/stage2.py explore      <change>   # the swarm or Haiku by class, phase 1
-    python3 scripts/stage2.py draft        <change>   # Codex, phases 2, 2b and 3; GLM 5.3 after two failed attempts
+    python3 scripts/stage2.py draft        <change>   # Codex, phases 2, 2b and 3; Sonnet 5.5 after two failed attempts
     python3 scripts/stage2.py spec-review  <change>   # Opus 5.5, phase 2a
     python3 scripts/stage2.py --spec-review-inventory # which changes lack a current spec review (the morning inventory)
     python3 scripts/stage2.py implement    <change>   # Sonnet 5.5, then Codex after a failed check, phase 4
@@ -107,7 +107,7 @@ alone, and `--stage2-off <REASON>` to explore, implement and repair.
    allow-list - never the caller's.
 
 **Reads: what each call can reach.** The Claude Code calls (explore, the
-draft's GLM attempt, implement, spec-review and the Sonnet 5.5 fallback attempts) start in the worktree
+draft's Sonnet attempt, implement, spec-review and the Sonnet 5.5 fallback attempts) start in the worktree
 with `--restricted` and no `--add-dir`; `claude --help` says `--restricted`
 "confines the file tools to the working directories", so
 `~/.config/cc-routing/secrets.env` is outside what those file tools reach.
@@ -225,7 +225,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 # The reviews have no fixed tuple: their model is the round's rung of the
 # `opencode-go` entry's admitted `review_ladder` subgroup (the ladder, see `ladder`).
 GLM_FLASH = ("glm-coding-plan", "glm-5.3-flash", "max")
-# GLM 5.4 (5.3 until 2026-11-23; Z.ai launched 5.4, maintainer), not Flash — no glm-5.4-flash exists: the draft's fallback routes here (the repair did until ADR 0017), shared with stage2_runs.py.
+# GLM 5.4 (5.3 until 2026-11-23; Z.ai launched 5.4, maintainer), not Flash — no glm-5.4-flash exists: no declared route names it since the registry switch (the draft's fallback routed here until then, the repair until ADR 0017); kept for a registry that declares a GLM route and shared with stage2_runs.py.
 GLM = ("glm-coding-plan", "glm-5.4", "max")
 # The endpoints whose models a subscription carries until a declared end date: each listed model
 # needs a dated, sourced `modelle_terms` record with `valid_until`, and no call runs after that UTC
@@ -3605,7 +3605,7 @@ def run_reviewer(
     own scratch directory: a `HOME`, an agent directory whose settings set retries and turn compaction off
     and the run's refreshed provider definitions, and the prompt file. The key reaches Pi as
     `OPENCODE_API_KEY` only. Returns the scrubbed answer. A call that has not
-    ended after `REVIEWER_MINUTES` is stopped (criterion 15).
+    ended after the registry's `steps.review_loop.reviewer_timeout_seconds` is stopped (criterion 15).
 
     A free call (`free=True`, ADR 0021 decision 3) gets `--no-tools` instead of
     the read tools and starts in its scratch directory, not the worktree: its
@@ -3727,7 +3727,7 @@ def run_swarm(
     for the round's asked-again call and its record.
 
     `deadline` is the round's one deadline (`monotonic_now()` seconds): members and every
-    replacement share it, so a round cannot outlast `REVIEWER_MINUTES` by summing its members'
+    replacement share it, so a round cannot outlast the declared reviewer limit by summing its members'
     limits (R-8 of the review-swarm review).
     """
     answers: dict[str, str | Exception] = {}
@@ -15514,7 +15514,7 @@ def verify_draft(
 
 
 def draft(root: Path, change: str) -> None:
-    """Phases 2, 2b and 3: Codex drafts the change; GLM 5.3 after two failed Codex attempts (ADR 0016).
+    """Phases 2, 2b and 3: Codex drafts the change; the registry's last draft route after two failed Codex attempts (Sonnet 5.5 as shipped).
 
     The guards are `implement`'s - the preflight, the pre-existing-change refusal, the early
     statement check on this change's `decisions.md`, the leak check before each call, the

@@ -673,6 +673,12 @@ research_swarm:
 # ---------------------------------------------------------------------------
 # The spec review's call settings (phase 2a, `stage2.py spec-review`)
 # ---------------------------------------------------------------------------
+# NOT READ ANY MORE: since the registry switch (model-registry-routes) the call
+# limit, the retry count, the pause and the fallback route come from
+# `steps.spec_review` in model-registry.yaml; an edit of a key below changes
+# nothing. The block goes with part 2 (bead coding-harness-1nuy). What follows
+# describes the behaviour, which the registry now declares.
+#
 # One place for the call limit, the pause before the single Opus retry and the
 # fallback reviewer (bead coding-harness-ttic, decisions Q-6 and S-23 of
 # plans/changes/mandatory-spec-review). After a failed Opus call (a nonzero

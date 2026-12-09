@@ -25650,7 +25650,7 @@ def agents_md_problems(text: str) -> list[str]:
     if "Codex reviews 2a and 6" in one:
         found.append("AGENTS.md still says Codex reviews 2a and 6")
     for needle in (
-        "Codex drafts spec, design and plan (`draft <change>`; GLM 5.3 after two failed attempts)",
+        "Codex drafts spec, design and plan (`draft <change>`; Sonnet 5.5 at medium effort after two failed attempts)",
         "Opus 5.5 reviews 2a (`spec-review <change>`)",
         "reviews 6",
         "`draft <change>`,",
@@ -25671,7 +25671,9 @@ def test_agents_md_names_the_loop_and_the_runner() -> None:
     assert agents_md_problems(text.replace("free swarm", "first reviewer", 1))
     assert agents_md_problems(text.replace("Codex drafts spec, design and plan", "Codex reviews spec, design", 1))
     assert agents_md_problems(text.replace("Opus 5.5 reviews 2a", "Codex reviews 2a", 1))
-    assert agents_md_problems(text.replace("GLM 5.3 after two failed attempts", "GLM 5.3 when asked", 1))
+    assert agents_md_problems(
+        text.replace("Sonnet 5.5 at medium effort after two failed attempts", "Sonnet 5.5 when asked", 1)
+    )
 
 
 def test_workflow_section_4_keeps_the_lineage_argument() -> None:
