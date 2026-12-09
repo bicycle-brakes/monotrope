@@ -788,3 +788,20 @@ context: |
   Architecture change: none.
 
 In the context of a launcher that must trust nothing it reads, facing the choice between one fixed list, a list per host and no `PATH` at all, we decided on the fixed list `PATH`, `HOME`, `XDG_STATE_HOME`, `CLAUDE_CONFIG_DIR` and the marker, with host programs found by their registered name on the caller's `PATH`, to achieve a criterion 21 a test can refute, accepting that a manipulated `PATH` belongs to the named Q-30 limit and that a host's own variable stands in the shared list. — 2026-12-09
+
+## Q-36 · Further spec-review round 6
+
+asked: 2026-12-09
+answer: "authorized — the maintainer authorized a sixth spec-review round on 2026-12-09 in the Claude Code session of night run 2026-12-09-a, after the redraft that carries Q-32 to Q-35."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the draft that carries the four round-5 answers (Q-32 to Q-35) gets a sixth spec review by the runner.
+  Intention: a current Opus review of the spec phase 4 builds; the redraft made the round-5 review stale, and implement is refused on a stale review.
+  Today: the runner admits each round beyond the third only by its own recorded maintainer answer (docs/WORKFLOW.md, "Further rounds").
+  Options put: (A, recommended) authorize round 6. (B) no further round; the lane stays parked or the change is cut smaller.
+  Counter-argument to A: round 5 returned 14 rows; a spec that leaves that much open after five rounds may be too large for one change.
+  Repository change: none.
+  Architecture change: none.
+
+In the context of a draft changed by four maintainer answers after its fifth review, facing a stale review that blocks implement, we decided on one sixth spec-review round, to achieve a current review of the spec phase 4 builds, accepting one more review run and the doubt whether the change is too large. — 2026-12-09
