@@ -1140,3 +1140,22 @@ Stage-2 call, 2026-12-09: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1513 files, 7218 commits, 12 rules.
 
 Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1513 files, 7237 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/model_admission.py:decide; scripts/stage2_swarm.py:invocation_problem | A direct paid admission decision for an `opencode-go` model with expired or missing terms can return no refusal because `terms` defaults to false. The shared boundary must enforce applicable terms before admitting a paid call; callers should not have to opt into that protection. Mechanism: optional-terms-enforcement; Choke point: model_admission.decide (criteria 5–6) | Codex | taken — the shared admission boundary enforces applicable terms for a paid opencode-go model by default; a caller no longer opts in | — |
+| F-2 | MAJOR | SPEC | base | scripts/model_registry.py:_manual; model-registry.yaml:manual | A manual phase declared as an integer, such as `phase: 42`, loads instead of being refused and resolves as the string `"42"` rather than the declared value. Manual phases require non-empty strings, and resolution must return the exact declared record. Mechanism: manual-phase-coercion; Choke point: model_registry._manual (criteria 2–3) | Codex | taken — a manual phase that is not a non-empty string is refused, and resolution returns the declared record unchanged | — |
+| F-3 | MINOR | SPEC | base | tests/test_model_registry_admission.py:parity_problems | Adding a non-empty `when` condition to the first route of a step passes the registry parity test: it compares condition presence only on routes after the first. The promised comparison therefore cannot detect this undeclared condition on the primary route. Mechanism: primary-condition-parity-gap; Choke point: parity_problems (criterion 20) | Codex | rejected — the parity test goes with the runner constants it compares in the second slice (model-registry-routes, spec detail S-12, already implemented there); tightening it here is work that slice deletes | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s Flash selection size from three to two — catches without switch: yes; the unconditional assertion requires both Flash size constants to equal three.
+
+Reviewed commit: 72f3f00616de5e9ccc55f7bb309eda95356a6017
+
+Phase 6 verdict: codex 01a25b65-1fbb-7710-ab08-7c441bce3909, 2026-12-09
+Reviewer session: codex 01a25b65-1fbb-7710-ab08-7c441bce3909 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
