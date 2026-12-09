@@ -202,3 +202,126 @@ Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model qwen3.8-f
 Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1489 files, 7170 commits, 12 rules.
 
 Runner restoration, 2026-12-09: repair · attempt 1 · route codex — lifecycle fields: plans/changes/identity-window-from-anchor-date/plan.md, plans/changes/identity-window-from-anchor-date/spec.md — unchanged
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1489 files, 7187 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/adoption.py` +30 -25
+> - `scripts/kit/manifest.yaml` +1 -1
+> - `tests/test_adoption.py` +31 -9
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/identity-window-from-anchor-date/plan.md, plans/changes/identity-window-from-anchor-date/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/kit/manifest.yaml` is an input kind the targeted selector does not cover
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 226 lines of this gate left out …]
+>         for case, raw in cases.items():
+>             root = _tree(tmp_path / case)
+>             _put(root, "plans/changes/archive/old/plan.md", plan)
+>             record = root / "decisions" / "adoption.yaml"
+>             if raw is None:
+>                 record.unlink()
+>             else:
+>                 record.write_bytes(raw)
+>             done = _run(root)
+>             assert done.returncode == 3, (case, done.stdout, done.returncode)
+>             assert "not measured" in done.stdout, (case, done.stdout)
+>             assert "decisions/adoption.yaml" in done.stdout, (case, done.stdout)
+> >           assert "criterion-ledger: YYYY-MM-DD" in done.stdout, (case, done.stdout)
+> E           AssertionError: ('malformed', 'criterion-ledger: not measured — decisions/adoption.yaml is not valid YAML (while parsing a flow node expected the node content, but found \'<stream end>\' in "<unicode string>", line 2, column 1: ^)
+> E             ')
+> E           assert 'criterion-ledger: YYYY-MM-DD' in 'criterion-ledger: not measured — decisions/adoption.yaml is not valid YAML (while parsing a flow node expected the node content, but found \'<stream end>\' in "<unicode string>", line 2, column 1: ^)\n'
+> E            +  where 'criterion-ledger: not measured — decisions/adoption.yaml is not valid YAML (while parsing a flow node expected the node content, but found \'<stream end>\' in "<unicode string>", line 2, column 1: ^)\n' = CompletedProcess(args=['<repo>/.venv/bin/py...w node expected the node content, but found \'<stream end>\' in "<unicode string>", line 2, column 1: ^)\n', stderr='').stdout
+>
+> tests/test_check_criterion_ledger.py:302: AssertionError
+> _______________ test_impossible_adopted_date_names_its_own_line ________________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_impossible_adopted_date_names_its_own_line() -> None:
+>         text = "schema_version: 1\nadopted:\n  example-gate: 2026-02-30\ncommit_identity_anchor: {commit: abc, date: 2026-01-01}\n"
+>         with pytest.raises(adoption.NotRecorded) as fault:
+>             adoption._anchor_record(text)
+>         assert "example-gate" in str(fault.value)
+> >       assert "under `adopted:`" in str(fault.value)
+> E       AssertionError: assert 'under `adopted:`' in 'decisions/adoption.yaml has an impossible date at `adopted` / `example-gate` — correct the existing value to an unquoted date'
+> E        +  where 'decisions/adoption.yaml has an impossible date at `adopted` / `example-gate` — correct the existing value to an unquoted date' = str(NotRecorded('decisions/adoption.yaml has an impossible date at `adopted` / `example-gate` — correct the existing value to an unquoted date'))
+> E        +    where NotRecorded('decisions/adoption.yaml has an impossible date at `adopted` / `example-gate` — correct the existing value to an unquoted date') = <ExceptionInfo NotRecorded('decisions/adoption.yaml has an impossible date at `adopted` / `example-gate` — correct the existing value to an unquoted date') tblen=3>.value
+>
+> tests/test_adoption.py:281: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=7954) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:29287: DeprecationWarning: This process (pid=7967) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_adoption.py::test_the_reader_refuses_a_record_it_cannot_read[adopted: []
+> FAILED tests/test_adoption.py::test_the_reader_refuses_a_record_it_cannot_read[schema_version: 1\nadopted:\n  interview-minimums: 2026-10-08\n  interview-minimums: 2026-10-09\n]
+> FAILED tests/test_adoption.py::test_an_impossible_date_is_refused_with_the_remedy
+> FAILED tests/test_check_criterion_ledger.py::test_unusable_adoption_record_is_not_measured
+> FAILED tests/test_adoption.py::test_impossible_adopted_date_names_its_own_line
+> 5 failed, 8604 passed, 17 skipped, 6 warnings in 1565.21s (0:26:05)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 82748 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the repair scope guard removed the attempt's new files outside its scope: `.ruff_cache/.gitignore`, `.ruff_cache/0.9.10/15040950696251720829`, `.ruff_cache/0.9.10/6470679986133332564`, `.ruff_cache/CACHEDIR.TAG`
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/identity-window-from-anchor-date/attempt-1-20261209T112034886768Z-2be9049b.md
+> ````
