@@ -2443,7 +2443,11 @@ def test_the_foreign_environment_is_the_runners(world: World) -> None:
     assert loop["HOME"] != os.environ["HOME"] and "PI_CODING_AGENT_DIR" in loop
     # The explorer rides the Claude plan like the spec review: no Z.ai base, no credential variable
     # (bead coding-harness-364q).
-    assert not [n for n in explorer if n.startswith(("ANTHROPIC_", "CLAUDE_"))], "the explorer carries a Z.ai variable"
+    assert not [n for n in explorer if n.startswith("ANTHROPIC_")], "the explorer carries a Z.ai variable"
+    # A subscription Claude call carries the caller's selected profile and no other Claude variable
+    # (runner-caller-profile, criterion 1).
+    assert [n for n in explorer if n.startswith("CLAUDE_")] == ["CLAUDE_CONFIG_DIR"]
+    assert explorer["CLAUDE_CONFIG_DIR"] == selected_profile(), "the explorer does not run on the caller's profile"
     assert all(value != KEY for value in explorer.values()), "an explorer call carries the GLM key"
     assert all(value != OKEY for value in explorer.values()), "a Claude call carries the OpenCode Go key"
     credentials = [n for n in loop if n.endswith(("_KEY", "_TOKEN", "_SECRET"))]
