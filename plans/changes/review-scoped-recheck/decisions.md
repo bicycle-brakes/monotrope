@@ -208,3 +208,18 @@ Thirteen rows (S-1 to S-13). The line through all of them: when the runner canno
 - **[DETAIL] S-11 (MAJOR, settled here and in the plan):** "a few lines by hand" is the orchestrator's judgement (Q-2) and no test can refute it. Criteria 7 and 8 become one: an out-of-repair MINOR finding is either fixed in the change or moved to the change's one collecting bead; the criterion goes red only on what S-10 gates. The ledger entry for the judgement itself is "not a test".
 - **[DETAIL] S-12:** the texts are, by name: `docs/adr/0017-codex-repairs-taken-findings.md` (dated amendment; item 5), `docs/adr/0021-review-swarms-until-clean.md` (the consumed-ladder sentence on the whole diff, read with this amendment), `docs/WORKFLOW.md` (phase 4b, phase 6, night-run rule 1, "Hand repairs"), `prompts/04b-review-loop.md`, `prompts/06-review.md`, and criterion 11 of ladder-next-step. ADR 0025 is not amended: the fresh full `make verify` before every phase-6 call stays.
 - **[DETAIL] S-13:** the two by-hand paths (the night run's read-only Sonnet sub-agent and the spike's Opus review) follow the same rule from the doctrine text; the orchestrator states the scope in its request and in the block it records. No runner check applies to them, and the spec says so.
+
+## Q-5 · The ADR answer of this change: an amendment of accepted ADRs is an ADR change
+
+asked: 2026-12-09
+answer: "Antwort auf „ja“ korrigieren"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: which answer the ADR question of this change carries once it amends ADR 0017 and ADR 0021.
+  Intention: the recorded answer and the files the change edits say the same thing.
+  Today: `decisions/answers/review-scoped-recheck/adr.yaml` answers "no" (no new ADR), the spec header claims both ADR files since plan step 4, and the gate `interview-minimums` is red (loop row L2-1). Offered: correct the answer to "yes" (the orchestrator's recommendation); move the two ADR amendments into a decision pull request of their own.
+  Repository change: the ADR answer of this change reads "yes"; the spec header keeps `adr_files` with both ADRs; the pull request is a decision pull request and the maintainer merges it.
+  Architecture change: none beyond the two dated amendments (Q-3).
+
+In the context of a change that amends two accepted ADRs, facing a choice between correcting its ADR answer and splitting the amendments off, we decided to correct the answer to "yes", to keep the rule, its texts and its ADR wording in one reviewed pull request, accepting that the pull request becomes a decision pull request. — 2026-12-09
