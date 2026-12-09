@@ -22,7 +22,7 @@ accepted findings came from the repair trip the brake; on a consumed ladder
 last repair). No model is substituted for a consumed ladder's last rung, and
 no model reviews twice in the completed run. Availability
 probes are additional audited calls, not reviews.
-**Focused runs (ADR 0027):** where `model-endpoints.yaml` holds a `review_loop`
+**Focused runs (ADR 0030):** where `model-endpoints.yaml` holds a `review_loop`
 section, a fresh run takes its lenses, seats, rounds and limits from there
 instead of the stages above: one round of lens questions, then at most one free
 round over the whole diff. A run started before that keeps its stages.

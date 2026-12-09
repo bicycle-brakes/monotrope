@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-10
 last_reviewed: 2026-11-10
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-3rtn
@@ -15,7 +15,7 @@ review: {status: pending, approved_by: null, approved_at: null}
 tags: [spec, review-loop]
 class: architectural
 appetite: 12
-adr_files: [docs/adr/0027-focused-review-with-a-shadow-period.md]
+adr_files: [docs/adr/0030-focused-review-with-a-shadow-period.md]
 neighbours: []
 ---
 
@@ -426,7 +426,7 @@ for those snapshots, not as a second authority for fresh runs.
 ## Definition of Done
 
 - Criterion-ledger evidence and `make verify` pass on the implementation head.
-- The same decision PR carries `docs/adr/0027-focused-review-with-a-shadow-period.md`,
+- The same decision PR carries `docs/adr/0030-focused-review-with-a-shadow-period.md`,
   `AGENTS.md`, `docs/WORKFLOW.md`, `docs/how-it-works.md`,
   `prompts/04b-review-loop.md`, `prompts/06-review.md`, central configuration,
   its validator, the new checks and generated `.github/workflows/ci.yml` and

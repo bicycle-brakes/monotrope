@@ -111,7 +111,7 @@ text-only skips the loop entirely. Phase 6 bounds its re-checks: initially one o
 re-check (configured in `review_loop.phase6_rechecks`), plus the run's single night exception or a single-use maintainer
 authorization. The focused route, its budget and the weekly clean-up
 collection of style MINORs are specified in
-[ADR 0027](adr/0027-focused-review-with-a-shadow-period.md); the legacy
+[ADR 0030](adr/0030-focused-review-with-a-shadow-period.md); the legacy
 stages below stay for runs whose snapshot predates the policy.
 
 A legacy run goes through **review stages** until a **clean round** or at most two rounds: every

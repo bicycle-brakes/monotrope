@@ -17090,6 +17090,37 @@ def _guard_focused_run(
         persist_run_state(change, state, root)
 
 
+def _fresh_run_state(root: Path, change: str, availability_reported: str | None) -> tuple[dict, bool]:
+    """The snapshot of a run that has none, and whether it consumed an availability receipt.
+
+    Only the central `review_loop` declaration starts a run: a missing,
+    malformed or contradictory declaration refuses before any model call
+    (criterion 5), never falling back to the legacy ladder, which remains
+    solely for snapshots that already exist (spec, Boundary). The start checks
+    of `stage2_review_start` come first: an endpoint the declaration does not
+    clear refuses, and a skipped paid model is named (decisions.md#Q-47).
+    """
+    import stage2_review_start
+
+    stage2_review_start.check_start(root, sys.modules[__name__])
+    try:
+        policy = stage2_review_policy.load_policy(root)
+    except stage2_review_policy.PolicyRefused as error:
+        raise Refused(f"the central review declaration is invalid; no call is started: {error}") from None
+    if policy is None:
+        raise Refused("the central review declaration review_loop is missing; no call is started.")
+    import stage2_availability
+
+    reported = None
+    receipt_taken = False
+    if stage2_availability.settings(root, sys.modules[__name__]) is not None:
+        receipt = stage2_availability.consume(root, change, availability_reported, sys.modules[__name__])
+        reported = receipt["availability"]
+        receipt_taken = True
+    require_pi()
+    return _focused_snapshot(root, change, policy, reported), receipt_taken
+
+
 @capture_terms_warnings()
 def review_loop(root: Path, change: str, availability_reported: str | None = None) -> None:
     """One round of phase 4b, until clean or a consumed ladder names the next step (ADR 0021).
@@ -17162,56 +17193,10 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
     for warning in retain_terms_warnings(terms_warnings(endpoint_entry(root))):
         print(f"review-loop: Notice: {warning}.", file=sys.stderr)
     receipt_taken = False
-    if record is None and state is None:
-        # A fresh run has neither a record nor a released snapshot. read_state
-        # refuses a pre-swarm record without its Loop state line. A repository
-        # whose central file carries the `review_loop` section runs the focused
-        # policy; a malformed section refuses here, before any call, naming the
-        # field (criterion 5). A file without the section has not adopted the
-        # policy yet (Q-16, interim single source): it keeps the legacy ladder,
-        # and a legacy snapshot continues on its frozen settings either way.
-        try:
-            policy = stage2_review_policy.load_policy(root)
-        except stage2_review_policy.PolicyRefused as error:
-            try:
-                declared = stage2_review_policy.read_declaration(root)
-            except stage2_review_policy.PolicyRefused:
-                declared = {}
-            if declared is None:
-                policy = None
-            else:
-                raise Refused(f"the central review declaration is invalid; no call is started: {error}") from None
-        if policy is not None:
-            import stage2_availability
-
-            reported = None
-            if stage2_availability.settings(root, sys.modules[__name__]) is not None:
-                # The focused run seats only what the reported availability check
-                # found reachable (criterion 2, Q-30); the receipt is spent with
-                # the first written round, as the legacy route spends it.
-                receipt = stage2_availability.consume(root, change, availability_reported, sys.modules[__name__])
-                reported = receipt["availability"]
-                receipt_taken = True
-            require_pi()
-            state = _focused_snapshot(root, change, policy, reported)
-        else:
-            problem = entry_problem(root, OPENCODE)
-            if problem:
-                raise Refused(problem)
-            import stage2_availability
-
-            if stage2_availability.settings(root, sys.modules[__name__]) is not None:
-                state = stage2_availability.consume(root, change, availability_reported, sys.modules[__name__])
-                receipt_taken = True
-                require_pi()
-            else:
-                require_pi()
-                state = new_state(root, discover_free(root))
-            skipped = skipped_models(root)
-            if skipped:
-                print(f"review-loop: paid models skipped: {'; '.join(skipped)}")
-            # The snapshot is written only with the first completed round: a failed
-            # attempt consumes no stage and leaves no record (ADR 0021, decision 6).
+    if state is None:
+        # One choke point for a run without a snapshot - a fresh run and a run after the maintainer's
+        # restart alike: it takes the focused policy or refuses; no legacy ladder starts here.
+        state, receipt_taken = _fresh_run_state(root, change, availability_reported)
     if state is not None and isinstance(state.get("lenses_run"), dict):
         # Every invocation of a focused run reads its frozen policy, never the
         # central file; a frozen copy that no longer hashes to the digest pinned
@@ -17819,9 +17804,8 @@ def _review_round(
     pre_refused: dict[str, AdmissionRefused] = {}
     if stage["kind"] in ("paid-swarm", "focused"):
         # A focused seat the declaration no longer admits is passed over with
-        # its reason, like a Flash member: the rest of the lens's seats run,
-        # and a lens with no admissible seat fails the round into the waiting
-        # state (criterion 17).
+        # its reason. The other seats run, but every required seat must answer
+        # or be replaced before the round can complete (criterion 17).
         try:
             swarm_entry: dict | None = endpoint_entry(root)
         except Refused:
@@ -18183,6 +18167,8 @@ def _review_round(
             )
         if not succeeded:
             raise CallFailed("; ".join(f"{member} failed: {answers[member]}" for member in members))
+        if stage["kind"] in ("focused", "free-round") and len(succeeded) < len(stage["members"]):
+            raise CallFailed("required review seats remain unfilled; the round waits for replacements")
         if stage["kind"] in ("focused", "free-round"):
             seat_results = [{"status": "done", "rows": parse_rows(answers[member])[0]} for member in succeeded]
             shared = stage2_review_lenses.shared_answer_problems(seat_results)

@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-10
 last_reviewed: 2026-11-10
-updated: 2026-12-08
+updated: 2026-12-09
 supersedes: null
 superseded_by: null
 bead: coding-harness-3rtn
@@ -26,7 +26,7 @@ Pre-mortem:  suppose it failed: most likely because defect groups distort the ca
 Starts unless you say stop.
 ```
 
-**Prerequisite:** The fourth spec review was authorized in Q-37 and its rows are settled in Q-38–Q-45. The orchestrator must reconcile the existing branch-local ADR 0027 with the spec before the decision PR is complete. The central configuration skeleton is not a prerequisite (Q-16). Reuse the per-model accepted-share measure of the findings-per-model change (`coding-harness-qut1`); if absent at phase 4, reconcile that dependency with the orchestrator rather than add a second calculation.
+**Prerequisite:** The fourth spec review was authorized in Q-37 and its rows are settled in Q-38–Q-45. The orchestrator must reconcile the existing branch-local ADR 0030 with the spec before the decision PR is complete. The central configuration skeleton is not a prerequisite (Q-16). Reuse the per-model accepted-share measure of the findings-per-model change (`coding-harness-qut1`); if absent at phase 4, reconcile that dependency with the orchestrator rather than add a second calculation.
 
 The maintainer confirmed the review readings in Q-32–Q-36; Q-31 replaces the
 provisional S2-12 with one additional re-check per newly chosen mechanism
@@ -101,7 +101,7 @@ remain the only action entry points; legacy snapshots retain frozen settings und
    to register the new checks; regenerate `.github/workflows/ci.yml` and
    `plans/INDEX.md` with the repository generators. Amend `AGENTS.md`,
    `prompts/04b-review-loop.md`, `prompts/06-review.md`, and the existing
-   `docs/adr/0027-focused-review-with-a-shadow-period.md` to match the
+   `docs/adr/0030-focused-review-with-a-shadow-period.md` to match the
    spec and actual settings. Create the uncovered semantic-card follow-up
    bead under the repository's single-writer rule and name it in the PR.
 7. Change `docs/WORKFLOW.md` and `docs/how-it-works.md` to describe the

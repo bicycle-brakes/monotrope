@@ -2,7 +2,7 @@
 title: "Design — review-fewer-rounds"
 category: design
 created: 2026-11-10
-updated: 2026-12-08
+updated: 2026-12-09
 status: draft
 implementation_status: none
 date: 2026-11-10
@@ -20,7 +20,7 @@ tags: [design, review-loop]
 # Design — review-fewer-rounds
 
 This proposal implements the spec and the superseding answers through Q-36.
-ADR 0027 on this branch describes the policy of this change.
+ADR 0030 on this branch describes the policy of this change.
 
 ## Alternatives
 
@@ -99,7 +99,7 @@ The merge of the decision PR decides this proposal.
 
 ## ADR draft
 
-`docs/adr/0027-focused-review-with-a-shadow-period.md` is already the one
+`docs/adr/0030-focused-review-with-a-shadow-period.md` is already the one
 ADR added by this branch relative to its local `origin/main` reference. It
 must be reconciled with Q-16–Q-45 by the orchestrator: this draft attempt is
 restricted to the change folder and one *new* ADR file, and 0027 is already

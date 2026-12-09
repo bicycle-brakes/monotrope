@@ -24,7 +24,7 @@ last 2a block), with
 revised after the 2a review, not the one written first. Read it again, and
 check first that each of the 2a rows arrived in it as `findings.md` says.
 
-**Limit.** A focused run (ADR 0027) allows the number of re-checks set in
+**Limit.** A focused run (ADR 0030) allows the number of re-checks set in
 `model-endpoints.yaml`; after that the runner stops with the open rows, and the
 maintainer chooses a named limit, a mechanism repair or the end.
 

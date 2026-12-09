@@ -763,6 +763,13 @@ Correction, 2026-12-05: that draft never landed; 0026 is
 The maintainer was told at the central-config plan card. The runner's audit
 lines in `findings.md` keep the old file name as recorded.
 
+[DETAIL] **Renumbered to ADR 0030 on 2026-12-09**
+(`docs/adr/0030-focused-review-with-a-shadow-period.md`), on the maintainer's
+word of 2026-12-08 (bead coding-harness-3rtn, notes): the model registry keeps
+0027, and 0028 and 0029 are taken by the kit and the night launcher. The notes
+above and the rows and audit lines in `findings.md` keep the number they were
+written with.
+
 ## Open — not counted
 
 - The research questions of 2026-11-08 are not answered: (a) evidence for

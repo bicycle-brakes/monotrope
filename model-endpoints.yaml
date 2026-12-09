@@ -681,7 +681,7 @@ spec_review:
   fallback_model: deepseek-v4.1-flash
 
 # ---------------------------------------------------------------------------
-# The review loop: focused lenses and one free second round (ADR 0027)
+# The review loop: focused lenses and one free second round (ADR 0030)
 # ---------------------------------------------------------------------------
 # The one place for lenses, seats, rounds and limits of phase 4b and the phase-6
 # re-check limit (bead coding-harness-3rtn). `scripts/stage2_review_policy.py --check`

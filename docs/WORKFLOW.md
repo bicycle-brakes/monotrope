@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-08
+updated: 2026-12-09
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1049,7 +1049,7 @@ model answers a round follows the free swarm, the selected paid Flash swarm,
 then the `modelle` set ordered by `anfragen_5h` descending (ties by id;
 missing values last), the paid ladder — for a run started before the
 focused loop; a fresh run reviews focused lenses with two seats each, then at
-most one free round (ADR 0027, "The review loop (phase 4b)" below). The maintainer put the ladder to the
+most one free round (ADR 0030, "The review loop (phase 4b)" below). The maintainer put the ladder to the
 loop alone on 2026-10-08 — after
 Codex's phase 6 found two real BLOCKERs in a change the loop had passed, as on
 every change of the night run — so GLM has left the reviewer roles.
@@ -1922,7 +1922,7 @@ Migrated 2026-10-26 on that rule; both DeepSeek readings carry the
 documented 2026-10-25 source re-read and expire 2026-10-31.
 
 **The focused loop is what a fresh run does when the central declaration
-stands** (bead coding-harness-3rtn, ADR 0027). The `review_loop` section of
+stands** (bead coding-harness-3rtn, ADR 0030). The `review_loop` section of
 `model-endpoints.yaml` is the one authority for the lenses, the seat counts,
 the round count, the finding cap, the minor-only early end, the phase-6
 re-check budget and the shadow/live mode; the runner validates it before any
@@ -1976,9 +1976,12 @@ are collected weekly by ISO merge week into one clean-up bead and its own
 pull request, with change-qualified source row ids; the orchestrator writes
 the bead, no reviewer or repair model does. A snapshot created before this
 policy keeps its frozen settings: the legacy route below runs at most two
-rounds before it completes or the maintainer restarts it, and a central file
-without the section keeps the legacy route for fresh runs until the
-orchestrator's bootstrap adds the section.
+rounds before it completes or the maintainer restarts it. A fresh run starts
+only from the declared section: a central file without it, or with a
+malformed one, refuses before any model call and names the field (criterion
+5); no legacy ladder starts. Before its first call every start also refuses
+an endpoint the declaration does not clear and names each paid model it
+skips (`scripts/stage2_review_start.py`, decisions Q-47).
 
 After implementation and before phase 6, the legacy `review-loop` runs one round per
 call, and the loop runs until a round is clean — every row of a round

@@ -736,6 +736,48 @@ def pin_review_policy(target: Path) -> None:
     target.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
 
 
+PRODUCTION_FRESH_RUN_STATE = getattr(stage2, "_fresh_run_state", None)
+
+
+def legacy_world_fresh_run_state(root: Path, change: str, availability_reported: str | None) -> tuple[dict, bool]:
+    """The test world's seed for a legacy-ladder run: the stand-in for a snapshot written before the policy merged.
+
+    The runner starts a run without a snapshot only from the central `review_loop`
+    declaration (`stage2._fresh_run_state`); the legacy ladder survives solely in
+    snapshots that already exist. The tests of that ladder start from a world that
+    declares no policy, so this seam hands them the legacy snapshot they would
+    otherwise have found on disk. A world that declares a policy - or whose
+    declaration cannot be read - gets the runner's own choke point unchanged, and
+    a test of the refusal restores it (`production_fresh_run_state`).
+    """
+    assert PRODUCTION_FRESH_RUN_STATE is not None
+    try:
+        declared = stage2_review_policy.read_declaration(root) is not None
+    except stage2_review_policy.PolicyRefused:
+        declared = True
+    if declared:
+        return PRODUCTION_FRESH_RUN_STATE(root, change, availability_reported)
+    import stage2_availability
+    import stage2_review_start
+
+    # The legacy seed keeps the same start checks as the runner's choke point, from the one module (Q-47).
+    stage2_review_start.check_start(root, stage2)
+    receipt_taken = False
+    state = None
+    if stage2_availability.settings(root, stage2) is not None:
+        state = stage2_availability.consume(root, change, availability_reported, stage2)
+        receipt_taken = True
+    stage2.require_pi()
+    if state is None:
+        state = stage2.new_state(root, stage2.discover_free(root))
+    return state, receipt_taken
+
+
+def production_fresh_run_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give a test the runner's own choke point back, without the legacy seed of the world."""
+    monkeypatch.setattr(stage2, "_fresh_run_state", PRODUCTION_FRESH_RUN_STATE, raising=False)
+
+
 RUNNER_TIME_LINE = re.compile(r"^.* · measured by the runner\n", re.M)
 UPDATED_LINE = re.compile(r"^updated: .*\n", re.M)
 
@@ -931,6 +973,8 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     (root / "scripts" / "helper.py").write_text("VALUE = 2\n", encoding="utf-8")
     git(root, "add", "-A")
     git(root, "commit", "--quiet", "-m", "code change")
+    if PRODUCTION_FRESH_RUN_STATE is not None:
+        monkeypatch.setattr(stage2, "_fresh_run_state", legacy_world_fresh_run_state)
     w = World(root, bin_dir, tmp_path / "state")
     # The cheap checks (bead coding-harness-5tyh) run the worktree's own tools between the
     # format step and `make verify`: the stand-ins below answer them from each test's scenario,
@@ -2381,14 +2425,31 @@ def called_models(calls: list[dict]) -> list[str]:
     return [call["argv"][call["argv"].index("--model") + 1].split("/")[-1] for call in calls]
 
 
+def test_fresh_review_refuses_missing_central_policy(
+    world: World, capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterion 5, P6-1: a fresh run without the declaration refuses before any call; no legacy ladder starts.
+
+    The world's legacy seed is taken away, so the runner's own choke point answers.
+    """
+    production_fresh_run_state(monkeypatch)
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data.pop("review_loop", None)
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    assert world.run("review-loop") == 2
+    assert "review_loop" in capsys.readouterr().err
+    assert world.reviews("pi") == []
+    assert not world.record().exists()
+
+
 def test_focused_calls_keep_admission_and_leak_checks(world: World) -> None:
     """The focused loop draws its two seats per lens and keeps every standing boundary (criterion 19).
 
     A planted leak refuses the whole round before any reviewer starts; with the
     tree clean, the round calls the fixed seat and its drawn challenger, never
     a third model, and every prompt is a lens prompt with the evidence
-    self-check; a challenger whose terms expired is passed over instead of
-    called, and the lens runs on the fixed seat alone.
+    self-check; an expired challenger leaves the lens waiting for a replacement.
     """
     pin_review_policy(world.root / "model-endpoints.yaml")
     first_lens = stage2_review_policy.APPROVED_IDS[0]
@@ -2418,7 +2479,7 @@ def test_focused_calls_keep_admission_and_leak_checks(world: World) -> None:
     state = json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
     assert state["consumed"] == [f"lens:{first_lens}"]
     assert state["lenses_run"]["free_round"]["scheduled"] is False, "a bounded change scheduled a free round"
-    # A challenger whose terms expired is never called: the lens runs on seat 1 alone.
+    # An expired challenger is never called and cannot complete a two-seat lens.
     decide_record(world, status="rejected — noise")
     path = world.root / "model-endpoints.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -2427,11 +2488,11 @@ def test_focused_calls_keep_admission_and_leak_checks(world: World) -> None:
         entry["modelle_terms"][model]["valid_until"] = "2000-01-01"
     path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
     world.script(pi=[{"model": "deepseek-v4.1-flash", "stdout": rows(1)}])
-    assert world.run("review-loop") == 0
+    assert world.run("review-loop") != 0
     fresh = world.reviews("pi")[len(calls) :]
     assert called_models(fresh) == ["deepseek-v4.1-flash"], "an expired challenger was called"
     state = json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
-    assert len(state["consumed"]) == 2 and state["consumed"][1].startswith("lens:")
+    assert len(state["consumed"]) == 1, "one seat cannot complete a two-seat lens"
 
 
 def test_the_free_round_reads_the_whole_diff_without_lens_questions(world: World) -> None:
@@ -2724,9 +2785,18 @@ REVIEW_VERBS = ("spec-review", "review-loop", "review", "probe")
     ],
 )
 @pytest.mark.parametrize("fault", ["missing", "no-model", "no-framework", "no-residency"])
-def test_an_endpoint_the_declaration_does_not_clear_refuses(world: World, verb: str, endpoint: str, fault: str) -> None:
-    """Criterion 10: every call clears the entry it calls, each in front of its own check."""
+def test_an_endpoint_the_declaration_does_not_clear_refuses(
+    world: World, monkeypatch: pytest.MonkeyPatch, verb: str, endpoint: str, fault: str
+) -> None:
+    """Criterion 10: every call clears the entry it calls, each in front of its own check.
+
+    The review loop starts from the declared policy, so its cases run on a world
+    that declares one: the runner's own start refuses, not the legacy seed (Q-47).
+    """
     path = world.root / "model-endpoints.yaml"
+    if verb == "review-loop":
+        pin_review_policy(path)
+        production_fresh_run_state(monkeypatch)
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     entry = next(e for e in data["endpunkte"] if e["name"] == endpoint)
     if fault == "missing":
@@ -27090,6 +27160,65 @@ def test_ineligible_flash_member_is_named_and_skipped(
     assert world.run("review-loop") == 0
     assert [rung_of(call) for call in world.reviews("pi")][-1] == TEST_FLASH[1]
     assert member not in [rung_of(call) for call in world.reviews("pi")]
+
+
+@pytest.mark.parametrize("member", [TEST_FLASH[1], "undeclared-paid"])
+def test_declared_review_loop_names_and_skips_an_ineligible_paid_model(
+    world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, member: str
+) -> None:
+    """Q-47: under the declared review loop an ineligible paid model is named, in the output and the record, never called.
+
+    One case is a declared model whose terms no longer rule out training, the
+    other a Flash member the declaration does not hold. The runner's own start runs, without
+    the world's legacy seed.
+    """
+    production_fresh_run_state(monkeypatch)
+    path = world.root / "model-endpoints.yaml"
+    pin_review_policy(path)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+    entry["flash_swarm"] = [TEST_FLASH[0], member]
+    if member in entry["modelle_terms"]:
+        # The record keeps its declared cost, so the policy's order check still reads it.
+        entry["modelle_terms"][member]["training"] = "Used"
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    world.script(
+        pi=[
+            {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+            {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+            {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+        ]
+    )
+    capsys.readouterr()
+    assert world.run("review-loop") == 0
+    out = capsys.readouterr().out
+    assert "paid models skipped:" in out
+    assert member in out, "the skipped model was not named"
+    assert member in world.record().read_text(encoding="utf-8")
+    called = called_models(world.reviews("pi"))
+    assert called, "no seat reviewed"
+    assert member not in called, "an ineligible paid model was called"
+
+
+def test_declared_review_loop_without_an_eligible_paid_model_names_them_and_calls_none(
+    world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Q-47: with every terms reading gone no seat is drawn; each model is named as skipped and none is called."""
+    production_fresh_run_state(monkeypatch)
+    path = world.root / "model-endpoints.yaml"
+    pin_review_policy(path)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+    entry["modelle_terms"] = {}
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    world.script(pi=[{"stdout": rows(1)}] * 2)
+    capsys.readouterr()
+    assert world.run("review-loop") == 2
+    out = capsys.readouterr().out
+    assert "paid models skipped:" in out
+    for model in TEST_LADDER:
+        assert model in out, f"{model} was skipped without being named"
+    assert world.reviews("pi") == []
 
 
 @pytest.mark.parametrize(
