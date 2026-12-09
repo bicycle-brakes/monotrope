@@ -737,3 +737,20 @@ context: |
   Architecture change: none; the launcher stays the one place that decides a start.
 
 In the context of a `/night` command that reads a fragment file this change removes, facing the choice between rewiring it, removing it and deferring it, we decided that `/night` opens a Terminal window that runs only the main checkout's `scripts/night.py start claude`, with the admission file in place of the repository list, to achieve that the accustomed start keeps working and the launcher alone decides, accepting a Terminal dispatch outside the launcher and a little more scope. — 2026-12-09
+
+## Q-33 · Who changes the renderer of the held hook files (row S-90)
+
+asked: 2026-12-09
+answer: "A"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the renderer in `scripts/agent_policy.py` and the held files it renders (spec-review round 5, row S-90, MAJOR).
+  Intention: the wider file-tool registration of criterion 47 comes from the renderer, but `.claude/settings.json` and `.agents/hooks.json` are held paths an attempt may not edit, and the drift gate compares them with the renderer.
+  Today: `scripts/agent_policy.py write` renders both files; `agent_policy.py check` and the drift gate (criterion 16) fail when they differ.
+  Options put: (A, recommended) the attempt changes the renderer and its tests and is accepted although this one gate is red; right after, the orchestrator runs `agent_policy.py write` and commits the two files, and only then phase 6 starts. (B) the orchestrator changes renderer and files by hand before the attempt. (C) the hook registration goes first as a decision pull request of its own.
+  Counter-argument to A: an attempt accepted with a red gate is an exception to "red is not accepted", and exceptions tend to become a pattern.
+  Repository change: the spec and the plan name the step: renderer by the attempt, rendered held files by the orchestrator after the accepted attempt, before phase 6.
+  Architecture change: none.
+
+In the context of held hook files that a renderer writes, facing the choice between a renderer change by the attempt, by hand before it, or in a pull request of its own, we decided that the attempt changes the renderer and is accepted with the drift gate alone red, and the orchestrator renders and commits the two held files before phase 6, to achieve that the code goes through the runner and the held files stay the orchestrator's write, accepting a deliberately red state on the branch between the two commits. — 2026-12-09
