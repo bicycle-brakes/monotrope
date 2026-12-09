@@ -850,3 +850,18 @@ Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claud
 > - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flash-spec-round/attempt-3-20261209T090213286478Z-56705241.md
 > ```
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1483 files, 7195 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+
+Reviewed commit: 5e9c93d97ae0c1dc68d25ff3159da820885f12fb
+
+Phase 6 verdict: codex 01a25aa8-c68c-7ae1-9993-1c31c7793321, 2026-12-09
+Reviewer session: codex 01a25aa8-c68c-7ae1-9993-1c31c7793321 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
