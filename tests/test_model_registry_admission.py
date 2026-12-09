@@ -841,3 +841,55 @@ def test_registry_refuses_duplicate_top_level_keys(tmp_path: Path) -> None:
     path.write_text(path.read_text(encoding="utf-8") + "\nsteps: {}\n", encoding="utf-8")
     with pytest.raises(model_registry.RegistryError, match="duplicate.*steps"):
         model_registry.load(root)
+
+
+def test_supplied_endpoint_cannot_override_current_declaration():
+    data = declaration()
+    stale = copy.deepcopy(entry_of(data))
+    removed = copy.deepcopy(data)
+    removed["endpunkte"] = [entry for entry in removed["endpunkte"] if entry["name"] != GO]
+    problem = decide(removed, GO, "alpha", entry=stale)
+    assert problem and "declares no endpoint" in problem
+    entry_of(data)["modelle_terms"]["alpha"]["uebersprungen"] = True
+    assert decide(data, GO, "alpha", entry=stale), "current skipped terms must refuse the call"
+
+
+def test_nonfinite_costs_are_unvalued_and_sort_last():
+    entry = entry_of(declaration())
+    for model, value in [("nan", float("nan")), ("inf", float("inf")), ("neg_inf", float("-inf"))]:
+        entry["modelle_terms"][model] = {"anfragen_5h": value}
+        assert model_admission.request_value(entry, model) is None
+    assert model_admission.ordered_models(entry, ["nan", "inf", "neg_inf", "alpha"]) == [
+        "alpha",
+        "inf",
+        "nan",
+        "neg_inf",
+    ]
+
+
+@pytest.mark.parametrize("change", ["exclude", "paid"])
+def test_free_research_probe_rechecks_declaration_on_retry(tmp_path, monkeypatch, change):
+    data = declaration()
+    write_declaration(tmp_path, data)
+    calls = []
+    selection = SimpleNamespace(runner=stage2, root=tmp_path, key="key", change="test", audit=[], models_store={})
+    monkeypatch.setattr(availability, "free_research_probe_text", lambda _root: "probe")
+
+    def probe(runner, root, _change_name, model, _key, _audit, _store, *, admission, **_kwargs):
+        problem = admission(root, model)
+        if problem:
+            raise runner.CallFailed(problem)
+        calls.append(model)
+        if len(calls) == 1:
+            if change == "exclude":
+                entry_of(data)["free_stage"]["exclude"] = [model]
+            else:
+                entry_of(data)["modelle_terms"][model] = admissible_terms()
+            write_declaration(root, data)
+            raise runner.CallFailed("stopped by timeout")
+
+    monkeypatch.setattr(availability, "probe_go", probe)
+    reachable, failed = availability.probe_free_research(selection, ["new-free"])
+    assert reachable == [], "a model refused by the current declaration must not dispatch again"
+    assert len(calls) == 1
+    assert "new-free" in failed

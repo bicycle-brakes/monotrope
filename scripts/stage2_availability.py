@@ -990,8 +990,16 @@ def free_research_probe_text(root: Path) -> str:
 def probe_free_research(selection: _Selection, selected: list[str]) -> tuple[list[str], dict[str, str]]:
     """Probe each free member with the real-size request; return the reachable ones and each failure's reason."""
     runner, root = selection.runner, selection.root
-    data = read_declaration(root)
     text = free_research_probe_text(root)
+
+    def admission(current_root, ident):
+        data = read_declaration(current_root)
+        return (
+            data
+            if isinstance(data, str)
+            else stage2_swarm.invocation_problem(data, "online_free", GO, ident, selected_free=selected)
+        )
+
     if selection.key is None:
         selection.key = runner.reviewer_key()
     reachable: list[str] = []
@@ -1007,11 +1015,7 @@ def probe_free_research(selection: _Selection, selected: list[str]) -> tuple[lis
                     selection.key,
                     selection.audit,
                     selection.models_store,
-                    admission=lambda _root, ident: (
-                        data
-                        if isinstance(data, str)
-                        else stage2_swarm.invocation_problem(data, "online_free", GO, ident, selected_free=selected)
-                    ),
+                    admission=admission,
                     timeout_seconds=limit,
                     text=text,
                 )

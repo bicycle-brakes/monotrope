@@ -14,6 +14,7 @@ This module reads no model, network or credential. It imports neither the runner
 from __future__ import annotations
 
 import datetime as dt
+import math
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -129,7 +130,7 @@ def members(entry: dict, purpose: str = ANY) -> list[str]:
 def request_value(entry: dict, model: str) -> float | None:
     """The declared cost value `anfragen_5h` (requests per 5 hours, more is cheaper), or None."""
     value = terms_record(entry, model).get("anfragen_5h")
-    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
+    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0 or not math.isfinite(value):
         return None
     return float(value)
 
@@ -359,7 +360,7 @@ def decide(
     *,
     data_class: str = "framework",
     purpose: str = ANY,
-    entry: dict | None = None,
+    entry: dict | None = None,  # noqa: ARG001 - retained for existing callers; current declaration wins
     membership: str | None = "paid",
     unlisted: str | None = None,
     terms: bool = False,
@@ -377,7 +378,7 @@ def decide(
     """
     if isinstance(data, str):
         return data
-    found = entry if entry is not None else endpoint_of(data, endpoint)
+    found = endpoint_of(data, endpoint)
     if found is None:
         return f"model-endpoints.yaml declares no endpoint {endpoint}"
     excluded = exclusion_problem(data, model, data_class)
