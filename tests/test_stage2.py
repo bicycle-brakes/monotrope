@@ -38210,6 +38210,37 @@ def assert_whole_change(prompt: str, line: str, why: str | None) -> None:
         assert "whole change, the re-check could not be narrowed" in line and why in line, line
 
 
+@pytest.mark.parametrize("heading", ["### Notes", "#### Notes"])
+def test_scoped_recheck_heading_ends_verdict(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, heading: str) -> None:
+    commit = "a" * 40
+    text = scope_block([scope_row()], "") + f"\n\n{heading}\n\n{stage2.REVIEWED_COMMIT_KEY}{commit}\n"
+    parsed = stage2.findings_reader.parse_findings(text, change="demo", path="findings.md")
+    assert len(parsed.blocks[0].rows) == 1
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_args: ["src/app.py"])
+    scope = stage2.review_scope(tmp_path, "demo", text, "b" * 40)
+    assert scope.instruction == stage2.WHOLE_CHANGE_SCOPE
+    assert scope.note and "no single readable" in scope.note
+
+
+@pytest.mark.parametrize("finding", ["[AMBIGUITY] two readings", "[ambiguity] unclear", " [AMBIGUITY] undecided"])
+def test_scoped_recheck_legacy_ambiguity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, finding: str) -> None:
+    row = ["F-1", "MINOR", "CODE", "src/app.py:1", finding, "Codex", "fixed"]
+    assert stage2.findings_reader.row_error(row, "phase6") is None
+    text = f"{STRICT_HEADING}\n\n| {' | '.join(row)} |\n\n{stage2.REVIEWED_COMMIT_KEY}{'a' * 40}\n"
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_args: ["src/app.py"])
+    scope = stage2.review_scope(tmp_path, "demo", text, "b" * 40)
+    assert scope.instruction == stage2.WHOLE_CHANGE_SCOPE
+    assert scope.note and "ambiguity" in scope.note
+    assert stage2.mechanism_exempt(row)
+
+
+def test_scoped_recheck_audit_lists_all_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    files = [f"src/file{i:02}.py" for i in range(12)]
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_args: files)
+    scope = stage2.review_scope(tmp_path, "demo", scope_block([scope_row()], "a" * 40), "b" * 40)
+    assert scope.note and all(f"`{path}`" in scope.note for path in files)
+
+
 @pytest.mark.parametrize(
     ("heading", "why"),
     [

@@ -1467,7 +1467,8 @@ def mechanism_exempt(cells: list[str]) -> bool:
     existing open-ambiguity detection, applied to the exemption.
     """
     severity = cells[1].strip().lower()
-    finding = cells[5].lstrip().lower()
+    finding_index = 4 if len(cells) == 7 and cells[2] == "CODE" else 5
+    finding = cells[finding_index].lstrip().lower()
     return (
         severity.startswith("ambiguity")
         or severity.startswith(AMBIGUITY_MARK.lower())
@@ -5385,7 +5386,7 @@ def _preceding_phase6_block(text: str) -> tuple[str, list[list[str]], int]:
     for line in lines:
         if line.position <= start:
             continue
-        if line.kind == "kept" or (line.kind == "heading" and re.match(r"#{1,2}(?!#)", line.heading or "")):
+        if line.kind in ("kept", "heading"):
             break
         if line.kind == "broken" or line.gap or (line.kind == "text" and previous == "row"):
             raise WholeChange("a row of the preceding phase-6 block cannot be read")
@@ -5502,10 +5503,7 @@ def review_scope(root: Path, change: str, text: str, head: str) -> ReviewScope:
             "One part stays whole-change: the guard-test instruction below covers every guard test of the change.",
         ]
     )
-    audit_files = ", ".join(f"`{one_line(path)}`" for path in files[:10]) or "none"
-    if len(files) > 10:
-        audit_files += " …"
-    return ReviewScope(instruction, f"scoped re-check of {span}; files: {audit_files}")
+    return ReviewScope(instruction, f"scoped re-check of {span}; files: {listed}")
 
 
 def review(root: Path, change: str) -> None:
