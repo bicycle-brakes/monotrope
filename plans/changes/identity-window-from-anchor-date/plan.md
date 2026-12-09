@@ -58,6 +58,10 @@ python3 scripts/jobs.py start -- make verify
 
 Explore used Stage 1, route `haiku`, model `claude-haiku-5-5`, on 2026-12-08; the reason Stage 2 was off is not recorded in `research.md`.
 
+## Runner route — 2026-12-09
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-12-08 20:55:55–20:58:28 UTC, 153 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -68,3 +72,6 @@ Explore used Stage 1, route `haiku`, model `claude-haiku-5-5`, on 2026-12-08; th
 2026-12-09 00:18:16–02:34:48 UTC, 8191 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_adoption.py`, `tests/test_archive_closed_changes.py`, `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_commit_identity_record.py`, `tests/test_explore_provenance.py`, `tests/test_repo_settings.py`, `tests/test_research_synthesis.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_research_deep_review.py`, `tests/test_this_repository_adoption.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `ruleset` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner
 2026-12-09 12:20:14–13:31:31 UTC, 4277 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-09 13:31:59–15:21:02 UTC, 6543 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/kit/manifest.yaml` is an input kind the targeted selector does not cover · measured by the runner
+2026-12-09 17:57:01–18:41:24 UTC, 2663 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-09 18:42:10–18:42:58 UTC, 48 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-09 18:43:36–18:43:59 UTC, 23 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

@@ -2072,7 +2072,10 @@ def ci_anchor_findings(root: Path) -> list[str]:
     branch whose own record drops the key is a finding even where `main` still names one
     (review row L2-5).
     """
-    record = adoption.commit_identity_anchor(root, checkout_only=True)
+    try:
+        record = adoption.commit_identity_anchor(root, checkout_only=True)
+    except adoption.NotRecorded as exc:
+        return [str(exc)]
     if record.commit is None:
         return [f"{record.reason} — this repository's window cannot resolve, so the identity check never runs"]
     resolved = _git(
@@ -2913,3 +2916,15 @@ def test_date_filter_preserves_history_read_faults(tmp_path: Path, monkeypatch: 
         monkeypatch.setattr(sys.modules[__name__], "_git", damaged)
     with pytest.raises(CommitIdentityFault):
         history_findings(root)
+
+
+@pytest.mark.parametrize("value", ["{commit: abc}", "{commit: abc, date: soon}", "{commit: abc, date: 2026-02-30}"])
+def test_ci_anchor_invalid_date_is_a_named_finding(tmp_path: Path, value: str) -> None:
+    record = tmp_path / "decisions" / "adoption.yaml"
+    record.parent.mkdir()
+    record.write_text(f"schema_version: 1\ncommit_identity_anchor: {value}\n", encoding="utf-8")
+    try:
+        findings = ci_anchor_findings(tmp_path)
+    except adoption.NotRecorded as exc:
+        pytest.fail(f"CI must return a date finding, but raised: {exc}")
+    assert len(findings) == 1 and "date" in findings[0]

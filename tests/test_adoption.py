@@ -198,9 +198,10 @@ def test_configured_anchor_requires_valid_date(tmp_path: Path, monkeypatch: pyte
             _record(where, _anchor_text(value.format(commit=commit)))
             resolves = where == root and commit == anchor
             if not another_day:
-                for check in (test_repo_settings.history_findings, test_repo_settings.ci_anchor_findings):
-                    with pytest.raises(adoption.NotRecorded, match="date"):
-                        check(where)
+                with pytest.raises(adoption.NotRecorded, match="date"):
+                    test_repo_settings.history_findings(where)
+                findings = test_repo_settings.ci_anchor_findings(where)
+                assert len(findings) == 1 and "date" in findings[0]
                 continue
             if skip is None:
                 with pytest.raises(adoption.NotRecorded, match="records the anchor date 2026-03-10"):
@@ -238,7 +239,7 @@ def test_date_faults_name_existing_value_for_both_readers(tmp_path: Path, record
     if "'2026-03-11'" in record:
         assert remedy in messages[0] and "add `date:" not in messages[0]
     else:
-        assert messages[0] == messages[1]
+        assert messages[0] in messages[1]
         assert "impossible date" in messages[0] and "not valid YAML" not in messages[0]
         assert remedy in messages[0] and "add `" not in messages[0]
 
@@ -384,3 +385,22 @@ def test_the_adoption_record_is_human_decided() -> None:
     entries = [p for p in provenance["paths"] if p.get("prefix") == RECORD]
     assert len(entries) == 1
     assert entries[0]["allowed"] == ["human-decided"]
+
+
+def test_impossible_date_remedy_includes_requested_gate(tmp_path: Path) -> None:
+    _record(tmp_path, "schema_version: 1\nadopted: {interview-minimums: 2026-02-30}\n")
+    with pytest.raises(adoption.NotRecorded) as fault:
+        adoption.adopted_on(tmp_path, "criterion-ledger")
+    assert "criterion-ledger: YYYY-MM-DD" in str(fault.value)
+
+
+def test_reader_header_describes_anchor_date_and_readers() -> None:
+    header = adoption.__doc__ or ""
+    for term in ("anchor", "date", "anchor_boundary", "anchor_day_fault", "anchor_window_size"):
+        assert term in header
+    assert "missing date" in header
+
+
+def test_manifest_describes_anchor_date_refusal() -> None:
+    rule = next(r for r in probe.regeln() if r["prefix"] == "scripts/adoption.py")
+    assert "anchor" in rule["reason"] and "date" in rule["reason"] and "refus" in rule["reason"]

@@ -17,7 +17,7 @@ key is no gate id of `decisions/gates.yaml`; the gate that owns the prefix is
 its only reader, through `adopted_or_absent`, and its absence keeps the older
 rule.
 
-`adopted_on(root, gate)` is the one reader. It neither writes nor guesses a
+`adopted_on(root, gate)` reads gate adoption days. It neither writes nor guesses a
 day: a record it cannot read, or a gate with no day in it, raises
 `NotRecorded`, and the caller says "not measured" (ADR 0014, ADR 0013 for the
 second reader, bead coding-harness-wpv). `adopted_or_absent(root, gate)`
@@ -25,6 +25,11 @@ serves the caller that keeps an older rule while an entry was never recorded:
 absence returns `None`, while a record that cannot be read at all and a
 present day that is no unquoted date still raise `NotRecorded` — an absent
 entry and an invalid one must not read the same.
+
+The commit identity window also binds an anchor commit to its unquoted date;
+a missing date or malformed date refuses the record. `anchor_boundary` validates
+the boundary, `anchor_day_fault` compares the anchor's UTC committer day, and
+`anchor_window_size` counts the dated window. `AnchorRecord` carries the date.
 """
 
 from __future__ import annotations
@@ -79,7 +84,8 @@ def _load_record(text: str, gate: str | None = None) -> object:
                             remedy = _ANCHOR_DATE_CORRECTION
                         else:
                             remedy = f"under `{key.value}:`, correct `{field.value}: YYYY-MM-DD` (unquoted)"
-                        raise NotRecorded(f"{RECORD} has an impossible date — {remedy}") from None
+                        requested = f" — {_remedy(gate)}" if gate is not None else ""
+                        raise NotRecorded(f"{RECORD} has an impossible date — {remedy}{requested}") from None
         raise NotRecorded(f"{RECORD} has an invalid value ({' '.join(str(exc).split())})") from None
 
 

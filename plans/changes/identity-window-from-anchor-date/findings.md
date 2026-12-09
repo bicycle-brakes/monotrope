@@ -453,3 +453,318 @@ Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint 
 Runner restoration, 2026-12-09: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/identity-window-from-anchor-date/plan.md, plans/changes/identity-window-from-anchor-date/spec.md — unchanged
 
 Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1489 files, 7239 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: review-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1489 files, 7255 commits, 12 rules.
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1489 files, 7267 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/adoption.py` +8 -2
+> - `scripts/kit/manifest.yaml` +1 -1
+> - `tests/test_adoption.py` +24 -4
+> - `tests/test_repo_settings.py` +16 -1
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/identity-window-from-anchor-date/plan.md, plans/changes/identity-window-from-anchor-date/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/kit/manifest.yaml` is an input kind the targeted selector does not cover
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 197 lines of this gate left out …]
+>         stale = _doc()
+>         _write(repo, "docs/abort.md", stale)
+>         _git(repo, "add", "docs/abort.md")
+>         head_before = _git(repo, "rev-parse", "HEAD").stdout
+>         # --only makes git use a temporary commit index; an empty message aborts after the hook
+>         erg = _git(repo, "commit", "--only", "docs/abort.md", "-m", "", check=False)
+>         assert erg.returncode != 0
+> >       assert "Aborting" in erg.stderr
+> E       AssertionError: assert 'Aborting' in 'Commit aufgrund leerer Beschreibung abgebrochen.\n'
+> E        +  where 'Commit aufgrund leerer Beschreibung abgebrochen.\n' = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-ebtdkxzz/pyte...nly', 'docs/abort.md', '-m', ''], returncode=1, stdout='', stderr='Commit aufgrund leerer Beschreibung abgebrochen.\n').stderr
+>
+> tests/test_commit_hook_stamp.py:765: AssertionError
+> _________ test_only_commit_keeps_other_staged_edits_in_the_real_index __________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-ebtdkxzz/pytest-of-mikypiky/pytest-1/popen-gw2/test_only_commit_keeps_other_s0')
+>
+>     def test_only_commit_keeps_other_staged_edits_in_the_real_index(tmp_path):
+>         # phase-6 P6-2: `commit --only` with a separately staged edit; the abort keeps that edit
+>         repo = _repo(tmp_path)
+>         _write(repo, "docs/a.md", _doc(body="committed\n"))
+>         _git(repo, "add", "-A")
+>         _git(repo, "commit", "-m", "setup")
+>         _install_hook(repo)
+>         staged = _doc(body="staged edit\n")
+>         _write(repo, "docs/a.md", staged)
+>         _git(repo, "add", "docs/a.md")
+>         _write(repo, "docs/a.md", _doc(body="working edit\n"))
+>         erg = _git(repo, "commit", "--only", "docs/a.md", "-m", "", check=False)
+> >       assert erg.returncode != 0 and "Aborting" in erg.stderr
+> E       AssertionError: assert (1 != 0 and 'Aborting' in 'stamp_staged: docs/a.md: the real index holds other staged edits — left unchanged\nCommit aufgrund leerer Beschreibung abgebrochen.\n')
+> E        +  where 1 = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-ebtdkxzz/pyte...cs/a.md: the real index holds other staged edits — left unchanged\nCommit aufgrund leerer Beschreibung abgebrochen.\n').returncode
+> E        +  and   'stamp_staged: docs/a.md: the real index holds other staged edits — left unchanged\nCommit aufgrund leerer Beschreibung abgebrochen.\n' = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-ebtdkxzz/pyte...cs/a.md: the real index holds other staged edits — left unchanged\nCommit aufgrund leerer Beschreibung abgebrochen.\n').stderr
+>
+> tests/test_commit_hook_stamp.py:1031: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=39613) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:29287: DeprecationWarning: This process (pid=39729) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_commit_hook_stamp.py::test_commit_stamps_staged_held_documents
+> FAILED tests/test_commit_hook_stamp.py::test_later_commit_abort_keeps_stamp
+> FAILED tests/test_commit_hook_stamp.py::test_only_commit_keeps_other_staged_edits_in_the_real_index
+> 3 failed, 8610 passed, 17 skipped, 6 warnings in 1332.77s (0:22:12)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 82869 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/identity-window-from-anchor-date/attempt-1-20261209T175614356688Z-9409ade4.md
+> ````
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1489 files, 7279 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/identity-window-from-anchor-date/plan.md, plans/changes/identity-window-from-anchor-date/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>         _write(repo, "docs/future.md", future)
+>         _write(repo, "docs/missing.md", missing)
+>         shutil.copy(repo / "docs/movable.md", repo / "docs/copied.md")  # a copy is an addition
+>         _git(repo, "mv", "docs/movable.md", "docs/moved.md")  # a move is an addition (--no-renames)
+>         (repo / "docs/tc.md").unlink()  # symlink to regular file: a type change is a modification
+>         _write(repo, "docs/tc.md", tc)
+>         _git(repo, "add", "-A")
+>         erg = _git(repo, "commit", "-m", "stamp them")
+>         assert erg.returncode == 0, erg.stderr
+>     
+>         stamped_by = [
+>             ("docs/stale.md", stale),
+>             ("docs/future.md", future),
+>             ("docs/missing.md", missing),
+>             ("docs/copied.md", _doc()),
+>             ("docs/moved.md", _doc()),
+>             ("docs/tc.md", tc),
+>         ]
+>         for rel, original in stamped_by:
+>             committed = _blob(repo, "HEAD", rel).decode("utf-8")
+>             assert committed == currency.stamped(original, TODAY), rel
+>         assert not _in_head(repo, "docs/movable.md")
+>     
+>         # during a merge only blobs differing from both parents are stamped
+>         erg = _git(repo, "merge", "side", check=False)
+> >       assert erg.returncode != 0 and "CONFLICT" in erg.stdout + erg.stderr
+> E       AssertionError: assert (1 != 0 and 'CONFLICT' in ('automatischer Merge von docs/merge-me.md\nKONFLIKT (Inhalt): Merge-Konflikt in docs/merge-me.md\nAutomatischer Merge fehlgeschlagen; beheben Sie die Konflikte und committen Sie dann das Ergebnis.\n' + ''))
+> E        +  where 1 = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytes...e.md\nAutomatischer Merge fehlgeschlagen; beheben Sie die Konflikte und committen Sie dann das Ergebnis.\n', stderr='').returncode
+> E        +  and   'automatischer Merge von docs/merge-me.md\nKONFLIKT (Inhalt): Merge-Konflikt in docs/merge-me.md\nAutomatischer Merge fehlgeschlagen; beheben Sie die Konflikte und committen Sie dann das Ergebnis.\n' = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytes...e.md\nAutomatischer Merge fehlgeschlagen; beheben Sie die Konflikte und committen Sie dann das Ergebnis.\n', stderr='').stdout
+> E        +  and   '' = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytes...e.md\nAutomatischer Merge fehlgeschlagen; beheben Sie die Konflikte und committen Sie dann das Ergebnis.\n', stderr='').stderr
+>
+> tests/test_commit_hook_stamp.py:248: AssertionError
+> _________ test_only_commit_keeps_other_staged_edits_in_the_real_index __________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6248/popen-gw0/test_only_commit_keeps_other_s0')
+>
+>     def test_only_commit_keeps_other_staged_edits_in_the_real_index(tmp_path):
+>         # phase-6 P6-2: `commit --only` with a separately staged edit; the abort keeps that edit
+>         repo = _repo(tmp_path)
+>         _write(repo, "docs/a.md", _doc(body="committed\n"))
+>         _git(repo, "add", "-A")
+>         _git(repo, "commit", "-m", "setup")
+>         _install_hook(repo)
+>         staged = _doc(body="staged edit\n")
+>         _write(repo, "docs/a.md", staged)
+>         _git(repo, "add", "docs/a.md")
+>         _write(repo, "docs/a.md", _doc(body="working edit\n"))
+>         erg = _git(repo, "commit", "--only", "docs/a.md", "-m", "", check=False)
+> >       assert erg.returncode != 0 and "Aborting" in erg.stderr
+> E       AssertionError: assert (1 != 0 and 'Aborting' in 'stamp_staged: docs/a.md: the real index holds other staged edits — left unchanged\nCommit aufgrund leerer Beschreibung abgebrochen.\n')
+> E        +  where 1 = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytes...cs/a.md: the real index holds other staged edits — left unchanged\nCommit aufgrund leerer Beschreibung abgebrochen.\n').returncode
+> E        +  and   'stamp_staged: docs/a.md: the real index holds other staged edits — left unchanged\nCommit aufgrund leerer Beschreibung abgebrochen.\n' = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytes...cs/a.md: the real index holds other staged edits — left unchanged\nCommit aufgrund leerer Beschreibung abgebrochen.\n').stderr
+>
+> tests/test_commit_hook_stamp.py:1031: AssertionError
+> _____________________ test_later_commit_abort_keeps_stamp ______________________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6248/popen-gw5/test_later_commit_abort_keeps_0')
+>
+>     def test_later_commit_abort_keeps_stamp(tmp_path):
+>         repo = _repo(tmp_path)
+>         _install_hook(repo)
+>         stale = _doc()
+>         _write(repo, "docs/abort.md", stale)
+>         _git(repo, "add", "docs/abort.md")
+>         head_before = _git(repo, "rev-parse", "HEAD").stdout
+>         # --only makes git use a temporary commit index; an empty message aborts after the hook
+>         erg = _git(repo, "commit", "--only", "docs/abort.md", "-m", "", check=False)
+>         assert erg.returncode != 0
+> >       assert "Aborting" in erg.stderr
+> E       AssertionError: assert 'Aborting' in 'Commit aufgrund leerer Beschreibung abgebrochen.\n'
+> E        +  where 'Commit aufgrund leerer Beschreibung abgebrochen.\n' = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytes...nly', 'docs/abort.md', '-m', ''], returncode=1, stdout='', stderr='Commit aufgrund leerer Beschreibung abgebrochen.\n').stderr
+>
+> tests/test_commit_hook_stamp.py:765: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_commit_hook_stamp.py::test_commit_stamps_staged_held_documents
+> FAILED tests/test_commit_hook_stamp.py::test_only_commit_keeps_other_staged_edits_in_the_real_index
+> FAILED tests/test_commit_hook_stamp.py::test_later_commit_abort_keeps_stamp
+> 3 failed, 24 passed in 3.03s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/identity-window-from-anchor-date/attempt-2-20261209T175614356688Z-9409ade4.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1489 files, 7279 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/identity-window-from-anchor-date/plan.md, plans/changes/identity-window-from-anchor-date/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>         os.symlink("target.md", repo / "docs/tc.md")
+>         _git(repo, "add", "-A")
+>         _git(repo, "commit", "-m", "setup")
+>         # a merge conflict between two stale sides, built before the hook exists
+>         _write(repo, "docs/merge-me.md", _doc(body="main\n"))
+>         _git(repo, "add", "-A")
+>         _git(repo, "commit", "-m", "main side")
+>         _git(repo, "checkout", "-q", "-b", "side")
+>         side = _doc(body="side\n")
+>         _write(repo, "docs/merge-me.md", side)
+>         _git(repo, "add", "-A")
+>         _git(repo, "commit", "-m", "side")
+>         _git(repo, "checkout", "-q", "main")
+>         _write(repo, "docs/merge-me.md", _doc(body="main-new\n"))
+>         _git(repo, "add", "-A")
+>         _git(repo, "commit", "-m", "main-new")
+>         _install_hook(repo)
+>     
+>         stale = _doc()
+>         future = _doc(updated=FUTURE)
+>         missing = _doc(updated=None)
+>         tc = _doc(body="tc\n")
+>         _write(repo, "docs/stale.md", stale)
+>         _write(repo, "docs/future.md", future)
+>         _write(repo, "docs/missing.md", missing)
+>         shutil.copy(repo / "docs/movable.md", repo / "docs/copied.md")  # a copy is an addition
+>         _git(repo, "mv", "docs/movable.md", "docs/moved.md")  # a move is an addition (--no-renames)
+>         (repo / "docs/tc.md").unlink()  # symlink to regular file: a type change is a modification
+>         _write(repo, "docs/tc.md", tc)
+>         _git(repo, "add", "-A")
+>         erg = _git(repo, "commit", "-m", "stamp them")
+>         assert erg.returncode == 0, erg.stderr
+>     
+>         stamped_by = [
+>             ("docs/stale.md", stale),
+>             ("docs/future.md", future),
+>             ("docs/missing.md", missing),
+>             ("docs/copied.md", _doc()),
+>             ("docs/moved.md", _doc()),
+>             ("docs/tc.md", tc),
+>         ]
+>         for rel, original in stamped_by:
+>             committed = _blob(repo, "HEAD", rel).decode("utf-8")
+>             assert committed == currency.stamped(original, TODAY), rel
+>         assert not _in_head(repo, "docs/movable.md")
+>     
+>         # during a merge only blobs differing from both parents are stamped
+>         erg = _git(repo, "merge", "side", check=False)
+> >       assert erg.returncode != 0 and "CONFLICT" in erg.stdout + erg.stderr
+> E       AssertionError: assert (1 != 0 and 'CONFLICT' in ('automatischer Merge von docs/merge-me.md\nKONFLIKT (Inhalt): Merge-Konflikt in docs/merge-me.md\nAutomatischer Merge fehlgeschlagen; beheben Sie die Konflikte und committen Sie dann das Ergebnis.\n' + ''))
+> E        +  where 1 = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytes...e.md\nAutomatischer Merge fehlgeschlagen; beheben Sie die Konflikte und committen Sie dann das Ergebnis.\n', stderr='').returncode
+> E        +  and   'automatischer Merge von docs/merge-me.md\nKONFLIKT (Inhalt): Merge-Konflikt in docs/merge-me.md\nAutomatischer Merge fehlgeschlagen; beheben Sie die Konflikte und committen Sie dann das Ergebnis.\n' = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytes...e.md\nAutomatischer Merge fehlgeschlagen; beheben Sie die Konflikte und committen Sie dann das Ergebnis.\n', stderr='').stdout
+> E        +  and   '' = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytes...e.md\nAutomatischer Merge fehlgeschlagen; beheben Sie die Konflikte und committen Sie dann das Ergebnis.\n', stderr='').stderr
+>
+> tests/test_commit_hook_stamp.py:248: AssertionError
+> _____________________ test_later_commit_abort_keeps_stamp ______________________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6249/popen-gw5/test_later_commit_abort_keeps_0')
+>
+>     def test_later_commit_abort_keeps_stamp(tmp_path):
+>         repo = _repo(tmp_path)
+>         _install_hook(repo)
+>         stale = _doc()
+>         _write(repo, "docs/abort.md", stale)
+>         _git(repo, "add", "docs/abort.md")
+>         head_before = _git(repo, "rev-parse", "HEAD").stdout
+>         # --only makes git use a temporary commit index; an empty message aborts after the hook
+>         erg = _git(repo, "commit", "--only", "docs/abort.md", "-m", "", check=False)
+>         assert erg.returncode != 0
+> >       assert "Aborting" in erg.stderr
+> E       AssertionError: assert 'Aborting' in 'Commit aufgrund leerer Beschreibung abgebrochen.\n'
+> E        +  where 'Commit aufgrund leerer Beschreibung abgebrochen.\n' = CompletedProcess(args=['git', '-C', '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytes...nly', 'docs/abort.md', '-m', ''], returncode=1, stdout='', stderr='Commit aufgrund leerer Beschreibung abgebrochen.\n').stderr
+>
+> tests/test_commit_hook_stamp.py:765: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_commit_hook_stamp.py::test_only_commit_keeps_other_staged_edits_in_the_real_index
+> FAILED tests/test_commit_hook_stamp.py::test_commit_stamps_staged_held_documents
+> FAILED tests/test_commit_hook_stamp.py::test_later_commit_abort_keeps_stamp
+> 3 failed, 24 passed in 2.67s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/identity-window-from-anchor-date/attempt-3-20261209T175614356688Z-9409ade4.md
+> ```
