@@ -257,6 +257,14 @@ class Fixture:
         go["free_stage"].update(include=[], exclude=[])
         change(data)
         path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+        # These tests declare their trios in the endpoint layout above. The shipped registry declares a
+        # count per trio, which always wins over that layout, so the world gets its own registry without
+        # the counts: the transition path of `registry_layout`, the one that still reads the layout.
+        # The declared count itself is pinned by test_model_registry_routes.py::test_research_trio_layout_uses_registry.
+        registry = yaml.safe_load((stage2.REGISTRY_FALLBACK / "model-registry.yaml").read_text(encoding="utf-8"))
+        for seat in registry["research_swarm"]["seats"].values():
+            seat.pop("count", None)
+        (self.w.root / "model-registry.yaml").write_text(yaml.safe_dump(registry, allow_unicode=True), encoding="utf-8")
 
     def prepare(self, *options: str) -> int:
         return self.w.run("prepare-explore", "demo", *options)

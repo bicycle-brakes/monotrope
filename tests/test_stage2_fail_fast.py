@@ -1827,11 +1827,13 @@ def test_runner_record_is_not_duplicated_within_one_attempt(world: World, monkey
 
 
 def test_draft_keeps_existing_scan_recording(world: World, monkeypatch) -> None:
-    """Criterion 6, decisions.md Q-3. Planted fault: the draft verb deduplicated its scan records.
+    """Criterion 6, decisions.md Q-3. Planted fault: a draft route scans for a credential it never held.
 
-    The deduplication interval starts at an attempt's own findings snapshot, which only implement and
-    repair have: the two failed Codex calls push the draft to its key-bearing GLM attempt, which
-    still writes the record at every scan, so the committed file holds it more than once.
+    The draft's third route was the key-bearing GLM attempt, whose every scan wrote the record. With
+    the registry's routes (model-registry-routes) the third route is Sonnet on the Claude plan, which
+    carries no key: no draft route scans any more, so the committed file holds no scan record. The
+    draft still passes no dedup seam; a key-bearing draft route that returns would record at every
+    scan again, and this test would then have to count more than one.
     """
     scan_records_planted(monkeypatch, SKIPPED_RECORD)
     spec = "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n"
@@ -1839,12 +1841,12 @@ def test_draft_keeps_existing_scan_recording(world: World, monkeypatch) -> None:
     draft_world(world)
     world.script(
         codex=[{"exit": 1, "stderr": "boom"}, {"exit": 1, "stderr": "boom"}],
-        claude=[{"stdout": "glm", "plant": plant}],
+        claude=[{"stdout": "sonnet", "plant": plant}],
         docs=[{"stdout": "green\n"}],
     )
     assert world.run("draft") == 0
     committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
-    assert committed.count(SKIPPED_RECORD) > 1, "the draft's repeated scan recording changed"
+    assert committed.count(SKIPPED_RECORD) == 0, "a draft route without a key ran the credential scan"
 
 
 def test_findings_records_are_never_reapplied_through_an_aliased_parent(
