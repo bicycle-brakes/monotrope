@@ -40,3 +40,12 @@ In the context of a spec that four rounds did not settle, facing a choice betwee
 - **D-2:** the refusal after round four names the exact heading and the next round number.
 - **D-3:** tests: a planted record for round five releases round five and not round six; a record naming round six while four rounds stand releases nothing; a declined or quoted record releases nothing; the fourth-round record still releases only round four.
 - **D-4:** the class is bounded: one admission rule, its tests, two document sentences. `docs/WORKFLOW.md` and the prompt are held paths where they are held; such an edit is the orchestrator's own step after the accepted attempt.
+
+## Spec review round 1 — settled by the orchestrator (2026-12-09)
+
+Four rows, inside Q-1.
+
+- **[DETAIL] S-1:** reading B. A `Further spec-review round <N>` record releases the next round from four on, so `Further spec-review round 4` releases round four; the `Fourth spec-review round` heading keeps releasing round four as today. The refusal after three rounds names both headings.
+- **[DETAIL] S-2 (MAJOR, settled here and in the plan):** implement's admission refusals name the same remedy as the verb: once three or more rounds stand, every refusal that pointed to a fourth round names the record for the next round — its exact heading with the round number — or re-slicing. The message "no further review round can run" goes.
+- **[DETAIL] S-3 (MAJOR, settled here and in the plan):** criterion 8 names its texts: the Gate line of `prompts/02a-spec-review.md`, row 2a of the phase table and the section "The spec review before the plan card" in `docs/WORKFLOW.md`, and the matching row of `AGENTS.md`. Each says that a round beyond the third needs its own maintainer record. The doctrine test reads these places and fails when one still states a fixed upper number of rounds. Where a path is held, the edit is the orchestrator's step after the accepted attempt, and the test is written to go green with it.
+- **[DETAIL] S-4:** the heading is matched whole and without regard to case: `Further spec-review round <N>`, `<N>` in decimal digits without a leading zero, nothing after it. `round 50` does not release round five.
