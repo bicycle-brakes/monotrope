@@ -200,3 +200,48 @@ and showing it in findings.md as well, we decided that the attempt's
 findings block calls the attempt stopped too, to achieve that the record
 does not say "failed" beside a stop report, accepting that readers of the
 attempt blocks must learn the new case. — 2026-12-09
+
+## Q-7 · Which state a stopped later attempt restores (finding S-13)
+
+context: |
+  Topic: what "the baseline" means when the second route stops (spec review
+  round 2, finding S-13, MAJOR).
+  Intention: a stopped run leaves a tree the next `implement` can start
+  from, and no earlier attempt's work is lost.
+  Today: before a retry only the snapshotted inputs are put back, so a
+  rejected attempt 1 leaves its code edits in the tree for attempt 2; the
+  failed-call path saves an attempt under `refs/stage2/attempts/` with
+  `save_attempt` before it restores the baseline.
+  Example: Sonnet edits `scripts/x.py` and fails verification, then Codex
+  returns a complete stop report and leaves no work.
+  Reading A — the run's baseline commit: every path except findings.md goes
+  back to HEAD.
+  Reading B — the stopped attempt's own pre-call state: `scripts/x.py`
+  stays, and the next `implement` is refused until someone clears it by
+  hand.
+  Put to the maintainer as A+: reading A, and before the tree goes back the
+  earlier attempts' edits are saved under `refs/stage2/attempts/`; the
+  stopped message on standard error and the attempt's findings block name
+  that ref and the command that brings the files back.
+  Counter-argument to A+: attempt 1's work leaves the worktree although it
+  may have been nearly right; whoever misses the ref takes it for lost.
+  Not taken: the next run starting from the saved work by itself (it failed
+  verification; a bead of its own), and a WIP commit on the branch (red code
+  in the history the review reads).
+  Repository change: the spec states the baseline, the saved ref and the
+  two places that name it; a criterion checks that new files are in the ref.
+  Architecture change: none.
+  Question: A+ or B? Recommended: A+.
+asked: 2026-12-09, the directing conversation
+answer: A
+answered_by: maintainer
+status: answered
+
+In the context of a run whose second route stops after the first left
+edits, facing the choice between restoring the run's baseline commit and
+keeping the stopped attempt's pre-call tree, we decided that the runner
+saves the earlier attempts' edits under `refs/stage2/attempts/`, restores
+the run's baseline commit, and names the ref and the restoring command in
+the stopped message and in the findings block, to achieve that the next
+`implement` starts without hand work and nothing is lost, accepting that
+the earlier work must be fetched from the ref. — 2026-12-09
