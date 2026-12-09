@@ -426,7 +426,8 @@ MARK_FORMAT = (
     "status holds and `disagree` means it does not. For a fixed row the status holds when no fault of the "
     "finding remains; for a rejected row it holds when the finding needs no repair; for a released `taken` "
     "row with a filled `Broke a test` cell, judge whether the recorded repair holds, as for a fixed row. "
-    "An incorrect recorded reason, or a named test that does not exercise the fault, changes no mark."
+    "An incorrect recorded reason, or a named test that does not exercise the fault, changes no mark. "
+    "A row that still stands `taken` keeps the change out of the merge queue whatever its mark."
 )
 RAISING_FAULT_SENTENCE = (
     "When the fault itself raises an exception, catch that specific exception in the regression test body "

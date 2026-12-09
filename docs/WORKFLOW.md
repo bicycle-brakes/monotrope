@@ -2103,7 +2103,9 @@ rejected row, the finding needs no repair; for a released `taken` row with a
 filled `Broke a test` cell, the recorded repair holds). A wrong recorded reason
 or a named test that does not exercise the fault changes no mark. A
 `disagree` mark prevents queue admission: the queue check refuses the row, and
-a historical mark is neither rewritten nor reinterpreted.
+a historical mark is neither rewritten nor reinterpreted. A row that still
+stands `taken` is refused as well, whatever its mark: only `fixed` and
+`rejected` are settled.
 
 The phase-6 verdict is requested in English (`Answer in English.` in
 `prompts/06-review.md`; bead coding-harness-tscc). The runner checks a valid
