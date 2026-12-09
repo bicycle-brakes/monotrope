@@ -7,7 +7,7 @@ paid admission) and the destination of the fresh definition. A caller translates
 into `Policy` and its own eligibility evidence into `Candidate.problem`; it keeps its catalog order,
 reporting and capability checks.
 
-An id the endpoint also admits as paid (`modelle`) is never a free member, whatever its name ends in: the
+An id the endpoint also declares as paid (a `modelle_terms` key) is never a free member, whatever its name ends in: the
 free class is admitted by class, the paid class by a dated reading of its terms, and the two never meet
 (bead coding-harness-wb40, after coding-harness-vku6).
 
@@ -50,8 +50,8 @@ def model_veto(
 ) -> Veto | None:
     """The hard veto of one id, or None: the per-id check both the selector and the call boundaries share.
 
-    The order is the id's shape, paid admission, then the declaration's exclusion. `paid` is the current
-    `modelle` of the endpoint, supplied at the call, never trusted from a saved selection.
+    The order is the id's shape, paid admission, then the declaration's exclusion. `paid` is the endpoint's
+    current paid ids from the central list, supplied at the call, never trusted from a saved selection.
     """
     if plain and not MODEL_ID.fullmatch(model):
         return Veto("plain", "not a plain model id")
@@ -68,8 +68,8 @@ def model_veto(
 class Policy:
     """One caller's free policy, normalized.
 
-    `include_adds` is the meaning of the include list: True selects those ids beyond the suffix (the
-    review loop), False restricts the suffix's ids to them when the list is not empty (the research swarm).
+    `include_adds` is the meaning of the include list: True selects those ids beyond the suffix (the shared
+    `free_stage` rule of both swarms), False restricts the suffix's ids to them when the list is not empty.
     """
 
     provider: str

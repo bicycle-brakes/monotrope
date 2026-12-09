@@ -21,6 +21,7 @@ import subprocess
 from collections.abc import Sequence
 from pathlib import Path
 
+import model_admission
 import stage2_free
 import stage2_go
 
@@ -48,7 +49,7 @@ def validate_research_free_policy(policy: dict) -> None:
         values = policy[key]
         if (
             not isinstance(values, list)
-            or any(not isinstance(item, str) or not item.endswith("-free") or item == "-free" for item in values)
+            or any(not isinstance(item, str) or not item.strip() or item == "-free" for item in values)
             or len(set(values)) != len(values)
         ):
             raise ResearchCatalogError(f"invalid free selection {key}", 2)
@@ -119,7 +120,7 @@ def select_research_catalog(
     a candidate excluded later — `wire-api-not-measured`, a veto of the free
     selection included — keeps its notice in `address_notices`, each model
     once. The free candidates are chosen by the one free
-    selection (`stage2_free`) the review loop uses as well: `paid` (the endpoint's `modelle`) and `exclusion`
+    selection (`stage2_free`) the review loop uses as well: `paid` (the central list's ids) and `exclusion`
     (the declaration's public-web exclusion) are its hard vetoes, so an id admitted as paid is dropped here
     with the reason `paid-admitted` and never reaches a probe (bead coding-harness-wb40).
     """
@@ -298,6 +299,7 @@ def select_research_catalog(
     ids = sorted(
         {ident for ident in models if ident.endswith("-free")}
         | {ident for ident in bridge.get("baseline", []) if ident.endswith("-free")}
+        | {ident for ident in policy["include"] if ident in models}
     )
     for ident in ids:
         item = models.get(ident)
@@ -322,7 +324,7 @@ def select_research_catalog(
             suffix=policy["suffix"],
             include=tuple(policy["include"]),
             exclude=tuple(policy["exclude"]),
-            include_adds=False,
+            include_adds=True,
         ),
         fresh=set(models),
         paid=paid,
@@ -401,50 +403,8 @@ ROLE_CLASS = {**dict.fromkeys(PRIVATE_ROLES, "framework"), **dict.fromkeys(PUBLI
 LAUNCHERS = {GO_ENDPOINT: "pi", CLAUDE_ENDPOINT: "claude-code"}
 
 
-def _declared_endpoint(data: dict, name: str) -> dict:
-    for candidate in data.get("endpunkte") or []:
-        if isinstance(candidate, dict) and candidate.get("name") == name:
-            return candidate
-    return {}
-
-
-def exclusion_problem(data: object, model: str, data_class: str = "framework") -> str | None:
-    """Why a class-scoped exclusion denies this model, or a malformed rule's fault, or None.
-
-    Missing `klasse` means framework. Validate every entry, including other classes, before matching
-    ids or prefixes in the requested class. An empty model checks only the declaration's shape.
-    """
-    if not isinstance(data, dict):
-        return "model-endpoints.yaml has malformed exclusions: the declaration must be a mapping"
-    entries = data.get("ausgeschlossen", [])
-    if not isinstance(entries, list):
-        return "model-endpoints.yaml has malformed exclusions: ausgeschlossen must be a list"
-    full = model.lower()
-    names = model.rsplit("/", 1)[-1].lower()
-    denied = None
-    for number, entry in enumerate(entries, 1):
-        malformed = f"model-endpoints.yaml has a malformed exclusion at entry {number}"
-        if not isinstance(entry, dict):
-            return malformed + ": a mapping is required"
-        excluded_class = entry.get("klasse", "framework")
-        if not isinstance(excluded_class, str) or not excluded_class.strip():
-            return malformed + ": klasse must name a data class"
-        classes = data.get("datenklassen", {})
-        if not isinstance(classes, dict) or excluded_class not in classes:
-            return malformed + ": klasse names no declared data class"
-        if "modelle" not in entry:
-            continue  # A legacy prose-only decision has no machine-readable model ids.
-        listed = entry.get("modelle")
-        if not isinstance(listed, list) or any(not isinstance(item, str) or not item.strip() for item in listed):
-            return malformed + ": modelle must be a list of nonempty model ids or prefixes"
-        if excluded_class != data_class:
-            continue
-        for item in listed:
-            prefix = item.strip().lower()
-            if model and any(value == prefix or value.startswith(prefix) for value in (full, names)):
-                reason = str(entry.get("was") or "excluded by the maintainer").strip()
-                denied = f"the model {model} is excluded by model-endpoints.yaml: {reason}"
-    return denied
+# The one predicate of the declaration's class-scoped exclusions, kept under its established name here.
+exclusion_problem = model_admission.exclusion_problem
 
 
 def invocation_problem(
@@ -469,51 +429,49 @@ def invocation_problem(
         return f"the {role} role carries {wanted} data only, not {data_class}"
     if endpoint not in LAUNCHERS:
         return f"no launcher serves the endpoint {endpoint}"
-    excluded = exclusion_problem(data, model if isinstance(model, str) else "", wanted)
-    if excluded:
-        return excluded
+    # A malformed exclusion refuses every role first, the Opus roles included: their own check
+    # below would otherwise answer before the shared admission reads the declaration.
+    malformed = model_admission.exclusion_problem(data, "")
+    if malformed:
+        return malformed
     free = isinstance(model, str) and model.endswith("-free")
     if role == "online_free":
-        policy = (data.get("research_swarm") or {}).get("online_free")
         try:
-            validate_research_free_policy(policy)  # type: ignore[arg-type]
-        except ResearchCatalogError as error:
+            policy = model_admission.research_free_policy(data)
+            validate_research_free_policy(policy)
+        except (model_admission.DeclarationError, ResearchCatalogError) as error:
             return str(error)
         if endpoint != policy["provider"]:
             return f"free models run on {policy['provider']} only, not {endpoint}"
-        if not model.endswith(policy["suffix"]) or model == policy["suffix"]:
+        if model not in policy["include"] and (not model.endswith(policy["suffix"]) or model == policy["suffix"]):
             return f"{model} does not carry the {policy['suffix']} suffix"
         if model in policy["exclude"]:
             return f"{model} is excluded by the free selection policy"
-        if policy["include"] and model not in policy["include"]:
-            return f"{model} is not among the policy's explicit includes"
-        # The current declaration decides, never the frozen selection: an id admitted as paid is no free member.
-        veto = stage2_free.model_veto(model, paid=_declared_endpoint(data, endpoint).get("modelle") or [], plain=False)
-        if veto:
-            return f"{model} is {veto.reason}"
         if model not in set(selected_free):
             return f"{model} is not in this run's frozen free selection"
-        return None
+        # The current declaration decides, never the frozen selection: an id admitted as paid is no free member.
+        return model_admission.decide(
+            data,
+            endpoint,
+            model,
+            data_class=wanted,
+            membership="free",
+            unlisted=f"{model} is {stage2_free.PAID_REASON}",
+        )
     if free:
         return f"a -free model never fills the {role} role"
     if role in OPUS_ROLES and (endpoint != CLAUDE_ENDPOINT or not model.startswith("claude-opus")):
         return f"the {role} role is Opus on {CLAUDE_ENDPOINT}"
     if role == "online" and endpoint != GO_ENDPOINT:
         return f"online seats run on {GO_ENDPOINT}"
-    found = _declared_endpoint(data, endpoint)
-    if not found:
-        return f"model-endpoints.yaml declares no endpoint {endpoint}"
-    terms = found.get("modelle_terms")
-    if model not in (found.get("modelle") or []) and not (isinstance(terms, dict) and model in terms):
-        return f"the endpoint {endpoint} does not declare the model {model}"
-    if role in PRIVATE_ROLES:
-        allowed = found.get("darf_sehen")
-        if not isinstance(allowed, list) or "framework" not in allowed:
-            return f"the endpoint {endpoint} may not see framework content"
-        residency = found.get("residenz")
-        if not isinstance(residency, str) or not residency.strip() or residency == "nicht-erklaert":
-            return f"the endpoint {endpoint} states no data residency"
-    return None
+    return model_admission.decide(
+        data,
+        endpoint,
+        model,
+        data_class=wanted,
+        purpose="research",
+        unlisted=f"the endpoint {endpoint} does not declare the model {model}",
+    )
 
 
 def role_launches(data: dict, roles: dict, selected_free: Sequence[str]) -> list[dict]:
@@ -523,8 +481,10 @@ def role_launches(data: dict, roles: dict, selected_free: Sequence[str]) -> list
     and the declaration; `selected_free` is the run's frozen free selection. Nothing is returned for a set with
     a refused member, so no launch starts before the whole set is checked.
     """
-    block = data.get("research_swarm")
-    validate_research_free_policy(block.get("online_free") if isinstance(block, dict) else None)  # type: ignore[arg-type]
+    try:
+        validate_research_free_policy(model_admission.research_free_policy(data))
+    except model_admission.DeclarationError as error:
+        raise ResearchCatalogError(str(error), 2) from error
     plan = (
         [("finder", seat) for seat in roles["finder_agents"]]
         + [("finder_merge", roles["finder_merge"]), ("topic_author", roles["topic_author"])]
@@ -606,8 +566,8 @@ def seat_problems(data: dict) -> list[str]:
 
     Each trio is exactly three seats, each either pinned to one `{endpoint, model}` with no fallback list
     or an open `{endpoint: opencode-go}` seat that preparation fills from the admitted pool, cheapest first,
-    for the maintainer to confirm or replace before the run (Q-18). A model is declared by its endpoint's `modelle` or, for research only, by a `modelle_terms` record,
-    so a record alone admits it and the review ladder never changes. A `-free` id never fills a seat,
+    for the maintainer to confirm or replace before the run (Q-18). On Go a model is declared by its record in the
+    central list `modelle_terms`, elsewhere by the endpoint's `modelle`. A `-free` id never fills a seat,
     online seats run on `opencode-go`, and repository seats need an endpoint cleared for `framework`
     with a stated residency. One model fills at most one seat of a trio.
     """
@@ -648,10 +608,9 @@ def seat_problems(data: dict) -> list[str]:
                 problems.append(f"{where} needs one endpoint name and one model id")
                 continue
             entry = endpoint(name)
-            terms = entry.get("modelle_terms")
             if not entry:
                 problems.append(f"{where}: endpoint {name} is not declared")
-            elif model not in (entry.get("modelle") or []) and not (isinstance(terms, dict) and model in terms):
+            elif model not in model_admission.declared_ids(entry):
                 problems.append(f"{where}: {name}/{model} is not declared")
             if model.endswith("-free"):
                 problems.append(f"{where}: a -free model never fills a seat")

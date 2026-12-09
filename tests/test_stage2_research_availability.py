@@ -252,7 +252,9 @@ class Fixture:
             "exclude_until": [],
             "measured_wire_apis": ["openai-completions"],
         }
-        block["online_free"] = {"provider": GO, "suffix": "-free", "include": [], "exclude": []}
+        # Both swarms read the free rule from the Go entry's `free_stage` alone.
+        block.pop("online_free", None)
+        go["free_stage"].update(include=[], exclude=[])
         change(data)
         path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
 
@@ -478,7 +480,7 @@ def test_one_terms_record_admits_a_new_substitute_without_other_edits(fx: Fixtur
     assert "fresh-model" not in [item["model"] for item in fx.receipt()["state"]["pool"]]
     fx.edit_declaration(
         lambda data: next(e for e in data["endpunkte"] if e["name"] == GO)["modelle_terms"].update(
-            {"fresh-model": terms_record(20000)}
+            {"fresh-model": terms_record(20000, purposes=["research"])}
         )
     )
     assert fx.prepare() == 0
@@ -1402,9 +1404,12 @@ def declare_paid_free(fx: Fixture) -> None:
     """The Pi 1.5.0 collision: `beam-free` is in the fresh catalog and the declaration admits it as paid."""
     fx.catalog.pi.append(pi_model("beam-free"))
     fx.catalog.tools["beam-free"] = {"id": "beam-free", "tool_call": True}
-    fx.edit_declaration(
-        lambda data: next(e for e in data["endpunkte"] if e["name"] == GO)["modelle"].append("beam-free")
-    )
+
+    def admit(data: dict) -> None:
+        go = next(e for e in data["endpunkte"] if e["name"] == GO)
+        go["modelle_terms"]["beam-free"] = {"purposes": ["research"]}
+
+    fx.edit_declaration(admit)
 
 
 def test_paid_free_candidate_is_dropped_before_research_probes(fx: Fixture) -> None:

@@ -39,6 +39,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import leakcheck
+import model_admission
 import stage2_go
 import stage2_research_map
 import stage2_swarm
@@ -257,33 +258,27 @@ def write_receipt(path: Path, receipt: dict) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _model_listed(entry: dict, model: str) -> bool:
-    terms = entry.get("modelle_terms")
-    return model in (entry.get("modelle") or []) or (isinstance(terms, dict) and model in terms)
+def _research_decision(root: Path, endpoint: str, model: str, data_class: str, today=None) -> str | None:
+    """The shared decision for a research call: on Go a member of the `research` purpose."""
+    return model_admission.decide(
+        read_declaration(root),
+        endpoint,
+        model,
+        data_class=data_class,
+        purpose="research",
+        unlisted=f"the endpoint {endpoint} does not declare the model {model}",
+        terms=today is not None,
+        today=today,
+    )
 
 
 def research_declaration_problem(root: Path, endpoint: str, model: str, data_class: str = "framework") -> str | None:
     """Why the declaration does not clear this model for a research call, or None.
 
-    A model is listed in `modelle` or - for research only - by a `modelle_terms` record, so a record alone
-    admits it without touching the review ladder. Exclusions bind the requested data class; the endpoint
-    must name a residency.
+    On Go a `research` purpose in the central list admits it, without touching the review ladder.
+    Exclusions bind the requested data class; the endpoint must name a residency.
     """
-    data = read_declaration(root)
-    if isinstance(data, str):
-        return data
-    excluded = stage2_swarm.exclusion_problem(data, model, data_class)
-    if excluded:
-        return excluded  # No probe starts for a model excluded from the requested data class.
-    found = _endpoint(data, endpoint)
-    if found is None:
-        return f"model-endpoints.yaml declares no endpoint {endpoint}"
-    if not _model_listed(found, model):
-        return f"the endpoint {endpoint} does not declare the model {model}"
-    residency = found.get("residenz")
-    if not isinstance(residency, str) or not residency.strip() or residency == "nicht-erklaert":
-        return f"the endpoint {endpoint} states no data residency"
-    return None
+    return _research_decision(root, endpoint, model, data_class)
 
 
 def research_terms_problem(runner, root: Path, endpoint: str, model: str) -> str | None:
@@ -301,9 +296,7 @@ def research_terms_problem(runner, root: Path, endpoint: str, model: str) -> str
 
 def research_probe_problem(runner, root: Path, endpoint: str, model: str, data_class: str = "framework") -> str | None:
     """Keep research-only declarations and paid terms binding on each probe, including retries."""
-    return research_declaration_problem(root, endpoint, model, data_class) or research_terms_problem(
-        runner, root, endpoint, model
-    )
+    return _research_decision(root, endpoint, model, data_class, runner.terms_today)
 
 
 def _checked_probe(
@@ -697,15 +690,16 @@ def research_settings(root: Path, runner) -> tuple[dict, dict]:
     malformed = stage2_swarm.exclusion_problem(data, "")
     if malformed:
         problems.append(malformed)
-    block = data.get("research_swarm")
-    policy = block.get("online_free") if isinstance(block, dict) else None
+    tagged = model_admission.purpose_problem(data)
+    if tagged:
+        problems.append(tagged)
     try:
-        stage2_swarm.validate_research_free_policy(policy)
-    except stage2_swarm.ResearchCatalogError as error:
-        problems.append(f"online_free: {error}")
+        stage2_swarm.validate_research_free_policy(model_admission.research_free_policy(data))
+    except (model_admission.DeclarationError, stage2_swarm.ResearchCatalogError) as error:
+        problems.append(f"free_stage: {error}")
     if problems:
         raise runner.Refused("the research seat declaration is unusable: " + "; ".join(problems))
-    return data, block["availability_preflight"]
+    return data, data["research_swarm"]["availability_preflight"]
 
 
 def given_neighbours(root: Path, change: str, runner) -> list[str]:
@@ -846,6 +840,8 @@ class _Selection:
         problem = self.runner.terms_problem(self.go, model)
         if problem:
             return {"state": "skipped", "reason": problem}
+        if model not in model_admission.members(self.go, "research"):
+            return {"state": "skipped", "reason": "not admitted for the research purpose"}
         if self.runner.request_value(self.go, model) is None:
             return {"state": "skipped", "reason": "no admitted cost value (anfragen_5h missing or not positive)"}
         found = self.catalog.get(model)
@@ -1203,12 +1199,12 @@ def prepare_research(
     try:
         catalog = stage2_swarm.select_research_catalog(
             catalog_bridge(runner, root),
-            block["online_free"],
+            model_admission.research_free_policy(data),
             preferred,
             expected_version=runner.PI_VERSION,
             measured_wire_apis=rule["measured_wire_apis"],
             address=go_policy(runner, root),
-            paid=[str(model) for model in go_entry.get("modelle") or []],
+            paid=model_admission.declared_ids(go_entry),
             exclusion=lambda model: stage2_swarm.exclusion_problem(data, model, "public-web"),
         )
     except stage2_swarm.ResearchCatalogError as error:

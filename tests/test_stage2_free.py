@@ -53,7 +53,8 @@ def declare_paid(w: World, *models: str) -> None:
     path = w.root / "model-endpoints.yaml"
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     entry = next(item for item in data["endpunkte"] if item["name"] == GO)
-    entry["modelle"] = [*entry["modelle"], *models]
+    for model in models:
+        entry["modelle_terms"][model] = {"purposes": ["research", "review_ladder", "flash"]}
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
 
 
@@ -100,7 +101,7 @@ def test_both_preparations_use_shared_selection(world: World, monkeypatch: pytes
     else:
         fixture = Fixture(world, monkeypatch)
         assert fixture.prepare() == 0
-        assert {policy.include_adds for policy in seen} == {False}, "research bypassed the shared selection"
+        assert {policy.include_adds for policy in seen} == {True}, "research bypassed the shared selection"
     assert {policy.provider for policy in seen} == {GO}
 
 
@@ -178,7 +179,7 @@ def test_policy_adapters_preserve_membership_contracts() -> None:
     vetoed = stage2_free.select(candidates, additive, fresh=fresh, paid=["paid-free"], exclusion=deny)
     assert "paid-free" not in vetoed.selected and "no-free" not in vetoed.selected
 
-    # Research's meaning: an include restricts, never adds, and an ineligible explicit include still refuses.
+    # The selector's restrictive form stays; research now uses the adding one, and an ineligible include refuses.
     restrictive = stage2_free.Policy(provider=GO, suffix="-free", include=("alpha-free",), include_adds=False)
     narrowed = stage2_free.select(candidates, restrictive, fresh=fresh, paid=["paid-free"], exclusion=deny)
     assert narrowed.selected == ["alpha-free"] and narrowed.skipped["old-free"] == "not-included"
@@ -188,9 +189,12 @@ def test_policy_adapters_preserve_membership_contracts() -> None:
             catalog, {"provider": GO, "suffix": "-free", "include": ["paid-free"], "exclude": []}, paid=["paid-free"]
         )
     chosen = research_select(
-        catalog, {"provider": GO, "suffix": "-free", "include": ["beta-free"], "exclude": []}, paid=["paid-free"]
+        research_catalog(pi_model("paid-free"), pi_model("extra-model")),
+        {"provider": GO, "suffix": "-free", "include": ["extra-model"], "exclude": []},
+        paid=["paid-free"],
     )
-    assert chosen["selected"] == ["beta-free"], "the research include stopped restricting"
+    assert {"alpha-free", "beta-free", "extra-model"} <= set(chosen["selected"]), "the research include stopped adding"
+    assert "paid-free" not in chosen["selected"]
 
 
 def test_both_preparations_share_destination_assessment(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -317,10 +321,10 @@ def test_explicit_research_include_refuses_hard_veto(world, monkeypatch, capsys,
     fixture = Fixture(world, monkeypatch)
 
     def declare(data):
-        data["research_swarm"]["online_free"]["include"] = ["alpha-free"]
+        entry = next(item for item in data["endpunkte"] if item["name"] == GO)
+        entry["free_stage"]["include"] = [{"id": "alpha-free", "date": "2026-11-05", "reason": "explicit"}]
         if veto == "paid":
-            entry = next(item for item in data["endpunkte"] if item["name"] == GO)
-            entry["modelle"].append("alpha-free")
+            entry["modelle_terms"]["alpha-free"] = {"purposes": ["research", "review_ladder", "flash"]}
         else:
             data["ausgeschlossen"] = [{"klasse": "public-web", "modelle": ["alpha-free"]}]
 
@@ -372,7 +376,7 @@ def test_select_free_requires_repository_root_from_another_directory(world, monk
     foreign.mkdir()
     declaration = yaml.safe_load((world.root / "model-endpoints.yaml").read_text())
     entry = next(item for item in declaration["endpunkte"] if item["name"] == GO)
-    entry["modelle"] = []
+    entry["modelle_terms"] = {}
     (foreign / "model-endpoints.yaml").write_text(yaml.safe_dump(declaration))
     monkeypatch.chdir(foreign)
     catalog = [{"provider": GO, "model": ident} for ident in ["paid-free", "alpha-free"]]

@@ -7,5 +7,6 @@
 /decisions/answers/ @MPAdesso
 /decisions/adoption.yaml @MPAdesso
 /decisions/gates.yaml @MPAdesso
+/model-registry.yaml @MPAdesso
 /docs/adr/ @MPAdesso
 /.claude/rules/ @MPAdesso

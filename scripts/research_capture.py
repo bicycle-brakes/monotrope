@@ -800,6 +800,7 @@ console.log(JSON.stringify(await collectCatalog(JSON.parse(process.argv[2]))));
 
 def collect_catalog(runner, server: MockServer, hardening) -> tuple[dict, list[str]]:
     """The real pinned-Pi catalog helper and the real selection, with both sources replaced by the mock."""
+    import model_admission
     import stage2_swarm
 
     helper = SCRIPT_DIR / "stage2_research_catalog.mjs"
@@ -826,12 +827,12 @@ def collect_catalog(runner, server: MockServer, hardening) -> tuple[dict, list[s
     entry = next(item for item in declaration["endpunkte"] if item["name"] == GO)
     selection = stage2_swarm.select_research_catalog(
         bridge,
-        {"provider": GO, "suffix": "-free", "include": [], "exclude": []},
+        model_admission.research_free_policy(declaration),
         list(FIXED_MODELS),
         expected_version=runner.PI_VERSION,
         measured_wire_apis=tuple(CAPTURE_ADDRESS["apis"]),
         address=capture_policy(),
-        paid=entry["modelle"],
+        paid=model_admission.declared_ids(entry),
         exclusion=lambda model: stage2_swarm.exclusion_problem(declaration, model, "public-web"),
     )
     return selection, [line for line in done.stderr.splitlines() if "pi-network-guard" in line]
