@@ -68,6 +68,15 @@ An implement attempt that stops without work makes its reason available and ends
 17. If earlier attempts' edits cannot be saved before a stopped run restores its baseline, the runner fails without restoring those edits away.
     *Refuted by:* the runner removes the unsaved edits or reports a completed stop.
 
+18. When a completed implement attempt stops after its work could not be measured, the runner saves that attempt’s tree under a ref in `refs/stage2/attempts/` before restoring the run baseline.
+    *Refuted by:* a work measurement raises alongside a complete stop report and the stopped attempt’s tracked edit or new file is absent from the saved ref, or restoration happens before the save.
+19. When the stopped attempt’s unmeasured tree is saved, the stopped message on standard error names its ref and a command to restore selected files from it.
+    *Refuted by:* the message omits the ref or a usable restoration command.
+20. When the stopped attempt’s unmeasured tree is saved, the stopped findings block names its ref and a command to restore selected files from it.
+    *Refuted by:* the block omits the ref or a usable restoration command.
+21. If the stopped attempt’s unmeasured tree cannot be saved, the runner fails without restoring its unsaved edits away.
+    *Refuted by:* the runner removes the unsaved edits or reports a completed stop.
+
 ## Non-goals
 
 - Judging whether the model's reason is correct, resuming automatically, or changing the implement prompt.
