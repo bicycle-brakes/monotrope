@@ -2990,3 +2990,19 @@ Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claud
 > tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-3-20261209T141613994665Z-8bd97562.md
 > ````
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1521 files, 7260 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | Phase 6 | scripts/stage2.py:6028 | If a phase-6 re-check launches but fails or returns no valid verdict, the runner restores its previous budget. The same ordinary re-check or single-use authorization can then launch again, contrary to the required durable reservation. Mechanism: failed-launch-refund; Choke point: review (criterion 15) | Codex | open | — |
+| P6-2 | MAJOR | SPEC | Phase 6 | scripts/stage2_review_lenses.py:1080 | For the initial two-seat lenses, the calibration export sets the Chao re-review indication to null even when Chao is undefined. The report therefore cannot compare the required Chao diagnostic with second-round findings for the initial policy. Mechanism: two-seat-chao-omission; Choke point: calibration_record (criterion 10) | Codex | open | — |
+
+Reviewed commit: 08d5fe8eea9226faeab8949b07121be47aa79e41
+
+Phase 6 budget route: ordinary re-check
+
+Phase 6 verdict: codex 01a25bea-f9b4-7e43-bee7-7568f5a36d67, 2026-12-09
+Reviewer session: codex 01a25bea-f9b4-7e43-bee7-7568f5a36d67 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
