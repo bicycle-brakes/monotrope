@@ -5,6 +5,20 @@ calls instead of trusting its docstring, for a spike; for a bounded, feature or
 architectural change gpt-6.1-terra at effort [`CODEX_EFFORTS["review"]`](../scripts/stage2.py), started by `python3
 scripts/stage2.py review <change>`. A re-check after an earlier `## Phase 6`
 block in `findings.md` starts a fresh read-only Codex session (ADR 0017).
+**Scope:** the first review reads the whole change. A re-check reads the whole
+change too, unless every row of the preceding `## Phase 6` block has Severity
+exactly `MINOR` and the repair's commit range can be established: then you are
+given that range, the files its commits changed and the preceding block's
+`fixed` or `taken` rows, and you judge the repair and whether the class of each
+repaired finding is closed — inspect the tree for the shared mechanism, not
+only the changed lines. The call line says which scope you have, or why it
+could not be narrowed. A finding outside the repair is still a finding: report
+it; the orchestrator fixes a `MINOR` one by hand or, under the accepted-minor-limit
+conditions, moves it to the change's one collecting bead (`rejected — moved to
+bead <id>`); a MAJOR or BLOCKER stays in the change. A fresh full `make verify`
+of the committed head precedes every review, scoped or not. By hand (night run,
+spike) the same scope rule holds, and the request and the recorded block name
+the scope.
 The first phase-6 review starts fresh where phase 2a ran on Opus 5.5
 (ADR 0016), and resumes a recorded Codex phase-2a session where one stands.
 **Input:** the diff, `spec.md` and, when the change has one, `design.md` —

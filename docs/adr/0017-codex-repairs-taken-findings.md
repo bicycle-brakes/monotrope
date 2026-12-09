@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-10-13
 last_reviewed: 2026-10-13
-updated: 2026-10-13
+updated: 2026-12-09
 owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: codex, version: "2026-10-13"}
@@ -111,6 +111,15 @@ repair evidence contract.
    resume only that new verdict thread after its verdict. This replaces ADR
    0015's blanket reviewer/repairer separation; it does not give review calls
    write tools or move any review to another model.
+
+   **Scope of a re-check (amended 2026-12-09, change `review-scoped-recheck`, proposed until the maintainer merges its decision pull request).** A re-check reads the whole change unless every row of the preceding phase-6 block has Severity exactly `MINOR` and the repair's commit range can be established;
+   then it reads that range, the files those commits changed, and whether the class of each repaired finding is closed.
+   A clean preceding block, an unreadable severity or reviewed commit, a commit that is no ancestor, or a later merge that resolved a conflict keep the whole change, and the call line says why.
+   A fresh full `make verify` of the committed head precedes every phase-6 call, scoped or not. 
+   A `MINOR` side finding outside the repair is fixed by hand in the change
+   when a few lines do it; otherwise, under the accepted-minor-limit
+   conditions, it moves to the change's one collecting bead and its row reads
+   `rejected — moved to bead <id>`. A MAJOR or BLOCKER stays in the change.
 6. **The loop budget and run count stand.** A fixed row counts as taken;
    round 3 requires a taken or fixed row in round 2, and the maximum stays
    three rounds. The orchestrator writes `Broke a test` from the repair

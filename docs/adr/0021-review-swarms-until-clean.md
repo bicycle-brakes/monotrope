@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-10-14
 last_reviewed: 2026-10-16
-updated: 2026-11-25
+updated: 2026-12-09
 owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: codex, version: "2026-10-16"}
@@ -283,7 +283,13 @@ repair of those rows; once every taken row is fixed, the next step is the
 phase-6 review, which checks that last repair through its full `make verify`
 and the reviewer's read of the whole diff. This holds also when the loop's
 diff was cut at the line bound, because phase 6 reads the complete diff in
-the worktree (`decisions.md` Q-5). When zero review rounds completed in the
+the worktree (`decisions.md` Q-5). Amended 2026-12-09 (change
+`review-scoped-recheck`, proposed until the maintainer merges its decision
+pull request): the first phase-6 review after a consumed ladder reads the
+whole change; a later re-check follows the scope rule of ADR 0017 decision 5
+(the whole change unless every row of the preceding block is exactly `MINOR`
+and the repair range can be established), and the fresh full `make verify`
+precedes every phase-6 call. The next-step instruction does not change. When zero review rounds completed in the
 run (total stage outage), the loop still stops and reports to the maintainer
 instead of skipping phase 4b (`decisions.md` Q-4). No final-model repeat
 follows, as before.
