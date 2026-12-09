@@ -60,3 +60,143 @@ the repair answers and its first lines quoted in findings.md, and that no
 second model is tried, to achieve that a real obstacle reaches the maintainer
 after one attempt and with its reason, accepting that a run a model stopped
 without a good reason has to be started again by hand. — 2026-12-09
+
+## Q-2 · Where a stop report's label counts and where a field ends (finding S-1)
+
+context: |
+  Topic: when an implement answer counts as a complete stop report (spec
+  review round 1, finding S-1, an [AMBIGUITY] row).
+  Reading A — a label counts only at the start of a line, spelled as
+  prompts/04-implement.md prints it (`expected:`); each field runs to the
+  next label and `proposal:` runs to the end of the answer; downside: an
+  answer written `**Expected:** …` is not a report and goes to the retry,
+  and a closing `Resume:` line is quoted as proposal content.
+  Reading B — a label counts wherever it appears, in any case or Markdown
+  form, and a field ends at a blank line; downside: prose such as "the test
+  expected: 3, found: 2" can pass as a report and end the run as stopped.
+  Counter-argument to A: models often write labels bold or as list items,
+  so real stop reports are lost and the retry runs against a plan that no
+  longer holds.
+  Question: A or B? Recommended: A.
+asked: 2026-12-09, the directing conversation
+answer: A
+answered_by: maintainer
+status: answered
+
+In the context of telling a stop report from other implement answers,
+facing the choice between a strict line-start reading of the four labels
+and a loose reading in any spelling, we decided that a label counts only at
+the start of a line, spelled as the prompt prints it, that each field runs
+to the next label and `proposal:` to the end of the answer, to achieve that
+no prose is mistaken for a report and ends a run, accepting that a report
+with labels in another form costs one retry. — 2026-12-09
+
+## Q-3 · Which implement attempts keep their answer as evidence (finding S-2)
+
+context: |
+  Topic: for which implement attempts the model's answer is saved (spec
+  review round 1, finding S-2, an [AMBIGUITY] row).
+  Reading A — only an attempt the runner judged, after verification, to
+  have no work saves its answer; downside: a failed call's partial output,
+  an attempt with work and a refusal keep nothing, and AC 9's refutation
+  "accepts work" can never happen.
+  Reading B — every attempt saves its answer before any check, as repair
+  does; a failed call's partial output is kept and the success path prints
+  the location; downside: an evidence failure on an attempt with work fails
+  the run where reading A would have committed it.
+  Counter-argument to B: it is larger than the bug the bead names, and a
+  full disk or a write error can then fail an otherwise good attempt.
+  Question: A or B? Recommended: B.
+asked: 2026-12-09, the directing conversation
+answer: B
+answered_by: maintainer
+status: answered
+
+In the context of keeping evidence of implement attempts, facing the choice
+between saving the answer only for attempts judged to have no work and
+saving it for every attempt, we decided that every implement attempt saves
+its answer before any check, as repair does, to achieve that a failed
+call's output is kept and one rule holds for both verbs, accepting that an
+evidence failure on an attempt with work fails the run. — 2026-12-09
+
+## Q-4 · How much of a stop report findings.md quotes (finding S-3)
+
+context: |
+  Topic: how much of a stop report is quoted in findings.md (spec review
+  round 1, finding S-3, an [AMBIGUITY] row). The whole report is saved as
+  evidence in both readings.
+  Reading A — every line of every field is quoted uncut; downside: a long
+  `proposal:` lands in findings.md whole, and the existing 500-character
+  line cut of the quote path may not apply, so a quote path of its own is
+  needed.
+  Reading B — only the first lines are quoted, through the existing quote
+  path, and a long line is cut there; this matches the answer to Q-1 ("its
+  first lines are quoted in findings.md").
+  Counter-argument to B: the deciding sentence of a report often stands
+  late in `proposal:`, so the maintainer opens the evidence file after all.
+  Question: A or B? Recommended: B.
+asked: 2026-12-09, the directing conversation
+answer: B
+answered_by: maintainer
+status: answered
+
+In the context of quoting a stop report in findings.md, facing the choice
+between quoting all four fields whole and quoting only the first lines, we
+decided that only the first lines are quoted through the existing quote
+path, with its line cut, to achieve that findings.md stays short and no
+second quote path exists, accepting that the full report is read from the
+saved evidence. — 2026-12-09
+
+## Q-5 · A stop report on an attempt whose work could not be measured (finding S-4)
+
+context: |
+  Topic: how the run ends when an attempt's work could not be measured,
+  which the runner and docs/WORKFLOW.md record as `no work done`, and the
+  answer is a complete stop report (spec review round 1, finding S-4, an
+  [AMBIGUITY] row). Saving the answer is settled for every attempt by Q-3.
+  Reading A — "leaves no model work" means that verdict; the unmeasured
+  attempt with a complete stop report ends the run as stopped.
+  Reading B — the phrase means a measured absence of work only; the same
+  attempt goes to the retry or the closing failure.
+  Counter-argument to A: when the work cannot be measured, half-done work
+  may lie in the worktree, and the run still ends as "stopped".
+  Question: A or B? Recommended: A.
+asked: 2026-12-09, the directing conversation
+answer: A
+answered_by: maintainer
+status: answered
+
+In the context of an implement attempt whose work could not be measured
+and whose answer is a complete stop report, facing the choice between
+treating it like a measured absence of work and sending it to the retry,
+we decided that it ends the run as "stopped", to achieve that a second
+model does not run into the obstacle the first one named, accepting that
+the worktree's state is not proven clean in that case. — 2026-12-09
+
+## Q-6 · Where a stopped attempt reads as stopped (finding S-5)
+
+context: |
+  Topic: where the outcome "stopped" must be readable (spec review round 1,
+  finding S-5, an [AMBIGUITY] row).
+  Reading A — only on the caller's side: the exit code and the
+  standard-error line; the attempt's findings block keeps the header
+  "Attempt n (route) failed its post-run checks." and the `no work done`
+  line beside the quoted report.
+  Reading B — the findings record calls the attempt stopped as well; the
+  block's header changes for this case and the `no work done` line goes or
+  is replaced.
+  Counter-argument to B: it changes the format of the attempt blocks, and
+  everything that reads those blocks by text pattern must learn the new
+  case.
+  Question: A or B? Recommended: B.
+asked: 2026-12-09, the directing conversation
+answer: B
+answered_by: maintainer
+status: answered
+
+In the context of recording a stopped implement attempt, facing the choice
+between showing "stopped" only in the exit code and the standard-error line
+and showing it in findings.md as well, we decided that the attempt's
+findings block calls the attempt stopped too, to achieve that the record
+does not say "failed" beside a stop report, accepting that readers of the
+attempt blocks must learn the new case. — 2026-12-09
