@@ -921,6 +921,8 @@ Seven rows (S-24 to S-30), six `[AMBIGUITY]` and one MINOR; each is answered by 
 - **[DETAIL] S-29:** reading B: after this slice no code reads `opencode-go.modelle` in any form, including the structural check of `entry_problem`, which reads `modelle_terms` for that endpoint. One test runs the Go paths (`review-loop`, `prepare-loop`, research, session) against a declaration without the key.
 - **[DETAIL] S-30:** the standing check is the evidence mapping in the registry; the excerpt in this change's `research.md` and the report of the two empty endpoints are checked once, at phase 6, and no standing test reads a change folder. A later pattern is admitted on its evidence mapping in its decision pull request.
 
+Amendment to S-25 (orchestrator, 2026-12-09, phase-6 rows F-2 of the second and third verdict): `phase` is a non-empty string, as criterion 2 and S-20 (5) say, and a whole number is refused. S-25 let a whole number through only because the committed registry held `phase: 5`, `6` and `7` and the attempt could not edit that held file; the orchestrator has since quoted them (commit c8ccf070b), so the reason is gone and the contradiction with criterion 2 ends on the criterion's side. The `date` and `round` parts of S-25 stand.
+
 ## Loop round 4 — notes by the orchestrator (2026-12-09)
 
 - **L4-4 (reading of spec detail S-22, which stays as written):** S-22's "limiting include … with its separate list" is superseded by criterion 14: no code reads `research_swarm.online_free`, and the block is removed. The research swarm takes the shared `free_stage` rule, whose `include` adds and whose `exclude` removes; narrowing the free seats to a named set is done per run with `--seats` (second slice, bead coding-harness-psfl).
