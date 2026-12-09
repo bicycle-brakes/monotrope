@@ -1,11 +1,11 @@
 ---
 title: "ADR 0027 — One model registry"
 category: adr
-status: proposed
+status: accepted
 created: 2026-12-03
 last_reviewed: 2026-12-08
 updated: 2026-12-09
-owner: Data Architect
+owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: glm-5.4, version: "2026-12-08"}
 review: {status: pending, approved_by: null, approved_at: null}
