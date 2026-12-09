@@ -1400,7 +1400,7 @@ def test_a_free_model_is_not_probed_when_it_is_excluded_for_the_public_web(fx: F
 PAID_FREE_REASON = "a paid model; the free class does not admit it"
 
 
-def declare_paid_free(fx: Fixture) -> None:
+def declare_paid_free(fx: Fixture, *, excluded: bool = False) -> None:
     """The Pi 1.5.0 collision: `beam-free` is in the fresh catalog and the declaration admits it as paid."""
     fx.catalog.pi.append(pi_model("beam-free"))
     fx.catalog.tools["beam-free"] = {"id": "beam-free", "tool_call": True}
@@ -1408,6 +1408,8 @@ def declare_paid_free(fx: Fixture) -> None:
     def admit(data: dict) -> None:
         go = next(e for e in data["endpunkte"] if e["name"] == GO)
         go["modelle_terms"]["beam-free"] = {"purposes": ["research"]}
+        if excluded:
+            data["ausgeschlossen"] = [{"klasse": "public-web", "modelle": ["beam-free"]}]
 
     fx.edit_declaration(admit)
 

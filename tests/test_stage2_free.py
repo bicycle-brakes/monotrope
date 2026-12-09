@@ -250,10 +250,7 @@ def test_paid_admission_reason_wins_over_declaration_exclusion(world, monkeypatc
         from test_stage2_research_availability import declare_paid_free
 
         fixture = Fixture(world, monkeypatch)
-        declare_paid_free(fixture)
-        fixture.edit_declaration(
-            lambda data: data.update(ausgeschlossen=[{"klasse": "public-web", "modelle": ["beam-free"]}])
-        )
+        declare_paid_free(fixture, excluded=True)
         assert fixture.prepare() == 0
         assert fixture.receipt()["state"]["free"]["dropped"].get("beam-free") == stage2_free.PAID_REASON
     else:

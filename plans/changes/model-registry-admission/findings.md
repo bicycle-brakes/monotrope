@@ -759,3 +759,159 @@ Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claud
 > tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-3-20261209T005541838670Z-f4116d50.md
 > ````
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1513 files, 7155 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/kit/manifest.yaml` +3 -0
+> - `scripts/stage2_runs.py` +9 -1
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/kit/manifest.yaml` is an input kind the targeted selector does not cover
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 413 lines of this gate left out …]
+> online seat 2: opencode-go/mimo-v2.6-flash (preferred)
+> online seat 3: opencode-go/longcat-2.0 (substitute for 3)
+> Pool, cheapest first: deepseek-v4.1-flash (34670), mimo-v2.6-flash (30100), longcat-2.0 (11400), glm-5.3-flash (6320), zz-tie-model (6320), mimo-v2.6-pro (3250)
+> Designated spare (repository): opencode-go/longcat-2.0
+> Designated spare (online): opencode-go/glm-5.3-flash
+> Intelligence: Artificial Analysis Intelligence Index, https://artificialanalysis.ai/ - not read: ARTIFICIAL_ANALYSIS_API_KEY is not set
+> Candidates (reachable; requests per 5 hours, more is cheaper; intelligence index):
+>   opencode-go/deepseek-v4.1-flash: requests 34670, intelligence not read: ARTIFICIAL_ANALYSIS_API_KEY is not set
+>   opencode-go/glm-5.3-flash: requests 6320, intelligence not read: ARTIFICIAL_ANALYSIS_API_KEY is not set
+>   opencode-go/longcat-2.0: requests 11400, intelligence not read: ARTIFICIAL_ANALYSIS_API_KEY is not set
+>   opencode-go/mimo-v2.6-flash: requests 30100, intelligence not read: ARTIFICIAL_ANALYSIS_API_KEY is not set
+>   claude-code-plan/claude-haiku-5-5: requests subscription, intelligence not read: ARTIFICIAL_ANALYSIS_API_KEY is not set
+> Recommendation: the seats above - per trio the cheapest reachable admitted models; intelligence was not read, so cost alone decides.
+> Recommendation caveat: intelligence was not weighed for deepseek-v4.1-flash, glm-5.3-flash, longcat-2.0, mimo-v2.6-flash, claude-haiku-5-5; cost alone decides for these candidates.
+> Free selection: alpha-free, beta-free
+> Models:
+>   opencode-go/absent-model: skipped - not-in-fresh-pi; raw {"api": {"present": false}, "baseUrl": {"present": false}, "input": {"present": false}, "provider": {"present": false}, "type": {"present": false}}
+>   opencode-go/anthropic-model: skipped - wire-api-not-measured; raw {"api": {"present": true, "value": "anthropic-messages"}, "baseUrl": {"present": true, "value": "https://opencode.ai/zen/go/v1"}, "input": {"present": true, "value": ["text"]}, "provider": {"present": true, "value": "opencode-go"}, "type": {"present": false}}
+>   opencode-go/baseline-only-model: skipped - baseline-only; raw {"api": {"present": false}, "baseUrl": {"present": false}, "input": {"present": false}, "provider": {"present": false}, "type": {"present": false}}
+>   opencode-go/deepseek-v4.1-flash: selected - reachable
+>   opencode-go/embed-model: skipped - not-chat; raw {"api": {"present": true, "value": "openai-completions"}, "baseUrl": {"present": true, "value": "https://opencode.ai/zen/go/v1"}, "input": {"present": true, "value": ["text"]}, "provider": {"present": true, "value": "opencode-go"}, "type": {"present": true, "value": "classifier"}}
+>   opencode-go/glm-5.3-flash: selected - reachable
+>   opencode-go/longcat-2.0: selected - reachable
+>   opencode-go/mimo-v2.6-flash: selected - reachable
+>   opencode-go/mimo-v2.6-pro: not probed
+>   opencode-go/nocost-model: skipped - no admitted cost value (anfragen_5h missing or not positive)
+>   opencode-go/noterms-model: skipped - the model noterms-model has no dated reading of its data terms (gelesen is not an ISO date YYYY-MM-DD)
+>   opencode-go/notool-model: not probed - no-tool-support: not in the substitute pool
+>   opencode-go/qwen3.8-flash: skipped - wire-api-not-measured; raw {"api": {"present": true, "value": "anthropic-messages"}, "baseUrl": {"present": true, "value": "https://opencode.ai/zen/go/v1"}, "input": {"present": true, "value": ["text"]}, "provider": {"present": true, "value": "opencode-go"}, "type": {"present": false}}
+>   opencode-go/skipped-model: skipped - the model skipped-model was skipped on 2026-10-17: wire API not measured
+>   opencode-go/zz-tie-model: not probed
+>   claude-code-plan/claude-haiku-5-5: selected - reachable
+> Unread (no data-terms record, never used): noterms-model
+> Reachability is a point-in-time result, not a billing or research-quality measurement.
+> Ask the maintainer in the main conversation which models to use, with this recommendation and its reason (intelligence against cost). To use a different choice, run prepare-explore demo --seats repository=<go models> --seats online=<go models>; to use this one, run explore demo --availability-reported 505590c89564733a1552e10cfd427f9a9a44f813a9e1addd7a917b84fd74e7fe
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=9246) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:29292: DeprecationWarning: This process (pid=9337) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_pi_contract.py::test_both_preparation_contracts_detect_planted_faults[research bypasses the shared selection-the research preparation refused the shipped Go catalog-refused: beam-free is a paid model; the free class does not admit it]
+> FAILED tests/test_stage2.py::test_an_excluded_paid_model_leaves_the_ladder_and_is_named
+> FAILED tests/test_stage2_free.py::test_paid_admission_reason_wins_over_declaration_exclusion[research]
+> 3 failed, 8615 passed, 17 skipped, 6 warnings in 1232.86s (0:20:32)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 96842 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-1-20261209T015457266314Z-a4136c4b.md
+> ````
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1513 files, 7160 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_pi_contract.py` +11 -5
+> - `tests/test_stage2.py` +4 -1
+> - `tests/test_stage2_free.py` +1 -4
+> - `tests/test_stage2_research_availability.py` +3 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/kit/manifest.yaml` is an input kind the targeted selector does not cover
+> - L2-7: no fixed line
+> - L2-8: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-2-20261209T015457266314Z-a4136c4b.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1513 files, 7162 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/kit/manifest.yaml` is an input kind the targeted selector does not cover
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-3-20261209T015457266314Z-a4136c4b.md
+> ```

@@ -2175,15 +2175,21 @@ def test_both_preparation_contracts_detect_planted_faults(
     def refuse_research(*_args, **_kwargs):
         raise stage2_swarm.ResearchCatalogError("planted: the research preparation refuses")
 
-    def bypass(include_adds: bool):
+    def bypass():
         real = stage2_free.select
 
         def planted(candidates, policy, **kwargs):
-            if policy.include_adds == include_adds:
-                kwargs["paid"] = ()
+            kwargs["paid"] = ()
             return real(candidates, policy, **kwargs)
 
         return planted
+
+    real_research_catalog = stage2_swarm.select_research_catalog
+
+    def bypass_research(*args, **kwargs):
+        with monkeypatch.context() as local:
+            local.setattr(stage2_free, "select", bypass())
+            return real_research_catalog(*args, **kwargs)
 
     real_run = subprocess.run
 
@@ -2201,8 +2207,8 @@ def test_both_preparation_contracts_detect_planted_faults(
         "research catalog helper refuses": (subprocess, "run", refuse_catalog_helper),
         "review preparation refuses": (stage2, "discover_free", refuse_review),
         "research preparation refuses": (stage2_swarm, "select_research_catalog", refuse_research),
-        "review bypasses the shared selection": (stage2_free, "select", bypass(True)),
-        "research bypasses the shared selection": (stage2_free, "select", bypass(False)),
+        "review bypasses the shared selection": (stage2_free, "select", bypass()),
+        "research bypasses the shared selection": (stage2_swarm, "select_research_catalog", bypass_research),
     }
     target, attribute, planted = faults[fault_name]
     with monkeypatch.context() as fault:

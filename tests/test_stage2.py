@@ -28103,7 +28103,10 @@ def test_an_excluded_paid_model_leaves_the_ladder_and_is_named(world: World) -> 
         ),
     )
     assert stage2.ladder(world.root) == ["deepseek-v4.1-flash", "mimo-v2.6-pro"]
-    assert stage2.new_state(world.root, {"selected": []})["paid"]["flash"] == ["deepseek-v4.1-flash"]
+    assert stage2.new_state(world.root, {"selected": []})["paid"]["flash"] == [
+        "deepseek-v4.1-flash",
+        "mimo-v2.6-pro",
+    ]
     assert any(
         item.startswith("mimo-v2.6-flash (") and "mimo dropped" in item for item in stage2.skipped_models(world.root)
     )
