@@ -223,3 +223,18 @@ context: |
   Architecture change: none beyond the two dated amendments (Q-3).
 
 In the context of a change that amends two accepted ADRs, facing a choice between correcting its ADR answer and splitting the amendments off, we decided to correct the answer to "yes", to keep the rule, its texts and its ADR wording in one reviewed pull request, accepting that the pull request becomes a decision pull request. — 2026-12-09
+
+## Q-6 · After the repair of loop round 2: one further round
+
+asked: 2026-12-09
+answer: "Genau eine weitere Runde"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what follows the repair of loop round 2, two of whose taken rows (L2-3, L2-5) have their origin in the first repair.
+  Intention: the repair brake of the workflow hands this decision to the maintainer.
+  Today: the next round is refused while accepted rows begin `fix-r`. Offered: exactly one further round (the orchestrator's recommendation); straight to phase 6; stop and look for the cause.
+  Repository change: none; exactly one further loop round runs after the repair. If it again finds faults a repair introduced, the orchestrator stops and asks again.
+  Architecture change: none.
+
+In the context of a repair that introduced two faults, facing a choice between one more loop round, phase 6 at once and a stop, we decided that exactly one further round runs, to have the second repair read by the loop before phase 6, accepting one more round. — 2026-12-09
