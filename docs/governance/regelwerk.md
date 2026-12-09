@@ -203,9 +203,15 @@ or after 00:00 UTC of the `date` the anchor record carries. A branch that
 forked before the anchor no longer fails for commits made before the rule was
 adopted; every commit authored on or after that day is checked as before
 (maintainer, 2026-12-08, decisions.md Q-1 of `identity-window-from-anchor-date`).
+The author time can be set by hand, so a commit whose author date was moved
+before that day is not checked: the boundary guards against oversight, not
+against intent, and this limit is accepted.
 The anchor record's `date` becomes binding: it must be an unquoted date equal to
 the UTC day of the anchor commit's committer time, and a record without it, or
-with another day, is a named fault, never a whole or an empty window.
+with another day, is a named fault, never a whole or an empty window. The day is
+compared where the anchor can be checked; in a shallow clone or on a branch
+that does not contain the anchor, RB-P4 skips with its named reason and the
+date is not compared there.
 
 MAJOR, because the set of commits RB-P4 promises to check changes.
 
