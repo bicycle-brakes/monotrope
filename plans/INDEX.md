@@ -939,6 +939,12 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/review-loop-deep-a/plan.md`](changes/review-loop-deep-a/plan.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/research.md`](changes/review-loop-deep-a/research.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/spec.md`](changes/review-loop-deep-a/spec.md) | draft | partial | 2026-10-25 | to be filed |
+| [`changes/review-scoped-recheck/decisions.md`](changes/review-scoped-recheck/decisions.md) | draft | none | 2026-12-08 | coding-harness-har2 |
+| [`changes/review-scoped-recheck/design.md`](changes/review-scoped-recheck/design.md) | draft | none | 2026-12-08 | coding-harness-har2 |
+| [`changes/review-scoped-recheck/findings.md`](changes/review-scoped-recheck/findings.md) | draft | none | 2026-12-08 | coding-harness-har2 |
+| [`changes/review-scoped-recheck/plan.md`](changes/review-scoped-recheck/plan.md) | draft | none | 2026-12-08 | coding-harness-har2 |
+| [`changes/review-scoped-recheck/research.md`](changes/review-scoped-recheck/research.md) | draft | none | 2026-12-07 | coding-harness-har2 |
+| [`changes/review-scoped-recheck/spec.md`](changes/review-scoped-recheck/spec.md) | draft | none | 2026-12-08 | coding-harness-har2 |
 | [`changes/runner-caller-profile/decisions.md`](changes/runner-caller-profile/decisions.md) | draft | none | 2026-12-05 | coding-harness-m77s |
 | [`changes/runner-caller-profile/findings.md`](changes/runner-caller-profile/findings.md) | draft | none | 2026-12-05 | coding-harness-m77s |
 | [`changes/runner-caller-profile/plan.md`](changes/runner-caller-profile/plan.md) | draft | none | 2026-12-05 | coding-harness-m77s |
