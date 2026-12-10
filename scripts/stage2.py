@@ -7981,7 +7981,8 @@ def save_attempt(
     ignored stays in the snapshot. The commit's parent is the baseline, so `git diff <baseline> <ref>`
     shows everything the run left in the tree: this attempt, any earlier attempt of the run whose tree
     it started on, and the runner's own writes. The ref lives under `refs/stage2/attempts/`, which no
-    branch push carries. A save that fails is named and never blocks the restore that follows.
+    branch push carries. On the stop path a failed save ends the run without restoring; other callers
+    name a failed save and follow their own recovery rules.
     The commit carries the runner's own identity, so a machine without a configured git user (a CI
     runner) saves as well, and the ref says who wrote it.
     """
@@ -8243,15 +8244,43 @@ def stop_report_start(answer: str) -> int | None:
     return None
 
 
-def earlier_edits(root: Path, baseline: str, ctx: Context) -> bool:
-    """Whether the tree differs from the baseline commit beyond the runner's own bookkeeping.
-
-    `findings.md`, the runner's time entries and the `updated:` stamp of `plan.md` are no edit; a
-    difference that cannot be measured answers True, so nothing is lost on a doubt.
-    """
+def earlier_edits(root: Path, baseline: str, ctx: Context, clearings: Sequence[ClearingEvidence] = ()) -> bool:
+    """Measure baseline differences, discounting only documented runner bookkeeping."""
     try:
         base = _git_output(root, "rev-parse", f"{baseline}^{{tree}}").strip()
-        return attempt_has_work(root, base, worktree_tree(root), ctx.findings, ctx.plan)
+        after = worktree_tree(root)
+        fields = _git_bytes(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", base, after).split(
+            b"\0"
+        )
+        if fields[-1] == b"":
+            fields.pop()
+        if len(fields) % 2:
+            raise Refused("malformed tree difference")
+        findings = ctx.findings.relative_to(root).as_posix()
+        plan = ctx.plan.relative_to(root).as_posix()
+        for header, raw_path in zip(fields[0::2], fields[1::2], strict=True):
+            parts = header.decode("ascii").lstrip(":").split(" ")
+            if len(parts) != 5:
+                raise Refused("malformed tree difference")
+            old_mode, new_mode, old_id, new_id, status = parts
+            path = os.fsdecode(raw_path)
+            if path == findings:
+                continue
+            if path == plan and status == "M" and old_mode == new_mode and old_mode in ("100644", "100755"):
+                old = _git_bytes(root, "cat-file", "blob", old_id)
+                new = _git_bytes(root, "cat-file", "blob", new_id)
+                for clearing in reversed(clearings):
+                    if clearing.problem:
+                        raise Refused(clearing.problem)
+                    new = _undo_ledger_clearing(new, clearing.records)
+                old_body, new_body = _minus_time_body(old), _minus_time_body(new)
+                if old_body == new_body:
+                    continue
+                masked = _mask_stamp(old_body, dated=False)
+                if masked is not None and _mask_stamp(new_body, dated=False) == masked:
+                    continue
+            return True
+        return False
     except (Refused, OSError, ValueError):
         return True
 
@@ -13777,6 +13806,7 @@ def run_attempts(
     # so a rerun of the verb never overwrites an earlier run's evidence (spec, criterion 6).
     save_answer = retain_answer or stop_report
     token = f"{utc_now().strftime('%Y%m%dT%H%M%S%fZ')}-{os.urandom(4).hex()}" if save_answer else ""
+    run_clearings: list[ClearingEvidence] = []
     for attempt, (endpoint, credential, route, reason) in enumerate(routes, 1):
         if endpoint != CODEX and credential is None:
             caller_claude_profile()
@@ -14510,10 +14540,11 @@ def run_attempts(
             )
             if terminal_failure is not None:
                 raise terminal_failure
+            run_clearings.append(clearing)
             if stop_at is not None:
                 # What an earlier attempt left, and a tree whose work was not measured, are saved
                 # before the baseline comes back; a save that fails ends the run with the tree as it is.
-                if work_unmeasured is not None or earlier_edits(root, baseline, ctx):
+                if work_unmeasured is not None or earlier_edits(root, baseline, ctx, run_clearings):
                     try:
                         saved = save_attempt(root, baseline, ctx.change, f"{verb}-attempt-{attempt}")
                     except OSError as save_error:

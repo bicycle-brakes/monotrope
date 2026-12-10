@@ -39871,3 +39871,39 @@ def test_stop_restore_failure_header_names_restore(world: World, monkeypatch) ->
     monkeypatch.setattr(stage2, "_git_output", fail_restore)
     assert world.run("implement") == 1
     assert "failed to restore the baseline" in world.text()
+
+
+@pytest.mark.parametrize("kind", ["spec-stamp", "index", "ledger"])
+def test_earlier_edits_preserves_every_non_runner_change(world: World, kind: str) -> None:
+    """The stop snapshot counts every edit except precisely identified runner bookkeeping."""
+    seeded_pending_entry(world)
+    spec = world.plan.parent / "spec.md"
+    spec.write_text("---\nupdated: 2026-09-30\n---\n", encoding="utf-8")
+    index = world.root / "plans" / "INDEX.md"
+    index.write_text("old index\n", encoding="utf-8")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "seed documents")
+    baseline = git(world.root, "rev-parse", "HEAD")
+    evidence = stage2.ClearingEvidence()
+    if kind == "spec-stamp":
+        spec.write_text("---\nupdated: 2026-10-01\n---\n", encoding="utf-8")
+    elif kind == "index":
+        index.write_text("new index\n", encoding="utf-8")
+    else:
+        stage2.capture_ledger_clearing(world.root, world.plan, evidence)
+    ctx = stage2.Context(world.root, "demo", world.plan.parent, "demo-1")
+    try:
+        actual = (
+            stage2.earlier_edits(world.root, baseline, ctx, [evidence])
+            if kind == "ledger"
+            else stage2.earlier_edits(world.root, baseline, ctx)
+        )
+    except TypeError as error:
+        pytest.fail(f"earlier-edits measurement must accept runner clearing evidence: {error}")
+    assert actual is (kind != "ledger")
+
+
+def test_save_attempt_documents_stop_failure_contract() -> None:
+    """The snapshot helper must document that a failed stop save prevents restoration."""
+    assert "stop path" in stage2.save_attempt.__doc__
+    assert "without restoring" in stage2.save_attempt.__doc__
