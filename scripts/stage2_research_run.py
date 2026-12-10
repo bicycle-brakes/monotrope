@@ -757,7 +757,7 @@ class Run:
             self.free = list(free) if isinstance(free, list) else []
             if not isinstance(free, list):
                 raise stage2_swarm.ResearchCatalogError("the consumed selection holds no free selection", 2)
-            stage2_swarm.role_launches(self.data, self.roles, self.free)
+            stage2_swarm.role_launches(self.data, self.roles, self.free, today=self.runner.terms_today)
             stage2_swarm.research_slot_plan(self.roles, self.free)
         except (KeyError, TypeError) as error:
             raise runner.Refused("the consumed selection does not hold the six seats") from error
@@ -1245,7 +1245,12 @@ class Run:
             data
             if isinstance(data, str)
             else stage2_swarm.invocation_problem(
-                data, entry["role"], entry["endpoint"], entry["model"], selected_free=self.free
+                data,
+                entry["role"],
+                entry["endpoint"],
+                entry["model"],
+                selected_free=self.free,
+                today=self.runner.terms_today,
             )
         )
         if problem is None and entry["role"] != "online_free":
@@ -1983,7 +1988,9 @@ class Run:
         data = stage2_availability.read_declaration(self.root)
         if isinstance(data, str):
             return data
-        problem = stage2_swarm.invocation_problem(data, TRIO_SEAT_ROLES[trio], GO, model, selected_free=self.free)
+        problem = stage2_swarm.invocation_problem(
+            data, TRIO_SEAT_ROLES[trio], GO, model, selected_free=self.free, today=self.runner.terms_today
+        )
         if problem is None:
             problem = stage2_availability.research_terms_problem(self.runner, self.root, GO, model)
         return problem
