@@ -158,14 +158,9 @@ The Opus spec round of 2026-12-10 (3 rows) is answered below.
 
 [DETAIL] S-6: **The listing and the new block take Status and Broke a test from the latest real release row** (reading B), and the mark from S-4's rule. A copy in an earlier re-mark block never supplies a Status. Criterion 6's "latest rows" means this combined row. A test plants R1 `taken`/`disagree`, a re-mark block with `taken`/`no answer`, and then a repair that writes `fixed` into R1. The next whole-change review must list and copy `fixed`.
 
-[DETAIL] S-7: **`_disputed_loop_rows` keeps its window** (reading A).
-- `latest_released_marks(text)` takes whatever text its caller passes. The scope reader passes the preceding verdict's section, which holds the re-mark block appended after that verdict. The selector and the queue-agreement test pass the whole file.
-- Consequence, accepted: when a whole-change review's re-mark call fails, a later scoped re-check does not re-mark, and the stale row waits for the next whole-change review or the maintainer's `--maintainer` admission.
-- The marks already standing in earlier sections are renewed by the first whole-change review after this change, because the selector reads the whole file.
+[DETAIL] S-7: **`_disputed_loop_rows` keeps its window** (reading A). `latest_released_marks(text)` takes whatever text its caller passes. The scope reader passes the preceding verdict's section, which holds the re-mark block appended after that verdict. The selector and the queue-agreement test pass the whole file. Consequence, accepted: when a whole-change review's re-mark call fails, a later scoped re-check does not re-mark, and the stale row waits for the next whole-change review or the maintainer's `--maintainer` admission. The marks already standing in earlier sections are renewed by the first whole-change review after this change, because the selector reads the whole file.
 
-[DETAIL] S-8: **The listing keeps today's format and adds the row's current mark.**
-- The format stays `- <ID> [<Severity>, <Dimension>] <Where>: <Finding> | Status: … | Broke a test: …`, with ` | Current mark: <Phase 6 cell>` appended, so the reviewer sees its earlier `disagree` and its reason.
-- Origin and Reviewer are not listed. This corrects F5-4's list of eight cells.
+[DETAIL] S-8: **The listing keeps today's format and adds the row's current mark.** The format stays `- <ID> [<Severity>, <Dimension>] <Where>: <Finding> | Status: … | Broke a test: …`, with ` | Current mark: <Phase 6 cell>` appended, so the reviewer sees its earlier `disagree` and its reason. Origin and Reviewer are not listed. This corrects F5-4's list of eight cells.
 
 [DETAIL] S-9: **A line narrower than `RELEASED_COLUMNS` is not a row** (reading B). It is never requested, and the queue keeps reporting it as an unrecognised table line. Its id's mark is whatever a well-formed row says, or nothing. This drops F1-1's "an absent cell" clause. A test plants a nine-cell `L2-1` line: no call follows, and no block is written.
 
