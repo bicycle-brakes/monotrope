@@ -1428,7 +1428,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | tests/test_model_registry_admission.py:729 | The parity check constructs the expected implement and repair routes from constants instead of reading the routes those verbs execute. Removing the Codex fallback from `implement`, or removing one Codex attempt from `repair`, leaves the registry unchanged and the parity check green despite a route mismatch. Mechanism: hardcoded-route-parity; Choke point: parity_problems (criterion 20) | Codex | taken — guard test — returning mechanism, taken as a class: the parity check reads the routes every verb executes from that verb's own code (draft, implement, repair and every other step the registry declares a route for), never from a list or constant in the test; one test per verb plants a removed route and must go red | — |
+| F-1 | MAJOR | SPEC | base | tests/test_model_registry_admission.py:729 | The parity check constructs the expected implement and repair routes from constants instead of reading the routes those verbs execute. Removing the Codex fallback from `implement`, or removing one Codex attempt from `repair`, leaves the registry unchanged and the parity check green despite a route mismatch. Mechanism: hardcoded-route-parity; Choke point: parity_problems (criterion 20) | Codex | fixed — guard test — tests/test_model_registry_admission.py::test_draft_parity_detects_removed_active_route, tests/test_model_registry_admission.py::test_route_parity_detects_removed_active_route | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -1441,3 +1441,7 @@ Reviewed commit: b13cfcafc22814006bf24321a4d958dbc11c452b
 
 Phase 6 verdict: codex 01a25dec-3a59-73a1-a6fd-824249d7114d, 2026-12-10
 Reviewer session: codex 01a25dec-3a59-73a1-a6fd-824249d7114d — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7349 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged

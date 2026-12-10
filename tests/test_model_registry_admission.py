@@ -750,27 +750,49 @@ def parity_problems(registry: model_registry.Registry) -> list[str]:
         same(f"{name} when", [bool(item.get("when")) for item in record["routes"][1:]], [True] * (len(active) - 1))
 
     config = stage2.spec_review_call_config(REPO_ROOT)
-    codex = {verb: route(stage2.CODEX, effort) for verb, effort in stage2.CODEX_EFFORTS.items()}
-    haiku = route(stage2.HAIKU, stage2.HAIKU[2])
-    sonnet = route(stage2.SONNET, stage2.SONNET[2])
-    routes("bounded_explore", registry.step("bounded_explore"), [haiku])
+
+    def calls(verb: str, function: str) -> list[ast.Call]:
+        tree = ast.parse(inspect.getsource(getattr(stage2, verb)))
+        return [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == function
+        ]
+
+    explore_tree = ast.parse(inspect.getsource(stage2.explore))
+    explore_endpoints = [
+        node.value.id
+        for node in ast.walk(explore_tree)
+        if isinstance(node, ast.Assign)
+        and isinstance(node.value, ast.Name)
+        and any(isinstance(t, ast.Name) and t.id == "endpoint" for t in node.targets)
+    ]
+    explore_route = [route(getattr(stage2, name), getattr(stage2, name)[2]) for name in explore_endpoints]
+    routes("bounded_explore", registry.step("bounded_explore"), explore_route[:1])
     # The one declared deferred difference (to `model-registry-routes`): the draft's last route is Sonnet
     # at medium effort here, while the runner still falls back to GLM.
     draft = registry.step("draft")
     deferred = ("claude-code-plan", "claude-sonnet-5-5", "medium", None, 1, None)
-    tree = ast.parse(inspect.getsource(stage2.draft))
-    assignments = [
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Assign)
-        and any(isinstance(target, ast.Name) and target.id == "routes" for target in node.targets)
-    ]
-    assert len(assignments) == 1 and isinstance(assignments[0].value, ast.List)
-    active_draft = []
-    for item in assignments[0].value.elts:
-        assert isinstance(item, ast.Tuple) and isinstance(item.elts[0], ast.Name)
-        endpoint = getattr(stage2, item.elts[0].id)
-        active_draft.append(route(endpoint, stage2.CODEX_EFFORTS["draft"] if endpoint == stage2.CODEX else endpoint[2]))
+
+    def listed_routes(verb: str, *, stage1: bool = False) -> list[tuple]:
+        tree = ast.parse(inspect.getsource(getattr(stage2, verb)))
+        branches = [
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, ast.Assign)
+            and any(isinstance(target, ast.Name) and target.id == "routes" for target in node.targets)
+            and isinstance(node.value, ast.List)
+        ]
+        selected = branches[-1] if stage1 and verb != "draft" else branches[0]
+        result = []
+        for item in selected.value.elts:
+            assert isinstance(item, ast.Tuple) and isinstance(item.elts[0], ast.Name)
+            endpoint = getattr(stage2, item.elts[0].id)
+            effort = stage2.CODEX_EFFORTS[verb] if endpoint == stage2.CODEX else endpoint[2]
+            result.append(route(endpoint, effort))
+        return result
+
+    active_draft = listed_routes("draft")
     # Only the final GLM fallback has the explicitly deferred registry counterpart.
     if active_draft and active_draft[-1][:2] == ("glm-coding-plan", "glm-5.4"):
         active_draft[-1] = deferred
@@ -780,13 +802,34 @@ def parity_problems(registry: model_registry.Registry) -> list[str]:
         "spec_review",
         registry.step("spec_review"),
         [
-            route(stage2.OPUS, stage2.OPUS[2], timeout=limit, attempts=2, pause=config["pause_seconds"]),
-            (config["fallback_endpoint"], config["fallback_model"], None, limit, 1, None),
+            *[
+                route(
+                    getattr(stage2, call.args[2].id),
+                    getattr(stage2, call.args[2].id)[2],
+                    timeout=limit,
+                    attempts=len(calls("spec_review", "run_work_model")),
+                    pause=config["pause_seconds"],
+                )
+                for call in calls("spec_review", "run_work_model")[:1]
+            ],
+            *[
+                (config["fallback_endpoint"], config["fallback_model"], None, limit, 1, None)
+                for _ in calls("spec_review", "run_fallback_review")
+            ],
         ],
     )
-    routes("implement", registry.step("implement"), [sonnet, codex["implement"]])
-    routes("repair", registry.step("repair"), [codex["repair"], codex["repair"], sonnet])
-    routes("review", registry.step("review"), [codex["review"]])
+    routes("implement", registry.step("implement"), listed_routes("implement"))
+    routes("repair", registry.step("repair"), listed_routes("repair"))
+    review_calls = [
+        call
+        for call in calls("review", "begin_call")
+        if isinstance(call.args[1], ast.Constant) and call.args[1].value == "review"
+    ]
+    routes(
+        "review",
+        registry.step("review"),
+        [route(getattr(stage2, call.args[2].id), stage2.CODEX_EFFORTS["review"]) for call in review_calls],
+    )
     loop = registry.step("review_loop")
     same(
         "review_loop",
@@ -803,8 +846,9 @@ def parity_problems(registry: model_registry.Registry) -> list[str]:
         registry.step("explore")["by_class"],
         {k: "research_swarm" if k in stage2.SWARM_CLASSES else "bounded_explore" for k in stage2.CLASSES},
     )
-    for name, call in (("explore", haiku), ("implement", sonnet), ("repair", sonnet)):
-        routes(f"stage1 {name}", registry.stage1(name), [call])
+    for name in ("explore", "implement", "repair"):
+        active = explore_route[1:] if name == "explore" else listed_routes(name, stage1=True)
+        routes(f"stage1 {name}", registry.stage1(name), active)
     for name, first, retry in (
         ("paid", availability.PROBE_SECONDS, availability.PROBE_RETRY_SECONDS),
         ("free", availability.FREE_PROBE_SECONDS, availability.FREE_PROBE_RETRY_SECONDS),
@@ -850,6 +894,31 @@ def test_draft_parity_detects_removed_active_route(monkeypatch: pytest.MonkeyPat
                 needle = '        (CODEX, "codex-repair", "the first draft attempt failed"),\n'
                 assert needle in source
                 return source.replace(needle, "", 1)
+            return source
+
+        monkeypatch.setattr(inspect, "getsource", altered_source)
+    assert parity_problems(model_registry.load(REPO_ROOT)) == []
+
+
+@pytest.mark.parametrize(
+    ("verb", "needle"),
+    [
+        ("explore", "        endpoint = HAIKU\n"),
+        ("spec_review", "run_fallback_review(\n"),
+        ("review", '    begin_call(ctx, "review", CODEX, prompt)\n'),
+        ("implement", '            (CODEX, None, "codex", "first implement post-run check failed"),\n'),
+        ("repair", '            (CODEX, None, "codex-repair", "first Codex post-run check failed"),\n'),
+    ],
+)
+def test_route_parity_detects_removed_active_route(monkeypatch: pytest.MonkeyPatch, verb: str, needle: str) -> None:
+    original = inspect.getsource
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+
+        def altered_source(obj: object) -> str:
+            source = original(obj)
+            if obj is getattr(stage2, verb):
+                assert needle in source
+                return source.replace(needle, "removed_route(\n" if verb == "spec_review" else "", 1)
             return source
 
         monkeypatch.setattr(inspect, "getsource", altered_source)
