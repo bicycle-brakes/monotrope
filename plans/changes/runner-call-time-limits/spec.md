@@ -89,3 +89,9 @@ The existing spec-review and research-swarm limit policies remain unchanged. `mo
 [DETAIL] 2a-14: a configured value above 1440 minutes (one day) is refused by name like any other invalid value, before the call line is written. The limit stays far below the range in which the process wait raises an error of its own.
 
 [DETAIL] 2a-15: criterion 8 is also refuted by a raised text that names no verb or no limit at all, not only by one that names a different verb or limit.
+
+[DETAIL] 2a-16: reading A. A timed-out call takes exactly the failed-call path its verb and route take today; criterion 9's "restart advice" holds only where that path gives it today (implement on a normal route). A repair call and a `--stage2-off` implement call stop with today's message and no advice; the timeout adds the limit to the text (criterion 8), not new advice.
+
+[DETAIL] 2a-17: reading A, for every verb. The moved-HEAD stop and the HEAD-unreadable stops of draft, implement and repair keep today's path and text — no restore beyond what they do today, no advice, draft's remaining routes skipped as today. Criterion 8's exception for the moved-HEAD safety stop covers them all, and criterion 9 does not apply to them because they are safety refusals, as [DETAIL] 2a-11 already settled for draft.
+
+[DETAIL] 2a-18: reading B. A refusal under criterion 4 names every offending entry, sorted by key (`call_limits` alone when the block itself is bad); a refusal that names only some of them meets the refutation.
