@@ -35,28 +35,28 @@ At commit `5546c4a3a`, the exploration identifies unbounded Codex and work-model
 
 1. When a covered call has no configured limit for its verb, it receives 30 minutes for explore, draft or review and 60 minutes for implement or repair.
    *Refuted by:* a covered call receives no limit or a different default.
-2. When a covered call has a configured positive whole-minute limit, it uses that verb's value from the top-level `call_limits` mapping in `model-endpoints.yaml`.
+2. When a covered call has a configured whole-minute limit from 1 through 1440, it uses that verb's value from the top-level `call_limits` mapping in `model-endpoints.yaml`.
    *Refuted by:* a call ignores its configured value or uses another verb's value.
 3. If `call_limits` or a verb key is absent or null, the runner uses the default for each absent or null key.
    *Refuted by:* an absent or null block or key causes refusal or a different limit.
-4. If a non-null `call_limits` is not a mapping, has a key other than explore, draft, review, implement or repair, or has a non-null value other than a positive integer (excluding booleans), every covered call refuses before writing its call line or starting its model and identifies `call_limits` for a bad block or `call_limits.<key>` for a bad key or value.
+4. If a non-null `call_limits` is not a mapping, has a key other than explore, draft, review, implement or repair, or has a non-null value other than an integer from 1 through 1440 (excluding booleans), every covered call refuses before writing its call line or starting its model and identifies `call_limits` for a bad block or `call_limits.<key>` for a bad key or value.
    *Refuted by:* a call line is written or a model starts with any invalid entry, or the refusal omits the offending setting.
 5. When a covered call reaches its limit, a child remaining in its process group is gone when the call returns within the existing five-second drain bound.
    *Refuted by:* such a child survives or the bounded drain is exceeded.
-6. When a covered call times out, the artefact carrying its existing call line gains exactly one separate timeout line as the runner’s next record after the call line, with date, verb, route and effective minutes.
-   *Refuted by:* a missing, duplicate, out-of-order or incomplete timeout line, or a modified existing call line.
-7. When a draft attempt times out, its attempt block separately identifies the outcome as timed out with verb, route and effective minutes.
+6. When a covered call times out, the artefact carrying its existing call line gains exactly one separate line beginning `Stage-2 timeout, <date>: ` as the runner’s next record after that call line, with the call-line label, route and effective minutes, except when implement or repair recovery refuses its safety preflight before any write.
+   *Refuted by:* a missing (except on that refusal), duplicate, out-of-order or incomplete timeout line, a line beginning `Stage-2 call`, a modified existing call line, or a timeout line written before the implement or repair recovery safety check.
+7. When a draft attempt times out and takes the ordinary failed-call path, its attempt block separately identifies the outcome as timed out with verb, route and effective minutes.
    *Refuted by:* a missing or ordinary failure outcome or a missing detail in the attempt block.
-8. When a covered call times out, its timeout error text names the verb and effective minutes.
-   *Refuted by:* the exception text, quoted attempt diagnostic or escaping standard-error diagnostic names a different verb or limit.
-9. When a covered call times out, the runner follows the existing failed-call path for that verb: draft restores its eligible changes and proceeds to the next route, implement and repair restore their eligible changes and stop with restart advice, and explore and review fail as before.
-   *Refuted by:* a retained change that the failed-call path restores, draft skipping an available route without a safety refusal, implement or repair continuing to another route, or explore or review following a different failure path.
+8. When a covered call times out, its timeout error text names the verb and effective minutes, except where the existing draft credential or moved-HEAD safety stop replaces that diagnostic.
+   *Refuted by:* the exception text, quoted attempt diagnostic or escaping standard-error diagnostic omits or names a different verb or limit.
+9. When a covered call times out, the runner follows the existing failed-call path for that verb: draft restores its eligible changes and proceeds to the next route, implement and repair restore their eligible changes and stop with restart advice, explore and the initial review and loop-mark calls fail as before, and a language retry retains the first verdict with its notice.
+   *Refuted by:* a retained change that the failed-call path restores, draft skipping an available route without a safety refusal, implement or repair continuing to another route, explore or an initial review or loop-mark call following a different failure path, or a language retry losing the first verdict or its notice.
 10. When a covered verb makes multiple calls, each call receives its own full limit.
     *Refuted by:* a later call inherits elapsed time from an earlier call.
 11. When spec review runs, it retains its separate configured limit without reading or validating `call_limits`.
     *Refuted by:* the covered-verb configuration changes its limit or an invalid `call_limits` prevents spec review.
-12. When a review call times out and only review audit records differ from the committed findings, a subsequent review accepts its timeout line as an audit record.
-    *Refuted by:* the subsequent review refuses solely because of the timeout line.
+12. When a review call times out and only review audit records differ from the committed findings, the same review and a subsequent review accept its timeout line as an audit record.
+    *Refuted by:* the same review or a subsequent review refuses solely because of the timeout line.
 
 ## Non-goals
 
