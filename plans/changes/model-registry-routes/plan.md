@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-psfl
@@ -111,3 +111,6 @@ The first slice's registry reader beyond `on` and `count`, shared admission and 
 2026-12-09 21:54:55–21:56:45 UTC, 110 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-09 21:57:14–21:58:38 UTC, 85 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-09 21:59:06–22:01:16 UTC, 130 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-10 00:19:13–00:22:37 UTC, 204 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-10 00:23:04–00:24:58 UTC, 114 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-10 00:25:27–00:27:08 UTC, 101 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

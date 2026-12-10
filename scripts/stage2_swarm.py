@@ -24,6 +24,7 @@ from pathlib import Path
 import model_admission
 import stage2_free
 import stage2_go
+import stage2_research_judge
 
 # The free researcher's whole tool surface, as Pi's `--tools` allow-list: the
 # extension's two tools and no built-in one (the extension's own gate stays).
@@ -463,6 +464,8 @@ def invocation_problem(
         return f"a -free model never fills the {role} role"
     if role in OPUS_ROLES and (endpoint != CLAUDE_ENDPOINT or not model.startswith("claude-opus")):
         return f"the {role} role is Opus on {CLAUDE_ENDPOINT}"
+    if role == "judge" and model != stage2_research_judge.research_judge_capacity_policy()["model"]:
+        return f"the judge model {model} has no known judge packet capacity policy"
     if role == "online" and endpoint != GO_ENDPOINT:
         return f"online seats run on {GO_ENDPOINT}"
     return model_admission.decide(

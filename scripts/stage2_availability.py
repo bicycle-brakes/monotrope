@@ -32,6 +32,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 from collections import OrderedDict
@@ -73,7 +74,11 @@ def probe_limits(runner, root: Path, free: bool = False) -> tuple[int, int]:
 
 def _shipped_probe_limits() -> dict[str, tuple[int, int]]:
     """The shipped registry's probe limits, for readers (tests, reports) that name no working tree."""
-    registry = model_registry.load(Path(__file__).resolve().parent.parent)
+    try:
+        registry = model_registry.load(Path(__file__).resolve().parent.parent)
+    except model_registry.RegistryError as error:
+        print(f"model-registry.yaml is refused: {error}", file=sys.stderr)
+        raise SystemExit(2) from None
     return {
         name: (registry.probe(name)["timeout_seconds"], registry.probe(name)["retry_timeout_seconds"])
         for name in ("paid", "free")
@@ -1583,6 +1588,7 @@ def report(state: dict) -> str:
 @capture_preparation_warnings
 def prepare(root: Path, change: str, runner) -> None:
     """Probe candidates without source input or tools, then publish a report receipt."""
+    endpoint_name = runner.loop_endpoint(root)
     folder = runner.folder_of(root, change)
     rule = settings(root, runner)
     if rule is None:
@@ -1602,7 +1608,7 @@ def prepare(root: Path, change: str, runner) -> None:
         runner.read_state(record, text) is not None or runner.rounds_run(record, text)
     ):
         raise runner.Refused("this review run already has history; preparation cannot reset its snapshot or stops.")
-    problem = runner.entry_problem(root, runner.OPENCODE)
+    problem = runner.entry_problem(root, endpoint_name)
     if problem:
         raise runner.Refused(problem)
     entry = runner.endpoint_entry(root)
@@ -1647,7 +1653,7 @@ def prepare(root: Path, change: str, runner) -> None:
             # withdrawn between the two probes must stop it, and the leak check runs before each call
             # (the review of PR #196).
             admission = runner._free_admission(model in free["selected"], {"free": free})
-            endpoint = (runner.OPENCODE, model, "max")
+            endpoint = (endpoint_name, model, "max")
             ctx = runner.preflight(root, change, endpoint, admission_problem=admission)
             audit: list[str] = []
             try:
@@ -1661,7 +1667,7 @@ def prepare(root: Path, change: str, runner) -> None:
                     audit,
                     free.get("models_store"),
                     admission=admission
-                    or (lambda root_, model_: runner.declaration_problem(root_, runner.OPENCODE, model_)),
+                    or (lambda root_, model_: runner.declaration_problem(root_, endpoint_name, model_)),
                     verb="prepare-loop",
                     timeout_seconds=limit,
                     text=free_text if is_free else PROBE_TEXT,

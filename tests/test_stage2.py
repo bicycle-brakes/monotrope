@@ -15863,7 +15863,13 @@ def test_each_repair_attempt_leaves_an_audit_line_the_count_reads(world: World) 
     for attempt, route, endpoint, model, reason in (
         (1, "codex", "openai-codex", "gpt-6.1-terra", ""),
         (2, "codex-repair", "openai-codex", "gpt-6.1-terra", " · reason the previous attempt's post-run check failed"),
-        (3, "stage-1", "claude-code-plan", "claude-sonnet-5-5", " · reason the previous attempt's post-run check failed"),
+        (
+            3,
+            "stage-1",
+            "claude-code-plan",
+            "claude-sonnet-5-5",
+            " · reason the previous attempt's post-run check failed",
+        ),
     ):
         assert re.search(
             rf"^Stage-2 call, {day}: repair · attempt {attempt} · route {route} · endpoint {endpoint} · "

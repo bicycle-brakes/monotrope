@@ -288,7 +288,9 @@ def test_shipped_registry_carries_the_runner_labels_and_no_when() -> None:
         assert [item.get("label") for item in data["steps"][name]["routes"]] == expected, name
     for name in ("explore", "implement", "repair"):
         assert [item.get("label") for item in data["stage1"][name]["routes"]] == ["stage-1"], name
-    routes = [item for block in (data["steps"], data["stage1"]) for step in block.values() for item in step.get("routes", [])]
+    routes = [
+        item for block in (data["steps"], data["stage1"]) for step in block.values() for item in step.get("routes", [])
+    ]
     assert routes and not [item for item in routes if "when" in item], "a shipped route keeps the legacy when"
     for trio in ("repository", "online"):
         assert data["research_swarm"]["seats"][trio].get("count") == 3, trio
@@ -768,12 +770,14 @@ def spy_launch(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, float | None]
     return seen
 
 
-def test_declared_policy_is_consumed(world: World) -> None:
+def test_declared_policy_is_consumed(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """L1-1: the class routing and the review loop's endpoint are the registry's."""
     # The review loop's endpoint is the declared one, not a constant of the runner.
     root = plant(world.root, lambda d: d["steps"]["review_loop"].update(endpoint=CLAUDE))
-    assert stage2.loop_endpoint(root) == CLAUDE
-    assert stage2.endpoint_entry(root)["name"] == CLAUDE
+    with monkeypatch.context() as allowed:
+        allowed.setitem(stage2.ROLE_ENDPOINTS, "review_loop", (CLAUDE,))
+        assert stage2.loop_endpoint(root) == CLAUDE
+        assert stage2.endpoint_entry(root)["name"] == CLAUDE
     # A research trio's data class is the declared one.
     seated = plant(world.root, lambda d: d["research_swarm"]["seats"]["repository"].update(data_class="public-web"))
     assert availability.seat_class(seated, stage2, "repository") == "public-web"
@@ -971,3 +975,50 @@ def test_timed_out_fallback_review_keeps_its_event(world: World, monkeypatch: py
     world.script(claude=[{"exit": 1}, {"exit": 1}], pi=[rows(1)])
     assert world.run("spec-review") == 0, "the route declared for a timed-out fallback did not run"
     assert len(calls) == 2, calls
+
+
+@pytest.mark.parametrize("entry", ["endpoint", "prepare", "probe"])
+def test_review_loop_rejects_unsupported_declared_endpoint(tmp_path, monkeypatch, entry):
+    plant(tmp_path, lambda data: data["steps"]["review_loop"].update(endpoint="claude-code-plan"))
+    monkeypatch.setattr(stage2, "folder_of", lambda *_: tmp_path)
+    monkeypatch.setattr(stage2, "reviewer_key", lambda: "key")
+    try:
+        if entry == "endpoint":
+            stage2.loop_endpoint(tmp_path)
+        elif entry == "prepare":
+            availability.prepare(tmp_path, "change", stage2)
+        else:
+            stage2.probe(tmp_path, "change")
+    except stage2.Refused as error:
+        assert "review_loop-endpoints" in str(error)
+        assert "claude-code-plan" in str(error)
+    else:
+        pytest.fail("unsupported review loop endpoint must be refused before preparation or probing")
+
+
+def test_availability_registry_import_refuses_without_traceback(monkeypatch, capsys):
+    import runpy
+
+    def broken(_root):
+        raise model_registry.RegistryError("missing registry")
+
+    monkeypatch.setattr(model_registry, "load", broken)
+    try:
+        with pytest.raises(SystemExit) as exc:
+            runpy.run_path(str(REPO_ROOT / "scripts/stage2_availability.py"))
+    except model_registry.RegistryError:
+        pytest.fail("registry errors at import must produce a named exit-2 refusal")
+    assert exc.value.code == 2
+    captured = capsys.readouterr()
+    assert "model-registry.yaml is refused" in captured.err
+    assert "missing registry" in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_judge_model_without_capacity_is_refused(monkeypatch):
+    import stage2_swarm
+
+    monkeypatch.setattr(stage2_swarm.model_admission, "decide", lambda *_args, **_kwargs: None)
+    problem = stage2_swarm.invocation_problem({}, "judge", "claude-code-plan", "claude-opus-5")
+    assert problem is not None and "claude-opus-5" in problem and "capacity" in problem
+    assert stage2_swarm.invocation_problem({}, "judge", "claude-code-plan", "claude-opus-5-5") is None

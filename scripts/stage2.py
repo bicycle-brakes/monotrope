@@ -271,6 +271,7 @@ ROLE_ENDPOINTS = {
     "implement": ("openai-codex", "claude-code-plan", "glm-coding-plan"),
     "repair": ("openai-codex", "claude-code-plan", "glm-coding-plan"),
     "review": ("openai-codex",),
+    "review_loop": ("opencode-go",),
 }
 
 
@@ -2468,7 +2469,12 @@ def endpoint_entry(root: Path) -> dict:
 
 def loop_endpoint(root: Path) -> str:
     """The endpoint the review loop's rounds are derived from, as the registry declares it."""
-    return declared_registry(root).review_loop_endpoint()
+    endpoint = declared_registry(root).review_loop_endpoint()
+    route = stage2_routes.Route(endpoint, "review-loop", None, None, 1, 0, (), "review-loop")
+    problem = role_problem("review_loop", [route])
+    if problem:
+        raise Refused(problem)
+    return endpoint
 
 
 def _terms(entry: dict, model: str) -> dict:
@@ -16387,7 +16393,7 @@ def _review_round(
         return loop_round_prompt(body, head, diff)
 
     for member in members:
-        endpoints[member] = (OPENCODE, member, "max")
+        endpoints[member] = (loop_endpoint(root), member, "max")
         prompts[member] = prompt_for(member)
     pre_refused: dict[str, AdmissionRefused] = {}
     if stage["kind"] == "paid-swarm":
@@ -16414,7 +16420,7 @@ def _review_round(
             ),
             members[0],
         )
-        preflight_ep = (OPENCODE, admissible_rung, "max")
+        preflight_ep = (loop_endpoint(root), admissible_rung, "max")
     ctx = preflight(root, change, preflight_ep, admission_problem=_free_admission(free, state))
     ctx.models_store = state["free"].get("models_store")
     # Every member is checked in the parent before any starts; one BLOCK aborts
@@ -16551,7 +16557,7 @@ def _review_round(
                         break
                     nxt = options[0]
                     used.add(nxt)
-                    endpoints[nxt] = (OPENCODE, nxt, "max")
+                    endpoints[nxt] = (loop_endpoint(root), nxt, "max")
                     prompts[nxt] = prompt_for(nxt)
                     try:
                         checked[nxt] = checked_prompt(ctx, endpoints[nxt], prompts[nxt], None)
@@ -16711,9 +16717,10 @@ def probe(root: Path, change: str) -> None:
     summary lists answered and failed members and any failure makes the probe
     exit nonzero (spec, criterion 14). No second address, no substituted model.
     """
+    endpoint_name = loop_endpoint(root)
     folder_of(root, change)
     key = reviewer_key()
-    problem = entry_problem(root, OPENCODE)
+    problem = entry_problem(root, endpoint_name)
     if problem:
         raise Refused(problem)
     require_pi()
@@ -16744,7 +16751,7 @@ def probe(root: Path, change: str) -> None:
     if not diff.strip():
         print("probe: free stage skipped: no implementation source diff")
     for model in free["selected"] if diff.strip() else []:
-        endpoint = (OPENCODE, model, "max")
+        endpoint = (endpoint_name, model, "max")
         ctx = preflight(root, change, endpoint, admission_problem=_free_admission(True, {"free": free}))
         prompt = "\n\n".join(
             [
@@ -16761,7 +16768,7 @@ def probe(root: Path, change: str) -> None:
         append(ctx.findings, call_line("probe", endpoint, result))
         check_member(ctx, model, prompt, free=True)
     for model in ladder(root):
-        endpoint = (OPENCODE, model, "max")
+        endpoint = (endpoint_name, model, "max")
         ctx = preflight(root, change, endpoint)
         prompt = "\n\n".join(
             [
