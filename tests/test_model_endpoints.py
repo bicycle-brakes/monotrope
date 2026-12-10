@@ -1006,13 +1006,9 @@ def test_the_repository_declaration_carries_six_seats_and_the_rule() -> None:
     if not geladen.get("research_swarm"):
         pytest.skip("no research_swarm block in this declaration (the kit's stub is empty)")
     block = geladen["research_swarm"]
-    # Q-18: the Go seats are open and filled per run on the maintainer's choice; only the Haiku seat is pinned.
-    assert block["repository_seats"] == [
-        {"endpoint": "opencode-go"},
-        {"endpoint": "opencode-go"},
-        {"endpoint": "claude-code-plan", "model": "claude-haiku-5-5"},
-    ]
-    assert block["online_seats"] == [{"endpoint": "opencode-go"}] * 3
+    # The trios are declared in model-registry.yaml since the registry switch (model-registry-routes, loop row
+    # L3-1): the endpoint file no longer carries the obsolete seat lists.
+    assert "repository_seats" not in block and "online_seats" not in block
     rule = block["availability_preflight"]
     assert rule["max_age_seconds"] == 900
     # Criterion 4: exactly the three measured APIs, with matching mappings.
@@ -1062,7 +1058,9 @@ def test_the_repository_declaration_carries_six_seats_and_the_rule() -> None:
         assert any(expected in problem for problem in found), f"{name}: named {found}, not {expected!r}"
     # A model's data-terms record belongs to the review swarm's declaration (#157); until that merges,
     # only "not declared" may remain open here, never a shape or permission fault.
-    open_problems = [p for p in stage2_swarm.seat_problems(geladen) if "is not declared" not in p]
+    # Both trios are declared by the registry, so the endpoint file's seat lists are not read here.
+    found = stage2_swarm.seat_problems(geladen, ("repository", "online"))
+    open_problems = [p for p in found if "is not declared" not in p]
     assert open_problems == []
 
 

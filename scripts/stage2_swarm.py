@@ -568,12 +568,19 @@ def research_slot_plan(roles, selected_free):
 SEAT_KEYS = {"endpoint", "model"}
 
 
-def seat_problems(data: dict, declared_counts: tuple[str, ...] | None = None) -> list[str]:
+def seat_problems(data: dict, declared_counts: tuple[str, ...] = ()) -> list[str]:
     """What the six research seats and the availability rule require, as the problems found (Q-12, Q-14).
 
-    The trios' seat counts and pinned seats come from the registry (`model-registry.yaml`) alone; the
-    endpoint file's `repository_seats` and `online_seats` are no longer read. When `declared_counts` is
-    given, a trio the registry declares no count for is refused by name.
+    Each trio is exactly three seats, each either pinned to one `{endpoint, model}` with no fallback list
+    or an open `{endpoint: opencode-go}` seat that preparation fills from the admitted pool, cheapest first,
+    for the maintainer to confirm or replace before the run (Q-18). On Go a model is declared by its record in the
+    central list `modelle_terms`, elsewhere by the endpoint's `modelle`. A `-free` id never fills a seat,
+    online seats run on `opencode-go`, and repository seats need an endpoint cleared for `framework`
+    with a stated residency. One model fills at most one seat of a trio.
+
+    A trio whose label is in `declared_counts` has its seat count and pinned seats declared by the registry
+    (`model-registry.yaml`); its endpoint layout is read and validated only while the registry declares no
+    count, so the layout can leave `model-endpoints.yaml` without refusing the preparation.
     """
     from stage2_availability import rule_problem
 
@@ -582,10 +589,56 @@ def seat_problems(data: dict, declared_counts: tuple[str, ...] | None = None) ->
         return ["no research_swarm block"]
     problems: list[str] = []
 
-    if declared_counts is not None:
-        for label in ("repository", "online"):
-            if label not in declared_counts:
-                problems.append(f"the registry declares no seat count for the {label} trio")
+    def endpoint(name: object) -> dict:
+        for candidate in data.get("endpunkte") or []:
+            if isinstance(candidate, dict) and candidate.get("name") == name:
+                return candidate
+        return {}
+
+    for key, label in (("repository_seats", "repository"), ("online_seats", "online")):
+        if label in declared_counts:
+            continue
+        seats = block.get(key)
+        if not isinstance(seats, list) or len(seats) != 3:
+            problems.append(f"{key} must list exactly three seats")
+            continue
+        seen: set[tuple[str, str]] = set()
+        for number, seat in enumerate(seats, 1):
+            where = f"{label} seat {number}"
+            if isinstance(seat, dict) and set(seat) == {"endpoint"}:
+                if seat["endpoint"] != "opencode-go":
+                    problems.append(f"{where}: only an opencode-go seat may be open")
+                elif label == "repository" and not {"framework"} <= set(
+                    endpoint("opencode-go").get("darf_sehen") or []
+                ):
+                    problems.append(f"{where}: endpoint opencode-go may not see framework content")
+                continue
+            if not isinstance(seat, dict) or set(seat) != SEAT_KEYS:
+                problems.append(f"{where} needs endpoint and model, or endpoint opencode-go alone: no fallback list")
+                continue
+            name, model = seat["endpoint"], seat["model"]
+            if not all(isinstance(value, str) and value for value in (name, model)):
+                problems.append(f"{where} needs one endpoint name and one model id")
+                continue
+            entry = endpoint(name)
+            if not entry:
+                problems.append(f"{where}: endpoint {name} is not declared")
+            elif model not in model_admission.declared_ids(entry):
+                problems.append(f"{where}: {name}/{model} is not declared")
+            if model.endswith("-free"):
+                problems.append(f"{where}: a -free model never fills a seat")
+            if label == "online" and name != "opencode-go":
+                problems.append(f"{where}: online seats run on opencode-go")
+            if label == "repository" and entry:
+                allowed = entry.get("darf_sehen")
+                residency = entry.get("residenz")
+                if not isinstance(allowed, list) or "framework" not in allowed:
+                    problems.append(f"{where}: endpoint {name} may not see framework content")
+                if not isinstance(residency, str) or not residency.strip() or residency == "nicht-erklaert":
+                    problems.append(f"{where}: endpoint {name} states no data residency")
+            if (name, model) in seen:
+                problems.append(f"{where}: {name}/{model} already fills another seat of the trio")
+            seen.add((name, model))
     slugs = block.get("intelligence_slugs", {})
     if not isinstance(slugs, dict) or not all(
         isinstance(k, str) and isinstance(v, str) and v for k, v in slugs.items()

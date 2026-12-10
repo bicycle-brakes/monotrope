@@ -3337,7 +3337,8 @@ def test_amended_doctrine_and_research_roles_agree() -> None:
     # Criterion 22. Planted fault: the Zen roster, the six-topic pairs or a fixed trio return, the preparation or resume
     # step is missing from phase-1 doctrine, the seats do not resolve or the ladder changes.
     data = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
-    assert stage2_swarm.seat_problems(data) == [], "the declared seats and rule must resolve"
+    # Both trios are declared by the registry (count and pinned seats); the endpoint file carries no seat lists.
+    assert stage2_swarm.seat_problems(data, ("repository", "online")) == [], "the declared rule must resolve"
     go = next(entry for entry in data["endpunkte"] if entry["name"] == "opencode-go")
     # After the main sync (#157, ADR 0021) `modelle` is a set the runner orders by `anfragen_5h`, no longer a
     # three-id list: the original three stay in it, and the swarm block adds nothing to it. `longcat-2.0` left the

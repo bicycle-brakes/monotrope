@@ -1014,7 +1014,13 @@ def test_a_malformed_choice_is_refused_before_any_probe(fx: Fixture, options: tu
 
 def test_only_an_opencode_go_seat_may_be_open() -> None:
     data = yaml.safe_load((Path(__file__).resolve().parent.parent / "model-endpoints.yaml").read_text(encoding="utf-8"))
-    data["research_swarm"]["repository_seats"][2] = {"endpoint": CLAUDE}
+    # The shipped declaration carries no seat lists any more; the transition layout is planted here.
+    data["research_swarm"]["repository_seats"] = [
+        {"endpoint": "opencode-go"},
+        {"endpoint": "opencode-go"},
+        {"endpoint": CLAUDE},
+    ]
+    data["research_swarm"]["online_seats"] = [{"endpoint": "opencode-go"}] * 3
     assert "repository seat 3: only an opencode-go seat may be open" in swarm.seat_problems(data)
 
 

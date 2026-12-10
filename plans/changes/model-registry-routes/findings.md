@@ -1306,3 +1306,349 @@ Stage-2 call, 2026-12-10: repair · attempt 3 · route stage-1 · endpoint claud
 > tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-routes/attempt-3-20261210T001811390679Z-8c2d3e5b.md
 > ````
+
+Stage-2 call, 2026-12-10: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1522 files, 7333 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1522 files, 7333 commits, 12 rules.
+
+Loop attempt: 2026-12-10 — no round was written; the review-loop calls above consumed no stage; audit calls: 2
+
+Notice: the data terms of mimo-v2.6-pro expire on 2026-12-14 (4 days left).
+
+Notice: the data terms of longcat-2.0 expire on 2026-12-14 (4 days left).
+
+Notice: the data terms of glm-5.2 expire on 2026-12-14 (4 days left).
+
+Notice: the data terms of mimo-v2.5 expire on 2026-12-14 (4 days left).
+
+Notice: the data terms of mimo-v2.5-pro expire on 2026-12-14 (4 days left).
+
+Notice: the data terms of mimo-v2.6-flash expire on 2026-12-14 (4 days left).
+
+Notice: the data terms of qwen3.7-plus expire on 2026-12-14 (4 days left).
+
+Notice: the data terms of gpt-5.6-luna expire on 2026-12-14 (4 days left).
+
+Notice: the data terms of gemini-4-argon expire on 2026-12-14 (4 days left).
+
+Notice: the data terms of kimi-k3.1-pro expire on 2026-12-14 (4 days left).
+
+Notice: the data terms of minimax-m3.1-flash expire on 2026-12-14 (4 days left).
+
+Notice: the data terms of step-5-preview expire on 2026-12-14 (4 days left).
+
+Notice: the data terms of beam-free expire on 2026-12-14 (4 days left).
+
+qwen3.7-plus was asked again with the format reminder: the first answer was malformed
+
+Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+From qwen3.7-plus:
+
+qwen3.7-plus's first answer, which was not in the required format:
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+
+
+From qwen3.7-plus:
+
+qwen3.7-plus's second answer, which was not in the required format:
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> After thorough analysis of the diff, I have one finding to report:
+> 
+> | R1 | MAJOR | MAINT | review-loop-3 | `AGENTS.md` Stage 2 paragraph (line 29) | The diff updates the Stage 2 paragraph in `AGENTS.md` to replace the draft-fallback reference ("GLM 5.3 after two failed attempts" → "Sonnet 5.5 at effort `medium` after two failed attempts"), but the same paragraph still reads "GLM 5.3 Flash explores a `bounded` change or a `spike` … and implements". Both clauses now contradict the delivered registry and the unchanged `docs/WORKFLOW.md` table: `model-registry.yaml` `steps.bounded_explore` routes to `claude-haiku-5-5`, and `steps.implement` routes to `claude-sonnet-5-5` then `gpt-6.1-terra`; `docs/WORKFLOW.md` Phase 1 row already names **Haiku 5.5** and Phase 4 already names **Sonnet 5.5**. A maintainer reading the touched paragraph receives the wrong model for two of the four live verbs (`explore`, `implement`). Mechananism: partial-document-update
+
+Stage-2 call, 2026-12-10: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1522 files, 7336 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1522 files, 7338 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1522 files, 7343 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2_availability.py` +9 -24
+> - `tests/test_model_registry_routes.py` +8 -9
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_model_registry_admission.py`, `tests/test_model_registry_routes.py`, `tests/test_pi_contract.py`, `tests/test_research_capture.py`, `tests/test_research_synthesis.py`, `tests/test_stage2_availability.py`, `tests/test_stage2_declaration.py`, `tests/test_stage2_free.py`, `tests/test_stage2_go_access.py`, `tests/test_stage2_repository_pathlock.py`, `tests/test_stage2_research_availability.py`, `tests/test_stage2_research_catalog.py`, `tests/test_stage2_research_deep_review.py`, `tests/test_stage2_research_substitute.py`, `tests/test_stage2_swarm.py`, `tests/test_stage2_terms_expiry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> FAILED tests/test_stage2_research_availability.py::test_substitute_is_the_cheapest_reachable_unused_pool_model
+> FAILED tests/test_stage2_research_availability.py::test_frozen_inputs_give_the_same_selection_twice
+> FAILED tests/test_stage2_research_availability.py::test_pool_requires_tool_support_and_a_measured_wire_api
+> FAILED tests/test_stage2_research_availability.py::test_newly_measured_native_apis_admit_only_eligible_seat_models
+> FAILED tests/test_stage2_research_availability.py::test_a_model_without_admitted_terms_or_cost_is_never_used
+> FAILED tests/test_stage2_research_availability.py::test_unadmitted_or_excluded_models_are_never_probed_or_selected
+> FAILED tests/test_stage2_research_availability.py::test_one_terms_record_admits_a_new_substitute_without_other_edits
+> FAILED tests/test_stage2_research_availability.py::test_a_seat_without_candidate_stops_before_research_with_exit_one
+> FAILED tests/test_stage2_research_availability.py::test_a_seat_whose_candidates_all_miss_the_fresh_catalog_stops
+> FAILED tests/test_stage2_research_availability.py::test_a_catalog_failure_stops_before_any_probe_and_leaves_no_receipt
+> FAILED tests/test_stage2_research_availability.py::test_report_names_every_seat_candidate_and_check_time
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[wrong-id]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[expired]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[configuration]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[class]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[neighbours]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[other-root]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[corrupt]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[second-use]
+> FAILED tests/test_stage2_research_availability.py::test_fresh_receipt_is_consumed_once_and_returns_the_frozen_selection
+> FAILED tests/test_stage2_research_availability.py::test_slot_plan_is_built_from_the_consumed_selection_and_probes_add_no_slots
+> FAILED tests/test_stage2_research_availability.py::test_probes_send_only_the_fixed_text_without_tools
+> FAILED tests/test_stage2_research_availability.py::test_claude_code_candidate_is_probed_through_official_claude
+> FAILED tests/test_stage2_research_availability.py::test_probes_are_lazy_unique_and_outside_the_run_budget
+> FAILED tests/test_stage2_research_availability.py::test_probe_budget_walks_the_pool_in_order_and_skips_known_unreachable_models
+> FAILED tests/test_stage2_research_availability.py::test_research_preparation_uses_the_shared_availability_helpers
+> FAILED tests/test_stage2_research_availability.py::test_concurrent_consumers_cannot_share_a_single_use_receipt
+> FAILED tests/test_stage2_research_availability.py::test_consumed_receipt_cannot_delete_a_new_preparation
+> FAILED tests/test_stage2_research_availability.py::test_same_second_preparations_have_distinct_single_use_ids
+> FAILED tests/test_stage2_research_availability.py::test_open_seats_take_the_cheapest_reachable_models_of_their_trio
+> FAILED tests/test_stage2_research_availability.py::test_the_report_weighs_intelligence_against_cost_and_names_the_source
+> FAILED tests/test_stage2_research_availability.py::test_intelligence_not_read_never_stops_the_preparation
+> FAILED tests/test_stage2_research_availability.py::test_the_maintainers_choice_fills_the_go_seats_and_is_never_replaced
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args1]
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args2]
+> FAILED tests/test_stage2_research_availability.py::test_an_excluded_pinned_model_is_never_probed_and_its_seat_takes_a_substitute
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args3]
+> FAILED tests/test_stage2_research_availability.py::test_an_excluded_prefix_keeps_a_model_out_of_open_seats_whatever_its_case
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args4]
+> FAILED tests/test_stage2_free.py::test_research_reports_destination_and_capability_refusals[no-tool-support]
+> FAILED tests/test_stage2_research_availability.py::test_an_excluded_claude_seat_is_never_probed_and_takes_a_go_substitute
+> FAILED tests/test_stage2_free.py::test_research_reports_destination_and_capability_refusals[capability-unavailable]
+> FAILED tests/test_stage2_research_availability.py::test_the_maintainer_cannot_choose_an_excluded_model
+> FAILED tests/test_stage2_research_availability.py::test_an_excluded_free_model_leaves_the_free_selection
+> FAILED tests/test_stage2_research_availability.py::test_exclusion_only_binds_its_declared_research_class[framework]
+> FAILED tests/test_stage2_research_availability.py::test_exclusion_only_binds_its_declared_research_class[public-web]
+> FAILED tests/test_stage2_research_availability.py::test_exclusion_only_binds_its_declared_research_class[kundencode]
+> FAILED tests/test_stage2_research_availability.py::test_malformed_intelligence_never_blocks_a_receipt[entry0]
+> FAILED tests/test_stage2_research_availability.py::test_public_exclusion_removes_free_researcher_but_customer_exclusion_does_not
+> FAILED tests/test_stage2_research_availability.py::test_malformed_intelligence_never_blocks_a_receipt[entry1]
+> FAILED tests/test_stage2_research_availability.py::test_reachable_chosen_go_model_outside_pool_keeps_declared_cost
+> FAILED tests/test_stage2_research_availability.py::test_malformed_intelligence_never_blocks_a_receipt[None]
+> FAILED tests/test_stage2_research_availability.py::test_malformed_intelligence_never_blocks_a_receipt[entry3]
+> FAILED tests/test_stage2_research_availability.py::test_probe_audits_survive_unsuccessful_preparation[False]
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args0]
+> FAILED tests/test_stage2_research_availability.py::test_probe_audits_survive_unsuccessful_preparation[True]
+> FAILED tests/test_stage2_research_availability.py::test_a_free_member_is_probed_with_the_real_online_free_request
+> FAILED tests/test_stage2_research_availability.py::test_a_free_member_that_fails_its_probe_is_unavailable_and_leaves_the_selection
+> FAILED tests/test_stage2_research_availability.py::test_a_free_model_is_not_probed_when_it_is_excluded_for_the_public_web
+> FAILED tests/test_stage2_research_availability.py::test_paid_free_candidate_is_dropped_before_research_probes
+> FAILED tests/test_stage2_research_availability.py::test_research_report_names_paid_free_drop
+> FAILED tests/test_stage2_research_availability.py::test_shared_selection_preserves_optional_research_eligibility
+> FAILED tests/test_stage2_research_substitute.py::test_preparation_probes_spare_per_trio
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[pi-http-error]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[pi-malformed]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[pi-duplicate]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[no-node]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[stale-only]
+> FAILED tests/test_stage2_swarm.py::test_missing_explicit_include_stops_before_models
+> FAILED tests/test_stage2_swarm.py::test_go_free_policy_filters_and_freezes_each_run
+> FAILED tests/test_stage2_swarm.py::test_capability_unavailable_keeps_required_slots_unless_include_is_required
+> FAILED tests/test_stage2_swarm.py::test_the_receipt_keeps_each_candidates_evidence_and_exclusion
+> FAILED tests/test_stage2_swarm.py::test_the_measured_catalog_reaches_pis_agent_directory_for_probes_and_launches
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[pi-timeout]
+> FAILED tests/test_stage2_terms_expiry.py::test_dispatch_time_warnings_reach_every_callers_evidence[2026-11-04-research]
+> FAILED tests/test_stage2_terms_expiry.py::test_dispatch_time_warnings_reach_every_callers_evidence[2026-10-31-research]
+> FAILED tests/test_stage2_terms_expiry.py::test_preparation_receipt_keeps_warnings_emitted_during_probes[2026-11-04-research]
+> FAILED tests/test_stage2_terms_expiry.py::test_preparation_receipt_keeps_warnings_emitted_during_probes[2026-10-31-research]
+> FAILED tests/test_stage2_terms_expiry.py::test_every_paid_dispatch_rechecks_terms_at_one_point[preparation]
+> 87 failed, 1132 passed in 484.02s (0:08:04)
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-routes/attempt-1-20261210T021735238203Z-7f3d4229.md
+> ```
+
+Stage-2 call, 2026-12-10: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason the previous attempt's post-run check failed · leak check clean over 1522 files, 7343 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> FAILED tests/test_stage2_free.py::test_research_reports_destination_and_capability_refusals[no-tool-support]
+> FAILED tests/test_stage2_research_availability.py::test_an_excluded_pinned_model_is_never_probed_and_its_seat_takes_a_substitute
+> FAILED tests/test_stage2_free.py::test_research_reports_destination_and_capability_refusals[capability-unavailable]
+> FAILED tests/test_stage2_research_availability.py::test_a_seat_whose_candidates_all_miss_the_fresh_catalog_stops
+> FAILED tests/test_stage2_research_availability.py::test_an_excluded_prefix_keeps_a_model_out_of_open_seats_whatever_its_case
+> FAILED tests/test_stage2_research_availability.py::test_frozen_inputs_give_the_same_selection_twice
+> FAILED tests/test_stage2_research_availability.py::test_a_catalog_failure_stops_before_any_probe_and_leaves_no_receipt
+> FAILED tests/test_stage2_research_availability.py::test_exclusion_only_binds_its_declared_research_class[framework]
+> FAILED tests/test_stage2_research_availability.py::test_claude_code_candidate_is_probed_through_official_claude
+> FAILED tests/test_stage2_research_availability.py::test_a_seat_without_candidate_stops_before_research_with_exit_one
+> FAILED tests/test_stage2_research_availability.py::test_intelligence_not_read_never_stops_the_preparation
+> FAILED tests/test_stage2_research_availability.py::test_a_free_member_is_probed_with_the_real_online_free_request
+> FAILED tests/test_stage2_research_availability.py::test_concurrent_consumers_cannot_share_a_single_use_receipt
+> FAILED tests/test_stage2_research_availability.py::test_exclusion_only_binds_its_declared_research_class[public-web]
+> FAILED tests/test_stage2_research_availability.py::test_malformed_intelligence_never_blocks_a_receipt[entry0]
+> FAILED tests/test_stage2_research_availability.py::test_an_excluded_claude_seat_is_never_probed_and_takes_a_go_substitute
+> FAILED tests/test_stage2_research_availability.py::test_a_free_member_that_fails_its_probe_is_unavailable_and_leaves_the_selection
+> FAILED tests/test_stage2_research_availability.py::test_consumed_receipt_cannot_delete_a_new_preparation
+> FAILED tests/test_stage2_research_availability.py::test_malformed_intelligence_never_blocks_a_receipt[entry1]
+> FAILED tests/test_stage2_research_availability.py::test_exclusion_only_binds_its_declared_research_class[kundencode]
+> FAILED tests/test_stage2_research_availability.py::test_an_excluded_free_model_leaves_the_free_selection
+> FAILED tests/test_stage2_research_availability.py::test_malformed_intelligence_never_blocks_a_receipt[None]
+> FAILED tests/test_stage2_research_availability.py::test_a_free_model_is_not_probed_when_it_is_excluded_for_the_public_web
+> FAILED tests/test_stage2_research_availability.py::test_open_seats_take_the_cheapest_reachable_models_of_their_trio
+> FAILED tests/test_stage2_research_availability.py::test_probe_audits_survive_unsuccessful_preparation[True]
+> FAILED tests/test_stage2_research_availability.py::test_fresh_receipt_is_consumed_once_and_returns_the_frozen_selection
+> FAILED tests/test_stage2_research_availability.py::test_probes_send_only_the_fixed_text_without_tools
+> FAILED tests/test_stage2_research_availability.py::test_malformed_intelligence_never_blocks_a_receipt[entry3]
+> FAILED tests/test_stage2_research_availability.py::test_a_model_without_admitted_terms_or_cost_is_never_used
+> FAILED tests/test_stage2_research_availability.py::test_probe_budget_walks_the_pool_in_order_and_skips_known_unreachable_models
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[wrong-id]
+> FAILED tests/test_stage2_research_availability.py::test_paid_free_candidate_is_dropped_before_research_probes
+> FAILED tests/test_stage2_research_availability.py::test_public_exclusion_removes_free_researcher_but_customer_exclusion_does_not
+> FAILED tests/test_stage2_research_availability.py::test_newly_measured_native_apis_admit_only_eligible_seat_models
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[class]
+> FAILED tests/test_stage2_research_availability.py::test_probes_are_lazy_unique_and_outside_the_run_budget
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[expired]
+> FAILED tests/test_stage2_research_availability.py::test_pool_requires_tool_support_and_a_measured_wire_api
+> FAILED tests/test_stage2_research_availability.py::test_reachable_chosen_go_model_outside_pool_keeps_declared_cost
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[other-root]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[neighbours]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[configuration]
+> FAILED tests/test_stage2_research_availability.py::test_probe_audits_survive_unsuccessful_preparation[False]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[second-use]
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args3]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[corrupt]
+> FAILED tests/test_stage2_research_availability.py::test_one_terms_record_admits_a_new_substitute_without_other_edits
+> FAILED tests/test_stage2_research_availability.py::test_report_names_every_seat_candidate_and_check_time
+> FAILED tests/test_stage2_research_availability.py::test_research_report_names_paid_free_drop
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args0]
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args4]
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args1]
+> FAILED tests/test_stage2_research_availability.py::test_same_second_preparations_have_distinct_single_use_ids
+> FAILED tests/test_stage2_research_availability.py::test_research_preparation_uses_the_shared_availability_helpers
+> FAILED tests/test_stage2_research_availability.py::test_shared_selection_preserves_optional_research_eligibility
+> FAILED tests/test_stage2_research_availability.py::test_slot_plan_is_built_from_the_consumed_selection_and_probes_add_no_slots
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args2]
+> FAILED tests/test_stage2_research_availability.py::test_substitute_is_the_cheapest_reachable_unused_pool_model
+> FAILED tests/test_stage2_research_availability.py::test_the_maintainer_cannot_choose_an_excluded_model
+> FAILED tests/test_stage2_research_availability.py::test_the_maintainers_choice_fills_the_go_seats_and_is_never_replaced
+> FAILED tests/test_stage2_research_availability.py::test_the_report_weighs_intelligence_against_cost_and_names_the_source
+> FAILED tests/test_stage2_research_availability.py::test_unadmitted_or_excluded_models_are_never_probed_or_selected
+> FAILED tests/test_stage2_research_substitute.py::test_preparation_probes_spare_per_trio
+> FAILED tests/test_stage2_swarm.py::test_capability_unavailable_keeps_required_slots_unless_include_is_required
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[pi-timeout]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[pi-http-error]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[pi-duplicate]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[pi-malformed]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[stale-only]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[no-node]
+> FAILED tests/test_stage2_swarm.py::test_go_free_policy_filters_and_freezes_each_run
+> FAILED tests/test_stage2_swarm.py::test_missing_explicit_include_stops_before_models
+> FAILED tests/test_stage2_swarm.py::test_the_receipt_keeps_each_candidates_evidence_and_exclusion
+> FAILED tests/test_stage2_swarm.py::test_the_measured_catalog_reaches_pis_agent_directory_for_probes_and_launches
+> FAILED tests/test_stage2_terms_expiry.py::test_dispatch_time_warnings_reach_every_callers_evidence[2026-11-04-research]
+> FAILED tests/test_stage2_terms_expiry.py::test_dispatch_time_warnings_reach_every_callers_evidence[2026-10-31-research]
+> FAILED tests/test_stage2_terms_expiry.py::test_preparation_receipt_keeps_warnings_emitted_during_probes[2026-11-04-research]
+> FAILED tests/test_stage2_terms_expiry.py::test_preparation_receipt_keeps_warnings_emitted_during_probes[2026-10-31-research]
+> FAILED tests/test_stage2_terms_expiry.py::test_every_paid_dispatch_rechecks_terms_at_one_point[preparation]
+> 79 failed, 31 passed in 33.86s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-routes/attempt-2-20261210T021735238203Z-7f3d4229.md
+> ```
+
+Stage-2 call, 2026-12-10: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason the previous attempt's post-run check failed · leak check clean over 1522 files, 7343 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2_swarm.py` +8 -61
+> - `tests/test_model_registry_routes.py` +12 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> FAILED tests/test_stage2_free.py::test_research_reports_destination_and_capability_refusals[capability-unavailable]
+> FAILED tests/test_stage2_research_availability.py::test_a_catalog_failure_stops_before_any_probe_and_leaves_no_receipt
+> FAILED tests/test_stage2_research_availability.py::test_a_model_without_admitted_terms_or_cost_is_never_used
+> FAILED tests/test_stage2_research_availability.py::test_a_free_member_is_probed_with_the_real_online_free_request
+> FAILED tests/test_stage2_research_availability.py::test_a_seat_whose_candidates_all_miss_the_fresh_catalog_stops
+> FAILED tests/test_stage2_research_availability.py::test_a_free_member_that_fails_its_probe_is_unavailable_and_leaves_the_selection
+> FAILED tests/test_stage2_research_availability.py::test_a_seat_without_candidate_stops_before_research_with_exit_one
+> FAILED tests/test_stage2_research_availability.py::test_an_excluded_pinned_model_is_never_probed_and_its_seat_takes_a_substitute
+> FAILED tests/test_stage2_free.py::test_research_reports_destination_and_capability_refusals[no-tool-support]
+> FAILED tests/test_stage2_research_availability.py::test_a_free_model_is_not_probed_when_it_is_excluded_for_the_public_web
+> FAILED tests/test_stage2_research_availability.py::test_an_excluded_claude_seat_is_never_probed_and_takes_a_go_substitute
+> FAILED tests/test_stage2_research_availability.py::test_exclusion_only_binds_its_declared_research_class[framework]
+> FAILED tests/test_stage2_research_availability.py::test_intelligence_not_read_never_stops_the_preparation
+> FAILED tests/test_stage2_research_availability.py::test_an_excluded_prefix_keeps_a_model_out_of_open_seats_whatever_its_case
+> FAILED tests/test_stage2_research_availability.py::test_malformed_intelligence_never_blocks_a_receipt[entry0]
+> FAILED tests/test_stage2_research_availability.py::test_paid_free_candidate_is_dropped_before_research_probes
+> FAILED tests/test_stage2_research_availability.py::test_an_excluded_free_model_leaves_the_free_selection
+> FAILED tests/test_stage2_research_availability.py::test_exclusion_only_binds_its_declared_research_class[public-web]
+> FAILED tests/test_stage2_research_availability.py::test_claude_code_candidate_is_probed_through_official_claude
+> FAILED tests/test_stage2_research_availability.py::test_malformed_intelligence_never_blocks_a_receipt[entry1]
+> FAILED tests/test_stage2_research_availability.py::test_pool_requires_tool_support_and_a_measured_wire_api
+> FAILED tests/test_stage2_research_availability.py::test_probe_audits_survive_unsuccessful_preparation[True]
+> FAILED tests/test_stage2_research_availability.py::test_exclusion_only_binds_its_declared_research_class[kundencode]
+> FAILED tests/test_stage2_research_availability.py::test_concurrent_consumers_cannot_share_a_single_use_receipt
+> FAILED tests/test_stage2_research_availability.py::test_malformed_intelligence_never_blocks_a_receipt[None]
+> FAILED tests/test_stage2_research_availability.py::test_malformed_intelligence_never_blocks_a_receipt[entry3]
+> FAILED tests/test_stage2_research_availability.py::test_probe_audits_survive_unsuccessful_preparation[False]
+> FAILED tests/test_stage2_research_availability.py::test_probe_budget_walks_the_pool_in_order_and_skips_known_unreachable_models
+> FAILED tests/test_stage2_research_availability.py::test_consumed_receipt_cannot_delete_a_new_preparation
+> FAILED tests/test_stage2_research_availability.py::test_fresh_receipt_is_consumed_once_and_returns_the_frozen_selection
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[wrong-id]
+> FAILED tests/test_stage2_research_availability.py::test_probes_send_only_the_fixed_text_without_tools
+> FAILED tests/test_stage2_research_availability.py::test_probes_are_lazy_unique_and_outside_the_run_budget
+> FAILED tests/test_stage2_research_availability.py::test_newly_measured_native_apis_admit_only_eligible_seat_models
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[class]
+> FAILED tests/test_stage2_research_availability.py::test_frozen_inputs_give_the_same_selection_twice
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[expired]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[other-root]
+> FAILED tests/test_stage2_research_availability.py::test_public_exclusion_removes_free_researcher_but_customer_exclusion_does_not
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[second-use]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[neighbours]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[configuration]
+> FAILED tests/test_stage2_research_availability.py::test_receipt_is_bound_single_use_and_fresh[corrupt]
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args0]
+> FAILED tests/test_stage2_research_availability.py::test_reachable_chosen_go_model_outside_pool_keeps_declared_cost
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args1]
+> FAILED tests/test_stage2_research_availability.py::test_one_terms_record_admits_a_new_substitute_without_other_edits
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args3]
+> FAILED tests/test_stage2_research_availability.py::test_report_names_every_seat_candidate_and_check_time
+> FAILED tests/test_stage2_research_availability.py::test_same_second_preparations_have_distinct_single_use_ids
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args2]
+> FAILED tests/test_stage2_research_availability.py::test_research_report_names_paid_free_drop
+> FAILED tests/test_stage2_research_availability.py::test_research_preparation_uses_the_shared_availability_helpers
+> FAILED tests/test_stage2_research_availability.py::test_refused_seat_answer_invalidates_the_previous_receipt[args4]
+> FAILED tests/test_stage2_research_availability.py::test_shared_selection_preserves_optional_research_eligibility
+> FAILED tests/test_stage2_research_availability.py::test_substitute_is_the_cheapest_reachable_unused_pool_model
+> FAILED tests/test_stage2_research_availability.py::test_open_seats_take_the_cheapest_reachable_models_of_their_trio
+> FAILED tests/test_stage2_research_availability.py::test_slot_plan_is_built_from_the_consumed_selection_and_probes_add_no_slots
+> FAILED tests/test_stage2_research_availability.py::test_the_maintainers_choice_fills_the_go_seats_and_is_never_replaced
+> FAILED tests/test_stage2_research_availability.py::test_the_report_weighs_intelligence_against_cost_and_names_the_source
+> FAILED tests/test_stage2_research_substitute.py::test_preparation_probes_spare_per_trio
+> FAILED tests/test_stage2_research_availability.py::test_unadmitted_or_excluded_models_are_never_probed_or_selected
+> FAILED tests/test_stage2_research_availability.py::test_the_maintainer_cannot_choose_an_excluded_model
+> FAILED tests/test_stage2_swarm.py::test_capability_unavailable_keeps_required_slots_unless_include_is_required
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[pi-http-error]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[pi-timeout]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[pi-duplicate]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[pi-malformed]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[no-node]
+> FAILED tests/test_stage2_swarm.py::test_catalog_failure_stops_before_all_model_calls[stale-only]
+> FAILED tests/test_stage2_swarm.py::test_go_free_policy_filters_and_freezes_each_run
+> FAILED tests/test_stage2_swarm.py::test_the_measured_catalog_reaches_pis_agent_directory_for_probes_and_launches
+> FAILED tests/test_stage2_swarm.py::test_missing_explicit_include_stops_before_models
+> FAILED tests/test_stage2_swarm.py::test_the_receipt_keeps_each_candidates_evidence_and_exclusion
+> FAILED tests/test_stage2_terms_expiry.py::test_dispatch_time_warnings_reach_every_callers_evidence[2026-11-04-research]
+> FAILED tests/test_stage2_terms_expiry.py::test_dispatch_time_warnings_reach_every_callers_evidence[2026-10-31-research]
+> FAILED tests/test_stage2_terms_expiry.py::test_preparation_receipt_keeps_warnings_emitted_during_probes[2026-11-04-research]
+> FAILED tests/test_stage2_terms_expiry.py::test_preparation_receipt_keeps_warnings_emitted_during_probes[2026-10-31-research]
+> FAILED tests/test_stage2_terms_expiry.py::test_every_paid_dispatch_rechecks_terms_at_one_point[preparation]
+> 79 failed, 32 passed in 40.84s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-routes/attempt-3-20261210T021735238203Z-7f3d4229.md
+> ```

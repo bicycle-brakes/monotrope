@@ -652,14 +652,10 @@ research_swarm:
   # and is never silently replaced. A `modelle_terms` record admits a Go
   # model for research when its `purposes` name `research`. Go seats
   # name no model since 2026-10-21: the Flash models change too often (Q-18).
-  repository_seats:
-    - {endpoint: opencode-go}
-    - {endpoint: opencode-go}
-    - {endpoint: claude-code-plan, model: claude-haiku-5-5}
-  online_seats:
-    - {endpoint: opencode-go}
-    - {endpoint: opencode-go}
-    - {endpoint: opencode-go}
+  # The two trios (their count and their pinned seats) are declared in
+  # model-registry.yaml, `research_swarm.seats`, since the registry switch
+  # (model-registry-routes); the `repository_seats` and `online_seats` lists
+  # that stood here are removed.
   # Go id -> Artificial Analysis slug, only where the id does not match the
   # slug or name by itself; an unmatched model shows its intelligence as not read.
   intelligence_slugs: {}
