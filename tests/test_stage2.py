@@ -40364,10 +40364,10 @@ def test_flash_dispatch_rechecks_expired_admission(
     original_pi = stage2.require_pi
     original_catalog = stage2.discover_free
 
-    def admission(root, endpoint, model):
+    def admission(root, endpoint, model, *purpose):
         if endpoint == stage2.OPENCODE and expired[0]:
             return "the model's data terms expired at UTC midnight"
-        return original_admission(root, endpoint, model)
+        return original_admission(root, endpoint, model, *purpose)
 
     def pi():
         result = original_pi()
