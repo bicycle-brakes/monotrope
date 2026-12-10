@@ -2175,3 +2175,20 @@ Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-12-10: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason the previous attempt's post-run check failed · leak check clean over 1522 files, 7372 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1522 files, 7375 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: the runner’s Flash swarm size is changed from three to two — catches without switch: yes, the assertion checks the runner’s captured value against three.
+
+Reviewed commit: 2f3c6a145c79e9bbba34b2d63f513d0f26216c49
+
+Phase 6 verdict: codex 01a25f69-516e-7022-a12d-ef7a2be6286e, 2026-12-10
+Reviewer session: codex 01a25f69-516e-7022-a12d-ef7a2be6286e — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
