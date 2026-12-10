@@ -52,8 +52,8 @@ At commit `8cfb9de8`, a run whose review stages are consumed refuses with the sa
    *Refuted by:* a statement that exit 0 always means a round was written.
 10. When `prompts/06-review.md` describes the loop, it states that phase 6 can follow a consumed ladder after its last repair.
     *Refuted by:* saying the loop always runs until a clean round or omitting the consumed-ladder path.
-11. When phase 6 follows a consumed ladder, the documented existing sequence requires a fresh full `make verify` and the independent reviewer's read of the whole diff before release.
-    *Refuted by:* documentation permitting release without either the full verification or the independent whole-diff review, including when the loop diff was cut.
+11. When phase 6 follows a consumed ladder, the documented existing sequence requires a fresh full `make verify` and the independent reviewer's read of the whole diff before release. (Amended 2026-12-09 by the change `review-scoped-recheck`: the first phase-6 review reads the whole diff; a later re-check follows that change's scope rule — the whole change unless every row of the preceding phase-6 block is exactly `MINOR` and the repair range can be established. The full verification precedes every phase-6 call.)
+    *Refuted by:* documentation permitting release without either the full verification or the independent review in the scope that rule gives, including when the loop diff was cut.
 12. When every remaining unconsumed stage is ineligible under the current admission check, a completed run satisfies the stage-exhaustion part of the next-step rule.
     *Refuted by:* refusing solely because an inadmissible rung remains, including for expired or malformed terms, a dated skip, exclusion or removal, instead of applying the applicable next step or prior stop; or treating a run with an admissible unconsumed rung as exhausted.
 13. While an unconsumed Flash stage has an admissible or replaceable member, the next-step rule does not treat that stage as consumed.
@@ -85,7 +85,7 @@ At commit `8cfb9de8`, a run whose review stages are consumed refuses with the sa
 
 ## Non-goals
 
-Starting the named verb automatically; changing the review ladder, its membership, restart authority, repair brake or clean-stop exit; adding a separate phase-6 check or changing the existing full verification and whole-diff review; resetting a run's history; changing the night-run wake or other consumers; implementing the `hand` producer in the separate advance-verb change.
+Starting the named verb automatically; changing the review ladder, its membership, restart authority, repair brake or clean-stop exit; adding a separate phase-6 check or changing the existing full verification and whole-diff review (the scope of a re-check was changed later by `review-scoped-recheck`, amended 2026-12-09); resetting a run's history; changing the night-run wake or other consumers; implementing the `hand` producer in the separate advance-verb change.
 
 ## Protected areas
 
