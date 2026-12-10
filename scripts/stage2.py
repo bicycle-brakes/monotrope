@@ -17642,26 +17642,6 @@ def _save_answered_seats(
     return list(answered)
 
 
-def _repair_files(root: Path, lenses_run: dict) -> set[str] | None:
-    """The files changed since the last focused round was written, or None when that is unknown.
-
-    The free round's provenance label compares a finding's file with them: a
-    file the round-1 repair touched may hold a repair-introduced defect, any
-    other file a pre-existing one (the [DETAIL] on origins). Without a recorded
-    head, or when git cannot answer, every label is `unknown`.
-    """
-    focused = [item for _number, item in sorted(_round_lens(lenses_run).items()) if item.get("stage") != "free-round"]
-    head = focused[-1].get("head") if focused else None
-    if not isinstance(head, str) or not head:
-        return None
-    try:
-        changed = _git_output(root, "diff", "--name-only", head, "--")
-        untracked = _git_output(root, "ls-files", "--others", "--exclude-standard")
-    except Refused:
-        return None
-    return {line.strip() for line in f"{changed}\n{untracked}".splitlines() if line.strip()}
-
-
 def _record_round_evidence(
     root: Path,
     lenses_run: dict,
@@ -17685,10 +17665,9 @@ def _record_round_evidence(
         head = None
     lens_name = str(stage.get("lens") or stage["key"])
     if stage["kind"] == "free-round":
-        repair_files = _repair_files(root, lenses_run)
         for row in source_rows:
             if row["admitted"]:
-                row["provenance"] = stage2_review_lenses.round2_provenance(row, repair_files)
+                row["provenance"] = stage2_review_lenses.round2_provenance(row, None)
     lenses_run.setdefault("round_lens", {})[str(round_number)] = {
         "stage": stage["key"],
         "lens": lens_name,

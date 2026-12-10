@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-10
 created: 2026-11-10
 last_reviewed: 2026-11-10
-updated: 2026-12-09
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-3rtn
@@ -3155,9 +3155,9 @@ Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MAJOR | SPEC | base | scripts/stage2.py:17645; scripts/stage2_review_lenses.py:1207 | A free-round defect in any file touched by the first repair is labeled repair-introduced, even if the defect existed before that repair. Conversely, a defect in another file can have been caused by the repair. The calibration report therefore counts false misses or omits real ones instead of retaining unknown origins for orchestrator attribution. Mechanism: file-based-origin-inference; Choke point: round2_provenance (criterion 10) | Codex | taken — a free-round finding whose origin the files cannot prove is recorded as unknown for the orchestrator's attribution, not guessed from the touched files | — |
-| P6-2 | MAJOR | SPEC | base | scripts/stage2_review_lenses.py:1025; scripts/stage2_review_lenses.py:1233 | The weekly cleanup command only filters a caller-supplied JSON file; it does not collect merged changes, their merge weeks, or outstanding deferred rows. An empty input produces an empty report even when an uncollected deferred finding exists, so the required completeness check cannot identify it. Mechanism: caller-supplied-cleanup-inventory; Choke point: weekly_cleanup_report (criterion 21) | Codex | taken — the weekly cleanup collects the merged changes and their deferred rows itself, so an empty input cannot hide an uncollected deferred finding | — |
-| P6-3 | MAJOR | SPEC | base | scripts/stage2_review_lenses.py:1045; scripts/stage2_review_lenses.py:1183 | The calibration export accepts a complete record in live mode as a shadow observation because eligibility never checks its mode. If an incomplete record precedes a complete record for the same change, the duplicate check also excludes the complete record. The resulting evidence can include the wrong population or omit an eligible change. Mechanism: calibration-eligibility-filter; Choke point: calibration_candidates (criterion 10) | Codex | taken — the calibration export admits shadow-mode records only, and an incomplete earlier record does not shut out a complete one of the same change | — |
+| P6-1 | MAJOR | SPEC | base | scripts/stage2.py:17645; scripts/stage2_review_lenses.py:1207 | A free-round defect in any file touched by the first repair is labeled repair-introduced, even if the defect existed before that repair. Conversely, a defect in another file can have been caused by the repair. The calibration report therefore counts false misses or omits real ones instead of retaining unknown origins for orchestrator attribution. Mechanism: file-based-origin-inference; Choke point: round2_provenance (criterion 10) | Codex | fixed — tests/test_stage2_review_lenses.py::test_round2_file_membership_does_not_prove_origin, tests/test_stage2_review_lenses.py::test_round2_recording_does_not_infer_origin_from_files | — |
+| P6-2 | MAJOR | SPEC | base | scripts/stage2_review_lenses.py:1025; scripts/stage2_review_lenses.py:1233 | The weekly cleanup command only filters a caller-supplied JSON file; it does not collect merged changes, their merge weeks, or outstanding deferred rows. An empty input produces an empty report even when an uncollected deferred finding exists, so the required completeness check cannot identify it. Mechanism: caller-supplied-cleanup-inventory; Choke point: weekly_cleanup_report (criterion 21) | Codex | fixed — tests/test_stage2_review_lenses.py::test_cleanup_collects_merged_findings_without_caller_inventory, tests/test_stage2_review_lenses.py::test_cleanup_cli_cannot_hide_merged_rows_with_empty_input | — |
+| P6-3 | MAJOR | SPEC | base | scripts/stage2_review_lenses.py:1045; scripts/stage2_review_lenses.py:1183 | The calibration export accepts a complete record in live mode as a shadow observation because eligibility never checks its mode. If an incomplete record precedes a complete record for the same change, the duplicate check also excludes the complete record. The resulting evidence can include the wrong population or omit an eligible change. Mechanism: calibration-eligibility-filter; Choke point: calibration_candidates (criterion 10) | Codex | fixed — tests/test_stage2_review_lenses.py::test_calibration_candidates_only_complete_shadow_before_deduplication, tests/test_stage2_review_lenses.py::test_calibration_export_chooses_eligible_record | — |
 
 Reviewed commit: bf24a3eeef6e891df28b11997a1361768cf38a35
 
@@ -3165,3 +3165,145 @@ Phase 6 budget route: authorization maintainer-2026-12-09-2 · mechanism P6-1 of
 
 Phase 6 verdict: codex 01a25ce4-12f8-7933-b2e2-73d0466ee348, 2026-12-09
 Reviewer session: codex 01a25ce4-12f8-7933-b2e2-73d0466ee348 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-09: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1521 files, 7317 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +1 -22
+> - `scripts/stage2_review_lenses.py` +57 -13
+> - `tests/test_stage2_review_lenses.py` +85 -12
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> scripts/stage2_review_lenses.py:1248:23: ARG001 Unused function argument: `row`
+>      |
+> 1248 | def round2_provenance(row: dict, repair_files: set[str] | None) -> str:
+>      |                       ^^^ ARG001
+> 1249 |     """Whether a round-2 defect existed before the round-1 repair, was introduced by it, or is unknown.
+>      |
+>
+> scripts/stage2_review_lenses.py:1248:34: ARG001 Unused function argument: `repair_files`
+>      |
+> 1248 | def round2_provenance(row: dict, repair_files: set[str] | None) -> str:
+>      |                                  ^^^^^^^^^^^^ ARG001
+> 1249 |     """Whether a round-2 defect existed before the round-1 repair, was introduced by it, or is unknown.
+>      |
+>
+> tests/test_stage2_review_lenses.py:1316:56: ARG005 Unused lambda argument: `args`
+>      |
+> 1314 |     import stage2
+> 1315 |
+> 1316 |     monkeypatch.setattr(stage2, "_git_output", lambda *args: "src/repair.py\n")
+>      |                                                        ^^^^ ARG005
+> 1317 |     state = {"round_lens": {"1": {"stage": "lens:x", "head": "old"}}}
+> 1318 |     rows = [{"admitted": True, "file": "src/repair.py"}, {"admitted": True, "file": "src/other.py"}]
+>      |
+>
+> Found 3 errors.
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-1-20261209T223100488837Z-de3d6fbb.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1521 files, 7318 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2_review_lenses.py` +1 -0
+> - `tests/test_stage2_review_lenses.py` +1 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>         labels nothing, so the report reads no shares, calls or origins.
+>         """
+>         pin_review_policy(world.root / "model-endpoints.yaml")
+>         _feature_class(world)
+>         lens_ids = list(stage2_review_policy.APPROVED_IDS)
+>     
+>         def answered(_ctx, members, prompts, _key, **_options):
+>             found = {}
+>             for member in members:
+>                 number = _round_of(prompts[member])
+>                 if number <= len(lens_ids):
+>                     found[member] = f"| R1 | MAJOR | SPEC | base | spec.md:{number} | {member} lens finding |"
+>                 else:
+>                     found[member] = "\n".join(
+>                         [
+>                             f"| F1 | MAJOR | SPEC | base | src/app.py:1 | {member} repaired file |",
+>                             f"| F2 | MAJOR | SPEC | base | spec.md:9 | {member} older file |",
+>                         ]
+>                     )
+>             return found
+>     
+>         monkeypatch.setattr(stage2, "run_swarm", answered)
+>         for _ in lens_ids:
+>             assert world.run("review-loop") == 0
+>             decide_record(world, status="rejected — noise")
+>         (world.root / "src" / "app.py").write_text("value = 3\n", encoding="utf-8")
+>         assert world.run("review-loop") == 0
+>         lenses_run = _loop_state_of(world)["lenses_run"]
+>         measured = lenses_run.get("measurements") or []
+>         assert len(measured) == len(lens_ids) + 1, "a round wrote no measurements"
+>         for item in measured:
+>             assert item["call_count"] == len(item["calls"]) >= 2
+>             assert all(call["tokens"] is None and call["outcome"] == "answered" for call in item["calls"])
+>             assert any("tokens was not measured" in gap for gap in item["unmeasured"]), "an unmeasured quantity is unnamed"
+>         origins = {row["file"]: row["provenance"] for row in lenses_run.get("rows") or [] if row["stage"] == "free-round"}
+> >       assert origins == {"src/app.py": "repair-introduced", "spec.md": "pre-existing"}
+> E       AssertionError: assert {'spec.md': '...y': 'unknown'} == {'spec.md': '...r-introduced'}
+> E         
+> E         Differing items:
+> E         {'src/app.py': 'unknown'} != {'src/app.py': 'repair-introduced'}
+> E         {'spec.md': 'unknown'} != {'spec.md': 'pre-existing'}
+> E         Use -v to get more diff
+>
+> tests/test_stage2.py:39704: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 1 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6348/popen-gw5/test_the_run_writes_its_measur0/state/coding-harness/stage2/demo@3bac1fd6/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 2 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6348/popen-gw5/test_the_run_writes_its_measur0/state/coding-harness/stage2/demo@3bac1fd6/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 3 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6348/popen-gw5/test_the_run_writes_its_measur0/state/coding-harness/stage2/demo@3bac1fd6/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 4 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6348/popen-gw5/test_the_run_writes_its_measur0/state/coding-harness/stage2/demo@3bac1fd6/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 5 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6348/popen-gw5/test_the_run_writes_its_measur0/state/coding-harness/stage2/demo@3bac1fd6/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 6 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6348/popen-gw5/test_the_run_writes_its_measur0/state/coding-harness/stage2/demo@3bac1fd6/loop.md: 4 rows from 2 of 2 members
+> ----------------------------- Captured stderr call -----------------------------
+> review-loop: the free round seats 2 of 3 distinct families; the reachable pool has no further eligible family (shortfall reported, not filled).
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_the_run_writes_its_measurements_and_provenance
+> 1 failed, 44 passed in 15.36s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-fewer-rounds/attempt-2-20261209T223100488837Z-de3d6fbb.md
+> ```
+
+Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1521 files, 7318 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged

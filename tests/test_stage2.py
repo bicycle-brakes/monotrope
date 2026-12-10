@@ -39701,7 +39701,8 @@ def test_the_run_writes_its_measurements_and_provenance(
         assert all(call["tokens"] is None and call["outcome"] == "answered" for call in item["calls"])
         assert any("tokens was not measured" in gap for gap in item["unmeasured"]), "an unmeasured quantity is unnamed"
     origins = {row["file"]: row["provenance"] for row in lenses_run.get("rows") or [] if row["stage"] == "free-round"}
-    assert origins == {"src/app.py": "repair-introduced", "spec.md": "pre-existing"}
+    # File membership cannot prove an origin (P6-1): the run records `unknown` for the orchestrator to attribute.
+    assert origins == {"src/app.py": "unknown", "spec.md": "unknown"}
 
     capsys.readouterr()
     try:
@@ -39715,12 +39716,7 @@ def test_the_run_writes_its_measurements_and_provenance(
     assert set(lens_ids) <= set(report["shares"]["by_lens"])
     assert all(report["shares"]["by_lens"][lens_id]["triaged"] == 2 for lens_id in lens_ids)
     assert len(report["measurements"]) == len(measured)
-    assert sorted(report["provenance"].values()) == [
-        "pre-existing",
-        "pre-existing",
-        "repair-introduced",
-        "repair-introduced",
-    ]
+    assert sorted(report["provenance"].values()) == ["unknown"] * 4
     assert set(lens_ids) <= set(report["seat1_overtake"]["lenses"])
 
 

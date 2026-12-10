@@ -25,7 +25,7 @@ import random
 import re
 import sys
 import tempfile
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
@@ -1022,12 +1022,53 @@ def seat1_overtake(rows: list[dict], policy: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def weekly_cleanup_report(rows: list[dict], week: str, bead_source_ids: set[str]) -> list[str]:
+def weekly_cleanup_report(
+    rows: list[dict], week: str, bead_source_ids: set[str], *, root: Path | None = None
+) -> list[str]:
     """Deferred clear-style and maintainability MINORs of one closed ISO week not named in its bead (criterion 21).
 
     `rows` carry {source_id: "<change>/<row>", category, week, status}. Fixed
     rows and taste-only rows never appear; rows of other weeks stay out.
     """
+    if root is not None:
+        import stage2
+
+        history = stage2._git_output(
+            root,
+            "log",
+            "--first-parent",
+            "-m",
+            "--diff-filter=A",
+            "--format=%H %cI",
+            "--name-only",
+            "origin/main",
+            "--",
+            "plans/changes/",
+        )
+        merged: dict[str, str] = {}
+        current_week = ""
+        for line in history.splitlines():
+            match = re.fullmatch(r"[0-9a-f]+ (.+)", line)
+            if match:
+                iso = datetime.fromisoformat(match.group(1).replace("Z", "+00:00")).date().isocalendar()
+                current_week = f"{iso.year}-W{iso.week:02d}"
+            elif re.fullmatch(r"plans/changes/[^/]+/findings\.md", line):
+                merged[line] = current_week
+        for path, merge_week in merged.items():
+            if merge_week != week:
+                continue
+            text = stage2._git_output(root, "show", f"origin/main:{path}")
+            for resolved in stage2.resolve_finding_rows(None, text):
+                item = stage2._decision_row(resolved.cells)
+                if item and item["severity"] == "MINOR" and item["disposition_detail"] == "deferred":
+                    rows.append(
+                        {
+                            "source_id": f"{Path(path).parent.name}/{item['id']}",
+                            "week": merge_week,
+                            "status": "deferred",
+                            "category": item["category"],
+                        }
+                    )
     outstanding = []
     for row in rows:
         if minor_disposition(row) != "weekly-clean-up":
@@ -1039,7 +1080,7 @@ def weekly_cleanup_report(rows: list[dict], week: str, bead_source_ids: set[str]
         if row.get("source_id") in bead_source_ids:
             continue
         outstanding.append(row["source_id"])
-    return sorted(outstanding)
+    return sorted(set(outstanding))
 
 
 def calibration_candidates(records: list[dict]) -> dict:
@@ -1055,6 +1096,8 @@ def calibration_candidates(records: list[dict]) -> dict:
     for record in records:
         name = record.get("name")
         reasons: list[str] = []
+        if record.get("mode") != "shadow":
+            reasons.append("not-shadow")
         if record.get("text_only"):
             reasons.append("text-only")
         if record.get("klass") == "bounded":
@@ -1069,8 +1112,6 @@ def calibration_candidates(records: list[dict]) -> dict:
             reasons.append("duplicate")
         if reasons:
             excluded.setdefault(name, reasons)
-            if "duplicate" not in reasons:
-                seen.add(name)
             continue
         seen.add(name)
         eligible.append(name)
@@ -1192,7 +1233,7 @@ def export_calibration(records: list[dict], root: Path) -> Path:
     chosen: dict[str, dict] = {}
     for record in records:
         name = record.get("name")
-        if name in eligible and name not in chosen:
+        if name in eligible and name not in chosen and calibration_candidates([record])["eligible"]:
             chosen[name] = calibration_record(record)
     exported = [chosen[name] for name in sorted(chosen)]
     lines = [*exported, calibration_summary(exported, candidates["excluded"])]
@@ -1210,10 +1251,8 @@ def round2_provenance(row: dict, repair_files: set[str] | None) -> str:
     Only pre-existing defects count as observed misses; unknown stays explicit
     (criterion 9's reporting and the [DETAIL] on origins).
     """
-    if repair_files is None:
-        return "unknown"
-    file = row.get("file") or ""
-    return "pre-existing" if file not in repair_files else "repair-introduced"
+    _ = row, repair_files
+    return "unknown"
 
 
 # ---------------------------------------------------------------------------
@@ -1265,7 +1304,7 @@ def main(argv: list[str] | None = None) -> int:
     night.add_argument("--repair-revision", required=True)
     night.add_argument("--rows", required=True, help="comma-separated ids of every unresolved phase-6 row")
     cleanup = sub.add_parser("cleanup", help="list uncollected deferred rows for a closed ISO week")
-    cleanup.add_argument("--rows", required=True, type=Path)
+    cleanup.add_argument("--rows", type=Path, help="optional supplemental rows")
     cleanup.add_argument("--week", required=True)
     cleanup.add_argument("--collected", default="", help="comma-separated source IDs in the cleanup bead")
     export = sub.add_parser("export", help="export collected run evidence as JSONL")
@@ -1331,8 +1370,14 @@ def main(argv: list[str] | None = None) -> int:
                 parser.error("cleanup week must be closed")
         except ValueError:
             parser.error("week must be a valid ISO week, YYYY-Www")
-        rows = _load_state(args.rows)
-        print(json.dumps(weekly_cleanup_report(rows, args.week, set(filter(None, args.collected.split(","))))))
+        rows = _load_state(args.rows) if args.rows else []
+        print(
+            json.dumps(
+                weekly_cleanup_report(
+                    rows, args.week, set(filter(None, args.collected.split(","))), root=args.root.resolve()
+                )
+            )
+        )
         return 0
     records = [json.loads(line) for line in args.records.read_text(encoding="utf-8").splitlines() if line.strip()]
     print(export_calibration(records, args.root))

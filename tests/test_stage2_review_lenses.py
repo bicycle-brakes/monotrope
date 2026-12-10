@@ -221,8 +221,8 @@ def test_union_triage_preserves_rows_and_group_ids() -> None:
     assert len(kept) == 1 and len(kept) + len(lost) == len(rows)
     # a round-2 defect carries its origin: pre-existing, repair-introduced, or unknown
     repair_files = {"src/repair.py"}
-    assert lenses.round2_provenance(row("P6-20", file="src/app.py"), repair_files) == "pre-existing"
-    assert lenses.round2_provenance(row("P6-21", file="src/repair.py"), repair_files) == "repair-introduced"
+    assert lenses.round2_provenance(row("P6-20", file="src/app.py"), repair_files) == "unknown"
+    assert lenses.round2_provenance(row("P6-21", file="src/repair.py"), repair_files) == "unknown"
     assert lenses.round2_provenance(row("P6-22"), None) == "unknown"
 
 
@@ -295,13 +295,13 @@ def test_shadow_round_and_repaired_minor_early_end() -> None:
 def test_calibration_counts_only_complete_full_changes() -> None:
     """Bounded, text-only, incomplete, early-ended, stopped and duplicate changes stay out."""
     records = [
-        {"name": "full-complete", "klass": "architectural", "complete": True},
-        {"name": "bounded", "klass": "bounded", "complete": True},
-        {"name": "text-only", "klass": "feature", "complete": True, "text_only": True},
-        {"name": "incomplete", "klass": "feature", "complete": False},
-        {"name": "early", "klass": "feature", "complete": True, "early_ended": True},
-        {"name": "stopped", "klass": "feature", "complete": True, "stopped": True},
-        {"name": "full-complete", "klass": "architectural", "complete": True},
+        {"mode": "shadow", "name": "full-complete", "klass": "architectural", "complete": True},
+        {"mode": "shadow", "name": "bounded", "klass": "bounded", "complete": True},
+        {"mode": "shadow", "name": "text-only", "klass": "feature", "complete": True, "text_only": True},
+        {"mode": "shadow", "name": "incomplete", "klass": "feature", "complete": False},
+        {"mode": "shadow", "name": "early", "klass": "feature", "complete": True, "early_ended": True},
+        {"mode": "shadow", "name": "stopped", "klass": "feature", "complete": True, "stopped": True},
+        {"mode": "shadow", "name": "full-complete", "klass": "architectural", "complete": True},
     ]
     report = lenses.calibration_candidates(records)
     assert report["eligible"] == ["full-complete"]
@@ -855,8 +855,8 @@ def test_calibration_export_filters_names_exclusions_and_summarises(tmp_path):
                 {"id": "L2-2", "severity": "MINOR", "provenance": "repair-introduced"},
             ],
         },
-        {"name": "bounded-b", "klass": "bounded", "complete": True, "lenses": {LENS: {"seats": 2}}},
-        {"name": "early-c", "klass": "feature", "complete": True, "early_ended": True},
+        {"mode": "shadow", "name": "bounded-b", "klass": "bounded", "complete": True, "lenses": {LENS: {"seats": 2}}},
+        {"mode": "shadow", "name": "early-c", "klass": "feature", "complete": True, "early_ended": True},
     ]
     path = lenses.export_calibration(records, tmp_path)
     first = path.read_bytes()
@@ -907,7 +907,10 @@ def test_focused_snapshot_draws_only_reported_reachable_models(monkeypatch, tmp_
     assert state["lenses_run"]["availability"]["reachable"] == [FIXED, OTHER]
 
 
-def test_weekly_cleanup_cli_lists_uncollected_rows(tmp_path, capsys):
+def test_weekly_cleanup_cli_lists_uncollected_rows(tmp_path, capsys, monkeypatch):
+    import stage2
+
+    monkeypatch.setattr(stage2, "_git_output", lambda *_args: "")
     records = tmp_path / "rows.json"
     records.write_text(
         json.dumps(
@@ -1300,3 +1303,73 @@ def test_report_state_reads_model_and_lens_over_triaged_rows(tmp_path, capsys):
     runner = tmp_path / "runner.json"
     runner.write_text(json.dumps({"lens": {LENS: {"seats": [FIXED, CHALLENGER]}}}), encoding="utf-8")
     assert lenses.main(["report", "--state", str(runner)]) == 2
+
+
+def test_round2_file_membership_does_not_prove_origin():
+    for path in ("src/repair.py", "src/other.py"):
+        assert lenses.round2_provenance({"file": path}, {"src/repair.py"}) == "unknown"
+
+
+def test_round2_recording_does_not_infer_origin_from_files(monkeypatch, tmp_path):
+    import stage2
+
+    monkeypatch.setattr(stage2, "_git_output", lambda *_args: "src/repair.py\n")
+    state = {"round_lens": {"1": {"stage": "lens:x", "head": "old"}}}
+    rows = [{"admitted": True, "file": "src/repair.py"}, {"admitted": True, "file": "src/other.py"}]
+    stage2._record_round_evidence(tmp_path, state, {"kind": "free-round", "key": "free-round"}, 2, rows, [])
+    assert [row["provenance"] for row in rows] == ["unknown", "unknown"]
+
+
+def test_calibration_candidates_only_complete_shadow_before_deduplication():
+    records = [
+        {"name": "x", "mode": "shadow", "klass": "feature", "complete": False},
+        {"name": "x", "mode": "shadow", "klass": "feature", "complete": True},
+        {"name": "live", "mode": "live", "klass": "feature", "complete": True},
+    ]
+    assert lenses.calibration_candidates(records)["eligible"] == ["x"]
+
+
+def test_calibration_export_chooses_eligible_record(tmp_path):
+    records = [
+        {"name": "x", "mode": "shadow", "klass": "feature", "complete": False, "policy_digest": "wrong"},
+        {"name": "x", "mode": "shadow", "klass": "feature", "complete": True, "policy_digest": "correct"},
+        {"name": "live", "mode": "live", "klass": "feature", "complete": True},
+    ]
+    lines = [json.loads(line) for line in lenses.export_calibration(records, tmp_path).read_text().splitlines()]
+    assert [line["name"] for line in lines[:-1]] == ["x"]
+    assert lines[0]["policy_digest"] == "correct"
+
+
+def test_cleanup_collects_merged_findings_without_caller_inventory(monkeypatch, tmp_path):
+    import stage2
+
+    def git(_root, *args):
+        if args[0] == "log":
+            return "abc 2026-01-02T10:00:00+00:00\n\nplans/changes/example/findings.md\n"
+        if args[0] == "show":
+            return "## Phase 4b — loop rows, released\n| L1-1 | MINOR | MAINT | base | a:1 | issue | model | deferred — clean-up — maintainability | — | — |\n"
+        raise AssertionError(args)
+
+    monkeypatch.setattr(stage2, "_git_output", git)
+    try:
+        result = lenses.weekly_cleanup_report([], "2026-W01", set(), root=tmp_path)
+    except TypeError as error:
+        pytest.fail(f"the report must collect merged findings: {error}")
+    assert result == ["example/L1-1"]
+
+
+def test_cleanup_cli_cannot_hide_merged_rows_with_empty_input(monkeypatch, tmp_path, capsys):
+    import stage2
+
+    def git(_root, *args):
+        if args[0] == "log":
+            return "abc 2026-01-02T10:00:00+00:00\n\nplans/changes/example/findings.md\n"
+        if args[0] == "show":
+            return "## Phase 4b — loop rows, released\n| L1-1 | MINOR | MAINT | base | a:1 | issue | model | deferred — clean-up — maintainability | — | — |\n"
+        raise AssertionError(args)
+
+    monkeypatch.setattr(stage2, "_git_output", git)
+    records = tmp_path / "rows.json"
+    records.write_text("[]")
+    assert lenses.main(["--root", str(tmp_path), "cleanup", "--rows", str(records), "--week", "2026-W01"]) == 0
+    assert "example/L1-1" in capsys.readouterr().out
