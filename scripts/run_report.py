@@ -243,6 +243,21 @@ def appetite_seconds(value: str | None) -> int | None:
     """
     if not value:
         return None
+    words = {
+        "one": "1",
+        "two": "2",
+        "three": "3",
+        "four": "4",
+        "five": "5",
+        "six": "6",
+        "seven": "7",
+        "eight": "8",
+        "nine": "9",
+        "ten": "10",
+        "eleven": "11",
+        "twelve": "12",
+    }
+    value = re.sub(r"^\s*(" + "|".join(words) + r")\b", lambda m: words[m.group(1).lower()], value, flags=re.I)
     matched = APPETITE_VALUE.match(value)
     hours, minutes = matched.group("hours"), matched.group("minutes")
     if hours is None and minutes is None:
