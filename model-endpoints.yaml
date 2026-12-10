@@ -198,13 +198,14 @@ endpunkte:
       - claude-haiku-5-5
       - minimax-m3
       - mimo-v2.6-pro
+      - glm-5.2  # not reachable since 2026-10-30 (prepare-loop: 403, access disabled); kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)
       - mimo-v2.6-flash
       - qwen3.7-plus
       - gpt-5.6-luna
       - gemini-4-argon
       - kimi-k3.1-pro
       - minimax-m3.1-flash
-      # beam-free, mimo-v2.5, mimo-v2.5-pro, step-5-preview and glm-5.2 left the list on 2026-12-10 (maintainer, Q-1 and Q-6 of pi-pin-1-8-0): the Pi 1.8.0 bundle no longer carries the first four and glm-5.2 is struck; their terms records below stay as history
+      # beam-free, mimo-v2.5, mimo-v2.5-pro and step-5-preview left the list on 2026-12-10 (maintainer, Q-1 of pi-pin-1-8-0): the Pi 1.8.0 bundle no longer carries them; their terms records below stay as history
     modelle_terms:
       deepseek-v4.1-flash:
         gelesen: "2026-11-30"
@@ -282,8 +283,7 @@ endpunkte:
         anfragen_5h: 3200
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
-      # Not reachable since 2026-10-30: prepare-loop got 403, access disabled (kimi-admission Q-3).
-      # Left the modelle list on 2026-12-10 (pi-pin-1-8-0 Q-6, 2026-12-10); this record is kept as history.
+      # Not reachable since 2026-10-30: prepare-loop got 403, access disabled; kept, marked (kimi-admission Q-3).
       glm-5.2:
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
@@ -293,7 +293,7 @@ endpunkte:
         anfragen_5h: 880
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
-      # Not reachable since 2026-10-30: prepare-loop got 410, deprecated (kimi-admission Q-3).
+      # Not reachable since 2026-10-30: prepare-loop got 410, deprecated; kept, marked (kimi-admission Q-3).
       # Left the modelle list on 2026-12-10 (pi-pin-1-8-0 Q-1, 2026-12-10); this record is kept as history.
       mimo-v2.5:
         gelesen: "2026-11-14"
@@ -304,7 +304,7 @@ endpunkte:
         anfragen_5h: 30100
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
-      # Not reachable since 2026-10-30: prepare-loop got 410, deprecated (kimi-admission Q-3).
+      # Not reachable since 2026-10-30: prepare-loop got 410, deprecated; kept, marked (kimi-admission Q-3).
       # Left the modelle list on 2026-12-10 (pi-pin-1-8-0 Q-1, 2026-12-10); this record is kept as history.
       mimo-v2.5-pro:
         gelesen: "2026-11-14"

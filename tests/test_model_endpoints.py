@@ -1111,10 +1111,10 @@ REMOVED_UNAVAILABLE = {
 INCONCLUSIVE = {"mimo-v2.5": '410 "ModelDeprecated"', "mimo-v2.5-pro": '410 "ModelDeprecated"'}
 
 # Criterion 4: the marks of 2026-10-30 (kimi-admission Q-3) are dated history this change keeps.
-# The three marks stay guarded on a planted declaration: the models left the list on Q-1 and Q-6 of
+MARKED_KEPT = {"glm-5.2": ("403", "access disabled")}
+# The two mimo marks stay guarded on a planted declaration: the models left the list on Q-1 of
 # pi-pin-1-8-0 (2026-12-10), but the rule that a dated mark never shifts or vanishes holds.
 MARKED_PLANTED = {
-    "glm-5.2": ("403", "access disabled"),
     "mimo-v2.5": ("410", "deprecated"),
     "mimo-v2.5-pro": ("410", "deprecated"),
 }
@@ -1220,7 +1220,7 @@ def _terms_mark(code: str, reason: str) -> str:
     return f"# Not reachable since {MARK_SINCE}: prepare-loop got {code}, {reason}; kept, marked (kimi-admission Q-3)."
 
 
-def marked_model_problems(text: str, entry: dict, marks: dict) -> list[str]:
+def marked_model_problems(text: str, entry: dict, marks: dict | None = None) -> list[str]:
     """Criterion 4 as the problems found: a marked id gone, or its dated mark changed or lost.
 
     The marks live in YAML comments, which the loader drops - the raw text carries them, so the
@@ -1229,7 +1229,7 @@ def marked_model_problems(text: str, entry: dict, marks: dict) -> list[str]:
     modelle = entry.get("modelle") or []
     terms = entry.get("modelle_terms") or {}
     problems = []
-    for model, (code, reason) in marks.items():
+    for model, (code, reason) in (MARKED_KEPT if marks is None else marks).items():
         if model not in modelle:
             problems.append(f"{model} is no longer declared in opencode-go modelle")
         if not isinstance(terms, dict) or model not in terms:
@@ -1251,23 +1251,32 @@ def marked_model_problems(text: str, entry: dict, marks: dict) -> list[str]:
 
 
 def test_marked_models_remain_declared() -> None:
-    """Criterion 4 and 13: a marked id keeps its dated 2026-10-30 mark; a shifted or lost date is caught.
-
-    The three marked ids left the real list on Q-1 and Q-6 (2026-12-10), so the guard runs on a planted
-    declaration; the real terms comments are checked for the retained observation and the Q-1 / Q-6 citation.
-    """
+    """Criterion 4: the three marked ids stay declared with their dated 2026-10-30 marks unchanged."""
     text = ENDPUNKTE.read_text(encoding="utf-8")
-    for model, (code, reason), question in (
-        ("glm-5.2", MARKED_PLANTED["glm-5.2"], "Q-6"),
-        ("mimo-v2.5", MARKED_PLANTED["mimo-v2.5"], "Q-1"),
-        ("mimo-v2.5-pro", MARKED_PLANTED["mimo-v2.5-pro"], "Q-1"),
-    ):
-        observation = f"# Not reachable since {MARK_SINCE}: prepare-loop got {code}, {reason} (kimi-admission Q-3).\n"
-        left = f"      # Left the modelle list on 2026-12-10 (pi-pin-1-8-0 {question}, 2026-12-10); "
-        block = f"      {observation}{left}this record is kept as history.\n      {model}:\n"
-        assert block in text, f"{model}: its terms comments lost the 2026-10-30 observation or the {question} citation"
+    problems = marked_model_problems(text, _assessment_entry())
+    assert problems == [], "; ".join(problems)
+    for model, (code, reason) in MARKED_KEPT.items():
+        ladder_note = (
+            f"  # not reachable since {MARK_SINCE} (prepare-loop: {code}, {reason}); "
+            "kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)"
+        )
+        assert marked_model_problems(text.replace(ladder_note, "", 1), _assessment_entry()), (
+            f"{model}: a lost ladder mark passed"
+        )
+        terms_note = (
+            f"# Not reachable since {MARK_SINCE}: prepare-loop got {code}, {reason}; kept, marked (kimi-admission Q-3)."
+        )
+        assert marked_model_problems(text.replace(terms_note, "", 1), _assessment_entry()), (
+            f"{model}: a lost terms mark passed"
+        )
+    dated = "  # not reachable since 2026-10-30 (prepare-loop: 403, access disabled)"
+    assert dated in text, "the dated glm-5.2 ladder mark is missing"
+    shifted = marked_model_problems(
+        text.replace(dated, dated.replace(MARK_SINCE, "2026-11-30"), 1), _assessment_entry()
+    )
+    assert shifted, "a changed mark date passed"
 
-    # The marks on a planted declaration: they left the real list, the guard stays.
+    # The two mimo marks on a planted declaration: they left the real list (Q-1, 2026-12-10), the guard stays.
     planted_entry = {
         "modelle": list(MARKED_PLANTED),
         "modelle_terms": {model: {"gelesen": "2026-11-14"} for model in MARKED_PLANTED},
@@ -1415,14 +1424,14 @@ def test_retained_models_have_reread_terms() -> None:
 # The Pi 1.8.0 move (pi-pin-1-8-0, maintainer answer Q-1 of 2026-12-10)
 # ---------------------------------------------------------------------------
 
-Q1_REMOVED = ("beam-free", "mimo-v2.5", "mimo-v2.5-pro", "step-5-preview", "glm-5.2")
-Q1_RETAINED_TERMS = ("mimo-v2.5", "mimo-v2.5-pro", "step-5-preview", "beam-free", "glm-5.2")
+Q1_REMOVED = ("beam-free", "mimo-v2.5", "mimo-v2.5-pro", "step-5-preview")
+Q1_RETAINED_TERMS = ("mimo-v2.5", "mimo-v2.5-pro", "step-5-preview", "beam-free")
 NEW_FREE_IDS = ("muse-ember-1.1-free", "subq-savant-1.4-free")
 KEPT_EXCLUSIONS = ("hy4-flash-free", "longcat-2.5-free")
 
 
 def obsolete_model_problems(text: str, entry: dict) -> list[str]:
-    """Criteria 6, 7 and O2-4 as the problems found: a Q-1 or Q-6 id still declared, or its comment or record lost."""
+    """Criteria 6, 7 and O2-4 as the problems found: a Q-1 id still declared, or its comment or terms record lost."""
     modelle = entry.get("modelle") or []
     terms = entry.get("modelle_terms") or {}
     problems = [f"{model} remains in opencode-go modelle" for model in Q1_REMOVED if model in modelle]
@@ -1435,17 +1444,16 @@ def obsolete_model_problems(text: str, entry: dict) -> list[str]:
         line.lstrip().startswith("#")
         and all(model in line for model in Q1_REMOVED)
         and "Q-1" in line
-        and "Q-6" in line
         and "2026-12-10" in line
         for line in block.splitlines()
     )
     if not comment_ok:
-        problems.append("the modelle list carries no one comment naming the five ids, Q-1, Q-6 and 2026-12-10")
+        problems.append("the modelle list carries no one comment naming the four ids, Q-1 and 2026-12-10")
     return problems
 
 
 def test_pi_1_8_0_go_declarations_remove_obsolete_models() -> None:
-    """Criteria 6 and 7: the five Q-1 and Q-6 ids leave the Go list, keep their terms records and one dated comment."""
+    """Criteria 6 and 7: the four Q-1 ids leave the Go list, keep their terms records and leave one dated comment."""
     text = ENDPUNKTE.read_text(encoding="utf-8")
     problems = obsolete_model_problems(text, _assessment_entry())
     assert problems == [], "; ".join(problems)
