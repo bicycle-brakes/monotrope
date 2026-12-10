@@ -883,6 +883,12 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/drift-lane-branches/plan.md`](changes/drift-lane-branches/plan.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/research.md`](changes/drift-lane-branches/research.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/spec.md`](changes/drift-lane-branches/spec.md) | draft | none | 2026-11-21 | coding-harness-l54q |
+| [`changes/flash-spec-round/decisions.md`](changes/flash-spec-round/decisions.md) | draft | none | 2026-12-06 | coding-harness-1ajx |
+| [`changes/flash-spec-round/design.md`](changes/flash-spec-round/design.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
+| [`changes/flash-spec-round/findings.md`](changes/flash-spec-round/findings.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
+| [`changes/flash-spec-round/plan.md`](changes/flash-spec-round/plan.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
+| [`changes/flash-spec-round/research.md`](changes/flash-spec-round/research.md) | draft | none | 2026-12-05 | coding-harness-1ajx |
+| [`changes/flash-spec-round/spec.md`](changes/flash-spec-round/spec.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
 | [`changes/handover-at-95/research.md`](changes/handover-at-95/research.md) | draft | none | 2026-10-14 | coding-harness-l9s |
 | [`changes/harness-decide-adr/decisions.md`](changes/harness-decide-adr/decisions.md) | accepted | none | 2026-09-30 | coding-harness-3ar |
 | [`changes/harness-decide-adr/findings.md`](changes/harness-decide-adr/findings.md) | draft | partial | 2026-09-30 | coding-harness-3ar |
@@ -895,6 +901,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/hermes-runner/plan.md`](changes/hermes-runner/plan.md) | draft | partial | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/research.md`](changes/hermes-runner/research.md) | draft | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/spec.md`](changes/hermes-runner/spec.md) | draft | none | 2026-10-05 | coding-harness-i3y |
+| [`changes/kit-probe-red-cases/decisions.md`](changes/kit-probe-red-cases/decisions.md) | draft | none | 2026-12-07 | coding-harness-f921 |
+| [`changes/kit-probe-red-cases/findings.md`](changes/kit-probe-red-cases/findings.md) | draft | none | 2026-12-07 | coding-harness-f921 |
+| [`changes/kit-probe-red-cases/plan.md`](changes/kit-probe-red-cases/plan.md) | draft | none | 2026-12-07 | coding-harness-f921 |
+| [`changes/kit-probe-red-cases/research.md`](changes/kit-probe-red-cases/research.md) | draft | none | 2026-12-07 | coding-harness-f921 |
+| [`changes/kit-probe-red-cases/spec.md`](changes/kit-probe-red-cases/spec.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
 | [`changes/minor-rows-do-not-hold/decisions.md`](changes/minor-rows-do-not-hold/decisions.md) | draft | none | 2026-12-05 | coding-harness-fyf8 |
 | [`changes/minor-rows-do-not-hold/findings.md`](changes/minor-rows-do-not-hold/findings.md) | draft | none | 2026-12-05 | coding-harness-fyf8 |
@@ -906,9 +917,19 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/model-catalog-catch-up/plan.md`](changes/model-catalog-catch-up/plan.md) | draft | none | 2026-12-06 | coding-harness-xzjs |
 | [`changes/model-catalog-catch-up/research.md`](changes/model-catalog-catch-up/research.md) | draft | none | 2026-12-05 | coding-harness-xzjs |
 | [`changes/model-catalog-catch-up/spec.md`](changes/model-catalog-catch-up/spec.md) | draft | none | 2026-12-06 | coding-harness-xzjs |
+| [`changes/night-allow-list/decisions.md`](changes/night-allow-list/decisions.md) | draft | none | 2026-12-04 | coding-harness-oswk |
+| [`changes/night-allow-list/findings.md`](changes/night-allow-list/findings.md) | draft | none | 2026-12-04 | coding-harness-oswk |
+| [`changes/night-allow-list/plan.md`](changes/night-allow-list/plan.md) | draft | none | 2026-12-04 | coding-harness-oswk |
+| [`changes/night-allow-list/research.md`](changes/night-allow-list/research.md) | draft | none | 2026-12-04 | coding-harness-oswk |
+| [`changes/night-allow-list/spec.md`](changes/night-allow-list/spec.md) | draft | none | 2026-12-04 | coding-harness-oswk |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |
+| [`changes/phase6-mark-meaning/decisions.md`](changes/phase6-mark-meaning/decisions.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
+| [`changes/phase6-mark-meaning/findings.md`](changes/phase6-mark-meaning/findings.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
+| [`changes/phase6-mark-meaning/plan.md`](changes/phase6-mark-meaning/plan.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
+| [`changes/phase6-mark-meaning/research.md`](changes/phase6-mark-meaning/research.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
+| [`changes/phase6-mark-meaning/spec.md`](changes/phase6-mark-meaning/spec.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
 | [`changes/question-frontier/decisions.md`](changes/question-frontier/decisions.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/findings.md`](changes/question-frontier/findings.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/plan.md`](changes/question-frontier/plan.md) | draft | partial | 2026-12-05 | coding-harness-e4zd |
@@ -924,6 +945,16 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/review-loop-deep-a/plan.md`](changes/review-loop-deep-a/plan.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/research.md`](changes/review-loop-deep-a/research.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/spec.md`](changes/review-loop-deep-a/spec.md) | draft | partial | 2026-10-25 | to be filed |
+| [`changes/runner-caller-profile/decisions.md`](changes/runner-caller-profile/decisions.md) | draft | none | 2026-12-05 | coding-harness-m77s |
+| [`changes/runner-caller-profile/findings.md`](changes/runner-caller-profile/findings.md) | draft | none | 2026-12-05 | coding-harness-m77s |
+| [`changes/runner-caller-profile/plan.md`](changes/runner-caller-profile/plan.md) | draft | none | 2026-12-05 | coding-harness-m77s |
+| [`changes/runner-caller-profile/research.md`](changes/runner-caller-profile/research.md) | draft | none | 2026-12-05 | coding-harness-m77s |
+| [`changes/runner-caller-profile/spec.md`](changes/runner-caller-profile/spec.md) | draft | none | 2026-12-05 | coding-harness-m77s |
+| [`changes/spec-review-further-rounds/decisions.md`](changes/spec-review-further-rounds/decisions.md) | draft | none | 2026-12-08 | coding-harness-yv9i.6 |
+| [`changes/spec-review-further-rounds/findings.md`](changes/spec-review-further-rounds/findings.md) | draft | none | 2026-12-09 | coding-harness-yv9i.6 |
+| [`changes/spec-review-further-rounds/plan.md`](changes/spec-review-further-rounds/plan.md) | draft | none | 2026-12-09 | coding-harness-yv9i.6 |
+| [`changes/spec-review-further-rounds/research.md`](changes/spec-review-further-rounds/research.md) | draft | none | 2026-12-08 | coding-harness-yv9i.6 |
+| [`changes/spec-review-further-rounds/spec.md`](changes/spec-review-further-rounds/spec.md) | draft | none | 2026-12-09 | coding-harness-yv9i.6 |
 | [`changes/stage2-session/adr-0007-session-amendment.md`](changes/stage2-session/adr-0007-session-amendment.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/decisions.md`](changes/stage2-session/decisions.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/design.md`](changes/stage2-session/design.md) | draft | partial | 2026-10-07 | coding-harness-amp |
