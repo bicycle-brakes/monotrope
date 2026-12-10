@@ -3439,6 +3439,8 @@ def call_limits(root: Path) -> dict[str, int]:
 
 def call_limit(root: Path, verb: str) -> int:
     """The effective minutes of one covered verb; refuses on any invalid `call_limits` entry."""
+    if verb not in CALL_LIMIT_DEFAULTS:
+        raise Refused(f"Unknown call_limits verb: {verb}.")
     return call_limits(root)[verb]
 
 
@@ -5999,9 +6001,8 @@ def review_audit_only(before: bytes, after: bytes) -> bool:
         rb"\n\nStage-2 timeout, \d{4}-\d{2}-\d{2}: [a-z][a-z0-9-]*(?: \((?:loop marks|language retry)\))?"
         rb" \xc2\xb7 route [a-z0-9-]+ \xc2\xb7 [1-9]\d* minutes(?=\n|$)"
     )
-    records = re.compile(b"(?:" + call.pattern + b"|" + timeout.pattern + b")")
-    old_records = [match.group() for match in records.finditer(before)]
-    new_records = iter(match.group() for match in records.finditer(after))
+    old_records = [match.group() for match in timeout.finditer(before)]
+    new_records = iter(match.group() for match in timeout.finditer(after))
     if any(not any(candidate == old for candidate in new_records) for old in old_records):
         return False
     clean_before = timeout.sub(b"", call.sub(b"", before))
@@ -8904,7 +8905,8 @@ def run_work_model(
     """
     active = None
     if timeout is None:
-        minutes = call_limit(ctx.root, verb)
+        scope = _ACTIVE_CALL_LIMIT.get()
+        minutes = scope[1] if scope is not None and scope[0] == verb else call_limit(ctx.root, verb)
         active = (verb, minutes)
         timeout = minutes * 60.0
         limit = f"the {verb} call limit of {minutes} minutes"

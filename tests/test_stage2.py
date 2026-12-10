@@ -34175,7 +34175,7 @@ def test_review_admits_only_runner_audit_changes_outside_phase6(
         return real(command, cwd, env, *args, **kwargs)
 
     monkeypatch.setattr(stage2, "launch", launch)
-    accepted = case in ("append", "staged", "multiple", "phase6-audit")
+    accepted = case in ("append", "remove", "replace", "staged", "multiple", "phase6-audit")
     moved = case in ("audit-moved", "index-moved", "new-audit-during-check")
     assert world.run("review") == (0 if accepted else 1 if moved else 2)
     assert len(world.calls("make")) == int(accepted or moved)
@@ -40836,8 +40836,11 @@ def test_doctrine_missing_review_prompt_marker_is_named() -> None:
 NO_LIMITS = object()
 DEFAULT_MINUTES = {"explore": 30, "draft": 30, "review": 30, "implement": 60, "repair": 60}
 COVERED_PROGRAM = {"explore": "claude", "draft": "codex", "review": "codex", "implement": "claude", "repair": "codex"}
-# A call line directly followed by its timeout line: the timeout is the runner's next record.
-TIMEOUT_PAIR = re.compile(r"^(Stage-2 call, [^\n]*)\n\n(Stage-2 timeout, [^\n]*)$", re.M)
+# The timeout is the next runner record; model text may appear between records.
+TIMEOUT_PAIR = re.compile(
+    r"^(Stage-2 call, [^\n]*)\n(?:(?!Stage-2 (?:call|timeout),)[^\n]*\n)*?(Stage-2 timeout, [^\n]*)$",
+    re.M,
+)
 STAND_IN_SLEEP = next((p for p in ("/bin/sleep", "/usr/bin/sleep") if Path(p).exists()), "sleep")
 
 
@@ -41268,7 +41271,7 @@ def test_review_audit_refuses_removed_records() -> None:
 
 
 def test_draft_timeout_refuses_linked_change_folder(
-    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     covered_world(world, "draft")
     target = tmp_path / "outside"
@@ -41279,8 +41282,8 @@ def test_draft_timeout_refuses_linked_change_folder(
         world.plan.parent.symlink_to(target, target_is_directory=True)
 
     LaunchSpy(monkeypatch, stop=lambda _n: True, before=plant)
-    with contextlib.suppress(FileExistsError):
-        world.run("draft")  # The unsafe retry can follow the link after writing the record.
+    assert world.run("draft") == 2
+    assert "restoration of plans/changes/demo/findings.md is refused" in capsys.readouterr().err
     assert "Stage-2 timeout" not in (target / "findings.md").read_text(encoding="utf-8")
 
 
@@ -41303,3 +41306,47 @@ def test_review_invalid_limit_precedes_verification(world: World, monkeypatch: p
     monkeypatch.setattr(stage2, "require_fresh_full_verification", lambda *_args: checked.append(True))
     assert world.run("review") == 2
     assert not checked, "invalid configuration must refuse before full verification"
+
+
+def test_review_audit_call_changes_remain_admitted() -> None:
+    call = (
+        b"\n\nStage-2 call, 2026-12-10: review \xc2\xb7 endpoint openai-codex"
+        b" \xc2\xb7 model codex \xc2\xb7 leak check clean over 1 files, 1 commits, 1 rules."
+    )
+    before = b"body" + call + b"\n"
+    assert stage2.review_audit_only(before, b"body\n")
+    assert stage2.review_audit_only(before, b"body" + call.replace(b"model codex", b"model other") + b"\n")
+
+
+def test_work_model_uses_scope_limit(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    set_call_limits(world, {"repair": 7})
+    LaunchSpy(monkeypatch, stop=lambda _n: True)
+    with stage2.call_scope("repair", 13), pytest.raises(stage2.CallTimedOut) as stopped:
+        stage2.run_work_model(work_context(world), "prompt", stage2.SONNET, writable=True, verb="repair")
+    assert stopped.value.minutes == 13
+
+
+def test_call_limit_refuses_unknown_verb(world: World) -> None:
+    try:
+        stage2.call_limit(world.root, "spec-review")
+    except stage2.Refused as error:
+        assert "spec-review" in str(error)
+    except KeyError:
+        pytest.fail("unknown verb must be refused by name, not raise KeyError")
+    else:
+        pytest.fail("unknown verb must be refused")
+
+
+def test_draft_timeout_record_follows_model_text(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    covered_world(world, "draft")
+
+    def write_findings(_n: int) -> None:
+        with world.findings.open("a", encoding="utf-8") as findings:
+            findings.write("\nModel text before timeout.\n")
+
+    LaunchSpy(monkeypatch, stop=lambda _n: True, before=write_findings)
+    assert world.run("draft") == 1
+    text = world.findings.read_text(encoding="utf-8")
+    pairs = TIMEOUT_PAIR.findall(text)
+    assert len(pairs) == 3
+    assert text.index("Model text before timeout.") < text.index("Stage-2 timeout,")
