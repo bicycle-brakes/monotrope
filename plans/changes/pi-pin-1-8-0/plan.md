@@ -60,12 +60,12 @@ Inspect the detached verification job's exit and output with `python3 scripts/jo
 - 3: not a test — compare the saved 1.5.0 and installed 1.8.0 bundles and review the asserted literals; report if no new ID exists
 - 4: not a test — run the complete Pi contract suite and review its diff for weakened or skipped runtime and provider contracts
 - 5: tests/test_pi_contract.py::test_shipped_catalog_prepares_both_swarms_offline — a paid collision is admitted as free; retain the planted-fault tests
-- 6: tests/test_model_endpoints.py::test_pi_1_8_0_go_declarations_remove_obsolete_models — a removed ID remains declared
+- 6: tests/test_pi_pin_1_8_0.py::test_pi_1_8_0_go_declarations_remove_obsolete_models — a removed ID remains declared
 - 7: not a test — compare each retained terms record byte for byte with the pre-change version
 - 8: tests/test_model_endpoints.py::test_inconclusive_results_do_not_authorize_removal — a 410 alone permits removal
 - 8: tests/test_model_endpoints.py::test_marked_models_remain_declared — a remaining or planted guarded model is removed
-- 9: tests/test_model_endpoints.py::test_pi_1_8_0_keeps_free_exclusions — an exclusion disappears from either list
-- 10: tests/test_model_endpoints.py::test_pi_1_8_0_new_free_models_follow_suffix_policy — either rule rejects either fixture ID
+- 9: tests/test_pi_pin_1_8_0.py::test_pi_1_8_0_keeps_free_exclusions — an exclusion disappears from either list
+- 10: tests/test_pi_pin_1_8_0.py::test_pi_1_8_0_new_free_models_follow_suffix_policy — either rule rejects either fixture ID
 - 11: not a test — phase-6 review checks current-pin names, docstrings and comments in the Pi suite and `scripts/stage2.py`
 - 12: not a test — the orchestrator checks the stopped build's evidence and that no part ships and the bead is not closed
 
