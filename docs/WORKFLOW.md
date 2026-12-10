@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-07
+updated: 2026-12-09
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -82,7 +82,7 @@ handover to the next phase — not the chat history.**
 | 1 | Explore *(by class, ADR 0020)* | `plans/changes/<name>/research.md` — eleven topics from a finder map for a `feature` or `architectural` change, one report otherwise | the `research-handoff` check for a complete swarm run, otherwise — | [`prompts/01-explore.md`](../prompts/01-explore.md) |
 | 1a | Interview | `plans/changes/<name>/decisions.md` | the `interview-minimums` check — the class minimums met, or a skip record with a reason; after a research swarm every obligation item answered and linked (`research_items`, `research_neighbours`; minimums are no ceiling) | [`01a-interview.md`](../prompts/01a-interview.md) |
 | 2 | Spec | `plans/changes/<name>/spec.md` | validator green, no open `[DECISION]`; after a research swarm `neighbours:` and every criterion's `*Basis:*` match the research (`research-handoff`) | [`02-spec.md`](../prompts/02-spec.md) |
-| 2a | Spec review *(not for a spike)* | rows for `findings.md`, dimension `SPEC`; then the revised `spec.md` | a current review of the spec before the plan card, the final draft after round three excepted; every row worked into the spec or rejected with a reason; no open `[AMBIGUITY]`; at most three spec-review rounds, a fourth only by the maintainer's recorded answer (§4, "The spec review before the plan card") | [`02a-spec-review.md`](../prompts/02a-spec-review.md) |
+| 2a | Spec review *(not for a spike)* | rows for `findings.md`, dimension `SPEC`; then the revised `spec.md` | a current review of the spec before the plan card, the final draft after round three excepted; every row worked into the spec or rejected with a reason; no open `[AMBIGUITY]`; every round beyond the third needs its own maintainer record (§4, "The spec review before the plan card") | [`02a-spec-review.md`](../prompts/02a-spec-review.md) |
 | 2b | Design *(by class)* | `plans/changes/<name>/design.md` | validator green; for an `architectural` change, an ADR draft in it | [`02b-design.md`](../prompts/02b-design.md) |
 | 3 | Plan | `plans/changes/<name>/plan.md` | validator green | [`03-plan.md`](../prompts/03-plan.md) |
 | 4 | Implement | code + tests | `make verify` green | [`04-implement.md`](../prompts/04-implement.md) |
@@ -779,7 +779,7 @@ medium`; for a phase run as its own session: `claude --model claude-sonnet-5-5
 **The spec review improves the spec first.** The spec's author works each 2a
 row into `spec.md` (or rejects it with a reason) before phase 3, and a spec
 changed that way is reviewed again until a current review settles the rows or
-three rounds have run (§4, "The spec review before the plan card"); the revised
+three rounds have run (a further one only by a maintainer record; §4, "The spec review before the plan card"); the revised
 spec is the one yardstick for plan, code and review (`prompts/02-spec.md`,
 "After the spec review"). **One reviewer for both:** since ADR 0016 this holds
 for a `spike` only — a routed change's phase 6 is a fresh Codex session that
@@ -1414,8 +1414,8 @@ into a shell. Thirteen verbs exist:
   two failed Codex attempts ("The draft" below).
 - `spec-review` — Opus 5.5, phase 2a, a headless call with read-only tools and
   no session kept; one retry after the configured pause, then the declared
-  fallback through Pi; at most three rounds ("The spec review before the plan
-  card").
+  fallback through Pi; every round beyond the third needs its own maintainer
+  record ("The spec review before the plan card").
 - `implement` — Sonnet 5.5, phase 4, with one fresh writable Codex session
   after a failed post-run check; `--stage2-off <REASON>` uses
   Sonnet 5.5 at effort `medium`. On every route it first refuses, before any model
@@ -1556,7 +1556,9 @@ below.
 
 What every call then carries: one audit line (in `research.md` for Explore,
 otherwise `findings.md`), an empty standard input and an environment built
-from an allow-list, not the caller's. The runner starts Codex with the
+from an allow-list, not the caller's; the one deliberate pass-through is the
+caller's selected Claude profile (`CLAUDE_CONFIG_DIR`) for subscription Claude
+calls, described below. The runner starts Codex with the
 read-only sandbox for a review call, its session kept and its hooks and
 memories switched off. A draft's Codex call runs in the `workspace-write`
 sandbox; the runner puts back its writes outside the change folder before it
@@ -1608,6 +1610,39 @@ writes. GLM's file tools are outside the reach of the Claude Code file tools'
 `--restricted` (see "Reads" below; not measured); the loop's are not. The
 Stage-1 fallback uses normal Claude Code authentication and never reads
 either key.
+
+**The selected subscription profile is the one deliberate pass-through.**
+When the calling session selects a Claude profile (`CLAUDE_CONFIG_DIR`), the
+runner resolves a nonempty value to an absolute path once, against its own
+startup working directory, and passes it to every subscription Claude call:
+the keyless work routes (spec-review, the Sonnet fallback routes and the
+explicit `--stage2-off` routes), the research swarm's Claude seats and the
+Claude availability probe. Those calls then run on the account the calling
+session chose and share its usage limit. They also run in the same profile
+directory as the live interactive session; whether they read or write its
+account state, caches or history was not measured, and that possible sharing
+is accepted. Previously calls used the default
+profile, whose exhausted limit stopped spec-review on 2026-11-24. An unset or
+empty value passes nothing. A leading `~` is expanded, and a path that is not
+an existing directory is refused by name before the call starts.
+
+Measured on 2026-12-08 with Claude Code 2.1.336, the logged-in profile without
+the runner's flags reached an instruction file (A2). With the flags
+(`--restricted --safe-mode --strict-mcp-config`), no hook started and no
+instruction file reached the model; the logged-in profile showed 18 skills
+and 5 agents (B2), versus 18 skills and 4 agents in an empty directory (B).
+Those two runs also differed in login state, so they do not isolate the
+profile's contribution. An instruction file inside the profile directory and
+settings keys other than hooks remain unmeasured
+(`plans/changes/runner-caller-profile/research.md`).
+
+The explore availability receipt binds that resolved profile beside
+its other inputs (`claude_profile`, `None` when none is selected): a receipt
+prepared under one profile refuses under another, and an older receipt
+without the binding refuses too, before any research call starts. The keyed
+GLM calls keep their own fresh, empty temporary configuration directory, and
+no Codex, Pi or runner-owned verification child receives the caller's
+profile; the allow-list holds unchanged for them.
 
 `.claude/settings.json` asks before a `codex` typed directly in a Claude Code
 session (`Bash(codex *)`). That is a brake, not a lock: `sh -c`, an absolute
@@ -1700,6 +1735,18 @@ A drafted change runs in this order:
    problem.
 3. `python3 scripts/stage2.py spec-review <change>` — Opus 5.5 reviews the
    spec (phase 2a), its rows into `findings.md`; not for a `spike`.
+   Before the first Opus round the same verb runs the cheap first round
+   (ADR 0016, amendment of 2026-12-08): five parallel passes of the Go model
+   declared in `spec_review.first_round` — four with a role, one without —
+   write rows `F<pass>-<n>` into a block of their own. The call then ends
+   with `next: decide the Flash rows of <change> in findings.md, then
+   spec-review <change>`. The orchestrator settles each row (`taken` and a
+   redraft, `rejected` with a reason, or a `[DETAIL] F<pass>-<n>: <answer>`
+   line in `decisions.md` for a `MINOR` or `[AMBIGUITY]` row) and calls the
+   verb again; Opus starts once every row is settled. A round that could not
+   run is skipped and retried once; after two skips in a row Opus starts
+   without it. The first round runs once per change and does not count
+   against the three spec-review rounds.
 4. The orchestrator triages the rows: decisions go to the maintainer one at a
    time, details it decides with reasons; the maintainer answers every
    `[AMBIGUITY]` a row raised. From the second round a `MINOR` or
@@ -1713,7 +1760,7 @@ A drafted change runs in this order:
 6. After the third round one final draft may work the last rows in without a
    new review; rows still open that are no BLOCKER become named limits in
    `plan.md`. A BLOCKER, or an `[AMBIGUITY]` whose answer changes the spec,
-   goes to the maintainer, who authorizes a fourth round or has the change
+   goes to the maintainer, who authorizes a further round or has the change
    re-sliced. Eligible detail answers alone keep the review current; a detail line
    beside another edit refuses it. An ineligible detail-only draft may use
    the final-draft route.
@@ -1768,17 +1815,20 @@ its next `implement`.
   answer - a line that names the row's id and whose row's Severity cell is
   exactly `MINOR` or `[AMBIGUITY]` - releases the row while the exception above holds;
   an answer the newest review already read releases no newly raised row.
-  Otherwise the row holds. Once no further round can run, the maintainer
-  settles such a row in `decisions.md`, with a question of the change headed
+  Otherwise the row holds. While no further round is released, the maintainer
+  may settle such a row in `decisions.md`, with a question of the change headed
   `Q-<n> · Ambiguity <row id>` and an answer.
 - **Three rounds.** After the third round one final draft passes without a new
   review: one changed spec body after the newest qualifying review; a later
   body change needs a current review again. A draft without detail lines keeps this route; an ineligible detail-only
-  draft may also use it, but a detail line beside another edit cannot. A fourth
-  round runs only when the
-  change's `decisions.md` holds a question headed `Q-<n> · Fourth spec-review
-  round` that the maintainer answered with an answer beginning `authorized`;
-  no round runs after the fourth, and otherwise the change is re-sliced.
+  draft may also use it, but a detail line beside another edit cannot.
+- **Further rounds.** Every round beyond the third needs its own maintainer
+  record: a question in the change's `decisions.md`, answered by the maintainer
+  with an answer beginning `authorized`, headed
+  `Q-<n> · Further spec-review round <N>`, where `<N>` is the number of the next
+  round without leading zeroes and nothing follows it. For round four the
+  heading `Q-<n> · Fourth spec-review round` counts too. A record releases only
+  the round it names. Without one, or instead of one, the change is re-sliced.
 - **When Opus fails.** A call that exits nonzero, runs over the call limit, or
   answers empty or unreadably is retried once after the configured pause;
   then the declared fallback reviews through the runner's Pi on OpenCode Go,
@@ -2096,8 +2146,20 @@ The phase-6 reviewer writes its verdict first: the table, and under it the line
 resumed reviewer; an Opus reviewer writes its own). Only then does
 `release-loop` carry every loop row into `findings.md` with the reviewer its
 round had, and the reviewer marks each row in its `Phase 6` column, `agree` or
-`disagree — <reason>`. Nothing is netted: the reviewer's view of the loop's
-rows is the information.
+`disagree — <reason>`. The mark judges the row's recorded disposition, its
+Status cell, alone: `agree` means the recorded status holds and `disagree`
+means it does not (for a fixed row, no fault of the finding remains; for a
+rejected row, the finding needs no repair; for a released `taken` row with a
+filled `Broke a test` cell, the recorded repair holds). A wrong recorded reason
+or a named test that does not exercise the fault changes no mark. The `Broke a
+test` cell records the repair run's evidence and is no finding of its own: its
+value alone, `yes` or `no`, changes no mark. A
+`disagree` mark prevents queue admission: the queue check refuses the row, and
+a historical mark is neither rewritten nor reinterpreted. A row that still
+stands `taken` is refused as well, whatever its mark: only `fixed` and
+`rejected` are settled. The queue check also refuses a released row whose
+`Phase 6` cell is `—`, `no answer` or empty, and one whose mark it does not
+recognise.
 
 The phase-6 verdict is requested in English (`Answer in English.` in
 `prompts/06-review.md`; bead coding-harness-tscc). The runner checks a valid
@@ -2487,9 +2549,10 @@ each learned on the night of 2026-10-29/30:
   touched files, and the gates the touched kinds of file feed (for example
   `plans_registry.py --check`, `check_frontmatter_current.py`,
   `check_criterion_ledger.py`, `ci_gates.py --check-ci`). Green, the next
-  round starts. One full `make verify` under the lock runs on the final head
-  before phase 6 and before the pull request leaves draft; CI stays the full
-  gate. A runner repair gets the same shape from the runner (bead
+  round starts. The full `make verify` on the final head before phase 6 is the
+  one `review` runs itself; the orchestrator starts none by hand before
+  `review` or `repair` (maintainer, 2026-12-09). `repair` chooses its own
+  check (targeted, or full as its named fallback); CI stays the full gate. A runner repair gets the same shape from the runner (bead
   coding-harness-gxwg): after its format step and cheap checks, `repair` runs
   the whole touched and linked test files, `ruff` on the touched Python files
   and the local gates the touched kinds of file feed, outside the lock, and
@@ -2593,8 +2656,8 @@ day session would ask:
    the newest review is Opus and at least two rounds have run. With a fallback
    review or before round two, the exception does not apply: an open `[AMBIGUITY]`
    row still holds admission. Settle the row and run another review when a round
-   is available; otherwise the maintainer settles it under the exhausted-round
-   rule or the change is re-sliced. A `MINOR` answer that changes the spec follows
+   is available; otherwise the maintainer settles it with an ambiguity record, authorizes the next
+   round with its further-round record, or has the change re-sliced. A `MINOR` answer that changes the spec follows
    the existing review-currency rules.
    Answer `MAJOR` rows as
    `[DETAIL]` entries in `decisions.md`; then it starts implementation without
@@ -2623,14 +2686,27 @@ day session would ask:
    own worktrees without writing the tracker.
 
 **The night profile (since the night-stall-guard change, 2026-11-09; bead
-coding-harness-ibde).** An unattended session starts Claude Code through the
-night launcher so a permission question cannot hold the run:
+coding-harness-ibde; allow list since night-allow-list, 2026-12-04).** An
+unattended session starts Claude Code through the night launcher so a
+permission question cannot hold the run:
 `python3 ~/.claude/night.py` followed by the arguments a normal `claude` call
 would take. The launcher reads the explicit ask and deny rules of the supported
 settings scopes, turns every sourced ask rule into a deny in a private overlay,
 and runs `claude --settings <overlay> --permission-mode dontAsk` for this
 invocation only; the day settings are never rewritten, and the overlay lives in
-a temporary directory for the child's lifetime. A denied action therefore
+a temporary directory for the child's lifetime. The overlay also carries the
+fragment's recorded allow list (`tools/claude-code/night-settings.json`): the
+recorded shell commands and user-level path reads, and — only in a Git worktree
+whose origin matches, by host, owner and name, a repository the fragment lists
+under `nightRepositories` — Edit on that worktree's absolute root in
+Claude Code's absolute `//` form. Elsewhere those repository rules are
+omitted, and sourced denies and asks stay in force beside the allows. From a
+running session, `/night <message>` starts the same profile in a new terminal
+of the invoking directory — the launcher installed in the calling profile, the
+message as the first prompt of an interactive session — through the one shared
+terminal dispatch (`scripts/terminal_dispatch.py`); it refuses without a
+message, outside a matching checkout, or inside an unattended night session, and only the person can invoke it. A
+denied action therefore
 returns control at once instead of waiting for a person: the session continues
 with an authorised alternative, or parks the denied step and records it — it
 never disables the brake to get through. The launch is refused before `claude`
