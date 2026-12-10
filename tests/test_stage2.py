@@ -637,24 +637,23 @@ def grouped(called: list[str], *groups: tuple[str, ...]) -> bool:
     return start == len(called)
 
 
-def pin_entry(target: Path, ladder: tuple[str, ...], flash: tuple[str, ...] | None = None) -> None:
-    """Rewrite a test world's `opencode-go` entry: the given ladder in order, terms for all, the Flash swarm first."""
+def pin_entry(target: Path, ladder: tuple[str, ...]) -> None:
+    """Rewrite a test world's `opencode-go` entry: the given ladder in cost order, terms and purposes for all."""
     data = yaml.safe_load(target.read_text(encoding="utf-8"))
     entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
-    entry["modelle"] = list(ladder)
+    entry.pop("modelle", None)
     # The shared builder's far-future quoted expiry: no fixture ages into a
     # skip, and a test that wants a boundary sets its own date and pins the
     # terms clock (tests/terms_fixtures.py).
     entry["modelle_terms"] = {
         model: admissible_terms(anfragen_5h=10000 - 100 * position) for position, model in enumerate(ladder)
     }
-    entry["flash_swarm"] = list(flash or ladder[:2])
     entry["adresse"] = copy.deepcopy(TEST_ADDRESS)
     target.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
 
 
 def pin_the_ladder(target: Path) -> None:
-    """Write the test world's own `opencode-go` entry: ladder, terms, flash swarm, free rule.
+    """Write the test world's own `opencode-go` entry: ladder, terms, purposes, free rule.
 
     The real order and the real terms are the maintainer's to change in
     `model-endpoints.yaml`; the tests that follow a round to its model must not
@@ -669,11 +668,10 @@ def pin_the_ladder(target: Path) -> None:
     entry.pop("availability_preflight", None)
     # The spec review's fallback is the maintainer's to switch; a test declares its own (`pin_spec_review`).
     data.pop("spec_review", None)
-    entry["modelle"] = list(TEST_LADDER)
+    entry.pop("modelle", None)
     entry["modelle_terms"] = {
         model: admissible_terms(anfragen_5h=10000 - 100 * position) for position, model in enumerate(TEST_LADDER)
     }
-    entry["flash_swarm"] = list(TEST_FLASH)
     entry["adresse"] = copy.deepcopy(TEST_ADDRESS)
     entry["free_stage"] = {
         "provider": "opencode-go",
@@ -835,6 +833,9 @@ def loop_state(consumed: tuple[str, ...] = ("free", "flash")) -> dict:
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     """A repository, two stand-ins and an environment that belong to the test."""
+    # The runner's Flash swarm is three; the world's three-model ladder keeps a third rung to follow.
+    # The real size is held by tests/test_model_registry_admission.py.
+    monkeypatch.setattr(stage2, "FLASH_SIZE", len(TEST_FLASH))
     root = tmp_path / "repo"
     (root / "plans" / "changes" / "demo").mkdir(parents=True)
     (root / "plans" / "changes" / "demo" / "spec.md").write_text(
@@ -2283,7 +2284,7 @@ def test_the_kimi_exclusion_is_lifted_and_its_models_carry_terms() -> None:
     data = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
     assert not [entry for entry in data.get("ausgeschlossen") or [] if "Kimi" in str(entry.get("was"))]
     go = next(e for e in data["endpunkte"] if isinstance(e, dict) and e.get("name") == "opencode-go")
-    kimi = [m for m in go["modelle"] if str(m).startswith("kimi-")]
+    kimi = [m for m in go["modelle_terms"] if str(m).startswith("kimi-")]
     assert kimi, "no Kimi model is declared after the exclusion was lifted"
     for model in kimi:
         terms = go["modelle_terms"][model]
@@ -2813,7 +2814,8 @@ def test_an_endpoint_the_declaration_does_not_clear_refuses(
     if fault == "missing":
         data["endpunkte"].remove(entry)
     elif fault == "no-model":
-        entry["modelle"] = []
+        # `opencode-go` lists its models in `modelle_terms`, every other endpoint in `modelle`.
+        entry["modelle_terms" if endpoint == "opencode-go" else "modelle"] = {} if endpoint == "opencode-go" else []
     elif fault == "no-framework":
         entry["darf_sehen"] = []
     else:
@@ -10218,8 +10220,9 @@ def test_repository_declares_the_spec_review_fallback() -> None:
     assert config["timeout_seconds"] == block["call_limit_minutes"] * 60
     assert config["pause_seconds"] == block["pause_seconds"]
     entry = next(e for e in data["endpunkte"] if e["name"] == stage2.OPENCODE)
-    assert config["fallback_model"] in entry["modelle"], "the fallback is no admitted model of its endpoint"
-    assert config["fallback_model"] in entry.get("modelle_terms", {}), "the fallback has no terms reading"
+    record = entry.get("modelle_terms", {}).get(config["fallback_model"])
+    assert record is not None, "the fallback is no admitted model of its endpoint: no terms reading"
+    assert "spec_review_fallback" in record.get("purposes", []), "the fallback lacks its purpose"
 
 
 def test_morning_handover_runs_the_spec_review_inventory(tmp_path: Path) -> None:
@@ -13433,7 +13436,9 @@ def test_free_class_admission_is_bound_to_discovery_and_purpose(world: World) ->
     """Criterion 7: the free class admits only this run's discovered ids - a paid, Zen or guessed id stays out."""
     selected = list(TEST_FREE)
     assert stage2.free_admission_problem(world.root, "acme-v1-free", selected) is None
-    assert "paid model" in stage2.free_admission_problem(world.root, "deepseek-v4.1-flash", selected)
+    assert "paid model" in stage2.free_admission_problem(
+        world.root, "deepseek-v4.1-flash", [*selected, "deepseek-v4.1-flash"]
+    )
     assert "not in this run's discovered free selection" in stage2.free_admission_problem(
         world.root, "guessed-v3-free", selected
     )
@@ -13455,14 +13460,15 @@ def test_free_class_admission_is_bound_to_discovery_and_purpose(world: World) ->
     )
 
 
-def test_ineligible_paid_models_are_skipped_and_named(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+def test_ineligible_paid_models_are_skipped_and_named(
+    world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Criterion 6: a paid model without its terms reading is skipped and named - and fills no Flash round."""
     endpoints = world.root / "model-endpoints.yaml"
     pin_entry(endpoints, (*TEST_LADDER, "unread-model"))
     data = yaml.safe_load(endpoints.read_text(encoding="utf-8"))
     entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
-    del entry["modelle_terms"]["unread-model"]
-    entry["flash_swarm"] = ["unread-model"]
+    del entry["modelle_terms"]["unread-model"]["gelesen"]
     endpoints.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
     world.script(pi=[{"stdout": rows(1)}])
     capsys.readouterr()
@@ -13472,10 +13478,6 @@ def test_ineligible_paid_models_are_skipped_and_named(world: World, capsys: pyte
     assert all(rung_of(call) in TEST_FREE for call in world.reviews("pi"))
     forget_the_run(world)
     (world.bin / "calls.jsonl").unlink()
-    data = yaml.safe_load(endpoints.read_text(encoding="utf-8"))
-    entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
-    entry["flash_swarm"] = list(TEST_FLASH)
-    endpoints.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
     world.script(pi=[{"stdout": rows(1)}] * 5)
     capsys.readouterr()
     assert world.run("review-loop") == 0
@@ -13493,10 +13495,7 @@ def test_ineligible_paid_models_are_skipped_and_named(world: World, capsys: pyte
     # an empty eligible Flash membership is skipped without a round
     forget_the_run(world)
     (world.bin / "calls.jsonl").unlink()
-    data = yaml.safe_load(endpoints.read_text(encoding="utf-8"))
-    entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
-    entry["flash_swarm"] = []
-    endpoints.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    monkeypatch.setattr(stage2, "FLASH_SIZE", 0)
     world.script(pi=[{"stdout": rows(1)}] * 3)
     assert world.run("review-loop") == 0
     decide_record(world, status=FIXED)
@@ -13526,14 +13525,12 @@ def test_round_two_is_the_flash_swarm_then_single_rungs(world: World) -> None:
     assert [rung_of(call) for call in round3] == list(TEST_RUNGS)
 
 
-def test_the_loop_stops_when_the_ladder_ends(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+def test_the_loop_stops_when_the_ladder_ends(
+    world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
     """Criterion 9: the last rung is not repeated and no model is substituted - the spent ladder names the next step."""
-    endpoints = world.root / "model-endpoints.yaml"
-    pin_entry(endpoints, ("solo-rung",))
-    data = yaml.safe_load(endpoints.read_text(encoding="utf-8"))
-    entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
-    entry["flash_swarm"] = []
-    endpoints.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    pin_entry(world.root / "model-endpoints.yaml", ("solo-rung",))
+    monkeypatch.setattr(stage2, "FLASH_SIZE", 0)
     world.script(pi=[{"stdout": rows(1)}] * 3, pi_overlay=[*TEST_FREE, "solo-rung"])
     assert world.run("review-loop") == 0
     decide_record(world, status=FIXED)
@@ -14067,8 +14064,8 @@ def loop_doctrine_problems(workflow: str, runner: str, template: str, agents: st
         "Flash swarm",
         "pi update --models",
         "free_stage",
-        "flash_swarm",
-        "modelle",
+        "`flash` subgroup",
+        "`review_ladder` subgroup",
         "no stale cache listed",
         "pi.dev",
         "not what OpenCode Go bills",
@@ -14117,7 +14114,14 @@ def test_the_loop_doctrine_names_both_swarms_until_clean() -> None:
     assert loop_doctrine_problems(**{**texts, "template": planted})
     # the endpoint remark states the forced refresh, the live source and its billing limitation
     remark = " ".join(endpoints()["opencode-go"]["bemerkung"].split())
-    for needle in ("pi update --models", "pi.dev", "implementation diff", "flash_swarm", "free_stage"):
+    for needle in (
+        "pi update --models",
+        "pi.dev",
+        "implementation diff",
+        "`flash` subgroup",
+        "`review_ladder`",
+        "free_stage",
+    ):
         assert needle in remark, ("remark", needle)
 
 
@@ -25827,7 +25831,16 @@ def test_workflow_section_4_routes_the_three_reviews() -> None:
     assert routing_problems(text) == []
     assert class_table_problems(text) == []
     four = routing_rows(section(text, "## 4 · "))
-    for needle in ("two independent reviewers per lens", "up to three distinct families", "bounded changes skip"):
+    for needle in (
+        "two independent reviewers per lens",
+        "up to three distinct families",
+        "bounded changes skip",
+        "free_stage",
+        "`flash` subgroup",
+        "`review_ladder`",
+        "anfragen_5h",
+        "descending",
+    ):
         assert needle in four["4b Review loop"][1], needle
     assert four["2a Spec review"][0] == "Opus 5.5"
     for phase in ("2 Spec", "2b Design", "3 Plan", "6 Review"):
@@ -26716,7 +26729,7 @@ def test_the_prompts_name_the_ladder_and_the_limit() -> None:
     ):
         assert needle in one, ("04b", needle)
     assert "at most three rounds" not in one and "round 3" not in one, "04b keeps the old cap"
-    assert "free_stage" in one and "flash_swarm" in one, "04b does not name the configurable rule"
+    assert "free_stage" in one, "04b does not name the configurable rule"
     for name in ("02a", "06"):
         one = flat(texts[name])
         assert "gpt-6.1-terra" in one, name
@@ -26813,8 +26826,9 @@ def test_section_4_caveat_names_each_client() -> None:
 def test_no_doctrine_text_repeats_the_ladder_order() -> None:
     """The ladder is data: a reorder of the list in model-endpoints.yaml leaves every doctrine text true."""
     ladder = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))["endpunkte"]
-    ids = next(e for e in ladder if e["name"] == "opencode-go")["modelle"]
-    assert ids and len(ids) == len(set(ids))
+    terms = next(e for e in ladder if e["name"] == "opencode-go")["modelle_terms"]
+    ids = [model for model, record in terms.items() if "review_ladder" in record["purposes"]]
+    assert ids
     # an id another endpoint declares too (the Z.ai Flash model) is that endpoint's name in the doctrine
     elsewhere = {m for e in ladder if e["name"] != "opencode-go" for m in e.get("modelle") or []}
     for path in ("AGENTS.md", "docs/WORKFLOW.md", "prompts/04b-review-loop.md"):
@@ -27407,8 +27421,8 @@ def test_the_ladder_is_ordered_by_the_declared_cost_value(world: World) -> None:
     _set_values(target, {"mimo-v2.6-flash": None})
     assert stage2.ladder(world.root) == ["deepseek-v4.1-flash", "mimo-v2.6-pro", "mimo-v2.6-flash"]
     entry = _entry_of(target)
-    assert stage2.unvalued_models(entry, list(entry["modelle"])) == ["mimo-v2.6-flash"]
-    assert stage2.ordered_models(entry, list(reversed(entry["modelle"]))) == stage2.ladder(world.root)
+    assert stage2.unvalued_models(entry, list(entry["modelle_terms"])) == ["mimo-v2.6-flash"]
+    assert stage2.ordered_models(entry, list(reversed(entry["modelle_terms"]))) == stage2.ladder(world.root)
 
 
 def test_a_model_without_the_cost_value_is_named_in_the_record_and_on_stderr(
@@ -27684,7 +27698,8 @@ def test_free_round_needs_no_eligible_paid_ladder(world: World, capsys: pytest.C
     path = world.root / "model-endpoints.yaml"
     data = yaml.safe_load(path.read_text())
     entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
-    entry["modelle_terms"] = {}
+    for record in entry["modelle_terms"].values():
+        del record["gelesen"]
     world.script(pi=[{"stdout": rows(1)}] * 2)
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     assert world.run("review-loop") == 0
@@ -27699,24 +27714,23 @@ def test_free_round_needs_no_eligible_paid_ladder(world: World, capsys: pytest.C
     assert len(world.reviews("pi")) == calls
 
 
-@pytest.mark.parametrize("member", [TEST_FLASH[0], "undeclared-paid"])
-def test_ineligible_flash_member_is_named_and_skipped(
-    world: World, capsys: pytest.CaptureFixture[str], member: str
-) -> None:
+def test_ineligible_flash_member_is_named_and_skipped(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """An unread cheapest model is named and fills no Flash seat; the next admitted one takes it."""
+    member = TEST_FLASH[0]
     path = world.root / "model-endpoints.yaml"
     data = yaml.safe_load(path.read_text())
     entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
-    entry["flash_swarm"] = [member, TEST_FLASH[1]]
-    entry["modelle_terms"].pop(member, None)
+    del entry["modelle_terms"][member]["gelesen"]
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
-    world.script(pi=[{"stdout": rows(1)}] * 3)
+    world.script(pi=[{"stdout": rows(1)}] * 4)
     assert world.run("review-loop") == 0
     assert member in capsys.readouterr().out
     assert member in world.record().read_text()
     decide_record(world, status=FIXED)
     assert world.run("review-loop") == 0
-    assert [rung_of(call) for call in world.reviews("pi")][-1] == TEST_FLASH[1]
-    assert member not in [rung_of(call) for call in world.reviews("pi")]
+    called = [rung_of(call) for call in world.reviews("pi")]
+    assert sorted(called[len(TEST_FREE) :]) == sorted((TEST_FLASH[1], *TEST_RUNGS))
+    assert member not in called
 
 
 @pytest.mark.parametrize("member", [TEST_FLASH[1], "undeclared-paid"])
@@ -27816,8 +27830,7 @@ def test_adding_a_paid_model_requires_only_configuration(tmp_path: Path, monkeyp
 
     data = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text())
     entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
-    entry["modelle"].append("future-paid-model")
-    entry["modelle_terms"]["future-paid-model"] = copy.deepcopy(entry["modelle_terms"][entry["modelle"][0]])
+    entry["modelle_terms"]["future-paid-model"] = copy.deepcopy(entry["modelle_terms"]["deepseek-v4.1-flash"])
     # The copied record's date is the real declaration's; a synthetic one keeps
     # this test from aging into a skip.
     entry["modelle_terms"]["future-paid-model"]["valid_until"] = "2099-01-01"
@@ -29173,7 +29186,10 @@ def test_an_excluded_paid_model_leaves_the_ladder_and_is_named(world: World) -> 
         ),
     )
     assert stage2.ladder(world.root) == ["deepseek-v4.1-flash", "mimo-v2.6-pro"]
-    assert stage2.new_state(world.root, {"selected": []})["paid"]["flash"] == ["deepseek-v4.1-flash"]
+    assert stage2.new_state(world.root, {"selected": []})["paid"]["flash"] == [
+        "deepseek-v4.1-flash",
+        "mimo-v2.6-pro",
+    ]
     assert any(
         item.startswith("mimo-v2.6-flash (") and "mimo dropped" in item for item in stage2.skipped_models(world.root)
     )
@@ -29636,7 +29652,8 @@ def test_the_real_declaration_excludes_no_declared_model() -> None:
     The Kimi exclusion this test also pinned was lifted on 2026-10-30 (ADR 0007, decision 3, amended).
     """
     data = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
-    declared = {str(m) for e in data["endpunkte"] if isinstance(e, dict) for m in e.get("modelle") or []}
+    entries = [e for e in data["endpunkte"] if isinstance(e, dict)]
+    declared = {str(m) for e in entries for m in [*(e.get("modelle") or []), *(e.get("modelle_terms") or {})]}
     assert declared
     for model in sorted(declared):
         assert stage2.excluded_problem(REPO_ROOT, model) is None, model
@@ -38328,12 +38345,7 @@ def test_expired_rungs_count_as_consumed_for_next_step(
     elif plant == "missing date":
         ns_terms(world, (rung,), valid_until=None)
     elif plant == "removed":
-
-        def remove(entry: dict, _data: dict) -> None:
-            entry["modelle"] = [model for model in entry["modelle"] if model != rung]
-            entry["modelle_terms"].pop(rung)
-
-        ns_edit_entry(world, remove)
+        ns_edit_entry(world, lambda entry, _data: entry["modelle_terms"].pop(rung))
     elif plant == "excluded":
         ns_edit_entry(
             world,
@@ -38654,7 +38666,6 @@ def test_stage_selection_passes_over_inadmissible_rung_and_replaces_inadmissible
     r1, r2 = TEST_RUNGS[0], "minimax-m3"
 
     def add_r2(entry: dict, _data: dict) -> None:
-        entry["modelle"] = [*TEST_FLASH, r1, r2]
         entry["modelle_terms"][r2] = {**admissible_terms(anfragen_5h=3250), "valid_until": "2099-01-01"}
 
     ns_edit_entry(world, add_r2)
@@ -41866,10 +41877,10 @@ def test_flash_dispatch_rechecks_expired_admission(
     original_pi = stage2.require_pi
     original_catalog = stage2.discover_free
 
-    def admission(root, endpoint, model):
+    def admission(root, endpoint, model, *purpose):
         if endpoint == stage2.OPENCODE and expired[0]:
             return "the model's data terms expired at UTC midnight"
-        return original_admission(root, endpoint, model)
+        return original_admission(root, endpoint, model, *purpose)
 
     def pi():
         result = original_pi()

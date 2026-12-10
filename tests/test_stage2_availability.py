@@ -574,7 +574,7 @@ def test_a_declared_paid_model_with_the_free_suffix_is_not_selected_free(world: 
     path = world.root / "model-endpoints.yaml"
     data = yaml.safe_load(path.read_text())
     entry = next(item for item in data["endpunkte"] if item["name"] == "opencode-go")
-    entry["modelle"] = [*entry["modelle"], "beam-free"]
+    entry["modelle_terms"]["beam-free"] = {"purposes": ["research", "review_ladder", "flash"]}
     path.write_text(yaml.safe_dump(data))
     world.script(
         pi_catalog="provider model context input output\n"
@@ -603,7 +603,7 @@ def test_review_report_names_paid_free_drop(world: World, capsys) -> None:
     path = world.root / "model-endpoints.yaml"
     data = yaml.safe_load(path.read_text())
     entry = next(item for item in data["endpunkte"] if item["name"] == "opencode-go")
-    entry["modelle"] = [*entry["modelle"], "beam-free"]
+    entry["modelle_terms"]["beam-free"] = {"purposes": ["research", "review_ladder", "flash"]}
     path.write_text(yaml.safe_dump(data))
     world.script(
         pi_catalog="provider model context input output\n"
