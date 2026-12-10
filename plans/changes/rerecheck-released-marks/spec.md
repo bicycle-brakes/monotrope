@@ -125,4 +125,23 @@ The Flash spec round of 2026-12-10 (deepseek-v4.1-flash, 21 rows) asked 15 quest
 
 [DETAIL] F1-6: **Only the runner re-marks.** A phase-6 review conducted by hand has no runner call. WORKFLOW says that a hand whole-change review leaves stale marks for the next runner review, or for the maintainer's `--maintainer` admission.
 
+The Opus spec round of 2026-12-10 (3 rows) is answered below.
+
+[DETAIL] S-1: **`findings_reader` stays unchanged; the two readers recognise the re-mark block themselves.**
+- The shared kit pattern `RELEASE_HEADING_PATTERN` and `heading_kind` are not widened. The re-mark block stays kind `other` there, so `attribute_rows` and every other module reader never count it.
+- `stage2.py` gains one pattern, `REMARK_HEADING`, which fully matches `## Phase 4b — loop rows, released (re-marked by phase 6, <YYYY-MM-DD>)`.
+- `_disputed_loop_rows` reads the rows of release blocks and of re-mark blocks in file order and keeps the latest mark per id. `enqueue_pr.released_problems` does the same (see S-2).
+- A test pins F1-5 both ways:
+  - a re-mark `disagree` after an older `agree` makes the next re-check whole-change;
+  - a re-mark `agree` after an older `disagree` no longer forces it.
+- A second test pins that `attribute_rows` counts are unchanged by a re-mark block.
+
+[DETAIL] S-2: **A re-mark block overrides the Phase 6 mark only.**
+- It still repeats the whole row, for the reader's sake.
+- Status and Broke a test are always read from the latest row in a real release block. The mark is read from the latest row across release and re-mark blocks.
+- `resolve_finding_rows` joins F2-4's skip list. A later repair therefore writes `fixed — …` into the release block, as today, and no older block changes beyond today's repair writes.
+- A test plants an old row with `taken — …` and `disagree`, re-marks it `agree`, then settles it by repair. The queue must admit it.
+
+[DETAIL] S-3: **Criterion 2 rules on the already-released record path.** The normal mark call there drops every id whose latest mark is already an accepted `agree`, and `fill_marks` receives only the rest. This is the one change to today's mark step on that path. F1-2's "as today" holds for every other row it returns. A test plants L2-1 `agree` and L2-2 `—` on that path, and only L2-2 is asked.
+
 [DETAIL] F1-7: **The WORKFLOW phase-6 paragraph moves with the code.** It currently says the `review` verb "releases the loop rows and has Codex mark each one". It gains one sentence on the re-mark call, the block and the whole-change-only rule (Q-1). The Definition of Done names the file.
