@@ -1415,15 +1415,30 @@ def receipt_path(root: Path, change: str, runner) -> Path:
     return runner.record_dir(change, root) / "availability.json"
 
 
-def report(state: dict) -> str:
+FOCUSED_REPORT_LINE = (
+    "Focused run: this report renews only the reachability its waiting seats and its free round draw from; "
+    "its snapshot, its answered seats and its stops stay unchanged. "
+    "It runs no free swarm, Flash swarm or paid ladder."
+)
+
+
+def report(state: dict, *, focused: bool = False) -> str:
+    """The selection the maintainer is shown; a focused run with history is shown what the report feeds."""
     available = state["availability"]
     lines = [
         f"Availability checked: {available['checked_at']}",
         f"Reachable: {', '.join(available['reachable']) or 'none'}",
-        f"Free swarm: {', '.join(state['free']['selected']) or 'none'}",
-        f"Flash swarm: {', '.join(state['paid']['flash']) or 'none'}",
-        f"Paid ladder: {', '.join(state['paid']['rungs']) or 'none'}",
     ]
+    if focused:
+        lines.append(FOCUSED_REPORT_LINE)
+    else:
+        lines.extend(
+            [
+                f"Free swarm: {', '.join(state['free']['selected']) or 'none'}",
+                f"Flash swarm: {', '.join(state['paid']['flash']) or 'none'}",
+                f"Paid ladder: {', '.join(state['paid']['rungs']) or 'none'}",
+            ]
+        )
     lines.extend(f"Unavailable: {model}: {reason}" for model, reason in available["failed"].items())
     lines.extend(f"Skipped: {model}: {reason}" for model, reason in available["skipped"].items())
     # A receipt of an older runner holds no warning list; its absence is no
@@ -1455,11 +1470,15 @@ def prepare(root: Path, change: str, runner) -> None:
         refusal = runner.lost_record_refusal(change, root, text)
         if refusal:
             raise runner.Refused(refusal)
-    # A maintainer's restart (ADR 0021, restart amendment) is the one way a run with history is prepared again.
-    if not runner.restarted_fresh(record, text) and (
-        runner.read_state(record, text) is not None or runner.rounds_run(record, text)
-    ):
-        raise runner.Refused("this review run already has history; preparation cannot reset its snapshot or stops.")
+    # A maintainer's restart (ADR 0021, restart amendment) is the one way a legacy run with history is
+    # prepared again. A focused run takes a fresh report for its free round and after its waiting stop
+    # (criteria 17 and 25): the report feeds only reachability, never its snapshot or stops.
+    history_refusal = runner.preparation_refusal(record, text)
+    if history_refusal is not None:
+        raise runner.Refused(history_refusal)
+    # A focused run with history is shown what this report feeds, never stages it does not run.
+    prior = None if runner.restarted_fresh(record, text) else runner.read_state(record, text)
+    focused = isinstance(prior, dict) and isinstance(prior.get("lenses_run"), dict)
     problem = runner.entry_problem(root, runner.OPENCODE)
     if problem:
         raise runner.Refused(problem)
@@ -1565,7 +1584,7 @@ def prepare(root: Path, change: str, runner) -> None:
         # here (bead coding-harness-abra). A warning grants no admission.
         **terms_evidence,
     }
-    print(report(state))
+    print(report(state, focused=focused))
     for reason in state["availability"]["terms_skipped"]:
         print(f"Paid admission skipped: {reason}")
     if not runner.stages_of(state):

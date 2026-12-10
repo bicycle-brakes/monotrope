@@ -895,6 +895,8 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/flash-spec-round/plan.md`](changes/flash-spec-round/plan.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
 | [`changes/flash-spec-round/research.md`](changes/flash-spec-round/research.md) | draft | none | 2026-12-05 | coding-harness-1ajx |
 | [`changes/flash-spec-round/spec.md`](changes/flash-spec-round/spec.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
+| [`changes/go-terms-renewal/decisions.md`](changes/go-terms-renewal/decisions.md) | draft | none | 2026-12-10 | coding-harness-zl2l |
+| [`changes/go-terms-renewal/research.md`](changes/go-terms-renewal/research.md) | draft | none | 2026-12-10 | coding-harness-zl2l |
 | [`changes/handover-at-95/research.md`](changes/handover-at-95/research.md) | draft | none | 2026-10-14 | coding-harness-l9s |
 | [`changes/harness-decide-adr/decisions.md`](changes/harness-decide-adr/decisions.md) | accepted | none | 2026-09-30 | coding-harness-3ar |
 | [`changes/harness-decide-adr/findings.md`](changes/harness-decide-adr/findings.md) | draft | partial | 2026-09-30 | coding-harness-3ar |
@@ -962,6 +964,12 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/research-currency/plan.md`](changes/research-currency/plan.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
 | [`changes/research-currency/research.md`](changes/research-currency/research.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
 | [`changes/research-currency/spec.md`](changes/research-currency/spec.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
+| [`changes/review-fewer-rounds/decisions.md`](changes/review-fewer-rounds/decisions.md) | draft | none | 2026-11-09 | coding-harness-3rtn |
+| [`changes/review-fewer-rounds/design.md`](changes/review-fewer-rounds/design.md) | draft | none | 2026-11-10 | coding-harness-3rtn |
+| [`changes/review-fewer-rounds/findings.md`](changes/review-fewer-rounds/findings.md) | draft | none | 2026-11-10 | coding-harness-3rtn |
+| [`changes/review-fewer-rounds/plan.md`](changes/review-fewer-rounds/plan.md) | draft | none | 2026-11-10 | coding-harness-3rtn |
+| [`changes/review-fewer-rounds/research.md`](changes/review-fewer-rounds/research.md) | draft | none | 2026-11-09 | coding-harness-3rtn |
+| [`changes/review-fewer-rounds/spec.md`](changes/review-fewer-rounds/spec.md) | draft | none | 2026-11-10 | coding-harness-3rtn |
 | [`changes/review-loop-deep-a/decisions.md`](changes/review-loop-deep-a/decisions.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/findings.md`](changes/review-loop-deep-a/findings.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/plan.md`](changes/review-loop-deep-a/plan.md) | draft | partial | 2026-10-25 | to be filed |
