@@ -1192,7 +1192,8 @@ attempt without work is rejected as
 `no work done` through the existing retry path, with the reason in its
 diagnostics; so is an attempt whose work cannot be measured. If every allowed
 attempt is rejected, the run exits 1 without a checkpoint commit
-(bead coding-harness-te7q).
+(bead coding-harness-te7q). The one exception is an implement attempt that
+answers with a complete stop report, described next.
 Every implement answer is saved, protected, in the worktree's git directory
 (`stage2/attempts/<change>/`, as for repair), and its absolute path is printed
 to standard error at once. A completed attempt that left no work, or whose work
@@ -1205,9 +1206,9 @@ commit. The report's first four lines from `expected:` are quoted into
 the generic no-work diagnosis. Edits an earlier attempt left, and the tree of an
 attempt whose work could not be measured, are first saved under
 `refs/stage2/attempts/`; the stop message and the findings name that ref and
-`git restore --source=<ref> --worktree -- <paths>`. If the save fails, the run
-exits 1 and leaves the tree as it is. The baseline is then restored through the
-existing safe recovery. A failed call (a call that moved HEAD is one, whatever its answer says), an incomplete report, an attempt that left
+`git restore --source=<ref> --worktree -- <paths>`. After a successful save the baseline is restored through the existing safe
+recovery; if the save fails, the run exits 1 and leaves the tree as it is,
+without a restore. A failed call (a call that moved HEAD is one, whatever its answer says), an incomplete report, an attempt that left
 work, a credential refusal or a verifier that cannot start keeps its own
 outcome (bead coding-harness-b46l).
 If an attempt fails its post-run checks, the runner quotes its diagnostics and

@@ -122,3 +122,5 @@ The model registry, prompts and other maintainer-held paths are outside this cha
 [DETAIL] S-18: Reading B. The frontmatter `updated:` stamp the runner sets in `plan.md` before a retry is the runner's own bookkeeping, like its time entries: a difference from the baseline commit that consists of that stamp alone is no earlier edit, so no ref is saved and none is named.
 
 [DETAIL] L1-7: A call that moved HEAD is a failed call whatever its answer says (criterion 6): a complete stop report beside a moved HEAD ends the run failed with exit 1, and the work is not measured for a stop. Criterion 4 applies only to a call the runner did not fail.
+
+[DETAIL] L3-1: The moved-HEAD rule is one rule of the shared attempt loop, not of a route or a verb: a call that moved HEAD is a failed call on every route (Codex or Sonnet), on the completed-call path and on the failed-call path alike, for `implement` and for `repair`. No prompt of either verb lets a model commit, so this changes no outcome a correct call has; a repair's Sonnet route that commits ends failed like its Codex routes.
