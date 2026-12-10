@@ -6867,7 +6867,9 @@ def test_a_failed_attempt_quotes_its_diagnostics_below_its_audit_line(world: Wor
         "Attempt 2 (codex) failed its post-run checks.",
     ]
     block = blocks_[0]
-    assert block[block.index("```text") + 1 : -1] == entry1, "the block does not quote the entry whole"
+    assert block[block.index("```text") + 1 : -1] == [
+        stage2.neutralize_findings_paths(line, world.root) for line in entry1
+    ], "the block does not quote the entry whole"
     lines = world.text().splitlines()
     order = [
         line_of(lines, "attempt 1 · route sonnet"),
@@ -6899,7 +6901,9 @@ def test_a_diagnostic_with_a_blank_line_before_its_stderr_tail_is_compared_whole
     assert "" in entry, "the scenario has no blank line inside the diagnostics"
     assert "Traceback: tail" in entry
     block = quote_blocks(world.text())[0]
-    assert block[block.index("```text") + 1 : -1] == entry, "the block does not quote the entry whole"
+    assert block[block.index("```text") + 1 : -1] == [
+        stage2.neutralize_findings_paths(line, world.root) for line in entry
+    ], "the block does not quote the entry whole"
 
 
 def test_each_failed_attempt_lists_only_the_files_its_model_changed(world: World) -> None:
@@ -39683,3 +39687,109 @@ def test_implement_unmeasured_stop_snapshot_failure_preserves_edits(
     assert "failed:" in err and "disk full" in err and "stopped:" not in err
     assert (world.root / "src/app.py").read_text(encoding="utf-8") == "value = 2\n"
     assert (world.root / "src/notes.txt").read_text(encoding="utf-8") == "kept\n"
+
+
+def test_stop_restore_failure_is_failed_and_recorded(world: World, monkeypatch, capsys) -> None:
+    stop_after_earlier_work(world)
+    real = stage2._git_output
+
+    def fail_restore(root, *args, **kwargs):
+        if args[0] == "restore":
+            raise stage2.Refused("restore denied")
+        return real(root, *args, **kwargs)
+
+    monkeypatch.setattr(stage2, "_git_output", fail_restore)
+    assert world.run("implement") == 1
+    assert "restore denied" in capsys.readouterr().err
+    assert "restore denied" in world.text() and "src/app.py" in world.text()
+    assert "stopped the run with its own stop report" not in world.text()
+
+
+def test_unmeasured_stop_message_explains_measurement(world: World, monkeypatch, capsys) -> None:
+    unmeasured_stop(world, monkeypatch)
+    assert world.run("implement") == 4
+    err = capsys.readouterr().err
+    assert "work was not measured" in err and "the tree could not be read" in err
+    assert "left no work" not in err
+
+
+@pytest.mark.parametrize("case", ["retry", "failed", "moved"])
+def test_implement_failure_names_answer_evidence(world: World, monkeypatch, capsys, case: str) -> None:
+    if case == "failed":
+
+        def fail(*_args, **_kwargs):
+            raise stage2.CallFailed("transport failure", partial_answer="partial")
+
+        monkeypatch.setattr(stage2, "run_work_model", fail)
+        stop_alone(world)
+    elif case == "retry":
+        script_work(world, "implement", [idle_step(), idle_step()], [GREEN] * 2)
+    else:
+        script_work(world, "implement", [idle_step(), stop_step()], [GREEN] * 2)
+        real = stage2.run_codex
+
+        def move(*args, **kwargs):
+            answer = real(*args, **kwargs)
+            (world.root / "src/app.py").write_text("value = 3\n")
+            git(world.root, "add", "src/app.py")
+            git(world.root, "commit", "-qm", "model commit")
+            return answer
+
+        monkeypatch.setattr(stage2, "run_codex", move)
+    assert world.run("implement") == 1
+    evidence = stop_evidence(world)
+    assert evidence
+    if case == "failed":
+        err = capsys.readouterr().err
+        assert str(evidence[0]) in err.split("failed:", 1)[1]
+    else:
+        assert evidence[-1].name in world.text()
+
+
+def test_stopped_block_keeps_check_diagnostics(world: World, monkeypatch) -> None:
+    monkeypatch.setattr(stage2, "verify_attempt", lambda *_args, **_kwargs: ["distinct red check"])
+    stop_alone(world)
+    assert world.run("implement") == 4
+    assert "distinct red check" in world.text()
+    assert "failed its post-run checks" not in world.text()
+
+
+def test_stop_time_write_failure_does_not_record_stop(world: World, monkeypatch) -> None:
+    stop_alone(world)
+
+    def fail(*_args, **_kwargs):
+        raise stage2.CallFailed("disk full")
+
+    monkeypatch.setattr(stage2, "persist_time_entry", fail)
+    assert world.run("implement") == 1
+    assert "stopped the run with its own stop report" not in world.text()
+    assert not attempt_refs(world)
+
+
+def test_moved_head_with_stop_answer_is_failure(world: World, monkeypatch, capsys) -> None:
+    script_work(world, "implement", [idle_step(), stop_step()], [GREEN] * 2)
+    real = stage2.run_codex
+
+    def move(*args, **kwargs):
+        answer = real(*args, **kwargs)
+        (world.root / "src/app.py").write_text("value = 3\n")
+        git(world.root, "add", "src/app.py")
+        git(world.root, "commit", "-qm", "model commit")
+        return answer
+
+    monkeypatch.setattr(stage2, "run_codex", move)
+    assert world.run("implement") == 1
+    err = capsys.readouterr().err
+    assert "moved HEAD" in err and "stopped:" not in err
+    text = world.text()
+    assert "stopped the run with its own stop report" not in text
+    assert stop_evidence(world)[-1].name in text, "the moved-HEAD record does not name the saved answer"
+
+
+def test_stop_scanner_skips_incomplete_earlier_block() -> None:
+    answer = "expected:\nfound:\nrelevant:\nproposal:\n" + STOP_ANSWER
+    assert stage2.stop_report_start(answer) == 4
+    assert stage2.stop_report_start("expected:\n" + STOP_ANSWER) == 1
+    blank_field = "expected: a\nfound:\nrelevant: c\nproposal: d\n"
+    assert stage2.stop_report_start(blank_field + STOP_ANSWER) == 4
+    assert stage2.stop_report_start(blank_field) is None

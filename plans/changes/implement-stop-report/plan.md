@@ -68,6 +68,10 @@ Explore route recorded in research: Claude Haiku 5.5 (`claude-code-plan`); the r
 
 Inspect the detached job's result with `python3 scripts/jobs.py list`; phase 6 reviews the finished change. Run the focused stage-2 tests after implementation and each repair.
 
+## Runner route — 2026-12-10
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-12-09 16:03:40–16:05:19 UTC, 99 s — draft · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -76,3 +80,6 @@ Inspect the detached job's result with `python3 scripts/jobs.py list`; phase 6 r
 2026-12-09 22:16:35–22:18:29 UTC, 114 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-09 23:09:34–23:44:16 UTC, 2082 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-09 23:44:50–2026-12-10 00:27:46 UTC, 2576 s — implement · attempt 2 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
+2026-12-10 02:10:22–02:39:16 UTC, 1734 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-10 02:40:45–03:32:57 UTC, 3132 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-10 03:33:18–04:03:50 UTC, 1832 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

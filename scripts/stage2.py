@@ -8222,14 +8222,24 @@ def stop_report_start(answer: str) -> int | None:
         for label in STOP_LABELS[1:]:
             found = next((i for i in range(marks[-1] + 1, len(lines)) if lines[i].startswith(label)), None)
             if found is None:
-                return None  # a later `expected:` line has fewer lines after it
+                break
+            if len(marks) == 1:
+                later = next((i for i in range(start + 1, found) if lines[i].startswith(STOP_LABELS[0])), None)
+                if (
+                    later is not None
+                    and not "\n".join([line[len(STOP_LABELS[0]) :], *lines[start + 1 : later]]).strip()
+                ):
+                    break
             marks.append(found)
+        if len(marks) != len(STOP_LABELS):
+            continue
         ends = [*marks[1:], len(lines)]
         for label, mark, end in zip(STOP_LABELS, marks, ends, strict=True):
             body = "\n".join([lines[mark][len(label) :], *lines[mark + 1 : end]])
             if not body.strip():
-                return None
-        return start
+                break
+        else:
+            return start
     return None
 
 
@@ -14044,7 +14054,7 @@ def run_attempts(
                         listing += f"\n- {call_error}"
                     for line in [*lifecycle_report, *broken]:
                         listing += f"\n- {LIFECYCLE_LABEL}: {line}"
-                    if retain_answer and evidence is not None:
+                    if (retain_answer or stop_report) and evidence is not None:
                         listing += f"\n- the attempt's protected answer is saved at {evidence}"
                     write_runner_record(
                         quote_block(
@@ -14096,7 +14106,7 @@ def run_attempts(
                     ended += f"; {call_failure_advice}"
                 for line in [*lifecycle_report, *broken]:
                     ended += f"; {LIFECYCLE_LABEL}: {line}"
-                if retain_answer and evidence is not None:
+                if (retain_answer or stop_report) and evidence is not None:
                     ended += f"\nthe attempt's protected answer is saved at {evidence}"
                 raise CallFailed(ended) from error
             # What the attempt itself left in findings.md, read before the runner's scan below can append
@@ -14372,49 +14382,6 @@ def run_attempts(
                 first_lines = answer.splitlines()[stop_at : stop_at + STOP_QUOTE_LINES]
                 stop_lines = protect_diagnostics("\n".join(first_lines), key).splitlines()
                 where = evidence or ""
-                # What an earlier attempt left, and a tree whose work was not measured, are saved
-                # before the baseline comes back; a save that fails ends the run with the tree as it is.
-                if work_unmeasured is not None or earlier_edits(root, baseline, ctx):
-                    try:
-                        saved = save_attempt(root, baseline, ctx.change, f"{verb}-attempt-{attempt}")
-                    except OSError as save_error:
-                        saved = f"saving the attempt failed ({save_error})"
-                    found_ref = re.match(r"the attempt is saved at (\S+) \(", saved)
-                    if found_ref is None:
-                        raise CallFailed(
-                            f"the attempt reported a stop, but {saved}; the worktree was not restored and stands "
-                            f"as the attempt left it; the attempt's protected answer is saved at {where}"
-                        )
-                    stop_ref = found_ref.group(1)
-                    stop_recovery = (
-                        f"the edits are saved at {stop_ref}; restore selected files with "
-                        f"`git restore --source={stop_ref} --worktree -- <paths>`"
-                    )
-                parts = [
-                    f"- the attempt stopped and reported why; the first {STOP_QUOTE_LINES} lines of its report:",
-                    *stop_lines,
-                    f"- the attempt's protected answer is saved at {where}",
-                ]
-                if work_unmeasured is not None:
-                    parts.append(
-                        f"- {NO_WORK}: the runner could not measure whether the attempt produced work "
-                        f"({work_unmeasured})"
-                    )
-                if stop_recovery:
-                    parts.append(f"- {stop_recovery}")
-                stop_listing = protect_diagnostics("\n".join(parts), key)
-                write_runner_record(
-                    quote_block(
-                        attempt_block(attempt, route, stop_listing, protect_files(files, key), stopped=True),
-                        key,
-                        whole=[
-                            line
-                            for line in stop_listing.splitlines()
-                            if (where and where in line) or (stop_ref and stop_ref in line)
-                        ],
-                        root=root,
-                    )
-                )
             elif problems:
                 previous_failures = failed_test_ids(problems)
                 # The restore notes stand first, then the format line: the next model learns that its
@@ -14427,7 +14394,7 @@ def run_attempts(
                     *(f"{SCOPE_LABEL}: {line}" for line in scope_lines),
                     *problems,
                 ]
-                if retain_answer and evidence is not None:
+                if (retain_answer or stop_report) and evidence is not None:
                     # The locator stands last, so tailing the listing keeps it even where the
                     # displayed diagnostics are cut (spec, criterion 7).
                     problems.append(f"the attempt's protected answer is saved at {evidence}")
@@ -14542,11 +14509,79 @@ def run_attempts(
             if terminal_failure is not None:
                 raise terminal_failure
             if stop_at is not None:
+                # What an earlier attempt left, and a tree whose work was not measured, are saved
+                # before the baseline comes back; a save that fails ends the run with the tree as it is.
+                if work_unmeasured is not None or earlier_edits(root, baseline, ctx):
+                    try:
+                        saved = save_attempt(root, baseline, ctx.change, f"{verb}-attempt-{attempt}")
+                    except OSError as save_error:
+                        saved = f"saving the attempt failed ({save_error})"
+                    found_ref = re.match(r"the attempt is saved at (\S+) \(", saved)
+                    if found_ref is None:
+                        raise CallFailed(
+                            f"the attempt reported a stop, but {saved}; the worktree was not restored and stands "
+                            f"as the attempt left it; the attempt's protected answer is saved at {where}"
+                        )
+                    stop_ref = found_ref.group(1)
+                    stop_recovery = (
+                        f"the edits are saved at {stop_ref}; restore selected files with "
+                        f"`git restore --source={stop_ref} --worktree -- <paths>`"
+                    )
+                parts = [
+                    f"- the attempt stopped and reported why; the first {STOP_QUOTE_LINES} lines of its report:",
+                    *stop_lines,
+                    f"- the attempt's protected answer is saved at {where}",
+                ]
+                if work_unmeasured is not None:
+                    parts.append(
+                        f"- {NO_WORK}: the runner could not measure whether the attempt produced work "
+                        f"({work_unmeasured})"
+                    )
+                parts.extend(
+                    f"- {line}"
+                    for line in [
+                        *([FINDINGS_RESTORED] if findings_restored else []),
+                        *(f"{LIFECYCLE_LABEL}: {line}" for line in lifecycle_report),
+                        *(f"{FORMAT_LABEL}: {line}" for line in formatted),
+                        *(f"{SCOPE_LABEL}: {line}" for line in scope_lines),
+                        *(p for p in problems if p not in work_problems),
+                    ]
+                )
+                if stop_recovery:
+                    parts.append(f"- {stop_recovery}")
+                stop_listing = protect_diagnostics("\n".join(parts), key)
                 # No retry and no checkpoint: the baseline comes back through the existing safe
                 # recovery, the runner's findings and the saved evidence stay.
                 restored = restore_baseline(root, baseline, allowed, ignored_before, verb=verb)
+                restore_failed = restored.startswith("restoring the worktree to ") and " failed (" in restored
+                if restore_failed:
+                    failure_listing = protect_diagnostics(f"- {restored}", key)
+                    write_runner_record(
+                        quote_block(
+                            attempt_block(attempt, route, failure_listing, protect_files(files, key)), key, root=root
+                        )
+                    )
+                    raise CallFailed(restored)
+                write_runner_record(
+                    quote_block(
+                        attempt_block(attempt, route, stop_listing, protect_files(files, key), stopped=True),
+                        key,
+                        whole=[
+                            line
+                            for line in stop_listing.splitlines()
+                            if (where and where in line) or (stop_ref and stop_ref in line)
+                        ],
+                        root=root,
+                    )
+                )
                 ended_lines = [
-                    f"attempt {attempt} ({route}) reported a stop and left no work; no further attempt started "
+                    f"attempt {attempt} ({route}) reported a stop; "
+                    + (
+                        f"work was not measured ({work_unmeasured}); "
+                        if work_unmeasured is not None
+                        else "left no work; "
+                    )
+                    + "no further attempt started "
                     "and no checkpoint was made.",
                     *stop_lines,
                     f"the attempt's protected answer is saved at {evidence}",
@@ -14652,7 +14687,7 @@ def run_attempts(
                     raise
                 if after_commit is not None:
                     after_commit()
-                if retain_answer and evidence is not None:
+                if (retain_answer or stop_report) and evidence is not None:
                     print(f"{verb}: the attempt's protected answer is saved at {evidence}")
                 print(f"{verb}: verified and committed · route {route} · attempt {attempt}")
                 return
