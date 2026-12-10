@@ -1,0 +1,832 @@
+---
+title: "Decisions — one-model-registry"
+class: architectural
+status: draft
+implementation_status: none
+date: 2026-12-03
+last_reviewed: 2026-12-03
+updated: 2026-12-09
+supersedes: null
+superseded_by: null
+bead: coding-harness-wq1m
+owner: Data Architect
+provenance: ai-drafted-reviewed
+review: {status: pending, approved_by: null, approved_at: null}
+produced_by: {kind: llm-session, name: claude-code, version: "Opus 5.5, 2026-12-03"}
+tags: [decisions, interview]
+---
+
+# one model registry — Decisions
+
+Phase 1a, held with the maintainer in German on 2026-12-03 in three grouped
+questions: the six recommendations, their downsides with hermes-runner (Q-1 to
+Q-7), and eight remaining details (Q-8 to Q-15). Each group was answered as a
+whole. The maintainer saw the plain summaries recorded here, not the 83
+research items one by one; the assignment of items to answers is the agent's.
+
+## Q-1 · One registry file that only the maintainer changes
+
+asked: 2026-12-03
+answer: "Yes: one registry file, reserved as human-decided in provenance.yaml. provenance.yaml stays the path-to-class map. Whether the registry is a file of its own or a section of model-endpoints.yaml is left to the spec. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-2
+  - 15b5502a0248b6dd28b20240d1544e00/H-3
+  - 15b5502a0248b6dd28b20240d1544e00/H-5
+  - 15b5502a0248b6dd28b20240d1544e00/H-12
+  - 15b5502a0248b6dd28b20240d1544e00/H-15
+  - 15b5502a0248b6dd28b20240d1544e00/H-20
+  - 15b5502a0248b6dd28b20240d1544e00/H-25
+  - 15b5502a0248b6dd28b20240d1544e00/H-28
+  - 15b5502a0248b6dd28b20240d1544e00/H-31
+  - 15b5502a0248b6dd28b20240d1544e00/H-32
+  - 15b5502a0248b6dd28b20240d1544e00/H-35
+  - 15b5502a0248b6dd28b20240d1544e00/H-38
+  - 15b5502a0248b6dd28b20240d1544e00/H-43
+  - 15b5502a0248b6dd28b20240d1544e00/H-45
+  - 15b5502a0248b6dd28b20240d1544e00/H-58
+  - 15b5502a0248b6dd28b20240d1544e00/H-63
+  - 15b5502a0248b6dd28b20240d1544e00/H-69
+  - 15b5502a0248b6dd28b20240d1544e00/H-70
+  - 15b5502a0248b6dd28b20240d1544e00/H-72
+  - 15b5502a0248b6dd28b20240d1544e00/H-73
+  - 15b5502a0248b6dd28b20240d1544e00/H-82
+context: |
+  Topic: which file declares the model of each step and who may change it.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: model choices stand in runner code, prompts and model-endpoints.yaml.
+  Repository change: one registry file and its provenance.yaml entry.
+  Architecture change: one human-held declaration.
+
+In the context of model choices spread over code, prompts and configuration, facing a choice between agents changing models and only the maintainer doing so, we decided one registry file that only the maintainer changes, to achieve one place to read and change a model, accepting that every model change waits for the maintainer. — 2026-12-03
+
+## Q-2 · Scope of the registry and of the prompts
+
+asked: 2026-12-03
+answer: "Yes: the registry covers all runner steps and the research swarm; prompts and docs are checked against it, not generated. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-16
+  - 15b5502a0248b6dd28b20240d1544e00/H-17
+  - 15b5502a0248b6dd28b20240d1544e00/H-18
+  - 15b5502a0248b6dd28b20240d1544e00/H-19
+  - 15b5502a0248b6dd28b20240d1544e00/H-23
+  - 15b5502a0248b6dd28b20240d1544e00/H-33
+  - 15b5502a0248b6dd28b20240d1544e00/H-40
+  - 15b5502a0248b6dd28b20240d1544e00/H-60
+  - 15b5502a0248b6dd28b20240d1544e00/H-65
+  - 15b5502a0248b6dd28b20240d1544e00/H-67
+  - 15b5502a0248b6dd28b20240d1544e00/H-77
+  - 15b5502a0248b6dd28b20240d1544e00/H-81
+context: |
+  Topic: which steps the registry covers and how prompts follow it.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: ten prompt files carry model or effort lines of their own.
+  Repository change: registry, runner and the checks over prompts and docs.
+  Architecture change: one source for the model of each step.
+
+In the context of prompts that repeat model names, facing a choice between generating and checking them, we decided checking them against the registry, to achieve prompts that stay readable and cannot drift unnoticed, accepting that a model change also edits the prompts. — 2026-12-03
+
+## Q-3 · One admission check that refuses missing or expired records
+
+asked: 2026-12-03
+answer: "Yes: one shared admission check for every provider; a missing or expired record is refused. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-1
+  - 15b5502a0248b6dd28b20240d1544e00/H-7
+  - 15b5502a0248b6dd28b20240d1544e00/H-9
+  - 15b5502a0248b6dd28b20240d1544e00/H-39
+  - 15b5502a0248b6dd28b20240d1544e00/H-49
+  - 15b5502a0248b6dd28b20240d1544e00/H-53
+  - 15b5502a0248b6dd28b20240d1544e00/H-54
+  - 15b5502a0248b6dd28b20240d1544e00/H-68
+  - 15b5502a0248b6dd28b20240d1544e00/H-78
+context: |
+  Topic: how a provider is admitted.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: admission checks stand in three runner modules.
+  Repository change: one admission function that reads the existing endpoint list.
+  Architecture change: one fail-closed admission point.
+
+In the context of admission rules spread over three modules, facing a choice between refusing and falling back silently, we decided one shared check that refuses, to achieve no call under unread or expired terms, accepting that a step can stand still because of it. — 2026-12-03
+
+## Q-4 · Implement and repair leave Z.ai
+
+asked: 2026-12-03
+answer: "Yes: implement and repair no longer run through Z.ai, but through OpenCode Go, then Codex, then Sonnet. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-50
+  - 15b5502a0248b6dd28b20240d1544e00/H-52
+  - 15b5502a0248b6dd28b20240d1544e00/H-55
+  - 15b5502a0248b6dd28b20240d1544e00/H-66
+context: |
+  Topic: the routes for implement and repair.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: both can still reach Z.ai, whose terms expire on 2026-12-08.
+  Repository change: initial registry values and the endpoint tests.
+  Architecture change: Z.ai leaves these two steps.
+
+In the context of Z.ai terms that expire on 2026-12-08, facing a choice between renewing and leaving, we decided OpenCode Go, then Codex, then Sonnet, to achieve routes that keep working after that date, accepting more load on the OpenCode Go, Codex and Claude quotas. — 2026-12-03
+
+## Q-5 · One new ADR and six amendments
+
+asked: 2026-12-03
+answer: "Yes: class architectural, one new ADR with the next free number at merge, and short amendments to ADRs 0007, 0011, 0016, 0017, 0020 and 0021. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-21
+  - 15b5502a0248b6dd28b20240d1544e00/H-22
+  - 15b5502a0248b6dd28b20240d1544e00/H-27
+  - 15b5502a0248b6dd28b20240d1544e00/H-29
+  - 15b5502a0248b6dd28b20240d1544e00/H-30
+  - 15b5502a0248b6dd28b20240d1544e00/H-36
+  - 15b5502a0248b6dd28b20240d1544e00/H-51
+  - 15b5502a0248b6dd28b20240d1544e00/H-57
+  - 15b5502a0248b6dd28b20240d1544e00/H-80
+context: |
+  Topic: how the decision is recorded.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: six ADRs carry routing rules.
+  Repository change: docs/adr/, one new file and six amendments.
+  Architecture change: the registry becomes an accepted decision.
+
+In the context of routing rules in six ADRs, facing a choice between one new ADR with amendments and a declaration change only, we decided one new ADR and six short amendments, to achieve one decision the old ones point to, accepting a large pull request that takes the maintainer more time. — 2026-12-03
+
+## Q-6 · A test refuses drift between registry and runner
+
+asked: 2026-12-03
+answer: "Yes: a test reports when registry and runner disagree, proven by a planted fault. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-4
+  - 15b5502a0248b6dd28b20240d1544e00/H-59
+  - 15b5502a0248b6dd28b20240d1544e00/H-61
+  - 15b5502a0248b6dd28b20240d1544e00/H-64
+context: |
+  Topic: what notices a disagreement between registry and runner.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: several tests each check a part.
+  Repository change: the existing model tests are extended.
+  Architecture change: one blocking drift check.
+
+In the context of a declaration and a runner that can disagree, facing a choice between a report and a blocking test, we decided a blocking test, to achieve no silent drift, accepting that every disagreement turns CI red. — 2026-12-03
+
+## Q-7 · hermes-runner stays outside
+
+asked: 2026-12-03
+answer: "Yes: the configuration of hermes-runner stays outside the registry. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-41
+  - 15b5502a0248b6dd28b20240d1544e00/H-42
+  - 15b5502a0248b6dd28b20240d1544e00/H-46
+  - 15b5502a0248b6dd28b20240d1544e00/H-47
+  - 15b5502a0248b6dd28b20240d1544e00/H-48
+  - 15b5502a0248b6dd28b20240d1544e00/H-83
+research_neighbours: {keep: [], drop: [plans/changes/hermes-runner/spec.md], add: []}
+context: |
+  Topic: whether the separate agent hermes-runner is governed too.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: it has its own model setting and an unfinished spec.
+  Repository change: none for hermes-runner.
+  Architecture change: none.
+
+In the context of a separate agent with its own model setting, facing a choice between including it and leaving it out, we decided leaving it out, to achieve a smaller change that does not wait for it, accepting that its model is maintained separately. — 2026-12-03
+
+## Q-8 · The review models stay ordered by cost
+
+asked: 2026-12-03
+answer: "Yes: the order of the review models stays derived from their cost. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-13
+  - 15b5502a0248b6dd28b20240d1544e00/H-44
+  - 15b5502a0248b6dd28b20240d1544e00/H-71
+context: |
+  Topic: who orders the review-loop models.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: the runner orders them by the declared cost value.
+  Repository change: none to the order.
+  Architecture change: none.
+
+In the context of a ladder derived from declared cost, facing a choice between that order and a declared list, we decided keeping the derived order, to achieve no second order to maintain, accepting that the order cannot be set freely. — 2026-12-03
+
+## Q-9 · Codex effort stays as in the code
+
+asked: 2026-12-03
+answer: "Yes: draft and review high, repair medium; the values in the code hold, and they move into the registry. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-24
+  - 15b5502a0248b6dd28b20240d1544e00/H-62
+context: |
+  Topic: which effort Codex uses per step.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: the comment and the values in the code disagree.
+  Repository change: the comment is corrected and the values move into the registry.
+  Architecture change: none.
+
+In the context of a comment and values that disagree, facing a choice between the two, we decided the values in the code, to achieve unchanged behavior, accepting that repairs are thought through less thoroughly. — 2026-12-03
+
+## Q-10 · A fixed file, no routing service
+
+asked: 2026-12-03
+answer: "Yes: a fixed, checked-in file instead of automatic model routing. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-6
+  - 15b5502a0248b6dd28b20240d1544e00/H-8
+  - 15b5502a0248b6dd28b20240d1544e00/H-75
+  - 15b5502a0248b6dd28b20240d1544e00/H-76
+context: |
+  Topic: whether models are chosen from a file or at run time.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: the runner reads fixed routes.
+  Repository change: a static registry file.
+  Architecture change: no routing service.
+
+In the context of fixed routes today, facing a choice between a static file and a routing service, we decided a static file, to achieve choices that can be read and reviewed, accepting no spontaneous adaptation beyond the declared fallbacks. — 2026-12-03
+
+## Q-11 · Research judge and spec-review fallback move in
+
+asked: 2026-12-03
+answer: "Yes: the models of the research judge and the spec review move into the registry. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-14
+  - 15b5502a0248b6dd28b20240d1544e00/H-34
+context: |
+  Topic: where the research and spec-review models are declared.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: they stand in blocks of model-endpoints.yaml and in code.
+  Repository change: both move into the registry.
+  Architecture change: the registry becomes their only owner.
+
+In the context of two declarations beside the registry, facing a choice between moving and keeping them, we decided moving them, to achieve one owner for every model choice, accepting a larger rebuild. — 2026-12-03
+
+## Q-12 · Known limits of interactive sessions stay
+
+asked: 2026-12-03
+answer: "Yes: the documented limits of interactive sessions stay accepted. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-74
+context: |
+  Topic: the limits of the interactive session verb.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: a model switched inside a session gets no new leak check.
+  Repository change: none.
+  Architecture change: none.
+
+In the context of documented limits of interactive sessions, facing a choice between accepting them and building a new boundary, we decided accepting them, to achieve a bounded change, accepting that a model switched there gets no new leak check. — 2026-12-03
+
+## Q-13 · Old model names stay as history
+
+asked: 2026-12-03
+answer: "Yes: old model names in ADRs stay as history. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-56
+context: |
+  Topic: what happens to old model names in ADRs.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: ADRs 0016 and 0017 still name an earlier model.
+  Repository change: none to the old names.
+  Architecture change: none.
+
+In the context of ADRs that name earlier models, facing a choice between rewriting and keeping them, we decided keeping them, to achieve an unchanged record of past decisions, accepting that a reader may take them for current. — 2026-12-03
+
+## Q-14 · Two pull requests above 800 lines
+
+asked: 2026-12-03
+answer: "Yes: above 800 lines the change is split into two pull requests. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-26
+  - 15b5502a0248b6dd28b20240d1544e00/H-37
+context: |
+  Topic: how the change is delivered.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: pull requests above 800 lines are hard to review.
+  Repository change: one or two pull requests.
+  Architecture change: none.
+
+In the context of a change that may grow large, facing a choice between one and two pull requests, we decided two above 800 lines, to achieve pull requests that can be reviewed, accepting that the maintainer merges twice. — 2026-12-03
+
+## Q-15 · The failed vulnerability search is no evidence
+
+asked: 2026-12-03
+answer: "Yes: the failed search for vulnerabilities does not count as evidence. (maintainer answered on 2026-12-03 (AskUserQuestion), shown with its downside)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 15b5502a0248b6dd28b20240d1544e00/H-10
+  - 15b5502a0248b6dd28b20240d1544e00/H-11
+  - 15b5502a0248b6dd28b20240d1544e00/H-79
+context: |
+  Topic: whether the failed vulnerability lookup supports a conclusion.
+  Intention: the spec of the model registry needs this answer, and the Z.ai terms expire on 2026-12-08.
+  Today: the lookup returned empty pages.
+  Repository change: none.
+  Architecture change: none.
+
+In the context of a lookup that returned empty pages, facing a choice between using and discarding it, we decided discarding it as evidence, to achieve no conclusion from an unread source, accepting that known incidents stay unknown. — 2026-12-03
+
+## Q-16 · Ambiguity S-1
+
+asked: 2026-12-03
+answer: "Reading A — maintainer answered on 2026-12-04 (chat, question 3 of 12): the exceptions of the terms check stay and are named in the spec; Codex and Claude need no model reading."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-1 of the first spec review, facing two readings, we decided on the exceptions stay, to settle the spec, accepting a check that differs by call — 2026-12-04
+
+
+## Q-17 · Ambiguity S-2
+
+asked: 2026-12-03
+answer: "Reading B — maintainer answered on 2026-12-04 (chat, question 3 of 12): the free review models stay exempt from the terms reading, as named in ADR 0021."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-2 of the first spec review, facing two readings, we decided on the free models stay exempt, to settle the spec, accepting a check that differs by call — 2026-12-04
+
+
+## Q-18 · Ambiguity S-3
+
+asked: 2026-12-03
+answer: "Reading A — maintainer answered on 2026-12-04 (chat, question 4 of 12): when admission refuses a route, the runner goes on to the next declared route with a notice. Added the same day: a model call that fails because a usage limit is reached or the provider cannot be reached also goes on to the next route; any other failure stops."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-3 of the first spec review, facing two readings, we decided on go on with a notice, to settle the spec, accepting a replacement may run where a stop was expected — 2026-12-04
+
+
+## Q-19 · Ambiguity S-4
+
+asked: 2026-12-03
+answer: "Seats filled by cost stay — maintainer answered on 2026-12-04 (chat, question 5 of 12): research seats and review models are still filled by cost, only from the registry."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-4 of the first spec review, facing two readings, we decided on cost-filled seats from the registry, to settle the spec, accepting the model of those seats is not fixed in advance — 2026-12-04
+
+
+## Q-20 · Ambiguity S-5
+
+asked: 2026-12-03
+answer: "Reading A — maintainer answered on 2026-12-04 (chat, question 5 of 12): the runner reads its routes from the registry and keeps no second list."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-5 of the first spec review, facing two readings, we decided on one list, to settle the spec, accepting no independent second declaration to compare — 2026-12-04
+
+
+## Q-21 · Ambiguity S-6
+
+asked: 2026-12-03
+answer: "Maintainer answered on 2026-12-04 (chat, questions 1 and 13): explore for bounded changes and spikes runs on Haiku (built in coding-harness-364q); the last draft fallback is Sonnet, Opus reviews the spec; ADR 0016 decision 4 is amended with the registry ADR."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-6 of the first spec review, facing two readings, we decided on Haiku explores, Sonnet drafts as fallback, to settle the spec, accepting more Claude quota — 2026-12-04
+
+
+## Q-22 · Ambiguity S-7
+
+asked: 2026-12-03
+answer: "Reading A — maintainer answered on 2026-12-04 (chat, question 6 of 12), against the recommendation: the registry also covers phases done by hand; their model names in the guides are kept in step by a check against the registry."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-7 of the first spec review, facing two readings, we decided on hand steps are covered, to settle the spec, accepting nothing can enforce the model of a step done by hand — 2026-12-04
+
+
+## Q-23 · Ambiguity S-8
+
+asked: 2026-12-03
+answer: "The exception stays — maintainer answered on 2026-12-04 (chat, question 3 of 12): online research carries public data and keeps its exception from the allowlist, named in the spec."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry.
+  Intention: the redraft needs them.
+  Today: the spec allows two readings each (spec-review round 1).
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-8 of the first spec review, facing two readings, we decided on the public-data exception stays, to settle the spec, accepting a check that differs by call — 2026-12-04
+
+
+## Orchestrator `[DETAIL]` resolutions for round-1 spec review (S-9..S-12, 2026-12-05)
+
+- **[DETAIL] S-9:** OpenCode Go joins implement and repair only when a write-capable, confined route for it exists; until then it serves reviews and research only.
+- **[DETAIL] S-10:** implement uses Codex at effort `medium`, as built in `coding-harness-364q`; the registry holds that value.
+- **[DETAIL] S-11:** repair stays Codex, then Sonnet (maintainer, 2026-12-04, question 2 of 12); the registry changes no repair route.
+- **[DETAIL] S-12:** the Z.ai deadline is met by `coding-harness-364q` on its own; this change carries no deadline.
+- **[DETAIL] Kit (maintainer, 2026-12-04):** models and routes are declared per repository; no model name or home path is fixed in code; the kit manifest and the empty-repository probe cover the registry.
+
+## Q-24 · Ambiguity S-13 (round 2): failures that are neither a limit nor an unreachable provider
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): the existing retries stay (draft Codex, Codex, fallback; repair Codex, Codex, Sonnet); the new rule only adds moving on after a limit or an unreachable provider."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-13 of the second spec review, facing two readings, we decided that the existing retries stay and the new rule only adds moving on after a limit, to keeps what works tonight, accepting two kinds of moving on — 2026-12-06
+
+## Q-25 · Ambiguity S-16 (round 2): where cost-filled seats come from
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): the registry names the policy per seat (cost-filled on opencode-go); the candidates are that endpoint's admitted models; the legacy flash_swarm list goes."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-16 of the second spec review, facing two readings, we decided that the registry names the policy per seat and the candidates are the endpoint's admitted models, to one list less to keep in step, accepting a seat follows the catalog — 2026-12-06
+
+## Q-26 · Ambiguity S-17 (round 2): free research seats
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): free research seats belong to the free class like the free review models and keep its exemption."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-17 of the second spec review, facing two readings, we decided that free research seats keep the free class exemption, to keep the public seats running, accepting an unread terms record for public data — 2026-12-06
+
+## Q-27 · Ambiguity S-18 (round 2): Haiku on OpenCode Go
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): the exemption follows the endpoint, so Haiku on Go needs a Go terms record."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-18 of the second spec review, facing two readings, we decided that the exemption follows the endpoint, to the operator decides what happens to the data, accepting a terms record per route — 2026-12-06
+
+## Q-28 · Ambiguity S-19 (round 2): routes coding-harness-364q builds
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): #504 has merged; the registry takes over its route values unchanged."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-19 of the second spec review, facing two readings, we decided that the registry takes over the #504 route values unchanged, to one source and nothing built twice, accepting the values move once — 2026-12-06
+
+## Q-29 · Ambiguity S-22 (round 2): what the guide check covers
+
+asked: 2026-12-05
+answer: "Ja (A) — maintainer answered on 2026-12-06 (chat): the Model lines of the prompts, the routing tables and current effort clauses; dated history stays out."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-22 of the second spec review, facing two readings, we decided that the guide check covers Model lines, routing tables and current effort clauses, to catch what misleads without false alarms on history, accepting old names stay in dated records — 2026-12-06
+
+## Q-30 · Ambiguity S-23 (round 2): the registry and the kit
+
+asked: 2026-12-05
+answer: "Settled by the maintainer's kit rule of 2026-12-06 (chat, coding-harness-coaa: every central YAML travels into a receiving repository and is defined there), proposed for S-23 and not objected: the registry travels with the kit as a skeleton each repository fills."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: open readings in the spec of the model registry (spec-review round 2).
+  Intention: round 3 is the last spec review; the redraft needs them.
+  Today: the spec allows two readings each.
+  Repository change: spec.md, then model-registry.yaml and the runner.
+  Architecture change: the registry decided on 2026-12-03, nothing beyond it.
+
+In the context of S-23 of the second spec review, facing two readings, we decided that the registry travels with the kit as a skeleton each repository fills, to follow the rule for every central YAML, accepting a receiving repository must fill it — 2026-12-06
+
+## Orchestrator `[DETAIL]` resolutions for round-2 spec review (S-14, S-15, S-20, S-21, S-24, 2026-12-07)
+
+- **[DETAIL] S-14:** a usage limit or an unreachable endpoint is recognised per endpoint by the patterns the registry declares for it (exit status and output text of the Codex CLI, Claude Code and Pi); a failure no pattern matches follows the retries of Q-24.
+- **[DETAIL] S-15:** a phase done by hand records `manual` and carries no time limit or attempt count; a research-swarm seat takes its limits from `research-swarm-limits.yaml`.
+- **[DETAIL] S-20:** the refutations name the route, not Z.ai: AC17 is refuted when exploration runs any model other than the declared one; the same for AC18 and AC6.
+- **[DETAIL] S-21:** the detector catches a model-id literal under `scripts/` outside the registry reader, drawn from the ids the registry declares; tests and dated history are out; the planted case uses an id from the registry, not one the test author chooses.
+- **[DETAIL] S-24:** lines count as added plus deleted in the diff, without tests and generated files; about 800 means a soft limit of 800 and a hard limit of 1,000.
+
+## Orchestrator resolutions for round-3 spec review (S-25, S-29, S-30, S-31, 2026-12-07)
+
+The readings S-26, S-27 and S-28 go to the maintainer.
+
+- **[DETAIL] S-25:** the round-2 detail S-24 contradicted the maintainer's answer Q-14 and is withdrawn: Q-14 governs — above 800 lines (added plus deleted, without tests and generated files) the change is split into two pull requests; there is no band up to 1,000.
+- **[DETAIL] S-29:** #504 did not move the draft fallback, which is still GLM (`glm-5.4`, effort `max`). The Z.ai subscription ends on 2026-12-08, so this change builds the draft fallback route on Sonnet and the registry declares it; until this change merges, a draft after two failed Codex attempts stops with a named reason instead of calling GLM.
+- **[DETAIL] S-30:** AC3 gains a refuting case: a shared admission decision that refuses a free review or free research call, or admits a call whose record is missing, is refuted even when every path runs through it.
+- **[DETAIL] S-31:** AC12 states both requirements as claims with their own refuting cases: a `flash_swarm` block still read by any code, and a cost-filled seat whose candidates are not exactly the endpoint's admitted models.
+
+## Q-31 · Reading S-26 (round 3): the models of the agents under .claude/agents/
+
+asked: 2026-12-07
+answer: "A — maintainer answered on 2026-12-07 12:40 UTC (chat): the registry also lists the models of the agents under .claude/agents/; a test fails when an agent's frontmatter model differs from the registry. Accepted downside: adding an agent means adding its registry entry."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review row S-26 of `one-model-registry` — agent frontmatter models.
+  Intention: every model choice is to live in one registry; agent files name their model in their own frontmatter.
+  Today: each file under `.claude/agents/` declares its model; no check ties it to a central place.
+  Repository change: registry entries for the agents and a test that compares frontmatter with the registry.
+  Architecture change: the registry becomes the source for agent models too.
+
+In the context of agent files that name their model in frontmatter, facing a second place for model choices beside the registry, we decided that the registry lists the agents' models and a test holds the frontmatter equal, to keep one source of model choices, accepting that a new agent needs its registry entry — 2026-12-07
+
+## Q-32 · Reading S-27 (round 3): kit-probe entries that carry a model id
+
+asked: 2026-12-07
+answer: "A — maintainer answered on 2026-12-07 12:41 UTC (chat): catalog-sync also rewrites the kit-probe entries (REIST_NICHT keys, cap) that carry a model id, in the same lean catalog pull request. Accepted downside: catalog-sync writes into scripts/kit/probe.py; a mistake there shows only in that PR's tests."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review row S-27 of `one-model-registry` — kit-probe exemption keys with model ids.
+  Intention: a model change must not leave stale model ids in the kit probe.
+  Today: `scripts/kit/probe.py` holds keys and a cap that name model ids by hand.
+  Repository change: `catalog-sync` rewrites those entries in the same lean catalog pull request.
+  Architecture change: none beyond the catalog-sync verb's write set.
+
+In the context of kit-probe keys that name model ids, facing stale ids after a catalog change, we decided that catalog-sync rewrites them in the same lean catalog pull request, to keep the probe current with the registry, accepting that catalog-sync writes into scripts/kit/probe.py — 2026-12-07
+
+## Q-33 · Reading S-28 (round 3): the --seats override of prepare-explore
+
+asked: 2026-12-07
+answer: "A (revised) — maintainer answered on 2026-12-07 12:44 UTC (chat): --seats holds for that one run only and is recorded in the run record; it accepts only models declared in the registry whose terms are read and valid; a lasting change goes through the lean catalog PR. Accepted downside: a model not yet in the registry cannot be used in an emergency before its PR merges."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review row S-28 of `one-model-registry` — the `--seats` override.
+  Intention: a per-run seat choice must not become a second model registry.
+  Today: `prepare-explore --seats TRIO=MODELS` accepts any model for a run.
+  Repository change: `--seats` is checked against the registry (declared, terms read and valid) and recorded in the run record.
+  Architecture change: none — the registry gives the default; the override is per run.
+
+In the context of the per-run seat override, facing models chosen outside the registry, we decided that --seats holds for one run, is recorded, and accepts only registry models with valid terms, to keep the registry the only lasting source, accepting that an unregistered model waits for its catalog PR — 2026-12-07
+
+## Q-34 · Criterion 23 moves to the catalog-sync change
+
+asked: 2026-12-07
+answer: "Ja — maintainer answered on 2026-12-07 (chat): criterion 23 (catalog-sync updates the model-bearing kit-probe exemption keys and their cap) and its test move to the change that builds catalog-sync (bead coding-harness-zypf). Accepted downside: a model id that changes before that change lands can leave a stale kit-probe entry."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: criterion 23 of `one-model-registry` — keeping the kit probe's model-bearing exemption keys current.
+  Intention: two implement attempts on 2026-12-07 stopped without work; one reason (measured by a reproduction that kept Sonnet's answer) was that the ledger owes a test for `catalog-sync`, which does not exist at this head.
+  Today: the spec assigns the update to `catalog-sync`; the command is built by bead coding-harness-zypf.
+  Repository change: criterion 23 and `tests/test_kit_probe.py::test_catalog_sync_updates_model_keys_and_cap` leave this change; bead coding-harness-zypf carries them.
+  Architecture change: none — one writer for those entries stays.
+
+In the context of an implement attempt that owes a test for a command no change has built yet, facing a blocked lane, we decided that criterion 23 and its test move to the catalog-sync change, to let the registry be built now, accepting that a kit-probe entry can go stale until catalog-sync lands — 2026-12-07
+
+## Q-35 · The change is split in two
+
+asked: 2026-12-07
+answer: "Ja — maintainer answered on 2026-12-07 (chat): one-model-registry is split. Part 1 (this change, bead coding-harness-wq1m): registry reader, shared admission, every runner and swarm route resolved from the registry, fallback orders, agent and --seats checks (criteria 1-9, 12, 14-19, 21, 22, 24). Part 2 (bead coding-harness-1nuy): runner and documentation drift checks, ADR 0027 and the routing-ADR amendments, the kit registry skeleton, the flash_swarm removal (criteria 10, 11, 13, 20, 25). Accepted downside: a second change folder with its own spec."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the size of `one-model-registry` for one implement attempt.
+  Intention: two attempts stopped without work on 2026-12-07; one attempt owed 24 ledger tests, some of which need held edits (flash_swarm removal, held prompt and AGENTS.md lines) that an attempt may not make, and the ledger has no form for a second-PR slice.
+  Today: one change folder with 24 open criteria; plan step 8 already foresaw two pull requests above 800 lines.
+  Repository change: criteria 10, 11, 13, 20 and 25 move to bead coding-harness-1nuy; plan steps 4, 6 and 7 move with them.
+  Architecture change: none — the target stays; only the order changes.
+
+In the context of an implement attempt that owes more tests than one attempt can honestly prove, facing a blocked lane and a Z.ai fallback that ends on 2026-12-08, we decided to split the change into a part 1 that builds the registry, shared admission and route resolution and a part 2 that adds drift checks, the kit skeleton, the flash_swarm removal and the ADRs, to let part 1 run now, accepting a second change folder with its own spec — 2026-12-07
+
+## Q-36 · Fourth spec-review round
+
+asked: 2026-12-07
+answer: "authorized — maintainer answered on 2026-12-07 (chat): Ja. Opus 5.5 reviews the part-1 spec once more after the split (Q-35) and the move of criterion 23 (Q-34); after this round the change is re-sliced, never reviewed a fifth time."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the spec review of `one-model-registry` part 1.
+  Intention: the spec body changed after round three (criterion 23 moved, criteria 10, 11, 13, 20 and 25 moved to part 2); the runner refuses implement on a spec its newest review did not read, and three rounds are the limit without the maintainer's grant.
+  Today: three spec-review rounds have run; implement was refused before any model call on 2026-12-07.
+  Repository change: one more `spec-review` run and its rows in `findings.md`.
+  Architecture change: none.
+
+In the context of a part-1 spec that changed after the third review round, facing a runner that will not implement an unreviewed spec, we decided to authorize one fourth spec-review round, to let implement start on a reviewed spec, accepting about half an hour of review before implementation — 2026-12-07
+
+## Q-37 · Reading S-32 (round 4): a recognized usage limit on the first of two routes of one endpoint
+
+asked: 2026-12-07
+answer: "B (Empfehlung): Anbieter am Limit überspringen. Nach 'Limit erreicht' geht es direkt zu Sonnet. — after a recognized limit the runner skips the remaining entries of the same endpoint and goes to the next endpoint. (The orchestrator first recorded A from a bare 'A' sent before an interruption; the maintainer corrected it the same evening.)"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the fallback order when a provider reports that its limit is reached.
+  Intention: for draft and repair the declared order is Codex, Codex again, then Sonnet; the second Codex attempt is meant for a first attempt that fails in substance. The spec did not say what happens when Codex is at its limit on the first attempt, which happened several times in recent nights.
+  Today: the runner follows the list; Sonnet comes after the second failed Codex attempt.
+  Repository change: after a recognized limit the runner skips every further entry of the same endpoint and takes the next endpoint's route; criterion 6's order gains this stated exception, criterion 16's "next declared route" is the next entry of another endpoint.
+  Architecture change: none — a rule inside route selection.
+
+In the context of a recognized usage limit on the first of two routes of the same endpoint, facing a choice between working the list through and skipping the limited endpoint, we decided that a recognized limit skips the remaining entries of that endpoint, to keep a night run from waiting on an exhausted quota, accepting a stated exception to the order rule — 2026-12-07
+
+## Q-38 · Reading S-33 (round 4): which models `--seats` accepts
+
+asked: 2026-12-07
+answer: "B — every model the endpoint admits in model-endpoints.yaml whose data terms are read and valid; not only ids written in model-registry.yaml."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the switch --seats, with which the maintainer sets the models of the research seats for one run.
+  Intention: Q-33 said --seats accepts only "registry-declared models with valid terms"; the registry names almost no Go model, because the cost-filled seats are filled per run from the endpoint's list — read literally, --seats could choose almost nothing.
+  Today: --seats accepts any model.
+  Repository change: --seats is checked against model-endpoints.yaml (admitted models with read data terms and their expiry); criterion 22's "registry-declared" reads "admitted by the endpoint under the registry's policy".
+  Architecture change: none — the registry holds the rule, the endpoint list holds which models are admitted.
+
+In the context of a per-run seat override, facing a registry that names no Go model for the cost-filled seats, we decided that --seats accepts every model the endpoint admits with read, valid terms, to keep the override usable and safe, accepting that the check reads the endpoint list beside the registry — 2026-12-07
+
+## Q-39 · Reading S-34 (round 4): free models and `--seats`
+
+asked: 2026-12-07
+answer: "B — the existing exemption holds here too: a free model the preparation admits for research may also be chosen by hand with --seats."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the free models of the Go catalog (ids ending in -free).
+  Intention: two rules contradicted each other — free research models are exempt from terms reading (criterion 3, Q-26), while --seats requires read and valid terms (criterion 22, Q-38); read literally, --seats would refuse every free model, also one the preparation itself offers.
+  Today: --seats accepts any model.
+  Repository change: the free-class exemption of criterion 3 counts as meeting criterion 22's terms condition; its extent stays as today.
+  Architecture change: none.
+
+In the context of a seat override that asks for read terms, facing free research models that are exempt from terms reading, we decided that the existing exemption holds for --seats too, to apply one rule whether the system or the maintainer picks the model, accepting that a free model without a terms record can be chosen by hand within today's exemption — 2026-12-07
+
+## Q-40 · Reading S-35 (round 4): one admission list or one per purpose
+
+asked: 2026-12-07
+answer: "Ich hätte gerne eine zentrale Liste, in der sollen aber die unterschiedlichen Zwecke als Untergruppen möglich sein — a third way beside the two offered: one central list of admitted models, with the purposes as subgroups."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: which Go models come into question for which task.
+  Intention: the spec speaks of "the endpoint's admitted models" as one set, while opencode-go has three today — the review ladder (the list modelle with a terms reading), research (any model with a modelle_terms record) and the free round (ids ending in -free minus exclusions); the free and Flash rounds are deliberate subsets (ADR 0021). Offered: A one shared set for everything, B one set per purpose as today (recommended).
+  Today: three lists in different places of model-endpoints.yaml, read by different code.
+  Repository change (the orchestrator's reading of the answer, to confirm in the draft): one list per endpoint in the endpoint declaration, each model once with its data terms and the purposes it is admitted for (review ladder, research, free round, Flash round); the purpose sets are derived from that one list, and the registry names purposes, not models, for its cost-filled seats. Which models serve which purpose does not change.
+  Architecture change: one declared source for admission per endpoint instead of three; its readers (ladder, research admission, free stage) read the purposes.
+
+In the context of three admission lists for one endpoint, facing a criterion that assumed one, we decided on one central list with the purposes as subgroups, to have one place where a model is admitted and still keep purpose-specific sets, accepting that the endpoint declaration and its three readers are restructured — 2026-12-07
+
+## Q-41 · Reading S-36 (round 4): the code that still reads the `flash_swarm` block
+
+asked: 2026-12-07
+answer: "A — part 1 removes every code read of the flash_swarm block; the block stays as dead lines until part 2 deletes it."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the legacy flash_swarm entry of the endpoint declaration, three fixed models for the second review round.
+  Intention: the split (Q-35) moved the block's removal to part 2, but two places in the runner still read it (new_state, which refuses without it, and skipped_models); part 1's spec did not say what happens to them.
+  Today: the block exists and the runner refuses to start a loop without it.
+  Repository change: part 1 moves both reads to the central admission list (Q-40, the Flash round as a purpose); the old block is no longer read; part 2 deletes it.
+  Architecture change: none beyond Q-40.
+
+In the context of a legacy block whose removal moved to part 2, facing runner code that still reads it, we decided that part 1 removes every read and leaves the dead block for part 2, to let part 1 meet its own criterion and keep part 2 from breaking the runner, accepting dead lines in the declaration for a short time — 2026-12-07
+
+## Q-42 · Reading S-37 (round 4): whether limits, attempts and pauses are read from the registry
+
+asked: 2026-12-07
+answer: "A, ich möchte zentrale Lösungen — the registry governs: the runner reads time limits, attempt counts and retry pauses from it only."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the values that say how long a model call may take, how often it is repeated and how long the pause between is.
+  Intention: the bootstrapped registry holds these values (spec review: 30 minutes, 2 attempts, 30 seconds), and the same values still stand in the spec_review block of model-endpoints.yaml and as constants in the runner; the spec did not say which place governs.
+  Today: the old places govern; the registry is not read yet.
+  Repository change: the runner reads these values from the registry only; the spec_review block and the constants in code go. The research swarm's time limits stay in research-swarm-limits.yaml, as decided earlier.
+  Architecture change: the registry is the one source for limits as well.
+
+In the context of the same limit declared in two places, facing a registry meant to end such drift, we decided that the registry governs limits, attempts and pauses, to have central solutions and let each project set its limits where it sets its models, accepting that part 1 touches more of the runner — 2026-12-07
+
+## Q-43 · Row S-39 (round 4): who supplies the limit patterns for Codex and Claude
+
+asked: 2026-12-07
+answer: "A — part 1 delivers measured patterns for openai-codex and claude-code-plan, read from the logs of recent runs, each with the run it was seen in; an endpoint for which no log shows a limit keeps an empty list, and that is reported."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: recognizing "limit reached" from a provider's failure text, which Q-37 needs to skip a limited endpoint.
+  Intention: only opencode-go has a pattern today; the bootstrapped registry holds empty lists for Codex and Claude, so Q-37's rule would never run on draft, implement and repair — where Codex reaches its limit at night.
+  Today: the runner does not recognize a Codex or Claude limit as such.
+  Repository change: the registry gains patterns taken from real failure texts in the retained run logs, each with its evidence.
+  Architecture change: none — the patterns stand centrally in the registry, per endpoint.
+
+In the context of a skip rule that needs to recognize a limit, facing empty pattern lists for the two endpoints that matter most, we decided that part 1 delivers patterns measured from real logs, to make the rule work from the start without guessing, accepting an empty list where no log shows a limit — 2026-12-07
+
+## Q-44 · Reading S-40 (round 4): the 800-line rule after the split
+
+asked: 2026-12-07
+answer: "Ja (A) — the rule applies to each part by itself: a part 1 above 800 added plus deleted lines (without tests and generated files) becomes two pull requests, the first with the registry reader and shared admission, the second with the routes in the runner."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the rule that an implementation above 800 changed lines is split into two pull requests (Q-14).
+  Intention: the change is already split into part 1 and part 2 (Q-35), and the answers of 2026-12-07 enlarged part 1 (central admission list with purposes, limits from the registry, limit patterns); the spec did not say whether the rule applies again. The maintainer asked whether the limit is still sensible; the orchestrator's answer: the models can read more, the limit protects the human reader, the cheap reviewers, the cost of a late finding and conflicts in scripts/stage2.py; whether larger diffs get worse reviews here is not measured.
+  Today: part 1 is planned as one pull request.
+  Repository change: part 1 is cut at a verified border into two pull requests when it exceeds 800 lines.
+  Architecture change: none.
+
+In the context of a part 1 that grew past the size one pull request should have, facing a rule whose reach after the split was unclear, we decided that the 800-line rule applies to each part by itself, to keep each pull request readable and separately reviewable, accepting one more pass through review and CI — 2026-12-07
+
+## Q-45 · Row S-41 (round 4): the prompt lines that still name GLM, and part 1's Definition of Done
+
+asked: 2026-12-07
+answer: "A — part 1 corrects the three prompt lines (prompts/02-spec.md, 02b-design.md, 03-plan.md: 'GLM 5.3 after two failed attempts') together with the Sonnet draft fallback; the orchestrator edits these held files by hand. The automatic comparison of prompts and registry stays in part 2."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: three phase prompts that still name GLM as the draft's fallback.
+  Intention: part 1 replaces that fallback by Sonnet (criterion 18); the prompt files are held paths an implement attempt may not edit, and the check that compares prompts with the registry comes in part 2; the spec did not say whether part 1 edits the lines. The Z.ai subscription ends on 2026-12-08, so the lines are wrong from then on.
+  Today: the prompts name GLM.
+  Repository change: the three lines change in part 1's pull request, by the orchestrator. Part 1's Definition of Done loses what moved to part 2 (drift tests, ADR 0027 and the amendments) — settled by the orchestrator as clean-up, with S-38's wording of criterion 1.
+  Architecture change: none.
+
+In the context of prompts that name a fallback part 1 removes, facing held files an attempt may not edit, we decided that part 1 corrects the three lines by the orchestrator's hand, to have code and prompts say the same from the merge on, accepting a hand edit of held files before part 2's automatic check exists — 2026-12-07

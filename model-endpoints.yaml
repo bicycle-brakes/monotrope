@@ -186,31 +186,32 @@ endpunkte:
     residenz: anbieter-erklaert
     abrechnung: abonnement
     darf_sehen: [framework]
-    # A set: the order here does not count. The runner orders the paid ladder
-    # by `anfragen_5h` in `modelle_terms` (Go page, "Estimated requests", Go
-    # column, requests per 5 hours; more is cheaper), descending, ties by id.
-    modelle:
-      - deepseek-v4.1-flash
-      # longcat-2.0 left the ladder on 2026-11-13 (maintainer: too slow; bead coding-harness-363r.2)
-      - glm-5.3-flash
-      - qwen3.8-flash
-      - gpt-6-luna
-      - claude-haiku-5-5
-      - minimax-m3
-      - mimo-v2.6-pro
-      - glm-5.2  # not reachable since 2026-10-30 (prepare-loop: 403, access disabled); kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)
-      - mimo-v2.5  # not reachable since 2026-10-30 (prepare-loop: 410, deprecated); kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)
-      - mimo-v2.5-pro  # not reachable since 2026-10-30 (prepare-loop: 410, deprecated); kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)
-      - mimo-v2.6-flash
-      - qwen3.7-plus
-      - gpt-5.6-luna
-      - gemini-4-argon
-      - kimi-k3.1-pro
-      - minimax-m3.1-flash
-      - step-5-preview
-      - beam-free
+    # The paid ladder is ordered by `anfragen_5h` in `modelle_terms` (Go page,
+    # "Estimated requests", Go column, requests per 5 hours; more is cheaper),
+    # descending, ties by id.
+    # ONE CENTRAL LIST (maintainer, 2026-12-07, decision Q-40 of
+    # plans/changes/model-registry-core): every Go model stands once in
+    # `modelle_terms`, with its terms reading and the purposes it is admitted
+    # for in `purposes`. The purpose subgroups are derived from this list:
+    #   research              a research-swarm seat or finder may use it
+    #   review_ladder         a paid rung of the review loop (phase 4b)
+    #   flash                 the Flash round: every admitted paid ladder model;
+    #                         a prepared run takes the three cheapest reachable,
+    #                         otherwise the first three by cost
+    #   spec_review_fallback  may stand in for Opus in the spec review (phase 2a)
+    # The free subgroup is not listed: it stays live discovery of ids ending in
+    # `-free` under `free_stage`, whose `exclude` list is the one shared
+    # exclusion list for the review loop's free round and the research swarm's
+    # free seats. A record marked `uebersprungen` stays a member of its
+    # subgroups, so its skip is reported and its refusal names the skip, but
+    # it is never selected while the mark stands. Which model a step uses is
+    # not decided here but in `model-registry.yaml`. The former separate lists
+    # `opencode-go.modelle` and `research_swarm.online_free` are removed
+    # (2026-12-09, bead coding-harness-wq1m); `flash_swarm` and the
+    # `spec_review` block go with part 2 (bead coding-harness-1nuy).
     modelle_terms:
       deepseek-v4.1-flash:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-11-30"
         valid_until: "2026-12-31"
         quelle: "privacy table of the Go page, https://opencode.ai/v2/docs/console/go/ (https://opencode.ai/docs/go redirects there)"
@@ -220,6 +221,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       mimo-v2.6-pro:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/v2/docs/console/go/ (https://opencode.ai/docs/go redirects there); re-read 2026-11-03: 'MiMo-V2.6-Pro | Not used | 0 days', no end date stated, so gelesen plus 30 days (ADR 0022)"
@@ -229,6 +231,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       longcat-2.0:
+        purposes: [research]
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
@@ -238,6 +241,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       glm-5.3-flash:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-12-06"
         valid_until: "2027-01-05"
         quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer"
@@ -247,6 +251,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
       qwen3.8-flash:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-12-06"
         valid_until: "2027-01-05"
         quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer"
@@ -256,6 +261,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
       gpt-6-luna:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         uebersprungen: "2026-11-06"
         grund: "Responses API measured 2026-11-06 (grok-4.7), but this model answered 403 \"Model access is disabled\""
         gelesen: "2026-12-06"
@@ -267,6 +273,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
       claude-haiku-5-5:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         uebersprungen: "2026-11-06"
         grund: "Messages API measured 2026-11-06, but this model refuses Pi's request: 400 \"thinking.type.enabled is not supported for this model; use thinking.type.adaptive\" (a Pi adapter setting, bead coding-harness-36za evidence)"
         gelesen: "2026-12-06"
@@ -278,6 +285,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
       minimax-m3:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-12-06"
         valid_until: "2027-01-05"
         quelle: "re-read 2026-12-06 — retention: privacy table of the Go page, https://opencode.ai/docs/go; training: column 'Trains on your data' (No) of the console privacy tab, https://opencode.ai/console/go#privacy, read by the maintainer"
@@ -288,6 +296,7 @@ endpunkte:
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-06 (the table moved to https://opencode.ai/console/go#limits); valid_until covers the terms reading only"
       # Not reachable since 2026-10-30: prepare-loop got 403, access disabled; kept, marked (kimi-admission Q-3).
       glm-5.2:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
@@ -298,6 +307,7 @@ endpunkte:
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       # Not reachable since 2026-10-30: prepare-loop got 410, deprecated; kept, marked (kimi-admission Q-3).
       mimo-v2.5:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
@@ -308,6 +318,7 @@ endpunkte:
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       # Not reachable since 2026-10-30: prepare-loop got 410, deprecated; kept, marked (kimi-admission Q-3).
       mimo-v2.5-pro:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
@@ -317,6 +328,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       mimo-v2.6-flash:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
@@ -326,6 +338,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       qwen3.7-plus:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
@@ -335,6 +348,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       gpt-5.6-luna:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         uebersprungen: "2026-11-06"
         grund: "Responses API measured 2026-11-06 (grok-4.7), but this model answered 403 \"Model access is disabled\""
         gelesen: "2026-11-14"
@@ -346,6 +360,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       gemini-4-argon:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         uebersprungen: "2026-10-30"
         grund: "wire API not measured (the Go page names the Google endpoint; its measurement is bead coding-harness-twdu); the live catalog of 2026-11-08 lists gemini-4-argon again"
         gelesen: "2026-11-14"
@@ -354,6 +369,7 @@ endpunkte:
         aufbewahrung: "0 days"
         training: "Not used"
       kimi-k3.1-pro:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         uebersprungen: "2026-10-30"
         grund: "not in the live Go catalog (2026-10-30)"
         gelesen: "2026-11-14"
@@ -365,6 +381,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       minimax-m3.1-flash:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go; re-read 2026-11-08: 'MiniMax M3.1 Flash | Not used | 0 days'; listed in the live Go catalog 2026-11-08; endpoint OpenAI-compatible chat completions"
@@ -374,6 +391,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       step-5-preview:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go; re-read 2026-11-08: 'Step 5 Preview | Not used | 0 days'; listed in the live Go catalog 2026-11-08; endpoint OpenAI-compatible chat completions"
@@ -383,6 +401,7 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       beam-free:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
         uebersprungen: "2026-10-30"
         grund: "not in the live Go catalog (2026-10-30)"
         gelesen: "2026-11-14"
@@ -404,7 +423,7 @@ endpunkte:
     # coding-harness-mkg, measured 2026-10-16 and still on 2026-10-19), so every
     # review loop stopped after round 1. `mimo-v2.6-pro` takes the third place.
     # The maintainer reports it answering again on 2026-10-22; it returns to the
-    # `modelle` set, and the availability preparation probes it before every run.
+    # review ladder (`purposes` in `modelle_terms`), and the availability preparation probes it before every run.
     # `longcat-2.0` left the Flash swarm on 2026-11-13: it timed out on all three
     # online topics of a research swarm run that day (maintainer: too slow, bead
     # coding-harness-363r.2); `glm-5.3-flash` takes its place.
@@ -507,7 +526,7 @@ endpunkte:
       version `tools/pi/package.json` declares, the repository's own install
       (ADR 0019) — only. The loop runs until a round is clean (ADR 0021):
       round 1 is the discovered free-model swarm, round 2 the parallel
-      `flash_swarm`, then one eligible `modelle` id per round, cheapest first:
+      Flash swarm (the `flash` subgroup), then one eligible `review_ladder` model per round, cheapest first:
       the runner orders the set by `anfragen_5h` descending, ties by id, a
       model without the value last and named. A Flash member that fails is
       replaced by the cheapest admitted model not in the round and not yet
@@ -614,7 +633,7 @@ endpunkte:
 # `finder_merge`, nimmt der Lauf still das Modell von `judge`
 # (scripts/stage2_availability.py); wer `judge` aendert, aendert also auch den
 # Merge der Finder. Der Block aendert
-# NICHT die Reihenfolge von `opencode-go.modelle` — die bleibt die Leiter der
+# NICHT die Reihenfolge der `review_ladder`-Modelle in `modelle_terms` — die bleibt die Leiter der
 # Review-Schleife (phase 4b).
 research_swarm:
   paid_endpoint: claude-code-plan
@@ -630,8 +649,8 @@ research_swarm:
   # Analysis Intelligence Index, read live at each preparation, and a
   # recommendation. The orchestrator asks the maintainer which models to use
   # before the run; a different answer goes back as `prepare-explore --seats`
-  # and is never silently replaced. A `modelle_terms` record alone admits a Go
-  # model for research; `opencode-go.modelle` stays the review ladder. Go seats
+  # and is never silently replaced. A `modelle_terms` record admits a Go
+  # model for research when its `purposes` name `research`. Go seats
   # name no model since 2026-10-21: the Flash models change too often (Q-18).
   repository_seats:
     - {endpoint: opencode-go}
@@ -648,17 +667,8 @@ research_swarm:
     max_age_seconds: 900
     exclude_until: []
     measured_wire_apis: [openai-completions, anthropic-messages, openai-responses]
-  # The research swarm's free rule keeps the same exclusions as the review
-  # loop's free stage (maintainer, 2026-11-13; bead coding-harness-363r.2):
-  # iceman-contributor-free may train on request data (decision Q-12 of
-  # 2026-10-17, Go privacy table read 2026-11-06), and the longcat models left
-  # for good on 2026-11-13 as too slow. Until one shared exclusion list exists,
-  # an exclusion added above is added here as well.
-  online_free:
-    provider: opencode-go
-    suffix: "-free"
-    include: []
-    exclude: [iceman-contributor-free, longcat-2.5-free, longcat-2.5-preview-free, hy4-flash-free, step-5-preview-free, cat-jam-free]
+  # The research swarm's free seats read `opencode-go.free_stage`, the one
+  # shared free rule (bead coding-harness-wq1m).
 
 # ---------------------------------------------------------------------------
 # The spec review's call settings (phase 2a, `stage2.py spec-review`)
@@ -669,8 +679,8 @@ research_swarm:
 # exit, the call limit, an empty or unreadable answer) the runner waits
 # `pause_seconds` and retries Opus once; a second failure runs the fallback
 # model through the runner's Pi on `fallback_endpoint`, after the leak check.
-# The fallback must be a model the endpoint's `modelle` admits with a current
-# terms reading. Switching the fallback model is one value: an existing
+# The fallback must be a model the endpoint's `modelle_terms` admits with the
+# `spec_review_fallback` purpose and a current terms reading. Switching the fallback model is one value: an existing
 # fallback block keeps the model it records, so a switch never voids a written
 # review. `fallback_endpoint` itself admits only `opencode-go` today; the runner
 # refuses any other endpoint.
