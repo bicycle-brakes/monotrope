@@ -916,6 +916,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/night-allow-list/plan.md`](changes/night-allow-list/plan.md) | draft | none | 2026-12-04 | coding-harness-oswk |
 | [`changes/night-allow-list/research.md`](changes/night-allow-list/research.md) | draft | none | 2026-12-04 | coding-harness-oswk |
 | [`changes/night-allow-list/spec.md`](changes/night-allow-list/spec.md) | draft | none | 2026-12-04 | coding-harness-oswk |
+| [`changes/one-verify-per-tree/research.md`](changes/one-verify-per-tree/research.md) | draft | none | 2026-12-10 | coding-harness-8etv |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |
