@@ -820,9 +820,12 @@ def parity_problems(registry: model_registry.Registry) -> list[str]:
     )
     routes("implement", registry.step("implement"), listed_routes("implement"))
     routes("repair", registry.step("repair"), listed_routes("repair"))
+    # The verdict call lives in `_review_verdict`, which `review` calls after its budget checks
+    # (review-fewer-rounds); both are read so the route is found wherever it stands.
     review_calls = [
         call
-        for call in calls("review", "begin_call")
+        for function in ("review", "_review_verdict")
+        for call in calls(function, "begin_call")
         if isinstance(call.args[1], ast.Constant) and call.args[1].value == "review"
     ]
     routes(
@@ -905,7 +908,7 @@ def test_draft_parity_detects_removed_active_route(monkeypatch: pytest.MonkeyPat
     [
         ("explore", "        endpoint = HAIKU\n"),
         ("spec_review", "run_fallback_review(\n"),
-        ("review", '    begin_call(ctx, "review", CODEX, prompt)\n'),
+        ("_review_verdict", '    begin_call(ctx, "review", CODEX, prompt, reason=scope_note)\n'),
         ("implement", '            (CODEX, None, "codex", "first implement post-run check failed"),\n'),
         ("repair", '            (CODEX, None, "codex-repair", "first Codex post-run check failed"),\n'),
     ],
