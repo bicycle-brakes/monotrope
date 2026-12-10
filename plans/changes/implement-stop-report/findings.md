@@ -1965,7 +1965,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | `scripts/stage2.py` | In `earlier_edits`, `worktree_tree`, `run_attempts`, `restore_baseline`: If an earlier failed attempt creates only an ignored file and the next attempt reports a stop with no measured work, `earlier_edits` excludes that file and skips the snapshot. Baseline restoration then deletes the ignored file without saving it under a recovery ref. Earlier attempts’ new files must be saved before restoration. Mechanism: ignored-files-omitted-from-snapshot-decision; Choke point: `earlier_edits` (criterion 14) | Codex | taken — returning mechanism (loop row L6-1 fixed the snapshot's content, not the decision to take one), taken as a class: every place that decides whether an attempt left work behind, or that restores the baseline, counts ignored files the attempt created, so no restoration deletes a file that no recovery ref holds | — |
+| F-1 | MAJOR | SPEC | base | `scripts/stage2.py` | In `earlier_edits`, `worktree_tree`, `run_attempts`, `restore_baseline`: If an earlier failed attempt creates only an ignored file and the next attempt reports a stop with no measured work, `earlier_edits` excludes that file and skips the snapshot. Baseline restoration then deletes the ignored file without saving it under a recovery ref. Earlier attempts’ new files must be saved before restoration. Mechanism: ignored-files-omitted-from-snapshot-decision; Choke point: `earlier_edits` (criterion 14) | Codex | fixed — tests/test_stage2.py::test_stop_saves_ignored_file_from_earlier_attempt | — |
 
 Reviewed commit: f2482362adeafd3784ee98b558d3d8905e343ee9
 
@@ -2118,3 +2118,24 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-10: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1509 files, 7377 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1509 files, 7380 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +16 -3
+> - `tests/test_stage2.py` +37 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/implement-stop-report/plan.md, plans/changes/implement-stop-report/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - F-1: tests/test_stage2.py::test_stop_saves_ignored_file_from_earlier_attempt: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/implement-stop-report/attempt-1-20261210T101644039116Z-26b0c6f2.md
+> ```
+
+Stage-2 call, 2026-12-10: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1509 files, 7385 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/implement-stop-report/plan.md, plans/changes/implement-stop-report/spec.md — unchanged

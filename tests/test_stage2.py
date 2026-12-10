@@ -39961,3 +39961,40 @@ def test_stop_after_ledger_only_retry_has_no_snapshot(world: World, capsys: pyte
     assert attempt_refs(world) == []
     assert "refs/stage2/attempts/" not in capsys.readouterr().err
     assert "refs/stage2/attempts/" not in world.text()
+
+
+def test_stop_saves_ignored_file_from_earlier_attempt(world: World) -> None:
+    """An ignored file from a rejected attempt survives the later stop in a recovery ref."""
+    seeded_pending_entry(world)
+    assert stage2.prepare_derived(world.root, os.environ.copy()) == []
+    (world.root / ".gitignore").write_text("cache/\n", encoding="utf-8")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "ignore cache and seed derived files")
+    script_work(
+        world, "implement", [{"stdout": "done", "plant": {"cache/result": "saved\n"}}, stop_step()], [STOP_RED, GREEN]
+    )
+    assert world.run("implement") == stage2.STOP_CODE
+    refs = attempt_refs(world)
+    assert len(refs) == 1, "the ignored file needs a recovery ref before restoration"
+    try:
+        content = git(world.root, "show", f"{refs[0]}:cache/result")
+    except subprocess.CalledProcessError:
+        pytest.fail("the recovery ref must contain the ignored file")
+    assert content == "saved"
+    assert not (world.root / "cache/result").exists()
+
+
+def test_earlier_edits_counts_new_ignored_file(world: World) -> None:
+    (world.root / ".gitignore").write_text("cache/\n", encoding="utf-8")
+    git(world.root, "add", ".gitignore")
+    git(world.root, "commit", "--quiet", "-m", "ignore cache")
+    baseline = git(world.root, "rev-parse", "HEAD")
+    ignored_before = stage2.ignored_snapshot(world.root)
+    (world.root / "cache").mkdir()
+    (world.root / "cache/result").write_text("saved\n", encoding="utf-8")
+    ctx = stage2.Context(world.root, "demo", world.plan.parent, "demo-1")
+    try:
+        found = stage2.earlier_edits(world.root, baseline, ctx, ignored_before=ignored_before)
+    except TypeError as error:
+        pytest.fail(f"the snapshot decision must account for newly ignored files: {error}")
+    assert found, "a newly ignored file must trigger a recovery snapshot"

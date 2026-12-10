@@ -8244,9 +8244,18 @@ def stop_report_start(answer: str) -> int | None:
     return None
 
 
-def earlier_edits(root: Path, baseline: str, ctx: Context, clearings: Sequence[ClearingEvidence] = ()) -> bool:
-    """Measure baseline differences, discounting only documented runner bookkeeping."""
+def earlier_edits(
+    root: Path,
+    baseline: str,
+    ctx: Context,
+    clearings: Sequence[ClearingEvidence] = (),
+    *,
+    ignored_before: dict[Path, tuple[int, int]] | None = None,
+) -> bool:
+    """Measure baseline differences, including ignored files created during the run."""
     try:
+        if ignored_before is not None and ignored_snapshot(root).keys() - ignored_before.keys():
+            return True
         base = _git_output(root, "rev-parse", f"{baseline}^{{tree}}").strip()
         after = worktree_tree(root)
         fields = _git_bytes(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", base, after).split(
@@ -14558,7 +14567,11 @@ def run_attempts(
             if stop_at is not None:
                 # What an earlier attempt left, and a tree whose work was not measured, are saved
                 # before the baseline comes back; a save that fails ends the run with the tree as it is.
-                if work_unmeasured is not None or earlier_edits(root, baseline, ctx, run_clearings):
+                if (
+                    work_unmeasured is not None
+                    or ignored_before is None
+                    or earlier_edits(root, baseline, ctx, run_clearings, ignored_before=ignored_before)
+                ):
                     try:
                         new_ignored = (
                             ignored_snapshot(root).keys() - ignored_before.keys() if ignored_before is not None else ()
