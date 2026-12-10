@@ -3326,3 +3326,18 @@ Reviewer session: codex 01a25d97-ec4e-7171-b681-c2c4eb50bbd0 — a fresh session
 Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1521 files, 7338 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1521 files, 7381 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | base | scripts/stage2_review_policy.py:521 | If `lens_seats` is malformed, for example `"two"`, policy validation raises a `TypeError` while subtracting 1 instead of refusing with a diagnostic naming the offending field. A malformed declaration must be rejected before any model call with the field identified. Mechanism: invalid-policy-type-crash; Choke point: validate_policy (criterion 5) | Codex | taken — as a class: every field of the review policy that validate_policy computes with is checked for its type first, and a wrong type is refused by a diagnostic that names the field, before any model call; not only `lens_seats` | — |
+
+Reviewed commit: a10e38e516e53bef337bcc912a7a86137bb6568e
+
+Phase 6 budget route: authorization maintainer-2026-12-10-1 · mechanism Fifth verdict P6-1 repaired: every lens of a focused round reads one frozen revision · repair revision a10e38e516e53bef337bcc912a7a86137bb6568e
+
+Phase 6 verdict: codex 01a25f83-88de-70d1-a0e1-ac0a7881f85a, 2026-12-10
+Reviewer session: codex 01a25f83-88de-70d1-a0e1-ac0a7881f85a — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
