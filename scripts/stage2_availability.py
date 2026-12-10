@@ -830,13 +830,9 @@ class _ProbeAudit(list[str]):
 class _Selection:
     """One preparation: model outcomes, the substitute pool and the lazy, unique probes."""
 
-    def __init__(self, root, change, runner, data, rule, catalog, seats=None) -> None:
+    def __init__(self, root, change, runner, data, rule, catalog, seats) -> None:
         self.root, self.change, self.runner, self.rule = root, change, runner, rule
-        # The trios this preparation seats: the registry's layout with any one-run choice, else the declaration's.
-        layout = seats or {
-            "repository": data["research_swarm"].get("repository_seats", []),
-            "online": data["research_swarm"].get("online_seats", []),
-        }
+        layout = seats
         self.data = data
         self.go = _endpoint(data, GO) or {}
         self.catalog = {item["id"]: item for item in catalog["models"]}
@@ -1188,20 +1184,12 @@ def seat_class(root: Path, runner, label: str) -> str:
     return registry_of(root, runner).seat(label)["data_class"]
 
 
-def registry_layout(registry, label: str, endpoint_layout: list[dict], notices: list[str]) -> list[dict]:
-    """One trio's seats: the registry's declared count and pinned preferred seats, else the endpoint layout.
-
-    A declared `count` always wins: the preferred seats first, then open seats of the policy's endpoint up to
-    the count. While the declaration omits a count (a transition only) the existing endpoint layout is used
-    and a notice says so.
-    """
+def registry_layout(registry, label: str) -> list[dict]:
+    """Build a trio from its registry count and preferred seats."""
     seat = registry.seat(label)
     count = seat.get("count")
     if count is None:
-        notices.append(
-            f"research seats {label}: the registry declares no count; the endpoint layout is used until it does."
-        )
-        return [dict(item) for item in endpoint_layout]
+        raise model_registry.RegistryError(f"research seats {label}: registry declares no count")
     pinned = [{"endpoint": item["endpoint"], "model": item["model"]} for item in seat.get("preferred", [])]
     return [*pinned, *({"endpoint": seat["endpoint"]} for _ in range(count - len(pinned)))]
 
@@ -1331,13 +1319,10 @@ def prepare_research(
     neighbours = given_neighbours(root, change, runner)
     runner.require_pi()
     block = data["research_swarm"]
-    notices: list[str] = []
-    layout = {
-        label: registry_layout(registry, label, block.get(f"{label}_seats", []), notices)
-        for label in ("repository", "online")
-    }
-    for notice in notices:
-        print(f"Notice: {notice}")
+    try:
+        layout = {label: registry_layout(registry, label) for label in ("repository", "online")}
+    except model_registry.RegistryError as error:
+        raise runner.Refused(f"model-registry.yaml is refused: {error}") from error
     seats = chosen_seats(layout, choice, runner, root)
     # The one-run choice, kept on the run's identity line: every seat the maintainer's `--seats` put in place.
     overrides = override_record(seats)

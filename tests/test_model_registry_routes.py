@@ -27,6 +27,7 @@ import stage2  # noqa: E402
 import stage2_availability as availability  # noqa: E402
 import stage2_research_run  # noqa: E402
 import stage2_routes  # noqa: E402
+import stage2_swarm  # noqa: E402
 from terms_fixtures import admissible_terms  # noqa: E402
 from test_model_registry_admission import declaration, entry_of, write_declaration  # noqa: E402
 from test_stage2 import (  # noqa: E402
@@ -498,7 +499,7 @@ def layout(tmp_path: Path, count: int | None = 3, preferred: str = "claude-haiku
             seat["count"] = count
 
     root = plant(tmp_path, change)
-    return availability.registry_layout(model_registry.load(root), "repository", [{"endpoint": GO}] * 3, [])
+    return availability.registry_layout(model_registry.load(root), "repository")
 
 
 def override_root(tmp_path: Path) -> Path:
@@ -524,14 +525,13 @@ def test_research_trio_layout_uses_registry(tmp_path: Path) -> None:
         else []
     )
     assert other[0]["model"] == "claude-sonnet-5-5"
-    # Transition only: a missing count keeps the endpoint layout and says so.
-    notes: list[str] = []
-    (tmp_path / "none").mkdir()
-    root = plant(tmp_path / "none", lambda d: d["research_swarm"]["seats"]["repository"].pop("count", None))
-    kept = availability.registry_layout(
-        model_registry.load(root), "repository", [{"endpoint": GO}, {"endpoint": GO, "model": "x"}], notes
-    )
-    assert kept == [{"endpoint": GO}, {"endpoint": GO, "model": "x"}] and "no count" in notes[0]
+    # A missing count must be refused for either trio, even if an old layout exists.
+    for label in ("repository", "online"):
+        missing = tmp_path / f"missing-{label}"
+        missing.mkdir()
+        root = plant(missing, lambda d, label=label: d["research_swarm"]["seats"][label].pop("count", None))
+        with pytest.raises(model_registry.RegistryError, match=label):
+            availability.registry_layout(model_registry.load(root), label)
     # The reader refuses a count that is no positive whole number or smaller than the preferred list.
     for bad in (0, -1, "3", 2.5, True):
         (tmp_path / f"bad-{bad!r}").mkdir()
@@ -552,6 +552,17 @@ def test_research_trio_layout_uses_registry(tmp_path: Path) -> None:
 
     with pytest.raises(model_registry.RegistryError, match="smaller"):
         model_registry.load(plant(tmp_path / "small", too_small))
+
+
+def test_endpoint_trio_layout_is_never_read() -> None:
+    # The obsolete endpoint keys are ignored: a valid-looking or garbage layout changes nothing, and a
+    # trio without a registry count is refused by name instead of falling back to the layout.
+    junk = {"repository_seats": [{"endpoint": "x"}], "online_seats": "garbage"}
+    both = stage2_swarm.seat_problems({"research_swarm": dict(junk)}, ("repository", "online"))
+    assert not [problem for problem in both if "_seats" in problem or "seat 1" in problem]
+    missing = stage2_swarm.seat_problems({"research_swarm": dict(junk)}, ("repository",))
+    assert any("no seat count for the online trio" in problem for problem in missing)
+    assert not any("_seats" in problem for problem in missing)
 
 
 def test_seat_override_is_recorded_and_run_scoped(tmp_path: Path) -> None:
