@@ -39793,3 +39793,44 @@ def test_stop_scanner_skips_incomplete_earlier_block() -> None:
     blank_field = "expected: a\nfound:\nrelevant: c\nproposal: d\n"
     assert stage2.stop_report_start(blank_field + STOP_ANSWER) == 4
     assert stage2.stop_report_start(blank_field) is None
+
+
+def test_sonnet_moved_head_with_stop_answer_is_failure(world: World, monkeypatch, capsys) -> None:
+    stop_alone(world)
+    real = stage2.run_work_model
+
+    def move(*args, **kwargs):
+        answer = real(*args, **kwargs)
+        (world.root / "src/app.py").write_text("value = 3\n")
+        git(world.root, "add", "src/app.py")
+        git(world.root, "commit", "-qm", "model commit")
+        return answer
+
+    monkeypatch.setattr(stage2, "run_work_model", move)
+    assert world.run("implement") == 1
+    assert "moved HEAD" in capsys.readouterr().err
+    assert "stopped the run with its own stop report" not in world.text()
+
+
+@pytest.mark.parametrize("raised", [False, True])
+def test_stop_restore_failure_names_saved_recovery(world: World, monkeypatch, capsys, raised: bool) -> None:
+    stop_after_earlier_work(world)
+
+    def fail(*_args, **_kwargs):
+        if raised:
+            raise stage2.RestorationRefused("restore denied")
+        return "restoring the worktree to baseline failed (restore denied)"
+
+    monkeypatch.setattr(stage2, "restore_baseline", fail)
+    assert world.run("implement") in (1, 2)
+    (ref,) = attempt_refs(world)
+    assert restore_command(ref) in capsys.readouterr().err
+    assert restore_command(ref) in world.text()
+
+
+def test_implement_success_prints_evidence_only_to_stderr(world: World, capsys) -> None:
+    successful_implementation(world)
+    assert world.run("implement") == 0
+    captured = capsys.readouterr()
+    assert captured.err.count("protected answer is saved at") == 1
+    assert "protected answer is saved at" not in captured.out

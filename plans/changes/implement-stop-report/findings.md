@@ -393,3 +393,9 @@ Stage-2 call, 2026-12-10: repair · attempt 2 · route codex-repair · endpoint 
 Stage-2 call, 2026-12-10: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1509 files, 7350 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/implement-stop-report/plan.md, plans/changes/implement-stop-report/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1509 files, 7352 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1509 files, 7354 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/implement-stop-report/plan.md, plans/changes/implement-stop-report/spec.md — unchanged

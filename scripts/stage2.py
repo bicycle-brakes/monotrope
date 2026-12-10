@@ -24,7 +24,7 @@ between the rule and the call.
     python3 scripts/stage2.py draft        <change>   # Codex, phases 2, 2b and 3; GLM 5.3 after two failed attempts
     python3 scripts/stage2.py spec-review  <change>   # Opus 5.5, phase 2a
     python3 scripts/stage2.py --spec-review-inventory # which changes lack a current spec review (the morning inventory)
-    python3 scripts/stage2.py implement    <change>   # Sonnet 5.5, then Codex after a failed check, phase 4
+    python3 scripts/stage2.py implement    <change>   # Sonnet 5.5, then Codex after a failed check unless stopped, phase 4
     python3 scripts/stage2.py repair       <change>   # Codex, the taken findings; Sonnet 5.5 after two failed checks
     python3 scripts/stage2.py prepare-loop <change>   # availability report before a fresh phase-4b run
     python3 scripts/stage2.py review-loop  <change>   # one round, until clean or a consumed ladder names the next step
@@ -13707,8 +13707,8 @@ def run_attempts(
     A verb that passes `retain_answer` keeps every attempt's full answer: right at the model-return
     boundary, before any HEAD check, verification or answer check can stop the run, the protected
     answer is saved as local evidence and its location joins the attempt's diagnostics - the parser's
-    rejections, the call and verify failures included - and is printed on success (bead
-    coding-harness-hgvp). A failed call keeps the output it returned.
+    rejections, the call and verify failures included - and is printed on success for repair (bead coding-harness-hgvp). Implement prints each
+    saved path to standard error immediately. A failed call keeps the output it returned.
 
     A verb that passes `protect_lifecycle` snapshots the change's lifecycle fields (`status`,
     `implementation_status`) in spec, optional design and plan right before every call. Once the
@@ -13729,7 +13729,7 @@ def run_attempts(
 
     A completed call keeps its measured time whatever stops the run afterwards: every post-call exit
     - a refusal, an unreadable or moved HEAD, an unstartable or refusing verifier, diagnostic
-    protection - passes one finalization boundary that persists the attempt's one rejected entry
+    protection, or a reported stop - passes one finalization boundary that persists the attempt's one rejected entry
     through `persist_time_entry`, then lets the original refusal or failure stand (bead
     coding-harness-9wp). A call that never completed - a `CallFailed` result, an empty Codex answer
     included - gets no entry, as preflight refusals get none. The restoration safety refusal
@@ -14012,66 +14012,65 @@ def run_attempts(
                 if stop_report and evidence is not None:
                     # Visible before any retry or exit: the answer is the reason a stop would give.
                     print(f"{verb}: the attempt's protected answer is saved at {evidence}", file=sys.stderr)
-            if endpoint == CODEX:
-                try:
-                    head_now = _git_output(root, "rev-parse", "HEAD").strip()
-                except (Refused, OSError) as error:
-                    raise CallFailed(f"the {verb} call's HEAD could not be read ({error})") from error
-                if head_now != baseline:
-                    # A moved HEAD stops the run without a rewrite: resetting a commit the model made
-                    # would rewrite history, and the decision is a person's (ADR 0017). Measure its
-                    # files before restoring findings alone, so its own statuses go and the audit stays.
-                    problem = (
-                        f"the {verb} call moved HEAD from {baseline[:12]} to {head_now[:12]}; "
-                        "history was not rewritten and no runner checkpoint was made"
-                    )
-                    if unmeasured is None:
-                        try:
-                            moved_files: list[str] | str = attempt_files(root, before, worktree_tree(root))
-                        except (Refused, OSError) as error:
-                            moved_files = str(error)
-                    else:
-                        moved_files = unmeasured
-                    if protect_lifecycle:
-                        try:
-                            # The commit stays the maintainer's; the safe working-tree fields go
-                            # back before the audit names the stop (status-fields-restore).
-                            lifecycle_report, broken = restore_attempt_lifecycle()
-                        except RestorationRefused as safety_error:
-                            # No audit may be written after this refusal either: the moved-HEAD
-                            # problem travels in the refusal's terminal diagnostic.
-                            safety_error.args = (f"{safety_error}; {problem}",)
-                            raise
+            try:
+                head_now = _git_output(root, "rev-parse", "HEAD").strip()
+            except (Refused, OSError) as error:
+                raise CallFailed(f"the {verb} call's HEAD could not be read ({error})") from error
+            if head_now != baseline:
+                # A moved HEAD stops the run without a rewrite: resetting a commit the model made
+                # would rewrite history, and the decision is a person's (ADR 0017). Measure its
+                # files before restoring findings alone, so its own statuses go and the audit stays.
+                problem = (
+                    f"the {verb} call moved HEAD from {baseline[:12]} to {head_now[:12]}; "
+                    "history was not rewritten and no runner checkpoint was made"
+                )
+                if unmeasured is None:
                     try:
-                        put_findings_back()
+                        moved_files: list[str] | str = attempt_files(root, before, worktree_tree(root))
+                    except (Refused, OSError) as error:
+                        moved_files = str(error)
+                else:
+                    moved_files = unmeasured
+                if protect_lifecycle:
+                    try:
+                        # The commit stays the maintainer's; the safe working-tree fields go
+                        # back before the audit names the stop (status-fields-restore).
+                        lifecycle_report, broken = restore_attempt_lifecycle()
                     except RestorationRefused as safety_error:
-                        # No audit may be written after this refusal, so carry the
-                        # unverified commit in stderr rather than lose the HEAD stop.
+                        # No audit may be written after this refusal either: the moved-HEAD
+                        # problem travels in the refusal's terminal diagnostic.
                         safety_error.args = (f"{safety_error}; {problem}",)
                         raise
-                    listing = f"- {problem}"
-                    if call_error is not None:
-                        listing += f"\n- {call_error}"
-                    for line in [*lifecycle_report, *broken]:
-                        listing += f"\n- {LIFECYCLE_LABEL}: {line}"
-                    if (retain_answer or stop_report) and evidence is not None:
-                        listing += f"\n- the attempt's protected answer is saved at {evidence}"
-                    write_runner_record(
-                        quote_block(
-                            attempt_block(
-                                attempt,
-                                route,
-                                protect_diagnostics(listing, key),
-                                protect_files(moved_files, key),
-                                moved_head=True,
-                            ),
-                            key,
-                            whole=[line for line in listing.splitlines() if evidence and evidence in line],
-                            root=root,
-                        )
+                try:
+                    put_findings_back()
+                except RestorationRefused as safety_error:
+                    # No audit may be written after this refusal, so carry the
+                    # unverified commit in stderr rather than lose the HEAD stop.
+                    safety_error.args = (f"{safety_error}; {problem}",)
+                    raise
+                listing = f"- {problem}"
+                if call_error is not None:
+                    listing += f"\n- {call_error}"
+                for line in [*lifecycle_report, *broken]:
+                    listing += f"\n- {LIFECYCLE_LABEL}: {line}"
+                if (retain_answer or stop_report) and evidence is not None:
+                    listing += f"\n- the attempt's protected answer is saved at {evidence}"
+                write_runner_record(
+                    quote_block(
+                        attempt_block(
+                            attempt,
+                            route,
+                            protect_diagnostics(listing, key),
+                            protect_files(moved_files, key),
+                            moved_head=True,
+                        ),
+                        key,
+                        whole=[line for line in listing.splitlines() if evidence and evidence in line],
+                        root=root,
                     )
-                    lifecycle_report_persisted = protect_lifecycle
-                    raise CallFailed(problem) from call_error
+                )
+                lifecycle_report_persisted = protect_lifecycle
+                raise CallFailed(problem) from call_error
             if call_error is not None:
                 error = call_error
                 # The whole failed-call recovery stands behind the parent check: the baseline
@@ -14552,16 +14551,23 @@ def run_attempts(
                 stop_listing = protect_diagnostics("\n".join(parts), key)
                 # No retry and no checkpoint: the baseline comes back through the existing safe
                 # recovery, the runner's findings and the saved evidence stay.
-                restored = restore_baseline(root, baseline, allowed, ignored_before, verb=verb)
+                try:
+                    restored = restore_baseline(root, baseline, allowed, ignored_before, verb=verb)
+                except RestorationRefused as error:
+                    if stop_recovery:
+                        error.args = (f"{error}; {stop_recovery}",)
+                        write_runner_record(quote_block(protect_diagnostics(f"- {error}", key), key, root=root))
+                    raise
                 restore_failed = restored.startswith("restoring the worktree to ") and " failed (" in restored
                 if restore_failed:
-                    failure_listing = protect_diagnostics(f"- {restored}", key)
+                    failure = f"{restored}; {stop_recovery}" if stop_recovery else restored
+                    failure_listing = protect_diagnostics(f"- {failure}", key)
                     write_runner_record(
                         quote_block(
                             attempt_block(attempt, route, failure_listing, protect_files(files, key)), key, root=root
                         )
                     )
-                    raise CallFailed(restored)
+                    raise CallFailed(failure)
                 write_runner_record(
                     quote_block(
                         attempt_block(attempt, route, stop_listing, protect_files(files, key), stopped=True),
@@ -14687,7 +14693,7 @@ def run_attempts(
                     raise
                 if after_commit is not None:
                     after_commit()
-                if (retain_answer or stop_report) and evidence is not None:
+                if retain_answer and evidence is not None:
                     print(f"{verb}: the attempt's protected answer is saved at {evidence}")
                 print(f"{verb}: verified and committed · route {route} · attempt {attempt}")
                 return
