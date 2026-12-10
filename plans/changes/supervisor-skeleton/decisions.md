@@ -1,0 +1,68 @@
+---
+title: "Decisions — supervisor-skeleton"
+category: decisions
+class: bounded
+status: draft
+implementation_status: none
+date: 2026-12-10
+created: 2026-12-10
+last_reviewed: 2026-12-10
+updated: 2026-12-10
+supersedes: null
+superseded_by: null
+bead: coding-harness-a6ns.10
+owner: framework-architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: claude-code, version: "Opus 5.5, 2026-12-10"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [decisions, interview, supervisor, rust, night-run]
+---
+
+# supervisor-skeleton — Decisions
+
+Class: bounded (bead coding-harness-a6ns.10; one answered question or a
+reasoned skip is owed — a skip below, written during night run 2026-12-10-a).
+
+## SKIP · interview
+
+status: skipped
+reason: The maintainer decided the slice on 2026-12-09 (decisions D3a and D9, handover `docs/journal/handover/2026-12-09-late-evening-night-supervisor-grill-me.md`, recorded in bead coding-harness-a6ns.10): a pinned Rust toolchain, a crate skeleton under `tools/supervisor/`, and a CI build and test matrix for macOS, Linux and Windows running `cargo build --release --locked`, with no supervisor behaviour and no prebuilt binaries. On 2026-12-10 he allowed cargo at night for this bead. What the exploration left open is placement and mechanics, decided below with reasons.
+
+## Decided by the agent
+
+[DETAIL] **Everything Rust lives under `tools/supervisor/`**, including
+`rust-toolchain.toml`: rustup reads the toolchain file from the directory a
+cargo command runs in and its parents, and every cargo call of this change
+runs there. Reason: the repository root stays free of Rust files that the
+Python tooling and the kit would have to learn about.
+
+[DETAIL] **The toolchain is pinned to an exact version, `1.100.1`**, with the
+components `rustfmt` and `clippy`. Reason: the version the maintainer
+installed on 2026-12-09; a channel name such as `stable` moves under the
+lock.
+
+[DETAIL] **The crate has no dependencies**: one binary, `harness-supervisor`,
+that prints its name and version for `--version` and exits 0, and refuses any
+other argument with exit 2 and a one-line message; one unit test each.
+`Cargo.lock` is committed. Reason: the slice proves the toolchain and the CI
+matrix, not behaviour; no dependency means no supply-chain question yet.
+
+[DETAIL] **The CI matrix is a gate in `decisions/gates.yaml`**, generated into
+`.github/workflows/ci.yml` by `scripts/ci_gates.py` (a hand edit of the
+workflow fails `ci-drift`), running `cargo build --release --locked` and
+`cargo test --locked` in `tools/supervisor/` on `macos-latest`,
+`ubuntu-latest` and `windows-latest`. It runs in CI only, like the external
+link check: the local `make verify` does not need Rust. Reason: runner
+attempts, other machines and kit instances must not go red for a missing
+toolchain; the maintainer's machine checks the crate through the orchestrator's
+own `cargo build` and `cargo test`.
+
+[DETAIL] **The kit carries nothing of the supervisor in this slice.** The
+crate gets no entry in `scripts/kit/manifest.yaml`; if a kit gate needs every
+new file declared, it is declared as not travelling with the reason that the
+supervisor has no behaviour yet. Reason: what travels is decided with the
+supervisor core (bead coding-harness-a6ns.11), not with an empty crate.
+
+[DETAIL] **No `cargo new`, `cargo init` or `cargo add`.** The files are
+written directly. Reason: the night allow list admits only `cargo build`,
+`check`, `clippy`, `fmt` and `test`.
