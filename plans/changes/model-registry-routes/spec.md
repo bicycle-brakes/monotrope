@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-psfl
@@ -153,6 +153,8 @@ Route declarations may carry a step-unique `label` of lowercase letters, digits 
 [DETAIL] S-29: Reading B. A `--seats` list as long as the trio's open seats keeps its present meaning and the pinned seat stays; a list as long as the declared `count` replaces every seat in the registry's seat order, the pinned seat first; any other length is refused with both lengths named.
 
 [DETAIL] S-30: A `--seats` item is `<model>` or `<endpoint>:<model>`. A bare model resolves to the one endpoint that declares it in the registry; a model declared on several endpoints is refused unless the item names the endpoint; an endpoint that does not declare the model is refused. A seat may so run on an endpoint other than `opencode-go`.
+
+[DETAIL] L5-1: The transition of criterion 19 ends inside this change: the shipped registry declares `count: 3` for both trios, and the orchestrator removes the endpoint layout (`repository_seats`, `online_seats`) from `model-endpoints.yaml`, as the plan says. The reader for a missing count stays for a declaration that still carries a layout; against the shipped declaration a registry without a count is refused by name ("… must list exactly three seats"), never seated from an empty layout.
 
 [DETAIL] S-31: Reading A. The heading id is the record: a new block is headed with the model id the registry declared for the step, and the check compares that id with the block's audit-line model. No further field is written; the refutation part "recorded model disagrees with heading id" does not apply.
 
