@@ -6596,6 +6596,8 @@ def review(root: Path, change: str, *, night: bool = False, authorization: str |
         )
         if refusal:
             raise Refused(f"the phase-6 re-check budget refuses this call: {refusal}")
+    # An invalid call limit refuses before the full verification, not after it.
+    call_limit(root, "review")
     reviewed = require_fresh_full_verification(root, change)
     if budget_head is not None and reviewed != budget_head:
         raise CallFailed(
