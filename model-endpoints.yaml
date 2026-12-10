@@ -679,6 +679,38 @@ spec_review:
   pause_seconds: 30
   fallback_endpoint: opencode-go
   fallback_model: deepseek-v4.1-flash
+  # The cheap first round (bead coding-harness-1ajx, decisions S-3, S-4, S-17,
+  # S-23, S-30): five passes of one Go model before Opus, four with a role and
+  # one without. Model and roles change here, without a code edit. Moves into
+  # the model registry's reserved `spec_review.first_round` once
+  # coding-harness-wq1m lands. Held input written by the orchestrator
+  # (loop row L2-1, 2026-12-08), for the maintainer's approval at the merge.
+  first_round:
+    model: deepseek-v4.1-flash
+    roles:
+      - name: ambiguity
+        text: >-
+          Beyond the base questions, look for ambiguity everywhere in the
+          spec: report every sentence, criterion or term that a careful
+          implementer could read in two ways, name both readings and an input
+          on which they give different results.
+      - name: testability
+        text: >-
+          Beyond the base questions, check testability criterion by
+          criterion: a concrete input must be able to make each one go red
+          before building; report each criterion that cannot fail or whose
+          failing input is not stated.
+      - name: contradiction
+        text: >-
+          Beyond the base questions, report contradictions: between the spec
+          and an earlier decision in decisions.md, between the spec and an ADR
+          it names, and between two parts of the spec itself.
+      - name: gap
+        text: >-
+          Beyond the base questions, look for gaps: report each case the
+          spec does not rule — an input, state or failure for which no
+          criterion and no decision says what happens.
+      - free: true
 
 # ---------------------------------------------------------------------------
 # The review loop: focused lenses and one free second round (ADR 0030)
