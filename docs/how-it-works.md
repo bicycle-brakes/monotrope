@@ -4,7 +4,7 @@ category: architecture
 status: proposed
 created: 2026-10-16
 last_reviewed: 2026-11-24
-updated: 2026-11-24
+updated: 2026-12-04
 owner: framework-architect
 provenance: ai-drafted-reviewed
 produced_by: {kind: llm-session, name: claude-code, version: "2026-10-16"}
@@ -73,7 +73,7 @@ only framework content goes to them:
 | Explore (phase 1) | Haiku 5.5 for a `spike` or `bounded` change; the research swarm for a `feature` or `architectural` one | active |
 | Draft spec, design and plan (2, 2b, 3) | Codex, OpenAI | active |
 | Review the spec (2a) | Opus 5.5 (Anthropic) | active |
-| Review loop (4b) | Pi, running the free and Flash swarms, then one paid model per round | active; until a clean round or a stop |
+| Review loop (4b) | Pi: a fresh run reviews focused lenses, then at most one free second round; a legacy run keeps its free and Flash swarms and paid ladder | active; a legacy run at most two rounds, a focused run as `review_loop` configures |
 | Implement (4) | Sonnet 5.5, with one fresh Codex retry after a failed check | active |
 | Repair the findings the orchestrator takes | Codex; Sonnet 5.5 after two failed checks | active |
 | Final review (6) | Codex, in a fresh read-only session | active |
@@ -99,8 +99,23 @@ The review loop (phase 4b) and the research of larger changes (phase 1) use swar
 
 ### Review swarm
 
-The loop runs in **review stages** until a **clean round**: every row is
-decided and none is accepted.
+A fresh run under the central
+`review_loop` declaration in `model-endpoints.yaml` runs the **focused
+loop**: each of the five approved lenses is reviewed by two seats
+(the fixed DeepSeek Flash seat and a seeded drawn challenger), each prompt
+asks only that lens's check questions, and an eligible full change then gets
+one free second round over the whole diff by up to three distinct-family
+models — unless round 1 found only repair-repaired MINORs (the minor-only
+early end). A `bounded` change and a text-only change skip the free round;
+text-only skips the loop entirely. Phase 6 bounds its re-checks: initially one ordinary
+re-check (configured in `review_loop.phase6_rechecks`), plus the run's single night exception or a single-use maintainer
+authorization. The focused route, its budget and the weekly clean-up
+collection of style MINORs are specified in
+[ADR 0030](adr/0030-focused-review-with-a-shadow-period.md); the legacy
+stages below stay for runs whose snapshot predates the policy.
+
+A legacy run goes through **review stages** until a **clean round** or at most two rounds: every
+row in a clean round is decided and none is accepted.
 
 | Review stage | Who reviews | Input | Cost |
 | --- | --- | --- | --- |
