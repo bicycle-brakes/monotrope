@@ -1476,7 +1476,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/model_admission.py:60 | If `model-endpoints.yaml` contains `endpunkte: 5`, admission and registry loading raise an uncaught `TypeError` while iterating the endpoint declaration. They should refuse the malformed declaration with a named error before dispatch. Mechanism: malformed-endpoint-list (criteria 2, 6) | Codex | taken — taken as a class, the second malformed-shape finding after the non-string explore.by_class target: at the one place each of the two declarations is loaded, every wrong shape (a value of the wrong type at any level the readers iterate or index: `endpunkte` not a list, an entry not a mapping, `modelle` or `modelle_terms` of the wrong type, and the like) is refused with a named error before dispatch; no TypeError, AttributeError or KeyError of a reader escapes for any YAML value, and a parametrised test plants wrong types at each level | — |
+| F-1 | MAJOR | SPEC | base | scripts/model_admission.py:60 | If `model-endpoints.yaml` contains `endpunkte: 5`, admission and registry loading raise an uncaught `TypeError` while iterating the endpoint declaration. They should refuse the malformed declaration with a named error before dispatch. Mechanism: malformed-endpoint-list (criteria 2, 6) | Codex | fixed — tests/test_model_registry_admission.py::test_malformed_endpoint_shapes_are_named_before_admission_and_registry | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -1488,3 +1488,7 @@ Reviewed commit: 9f23f02d7f3dc0d97367123b7a4cb0a2e30cdcb3
 
 Phase 6 verdict: codex 01a25e41-7739-7b31-885b-7641c725318b, 2026-12-10
 Reviewer session: codex 01a25e41-7739-7b31-885b-7641c725318b — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7356 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged

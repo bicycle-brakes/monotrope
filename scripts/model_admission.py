@@ -52,7 +52,36 @@ def read(root: Path) -> dict | str:
         data = yaml.safe_load((root / "model-endpoints.yaml").read_text(encoding="utf-8")) or {}
     except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return UNREADABLE
-    return data if isinstance(data, dict) else UNREADABLE
+    if not isinstance(data, dict):
+        return UNREADABLE
+    return declaration_shape_problem(data) or data
+
+
+def declaration_shape_problem(data: object) -> str | None:
+    """Refuse malformed containers before either declaration reader traverses them."""
+    if not isinstance(data, dict):
+        return "model-endpoints.yaml must be a mapping"
+    if "datenklassen" in data and not isinstance(data["datenklassen"], dict):
+        return "model-endpoints.yaml datenklassen must be a mapping"
+    endpoints = data.get("endpunkte", [])
+    if not isinstance(endpoints, list):
+        return "model-endpoints.yaml endpunkte must be a list"
+    for index, entry in enumerate(endpoints):
+        where = f"model-endpoints.yaml endpunkte[{index}]"
+        if not isinstance(entry, dict):
+            return f"{where} must be a mapping"
+        if "modelle" in entry and (
+            not isinstance(entry["modelle"], list) or any(not isinstance(item, str) for item in entry["modelle"])
+        ):
+            return f"{where}.modelle must be a list of strings"
+        if "modelle_terms" in entry:
+            terms = entry["modelle_terms"]
+            if not isinstance(terms, dict):
+                return f"{where}.modelle_terms must be a mapping"
+            for model, record in terms.items():
+                if not isinstance(model, str) or not isinstance(record, dict):
+                    return f"{where}.modelle_terms.{model} must be a named mapping"
+    return None
 
 
 def endpoint_of(data: dict, name: object) -> dict | None:
@@ -379,6 +408,9 @@ def decide(
     """
     if isinstance(data, str):
         return data
+    shape_problem = declaration_shape_problem(data)
+    if shape_problem:
+        return shape_problem
     found = endpoint_of(data, endpoint)
     if found is None:
         return f"model-endpoints.yaml declares no endpoint {endpoint}"

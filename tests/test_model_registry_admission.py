@@ -1062,3 +1062,39 @@ def test_research_declaration_enforces_subscription_terms(tmp_path: Path) -> Non
     assert availability.research_declaration_problem(root, "glm-coding-plan", "glm-model"), (
         "research admitted an expired subscription"
     )
+
+
+@pytest.mark.parametrize(
+    ("path", "bad"),
+    [
+        (("endpunkte",), 5),
+        (("endpunkte", 0), 5),
+        (("endpunkte", 0, "modelle_terms"), []),
+        (("endpunkte", 0, "modelle_terms", "alpha"), 5),
+        (("endpunkte", 1, "modelle"), 5),
+        (("datenklassen",), []),
+    ],
+)
+def test_malformed_endpoint_shapes_are_named_before_admission_and_registry(tmp_path, path, bad):
+    data = declaration()
+    parent = data
+    for key in path[:-1]:
+        parent = parent[key]
+    parent[path[-1]] = bad
+    (tmp_path / "model-endpoints.yaml").write_text(yaml.safe_dump(data))
+    shutil.copy(REPO_ROOT / "model-registry.yaml", tmp_path / "model-registry.yaml")
+    name = str(path[0] if len(path) == 1 else path[-1])
+    try:
+        read = model_admission.read(tmp_path)
+        problem = model_admission.decide(read, GO, "alpha")
+    except (TypeError, AttributeError, KeyError) as error:
+        pytest.fail(f"malformed {name} must be refused by name, not raise {type(error).__name__}")
+    assert isinstance(problem, str) and name in problem
+    try:
+        model_registry.load(tmp_path)
+    except model_registry.RegistryError as error:
+        assert name in str(error)
+    except (TypeError, AttributeError, KeyError) as error:
+        pytest.fail(f"malformed {name} must be refused by name, not raise {type(error).__name__}")
+    else:
+        pytest.fail(f"malformed {name} must be refused")
