@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-11-21
+updated: 2026-12-09
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -82,11 +82,11 @@ handover to the next phase — not the chat history.**
 | 1 | Explore *(by class, ADR 0020)* | `plans/changes/<name>/research.md` — eleven topics from a finder map for a `feature` or `architectural` change, one report otherwise | the `research-handoff` check for a complete swarm run, otherwise — | [`prompts/01-explore.md`](../prompts/01-explore.md) |
 | 1a | Interview | `plans/changes/<name>/decisions.md` | the `interview-minimums` check — the class minimums met, or a skip record with a reason; after a research swarm every obligation item answered and linked (`research_items`, `research_neighbours`; minimums are no ceiling) | [`01a-interview.md`](../prompts/01a-interview.md) |
 | 2 | Spec | `plans/changes/<name>/spec.md` | validator green, no open `[DECISION]`; after a research swarm `neighbours:` and every criterion's `*Basis:*` match the research (`research-handoff`) | [`02-spec.md`](../prompts/02-spec.md) |
-| 2a | Spec review | rows for `findings.md`, dimension `SPEC`; then the revised `spec.md` | every row worked into the spec or rejected with a reason; no open `[AMBIGUITY]` | [`02a-spec-review.md`](../prompts/02a-spec-review.md) |
+| 2a | Spec review *(not for a spike)* | rows for `findings.md`, dimension `SPEC`; then the revised `spec.md` | a current review of the spec before the plan card, the final draft after round three excepted; every row worked into the spec or rejected with a reason; no open `[AMBIGUITY]`; every round beyond the third needs its own maintainer record (§4, "The spec review before the plan card") | [`02a-spec-review.md`](../prompts/02a-spec-review.md) |
 | 2b | Design *(by class)* | `plans/changes/<name>/design.md` | validator green; for an `architectural` change, an ADR draft in it | [`02b-design.md`](../prompts/02b-design.md) |
 | 3 | Plan | `plans/changes/<name>/plan.md` | validator green | [`03-plan.md`](../prompts/03-plan.md) |
 | 4 | Implement | code + tests | `make verify` green | [`04-implement.md`](../prompts/04-implement.md) |
-| 4b | Review loop *(stage 2)* | the loop rows — outside the repository until the phase-6 verdict, then in `findings.md` (`release-loop`) | rounds until a clean round — the free swarm, the Flash swarm, then the paid ladder (ADR 0021); a targeted check after each runner repair and each orchestrator hand repair, the full `make verify` before phase 6 | [`04b-review-loop.md`](../prompts/04b-review-loop.md) |
+| 4b | Review loop *(stage 2)* | the loop rows — outside the repository until the phase-6 verdict, then in `findings.md` (`release-loop`) | rounds until a clean round or a consumed ladder — the free swarm, the Flash swarm, then the paid ladder (ADR 0021); a consumed ladder names `repair` for an open taken row and `review` once every one is repaired; a targeted check after each runner repair and each orchestrator hand repair, the full `make verify` before phase 6 | [`04b-review-loop.md`](../prompts/04b-review-loop.md) |
 | 5 | Verify | test output as evidence | the stop hook blocks on a red tree | [`05-verify.md`](../prompts/05-verify.md) |
 | 6 | Review | `plans/changes/<name>/findings.md` | the branch has merged `main` before the review, and the verdict holds only for the commit it saw (§3, "Pull requests stay mergeable"); no open `[AMBIGUITY]`, no open BLOCKER — `[DIVERGENT]` counts as a BLOCKER | [`06-review.md`](../prompts/06-review.md) |
 | 7 | Commit | pull request | CI green | [`07-commit.md`](../prompts/07-commit.md) |
@@ -96,17 +96,26 @@ Phase 1a is **owed where a minimum stands** (maintainer, 2026-10-08): a
 answered; creating or changing an ADR owes five, whatever the class — a
 feature that also carries an ADR owes five in total, never the sum; a `spike`
 owes the three topics or a reasoned skip; a `bounded` change owes one answered
-question or a reasoned skip. The gate `interview-minimums`
+question or a reasoned skip;
+an `architectural` change owes five from its own adoption day, with or without
+an ADR of its own — `decisions/adoption.yaml` records that day under
+`interview-minimums-architectural`, the later of it and the gate's day below
+decides, and the effective day itself stays exempt.
+Until a repository records it, architectural changes keep the old rule and
+the gate reports the not-adopted minimum on every run that measures one
+dated after the gate's day, while an entry that is present but cannot be
+read stops the measurement (exit 3). The gate `interview-minimums`
 (`scripts/check_interview_minimums.py`) counts the records at the spec gate
 and in `make verify`: only distinct, maintainer-answered records count, an
 agent's answer, an open question and a repeated confirmation count for
 nothing, and the check sees ADR paths in every diff state — committed,
 staged, unstaged, untracked. The duty is prospective: a change is subject
-when its spec `date` is later than the repository's adoption day, which
-`decisions/adoption.yaml` records per repository and `scripts/adoption.py`
-reads — here **2026-10-08**, the merge date of the change that introduced the
-rule. The stock before that day stays exempt wherever it lies, and a change
-dated after it owes its interview also once archived. The record stays in its
+when its spec `date` is later than the applicable adoption day. For the
+architectural class minimum that is the later of the two days above; for other
+class duties it is the gate day, here **2026-10-08**. The applicable day itself
+and earlier stock stay exempt wherever they lie, and a subject change owes its
+interview also once archived. `decisions/adoption.yaml` records the days and
+`scripts/adoption.py` reads them. The record stays in its
 repository; without it the gate is not measured (exit 3), and moving a day is
 a decision pull request (ADR 0014).
 
@@ -115,9 +124,9 @@ An ADR edit belongs to the change that **claims** the file: the list
 under `docs/adr/` the change creates, changes or removes. The gate attributes
 an edit to the claimant among the changes of the diff and to nobody else,
 whichever other change folders the diff touches and whatever the ADR says; the
-claimant owes its five records whatever its class and date; the adoption day
-exempts a change begun on or before it from the class minimums and from the
-agreement of answer and claim, never an ADR edit. An edit no change of the diff claims is a
+claimant owes its five records whatever its class and date; the applicable
+adoption day exempts a change dated on or before it from its class minimum.
+The gate day also exempts it from the agreement of answer and claim, never an ADR edit. An edit no change of the diff claims is a
 finding that names the remedy — list the file under `adr_files` in the spec
 header of the change it belongs to — and so is an edit two changes claim, or
 a claim that cannot be read. A subject `feature`'s answer to the ADR question
@@ -197,15 +206,55 @@ asking questions that lay too deep technically to be answerable.
 
 **One decision block a day** (maintainer, 2026-10-27). Questions and merge
 requests for the maintainer are collected and put in one block at 15:00
-local time, each in the protocol's form; work that does not depend on the
-answer goes on meanwhile. A security question, a leak-check block or a
-stop that blocks every lane is asked at once. A night run keeps its own
-rule (record, park, continue).
+local time, each in the protocol's form and in the order the frontier rule
+below sets; work that does not depend on the answer goes on meanwhile. A
+night run records a question and goes on with other work; the appetite is no
+reason to park (see the last rule below).
+
+**Which question comes next: the frontier** (bead `coding-harness-e4zd`,
+maintainer, 2026-12-04 and 2026-12-06). Only a question whose prerequisites are
+settled is on the frontier. Among those, the next one asked is the one that
+brings the most open questions onto the frontier if its recommended answer is
+taken; a tie goes to the question blocking more lanes (changes), then to the
+one first dated in a bead note, an `asked:` line or a handover. A question no
+one has dated yet ranks after the dated ones.
+
+- **Yes accepts.** Every question except the ADR question is worded so that
+  "yes" or "Ja", equally with "ok", accepts the recommendation and its shown
+  downside. The ADR question keeps its literal meaning: yes and no answer
+  whether an ADR is needed, and the answer is recorded exactly as stated.
+- **Recommendation and real alternatives.** A question names its
+  recommendation and up to two real alternatives; it says so when only one
+  exists and invents none. Where more than two exist, it names the two
+  strongest and the number omitted. A decision with no defensible alternative
+  is not asked: it is recorded with its reason and shown for information.
+- **The 15:00 block** is one list in that ranking, each question answerable on
+  its own, with at most the first frontier question per change; one question
+  at a time holds per change. A question that belongs to no change stands
+  under its bead, or as its own entry if it has none. A merge request is
+  listed apart from the questions and counts toward neither their ranking nor
+  their cap.
+- **Urgent first.** A security question, a leak-check block or a stop blocking
+  every lane is still asked at once; if it has an open prerequisite, that
+  prerequisite is asked first, and the two count as one question of their
+  change for the one-question rule.
+- **Who frames it.** A reviewer reports an ambiguity without choosing; the
+  orchestrator frames the question. A bead note or a handover parks a question
+  at once; it reaches the next 15:00 block once its prerequisites are settled.
+- **The plan card** is a notice the maintainer may veto, not a question, unless
+  it widens the scope; then it keeps its six fixed lines and its last line is
+  worded so that yes accepts the wider scope.
+- **The appetite never parks a lane.** When phase 4 reaches its original
+  appetite, the lane goes on with a doubled appetite and the appetite question
+  enters the 15:00 block for information: one line with the change, the time
+  used against the appetite and what holds, needing no answer. At twice the original appetite the
+  change is cut to a draft pull request that lists the open findings, and the
+  maintainer decides at the merge.
 
 The form of a question to a person is set out in
 [`prompts/02-spec.md`](../prompts/02-spec.md): the goal in one sentence, the
 options as **consequences** rather than mechanisms, a recommendation with its
-reason, and what happens if the answer is "ok". That is the decision record
+reason, and what happens if the answer is yes (Ja, ok). That is the decision record
 (MADR) in the form of a question.
 
 **Every question carries its context** (ADR 0018). Before any options, the
@@ -444,7 +493,9 @@ it.
 owes at least three distinct, substantive questions; creating or changing an
 ADR (one it claims under `adr_files`) raises the debt to five in whatever class the change carries; a `spike`
 owes its three topics or a reasoned skip; a `bounded` change one answered
-question or a reasoned skip. What the gate counts and what the review judges
+question or a reasoned skip. An `architectural` change owes five answers after
+its effective adoption day, whether or not it edits an ADR; the day itself is
+exempt. What the gate counts and what the review judges
 stands in §2, the paragraph after the phase table.
 
 **Only a `feature` owes an answer to the ADR question:** is this change an
@@ -535,12 +586,12 @@ What this does not do:
 | Decisions | `scripts/check_adr_answers.py`, `scripts/harness.py`, `.github/PULL_REQUEST_TEMPLATE/decision.md` | the gate `adr-answers`; `decide adr` records the maintainer's ADR answers; the decision pull request's block |
 | Interview | `scripts/check_interview_minimums.py` | the gate `interview-minimums`: counts counted interview records per class at the spec gate and in verify, sees ADR paths in every diff state, compares per context — first parent on the main line (a `main` checkout or the hosted main-line run), else the merge base; a detached HEAD at `origin/main` is not measured and exits 3 — attributes an ADR edit to the change that claims it under `adr_files` (ADR 0014) — subject after the adoption day of `decisions/adoption.yaml`, here 2026-10-08 |
 | Question context | `scripts/check_question_context.py` | the gate `question-context`: every `status: answered` record recorded on or after the adoption day keeps the context that was shown with it in its own `context` field — presence only, in live and archived `decisions.md`, with or without a spec; the cut-off is each answer's own recording day, read from the one em-dash date (`— YYYY-MM-DD`) that ends its decision statement (a closing parenthetical remark may follow); the adoption day itself is subject, older answers stay exempt, unreadable evidence exits 3 (ADR 0018) |
-| Criterion tests | `scripts/check_criterion_ledger.py` | the gate `criterion-ledger`: every test a plan's `## Criterion ledger` names is defined, every criterion of the spec has an entry, a not-yet-written entry stands only while the change is live; ledgers stay held after archiving, and archived plans dated before 2026-10-11 without one are exempt (ADR 0013); moving that cut-off date is a governance act — a decision pull request, never a drive-by edit of the gate |
+| Criterion tests | `scripts/check_criterion_ledger.py` | the gate `criterion-ledger`: every test a plan's `## Criterion ledger` names is defined, every criterion of the spec has an entry, a not-yet-written entry stands only while the change is live; ledgers stay held after archiving, and archived plans without one are exempt only when dated before the adoption day this repository records for the gate — the `criterion-ledger` entry of `decisions/adoption.yaml`, here 2026-10-29 (ADR 0013, ADR 0014); moving that cut-off date is a governance act — a decision pull request, never a drive-by edit of the gate |
 
 ### Verification runs through git and CI, not through the harness
 
 ```bash
-make verify     # local gates; every cheap gate first, admission only for protected work
+make verify     # local gates, unprotected first; stop protected work on a blocking failure
 make gates      # what the CI runs, read from decisions/gates.yaml; a `writer` gate is marked
 make staleness  # hygiene of the plans/ artefacts
 make index      # regenerate plans/INDEX.md
@@ -552,51 +603,57 @@ make index      # regenerate plans/INDEX.md
 gate. A second list is the reason local runs and CI drift apart — not its
 symptom.
 
-Local verification runs in two phases (`scripts/verify_run.py`, the one
-scheduler behind `verify_all.sh` and the Stage-2 checks). The **unprotected**
-gates — every selected `seconds` gate without the explicit shared-state mark —
-execute first, all of them, and every one's diagnostic is collected even past
-a blocking red, so a lint failure never hides behind a queue wait again. Only
-when the cheap phase holds no blocking red does the run take **one admission**
-for the protected work — the `minutes` gates and the `seconds` gates marked
-`needs_admission` — where a local run stops at its first blocking failure and
-names the remaining selected gates as not run. A selection with no protected
-gate, such as the `docs` job, never waits for the slot at all. When admission
-follows a green cheap phase and the tree is unchanged in the meantime, the
-cheap results are reused instead of executed twice; a changed tree reloads
-the gate list, reselects and reruns the complete cheap pass inside the held
-admission, so stale results cannot survive a reclassification. A run with
-protected work measures the tree around its cheap pass: a tree that cannot be
-measured (no named HEAD, an unreadable entry) or that changes while the cheap
-gates run refuses the run with a request to rerun, names what moved and the
-gates not run; unmeasured cheap results are never relied on. A selection
-without protected work, and a cheap pass that ended blocking red, rely on no
-baseline and measure none. Hosted CI and
-`--ci` continue through all selected gates of both phases whatever failed
-before. See the [gate catalog](governance/gate-catalog.md) for costs,
-admission marks and enforcement.
+Local verification runs unprotected gates first. If one fails blocking-red,
+other unprotected gates still run and no protected gate starts. Protected gates
+include minute-cost gates and gates explicitly requiring admission. In the protected
+phase, the first blocking failure stops the run. The report names selected gates
+that did not run; a red run is therefore not a complete check. Hosted CI and
+`--ci` continue through all selected gates.
+See the [gate catalog](governance/gate-catalog.md) for costs and enforcement.
 
 CI runs on pull requests (a superseded run is cancelled) and on pushes to
 `main`, under Python 3.12; a branch without a pull request gets no hosted run,
 and the schedule runs only the drift gates.
 
-**One admission per user and machine** (bead coding-harness-p6mu). Only
-protected work enters it: before its protected gates, the shared scheduler
-hands the run to `scripts.verify_lock` — protected work
-of one user on one machine queues in `${XDG_STATE_HOME:-~/.local/state}/coding-harness/`
-— shared across repositories and worktrees, so the protected gates of
-concurrent full checks never run together again, as they did in the three-lane
-trial. The admission does not serialise the rest: the seconds gates and the
-runner's full-mode preparation (formatting, its cheap checks) run in every
-lane at once. The [seconds-gate audit](../plans/changes/verify-cheap-before-admission/seconds-gate-audit.md)
+**One admission per user and machine, two slots by default** (beads
+coding-harness-p6mu, coding-harness-u1ha). Only protected work enters it:
+before its protected gates, the shared scheduler hands the run to
+`scripts.verify_lock` — protected work of one user on one machine shares
+`${XDG_STATE_HOME:-~/.local/state}/coding-harness/`
+across repositories and worktrees, so independent protected checks reserve
+one of two machine-wide admission slots instead of serialising. At most two
+protected admissions are live machine-wide; each is independent, with its own
+memory wait and its own ownership lifetime. `HARNESS_VERIFY_SLOTS` selects
+`1` or `2` per entry (default `2`, exact strings only — any other value
+refuses the entry before protected work, naming the setting), is forwarded to
+local child processes, and stays outside the foreign-model environment
+allow-list. Effective capacity is the minimum of the settings of all live
+holders and the head live waiter: a `1` entry admits alone, after every other
+holder has drained. The admission does not serialise the rest: the seconds
+gates and the runner's full-mode preparation (formatting, its cheap checks)
+run in every lane at once. The [seconds-gate audit](../plans/changes/verify-cheap-before-admission/seconds-gate-audit.md)
 records why that is safe today and what it did not measure; free disk space
-is not checked (bead coding-harness-87b0). Waiters are admitted in
-registration order; while waiting, an entry logs its wait immediately and
-every five minutes, naming the holder's process id, command and start time.
-A nested protected entry — a check descended from a live admission — carries
+is not checked (bead coding-harness-87b0). Before the two-slot change (bead coding-harness-u1ha) the admission
+held one exclusive machine-wide lock and serialised protected checks, as the
+three-lane trial had shown necessary at the time; that lock remains the
+compatibility path — an older checkout still takes it exclusively, updated
+holders share it, and an older checkout's live queue entry keeps its place at
+the head of the shared queue. Waiters are admitted in registration order; a
+dead waiter never blocks the queue. While waiting, an entry logs its wait
+immediately and every five minutes, naming each occupied slot and its
+holder's process id, command and start time — or explicitly that a holder is
+unavailable — without exposing ownership tokens. A nested protected entry — a
+check descended from a live admission — carries
 `HARNESS_VERIFY_LOCK_HELD=<holder-pid>` and reuses its ancestor's admission
-instead of deadlocking on it; a stale or unrelated marker uses ordinary
-admission. After the lock, admission reads the system's free memory (macOS
+instead of deadlocking on it when the descendant uses updated code (or an updated
+descendant uses a legacy admission). An older checkout inside a new admission
+cannot validate the new marker and may wait for its own ancestor. A stale or unrelated marker uses ordinary
+admission, and one process holds at most one independent admission — a second
+request while holding or acquiring one is refused promptly. After the lock,
+each admission reads the system's free memory at that instant; a second reading
+need not include the first run's eventual peak. Each run retains the unchanged
+worker count, so two runs can use twice that count in total. Each admission reads
+free memory (macOS
 `memory_pressure`'s system-wide free percentage, Linux `MemAvailable` over
 `MemTotal`) and waits, rechecking every 30 seconds, while readings sit below
 the floor — 25 percent by default, or `HARNESS_VERIFY_MEMORY_FLOOR` as a
@@ -606,69 +663,23 @@ the last reading; a reading that cannot be taken is logged and the entry
 proceeds. Unusable state — a substituted or unwritable lock, holder or queue
 file — refuses the entry before any protected work instead of running
 unlocked. Ownership ends only when the protected work and its children stop,
-including on failure, cancellation and signals, so a dead entry never blocks
-the next one. The queue and memory waits consume no runner step limit and no
-pytest proof's execution timeout; the configured limits still bind the
-executing check. Hosted CI is untouched: its gate steps never enter the
-runner's shell path, and nothing disables admission because CI is set.
+including on failure, cancellation and signals; a holder's configured
+capacity stays reserved until its last inherited lock descriptor closes, so a
+dead supervisor's children keep the machine's capacity honest. The queue and
+memory waits consume no runner step limit and no pytest proof's execution
+timeout; the configured limits still bind the executing check. Hosted CI is
+untouched: its gate steps never enter the runner's shell path, and nothing
+disables admission because CI is set.
 
 Verification durations are appended locally to `verify-duration.jsonl` in
-that shared state directory. One invocation is one run identity spanning the
-cheap and the protected phase: every executed gate is recorded, including a
-cheap gate run twice after a changed-tree recheck, and a gate's seconds sum
-its active segments before and after admission — queue and memory waits are
-reported separately, never as execution time, with inherited waits marked as
-reused. A run that finished on the cheap phase alone states explicitly that
-no admission was requested; interrupted runs remain incomplete, and malformed
-rows are diagnosed. Read summaries with `python3 -m scripts.verify_duration
-report`, or inspect one run with `python3 -m scripts.verify_duration report
---run <run-id>`. Unusable measurement storage warns without changing gate
-execution or verdicts; raw history stays outside Git.
-
-A slip is one completed red local full verification run that answers the
-immediately preceding completed check of the same repository, change, checked
-tree and gate configuration when that check is a green targeted check (bead
-coding-harness-bxxt.7). The count is derived, never stored. The runner's
-targeted check (repair only) records its start and end, each with the checked
-tree, in `verify-targeted.jsonl` beside `verify-duration.jsonl`; the runner's
-admitted full check (`full_verify`) carries its comparison context in
-runner-owned environment variables that the shell's start record captures as
-additive version-1 fields with a version-2 marker, so older duration readers
-still read the history and never count a targeted check as a full duration.
-`python3 -m scripts.verify_duration slips [--since UTC] [--until UTC] [--change
-NAME]` combines both histories and reports two numbers side by side: the slip
-count and the incomplete or not countable runs. Checks are ordered by UTC
-completion, strictly earlier-than; equal completion times establish no order
-and make both runs incomplete. An intervening check of the same identity ends
-the pairing, so each red run counts at most once and only for its immediate
-predecessor. A potentially matching pair with a gap on either side — a missing
-end, conflicting records, a moved tree, an unknown identity, an unpaired
-completion, a full run still running — is counted as incomplete on each
-selected side, never as a slip or a clean non-slip. A full green immediately
-followed by a full red of one identity is reported separately as a flaky-test
-signal (undecided when an uncertain full run may stand between them). Legacy
-duration runs and change-less full runs are reported on an outside-the-count
-line and never make the report partial; legacy runs that name no repository
-appear as unattributed outside runs. A completion without a start is outside
-the count before the first version-2 comparison record and partial after it.
-Missing history is unavailable, never a counted zero: once the duration
-history holds a version-2 record, a missing targeted history is unavailable,
-and a targeted history without a duration history is too. A scope that selects
-no run at all (a misspelled `--change`, another checkout, an empty window)
-reads "0 runs selected, no statement possible" with exit 1. Exit 0 means
-complete evidence, 1 partial or unavailable evidence, 2 an invalid interval or
-refused storage. Reading never appends to either history, and no slip event,
-counter or consumed marker exists; trees are compared by contents and modes,
-never by commit identity, which the checkpoint commit, stamping and audit
-finalization move between the two checks. The comparison tree leaves out the
-change's own `plan.md` and `findings.md`, where the runner's and phase 6's
-bookkeeping lands between the checks; an edit to those two files in between
-goes unseen and can count one slip too many. An edit to another change file,
-such as `spec.md`, `decisions.md` or `research.md`, moves the comparison tree
-between the checks; the pair then no longer matches and a slip can go
-uncounted. The full run records its tree
-only at its start, so a tree that moved during a red full run can also count
-one slip too many (follow-up bead coding-harness-cf9h).
+that shared state directory. Each run records gate and execution durations,
+outcomes, revision, configuration and machine context; admission wait is
+reported separately, with inherited waits marked as reused. Read summaries
+with `python3 -m scripts.verify_duration report`, or inspect one run with
+`python3 -m scripts.verify_duration report --run <run-id>`. Interrupted runs
+remain incomplete, and malformed rows are diagnosed. Unusable measurement
+storage warns without changing gate execution or verdicts; raw history stays
+outside Git.
 
 The stop hook is the comfort layer, not the enforcement. It runs only when
 Python was touched since `HEAD`: a hook that costs a minute when nothing has
@@ -716,23 +727,22 @@ tracker or network call.
 
 | Phase | Model | Why |
 |---|---|---|
-| 1 Explore | **Haiku 5.5** | much input, little output, no deep reasoning; where the runner starts the phase (§4), GLM 5.3 Flash explores a `bounded` change or a `spike` instead, and a `feature` or `architectural` change gets the swarm (ADR 0020) |
+| 1 Explore | **Haiku 5.5** | much input, little output, no deep reasoning; the runner starts the phase (§4) with it for a `bounded` change or a `spike`, and a `feature` or `architectural` change gets the swarm (ADR 0020) |
 | 1a Interview | **Opus 5.5** | the questions are the work, and there are few of them |
 | 2 Spec | **Opus 5.5** | effort `xhigh`; the highest reasoning demand, little output; where the runner drafts (§4), `gpt-6.1-terra` at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py) writes it instead |
 | 2a Spec review | **Opus 5.5** | a fresh context that does not know the author's reasoning; where the runner starts it (§4), a headless Claude Code call |
 | 2b Design | **Opus 5.5** | effort `xhigh`; the same demand as spec and plan; where the runner drafts (§4), `gpt-6.1-terra` at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py) writes it instead |
 | 3 Plan | **Opus 5.5** | effort `xhigh`; an error here is the most expensive in the whole run; where the runner drafts (§4), `gpt-6.1-terra` at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py) writes it instead |
-| 4 Implement | **Sonnet 5.5** | effort `medium`; a solid worker given a clear plan; where the runner starts the phase (§4), GLM 5.3 Flash builds instead |
+| 4 Implement | **Sonnet 5.5** | effort `medium`; a solid worker given a clear plan; the runner starts the phase (§4) with it, and one fresh writable Codex session follows a failed post-run check |
 | 5 Verify | — | deterministic |
 | 6 Review | **Opus 5.5** | finds what Sonnet misses, and reads the code a change calls instead of trusting its docstring; a `bounded`, `feature` or `architectural` change goes to Codex (§4) |
 | 7 Commit | **Haiku 5.5** | cheap and sufficient |
 
 **No Fable** (maintainer, 2026-10-06): no phase runs on Fable 5.1; Opus 5.5
 takes its places — the interview, the escalation below and the fallback of
-stage 2 (§4). **Where stage 2 applies (§4), five rows leave this table:** where
-the runner drafts (§4), Codex writes spec, design and plan instead, and explore
-and implement go to GLM 5.3 Flash; where the runner starts the spec review
-(§4), it stays on Opus 5.5 as a headless call. The rows above stay what runs
+stage 2 (§4). **Where stage 2 applies (§4), the spec, design and plan rows leave this table:** where
+the runner drafts (§4), Codex writes them instead. The runner starts spec review
+on Opus 5.5 as a headless call; explore uses Haiku and implement starts with Sonnet. The rows above stay what runs
 wherever the runner does not start a phase — a `spike`'s reviews, and every
 phase until the runner starts it.
 
@@ -761,13 +771,15 @@ off — the author is Opus 5.5 itself, so what stays independent is the fresh
 context, not the error profile.
 
 **Implement on Sonnet 5.5 at effort `medium`, wherever the runner does not start
-the phase** (maintainer, 2026-09-30; until then Sonnet 5; §4 moves the phase to
-GLM 5.3 Flash, 2026-10-06). In a session: `/model sonnet` and `/effort
+the phase** (maintainer, 2026-09-30; until then Sonnet 5; §4 starts the phase with
+Sonnet 5.5, followed by one fresh Codex retry after a failed post-run check). In a session: `/model sonnet` and `/effort
 medium`; for a phase run as its own session: `claude --model claude-sonnet-5-5
 --effort medium`.
 
 **The spec review improves the spec first.** The spec's author works each 2a
-row into `spec.md` (or rejects it with a reason) before phase 3; the revised
+row into `spec.md` (or rejects it with a reason) before phase 3, and a spec
+changed that way is reviewed again until a current review settles the rows or
+three rounds have run (a further one only by a maintainer record; §4, "The spec review before the plan card"); the revised
 spec is the one yardstick for plan, code and review (`prompts/02-spec.md`,
 "After the spec review"). **One reviewer for both:** since ADR 0016 this holds
 for a `spike` only — a routed change's phase 6 is a fresh Codex session that
@@ -779,8 +791,8 @@ spec and first checks that its 2a rows arrived there. It still never saw the
 author's reasoning, and passing the spec in 2a is no argument in phase 6.
 
 **Cost logic.** The expensive models run only in the phases with little output.
-The token-heavy part runs on Sonnet — and, where the runner starts them (§4), on
-GLM 5.3 Flash.
+The token-heavy part runs on Sonnet — the model the runner starts (§4) for
+phase 4 as well.
 
 **Check after setup.** There are reports that the `model:` field in sub-agent
 definitions is ignored and sub-agents run on the parent model. Look once with
@@ -840,9 +852,20 @@ The same rule holds in `lakeswitch-ai`, with the differences its
    writes the worktree's path into the tracked `.gitignore`, which is one more
    change in the diff. Sibling directories beside the repository are retired
    (D-5); worktrees that still sit there are finished and removed, not moved.
-3. **Always from a freshly fetched `origin/main`.** A worktree on a stale base
+3. **Set up on creation.** The versioned hook `.beads/hooks/post-checkout`
+   runs `make venv`, `bash tools/pi/install.sh` and two checks (the venv imports
+   `yaml`, `tools/pi/pi --version` equals the pin) in the foreground when
+   `git worktree add` creates a worktree, bounded by
+   `HARNESS_LANE_SETUP_TIMEOUT` (default 600 s). It runs only for a trusted
+   state: the checked-out commit is on `origin/main`; otherwise it
+   skips and names the deliberate command `bash .beads/hooks/post-checkout
+   --lane-setup`, which also reruns a failed setup. `HARNESS_NO_LANE_SETUP=1`
+   skips it. Output: `lane setup: start`, one `LANE SETUP FAILED:` line per
+   failure, then `lane setup: ok` or `lane setup: failed (N checks)` and the
+   log path (`lane-setup.log` in the worktree's Git directory).
+4. **Always from a freshly fetched `origin/main`.** A worktree on a stale base
    produces a pull request that is behind before it opens.
-4. **The tracker needs nothing.** `tools/bd` in a worktree finds the main
+5. **The tracker needs nothing.** `tools/bd` in a worktree finds the main
    checkout's tracker through the shared git directory — no variable, no
    redirect file, no copy. Concurrent writers lose nothing and a contested
    claim has exactly one winner (measured 2026-09-23 with bd 1.3.0). Who may
@@ -850,7 +873,7 @@ The same rule holds in `lakeswitch-ai`, with the differences its
    other session claims its one bead with `tools/bd update <id> --claim
    --actor <session>` and leaves its handover comment on that bead, nothing
    more. After tracker writes: `tools/bd dolt push` first, `git push` second.
-5. **Omnigent starts inside the worktree.** Omnigent runs Claude Code as its
+6. **Omnigent starts inside the worktree.** Omnigent runs Claude Code as its
    authors intend (`omnigent claude --use-native-config`, ADR 0006); the session
    is started from the worktree's directory, so its hooks, its
    `.claude/settings.json` and `tools/bd` all resolve there. Omnigent's own
@@ -871,7 +894,7 @@ The same rule holds in `lakeswitch-ai`, with the differences its
    and there only the rule in `.claude/settings.json` holds. Not yet measured: whether `omnigent claude`
    started inside a worktree keeps that directory as the session's working
    directory in every case.
-6. **After the merge, the worktree goes.** `git worktree remove
+7. **After the merge, the worktree goes.** `git worktree remove
    .claude/worktrees/<name>` and the branch with it. A worktree nobody works in
    is a place where a later session finds an old state and takes it for the
    current one.
@@ -889,7 +912,7 @@ is not a tool question but a division of work.
    environment, not an artefact in this repository — there is nothing to
    install and nothing to configure.
 3. **`permissions.deny` in `.claude/settings.json`.** It holds two things:
-   Omnigent's writing tools (item 5 above) and
+   Omnigent's writing tools (item 6 above) and
    `Edit(//**/.omnigent/config.yaml)`, so no session rewrites the policy that
    holds them. The template's brakes on the irreversible — production deploy,
    `bundle destroy`, force push, `rm -rf`, writes under `docs/decisions/` — are
@@ -908,6 +931,27 @@ devcontainer is an operating resource of this repository; the concept document
 on Dagger describes a technique, it does not use one.
 `tests/test_repo_settings.py` holds the fence: a tracked `Dockerfile`,
 `devcontainer.json`, `dagger.json` or `docker-compose*` fails the suite.
+
+### One agent policy for every harness
+
+`scripts/agent_policy.py` is the one place that decides whether an agent may
+run a command: it reads the merge asks of `scripts/merge_guard.py`, the
+Omnigent rules of `scripts/omnigent_policy.py` and its own rules (`codex`,
+the enqueue script's `--maintainer` mode), and splits a shell line as the
+shell reads it, checking every part, every `bash/sh/zsh -c` string behind
+known wrappers (`env`, `sudo`, `timeout`, `nohup`, `nice`, `xargs`, …) and
+every `$( )` or backtick substitution. `python3 scripts/agent_policy.py write`
+renders `.claude/settings.json` and `.agents/hooks.json` and re-renders
+`tools/omnigent/policy.yaml` through the Omnigent renderer; the gate
+`agent-policy-drift` fails when either drifts. An ask becomes a deny when
+`HARNESS_UNATTENDED` is set to a nonempty value other than `0` (set by the
+unattended launchers).
+
+| Host | State | How |
+| --- | --- | --- |
+| Claude Code | pending the recorded host check (named gap: when the hook fails, Claude Code's own matcher does not look inside `sh -c`) | generated ask/deny rules plus the PreToolUse adapter; the night overlay turns asks into denies. Host check: not yet recorded. |
+| Antigravity | supported (host check recorded on `agy` 1.5.17, macOS, 2026-11-25) | `.agents/hooks.json` PreToolUse adapter (`run_command` and MCP `merge_pull_request` tools). Measured on `agy` 1.5.17: the hook starts in `.agents/` (`cd ..` reaches the repository root), inherits `HARNESS_UNATTENDED=1`, lets `run_command` proceed on empty stdout with exit 0, and blocks `run_command` on exit 2 (`deny`), exit 1 (crash) and hook timeout (`signal: killed`). |
+| Codex | not supported | no pre-tool hook found in `.codex/hooks.json`; measured in bead coding-harness-1tn1. |
 
 ### Pull requests stay mergeable
 
@@ -960,13 +1004,21 @@ for another repository is `templates/agents-mergeable-prs.md`.
   pushes. GitHub's server-side Update branch and merge buttons cannot run
   the helper; the unchanged `plans-registry` gate stays their backstop.
 - **Merging a series, one at a time.** With the merge queue active on
-  `main` (rule RB-G7, bead coding-harness-eh42), a pull request the
-  maintainer asked to merge, restated and green, is admitted with the same
-  `gh pr merge <n> --merge --match-head-commit <sha>` and no branch update
-  first; the queue tests it on the current `main` and merges it. Admission
-  is not a merge: it is reported as queued until the pull request shows
-  `MERGED`. The maintainer's request, the restatement, the exact head and
-  the ban on `--admin` hold as before. Without the queue ("branches must be
+  `main` (rule RB-G7, bead coding-harness-eh42), every pull request enters
+  through `scripts/enqueue_pr.py <n>` (bead coding-harness-va1l): the
+  orchestrator runs it itself once phase 6 is clean, and a decision PR or
+  another request the default refuses only with `--maintainer` on the
+  maintainer's request after the restatement (`prompts/07-commit.md`, "The
+  merge"). It admits through the enqueue call pinned to the checked head,
+  with no branch update first; the queue tests it on the current `main` and
+  merges it. Admission is not a merge: it is reported as queued until the
+  pull request shows `MERGED`. `--admin` stays banned. The maintainer mode
+  stays attended because in Claude Code an ask rule wins over an allow rule
+  for the same command (`Bash(*enqueue_pr.py*--maintainer*)` against the
+  allow rule for the script), and the night overlay turns that ask into a
+  deny; `tests/test_merge_guard.py` pins both. The pull request that adds or
+  changes the script itself, and a repository without a merge queue, are
+  merged by the maintainer (`prompts/07-commit.md`, "The merge", step 3). Without the queue ("branches must be
   up to date"), every merge puts the other open pull requests behind; each
   next one is brought up to date, its new checks are awaited until every
   check has completed (a pending check has no conclusion yet; an empty or
@@ -994,15 +1046,16 @@ Go (`opencode-go` in `model-endpoints.yaml`) through Pi — **since ADR 0019
 exact version `tools/pi/package.json` pins — calling OpenCode Go's
 chat-completions address, and which
 model answers a round follows the free swarm, the selected paid Flash swarm,
-then the `modelle` set ordered by `anfragen_5h` descending (ties by id;
+then the `review_ladder` subgroup ordered by `anfragen_5h` descending (ties by id;
 missing values last), the paid ladder. The maintainer put the ladder to the
 loop alone on 2026-10-08 — after
 Codex's phase 6 found two real BLOCKERs in a change the loop had passed, as on
 every change of the night run — so GLM has left the reviewer roles.
 **Since 2026-10-06** (maintainer) GLM 5.3 Flash
-(`glm-5.3-flash`, the Z.ai endpoint) also explores (phase 1) and implements
+(`glm-5.3-flash`, the Z.ai endpoint) also explored (phase 1) and implemented
 (phase 4) — the two phases that read the repository broadly and write its
-code. **Since 2026-10-12** (ADR 0015) GLM 5.3 (`glm-5.3`, the same endpoint)
+code — until the subscription's expiry moved them: explore to Haiku 5.5 and
+implement to Sonnet 5.5 (§4). **Since 2026-10-12** (ADR 0015) GLM 5.3 (`glm-5.3`, the same endpoint)
 repaired the findings the orchestrator takes, of the loop (4b) and of phase 6;
 **since the merge of ADR 0017** Codex (`gpt-6.1-sol` until 2026-11-15, `gpt-6.1-terra` since) does, with Sonnet 5.5
 after two failed post-run checks, through the runner's `repair` verb — since the
@@ -1047,8 +1100,8 @@ models on the declared endpoints run is the declaration's job, in
 | Change | Spec review (2a) | Review loop (4b) | Review (6) |
 |---|---|---|---|
 | a one-sentence change, a `spike` | no stage 2 | no stage 2 | no stage 2 |
-| `bounded` | Opus 5.5, where one is held | the ladder | Codex, a fresh session |
-| `feature`, `architectural` | Opus 5.5 | the ladder | Codex, a fresh session |
+| `bounded` | Opus 5.5, required before the plan card | the ladder | Codex, a fresh session |
+| `feature`, `architectural` | Opus 5.5, required before the plan card | the ladder | Codex, a fresh session |
 
 This table routes the reviews. A `spike` or a one-sentence change gets no stage-2
 review and is reviewed by Opus 5.5 where §3 asks for a review. The draft and
@@ -1059,15 +1112,20 @@ routing table. The class is therefore needed before the spec exists: explore
 takes the class from the explicit `--class` argument and the headers of
 `research.md` and `spec.md`, wherever stated. All available declarations must
 agree; missing, invalid or disagreeing declarations refuse before any model
-call. `--stage2-off [REASON]` keeps the Stage-1 route and
+call. For explore, `--stage2-off <REASON>` keeps the Stage-1 route and
 skips class derivation and class/neighbour header checks. Passing `--class`
 beside `--stage2-off` is refused with exit 2 before any call; the class has
 no effect on that route.
 
-**Nothing checks a change's class beyond explore.** A `feature` stated as a
-`spike` skips every stage-2 review, and one stated as `bounded` may skip the
-spec review, which is optional there; only the review before the merge catches
-either. Whoever runs the change runs the verbs its row allows.
+**Explore and implement check the class.** `implement` reads the class through
+the same reader as explore, from `research.md` and `spec.md`, on every route,
+`--stage2-off` included, and refuses a missing, invalid or disagreeing class
+before any model starts, telling the operator to add or repair the `class:`
+declarations. A `bounded`, `feature` or `architectural` change then needs a
+current spec review ("The spec review before the plan card" below); a `spike`
+stands outside it. A `feature` stated as a `spike` still skips every stage-2
+review; only the review before the merge catches that. Whoever runs the change
+runs the verbs its row allows.
 
 ### The routing
 
@@ -1078,14 +1136,14 @@ admission and cost values live in `model-endpoints.yaml`.
 
 | Phase | Model | Why |
 |---|---|---|
-| 1 Explore | **GLM 5.3 Flash** | much input, little output, no deep reasoning; through Claude Code against Z.ai and the runner, for a `bounded` change or a `spike` (ADR 0020) |
+| 1 Explore | **Haiku 5.5** | much input, little output, no deep reasoning; through Claude Code and the runner, for a `bounded` change or a `spike` (ADR 0020) |
 | 1 Explore swarm | **the research swarm** | for a `feature` or `architectural` change (ADR 0020): a finder trio maps the sources, six seats (three repository, three online; the Go seats are open and filled per run with the maintainer's choice on a cost-against-intelligence recommendation, Q-18) research eleven topics on the same brief, selected Go free models add public topics best-effort, and one fresh Opus 5.5 context reconciles; the runner dispatches every call through the declared endpoints, leak-checks each prompt, and an incomplete run exits 1 |
 | 2 Spec | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), one call for 2, 2b and 3 through the Codex CLI and `draft`, writing in the CLI's workspace-write sandbox; `glm-5.3` drafts through Claude Code against Z.ai after two failed Codex attempts (ADR 0016) |
 | 2b Design | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 3 |
 | 3 Plan | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 2b |
 | 2a Spec review | **Opus 5.5** | effort `xhigh`, through Claude Code and `spec-review`, read-only tools |
-| 4 Implement | **GLM 5.3 Flash** | a worker given a clear plan; through Claude Code against Z.ai and the runner, for every change |
-| 4b Review loop | **the swarms, then the ladder** | round 1: every model the `free_stage` rule selects from a forced live Pi catalog refresh of the `opencode-go` provider, in parallel, on the implementation diff alone with no tools; round 2: up to three cheapest reachable admitted paid members in parallel for availability-enabled runs (legacy declarations use `flash_swarm`); then one eligible `modelle` id per round by `anfragen_5h` descending (ties by id, missing values last) — through Pi, effort `max` (Pi clamps it to `high` for a rung that takes no `max`) |
+| 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through Claude Code and the runner, for every change, with one fresh writable Codex session after a failed post-run check |
+| 4b Review loop | **the swarms, then the ladder** | round 1: every model the `free_stage` rule selects from a forced live Pi catalog refresh of the `opencode-go` provider, in parallel, on the implementation diff alone with no tools; round 2: up to three cheapest reachable admitted paid members of the `flash` subgroup in parallel for availability-enabled runs (without the preparation, the first three in cost order; the `flash_swarm` list is legacy configuration no code reads); then one eligible `review_ladder` model per round by `anfragen_5h` descending (ties by id, missing values last) — through Pi, effort `max` (Pi clamps it to `high` for a rung that takes no `max`) |
 | 4b Triage | none (a local command) | a local runner command for the orchestrator's already-made decision: it records one row's `Status` in this worktree's loop record and calls no model; a test-only `taken` is refused without `taken — not a test — <reason>`, and `Broke a test` stays the repair's proof mark |
 | Repair after 4b and 6 | **gpt-6.1-terra** | a Codex attempt in the configured `workspace-write` sandbox, effort [`CODEX_EFFORTS["repair"]`](../scripts/stage2.py); one fresh Codex attempt after a failed post-run check, and Sonnet 5.5 at effort `medium` after two failed ones; no GLM credential (`repair`, ADR 0017) |
 | 6 Review | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["review"]`](../scripts/stage2.py), through the Codex CLI and `review`, a fresh Codex session |
@@ -1093,23 +1151,25 @@ admission and cost values live in `model-endpoints.yaml`.
 The effort text in ADR 0016 and ADR 0017 awaits its separately agreed
 amendments; the table above carries the live setting.
 
-**The two Flash rows are live through the runner.** `explore` starts phase 1
-on GLM 5.3 Flash with read/search tools; `implement` starts phase 4 with file
-read/search/edit/write tools but no shell. The runner, not the implementation
-model, runs the post-run check (the targeted check, or the admitted full
-`make verify` as its fallback; "The draft (phases 2, 2b and 3)" below), measures each completed attempt itself — a line
-below `## Time used`, marked "measured by the runner", written for a rejected
+**The explore and implement rows are live through the runner.** `explore`
+starts phase 1 on Haiku 5.5 with read/search tools; `implement` starts phase 4
+on Sonnet 5.5 with file read/search/edit/write tools but no shell. The runner,
+not the implementation model, runs the post-run check (the targeted check, or
+the admitted full `make verify` as its fallback; "The draft (phases 2, 2b and
+3)" below), measures each completed attempt itself — a line below
+`## Time used`, marked "measured by the runner", written for a rejected
 attempt as well as an accepted one — and makes the local checkpoint commit.
 The runner's line and every span an interactive session logs itself
 (`python3 scripts/harness.py time-log <change> …`, route `orchestrator`)
 come from one shared writer, `scripts/time_records.py`, whose seconds are the
 explicitly measured duration; an interactive session never writes a runner
-attempt's line and never logs an interval the runner is measuring. An explicit `--stage2-off [REASON]` uses
+attempt's line and never logs an interval the runner is measuring. An explicit `--stage2-off <REASON>` uses
 §3's Haiku 5.5 or Sonnet 5.5 route and records why. A leak refusal always stops
 the call; it never selects the fallback.
 If the model process itself fails, the runner restores the worktree to the
 baseline commit (every path except the change's `findings.md`), says what it
-undid and exits 1; the next step is `implement <change> --stage2-off`.
+undid and exits 1; the next step is `implement <change>` again — the next run
+begins at its first route.
 An `implement` or `repair` attempt must also have done work: its model call
 changed at least one Git-visible thing beyond the runner's own records — the
 change's `findings.md` and the body of the plan's `## Time used` section, both
@@ -1149,7 +1209,13 @@ implement or repair attempt's cheap checks and stops at the first red one
 (bead coding-harness-5tyh): read-only `.venv/bin/ruff check --force-exclude --no-cache` and
 `.venv/bin/ruff format --check --force-exclude --no-cache` over the same changed Python files, then
 `.venv/bin/python3 -m pytest -q -n auto` (parallel, as the `pytest` gate runs)
-over exactly the selected tests — in each surviving changed `tests/**/test_*.py`
+over exactly the selected tests. Its `-n auto` is bounded by the targeted check's
+worker policy, in the targeted and the full-mode preparation alike (bead
+coding-harness-bxxt.13): a nonempty `PYTEST_XDIST_AUTO_NUM_WORKERS` in its input
+environment stands, otherwise the bound the full check uses is computed from the
+machine's readings; the setting reaches this pytest launch only, never the
+caller's environment. The cheap checks still run outside the verify admission.
+The selected tests are, in each surviving changed `tests/**/test_*.py`
 file the top-level test functions that are new or differ from HEAD (a new file
 whole), the accepted plan's standing criterion-ledger test references as
 function ids, and, on a retry, the test ids pytest reported as failed in the
@@ -1202,9 +1268,9 @@ entries still marked `not yet written`; a repair prompt owes the proof of every
 finding it addresses and every written ledger entry, standing or missing, while
 missing unwritten entries are named but not owed and never stand in the
 repair's pytest list — a command-capable Codex runs ruff and the standing
-ledger tests itself before handing back, while the file-only Flash
-and Sonnet routes delegate the same checks to the runner, with no extra tool
-of their own.
+ledger tests itself before handing back, while the file-only Sonnet
+route delegates the same checks to the runner, with no extra tool
+of its own.
 
 **The swarm row is live through the runner too, and fails closed.** A swarm run
 has `39 + 3N` logical slots for `N` selected free models: three finders, one
@@ -1216,9 +1282,13 @@ validation) gets at most one correction call from the same frozen seat, in a
 second batch after every first topic call has ended; the correction carries
 the rejected answer and the rejection reason as data, stays inside the seat's
 remaining original topic allowance, the run deadline and the judge reserve,
-and a second rejection ends the seat. With those calls a run is at most
-`72 + 6N` sequential-by-queue invocations (ADR 0020, point 9, amended
-2026-11-10); a run without a rejected report stays at `39 + 3N`. The Go models ride the pinned Pi, at most four per provider at a
+and a second rejection ends the seat. With those calls and at most one logged substitute per failed required seat
+(up to 3 finder and 33 required topic substitutes, each with a fresh role
+allowance bounded by the run deadline minus the judge reserve, never corrected
+and never applied to best-effort free seats), a run is at most
+`108 + 6N` sequential-by-queue invocations (ADR 0020, point 9, amended
+2026-11-10 and 2026-12-02, bead `coding-harness-0ysc`); a run without a
+rejected report or seat swap stays at `39 + 3N`. The Go models ride the pinned Pi, at most four per provider at a
 time, required slots before free ones; the Opus calls ride official Claude
 Code without tools. Online contexts expose only public search and page
 retrieval, and the topic sentence is mechanically filtered; no repository
@@ -1240,10 +1310,36 @@ invocation with exit 2 before any participant starts
 (`scripts/stage2_research_limits.py`). A failed
 participant preserves its partial evidence; an incomplete run exits 1, a
 declaration or leak refusal records the blocked slot, exits 2 and makes no
-further call. Only the runner writes `research.md`: one buffered append at the
-end of the run (reports, scores, obligation inventory, partial output); no
-participant edits the repository, and a frozen input digest is re-checked
-before publication.
+further call. Only the runner writes `research.md`: one buffered publication at
+the end of the run; no participant edits the repository, and a frozen input
+digest is re-checked before publication.
+
+**The publication is split (bead `coding-harness-0yui`).** The run's complete
+original envelope (heading, fenced records, audit, status line) goes unchanged
+into `research-evidence/<run>.md` in the change folder, a plain-text sidecar
+with plans frontmatter (provenance `ai-drafted-reviewed`). Inside its
+`research-swarm/v2` envelope, `research.md` keeps only what a reader needs: for
+a complete run a synthesis rendered by code, with no further model call
+(supported facts with their cited claims and evidence entries, disagreements,
+gaps, open handoff items and the three comparisons); for an incomplete run one
+line with status, failed slots, count of not-completed slots, evidence path and
+digest. A reference line names the sidecar by its path relative to the change
+folder and the SHA-256 digest of the envelope bytes without frontmatter, so
+stamping and archiving keep it valid. The sidecar is written before the
+reference, and the runner regenerates `plans/INDEX.md` with the publication.
+Model text rendered into the synthesis has its markers, fences and references
+made inert.
+
+One reader (`scripts/research_records.py`) serves the handoff gate, the census
+and the runner. It refuses a referenced sidecar that is missing, altered,
+malformed, duplicated or outside the change's `research-evidence/` directory,
+and an unreferenced sidecar. Inline records of archived changes read as before.
+When the runner starts after an interrupted publication left an unreferenced
+sidecar, it adds the missing reference, reports it and deletes nothing; a
+referenced sidecar that is changed or missing stops the runner before any model
+call and names the file. The paid review diff leaves sidecars out before its
+size limit, the leak check scans them, and `.gitattributes` marks them
+generated.
 
 **Preparation before a run (Q-12).** `prepare-explore <change> [--class CLASS]`
 forces a fresh Go catalog from the pinned Pi, cross-checks it against
@@ -1269,7 +1365,16 @@ in a store outside the repository (`stage2_research_store.py`). A later run of
 the same change resumes: a slot is reused only when its resume binding (the
 digests of the frozen inputs), stage, topic, seat, endpoint, model and exact
 prompt hash match and its result was ok and validates; nothing else is reused,
-and the run gets its own run id, deadlines and receipt.
+and the run gets its own run id, deadlines and receipt. The stored run record
+also carries the origin baseline: the baseline HEAD and the frozen
+`research.md` bytes of the run that started the resume chain. A matching resume
+can run on a HEAD moved by an earlier run's committed publication. It replays
+that baseline for the finder map, the mapped history and the repository-topic
+prompts, so those prompts stay byte-identical. It also passes the baseline
+forward to the next run. Reused results validate against the baseline, and
+seats the resumed run launches validate against its own freeze or the baseline.
+The published manifest keeps its own `head` and `digest` and names the
+baseline as `origin_head`.
 
 **The handoff is checked (gate `research-handoff`).** The runner derives an
 obligation inventory from the reports (accepted `[DECISION]` questions, class
@@ -1291,12 +1396,12 @@ A foreign model is started only through `python3 scripts/stage2.py <verb>
 <change>`, never by typing `codex`, `pi`, or `claude` against another endpoint,
 into a shell. Thirteen verbs exist:
 
-- `explore` — GLM 5.3 Flash for a `bounded` change or a `spike`, the research
+- `explore` — Haiku 5.5 for a `bounded` change or a `spike`, the research
   swarm for a `feature` or `architectural` change (ADR 0020), phase 1; the
   class is read wherever stated in `--class` and the headers of `research.md`
   and `spec.md`; missing, invalid or disagreeing declarations refuse before any
   model call; a swarm run needs `--availability-reported <id>` from
-  `prepare-explore`; `--stage2-off [REASON]` uses Haiku 5.5 and skips class derivation
+  `prepare-explore`; `--stage2-off <REASON>` uses Haiku 5.5 and skips class derivation
   and class/neighbour header checks; combining it with `--class` is refused
   with exit 2 before any call. The runner states
   the explorer's role and read-only tools in the prompt, and an answer that
@@ -1308,11 +1413,16 @@ into a shell. Thirteen verbs exist:
 - `draft` — Codex, phases 2, 2b and 3 in one call; GLM 5.3 (`glm-5.3`) after
   two failed Codex attempts ("The draft" below).
 - `spec-review` — Opus 5.5, phase 2a, a headless call with read-only tools and
-  no session kept.
-- `implement` — GLM 5.3 Flash, phase 4; `--stage2-off [REASON]` uses Sonnet
-  5.5 at effort `medium`.
+  no session kept; one retry after the configured pause, then the declared
+  fallback through Pi; every round beyond the third needs its own maintainer
+  record ("The spec review before the plan card").
+- `implement` — Sonnet 5.5, phase 4, with one fresh writable Codex session
+  after a failed post-run check; `--stage2-off <REASON>` uses
+  Sonnet 5.5 at effort `medium`. On every route it first refuses, before any model
+  starts, a refused class or a `bounded`, `feature` or `architectural` change
+  without a current spec review free of open `[AMBIGUITY]` rows.
 - `repair` — Codex, every taken finding of the loop record, the released
-  blocks and the phase-6 tables in one call; `--stage2-off [REASON]` uses
+  blocks and the phase-6 tables in one call; `--stage2-off <REASON>` uses
   Sonnet 5.5 at effort `medium` ("Repairing taken findings" below).
 - `prepare-loop` — actual tool-free reachability probes for an availability-enabled
   fresh run, a timestamped report and an external input-bound receipt; report
@@ -1323,11 +1433,12 @@ into a shell. Thirteen verbs exist:
   gets no retry. No repository content is supplied and no review round is counted.
 - `review-loop` — one round of phase 4b, started through Pi; round 1 the
   free swarm the `free_stage` rule selects live, round 2 the three cheapest
-  reachable admitted models for an availability-enabled run (a legacy
-  declaration uses `flash_swarm`), then one eligible ladder rung each, until a
-  round is clean (ADR 0021). Exit 0 means a round was written, exit 2 a
-  refusal and exit 3 a loop that finished with a clean round (R-11 of the
-  review-swarm review).
+  reachable admitted models for an availability-enabled run (without the
+  preparation, the first three in cost order), then one eligible ladder rung each, until a
+  round is clean or the ladder is consumed (ADR 0021). Exit 0 means a round
+  was written, or that a consumed ladder named its next step without writing
+  a round (see below); exit 2 a refusal and exit 3 a loop that finished with
+  a clean round (R-11 of the review-swarm review).
 - `release-loop` — the loop rows into `findings.md`, after the phase-6 verdict.
   With `--stage-failed <model> --reason <text>` it retires the stage that model
   belongs to instead: the stage is consumed, the reason and a `## Stage failed`
@@ -1384,12 +1495,12 @@ into a shell. Thirteen verbs exist:
   in `findings.md` starts a fresh read-only Codex session. The first phase-6
   review resumes a recorded Codex phase-2a session with `codex exec resume`;
   otherwise it starts fresh. It then releases the loop rows and has Codex
-  mark each one.
+  mark each one. Whether a re-check reads the whole change or the repair only
+  is stated under "What a phase-6 re-check reads".
 - `probe` — one call per discovered free model and per eligible rung of the
   ladder through Pi, the pinned version checked once first, the declaration
   and the leak check in front of each call; measures the address, writes no
-  loop record (its call lines go to `findings.md` like any call; a change's
-  declared special run).
+  loop record (its call lines go to `findings.md` like any call).
 - `session` — one interactive Pi or Codex session in a new Terminal window; a
   Go model (`opencode-go/<model>`) starts the pinned Pi, never the OpenCode CLI
   ("The interactive session" below).
@@ -1446,7 +1557,9 @@ below.
 
 What every call then carries: one audit line (in `research.md` for Explore,
 otherwise `findings.md`), an empty standard input and an environment built
-from an allow-list, not the caller's. The runner starts Codex with the
+from an allow-list, not the caller's; the one deliberate pass-through is the
+caller's selected Claude profile (`CLAUDE_CONFIG_DIR`) for subscription Claude
+calls, described below. The runner starts Codex with the
 read-only sandbox for a review call, its session kept and its hooks and
 memories switched off. A draft's Codex call runs in the `workspace-write`
 sandbox; the runner puts back its writes outside the change folder before it
@@ -1464,13 +1577,14 @@ review loop's rung as Pi (`--print`, no session) against OpenCode Go's
 chat-completions address, with the rung under the `opencode-go` provider,
 thinking `max`, the tools `read`, `grep`, `find` and `ls`, extensions, MCP
 servers, skills, context files, prompt templates and themes switched off,
-retries off, and a fresh home and agent directory per call. Explore and
-implement start Claude Code against Z.ai with `--restricted` and the project's
-settings, hooks and MCP servers skipped; implement also gets
-`Edit` and `Write`, never Bash or another command tool. On a successful
+retries off, and a fresh home and agent directory per call. Small-change explore starts Haiku and
+implement starts Sonnet through Claude Code with `--restricted` and the project's
+settings, hooks and MCP servers skipped; Sonnet also gets `Edit` and `Write`,
+never Bash or another command tool. The fresh Codex retry can run tests in its
+writable sandbox but never commits. On a successful
 implementation answer the runner runs its post-run check (targeted, or the
-admitted full `make verify` on fallback); a failed post-check gets one fresh Flash repair, then one
-Sonnet 5.5 fallback, and every attempt repeats the leak check. A failed model
+admitted full `make verify` on fallback); a failed post-check gets one fresh
+Codex attempt in its configured sandbox, and every attempt repeats the leak check. A failed model
 process stops instead of silently changing route, and a review-loop call (through Pi) that has
 not ended `REVIEWER_MINUTES` (45 minutes since 2026-10-24) after it started is stopped. For the other foreign CLIs,
 isolation settings are configured on every call, not measured
@@ -1498,19 +1612,52 @@ writes. GLM's file tools are outside the reach of the Claude Code file tools'
 Stage-1 fallback uses normal Claude Code authentication and never reads
 either key.
 
+**The selected subscription profile is the one deliberate pass-through.**
+When the calling session selects a Claude profile (`CLAUDE_CONFIG_DIR`), the
+runner resolves a nonempty value to an absolute path once, against its own
+startup working directory, and passes it to every subscription Claude call:
+the keyless work routes (spec-review, the Sonnet fallback routes and the
+explicit `--stage2-off` routes), the research swarm's Claude seats and the
+Claude availability probe. Those calls then run on the account the calling
+session chose and share its usage limit. They also run in the same profile
+directory as the live interactive session; whether they read or write its
+account state, caches or history was not measured, and that possible sharing
+is accepted. Previously calls used the default
+profile, whose exhausted limit stopped spec-review on 2026-11-24. An unset or
+empty value passes nothing. A leading `~` is expanded, and a path that is not
+an existing directory is refused by name before the call starts.
+
+Measured on 2026-12-08 with Claude Code 2.1.336, the logged-in profile without
+the runner's flags reached an instruction file (A2). With the flags
+(`--restricted --safe-mode --strict-mcp-config`), no hook started and no
+instruction file reached the model; the logged-in profile showed 18 skills
+and 5 agents (B2), versus 18 skills and 4 agents in an empty directory (B).
+Those two runs also differed in login state, so they do not isolate the
+profile's contribution. An instruction file inside the profile directory and
+settings keys other than hooks remain unmeasured
+(`plans/changes/runner-caller-profile/research.md`).
+
+The explore availability receipt binds that resolved profile beside
+its other inputs (`claude_profile`, `None` when none is selected): a receipt
+prepared under one profile refuses under another, and an older receipt
+without the binding refuses too, before any research call starts. The keyed
+GLM calls keep their own fresh, empty temporary configuration directory, and
+no Codex, Pi or runner-owned verification child receives the caller's
+profile; the allow-list holds unchanged for them.
+
 `.claude/settings.json` asks before a `codex` typed directly in a Claude Code
 session (`Bash(codex *)`). That is a brake, not a lock: `sh -c`, an absolute
 path or a script file passes it, as it does for the merge rules in §2.
 
 **Reads: confined for the Claude Code calls, asked for Codex and for the
 loop.** Every Claude Code call (explore, the draft's GLM attempt, implement,
-`spec-review` and the Sonnet 5.5 fallback attempts) starts in the worktree
+`spec-review` and the Sonnet 5.5 attempts) starts in the worktree
 with `--restricted` and no `--add-dir`.
 `claude --help` says `--restricted` "confines the file tools to the working
 directories", so the credential file `~/.config/cc-routing/secrets.env`, which
 lies outside the worktree, is outside what those calls' file tools reach.
 **That is the program's documented behaviour, not measured here:** no test has
-run it against a path outside the worktree. Codex's review, draft and repair
+run it against a path outside the worktree. Codex's review, draft, implement and repair
 calls are not confined in their reads: only the prompt's request bounds them.
 ADR 0017 retains ADR 0016's residual risks for ignored files, external paths
 and the git directory. **The review loop's Pi calls are not Claude Code calls,
@@ -1578,7 +1725,7 @@ Codex attempt with the first one's diagnostics, then `glm-5.3` with both — a
 failed call is put back and moves along the same chain, a failed post-run
 check leaves its tree and its quoted block, and three failures exit 1. The
 GLM key is read only when the GLM attempt is due, and a draft takes no
-`--stage2-off`: where Stage 2 is off, Opus 5.5 drafts as §3 says, by hand.
+`--stage2-off <REASON>`: where Stage 2 is off, Opus 5.5 drafts as §3 says, by hand.
 
 A drafted change runs in this order:
 
@@ -1588,10 +1735,37 @@ A drafted change runs in this order:
 2. The orchestrating session reads the whole draft against the change's
    problem.
 3. `python3 scripts/stage2.py spec-review <change>` — Opus 5.5 reviews the
-   spec (phase 2a), its rows into `findings.md`.
-4. A second `draft <change>` works the review's open rows in, once the
-   maintainer has answered every `[AMBIGUITY]` a row raised.
-5. The plan card reaches the maintainer unchanged — the veto stays theirs.
+   spec (phase 2a), its rows into `findings.md`; not for a `spike`.
+   Before the first Opus round the same verb runs the cheap first round
+   (ADR 0016, amendment of 2026-12-08): five parallel passes of the Go model
+   declared in `spec_review.first_round` — four with a role, one without —
+   write rows `F<pass>-<n>` into a block of their own. The call then ends
+   with `next: decide the Flash rows of <change> in findings.md, then
+   spec-review <change>`. The orchestrator settles each row (`taken` and a
+   redraft, `rejected` with a reason, or a `[DETAIL] F<pass>-<n>: <answer>`
+   line in `decisions.md` for a `MINOR` or `[AMBIGUITY]` row) and calls the
+   verb again; Opus starts once every row is settled. A round that could not
+   run is skipped and retried once; after two skips in a row Opus starts
+   without it. The first round runs once per change and does not count
+   against the three spec-review rounds.
+4. The orchestrator triages the rows: decisions go to the maintainer one at a
+   time, details it decides with reasons; the maintainer answers every
+   `[AMBIGUITY]` a row raised. From the second round a `MINOR` or
+   `[AMBIGUITY]` row may instead be settled as one `[DETAIL] <row id>: <answer>`
+   line in the spec's Open decisions section, where it keeps the review
+   current (§4, "The spec review before the plan card").
+5. When a row needs a spec edit, a second `draft <change>` works the rows in,
+   and step 3 runs again on the changed spec: draft and review repeat until a
+   current review leaves only settled rows that need no further spec edit, or
+   until the third review round has run.
+6. After the third round one final draft may work the last rows in without a
+   new review; rows still open that are no BLOCKER become named limits in
+   `plan.md`. A BLOCKER, or an `[AMBIGUITY]` whose answer changes the spec,
+   goes to the maintainer, who authorizes a further round or has the change
+   re-sliced. Eligible detail answers alone keep the review current; a detail line
+   beside another edit refuses it. An ineligible detail-only draft may use
+   the final-draft route.
+7. The plan card reaches the maintainer unchanged — the veto stays theirs.
 
 What the runner cannot see: which paths a draft's Codex call reads, and
 whether its sandbox in fact confines its writes. The put-back bounds what git
@@ -1600,6 +1774,86 @@ path outside the worktree, and not the repository's git directory (`.git`:
 hooks, config), which `git restore` and `git clean` never touch although the
 runner commits right after the draft; that residual risk is ADR 0016's to
 state, and the first real draft is a later change's.
+
+### The spec review before the plan card
+
+A `bounded`, `feature` or `architectural` change reaches its plan card, and
+`implement`, only with a current spec review; a `spike` stands outside this
+rule (bead coding-harness-ttic). The rule is enforced where it costs: the
+`implement` verb refuses before any model starts, on every route,
+`--stage2-off <REASON>` included, and a change implemented earlier faces it again on
+its next `implement`.
+
+- **What counts.** Only a block the runner wrote: an Opus 5.5 block, or a
+  block of the declared fallback reviewer, with readable rows or the exact
+  answer `No finding.`, and the runner's matching `Stage-2 call … ·
+  spec-review` line directly above it. Prose, a refusal, a failed call, a
+  Codex block or a hand-held review counts as no review; one table line that
+  does not parse makes the whole block unreadable.
+- **What makes it current.** The block records the SHA-256 fingerprint of the
+  spec body, everything after the front matter, as the review prompt carried
+  it; a body that differs, an uncommitted edit included, makes the review
+  stale, and a front-matter edit does not. A block without a fingerprint
+  counts only when its day lies before the fixed implementation day written
+  in the runner; it is compared by day with the committer day, in UTC, of the
+  last commit that changed the spec body, and an uncommitted body edit makes
+  it stale. From the second round one exception holds: an Opus review - the
+  Opus re-check of a fallback included, a fallback block itself excluded -
+  stays current when the only body changes after it are one-line
+  `[DETAIL] <row id>: <answer>` entries and blank lines added in the spec's Open decisions
+  section, each naming exactly one row of that block, by the id the reviewer
+  assigned, whose Severity cell is exactly `MINOR` or `[AMBIGUITY]`, with the
+  reviewed lines kept in order and only the `None open.` placeholder removed,
+  for the first answer. Any other change besides detail lines and blank lines refuses the
+  review again, the final draft after round three included; a first-round
+  edit or unavailable body history leaves the rules above in force. When the
+  reviewed section is unreadable but the current section is readable, a newly
+  added detail line alongside any other body edit still refuses the final draft.
+  Other unreadable sections leave the existing rules in force.
+- **Open ambiguity.** In the newest qualifying block, a row whose Severity or
+  Finding begins `[AMBIGUITY]` and whose Status begins `open` refuses
+  `implement`, and the refusal names the row. A matching eligible detail
+  answer - a line that names the row's id and whose row's Severity cell is
+  exactly `MINOR` or `[AMBIGUITY]` - releases the row while the exception above holds;
+  an answer the newest review already read releases no newly raised row.
+  Otherwise the row holds. While no further round is released, the maintainer
+  may settle such a row in `decisions.md`, with a question of the change headed
+  `Q-<n> · Ambiguity <row id>` and an answer.
+- **Three rounds.** After the third round one final draft passes without a new
+  review: one changed spec body after the newest qualifying review; a later
+  body change needs a current review again. A draft without detail lines keeps this route; an ineligible detail-only
+  draft may also use it, but a detail line beside another edit cannot.
+- **Further rounds.** Every round beyond the third needs its own maintainer
+  record: a question in the change's `decisions.md`, answered by the maintainer
+  with an answer beginning `authorized`, headed
+  `Q-<n> · Further spec-review round <N>`, where `<N>` is the number of the next
+  round without leading zeroes and nothing follows it. For round four the
+  heading `Q-<n> · Fourth spec-review round` counts too. A record releases only
+  the round it names. Without one, or instead of one, the change is re-sliced.
+- **When Opus fails.** A call that exits nonzero, runs over the call limit, or
+  answers empty or unreadably is retried once after the configured pause;
+  then the declared fallback reviews through the runner's Pi on OpenCode Go,
+  the leak check first, and a leak-check BLOCK starts no fallback call. The
+  call limit, the pause and the fallback model, a DeepSeek model admitted on
+  OpenCode Go, stand in one place, the `spec_review` block of
+  `model-endpoints.yaml`. A fallback block is headed
+  `## Phase 2a — fallback <model>, <date>` and keeps the model it records, so
+  switching the declaration never voids it.
+- **The Opus re-check.** A current fallback review is re-checked by Opus in
+  the next day session: the next `spec-review` call on the unchanged spec.
+  The re-check replaces the fallback review in the same round and counts as
+  no new round; a BLOCKER from it after round three goes to the maintainer as
+  above. The re-check counts as an Opus review for the detail-answer
+  exception; the fallback block itself never does.
+- **The morning inventory.** `python3 scripts/stage2.py
+  --spec-review-inventory` measures every non-archived change folder that
+  holds a `spec.md`, implemented changes included, with the same admission
+  `implement` faces. It lists, each in a group of its own, the changes whose
+  class is missing, invalid or disagreeing; the changes whose spec review is
+  missing, unreadable, stale or ambiguous; and the changes whose newest
+  current review is a fallback, for the Opus re-check. The morning handover
+  includes its output; whether a missing review is caught up is the
+  maintainer's decision, per change.
 
 ### The interactive session (`session`)
 
@@ -1719,7 +1973,7 @@ documented 2026-10-25 source re-read and expire 2026-10-31.
 
 After implementation and before phase 6, `review-loop` runs one round per
 call, and the loop runs **until a round is clean — every row of a round
-decided and none accepted (ADR 0021).** Round 1 is the **free swarm**: a
+decided and none accepted (ADR 0021) — or the ladder is consumed.** Round 1 is the **free swarm**: a
 forced live catalog refresh (`pi update --models` before `pi --list-models`,
 no stale cache listed) discovers the models the `opencode-go` provider offers,
 and the `free_stage` rule in `model-endpoints.yaml` — provider, id suffix,
@@ -1729,16 +1983,20 @@ implementation diff: bounded hunks of source and test code against the merge
 base with `origin/main`, uncommitted and untracked code included. The catalog
 is a live intermediary (`pi.dev`): the check proves which catalog was read,
 not what OpenCode Go bills. The prompt carries the implementation diff up to
-the bound of `REVIEW_DIFF_MAX_LINES` (2000 lines); a cut is recorded in the
+the shared bound of `REVIEW_DIFF_MAX_LINES` (4000 lines); a cut, whether by
+that bound or by the free stage's own file or total limits, is recorded in the
 round, and a round over a cut diff never counts as clean (R-12, R-15). When
 every free member fails with a rate-limit (429) or unavailability error, the
 run drops the free stage and the Flash swarm takes the round in the same
 call, with a notice naming each member and its error (bead
 coding-harness-pj98); the Flash round then has its own deadline, so that call
 can take two round limits. Any other failure still writes nothing. Round 2
-is the **Flash swarm**: the three cheapest reachable admitted models in
-parallel — the entry's eligible `flash_swarm` members only for a legacy
-declaration — with the paid rounds' read-only tools and the same bounded diff.
+is the **Flash swarm**: the three cheapest reachable admitted models of the
+`flash` subgroup in parallel — without the preparation, the first three in cost
+order; the `flash_swarm` list is legacy configuration no code reads — with the
+paid rounds' read-only tools. The Flash swarm and the ladder rounds receive
+the full change diff, subject to the same shared 4000-line bound, not the free
+stage's implementation-only diff.
 One deadline of `REVIEWER_MINUTES` covers the round's members and every
 replacement (R-8).
 
@@ -1752,14 +2010,41 @@ it as its own work. Enforcing means a member runs inside a copy that holds only
 what it may see, with the filesystem — not the prompt — as the boundary; the
 `red_first` worktree shows the pattern, and `tmux`, `herdr` and `orca` are to be
 read as possible carriers of that isolation (bead `coding-harness-8df`). Every later round calls one eligible rung of the
-`modelle` ladder by `anfragen_5h` descending (ties by id, missing values last).
+`review_ladder` subgroup by `anfragen_5h` descending (ties by id, missing values last).
 A member that fails is named beside its round's rows; a round completes when at least one member answered, and an
 attempt whose every member failed completes no round and consumes no stage.
 A member whose answer is malformed — no six-cell row and not exactly `No finding.` — is asked once more with the
 format reminder: the second call is checked, audited and under the round's one deadline like every other, the record
 keeps both answers, and a second malformed answer fails the member as today (bead coding-harness-70rw).
 When every stage of a run is consumed and the last round was not clean, the
-loop stops and reports to the maintainer — no model is substituted. The rows
+ladder is consumed and the loop starts nothing: no model is substituted, and
+no maintainer decision is needed for that alone. A rung or Flash member the
+current declaration no longer admits (expired, missing or malformed terms, a
+dated skip, an exclusion, a removal, unread retention or training terms)
+counts as consumed; a Flash stage counts as consumed only when no member is
+admitted and no unconsumed admitted rung could replace one. With at least one
+completed round since the last restart, `review-loop` exits 0 after the
+existing stops (undecided rows, unmarked `fixed` rows, origin and record
+integrity, the clean stop, the repair brake) and prints exactly one line on
+standard output:
+`next: repair <change>` while any round of the run since the last restart holds
+a taken row that no repair has marked `fixed` — an unmarked taken row
+included — and `next: review <change>` once every taken row is repaired. A
+cut last round with no accepted finding names `review` as well. Diagnostics,
+such as each passed-over model with its reason, go to standard error. The same
+instruction is written as schema-validated JSON (`scripts/next_step_schema.json`:
+schema version 1, change, verb `review`, `repair`, `hand` or `review-loop`, row
+ids, producing verb and UTC time) to `next.json` beside `loop.md`, never into
+Markdown; a failed validation or write exits 1 without the line. Every
+`review-loop` call removes the previous `next.json` first; a successful
+`repair` writes one for `review-loop` (or `review` when the repaired batch held
+a phase-6 row); `triage`, `release-loop` (also
+`--stage-failed` and `--restart`) and the phase-6 release remove it. A run
+without a completed round whose stages are consumed still refuses with exit 2.
+After the last repair, phase 6 follows as ever: a fresh full `make verify` and
+the independent reviewer's read of the whole diff, also when the loop's diff was
+cut, come before the release. A later re-check may read the repair only
+("What a phase-6 re-check reads"). The rows
 go into a **loop record** outside the worktree and outside the git directory
 (`${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/<change>@<digest>/loop.md`),
 not into the repository: the phase-6 reviewer writes its verdict before it
@@ -1864,8 +2149,42 @@ The phase-6 reviewer writes its verdict first: the table, and under it the line
 resumed reviewer; an Opus reviewer writes its own). Only then does
 `release-loop` carry every loop row into `findings.md` with the reviewer its
 round had, and the reviewer marks each row in its `Phase 6` column, `agree` or
-`disagree — <reason>`. Nothing is netted: the reviewer's view of the loop's
-rows is the information.
+`disagree — <reason>`. The mark judges the row's recorded disposition, its
+Status cell, alone: `agree` means the recorded status holds and `disagree`
+means it does not (for a fixed row, no fault of the finding remains; for a
+rejected row, the finding needs no repair; for a released `taken` row with a
+filled `Broke a test` cell, the recorded repair holds). A wrong recorded reason
+or a named test that does not exercise the fault changes no mark. The `Broke a
+test` cell records the repair run's evidence and is no finding of its own: its
+value alone, `yes` or `no`, changes no mark. A
+`disagree` mark prevents queue admission: the queue check refuses the row, and
+a historical mark is neither rewritten nor reinterpreted. A row that still
+stands `taken` is refused as well, whatever its mark: only `fixed` and
+`rejected` are settled. The queue check also refuses a released row whose
+`Phase 6` cell is `—`, `no answer` or empty, and one whose mark it does not
+recognise.
+
+The phase-6 verdict is requested in English (`Answer in English.` in
+`prompts/06-review.md`; bead coding-harness-tscc). The runner checks a valid
+verdict with one fixed, dependency-free heuristic over the combined Finding
+cells: German function words and words with ä, ö, ü or ß, outside paired
+backticks and double quotation marks and outside tokens with a slash, a dot
+between word characters, an underscore or a `:line` suffix. It is an
+approximation, not a language classifier, and it can miss short or mixed German
+prose. When a valid first verdict is detected as German, the runner saves that
+answer as protected local evidence below the worktree's git directory (it is not
+quoted in `findings.md` and goes with the worktree), then asks once, on the
+verdict's thread, for the same findings again in English in the same table form.
+The retry passes its own leak check and is audited as `review (language retry)`.
+A valid replacement is recorded unchanged, without comparing its findings to the
+first answer's, and the verdict block names the evidence file; a replacement
+still detected as German is kept with a notice. When the replacement is
+malformed or its call fails, or the evidence cannot be saved, the first verdict
+stands with a notice naming the failure and the loop marks resume the thread of
+the recorded verdict. A leak-check BLOCK on the retry is the exception: the
+review stops with no fallback verdict and no release. This retry is not the
+review loop's malformed-output retry above, and a malformed first verdict still
+gets the rejected-evidence record and no retry.
 
 A release needs a `Phase 6 verdict:` line written after the last released
 block and after the last `Loop restarted:` line, so a restarted or continued
@@ -1921,6 +2240,52 @@ only the live row and prints a notice. The released copy stays unchanged: an
 outstanding status there remains outstanding after a successful repair until
 the next `release-loop` rewrites the released block from the record.
 
+Before any model call, repair classifies every selected row by the repository
+paths its `Where` cell names, read the way the checkpoint's own protection
+reads them — case-insensitive prefixes from the committed provenance map and
+the runner-held paths, with the change's own folder exempt. A token counts
+whether it stands bare, in backticks or as the text or target of a Markdown
+link, without a trailing line location, and a directory counts with its
+trailing slash: a bare word that equals a held directory prefix names it,
+whether or not the directory holds a tracked file. An opening bracket, quote
+or backtick whose partner sits on a later token (`(AGENTS.md, rule 9)`) is
+stripped alone. External URLs and paths outside the checkout name
+nothing, an unknown location is never a refusal, and prose names a path only
+by accident: a bare word equal to a tracked directory name does name that
+directory (`prompts`, `templates` and `docs/adr` each resolve to the directory
+with its slash), so `see prompts.` is a held row. A row that names any
+held path is handed to the orchestrator before the call: the runner prints
+the row with its normalized held paths and the reason `runner-held path`,
+appends one dated `Hand steps for the orchestrator` listing — one bullet per
+row with its ID, held paths and reason — to `findings.md` before the attempt
+snapshot, and leaves the row's Status and `Broke a test` cells untouched. A
+row already listed there with the same held paths is reported again but not
+listed again. A held-only run judges "already listed" against the committed
+`findings.md` (`HEAD`), not the working tree: a listing a failed mixed run left
+uncommitted is committed by the next held-only run, and only a run whose held
+rows are all listed in `HEAD` commits nothing new and says so. The listing
+names the file each row's Status is edited in: `findings.md` or the loop
+record with its path. The listing is not a findings table: no later resolution
+reads its bullets as rows. When every selected row is held, the run makes no
+model call and repairs nothing; it runs the document gates over the listing,
+writes its own measured time line when the plan has a `## Time used` heading,
+and exits 0 after the existing checkpoint commits the listing under
+`docs(<change>): hand steps for the orchestrator <ids>`. A red document gate
+exits 1, commits nothing, adds no listing and returns `findings.md` to its
+state before the run. That commit is a
+hand-off record, never a repair: no test ran, and exit 0 does not say a row
+is fixed. A mixed batch dispatches only the committable rows, tells the model
+the held rows are not its work, ignores an answer line whose ids before its
+first colon are all held rows, whatever words surround them, fails a line that
+names a held row together with a taken one (the message names both), and names
+the held rows as hand steps in the commit body while the subject carries only
+the repaired IDs. The orchestrator books each handed row itself from the
+listing: `fixed — tests/<path>::<function>` with its `Broke a test` mark when
+a test shows the repair, `fixed — guard test — tests/<path>::<function>` only
+for a row taken as `taken — guard test — <reason>`, and only a row taken as
+`taken — not a test` may be booked `fixed — not a test — orchestrator hand
+edit <sha>`.
+
 After the model call, verification and answer check, repair checks every
 selected row against its resolved contents and location on disk. If a selected
 row changed since resolution, repair refuses before the checkpoint commit and
@@ -1956,7 +2321,10 @@ reword its reason so it names no fix instead of marking it fixed.
 **Red first:** the runner proves each repair of code by running the named
 test alone against the baseline's code, in a
 temporary git worktree whose `tests/` is the attempt's, and accepts a test
-only when pytest exits 1 or 2 there. The repair prompt names the accepted
+only when pytest exits exactly 1 there, with a qualifying failure recorded. A refusal
+names the actual exit code and the first recorded outcome (pass, empty selection,
+collection error, skip, xfail or XPASS); when no case ran, it shows the protected tail of
+the combined output, at most 40 lines and 4,000 characters. The repair prompt names the accepted
 plan's standing ledger tests as pytest targets before handback, and commands Codex to run
 ruff and those standing tests itself; missing written entries remain owed, while missing unwritten
 entries are named but not owed; a file-only fallback delegates the same cheap checks to
@@ -1995,13 +2363,42 @@ attempt's body. Other header edits survive only when effective lifecycle values
 stay unchanged. A linked leaf recovers trusted whole-document bytes without reading
 its target; unreadable YAML is restored from the snapshot and rejects the attempt.
 
+**The repair scope is frozen, and new files outside it refuse the checkpoint.** The scope is the
+change's own folder, `tests/`, and the paths the taken rows' Where cells name, read by the shared
+Where-path classifier (`where_named_paths`, the reader the held-row routing also uses, so there is
+no second grammar): path-like tokens and Markdown link text and target, a trailing `:line`,
+`:line-line`, `#L<line>` or `#L<line>-L<line>` selector dropped, a bare name resolved against the
+change folder first. A path naming a tracked file grants that file; a path not tracked yet grants
+that exact path; a directory grants its tree only when the cell writes it with a trailing `/`; a
+bare word that merely names a tracked directory and prose grant nothing, and nothing is refused.
+The runner freezes
+the scope from the rows as they stand before the first model call; the plan is never a source, and
+an attempt's own plan, findings or row writes cannot enlarge it. Both repair prompts state the rule
+in words and forbid handover and journal writes — `docs/journal/` is held for the orchestrator, on
+the runner's held list beside the other held paths. Right after the call, before verification
+writes anything of its own, the runner compares every file git sees with the inventory taken right
+before that attempt's call, judging ignored files by the ignore rules the attempt started under: an
+edited `.gitignore` or `.git/info/exclude` cannot hide a new file, and removing an ignore line does
+not turn a file that already existed into the attempt's. The guard digests those two kinds of
+source and a file named by `git config core.excludesFile`; git's implicit global excludes file,
+used when that key is unset, is read as it stands (the change's named Boundary). A failed
+attempt's new files outside the scope are removed whatever failed - a check, a rejected answer or
+the last route - so the next route, or the next `repair` run, never starts with them. At the checkpoint: a new file outside the
+scope — an untracked non-ignored file, an indexed addition, an explicitly indexed ignored file or a
+rename destination — refuses the attempt on the held-path refusal path. The refusal names every
+offending path and the saved attempt under `refs/stage2/attempts/`, the baseline and the pre-call
+findings go back, and the run stops without another route. Edits to existing tracked files are
+judged as before, untracked files git ignores (test and tool caches) are not new files, and the
+runner's own derived leftovers (the rendered `plans/INDEX.md`, a stamp, its bytecode) are not the
+attempt's to answer for.
+
 When every post-run check passes — the selected verification is green,
 every fixed line checked — the runner writes each row's Status `fixed` in
 its place, makes the one checkpoint commit `fix(<change>): repair taken findings <IDs>` and marks
 the loop record after it. The attempts are Codex, one fresh Codex attempt
 with the first one's diagnostics, and Sonnet 5.5 at effort `medium`, the last
 only after two failed post-run checks; a failed call stops the run without a
-fallback and `--stage2-off [REASON]` runs Sonnet 5.5 alone and records why. A
+fallback and `--stage2-off <REASON>` runs Sonnet 5.5 alone and records why. A
 leak-check BLOCK stops without a fallback, and a Codex call that moves HEAD
 stops the run unrewritten. Every attempt's complete answer is kept as
 protected local evidence below the worktree's own git directory (git's
@@ -2042,6 +2439,107 @@ stay in the tests so the proof can be repeated, and the blocking gate
 `guard-test-environment` refuses any verification run, local or hosted,
 while the switch is present, whatever its value.
 
+### Findings carry one mechanism; a multi-place proof covers every place
+
+A review finding reports a shared failure mechanism, not one spot (bead
+coding-harness-har2.1). The free loop rounds, the paid rounds and phase 6
+group sibling places that share one cause into one row, name every affected
+place the reviewer can establish in the Where cell, and end the finding cell
+with a final `Mechanism: <name>` suffix — 2–64 lowercase letters, digits and
+hyphen-separated groups — optionally followed by `; Choke point: <target>`
+when the reviewer knows the one place whose correction closes the listed
+instances, and by at most one trailing parenthesized or square-bracketed
+reference such as `(criteria 3 and 5)`. A choke point outside the affected
+places is named in the Where cell, never only in the finding text. The
+spec review stays without the suffix: its answer format, its prompt and its
+readers keep their own contract, and historical rows without a name remain
+valid wherever they are read.
+
+The runner normalizes before it validates: surrounding whitespace and
+backticks and trailing punctuation come off, letters are lowercased, and runs
+of whitespace, underscores and hyphens collapse to one hyphen — `Repair_Scope.`
+and `repair scope` are one mechanism. An ambiguity finding (Severity `AMBIGUITY`
+or starting with the `[AMBIGUITY]` mark, or a finding that starts with it)
+reports no failure mechanism and needs no name. A finding without the suffix,
+or with an empty, overlong or malformed name or choke-point target, is
+malformed: a loop round takes the one format retry every malformed answer
+takes, and a phase-6 verdict is refused without a retry, its text kept as
+rejected evidence. An earlier quoted `Mechanism:` label in the finding text
+never replaces the final suffix.
+
+When a new finding repeats a mechanism an earlier round of the same change
+already named, the runner reports `returning mechanism: <slug> (first seen in
+<ID>)` beside the round or the verdict. The sources in order are findings.md's
+released loop rows and phase-6 rows in document order, then the loop record's
+earlier rounds in round order; the earliest recorded finding names the return,
+and rows without a normalized name never compare. The notice is information:
+taking the finding stays the orchestrator's decision.
+
+A repair of a mechanism row whose Where cell lists two or more places proves
+breadth: its fixed line may name several test anchors, comma-separated, and
+the anchors' baseline or planted-fault runs together must show at least one
+distinct failing case per listed place before the repair is accepted. Every
+anchor is proven on its own — red first, or both guard legs — and every
+selected case of every anchor must pass on the repaired or clean tree; the
+fixed status and the Broke-a-test mark list the anchors in the answer's order.
+The count is evidence of a proof's breadth, not runtime line tracing: it does
+not guarantee that each case exercises its intended place, and phase 6
+reviews that the tests address the listed places. A place is a distinct
+tracked production file with its optional line or range; `:line` and `#Lline`
+are one place, a bare path yields when a line entry names the same file,
+distinct overlapping ranges stay distinct, a comma-separated bare range
+inherits the path before it, and tests, the change folder's plans, untracked
+paths and directory grants are no places. Rows without a mechanism name,
+`not a test` rows and hand repairs keep their own routes.
+
+### What a phase-6 re-check reads
+
+The first phase-6 review reads the whole change. A re-check reads the repair
+only when every row of the preceding phase-6 block has Severity exactly
+`MINOR`, whatever its Status, and the repair can be established. Every other
+re-check reads the whole change (bead coding-harness-har2). A fresh full
+`make verify` of the committed head precedes every phase-6 call, scoped or
+not, and the session rules stay as they are.
+
+**The repair** is the non-merge commits on HEAD's first-parent chain after the
+preceding block's `Reviewed commit:`. A merge that `scripts/enqueue_pr.py`
+accepts as a clean merge of main is left out, measured against
+`refs/remotes/origin/main` as it stands, without a fetch. The reviewer gets the
+commit range, the list of changed files and the preceding block's `fixed` or
+`taken` rows, and judges whether each row's class is closed; no diff is written
+into the prompt. The guard-test instruction stays whole-change.
+
+**The whole change is read** when the preceding block has no row, a row that is
+not exactly `MINOR`, or an ambiguity row (also by its Finding cell); when a row
+or the `Reviewed commit:` line cannot be read; when the newest line beginning
+`## Phase 6` is not a heading of the form `## Phase 6 — <who>, <date>`; when the
+preceding verdict marked `disagree` on a released loop row; when the reviewed
+commit is not on HEAD's first-parent chain, or a later merge is not a clean
+merge of main; and when the repair changes the change's `spec.md` or
+`design.md`. Nothing is refused. The call line of every re-check says which it
+was: the range and files of a scoped one, or why it could not be narrowed.
+
+**Side findings.** A row of a scoped re-check whose `Where` names no file of the
+repair's file list is out of repair. Rows of a first review or of a
+whole-change re-check never are. The orchestrator fixes an out-of-repair
+`MINOR` finding in the change when a few lines by hand do it, whether or not
+that fix needs another phase-6 re-check. Otherwise, and
+only when the accepted-minor-limit conditions hold (display, messages or rare
+edge cases, never correctness or security; the pull request names the limit and
+the bead), it records the finding in the change's one collecting bead and marks
+the row `rejected — moved to bead <id>`, optionally followed by `: <reason>`. For
+such a larger finding, a fix that would need another phase-6 re-check counts as
+voiding an expensive review pass. `MAJOR`, `BLOCKER` and ineligible findings stay in the change. The
+gate `finding-duplicates` refuses a moved row that is not exactly `MINOR`, an
+ambiguity row, and a
+second collecting bead in one change. The rule below on a returning mechanism
+stays authoritative: a second finding of one mechanism is never disposed of as a
+side finding.
+
+**By hand.** The same scope rule applies by hand, to the night run's read-only
+sub-agent and to a spike's review: the orchestrator states the scope in its
+request and in the block it records. No runner check covers these two paths.
+
 ### When the same mechanism returns
 
 On 2026-10-27 three runner pull requests (#228, #250, #258) took 14 phase-6
@@ -2058,13 +2556,13 @@ one central check point or a fail-closed rule replaced the case repairs
   so far. The maintainer chooses; a case repair stays possible when the
   maintainer says so.
 - **By day the session stops and asks**; at night the rule below applies.
-  An appetite that runs out is not such a stop: by day and at night the
-  session extends it by itself once, up to twice the card's appetite, and
-  says so in its next status message or the night's ledger. By day it asks
-  at twice the appetite, at an open `[DECISION]` or at a structural choice
-  like this one; at night those cases go to the night rules (cut, park or
-  drop) (maintainer, 2026-10-30; `prompts/04-implement.md`, "The appetite
-  is a stop").
+  An appetite that runs out is not such a stop and never parks a lane: by
+  day and at night the session goes on with a doubled appetite and the
+  question enters the 15:00 block for information; at twice the appetite the
+  change is cut to a draft pull request listing the open findings (maintainer,
+  2026-10-30 and 2026-12-06; "The question protocol"). By day it asks at an
+  open `[DECISION]` or at a structural choice like this one; at night those
+  two cases go to the night rules.
 - **When no choke point closes it, the spec names the boundary.** On
   2026-10-30 the machine lock (bead coding-harness-p6mu) met the same
   mechanism in nine phase-6 rows: a protected descendant outliving the
@@ -2081,6 +2579,8 @@ When the orchestrator repairs a row itself instead of through `repair`
 (a held path, a one-line fix, a re-check row), three follow-ups are owed,
 each learned on the night of 2026-10-29/30:
 
+- **The re-check after it** reads what "What a phase-6 re-check reads" says:
+  a hand repair's commits are part of the repair like the runner's.
 - **The loop record learns the repair.** The orchestrator sets the row's
   status cell to `fixed — tests/<path>::<function>` (or `fixed — guard
   test — tests/<path>::<function>` or `fixed — not a test — <reason>`) and its `Broke a test` cell from the evidence, after a
@@ -2102,13 +2602,17 @@ each learned on the night of 2026-10-29/30:
   touched files, and the gates the touched kinds of file feed (for example
   `plans_registry.py --check`, `check_frontmatter_current.py`,
   `check_criterion_ledger.py`, `ci_gates.py --check-ci`). Green, the next
-  round starts. One full `make verify` under the lock runs on the final head
-  before phase 6 and before the pull request leaves draft; CI stays the full
-  gate. A runner repair gets the same shape from the runner (bead
+  round starts. The full `make verify` on the final head before phase 6 is the
+  one `review` runs itself; the orchestrator starts none by hand before
+  `review` or `repair` (maintainer, 2026-12-09). `repair` chooses its own
+  check (targeted, or full as its named fallback); CI stays the full gate. A runner repair gets the same shape from the runner (bead
   coding-harness-gxwg): after its format step and cheap checks, `repair` runs
   the whole touched and linked test files, `ruff` on the touched Python files
   and the local gates the touched kinds of file feed, outside the lock, and
-  checkpoints on green. Where that coverage cannot be determined safely - a
+  checkpoints on green. A selected kit probe (`scripts/kit/probe.py`) runs its
+  own pytest serially, without an xdist `-n` option, so it stays bounded
+  outside the lock too, and its red blocks like any blocking gate (bead
+  coding-harness-bxxt.13). Where that coverage cannot be determined safely - a
   prompt, a shared test or execution configuration, an unclassified input, code
   with no linked test, an unreadable link inventory - it runs the admitted full
   `make verify` instead and says why in `findings.md` and the checkpoint
@@ -2126,6 +2630,54 @@ each learned on the night of 2026-10-29/30:
   check never runs to override it. The draft runs its document check only
   ("The draft (phases 2, 2b and 3)").
 
+### The commit hook stamps held documents
+
+Since 2026-12-01 (bead coding-harness-yv9i.2) the tracked pre-commit hook
+`.beads/hooks/pre-commit` — the hook Git runs through `core.hooksPath` — calls
+`scripts/hooks/stamp_staged.py` before the Beads tracker step, so a stale
+`updated:` can no longer survive a commit that changes the document.
+
+- **What is stamped:** every staged held document the commit changes —
+  additions, modifications and type changes, moves and copies without rename
+  detection, and during a merge only blobs that differ from both parents —
+  whose `updated:` is missing, older than the host's local date, or later
+  than tomorrow UTC. The classification and the stamp are the currency gate's
+  own, imported from `scripts/check_frontmatter_current.py`, and the held
+  paths come from the staged `provenance.yaml`, never the working copy.
+- **What refuses the commit:** a staged held document without frontmatter,
+  with duplicate `updated:` lines, with an unreadable date or content that is
+  not valid UTF-8 — the diagnostic on standard error names the path, the
+  reason and the applicable fix, and the tracker step never runs for a
+  refused commit. A failure after measurement (a failed object or index
+  write, an index lock) refuses the commit and restores both indexes and all
+  working files.
+- **What passes with a warning:** when the measurement itself cannot run — a
+  shallow clone, an empty held set, unreadable or malformed staged
+  provenance, no HEAD yet, a missing `python3` or PyYAML, a `python3` too old
+  to load the currency gate (before 3.11), a missing stamping script — the
+  commit goes through unstamped and the reason is printed on standard error.
+- **Partial staging:** the commit carries the stamped staged content and
+  never unstaged edits. The working copy is updated to the stamped content
+  only when it matched the staged content before stamping; otherwise it is
+  left unchanged and one notice names the path on standard error.
+- **Commit modes:** for `commit -a`, `-i` and `--only` the hook stamps the
+  index Git is committing (`GIT_INDEX_FILE`) and then brings the real index
+  and the matching working copies to the same stamped blob, so no staged
+  change survives that would undo the stamp; an abort after stamping keeps
+  the stamped index.
+- **Installation:** the call line is committed in the tracked hook, outside
+  the Beads managed section. `scripts/hooks/install_stamp_hook.py` re-adds it
+  idempotently; `tools/bd` runs it after `bootstrap` and `hooks install`
+  (regeneration included), and
+  `tests/test_commit_hook_stamp.py::test_tracked_hook_calls_the_stamp` fails
+  `make verify` when the tracked hook lacks the line.
+- **Limits:** a commit made with hooks disabled (`--no-verify`, hookless
+  commands) is outside the hook's reach; an amend with no staged diff after
+  midnight can leave a document stale, which the gate reports; a host whose
+  local timezone differs from the committer offset can stamp a date the gate
+  reports stale. A kit copy carries both scripts
+  (`scripts/kit/manifest.yaml`) and wires its own hook.
+
 ### Night runs
 
 A night run works its queue alone and sequentially; two standing rules
@@ -2134,24 +2686,81 @@ day session would ask:
 
 1. **Codex at capacity:** wait four minutes and retry once. If the retry
    fails too, Sonnet 5.5 takes that one step — a repair through
-   `stage2.py repair <change> --stage2-off "<reason>"`, a phase-6 review or
+   `stage2.py repair <change> --stage2-off "<REASON>"`, a phase-6 review or
    re-check through a read-only Sonnet 5.5 sub-agent whose rows the
-   orchestrator records unchanged. The step carries a note with the reason,
+   orchestrator records unchanged, in the runner's form: the block ends
+   with `Reviewed commit: <full sha of the reviewed head>` and, when no row
+   is found, the line `Sonnet reported no finding.`, so
+   `scripts/enqueue_pr.py` reads it like a runner verdict. A re-check on this path follows
+   "What a phase-6 re-check reads", and the request and the block state its scope. The step carries a note with the reason,
    and the run continues. The runner automates this once bead
    coding-harness-m98e lands.
 2. **A further case of the same mechanism at a phase-6 re-check:** record
-   the finding, park that pull request and continue with the next queue
-   item; the maintainer decides it in the morning.
+   the finding and take the structural remedy that closes the mechanism at
+   one choke point, recorded in the bead notes and named in the handover
+   (standing grant, maintainer 2026-11-25). Only a `Boundary`, a remedy that
+   changes the spec or its criteria, or a security question parks that pull
+   request for the maintainer; the run continues with the next queue item.
+3. **Class routing and bounded grants (maintainer, 2026-11-25):** An
+   unattended run pulls ready beads by priority across two parallel lanes.
+   `bounded` and `spike` changes run through to a pull request and queue
+   admission; for `bounded` changes the orchestrator answers phase-2a
+   spec-review rows except `BLOCKER`s itself: `MINOR` and `[AMBIGUITY]` rows
+   as `[DETAIL] <row id>:` answers in the spec's Open decisions section when
+   the newest review is Opus and at least two rounds have run. With a fallback
+   review or before round two, the exception does not apply: an open `[AMBIGUITY]`
+   row still holds admission. Settle the row and run another review when a round
+   is available; otherwise the maintainer settles it with an ambiguity record, authorizes the next
+   round with its further-round record, or has the change re-sliced. A `MINOR` answer that changes the spec follows
+   the existing review-currency rules.
+   Answer `MAJOR` rows as
+   `[DETAIL]` entries in `decisions.md`; then it starts implementation without
+   a separate plan-card sign-off (security, `Boundary` and substantive spec
+   or criterion changes still park; an eligible detail answer is no such
+   change). `feature` and `architectural` changes run phase 1
+   (`prepare-explore`'s seat
+   recommendation is taken directly; DeepSeek stays in the swarm until its
+   data terms expire on `2026-11-30`), record drafted ADR-0018 interview
+   questions in the bead's notes (`tools/bd update <id> --append-notes` then
+   `tools/bd dolt push`), and park so the lane takes the next ready bead.
+4. **Appetite (maintainer, 2026-11-25, revised 2026-12-06):** The appetite
+   never parks a lane. At the declared appetite the lane goes on with a
+   doubled appetite and says so in the run's status; at twice the declared
+   appetite the change is cut to a draft pull request that lists the open
+   findings ("The question protocol").
+5. **Multi-day Antigravity runs (maintainer, 2026-11-25):** A 72-hour
+   unattended run on Antigravity (`agy` with `gemini-4-neon-high`, started
+   with `HARNESS_UNATTENDED=1` and a run settings file where every `ask` is
+   `deny`) pairs the 30-minute session wake with an independent 2-hour
+   watchdog sidecar (`~/.gemini/config/sidecars/`), opens handover pull
+   requests daily at `09:00` local time and at the end of the run (with a
+   call and cost report), and notifies through Antigravity Remote Control
+   only on stop events (leak-check `BLOCK`, security `BLOCKER`, broken
+   `main`, or all admitted routes down). Other sessions may work in their
+   own worktrees without writing the tracker.
 
 **The night profile (since the night-stall-guard change, 2026-11-09; bead
-coding-harness-ibde).** An unattended session starts Claude Code through the
-night launcher so a permission question cannot hold the run:
+coding-harness-ibde; allow list since night-allow-list, 2026-12-04).** An
+unattended session starts Claude Code through the night launcher so a
+permission question cannot hold the run:
 `python3 ~/.claude/night.py` followed by the arguments a normal `claude` call
 would take. The launcher reads the explicit ask and deny rules of the supported
 settings scopes, turns every sourced ask rule into a deny in a private overlay,
 and runs `claude --settings <overlay> --permission-mode dontAsk` for this
 invocation only; the day settings are never rewritten, and the overlay lives in
-a temporary directory for the child's lifetime. A denied action therefore
+a temporary directory for the child's lifetime. The overlay also carries the
+fragment's recorded allow list (`tools/claude-code/night-settings.json`): the
+recorded shell commands and user-level path reads, and — only in a Git worktree
+whose origin matches, by host, owner and name, a repository the fragment lists
+under `nightRepositories` — Edit on that worktree's absolute root in
+Claude Code's absolute `//` form. Elsewhere those repository rules are
+omitted, and sourced denies and asks stay in force beside the allows. From a
+running session, `/night <message>` starts the same profile in a new terminal
+of the invoking directory — the launcher installed in the calling profile, the
+message as the first prompt of an interactive session — through the one shared
+terminal dispatch (`scripts/terminal_dispatch.py`); it refuses without a
+message, outside a matching checkout, or inside an unattended night session, and only the person can invoke it. A
+denied action therefore
 returns control at once instead of waiting for a person: the session continues
 with an authorised alternative, or parks the denied step and records it — it
 never disables the brake to get through. The launch is refused before `claude`
@@ -2206,6 +2815,18 @@ exists, the session reports the missing keep-awake, as it does a missing
 delivery facility, instead of declaring the run ready. No scheduler adapter is
 introduced for this. The wake is time-based: it returns even when every
 lane looks busy, and lane idleness alone triggers nothing.
+
+**Detached runner jobs (ADR 0026).** Every runner verb and every bare
+`make verify` of a night run starts through `python3 scripts/jobs.py start
+-- <command>`, which runs it in its own window of the dedicated tmux server
+`coding-harness`, so the job outlives the orchestrating session. At each
+wake the session reads a job's completion with `python3 scripts/jobs.py
+list`: `running`, `finished` with its exit status or `signal N`, `lost`, or
+`failed to start`; the job's log lies beside its record in the jobs state
+directory, and `scripts/run_report.py` shows the same records. The launcher
+sends no completion notice of its own, so the 30-minute wake stays until
+`lanes.py advance` lands. Commands outside the runner keep the harness
+background mode.
 
 At each wake the session works one fixed order: rearm once for 30 minutes
 and retain the new handle before any lane work; read the lane file; check

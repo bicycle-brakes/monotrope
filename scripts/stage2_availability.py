@@ -39,6 +39,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import leakcheck
+import model_admission
 import stage2_go
 import stage2_research_map
 import stage2_swarm
@@ -95,8 +96,10 @@ def _normal(text: str) -> str:
     return re.sub(r"[^a-z0-9]", "", text.split("(")[0].lower())
 
 
-def read_intelligence(models: list[str], slugs: dict[str, str]) -> dict:
+def read_intelligence(models: list[str], slugs: dict[str, str], *, runner) -> dict:
     """The index per model id, or a reading marked not read with its reason; it never stops a preparation.
+
+    An error is redacted with the supplied runner's `scrub`, never with a second import of the runner.
 
     A model matches an entry by its declared slug in `intelligence_slugs`, else by its id against the
     entry's slug or name with case, punctuation and a parenthesised effort label ignored. Several matching
@@ -142,10 +145,8 @@ def read_intelligence(models: list[str], slugs: dict[str, str]) -> dict:
             else ("not read: no matching index entry with a numeric score")
         )
     except Exception as error:  # Optional intelligence must never prevent a selection receipt.
-        from stage2 import scrub
-
         reading["scores"] = dict.fromkeys(models)
-        reading["status"] = "not read: " + scrub(str(error).replace(key, "[key]"), key)[:200]
+        reading["status"] = "not read: " + runner.scrub(str(error).replace(key, "[key]"), key)[:200]
     return reading
 
 
@@ -257,33 +258,27 @@ def write_receipt(path: Path, receipt: dict) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _model_listed(entry: dict, model: str) -> bool:
-    terms = entry.get("modelle_terms")
-    return model in (entry.get("modelle") or []) or (isinstance(terms, dict) and model in terms)
+def _research_decision(root: Path, endpoint: str, model: str, data_class: str, today=None) -> str | None:
+    """The shared decision for a research call: on Go a member of the `research` purpose."""
+    return model_admission.decide(
+        read_declaration(root),
+        endpoint,
+        model,
+        data_class=data_class,
+        purpose="research",
+        unlisted=f"the endpoint {endpoint} does not declare the model {model}",
+        terms=today is not None,
+        today=today,
+    )
 
 
 def research_declaration_problem(root: Path, endpoint: str, model: str, data_class: str = "framework") -> str | None:
     """Why the declaration does not clear this model for a research call, or None.
 
-    A model is listed in `modelle` or - for research only - by a `modelle_terms` record, so a record alone
-    admits it without touching the review ladder. Exclusions bind the requested data class; the endpoint
-    must name a residency.
+    On Go a `research` purpose in the central list admits it, without touching the review ladder.
+    Exclusions bind the requested data class; the endpoint must name a residency.
     """
-    data = read_declaration(root)
-    if isinstance(data, str):
-        return data
-    excluded = stage2_swarm.exclusion_problem(data, model, data_class)
-    if excluded:
-        return excluded  # No probe starts for a model excluded from the requested data class.
-    found = _endpoint(data, endpoint)
-    if found is None:
-        return f"model-endpoints.yaml declares no endpoint {endpoint}"
-    if not _model_listed(found, model):
-        return f"the endpoint {endpoint} does not declare the model {model}"
-    residency = found.get("residenz")
-    if not isinstance(residency, str) or not residency.strip() or residency == "nicht-erklaert":
-        return f"the endpoint {endpoint} states no data residency"
-    return None
+    return _research_decision(root, endpoint, model, data_class)
 
 
 def research_terms_problem(runner, root: Path, endpoint: str, model: str) -> str | None:
@@ -301,9 +296,7 @@ def research_terms_problem(runner, root: Path, endpoint: str, model: str) -> str
 
 def research_probe_problem(runner, root: Path, endpoint: str, model: str, data_class: str = "framework") -> str | None:
     """Keep research-only declarations and paid terms binding on each probe, including retries."""
-    return research_declaration_problem(root, endpoint, model, data_class) or research_terms_problem(
-        runner, root, endpoint, model
-    )
+    return _research_decision(root, endpoint, model, data_class, runner.terms_today)
 
 
 def _checked_probe(
@@ -599,7 +592,12 @@ def probe_go(
 
 
 def probe_claude(runner, root: Path, change: str, model: str, audit: list[str]) -> None:
-    """One tool-free probe through the official Claude Code client: no tools, restricted, no session."""
+    """One tool-free probe through the official Claude Code client: no tools, restricted, no session.
+
+    The probe rides the caller's selected profile (`subscription_claude_env`), so it measures
+    the account the research seats themselves use - never another one.
+    """
+    env = runner.subscription_claude_env()
     _checked_probe(runner, root, change, "claude-code-plan", model, audit)
     command = [
         "claude",
@@ -622,7 +620,7 @@ def probe_claude(runner, root: Path, change: str, model: str, audit: list[str]) 
         done = runner.launch(
             command,
             Path(tmp),
-            runner.foreign_env({}),
+            env,
             None,
             timeout=PROBE_SECONDS,
             limit=f"the probe limit of {PROBE_SECONDS} seconds",
@@ -697,15 +695,16 @@ def research_settings(root: Path, runner) -> tuple[dict, dict]:
     malformed = stage2_swarm.exclusion_problem(data, "")
     if malformed:
         problems.append(malformed)
-    block = data.get("research_swarm")
-    policy = block.get("online_free") if isinstance(block, dict) else None
+    tagged = model_admission.purpose_problem(data)
+    if tagged:
+        problems.append(tagged)
     try:
-        stage2_swarm.validate_research_free_policy(policy)
-    except stage2_swarm.ResearchCatalogError as error:
-        problems.append(f"online_free: {error}")
+        stage2_swarm.validate_research_free_policy(model_admission.research_free_policy(data))
+    except (model_admission.DeclarationError, stage2_swarm.ResearchCatalogError) as error:
+        problems.append(f"free_stage: {error}")
     if problems:
         raise runner.Refused("the research seat declaration is unusable: " + "; ".join(problems))
-    return data, block["availability_preflight"]
+    return data, data["research_swarm"]["availability_preflight"]
 
 
 def given_neighbours(root: Path, change: str, runner) -> list[str]:
@@ -732,13 +731,25 @@ def given_neighbours(root: Path, change: str, runner) -> list[str]:
         raise runner.Refused(str(error)) from error
 
 
-def research_binding(root: Path, change: str, klass: str, neighbours: list[str]) -> dict:
+# Version 2 added the required binding key `claude_profile`, so one version has one shape.
+RESEARCH_RECEIPT_VERSION = 2
+
+
+def research_binding(root: Path, change: str, klass: str, neighbours: list[str], runner) -> dict:
+    """The inputs an explore receipt is bound to, the selected Claude profile among them.
+
+    `claude_profile` is the resolved profile path, or None when the caller selected none; a
+    receipt prepared under one profile is refused under another, and an older receipt without
+    the key refuses too, before any research call starts (bead coding-harness-m77s).
+    """
+    profile = runner.caller_claude_profile()
     return {
         "root": str(root.resolve()),
         "change": change,
         "configuration": digest((root / "model-endpoints.yaml").read_text(encoding="utf-8")),
         "class": klass,
         "neighbours": list(neighbours),
+        "claude_profile": None if profile is None else str(profile),
     }
 
 
@@ -846,6 +857,8 @@ class _Selection:
         problem = self.runner.terms_problem(self.go, model)
         if problem:
             return {"state": "skipped", "reason": problem}
+        if model not in model_admission.members(self.go, "research"):
+            return {"state": "skipped", "reason": "not admitted for the research purpose"}
         if self.runner.request_value(self.go, model) is None:
             return {"state": "skipped", "reason": "no admitted cost value (anfragen_5h missing or not positive)"}
         found = self.catalog.get(model)
@@ -954,6 +967,28 @@ class _Selection:
                     break
         return chosen
 
+    def designate_spare(self, label: str, seats: list[dict], avoid: set[str] | None = None) -> dict | None:
+        """Probe unheld pool candidates in pool order to one reachable spare (S-18, criterion 7).
+
+        The spare is the first candidate of the trio's data-class pool that no seat of the trio
+        holds and that the preparation has probed reachable; ``avoid`` names models designated
+        for the other trio, so the two trios prefer distinct spares where the pool allows it.
+        An exhausted pool records no spare: mid-run selection then walks the pool itself.
+        """
+        if label == "repository" and not self.go_framework:
+            return None
+        data_class = "framework" if label == "repository" else "public-web"
+        taken = {f"{seat['endpoint']}/{seat['model']}" for seat in seats if seat and "model" in seat}
+        taken |= set(avoid or ())
+        for entry in self.pool:
+            model = entry["model"]
+            key = f"{GO}/{model}"
+            if key in taken or not self.usable(GO, model, data_class):
+                continue
+            if self.reachable(GO, model, data_class):
+                return {"trio": label, "endpoint": GO, "model": model}
+        return None
+
 
 # A public topic is one sentence of at most 20 words, authored at run time; the probe stands one in.
 PROBE_TOPIC_SENTENCE = "Availability probe only, not a real research topic"
@@ -972,8 +1007,16 @@ def free_research_probe_text(root: Path) -> str:
 def probe_free_research(selection: _Selection, selected: list[str]) -> tuple[list[str], dict[str, str]]:
     """Probe each free member with the real-size request; return the reachable ones and each failure's reason."""
     runner, root = selection.runner, selection.root
-    data = read_declaration(root)
     text = free_research_probe_text(root)
+
+    def admission(current_root, ident):
+        data = read_declaration(current_root)
+        return (
+            data
+            if isinstance(data, str)
+            else stage2_swarm.invocation_problem(data, "online_free", GO, ident, selected_free=selected)
+        )
+
     if selection.key is None:
         selection.key = runner.reviewer_key()
     reachable: list[str] = []
@@ -989,11 +1032,7 @@ def probe_free_research(selection: _Selection, selected: list[str]) -> tuple[lis
                     selection.key,
                     selection.audit,
                     selection.models_store,
-                    admission=lambda _root, ident: (
-                        data
-                        if isinstance(data, str)
-                        else stage2_swarm.invocation_problem(data, "online_free", GO, ident, selected_free=selected)
-                    ),
+                    admission=admission,
                     timeout_seconds=limit,
                     text=text,
                 )
@@ -1049,6 +1088,10 @@ def research_report(state: dict) -> str:
         lines.extend(f"seat-unavailable: {label} seat {number}" for number in items)
     pool = ", ".join(f"{item['model']} ({item['anfragen_5h']:g})" for item in state["pool"]) or "empty"
     lines.append(f"Pool, cheapest first: {pool}")
+    for label in ("repository", "online"):
+        spare = (state.get("spares") or {}).get(label)
+        if spare:
+            lines.append(f"Designated spare ({label}): {spare['endpoint']}/{spare['model']}")
     lines.extend(intelligence_lines(state))
     lines.append(f"Free selection: {_free_text(state['free']['selected'])}")
     lines.extend(f"Dropped (free): {model}: {reason}" for model, reason in state["free"].get("dropped", {}).items())
@@ -1177,12 +1220,12 @@ def prepare_research(
     try:
         catalog = stage2_swarm.select_research_catalog(
             catalog_bridge(runner, root),
-            block["online_free"],
+            model_admission.research_free_policy(data),
             preferred,
             expected_version=runner.PI_VERSION,
             measured_wire_apis=rule["measured_wire_apis"],
             address=go_policy(runner, root),
-            paid=[str(model) for model in go_entry.get("modelle") or []],
+            paid=model_admission.declared_ids(go_entry),
             exclusion=lambda model: stage2_swarm.exclusion_problem(data, model, "public-web"),
         )
     except stage2_swarm.ResearchCatalogError as error:
@@ -1191,6 +1234,20 @@ def prepare_research(
         raise runner.CallFailed(f"the Go catalog is unmeasured: {error}; no probe or research call starts.") from error
     selection = _Selection(root, change, runner, data, rule, catalog)
     chosen = {label: selection.fill(label, trio) for label, trio in seats.items()}
+    # One designated spare per trio (S-18, criterion 7): probed here, so a mid-run
+    # swap has a reachable candidate without ever probing during the run. The two
+    # trios prefer distinct spares; a pool too small for that keeps its spare.
+    spares: dict[str, dict | None] = {}
+    for label in ("repository", "online"):
+        spares[label] = selection.designate_spare(label, chosen[label])
+    designated = {label: f"{item['endpoint']}/{item['model']}" if item else None for label, item in spares.items()}
+    for label in ("repository", "online"):
+        other = "online" if label == "repository" else "repository"
+        if designated[label] is not None and designated[label] == designated[other]:
+            distinct = selection.designate_spare(label, chosen[label], avoid={designated[other]})
+            if distinct is not None:
+                spares[label] = distinct
+                designated[label] = f"{distinct['endpoint']}/{distinct['model']}"
     # The one shared selection already applied paid admission and the public-web exclusion: no second filter.
     free_selected = list(catalog["selected"])
     free_excluded = sorted(c["id"] for c in catalog["candidates"] if c["reason"] == "excluded-by-declaration")
@@ -1231,6 +1288,7 @@ def prepare_research(
             label: [number + 1 for number, item in enumerate(items) if item is None] for label, items in chosen.items()
         },
         "pool": selection.pool,
+        "spares": spares,
         "request_costs": {
             model: runner.request_value(selection.go, model)
             for model in terms
@@ -1248,6 +1306,7 @@ def prepare_research(
     state["intelligence"] = read_intelligence(
         sorted({key.split("/", 1)[1] for key, item in selection.models.items() if item["state"] == "selected"}),
         block.get("intelligence_slugs") or {},
+        runner=runner,
     )
     print(research_report(state))
     missing = [(label, number) for label, numbers in state["unfilled"].items() for number in numbers]
@@ -1257,9 +1316,9 @@ def prepare_research(
             f"seat-unavailable: {names} has no reachable admitted candidate; no receipt, no research call."
         )
     receipt = {
-        "version": 1,
+        "version": RESEARCH_RECEIPT_VERSION,
         "nonce": uuid4().hex,
-        "binding": research_binding(root, change, klass, neighbours),
+        "binding": research_binding(root, change, klass, neighbours, runner),
         "state": state,
     }
     receipt["report_id"] = seal(receipt)
@@ -1284,9 +1343,9 @@ def consume_research(root: Path, change: str, token: str | None, runner, klass: 
         checked = dt.datetime.fromisoformat(state["checked_at"])
         age = (now() - checked).total_seconds()
         valid = (
-            receipt["version"] == 1
+            receipt["version"] == RESEARCH_RECEIPT_VERSION
             and verify(receipt, token)
-            and receipt["binding"] == research_binding(root, change, klass, neighbours)
+            and receipt["binding"] == research_binding(root, change, klass, neighbours, runner)
             and checked.tzinfo is not None
             and 0 <= age <= rule["max_age_seconds"]
         )

@@ -148,8 +148,13 @@ def _reference(citation, topic, sources, history, receipts):
     return missing
 
 
-def _evidence(citations, topic, sources, history, receipts):
-    references = [_reference(item, topic, sources, history, receipts) for item in citations]
+def _evidence(citations, topic, sources, history, receipts, alternate):
+    references = []
+    for citation in citations:
+        reference = _reference(citation, topic, sources, history, receipts)
+        if not reference["supported"] and alternate is not None:
+            reference = _reference(citation, topic, alternate[0], alternate[1], receipts)
+        references.append(reference)
     valid = bool(references) and all(item["supported"] for item in references)
     if not valid:
         return "unsupported", [{key: value for key, value in item.items() if key != "excerpt"} for item in references]
@@ -162,12 +167,16 @@ def _evidence(citations, topic, sources, history, receipts):
     return "valid", references
 
 
-def validate_research_report(raw, *, run_id, topic, seat, sources, history=None, receipts=(), neighbours=()):
+def validate_research_report(
+    raw, *, run_id, topic, seat, sources, history=None, receipts=(), neighbours=(), alternate=None, original_seat=None
+):
     """Validate one raw report without consulting peer reports or a judge.
 
     The caller supplies trusted run/topic/endpoint-qualified seat identities.
     Questions keep links to unsupported claims: later judgement never erases
     raw human decisions. Only empty-neighbour topic 5 waives the claim floor.
+    ``original_seat`` links a substitute's answer back to the logical seat it
+    answers (criterion 21): the claims stay attributed to the substitute model.
     """
     identity = r"[A-Za-z0-9][A-Za-z0-9._:%+-]*"
     component = r"(?:[A-Za-z0-9._~-]|%[0-9A-F]{2})+"
@@ -178,6 +187,7 @@ def validate_research_report(raw, *, run_id, topic, seat, sources, history=None,
         or not re.fullmatch(identity, run_id)
         or not isinstance(seat, str)
         or not re.fullmatch(component + ":" + component, seat)
+        or (original_seat is not None and (not isinstance(original_seat, str) or not original_seat))
     ):
         raise ResearchReportError("invalid trusted report identity")
     if (
@@ -271,9 +281,11 @@ def validate_research_report(raw, *, run_id, topic, seat, sources, history=None,
             raise ResearchReportError("empty neighbour packet needs its exact not-read marker")
     prefix = f"{run_id}/{topic}/{seat}/"
     result = {"raw": copy.deepcopy(value), "run_id": run_id, "topic": topic, "seat": seat, **copy.deepcopy(value)}
+    if original_seat is not None:
+        result["original_seat"] = original_seat
     result["claims"] = []
     for claim in claims:
-        status, resolved = _evidence(claim["evidence"], topic, sources, history, receipts)
+        status, resolved = _evidence(claim["evidence"], topic, sources, history, receipts, alternate)
         result["claims"].append(
             {
                 **copy.deepcopy(claim),

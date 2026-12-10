@@ -52,25 +52,30 @@ import tempfile
 import uuid
 from pathlib import Path
 
+import model_admission
 import stage2_go
+import terminal_dispatch
 import venv_guard  # noqa: F401
 import yaml
 
 SESSION_ROOT = ".stage2-sessions"
-SCRIPT_NAME = "terminal-session.applescript"
 PROMPT_LIMIT = 32 * 1024
 COMMAND_LIMIT = 64 * 1024
 CLI_TIMEOUT = 30.0
-OSASCRIPT_TIMEOUT = 30.0
+
+# The one Terminal dispatch, shared with `/night` through
+# `scripts/terminal_dispatch.py` (night-allow-list): the fixed AppleScript and
+# the osascript call live there. These aliases keep the session's own names,
+# and the dispatch below passes this module's timeout global, so its tests can
+# shorten it without touching the shared constant.
+SCRIPT_NAME = terminal_dispatch.SCRIPT_NAME
+APPLESCRIPT = terminal_dispatch.APPLESCRIPT
+OSASCRIPT_TIMEOUT = terminal_dispatch.OSASCRIPT_TIMEOUT
 
 # The endpoints a session can dispatch, and the one CLI each drives. Anything
 # else stays undeclared for sessions, whatever its modelle list says. The id
 # `opencode-go/<model>` names the endpoint; the program that serves it is Pi.
 TRANSPORTS = {"openai-codex": "codex", "opencode-go": "pi"}
-
-# The fixed AppleScript source. The shell command arrives as argv data and is
-# never spliced into this text, so prompt content cannot become AppleScript.
-APPLESCRIPT = 'on run argv\ntell application "Terminal"\nactivate\ndo script (item 1 of argv)\nend tell\nend run\n'
 
 LAUNCH_LIMITS = (
     "## The limits of this launch\n\n"
@@ -142,7 +147,8 @@ def read_declaration(root: Path, runner) -> list[dict]:
     for entry in entries:
         if not isinstance(entry, dict) or not isinstance(entry.get("name"), str) or not entry["name"]:
             raise runner.Refused("model-endpoints.yaml has an endpoint entry without a name.")
-        models = entry.get("modelle")
+        # On Go the central list alone declares the members; its former list is not read at all.
+        models = None if entry["name"] == model_admission.GO else entry.get("modelle")
         if models is not None and (not isinstance(models, list) or not all(isinstance(m, str) for m in models)):
             raise runner.Refused(f"the endpoint {entry['name']} declares modelle that is not a list of model ids.")
         named.append(entry)
@@ -159,7 +165,7 @@ def resolve_endpoint(root: Path, model: str, runner) -> tuple[tuple[str, str, No
     """The endpoint, the transport and the CLI's model selection for this exact id, or a refusal.
 
     A plain id selects only what `openai-codex` lists. A full `opencode-go/<model>` id selects `opencode-go`
-    when that entry lists `<model>` - the endpoint is called with the bare id, Pi's `--model` takes the
+    when that entry admits `<model>` for any purpose - the endpoint is called with the bare id, Pi's `--model` takes the
     provider/model pair. No alias, no suffix guessing, no approval of an endpoint the file does not name.
     """
     if not model or model.split() != [model]:
@@ -170,12 +176,13 @@ def resolve_endpoint(root: Path, model: str, runner) -> tuple[tuple[str, str, No
         name, bare = "opencode-go", model[len(prefix) :]
         if not bare or "/" in bare:
             raise runner.Refused(f"`{model}` is not one opencode-go/<model> id; the session guesses no model.")
-        if not any(entry["name"] == name and bare in (entry.get("modelle") or []) for entry in entries):
+        if not any(entry["name"] == name and bare in _members(entry, runner) for entry in entries):
             raise runner.Refused(f"no declared endpoint opencode-go lists {bare}; the session invents no approval.")
     else:
         name, bare = "openai-codex", model
-        listed = [entry["name"] for entry in entries if model in (entry.get("modelle") or [])]
-        if name not in listed:
+        codex = next((entry for entry in entries if entry["name"] == name), None)
+        if codex is None or model not in _members(codex, runner):
+            listed = [entry["name"] for entry in entries if model in _members(entry, runner)]
             if "opencode-go" in listed:
                 raise runner.Refused(
                     f"opencode-go takes the full id opencode-go/{model}; `{model}` alone selects nothing."
@@ -186,10 +193,18 @@ def resolve_endpoint(root: Path, model: str, runner) -> tuple[tuple[str, str, No
                     f"session dispatches {' and '.join(sorted(TRANSPORTS))} only."
                 )
             raise runner.Refused(f"no declared endpoint lists the model {model}; the session invents no approval.")
-    problem = runner.declaration_problem(root, name, bare)
+    problem = runner.declaration_problem(root, name, bare, model_admission.ANY)
     if problem:
         raise runner.Refused(problem)
     return (name, bare, None), TRANSPORTS[name], model
+
+
+def _members(entry: dict, runner) -> list[str]:
+    """The entry's declared members, on Go for any purpose."""
+    try:
+        return model_admission.members(entry, model_admission.ANY)
+    except model_admission.DeclarationError as error:
+        raise runner.Refused(str(error)) from None
 
 
 # ---------------------------------------------------------------------------
@@ -520,26 +535,8 @@ def terminal_command(root: Path, env: dict[str, str], argv: list[str]) -> str:
 
 
 def dispatch(terminal: str, script: Path, command: str) -> tuple[bool, str]:
-    """Hand the one command line to Terminal as argv data. Returns (accepted, why-not)."""
-    try:
-        done = subprocess.run(
-            [terminal, str(script), command],
-            stdin=subprocess.DEVNULL,
-            capture_output=True,
-            text=True,
-            errors="replace",
-            timeout=OSASCRIPT_TIMEOUT,
-            check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return False, f"osascript did not answer within {OSASCRIPT_TIMEOUT:g}s"
-    except OSError as error:
-        return False, f"osascript could not be started ({error})"
-    if done.returncode != 0:
-        lines = (done.stderr or done.stdout or "").strip().splitlines()
-        tail = lines[-1][:200] if lines else "no output"
-        return False, f"osascript exited {done.returncode}: {tail}"
-    return True, ""
+    """Hand the one command line to Terminal through the shared dispatch. Returns (accepted, why-not)."""
+    return terminal_dispatch.dispatch(terminal, script, command, OSASCRIPT_TIMEOUT)
 
 
 # ---------------------------------------------------------------------------
@@ -610,7 +607,7 @@ def run(root: Path, change: str, model: str, handover: str | None, runner) -> No
         raise runner.Refused("session dispatches to macOS Terminal; this platform is not supported.")
     canonical_worktree(root, change, runner)
     endpoint, transport, selection = resolve_endpoint(root, model, runner)
-    ctx = runner.preflight(root, change, endpoint)
+    ctx = runner.preflight(root, change, endpoint, purpose=model_admission.ANY)
     prompt, source = handover_prompt(ctx, handover, runner)
     if "\x00" in prompt:
         raise runner.Refused("the handover text holds a NUL byte; the launch transport cannot carry it.")

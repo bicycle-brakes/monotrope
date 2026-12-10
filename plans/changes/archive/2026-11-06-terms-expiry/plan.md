@@ -4,7 +4,7 @@ status: accepted
 implementation_status: done
 date: 2026-10-26
 last_reviewed: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-abra
@@ -154,7 +154,7 @@ release exemption, and the drafting agent must not create an answer file.
 - 5: tests/test_stage2_session.py::test_an_expired_go_model_starts_no_interactive_session — interactive launch starts a terminal or transport after expiry
 - 5: tests/test_stage2_session.py::test_go_session_rechecks_terms_after_command_construction — terms expire after command construction but the interactive transport still starts
 - 6: tests/test_stage2_terms_expiry.py::test_non_deepseek_records_receive_reading_plus_thirty_days — a record is missed, has the wrong deadline or a fabricated re-read
-- 7: tests/test_stage2_terms_expiry.py::test_both_deepseek_records_use_the_documented_expiry — either record lacks the October 25 reading, October 31 deadline or retention qualification
+- 7: tests/test_stage2_terms_expiry.py::test_deepseek_flash_record_uses_the_documented_expiry — the DeepSeek Flash record lacks the documented expiry or retention qualification
 - 8: not a test — phase-6 review reads docs/WORKFLOW.md and ADR 0022 against the renewal decision; red if source/date evidence or maintainer merge is optional
 - 8: tests/test_stage2_terms_expiry.py::test_terms_evaluation_never_renews_the_declaration — preparation, review or admission changes endpoint-file bytes
 - 9: tests/test_stage2_terms_expiry.py::test_expiry_preserves_prior_admission_guards — future expiry overrides a skip, unread/training-enabled terms or empty-selection refusal

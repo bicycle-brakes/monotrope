@@ -3,8 +3,8 @@ title: "Lanes — how one session runs several changes at once"
 category: architecture
 status: proposed
 created: 2026-10-28
-last_reviewed: 2026-11-06
-updated: 2026-11-13
+last_reviewed: 2026-11-24
+updated: 2026-11-25
 owner: framework-architect
 provenance: ai-drafted-reviewed
 produced_by: {kind: llm-session, name: claude-code, version: "2026-10-28"}
@@ -19,9 +19,10 @@ and by night.** Most of a change's time is spent waiting for a remote model,
 so parallel lanes keep the work moving. The trial began with three lanes on
 2026-10-27; since 2026-10-31 up to five run, and the run plan of each day or
 night names how many. The limits are the machine's memory,
-the one local verification slot and the maintainer's attention, not the
+the local verification slots (two since the two-slot change, `HARNESS_VERIFY_SLOTS`;
+one before) and the maintainer's attention, not the
 number of lanes. This page describes how this repository runs it as of
-2026-11-06. Much of it is still kept by hand.
+2026-11-24 (`a5b117f8`). Much of it is still kept by hand.
 
 ## What a lane is
 
@@ -38,22 +39,26 @@ number of lanes. This page describes how this repository runs it as of
 
 ## The resource rule
 
-The machine has 8 GB of memory. Three parallel `make verify` runs drove the
+The maintainer's reference machine has 8 GB of memory. Three parallel `make verify` runs drove the
 load above 100 and lost two repair attempts to the runner's 30-minute step
 limit (2026-10-27/28). One verify beside two runner verbs made Claude Code
 stop two background jobs for low memory (2026-10-28, about 19:55 UTC). Since
 then:
 
-1. **One verify-bearing step at a time, across all lanes.** Such a step runs
+1. **Up to two verify-bearing steps across all lanes.** Such a step runs
    `make verify`: an implement or repair attempt whose targeted check falls
    back to the full run, the final review's own check, or the orchestrator's
    own full run, which runs at lower priority (`nice -n 10`). The number of test
    workers is sized from the machine: half the logical cores, at most one per
-   2 GiB of memory (bead coding-harness-l7sc, #305).
-2. **The other lanes take remote steps.** Explore, draft, review-loop rounds,
+   2 GiB of memory (bead coding-harness-l7sc, #305). This unchanged count is
+   per run, so two runs can use twice as many workers in total; per-slot tuning
+   remains follow-up work (bead coding-harness-bxxt.11). Each slot checks the
+   machine-wide memory floor at admission, an instantaneous reading that may
+   precede the first run's peak memory use.
+2. **Other lanes can take remote steps.** Explore, draft, review-loop rounds,
    the phase-6 review, CI waits and pull-request text use little local
    memory.
-3. **The order of the verify slot:** first a runner attempt, because its
+3. **When slots are contested, prioritise:** first a runner attempt, because its
    step limit can kill it; then the lane nearest its pull request; then the
    rest.
 4. **No restart after a memory stop without the maintainer's word.** The
@@ -101,21 +106,33 @@ When an item waits for the slot, for an answer or for CI, its lane takes the
 next remote step of its next item. Three events park a change, never its
 lane:
 
-- **An interview question.** A `feature` change owes the maintainer's
-  answers. At night it runs its explore and stops before the interview. A
-  `bounded` change records a reasoned skip where the bead already holds the
-  direction.
-- **The appetite.** It is a stop, not an estimate. At night the orchestrator
-  may answer cut, park or drop, never continue.
-- **A further case of the same mechanism** at a phase-6 re-check.
+- **An interview question.** A `feature` or `architectural` change owes the
+  maintainer's answers. Unattended it runs phase 1 (taking `prepare-explore`'s
+  seat recommendation directly; DeepSeek remains in the swarm until
+  `2026-11-30`), writes drafted ADR-0018 interview questions into the bead's
+  notes, and parks before the interview. A `bounded` change records a reasoned
+  skip where the bead already holds the direction, answers non-`BLOCKER`
+  spec-review rows as `[DETAIL]` in `decisions.md`, and proceeds without a
+  separate plan-card stop (standing grant, maintainer 2026-11-25).
+- **The appetite.** It is a stop, not an estimate, and it never parks a lane:
+  at the declared appetite the lane goes on with a doubled appetite, at twice
+  it the change is cut to a draft pull request listing the open findings
+  (maintainer, 2026-11-25, revised 2026-12-06; `docs/WORKFLOW.md`, "The
+  question protocol").
+- **A further case of the same mechanism** at a phase-6 re-check, but only
+  when its remedy would be a `Boundary`, change the spec or its criteria, or
+  touch security; otherwise the orchestrator takes the structural remedy at
+  one choke point itself (standing grant, maintainer 2026-11-25).
 
 A leak-check block or a security blocker stops the whole run.
 
 ## Merges and the morning
 
-At night nothing is merged: a merge asks the maintainer, and nobody can
-answer it then. A pull request that meets the self-merge rules is marked
-ready. The morning handover lists the ready pull requests with their head
+Unattended runs launch through `tools/claude-code/night.py` for Claude Code or `tools/antigravity/night.py` with a run settings file for Antigravity (turning every `ask` into `deny` so a permission prompt cannot stall the session; multi-day Antigravity runs add a 2-hour watchdog sidecar and daily `09:00` plus final handover pull requests). A pull request is admitted to
+the merge queue by the orchestrator itself, by day or night, once phase 6 is clean, `make verify` is green on its head and its last commit carries
+the `Closes-Bead` trailer (standing grant, maintainer 2026-11-25); every other
+merge asks the maintainer. The morning handover lists the queued and the
+remaining ready pull requests with their head
 commits, and one word from the maintainer merges them: with the merge
 queue active (rule RB-G7), that word admits them to the queue, and each counts
 as merged only once GitHub shows it merged; a failing group leaves its pull
@@ -137,12 +154,20 @@ include runs of other repositories on the machine. The reader also reports flaky
 full red of one identity) and, when evidence is incomplete, names the
 incomplete runs on both sides of a possible pair.
 
+The morning handover also carries the findings per model (bead
+coding-harness-qut1): the table `make findings-per-model` prints, with its
+cutoff commit, once for main at handover time (`git fetch origin`, then `make findings-per-model REV=origin/main`; a local `main` may be stale)
+and once for each unmerged
+change branch that gained findings rows that night, including an earlier
+branch of a lane (`make findings-per-model REV=<branch>`). Each table names
+its own commit; reports at different commits are never combined into one.
+
 ## Stated, enforced, planned
 
 | Rule | Today | Planned |
 | --- | --- | --- |
 | Machine facts at the start of a night run | kept by hand: the orchestrator runs `python3 scripts/machine_facts.py` and records its snapshot (bead coding-harness-yql7) | — |
-| One protected verify step at a time, memory floor | enforced for protected work only: one admission per machine and a memory floor (bead coding-harness-p6mu, #284) cover the `minutes` gates and marked `seconds` gates. The cheap gates and the runner's full-mode preparation run outside it, in every lane at once, so a lane's red lint appears before any wait (bead coding-harness-bxxt.6); the [seconds-gate audit](../plans/changes/verify-cheap-before-admission/seconds-gate-audit.md) found them free of shared writes | a disk bound for concurrent work (bead coding-harness-87b0) |
+| Two protected verify slots, memory floor | enforced for protected work only: two admission slots per machine since the two-slot change (`HARNESS_VERIFY_SLOTS`, default `2`) and a memory floor per admission (beads coding-harness-p6mu, coding-harness-u1ha, #284) cover the `minutes` gates and marked `seconds` gates. The cheap gates and the runner's full-mode preparation run outside it, in every lane at once, so a lane's red lint appears before any wait (bead coding-harness-bxxt.6); the [seconds-gate audit](../plans/changes/verify-cheap-before-admission/seconds-gate-audit.md) found them free of shared writes | a disk bound for concurrent work (bead coding-harness-87b0) |
 | The appetite stops the next attempt | kept by hand; the runner keeps trying | the runner stops itself (bead coding-harness-uxa9) |
 | A rejected attempt's output is committed | by hand, after the verb | the runner commits it (bead coding-harness-t3s3) |
 | Route by measured success | fixed route | measured first (beads coding-harness-o2yc, coding-harness-hleu) |

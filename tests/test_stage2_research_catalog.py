@@ -20,6 +20,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
+import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -77,6 +78,8 @@ class Sources:
         # (bead coding-harness-jik: deadline tests wait on this event, not on wall-clock delays).
         self.held: set[str] = set()
         self.held_marker: Path | None = None
+        # The held-set names of every recorded start at the moment the marker was first written.
+        self.marker_arrivals: list[str | None] | None = None
         # A redirect rule answers one request with (status, Location); a callable rule receives the
         # full request path, and a None Location sends no Location header at all. The request whose
         # query carries pi-version is the admitted hop, not the initial catalog request.
@@ -136,8 +139,10 @@ def sources():
                 state.overlap.wait(timeout=60)
             name = held_name(self.path)
             if name in state.held:
-                arrived = {held_name(p) for event, p in state.events if event == "start"}
-                if state.held_marker is not None and state.held <= arrived:
+                starts = [held_name(p) for event, p in state.events if event == "start"]
+                if state.held_marker is not None and state.held <= set(starts):
+                    if state.marker_arrivals is None:
+                        state.marker_arrivals = starts
                     state.held_marker.write_text("held")
                 state.stop.wait()
             state.stop.wait(delay)
@@ -269,6 +274,7 @@ def held_collect(tmp_path: Path, sources: Sources, held: set[str]) -> dict:
     bridge never reads, so exactly `2 - len(held)` reads remain answerable before the deadline.
     """
     sources.held = set(held)
+    sources.marker_arrivals = None
     sources.held_marker = tmp_path / f"held-{len(sources.requests)}"
     control = {"marker": str(sources.held_marker), "answered": 2 - len(sources.held)}
     return collect(tmp_path, sources, deadlineMs=10000, controlledDeadline=control)
@@ -527,7 +533,7 @@ def test_preflight_shared_deadline_has_asymmetric_failure_rules(tmp_path, source
     "policy",
     [
         {**POLICY, "provider": "opencode"},
-        {**POLICY, "include": ["paid"]},
+        {**POLICY, "include": ["paid", "paid"]},
         {**POLICY, "exclude": ["alpha-free", "alpha-free"]},
         {**POLICY, "suffix": ""},
         {**POLICY, "include": None},
@@ -601,11 +607,12 @@ def test_preflight_metadata_http_failure_keeps_fixed_slots(tmp_path, sources, st
 def test_preflight_include_is_checked_before_exclude_and_both_are_audited(tmp_path, sources):
     bridge = collect(tmp_path, sources)
     result = select(bridge, {**POLICY, "include": ["alpha-free"], "exclude": ["alpha-free"]})
-    assert result["selected"] == []
+    # The include adds to the suffix, so it never narrows: the other free id stays a member.
+    assert result["selected"] == ["beta-free"]
     assert result["capability_status"] == "available"
     reasons = {item["id"]: item["reason"] for item in result["candidates"]}
     assert reasons["alpha-free"] == "excluded"
-    assert reasons["beta-free"] == "not-included"
+    assert reasons["beta-free"] is None
     with pytest.raises(swarm.ResearchCatalogError, match="absent-free"):
         select(bridge, {**POLICY, "include": ["absent-free"], "exclude": ["absent-free"]})
 
@@ -933,9 +940,14 @@ def test_catalog_shared_deadline_keeps_asymmetric_failure_rules(tmp_path, source
     assert len(pi_requests(sources)) == 1 and len([p for p, _ in sources.requests if p == "/metadata"]) == 1
     sources.overlap = None
     # Both slow past one shared deadline: Pi decides (exit 1), the models.dev timeout is a reason, never a retry.
-    sources.pi_delay = sources.metadata_delay = 60
+    # Both sources are held and the deadline fires by event once both are in flight, not after ten seconds.
+    # The event list starts fresh, so starts of the step above cannot satisfy the marker early.
     sources.requests.clear()
-    bridge = collect(tmp_path, sources, deadlineMs=10000)
+    sources.events.clear()
+    bridge = held_collect(tmp_path, sources, {"pi", "metadata"})
+    assert sorted(sources.marker_arrivals or []) == ["metadata", "pi"], (
+        "the deadline marker was written before both current-step requests started"
+    )
     assert bridge["sources"]["models_dev"]["outcome"] == "timeout"
     with pytest.raises(swarm.ResearchCatalogError) as failure:
         select(bridge)
@@ -943,7 +955,8 @@ def test_catalog_shared_deadline_keeps_asymmetric_failure_rules(tmp_path, source
     assert len(sources.requests) == 2, "a timed-out read was retried"
     # Pi on time, models.dev timed out: a reasoned, required-slot-preserving selection; an explicit include is fatal.
     # models.dev is held and the deadline fires once Pi has answered (bead jik), not after a wall-clock bet.
-    sources.pi_delay = sources.metadata_delay = 0.0
+    sources.held = set()
+    sources.events.clear()
     bridge = held_collect(tmp_path, sources, {"metadata"})
     result = select(bridge)
     assert result["capability_reason"] == "timeout" and result["fixed"] == FIXED and result["selected"] == []
@@ -1370,3 +1383,106 @@ def test_a_redirect_cannot_meet_the_overlap_barrier(sources):
     sources.overlap = threading.Barrier(2)
     with pytest.raises(AssertionError, match="overlap barrier"):
         refuse_redirect_with_hold(sources)
+
+
+# ---------------------------------------------------------------------------
+# The free rules' exclusions (model-catalog-catch-up, criteria 6, 7 and 11)
+# ---------------------------------------------------------------------------
+
+KNOWN_LONGCAT = ("longcat-2.5-free", "longcat-2.5-preview-free")
+HY4_FLASH_FREE = "hy4-flash-free"
+
+
+def declaration() -> dict:
+    """The model-endpoints declaration, loaded defensively: a broken file fails these tests, not collection."""
+    try:
+        loaded = yaml.safe_load((ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return {}
+    return loaded if isinstance(loaded, dict) else {}
+
+
+def go_entry(loaded: dict) -> dict:
+    """The opencode-go entry, or `{}` - every caller fails its own assertion on a missing entry."""
+    return next(
+        (item for item in loaded.get("endpunkte") or [] if isinstance(item, dict) and item.get("name") == GO),
+        {},
+    )
+
+
+def free_rule_admissions(loaded: dict, catalog_ids: list[str]) -> dict[str, list[str]]:
+    """Which of the fixture catalog ids the one declared free rule admits, at each swarm's own boundary.
+
+    `review` through the review loop's selection rule (`stage2.free_policy` into `stage2_free.select`, the
+    fixture catalog standing in for the forced refresh) and `research` through the research launch boundary
+    (`stage2_swarm.invocation_problem`, the frozen selection being the fixture catalog). Both read the Go
+    entry's `free_stage`; the declaration decides, never a fixture policy.
+    """
+    import stage2
+    import stage2_free
+
+    entry = go_entry(loaded)
+    policy = stage2.free_policy(entry["free_stage"])
+    result = stage2_free.select(
+        [stage2_free.Candidate(GO, ident) for ident in catalog_ids],
+        policy,
+        fresh=set(catalog_ids),
+        paid=[str(item) for item in entry.get("modelle_terms") or {}],
+        exclusion=None,
+    )
+    admitted = [
+        ident
+        for ident in catalog_ids
+        if swarm.invocation_problem(loaded, "online_free", GO, ident, selected_free=list(catalog_ids)) is None
+    ]
+    return {"review": list(result.selected), "research": admitted}
+
+
+def without_exclusion(loaded: dict, ident: str) -> dict:
+    """A copy of the declaration in which the shared rule forgets one excluded id - the fault each row plants."""
+    broken = copy.deepcopy(loaded)
+    entry = next(item for item in broken["endpunkte"] if isinstance(item, dict) and item.get("name") == GO)
+    entry["free_stage"]["exclude"] = [record for record in entry["free_stage"]["exclude"] if record.get("id") != ident]
+    return broken
+
+
+def excluded_ids(loaded: dict) -> set[str]:
+    return {str(record["id"]) for record in (go_entry(loaded).get("free_stage") or {}).get("exclude") or []}
+
+
+def test_known_longcat_exclusions():
+    """Criterion 7: the shared rule names and enforces both known longcat spellings, whatever the catalog holds."""
+    loaded = declaration()
+    assert set(KNOWN_LONGCAT) <= excluded_ids(loaded), "the free_stage rule does not name both longcat spellings"
+    # Enforced, not only named: a fresh catalog that lists either spelling selects neither.
+    assert free_rule_admissions(loaded, list(KNOWN_LONGCAT)) == {"review": [], "research": []}
+    # The teeth: a declaration that drops one spelling admits it again at both boundaries.
+    for missing in KNOWN_LONGCAT:
+        admissions = free_rule_admissions(without_exclusion(loaded, missing), list(KNOWN_LONGCAT))
+        for place, admitted in admissions.items():
+            assert missing in admitted, f"{place}: dropping {missing} did not re-admit it"
+
+
+def test_hy4_flash_free_excluded():
+    """Criterion 11: from a fresh catalog, neither swarm admits `hy4-flash-free` (400 not included, 2026-12-05)."""
+    loaded = declaration()
+    assert HY4_FLASH_FREE in excluded_ids(loaded), "the free_stage rule does not name hy4-flash-free"
+    assert free_rule_admissions(loaded, [HY4_FLASH_FREE]) == {"review": [], "research": []}
+    admissions = free_rule_admissions(without_exclusion(loaded, HY4_FLASH_FREE), [HY4_FLASH_FREE])
+    for place, admitted in admissions.items():
+        assert HY4_FLASH_FREE in admitted, f"{place}: dropping the exclusion did not re-admit it"
+
+
+def test_longcat_exclusions_match_catalog_ids():
+    """Criterion 6: fixture catalog ids under the `longcat-2.5` prefix are admitted by neither rule.
+
+    The fixture carries the two spellings the dated record names; a longer implementation-day
+    catalog read adds further ids to the exclusions and is reviewed in research.md (criterion
+    ledger row 6), never parsed here.
+    """
+    loaded = declaration()
+    catalog = list(KNOWN_LONGCAT)
+    assert free_rule_admissions(loaded, catalog) == {"review": [], "research": []}
+    admissions = free_rule_admissions(without_exclusion(loaded, "longcat-2.5-free"), catalog)
+    for place, admitted in admissions.items():
+        assert "longcat-2.5-free" in admitted, f"{place}: a catalog id with the prefix was not held"

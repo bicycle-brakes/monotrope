@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-10-12
 last_reviewed: 2026-10-12
-updated: 2026-11-03
+updated: 2026-12-08
 owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-10-12"}
@@ -159,6 +159,38 @@ model, decides what may change.
 > draft-gates-only change the draft runner's post-run check is the verify job's
 > document subset, `bash scripts/verify_all.sh --job docs`, not `make verify`;
 > decisions 2, 3 and 7 name it. Implement and repair keep the full `make verify`.
+
+### Amendment — a cheap first round before Opus, 2026-12-08
+
+Bead `coding-harness-1ajx`, change flash-spec-round; the maintainer's answers
+are its `decisions.md` Q-1 to Q-12. No new ADR number is adopted; ADR 0007
+decision 6 is amended on the same day for the model's role.
+
+1. **Before the first Opus round, `spec-review` runs one round of five
+   parallel passes of one OpenCode Go model.** Four passes carry a role
+   (shipped: ambiguity, testability, contradiction, gap) and one carries none.
+   Each pass gets the spec-review prompt, followed by its role text when it
+   has one, reads what Opus reads with read-only tools, and has the configured
+   spec-review call limit for each attempt. Model and role texts stand in the
+   central declaration (`spec_review.first_round`) and change there without a
+   code edit.
+2. **Its rows are `SPEC` rows of their own.** They are written to
+   `findings.md` in a block of their own, with ids `F<pass>-<n>`, the role
+   name beside them and the model as reviewer. The orchestrator settles them
+   before Opus starts: `taken` and redrafted, `rejected` with a reason, or —
+   for a `MINOR` or `[AMBIGUITY]` row only — a `[DETAIL]` answer in
+   `decisions.md`. While a row is unsettled, or a taken row is not yet
+   redrafted, a call that would start Opus refuses with exit 2 and names the
+   rows. Only what Opus still finds ambiguous reaches the maintainer.
+3. **The round runs once and never holds a lane for good.** A round with at
+   least one successful pass is not repeated. A round that could not run is
+   recorded as skipped and retried on the next call; after two skips in a row
+   Opus starts without it. A change that already has a qualifying phase-2a
+   block gets no first round. The round does not count against the three
+   spec-review rounds.
+4. **It fails closed.** A missing or malformed declaration, or a model that
+   is not admitted on its terms, refuses the call before any model call; a
+   leak-check block on any pass prompt stops the whole call.
 
 ## Consequences
 

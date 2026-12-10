@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
+import research_records
 from stage2_research_snapshot import ResearchSnapshotError, changed_against_stored
 
 RUN_ID = re.compile(r"[0-9a-f]{32}")
@@ -41,6 +42,21 @@ STATES = ("running", "incomplete", "complete")
 SLOT_KEY_FIELDS = ("stage", "topic", "seat", "endpoint", "model", "prompt_sha256")
 REUSABLE_OUTCOME = "ok"
 STOP_REASON = "state-store-unwritable"
+# One recorded substitute per required research seat (bead coding-harness-0ysc): the swap and
+# failure records ride beside the slot records in each run directory, sealed like every record.
+SWAP_FIELDS = (
+    "trio",
+    "seat",
+    "original_endpoint",
+    "original_model",
+    "substitute_endpoint",
+    "substitute_model",
+    "reason",
+    "run_id",
+    "assigned_at",
+)
+FAILURE_FIELDS = ("endpoint", "model", "reason", "slot_id", "run_id", "recorded_at")
+TRIOS = ("repository", "online")
 
 
 class StoreWriteError(OSError):
@@ -118,6 +134,39 @@ def _slot_id(slot_id):
     return slot_id
 
 
+def _record_problem(record, fields):
+    """The named fault of one swap or failure record, or None when it carries exactly its fields."""
+    if not isinstance(record, dict) or set(record) != set(fields):
+        return "fields"
+    for name in fields:
+        value = record[name]
+        if name in ("trio",):
+            if value not in TRIOS:
+                return name
+        elif name == "seat":
+            if type(value) is not int or value not in (1, 2, 3):
+                return name
+        elif name == "run_id":
+            if not isinstance(value, str) or not RUN_ID.fullmatch(value):
+                return name
+        elif not isinstance(value, str) or not value:
+            return name
+    return None
+
+
+def swap_problem(record):
+    """Why this seat-swap record is malformed, or None (criterion 19: original, replacement, reason)."""
+    return _record_problem(record, SWAP_FIELDS)
+
+
+def failure_problem(record):
+    """Why this failed-model record is malformed, or None (criterion 9: exclusion across resumes)."""
+    problem = _record_problem(record, FAILURE_FIELDS)
+    if problem is None and not SLOT_ID.fullmatch(record["slot_id"]):
+        return "slot_id"
+    return problem
+
+
 @dataclass(frozen=True)
 class Source:
     """The latest stored run as a resume source; ``usable`` False reuses nothing and says why."""
@@ -130,6 +179,10 @@ class Source:
     run: dict | None = None
     # Stored results of runs before the latest one, by run id: never a source, always named (deep review RS-2-4).
     older: dict = field(default_factory=dict)
+    # The latest run's recorded seat swaps and failed models: a usable resume carries both into its
+    # own store (Q-8); a malformed record marks the source unusable, so a fresh run starts unswapped.
+    swaps: list = field(default_factory=list)
+    failures: list = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -244,7 +297,7 @@ class Store:
             raise StoreWriteError("invalid run id")
         return self.directory / run_id
 
-    def start_run(self, change, receipt_id, binding, *, run_id=None):
+    def start_run(self, change, receipt_id, binding, *, run_id=None, swaps=None, failures=None):
         """Create the run directory and its ``run.json``; returns the new run id."""
         self._ensure()
         run_id = run_id or secrets.token_hex(16)
@@ -253,6 +306,12 @@ class Store:
             directory.mkdir(mode=0o700)
         except OSError as error:
             raise StoreWriteError(f"cannot create a run directory: {error}") from error
+        # A run is discoverable only after run.json exists. Seal inherited history first,
+        # so an interruption cannot expose a usable run with a fresh swap budget.
+        if swaps:
+            self.write_swaps(run_id, swaps)
+        if failures:
+            self.write_failures(run_id, failures)
         self._write(
             directory,
             "run.json",
@@ -290,6 +349,20 @@ class Store:
 
     def write_result(self, run_id, slot_id, record):
         self._write(self._run_directory(run_id), f"{_slot_id(slot_id)}.result.json", {"kind": "result", **record})
+
+    def write_swaps(self, run_id, swaps):
+        """Persist the whole seat-swap map of one run, sealed; written before the first substitute call."""
+        if not isinstance(swaps, list) or any(swap_problem(record) for record in swaps):
+            raise StoreWriteError("invalid swap record")
+        self._write(self._run_directory(run_id), "swaps.json", {"kind": "swaps", "run_id": run_id, "swaps": swaps})
+
+    def write_failures(self, run_id, failures):
+        """Persist the run's failed-model history, sealed; carried across usable resumes (criterion 9)."""
+        if not isinstance(failures, list) or any(failure_problem(record) for record in failures):
+            raise StoreWriteError("invalid failure record")
+        self._write(
+            self._run_directory(run_id), "failures.json", {"kind": "failures", "run_id": run_id, "failures": failures}
+        )
 
     def adopt(self, run_id, source, record):
         """Copy a reused result into the new run, keeping its original times and leak-check record."""
@@ -360,7 +433,7 @@ class Store:
                 if entry.name.startswith(DISCARD_PREFIX) and not entry.is_symlink() and entry.is_dir():
                     shutil.rmtree(entry, ignore_errors=True)
 
-    def recover_staged(self, research_text):
+    def recover_staged(self, research_text, folder=None):
         """Settle a staging an earlier process left behind (F-31); best effort, never raises.
 
         A run that sits in a staging directory is either published or not: its record carries the marker
@@ -378,7 +451,7 @@ class Store:
         for staging in stagings:
             with contextlib.suppress(OSError):
                 for entry in staging.iterdir():
-                    published = f"research-swarm/v2 run {entry.name} -->" in research_text
+                    published = research_records.is_published(research_text, entry.name, folder)
                     if published or not RUN_ID.fullmatch(entry.name) or (self.directory / entry.name).exists():
                         shutil.rmtree(entry, ignore_errors=True) if entry.is_dir() else entry.unlink()
                     else:
@@ -427,9 +500,35 @@ class Store:
                 results[slot_id] = record
         return results, sorted(launches - set(results))
 
-    def resume_source(self, manifest, research_path, research_bytes):
-        """The latest stored run as a source for a new run with this frozen state; nothing older."""
-        self.recover_staged(research_bytes.decode("utf-8", errors="replace"))
+    def _named_records(self, run_id, name, kind, field, validate):
+        """The named sealed list record of one run, [] when absent, None when unreadable or invalid (fail closed)."""
+        record = _read_sealed(self._run_directory(run_id) / name)
+        if record is None:
+            if (self._run_directory(run_id) / name).exists():
+                return None  # present but unreadable: the run's records cannot be trusted
+            return []
+        if record.get("kind") != kind or record.get("run_id") != run_id:
+            return None
+        items = record.get(field)
+        if not isinstance(items, list) or any(validate(item) for item in items):
+            return None
+        return items
+
+    def swap_records(self, run_id):
+        """The run's recorded seat swaps, [] when none, None when the record is unreadable or malformed."""
+        return self._named_records(run_id, "swaps.json", "swaps", "swaps", swap_problem)
+
+    def failure_records(self, run_id):
+        """The run's recorded failed models, [] when none, None when the record is unreadable or malformed."""
+        return self._named_records(run_id, "failures.json", "failures", "failures", failure_problem)
+
+    def resume_source(self, manifest, research_path, research_bytes, folder=None):
+        """The latest stored run as a source for a new run with this frozen state; nothing older.
+
+        ``folder`` is the change folder a referenced evidence sidecar resolves against.
+        """
+        research_text = research_bytes.decode("utf-8", errors="replace")
+        self.recover_staged(research_text, folder)
         directories = self._run_directories()
         runs = self.runs()
         unreadable = [
@@ -450,7 +549,15 @@ class Store:
             if stored:
                 older[run["run_id"]] = stored
         base = {"run_id": run_id, "results": results, "interrupted": interrupted, "run": latest, "older": older}
-        reasons = []
+        # The latest run's swap and failure history a usable resume must carry (Q-8, criterion 26);
+        # a malformed record fails the source closed, so the next run starts fresh (criterion 27).
+        swaps = self.swap_records(run_id)
+        failures = self.failure_records(run_id)
+        base["swaps"], base["failures"] = swaps or [], failures or []
+        if swaps is None or failures is None:
+            reasons = [f"run {run_id} has an unreadable swap or failure record: nothing is reused"]
+        else:
+            reasons = []
         refused = [slot for slot, record in sorted(results.items()) if record.get("outcome") == "refused"]
         if latest.get("refusal"):
             refusal = latest["refusal"]
@@ -466,7 +573,7 @@ class Store:
             )
         # finish_run marks a run complete before its record is published (F-26), so the flag alone does not
         # tell published from unpublished (F-28, F-31, F-35): the record's marker in research.md does.
-        published = f"research-swarm/v2 run {run_id} -->" in research_bytes.decode("utf-8", errors="replace")
+        published = research_records.is_published(research_text, run_id, folder)
         if latest.get("state") == "complete" and published:
             reasons.append(f"run {run_id} was published complete")
         if reasons:

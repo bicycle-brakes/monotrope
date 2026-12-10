@@ -3,6 +3,7 @@ name: code-generation-orchestrator
 description: Orchestriert die Codegenerierung über die Einheiten des Auftrags hinweg; setzt die Reihenfolge und hält die Gate-Disziplin des Ablaufs ein.
 model: claude-sonnet-5
 tools: Read, Write, Edit, Grep, Glob, Bash
+writes: [src/, tests/]
 ---
 
 # code-generation-orchestrator

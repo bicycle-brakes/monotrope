@@ -44,6 +44,7 @@ from test_stage2 import (  # noqa: E402
 )
 from test_stage2 import world as stage2_world  # noqa: E402
 from test_stage2_availability import enable, receipt  # noqa: E402
+from test_stage2_swarm import published_text  # noqa: E402
 from test_stage2_swarm import sworld as research_world  # noqa: E402
 
 world = stage2_world
@@ -270,10 +271,14 @@ def test_saved_admission_cannot_authorize_an_expired_call(
     dispatched = len(world.reviews("pi"))
     clock["day"] = dt.date(2026, 11, 1)
     world.script(pi=[{"stdout": rows(1)}] * 2)
-    assert world.run("review-loop") == 2
-    assert len(world.reviews("pi")) == dispatched, "an expired member was dispatched on the receipt's selection"
-    assert world.record().read_text(encoding="utf-8") == record_after_round, "the refusal reset prior run history"
-    assert stage2.rounds_run(world.record().read_text(encoding="utf-8"), "") == 1, "the refusal fabricated a round"
+    # The Flash stage keeps its admissible members (ladder-next-step, criterion 13): the expired
+    # member is passed over and never dispatched; the others review.
+    assert world.run("review-loop") == 0
+    called = [rung_of(call) for call in world.reviews("pi")[dispatched:]]
+    assert called and TEST_LADDER[0] not in called, "an expired member was dispatched on the receipt's selection"
+    after = world.record().read_text(encoding="utf-8")
+    assert "## Round 1 — " in record_after_round and "## Round 1 — " in after, "the round reset prior run history"
+    assert "## Round 2 — " in after
     assert "expired on 2026-10-31" in capsys.readouterr().err
     capsys.readouterr()
     # Act 2: a saved selection whose terms expire after the parent's batch
@@ -483,39 +488,41 @@ def test_non_deepseek_records_receive_reading_plus_thirty_days() -> None:
     """
     entry = stage2.endpoint_entry(REPO_ROOT)
     terms = entry["modelle_terms"]
-    assert set(terms) >= set(entry["modelle"]), "a declared paid model has no terms record at all"
-    deepseek = {"deepseek-v4.1-flash", "deepseek-v4-pro"}
+    assert terms, "the endpoint declares no paid model"  # membership on Go is the records themselves
+    deepseek = {"deepseek-v4.1-flash"}
     for model, record in terms.items():
         if model in deepseek:
             continue
         assert isinstance(record.get("gelesen"), str) and record["gelesen"], model
         assert isinstance(record.get("valid_until"), str), f"{model}: the expiry is not the quoted string"
-        expected = (dt.date.fromisoformat(record["gelesen"]) + dt.timedelta(days=30)).isoformat()
+        read = dt.date.fromisoformat(record["gelesen"])
+        accepted = {(read + dt.timedelta(days=30)).isoformat()}
         stated = f"valid through {record['valid_until']}" in str(record.get("aufbewahrung", ""))
-        assert record["valid_until"] == expected or stated, (
+        assert record["valid_until"] in accepted or stated, (
             f"{model}: {record['valid_until']} is neither the reading plus 30 days nor an end date the record states"
         )
 
 
-def test_both_deepseek_records_use_the_documented_expiry() -> None:
-    """Criterion 7: both DeepSeek records carry the source's own end date, after the reading, and the prose.
+def test_deepseek_flash_record_uses_the_documented_expiry() -> None:
+    """Criterion 7: the DeepSeek Flash record carries the source's own end date, after the reading, and the prose.
 
     The 2026-10-25 re-read set 2026-10-31; a monthly renewal moves both
     dates, so the test pins the rule rather than those dates (review loop row L1-3).
     """
     terms = stage2.endpoint_entry(REPO_ROOT)["modelle_terms"]
-    for model in ("deepseek-v4.1-flash", "deepseek-v4-pro"):
-        record = terms[model]
-        assert isinstance(record.get("valid_until"), str), f"{model}: the expiry is not the quoted string"
-        read = dt.date.fromisoformat(record["gelesen"])
-        until = dt.date.fromisoformat(record["valid_until"])
-        assert read <= until, f"{model}: expires before it was read"
-        assert "renewed monthly" in record["aufbewahrung"], model
-        assert f"valid through {record['valid_until']}" in record["aufbewahrung"], (
-            f"{model}: valid_until is not the end date the source states"
-        )
-        # The generic 30-day rule did not swallow them.
-        assert until != read + dt.timedelta(days=30), f"{model}: the generic rule replaced the source's date"
+    model = "deepseek-v4.1-flash"
+    assert model in terms, "the DeepSeek Flash record is missing"
+    record = terms[model]
+    assert isinstance(record.get("valid_until"), str), f"{model}: the expiry is not the quoted string"
+    read = dt.date.fromisoformat(record["gelesen"])
+    until = dt.date.fromisoformat(record["valid_until"])
+    assert read <= until, f"{model}: expires before it was read"
+    assert "renewed monthly" in record["aufbewahrung"], model
+    assert f"valid through {record['valid_until']}" in record["aufbewahrung"], (
+        f"{model}: valid_until is not the end date the source states"
+    )
+    # The generic 30-day rule did not swallow them.
+    assert until != read + dt.timedelta(days=30), f"{model}: the generic rule replaced the source's date"
 
 
 # ---------------------------------------------------------------------------
@@ -573,8 +580,14 @@ def test_expiry_preserves_prior_admission_guards(
     assert world.run("review-loop") == 0
     assert sorted(rung_of(call) for call in world.reviews("pi")) == sorted(TEST_FREE)
     decide_record(world, status=FIXED)
-    assert world.run("review-loop") == 2, "an empty eligible selection was reported as a clean round"
-    assert stage2.CLEAN_CODE != 2 and "expired on 2026-10-25" in capsys.readouterr().err
+    capsys.readouterr()
+    # Expired rungs count as consumed: the spent ladder names review, never a clean stop
+    # (ladder-next-step, criteria 1, 6 and 12).
+    code = world.run("review-loop")
+    assert code == 0 and code != stage2.CLEAN_CODE, "an empty eligible selection was reported as a clean round"
+    output = capsys.readouterr()
+    assert output.out == "next: review demo\n"
+    assert "expired on 2026-10-25" in output.err
 
 
 # ---------------------------------------------------------------------------
@@ -646,7 +659,8 @@ def _check_dispatch_time_warning_evidence(
     warning = f"the data terms of {model} expire on {expiry} ({days} days left)"
     assert warning in emitted, "the synthetic probe did not print the midnight warning"
     if preparation == "research-run":
-        evidence = world.research.read_text(encoding="utf-8")
+        # The audit lines stand in the evidence sidecar the publication references.
+        evidence = published_text(world)
         assert emitted and all(item in evidence for item in emitted), "research publication lost dispatch warnings"
     elif preparation == "review":
         evidence = world.record().read_text(encoding="utf-8")
@@ -750,8 +764,16 @@ def test_expiry_warnings_print_before_a_refused_call(
         world.write_record([("L1-1", FIXED, "no")], state=loop_state(("free",)))
         if case == "review-expired":
             set_terms(world, TEST_LADDER[0], valid_until="2026-10-25")
-        else:
-            monkeypatch.setattr(stage2, "checked_prompt", refuse)
+            # An expired Flash member is passed over, not a refusal, while another member is
+            # admissible (ladder-next-step, criterion 13): the warning still prints and the
+            # expired model is never dispatched.
+            world.script(pi=[{"stdout": rows(1)}] * 3)
+            assert world.run("review-loop") == 0
+            output = capsys.readouterr()
+            assert warning in output.out + output.err
+            assert TEST_LADDER[0] not in [rung_of(call) for call in world.reviews("pi")]
+            return
+        monkeypatch.setattr(stage2, "checked_prompt", refuse)
         verb = "review-loop"
     assert world.run(verb) == 2
     output = capsys.readouterr()
@@ -770,7 +792,8 @@ def test_expiry_warnings_print_before_a_refused_call(
 def test_spent_refusal_says_no_model_is_substituted(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """An expiry-enriched spent-run refusal retains the no-substitution guarantee."""
+    """An expiry-enriched spent run substitutes no model: it names review and states the expiry on
+    standard error (ladder-next-step, criteria 1 and 6)."""
     monkeypatch.setattr(stage2, "terms_today", lambda: dt.date(2026, 11, 1))
     for model in TEST_LADDER:
         set_terms(world, model, valid_until="2026-10-31")
@@ -778,10 +801,11 @@ def test_spent_refusal_says_no_model_is_substituted(
     state["paid"] = {"ladder": [], "flash": [], "rungs": []}
     world.write_record([("L1-1", FIXED, "no")], state=state)
     before = world.record().read_bytes()
-    assert world.run("review-loop") == 2
-    error = capsys.readouterr().err
-    assert "expired on 2026-10-31" in error
-    assert "No model is substituted." in error
+    capsys.readouterr()
+    assert world.run("review-loop") == 0
+    output = capsys.readouterr()
+    assert output.out == "next: review demo\n"
+    assert "expired on 2026-10-31" in output.err
     assert world.reviews() == []
     assert world.record().read_bytes() == before
 
