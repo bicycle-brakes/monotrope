@@ -1155,7 +1155,8 @@ def kill_live() -> int:
     A launch holds `_LIVE_LOCK` from before Popen until its child is registered, so this waits for
     a child still being created and then sees it. The groups are signalled while the lock is held
     and only while still registered, so a group its launch already reaped and unregistered is never
-    signalled. A `PermissionError` is raised after every other group was signalled.
+    signalled. A `PermissionError` is raised after every other group was signalled, except for a group
+    whose leader has already exited: macOS refuses such a group, which has nothing left to signal.
     """
     _LAUNCH_STOPPED.set()
     signalled = 0
@@ -1166,10 +1167,23 @@ def kill_live() -> int:
                 if verify_lock.signal_group(group, registered=_LIVE_GROUPS):
                     signalled += 1
             except PermissionError as error:
+                if _leader_gone(group):
+                    continue
                 denied = denied or error
     if denied is not None:
         raise denied
     return signalled
+
+
+def _leader_gone(leader: int) -> bool:
+    """Whether the group leader has exited (a zombie or reaped), so a refused signal means nothing is left."""
+    try:
+        os.kill(leader, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return True  # macOS refuses even a plain probe of a zombie
+    return False
 
 
 # The trapped signals besides SIGINT: each stops the run like SIGTERM, so a closed terminal
@@ -1288,7 +1302,14 @@ def launch(
             # The child's session was established before Popen returned.
             try:
                 with _LIVE_LOCK:
-                    verify_lock.signal_group(process.pid, registered=_LIVE_GROUPS)
+                    try:
+                        verify_lock.signal_group(process.pid, registered=_LIVE_GROUPS)
+                    except PermissionError:
+                        # macOS refuses a group whose members are all dead but not yet reaped (kill_live
+                        # may have stopped it first). The drain below reaps it; signalling the leader
+                        # alone covers a child the group signal could not reach.
+                        with contextlib.suppress(OSError):
+                            process.kill()
             finally:
                 with contextlib.suppress(subprocess.TimeoutExpired):
                     process.communicate(timeout=KILL_DRAIN_SECONDS)

@@ -32741,6 +32741,34 @@ def test_kill_live_does_not_signal_a_group_its_launch_unregistered_after_the_sna
         _abandon(child.pid)
 
 
+@pytest.mark.parametrize("leader_gone", [True, False])
+def test_kill_live_skips_a_refused_group_only_when_its_leader_is_gone(
+    monkeypatch: pytest.MonkeyPatch, leader_gone: bool
+) -> None:
+    """Planted fault: kill_live raising on every refused group aborts the runner's cancellation for a
+    group macOS refuses only because its leader already exited; a live group that refuses (a real
+    permission problem) must still surface."""
+
+    def killpg(_group, _signum):
+        raise PermissionError("refused")
+
+    def kill(_pid, _signum):
+        if leader_gone:
+            raise ProcessLookupError()
+
+    monkeypatch.setattr(os, "killpg", killpg)
+    monkeypatch.setattr(os, "kill", kill)
+    monkeypatch.setattr(stage2, "_LIVE_GROUPS", {424242})
+    try:
+        if leader_gone:
+            assert stage2.kill_live() == 0
+        else:
+            with pytest.raises(PermissionError):
+                stage2.kill_live()
+    finally:
+        stage2._LAUNCH_STOPPED.clear()
+
+
 @pytest.mark.parametrize("signum", ["SIGTERM", "SIGINT"])
 @pytest.mark.parametrize("worker", [False, True])
 def test_cancellation_during_timed_launch_stops_and_reaps_the_child(
