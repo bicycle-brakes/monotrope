@@ -318,3 +318,5 @@ Stage-2 call, 2026-12-10: implement · attempt 2 · route codex · endpoint open
 > FAILED tests/test_stage2.py::test_work_call_timeout_restores_and_retries[implement]
 > 5 failed, 46 passed in 8.38s
 > ```
+
+Stage-2 call, 2026-12-10: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1537 files, 7468 commits, 12 rules.

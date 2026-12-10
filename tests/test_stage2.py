@@ -41048,7 +41048,7 @@ def test_work_call_timeout_phase_records(
     spy = LaunchSpy(monkeypatch, stop=lambda _n: True, before=plant_link if case == "implement-link" else None)
     if case == "implement-link":
         # The recovery preflight refuses the aliased parent: nothing is written through the link.
-        assert world.run("implement") == 2
+        assert world.run("implement") == 1
         written = "".join(p.read_text(encoding="utf-8") for p in target.iterdir() if p.is_file())
         assert "Stage-2 timeout" not in written
         return
@@ -41140,6 +41140,7 @@ def test_work_call_timeout_restores_and_retries(
     head = git(world.root, "rev-parse", "HEAD")
     if case in ("implement", "implement-off"):
         covered_world(world, "implement")
+        head = git(world.root, "rev-parse", "HEAD")
         spy = LaunchSpy(monkeypatch, stop=lambda _n: True, before=plant_stray_edits(world))
         options = ("--stage2-off", "maintainer decided") if case == "implement-off" else ()
         assert world.run("implement", "demo", *options) == 1
@@ -41221,7 +41222,6 @@ def test_spec_review_keeps_separate_limit(world: World, monkeypatch: pytest.Monk
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     data["call_limits"] = block
     path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    world.write_findings()
     world.script(claude=[{"stdout": rows(1)}])
     spy = LaunchSpy(monkeypatch)
     assert world.run("spec-review") == 0

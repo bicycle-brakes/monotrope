@@ -38,18 +38,18 @@ Explore fallback: Stage 1, Claude Code plan endpoint, `claude-haiku-5-5`; Stage 
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_work_call_limits_default_by_verb — a covered call lacks its verb's default.
-- 2: not yet written tests/test_stage2.py::test_work_call_limits_use_configured_values — a call ignores its configured value.
-- 3: not yet written tests/test_stage2.py::test_work_call_limits_missing_configuration — an absent or null block or key does not use its default.
-- 4: not yet written tests/test_stage2.py::test_work_call_limits_refuse_invalid_values_before_launch — a malformed block, unknown key or invalid value including one above 1440 writes a call line, starts any covered model or fails to name the setting.
-- 5: not yet written tests/test_stage2.py::test_work_call_timeout_kills_process_group — an in-group child survives or the drain exceeds its bound.
-- 6: not yet written tests/test_stage2.py::test_work_call_timeout_phase_records — a call line lacks its separate, complete timeout line, the record counts as another call, or refused recovery writes through a planted link.
-- 7: not yet written tests/test_stage2.py::test_work_call_timeout_attempt_records — an ordinary-path draft attempt lacks its distinct timeout details or a safety stop changes its existing behavior.
-- 8: not yet written tests/test_stage2.py::test_work_call_timeout_names_effective_limit — the error text omits or misstates the verb or minutes.
-- 9: not yet written tests/test_stage2.py::test_work_call_timeout_restores_and_retries — eligible edits remain, draft skips a permitted retry, implement or repair starts another route, or a language retry loses the first verdict or notice.
-- 10: not yet written tests/test_stage2.py::test_work_call_timeout_is_per_call — a later call inherits elapsed time.
-- 11: not yet written tests/test_stage2.py::test_spec_review_keeps_separate_limit — verb configuration alters or blocks spec review.
-- 12: not yet written tests/test_stage2.py::test_review_timeout_audit_allows_rerun — the timeout record alone prevents the same review or a subsequent review.
+- 1: tests/test_stage2.py::test_work_call_limits_default_by_verb — a covered call lacks its verb's default.
+- 2: tests/test_stage2.py::test_work_call_limits_use_configured_values — a call ignores its configured value.
+- 3: tests/test_stage2.py::test_work_call_limits_missing_configuration — an absent or null block or key does not use its default.
+- 4: tests/test_stage2.py::test_work_call_limits_refuse_invalid_values_before_launch — a malformed block, unknown key or invalid value including one above 1440 writes a call line, starts any covered model or fails to name the setting.
+- 5: tests/test_stage2.py::test_work_call_timeout_kills_process_group — an in-group child survives or the drain exceeds its bound.
+- 6: tests/test_stage2.py::test_work_call_timeout_phase_records — a call line lacks its separate, complete timeout line, the record counts as another call, or refused recovery writes through a planted link.
+- 7: tests/test_stage2.py::test_work_call_timeout_attempt_records — an ordinary-path draft attempt lacks its distinct timeout details or a safety stop changes its existing behavior.
+- 8: tests/test_stage2.py::test_work_call_timeout_names_effective_limit — the error text omits or misstates the verb or minutes.
+- 9: tests/test_stage2.py::test_work_call_timeout_restores_and_retries — eligible edits remain, draft skips a permitted retry, implement or repair starts another route, or a language retry loses the first verdict or notice.
+- 10: tests/test_stage2.py::test_work_call_timeout_is_per_call — a later call inherits elapsed time.
+- 11: tests/test_stage2.py::test_spec_review_keeps_separate_limit — verb configuration alters or blocks spec review.
+- 12: tests/test_stage2.py::test_review_timeout_audit_allows_rerun — the timeout record alone prevents the same review or a subsequent review.
 
 ## Not touched
 
@@ -63,3 +63,4 @@ Explore fallback: Stage 1, Claude Code plan endpoint, `claude-haiku-5-5`; Stage 
 2026-12-10 13:19:05–13:21:12 UTC, 128 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-10 15:42:37–15:55:08 UTC, 751 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-10 15:55:35–15:56:25 UTC, 50 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-10 16:01:20–16:31:55 UTC, 1835 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it · measured by the runner
