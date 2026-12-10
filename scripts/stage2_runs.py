@@ -286,7 +286,15 @@ def routes_cleared(source: Source) -> list[tuple[tuple[str, str, str | None], st
 def _problem(root: Path, route: tuple[str, str, str | None]) -> str | None:
     """The runner's declaration check, with a shape it cannot read reported, not raised (phase 6, F-4)."""
     try:
-        return stage2.declaration_problem(root, route[0], route[1])
+        problem = stage2.declaration_problem(root, route[0], route[1])
+        if problem == "model-endpoints.yaml cannot be read":
+            try:
+                declaration = stage2.yaml.safe_load((root / "model-endpoints.yaml").read_text(encoding="utf-8"))
+            except (OSError, UnicodeDecodeError, stage2.yaml.YAMLError):
+                return problem
+            if declaration is not None and not isinstance(declaration, dict):
+                return "model-endpoints.yaml has a shape the declaration check cannot read"
+        return problem
     except (AttributeError, TypeError):
         return "model-endpoints.yaml has a shape the declaration check cannot read"
 

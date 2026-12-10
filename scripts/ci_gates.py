@@ -222,6 +222,15 @@ OHNE_AUFRUFER: dict[str, str] = {
         "and consumption against synthetic models, tests/test_stage2_research_availability.py the research "
         "swarm's against stand-ins and a fixture catalog"
     ),
+    "model_admission.py": (
+        "Library of scripts/stage2.py, stage2_swarm.py, stage2_availability.py and stage2_session.py, never an "
+        "entry point of its own: the one fail-closed model admission decision and central endpoint list reader; "
+        "tests/test_model_registry_admission.py runs it"
+    ),
+    "model_registry.py": (
+        "Library - the validated reader of model-registry.yaml, never an entry point of its own; "
+        "tests/test_model_registry_admission.py runs it"
+    ),
     "stage2_free.py": (
         "Helper imported by scripts/stage2.py and scripts/stage2_swarm.py for the shared free-model "
         "selection of the review loop and the research swarm; never an entry point of its own. "

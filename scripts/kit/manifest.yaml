@@ -390,6 +390,9 @@ rules:
   - prefix: lane-driver.yaml
     rolle: bestand
     reason: "local machine lane-driver settings read by scripts/lanes.py (change advance-verb, bead coding-harness-z40g)"
+  - prefix: model-registry.yaml
+    rolle: bestand
+    reason: "This repository's model routes and agent choices; a kit registry skeleton belongs to the follow-up change (bead coding-harness-1nuy)"
 
   # --- Bestand ---------------------------------------------------------------
   - prefix: decisions/adoption.yaml
