@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-09
 last_reviewed: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-b46l
@@ -120,3 +120,5 @@ The model registry, prompts and other maintainer-held paths are outside this cha
 [DETAIL] S-17: Reading A. "The runner fails" in criteria 17 and 21 ends the run at once with the ordinary failure (exit 1, a `failed:` line that names the save error); no further model attempt starts, on either implement route, and the tree is left as the attempt left it. An attempt that reported a stop does not become a no-work attempt because its tree could not be saved.
 
 [DETAIL] S-18: Reading B. The frontmatter `updated:` stamp the runner sets in `plan.md` before a retry is the runner's own bookkeeping, like its time entries: a difference from the baseline commit that consists of that stamp alone is no earlier edit, so no ref is saved and none is named.
+
+[DETAIL] L1-7: A call that moved HEAD is a failed call whatever its answer says (criterion 6): a complete stop report beside a moved HEAD ends the run failed with exit 1, and the work is not measured for a stop. Criterion 4 applies only to a call the runner did not fail.

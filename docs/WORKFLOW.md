@@ -1207,7 +1207,7 @@ attempt whose work could not be measured, are first saved under
 `refs/stage2/attempts/`; the stop message and the findings name that ref and
 `git restore --source=<ref> --worktree -- <paths>`. If the save fails, the run
 exits 1 and leaves the tree as it is. The baseline is then restored through the
-existing safe recovery. A failed call, an incomplete report, an attempt that left
+existing safe recovery. A failed call (a call that moved HEAD is one, whatever its answer says), an incomplete report, an attempt that left
 work, a credential refusal or a verifier that cannot start keeps its own
 outcome (bead coding-harness-b46l).
 If an attempt fails its post-run checks, the runner quotes its diagnostics and
