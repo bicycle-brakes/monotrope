@@ -2146,9 +2146,13 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/stage2.py:8208 | (Also at scripts/stage2.py:14568.) If an earlier attempt modifies an existing Git-ignored file, a later stop does not save that edit in a recovery ref: the comparison checks only newly created ignored paths, and the snapshot includes only those paths. The same omission occurs when the stopped attempt’s work cannot be measured. The saved tree must include the modified file. Mechanism: existing-ignored-edits-omitted; Choke point: stop snapshot selection (criteria 14, 18) | Codex | taken — third return of the mechanism (loop row L6-1, first verdict F-1), taken as a class over the whole choke point: the stop snapshot's selection covers every path an attempt changed, tracked or ignored, created, modified or deleted, measured against the state before the first attempt; it is no longer a list of cases | — |
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:8208 | (Also at scripts/stage2.py:14568.) If an earlier attempt modifies an existing Git-ignored file, a later stop does not save that edit in a recovery ref: the comparison checks only newly created ignored paths, and the snapshot includes only those paths. The same omission occurs when the stopped attempt’s work cannot be measured. The saved tree must include the modified file. Mechanism: existing-ignored-edits-omitted; Choke point: stop snapshot selection (criteria 14, 18) | Codex | fixed — tests/test_stage2.py::test_stop_saves_modified_existing_ignored_file, tests/test_stage2.py::test_unmeasured_stop_saves_modified_existing_ignored_file | — |
 
 Reviewed commit: b991c844193deb4331e254dd8b7d73d34b2d30c8
 
 Phase 6 verdict: codex 01a25fbe-02e0-7473-b5f5-725fad6e5d9f, 2026-12-10
 Reviewer session: codex 01a25fbe-02e0-7473-b5f5-725fad6e5d9f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1509 files, 7403 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/implement-stop-report/plan.md, plans/changes/implement-stop-report/spec.md — unchanged

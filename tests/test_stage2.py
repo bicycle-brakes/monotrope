@@ -39998,3 +39998,48 @@ def test_earlier_edits_counts_new_ignored_file(world: World) -> None:
     except TypeError as error:
         pytest.fail(f"the snapshot decision must account for newly ignored files: {error}")
     assert found, "a newly ignored file must trigger a recovery snapshot"
+
+
+def test_stop_saves_modified_existing_ignored_file(world: World) -> None:
+    seeded_pending_entry(world)
+    assert stage2.prepare_derived(world.root, os.environ.copy()) == []
+    (world.root / ".gitignore").write_text("cache/\n", encoding="utf-8")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "ignore cache")
+    (world.root / "cache").mkdir()
+    (world.root / "cache/result").write_text("original\n", encoding="utf-8")
+    script_work(
+        world,
+        "implement",
+        [{"stdout": "done", "plant": {"cache/result": "modified content\n"}}, stop_step()],
+        [STOP_RED, GREEN],
+    )
+    assert world.run("implement") == stage2.STOP_CODE
+    refs = attempt_refs(world)
+    assert len(refs) == 1, "a modified ignored file needs a recovery ref"
+    try:
+        content = git(world.root, "show", f"{refs[0]}:cache/result")
+    except subprocess.CalledProcessError:
+        pytest.fail("the recovery ref must contain the modified ignored file")
+    assert content == "modified content"
+
+
+def test_unmeasured_stop_saves_modified_existing_ignored_file(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    (world.root / ".gitignore").write_text("cache/\n", encoding="utf-8")
+    git(world.root, "add", ".gitignore")
+    git(world.root, "commit", "--quiet", "-m", "ignore cache")
+    (world.root / "cache").mkdir()
+    (world.root / "cache/result").write_text("original\n", encoding="utf-8")
+
+    def unreadable(*_args, **_kwargs):
+        raise stage2.Refused("measurement unavailable")
+
+    monkeypatch.setattr(stage2, "attempt_has_work", unreadable)
+    script_work(world, "implement", [stop_step(plant={"cache/result": "modified content\n"})], [GREEN] * 2)
+    assert world.run("implement") == stage2.STOP_CODE
+    (ref,) = attempt_refs(world)
+    try:
+        content = git(world.root, "show", f"{ref}:cache/result")
+    except subprocess.CalledProcessError:
+        pytest.fail("the saved attempt must contain the modified ignored file")
+    assert content == "modified content"

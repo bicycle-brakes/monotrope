@@ -8252,9 +8252,9 @@ def earlier_edits(
     *,
     ignored_before: dict[Path, tuple[int, int]] | None = None,
 ) -> bool:
-    """Measure baseline differences, including ignored files created during the run."""
+    """Measure baseline differences, including ignored files changed during the run."""
     try:
-        if ignored_before is not None and ignored_snapshot(root).keys() - ignored_before.keys():
+        if ignored_before is not None and ignored_snapshot(root) != ignored_before:
             return True
         base = _git_output(root, "rev-parse", f"{baseline}^{{tree}}").strip()
         after = worktree_tree(root)
@@ -14573,17 +14573,18 @@ def run_attempts(
                     or earlier_edits(root, baseline, ctx, run_clearings, ignored_before=ignored_before)
                 ):
                     try:
-                        new_ignored = (
-                            ignored_snapshot(root).keys() - ignored_before.keys() if ignored_before is not None else ()
-                        )
                         if ignored_before is None:
                             raise OSError("ignored-file baseline is unavailable")
+                        current_ignored = ignored_snapshot(root)
+                        changed_ignored = (
+                            path for path, state in current_ignored.items() if ignored_before.get(path) != state
+                        )
                         saved = save_attempt(
                             root,
                             baseline,
                             ctx.change,
                             f"{verb}-attempt-{attempt}",
-                            stray=(path.as_posix() for path in new_ignored),
+                            stray=(path.as_posix() for path in changed_ignored),
                         )
                     except OSError as save_error:
                         saved = f"saving the attempt failed ({save_error})"
