@@ -5270,7 +5270,7 @@ def spec_review(root: Path, change: str) -> None:
     if failure is not None:
         raise failure
     if refusal is not None:
-        raise CallFailed(str(refusal))
+        raise refusal
     raise CallFailed("the spec review ran no route")
 
 

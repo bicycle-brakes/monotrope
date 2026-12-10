@@ -1281,9 +1281,8 @@ def chosen_seats(
             continue
         go_seats = [number for number, seat in enumerate(trio) if seat["endpoint"] == GO]
         if len(set(models)) != len(models):
-            raise runner.Refused(
-                f"--seats {label} names {len(models)} models; the trio has {len(go_seats)} distinct Go seats."
-            )
+            duplicates = sorted({model for model in models if models.count(model) > 1})
+            raise runner.Refused(f"--seats {label} repeats model(s): {', '.join(duplicates)}.")
         if len(models) == len(go_seats):
             targets = go_seats
         elif len(models) == len(trio):

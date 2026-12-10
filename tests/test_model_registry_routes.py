@@ -1049,3 +1049,26 @@ def test_unprepared_flash_size_uses_endpoint_declaration(monkeypatch: pytest.Mon
 
     entry.pop("availability_preflight")
     assert stage2.new_state(tmp_path, {"selected": []})["paid"]["flash"] == models[:3]
+
+
+def test_spec_review_all_routes_refused_exits_refused(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    pin_spec_review(world)
+    calls = []
+
+    def refuse(_ctx, endpoint, _prompt, *_args, **_kwargs):
+        calls.append(endpoint)
+        raise stage2.AdmissionRefused("planted admission refusal")
+
+    monkeypatch.setattr(stage2, "checked_prompt", refuse)
+    assert world.run("spec-review") == 2, "all refused routes must exit as a refusal"
+    assert len(calls) == 2, "both declared endpoints must be attempted"
+
+
+def test_duplicate_seat_override_names_repeated_model() -> None:
+    trio = [{"endpoint": CLAUDE, "model": "pinned"}, {"endpoint": GO, "model": "a"}, {"endpoint": GO, "model": "b"}]
+    try:
+        availability.chosen_seats({"repository": trio}, {"repository": ["repeated-model", "repeated-model"]}, stage2)
+    except stage2.Refused as error:
+        assert "repeated-model" in str(error), "the refusal must identify the duplicate model"
+    else:
+        pytest.fail("a repeated model must be refused")
