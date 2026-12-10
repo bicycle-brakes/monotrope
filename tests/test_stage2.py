@@ -40623,17 +40623,49 @@ def stop_alone(world: World, **more: object) -> str:
     return script_work(world, "implement", [stop_step(**more)], [GREEN] * 2)
 
 
-def test_implement_attempt_saves_protected_answer(world: World) -> None:
-    """Criterion 1. Planted fault: an answer is absent, unprotected or written after the checks."""
+def test_implement_attempt_saves_protected_answer(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 1: the complete protected answer exists before the first post-call HEAD check."""
     set_denylist(DENYLIST + FIXTURE_RULE)
     answer = STOP_ANSWER + f"\nthe token is {FIXTURE_SECRET}"
     stop_alone(world, stdout=answer)
+    returned = False
+    model_answers: list[str] = []
+    observed: list[bytes | None] = []
+    real_model = stage2.run_work_model
+    real_git = stage2._git_output
+
+    def model(*args, **kwargs):
+        nonlocal returned
+        result = real_model(*args, **kwargs)
+        model_answers.append(result)
+        returned = True
+        return result
+
+    def git_at_check(root, *args, **kwargs):
+        if returned and not observed and args == ("rev-parse", "HEAD"):
+            files = stop_evidence(world)
+            observed.append(files[0].read_bytes() if len(files) == 1 else None)
+        return real_git(root, *args, **kwargs)
+
+    monkeypatch.setattr(stage2, "run_work_model", model)
+    monkeypatch.setattr(stage2, "_git_output", git_at_check)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        real_save = stage2.save_answer_evidence
+
+        def truncated(root, change, token, attempt, output, key):
+            lines = output.splitlines(keepends=True)
+            return real_save(root, change, token, attempt, lines[0] + lines[-1], key)
+
+        monkeypatch.setattr(stage2, "save_answer_evidence", truncated)
     assert world.run("implement") == stage2.STOP_CODE
+    assert model_answers == [answer]
+    expected = (model_answers[0].replace(FIXTURE_SECRET, FIXTURE_MARKER) + "\n").encode("utf-8")
+    assert observed == [expected], "the first post-call check did not see the complete protected answer"
     (saved,) = stop_evidence(world)
     assert saved.name.startswith("attempt-1-")
     body = saved.read_text(encoding="utf-8")
     assert FIXTURE_SECRET not in body and f"the token is {FIXTURE_MARKER}" in body
-    assert body.startswith(STOP_ANSWER.splitlines()[0])
+    assert saved.read_bytes() == expected
     assert saved.stat().st_mode & 0o777 == 0o600
 
 

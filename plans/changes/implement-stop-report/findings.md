@@ -2163,7 +2163,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F6-1 | MAJOR | SPEC | base | tests/test_stage2.py::test_implement_attempt_saves_protected_answer | The completed-call evidence test reads the saved file only after the run. It would pass if the runner saved the answer after verification, or omitted middle lines while retaining the checked first line and final protected token. Criterion 1 requires the full protected answer before post-call checks. Mechanism: evidence-save-test-gap (criterion 1) | Codex | taken — guard test — the fix lives in tests/test_stage2.py only: the runner already saves the whole protected answer before the post-call checks, so a stricter test passes on the baseline (attempt 3 of job 36ad9c was refused for exactly that); the test must observe the saved answer at the moment the post-call checks start, byte for byte against the model's whole answer; reference: the refused attempt's test edit, commit fb4aa6260, taken back in the following commit | — |
+| F6-1 | MAJOR | SPEC | base | tests/test_stage2.py::test_implement_attempt_saves_protected_answer | The completed-call evidence test reads the saved file only after the run. It would pass if the runner saved the answer after verification, or omitted middle lines while retaining the checked first line and final protected token. Criterion 1 requires the full protected answer before post-call checks. Mechanism: evidence-save-test-gap (criterion 1) | Codex | fixed — guard test — tests/test_stage2.py::test_implement_attempt_saves_protected_answer | — |
 
 Reviewed commit: ffac69b2ebcb7b3e434b6c111c1ec03aebe7e2ea
 
@@ -2213,3 +2213,7 @@ Stage-2 call, 2026-12-10: repair · attempt 3 · route stage-1 · endpoint claud
 > - F6-1: tests/test_stage2.py::test_implement_attempt_saves_protected_answer: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/implement-stop-report/attempt-3-20261210T124635518479Z-0219528d.md
 > ```
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1537 files, 7454 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/implement-stop-report/plan.md, plans/changes/implement-stop-report/spec.md — unchanged
