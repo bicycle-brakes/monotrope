@@ -54,4 +54,4 @@ ADR 0021 decision 3 confines a free review call to the implementation diff, with
 
 ## Open decisions
 
-None beyond `decisions.md` Q-4 and Q-5, which wait for the maintainer.
+None. The extract's bound (Q-4: at most 300 lines, cut at whole items, and the cut named) and the models that receive it (Q-5: every free model the loop already admits) are answered in `decisions.md`. The amendment states both.

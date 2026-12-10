@@ -333,6 +333,13 @@ checks. The extract is text the runner assembles from the change folder; the
 free model never reads a file itself. The same holds for the free second round
 of ADR 0030 decision 4, once that ADR is merged.
 
+The extract holds at most 300 lines. Above that, the runner cuts it at whole
+items, in the order acceptance criteria, `[DETAIL]` lines, non-goals and slice
+cuts, and says in the prompt that it was cut. Every free model the loop already
+admits receives it; there is no second admission list. Both rules are the
+maintainer's answers Q-4 and Q-5 of 2026-12-10
+(`plans/changes/adr-0021-free-round-record/decisions.md`).
+
 Consequence named to the maintainer and accepted: spec and decision text of a
 change now goes to free models whose retention and training terms are unread
 (the exception of decision 3 and of the Consequences below widens from code

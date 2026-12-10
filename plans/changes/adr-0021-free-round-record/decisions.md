@@ -21,7 +21,7 @@ tags: [decisions, adr, review-loop, stage-2]
 
 Class: bounded. The change claims `docs/adr/0021-review-swarms-until-clean.md` under `adr_files` (bead `coding-harness-hf4f`), so `interview-minimums` owes five maintainer-answered records.
 - `Q-1` to `Q-3` are the maintainer's answers of 2026-12-10. He gave them in interviews in the watch session's window, and the bead's notes record them; the orchestrator copies them here.
-- `Q-4` and `Q-5` are open. The night session wrote them on 2026-12-10, during night run 2026-12-10-a.
+- `Q-4` and `Q-5` were written by the night session during night run 2026-12-10-a. The maintainer answered them the same day in the watch session's window, and the watch session relayed the answers.
 
 ## Q-1 · Does part 2, the cause in the rejection status, come before the shadow changes?
 
@@ -71,7 +71,9 @@ In the context of the hf4f amendment, facing a night run that could also write c
 ## Q-4 · How large may the extract be in a free round?
 
 asked: 2026-12-10
-status: open
+answer: "Höchstens 300 Zeilen (Empfohlen)" — option (a): above that the runner cuts at whole items (criteria, [DETAIL] lines, non-goals, slice cuts) and names the cut in the prompt. Relayed by the watch session, interview of 2026-12-10 (16:32Z).
+answered_by: maintainer
+status: answered
 context: |
   Topic: the bound on the settled-record extract in a free call. The amendment says "one bounded extract" but names no number.
   Intention: free models have smaller context windows, and every added line competes with the diff. The question comes up now because the gate needs five answers before the amendment merges, and part 1 needs the number.
@@ -80,10 +82,14 @@ context: |
   Architecture change: none.
   Offered: (a) at most 300 lines; above that, the runner cuts at whole items in the order criteria, [DETAIL] lines, non-goals, slice cuts, and names the cut in the prompt (the orchestrator's recommendation). (b) No bound of its own; the extract counts against the diff budget. (c) Another number.
 
+In the context of the settled-record extract in a free review call, facing small free context windows and an amendment that named no bound, we decided that the extract holds at most 300 lines and that above it the runner cuts at whole items and names the cut in the prompt, to achieve a predictable prompt size, accepting that a long record reaches a free reviewer incomplete. — 2026-12-10
+
 ## Q-5 · Which free models may receive the extract?
 
 asked: 2026-12-10
-status: open
+answer: "Alle schon zugelassenen (Empfohlen)" — option (a): every free model the loop admits today; one list. Shown to him before answering: the free models' terms are mostly unread; the Go page lists several as "Not ZDR"; the explicitly training ones are already excluded; the extract is framework text, not customer data; the leak check still runs. Relayed by the watch session, interview of 2026-12-10 (16:32Z).
+answered_by: maintainer
+status: answered
 context: |
   Topic: the data boundary of the amendment. Spec and decision text would go to free models whose retention and training terms are unread.
   Intention: Q-2 accepted that consequence in general. This question settles whether it holds for every admitted free model or only for some.
@@ -91,3 +97,5 @@ context: |
   Repository change: one sentence in the amendment; the selection in part 1.
   Architecture change: none if (a); a second admission list if (b).
   Offered: (a) every free model the loop already admits, as Q-2 reads (the orchestrator's recommendation: one list, and the leak check still runs). (b) Only free models with a dated terms reading. (c) Free models receive the extract only for changes without a `confidential` tag.
+
+In the context of sending settled-record text to free reviewers, facing free models whose terms are mostly unread, we decided that every free model the loop already admits receives the extract, with no second admission list, to achieve one list and the full benefit of the extract, accepting that framework spec and decision text reaches models whose retention is unread or not zero. — 2026-12-10
