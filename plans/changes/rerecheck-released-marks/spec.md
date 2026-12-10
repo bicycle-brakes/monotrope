@@ -144,4 +144,16 @@ The Opus spec round of 2026-12-10 (3 rows) is answered below.
 
 [DETAIL] S-3: **Criterion 2 rules on the already-released record path.** The normal mark call there drops every id whose latest mark is already an accepted `agree`, and `fill_marks` receives only the rest. This is the one change to today's mark step on that path. F1-2's "as today" holds for every other row it returns. A test plants L2-1 `agree` and L2-2 `—` on that path, and only L2-2 is asked.
 
+[DETAIL] S-4: **The re-mark selector is the third reader, with the same rule.**
+- It takes each id's latest mark across release and re-mark blocks in file order, as `_disputed_loop_rows` and `released_problems` do (reading B). F2-4's "only" means these three readers.
+- In `stage2.py` the selector and `_disputed_loop_rows` share one helper, `latest_released_marks(text)`.
+- A test feeds the same findings text to that helper and to `enqueue_pr.released_problems` and asserts they agree on every id's mark.
+- A row whose re-mark returned `agree` is not asked again. A re-marked `no answer` is asked again.
+
+[DETAIL] S-5: **The review learns the release branch from a return value, not from the file.**
+- A new `release_outcome(root, change)` returns the rows and one of `released`, `already-released`, `superseded`, `nothing-new` and `did-not-run`.
+- `release()` stays a thin wrapper that returns the rows only, so the `release-loop` verb is unchanged.
+- `review()` calls `release_outcome` and skips the re-mark call for `superseded` alone.
+- A test plants a `Loop rows: superseded by <key>` line left by an earlier attempt, then repeats the supersession. No call and no block may follow. The same test with nothing new to release must make the call.
+
 [DETAIL] F1-7: **The WORKFLOW phase-6 paragraph moves with the code.** It currently says the `review` verb "releases the loop rows and has Codex mark each one". It gains one sentence on the re-mark call, the block and the whole-change-only rule (Q-1). The Definition of Done names the file.
