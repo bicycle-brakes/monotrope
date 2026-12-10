@@ -118,6 +118,21 @@ context: |
 
 In the context of a timed-out implement or repair call, facing a record that could be written through a planted link, we decided to write the timeout line only after the safety check, to keep every runner write inside the worktree, accepting that a refused recovery leaves no timeout line. — 2026-12-10
 
+## Q-5 · Row 2a-10 — the timeout line begins with its own words
+
+asked: 2026-12-10
+answer: "A"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the first words of the new timeout line.
+  Intention: no existing count or report changes because of the new line.
+  Today: `stage2_runs.measure` (`scripts/stage2_runs.py`) counts every line that begins `Stage-2 call, ` as one Stage-2 call, and the run report prints that count as `Stage-2 calls: clean / total`; `findings_reader.scan` (`scripts/findings_reader.py`) reads a line in the `Stage-2 call, <date>: ` shape as a call line and turns any other line beginning `Stage-2 call,` or `Stage-2 call:` into a gap that leaves the per-model report incomplete. Spec-review round 2, row 2a-10 (MAJOR). Offered: A — the line begins with other words, such as `Stage-2 timeout, <date>: …`, so no reader sees it (the orchestrator's recommendation); B — it begins `Stage-2 call,` and both readers are changed to skip it. The maintainer answered "A".
+  Repository change: the timeout line begins `Stage-2 timeout, <date>: ` and carries the label, the route and the limit in minutes; it never begins `Stage-2 call`. `stage2_runs.measure` and `findings_reader.scan` stay unchanged; the widened `review_audit_only` acceptance (2a-3) names this form.
+  Architecture change: none.
+
+In the context of a new runner record in the phase artefacts, facing readers that classify lines by their first words, we decided the timeout line begins with words of its own, to leave every existing count and report unchanged, accepting one more line form in the artefacts. — 2026-12-10
+
 ## Not measured
 
 - How long today's calls take per verb; the defaults are the maintainer's, not derived from run times.
