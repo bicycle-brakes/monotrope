@@ -65,3 +65,39 @@ I'm the read-only explorer, so I can't run `stage2.py prepare-explore` or `explo
 - Decision pull request (ADR 0022, decision 4, and `.github/PULL_REQUEST_TEMPLATE/decision.md`): renewed records are a decision pull request, not a direct edit. The maintainer merges it.
 
 **Open questions for the orchestrator, not decided here:** which page is the source (item 1) and who reads it; whether `8kht` and `r2cn` are merged or pending (items 3 and 4); and whether `kimi-k3.1-pro` and `minimax-m3.1-flash` are renewed or removed (item 6).
+
+## Reading of the source pages — 2026-12-10, passed on by the watch session
+
+**How this reading came about.** The night session has no web access. On the maintainer's word to it ("bitte übernehme das"), the watch session read the pages on 2026-12-10 between about 11:35 and 11:40 UTC through a web fetch of its own and passed the result on. It saw the fetch's report, not the pages in a browser. The night session did not see the pages either. Quotes were limited to short pieces; the table rows are complete according to the report. The full privacy table (33 rows) was offered and is not in this record yet.
+
+**Source 1: `https://opencode.ai/v2/docs/console/go/`** — HTTP 200, no redirect reported. The privacy table has two columns only, `Model | Data retention`. There is no training column any more; training is named only in notes below the table. The only sentence with an end date on the page: "The current agreement is valid through December 31, 2026." (DeepSeek, zero data retention renewed monthly). No "last updated".
+
+**Source 2: `https://opencode.ai/console/go`** — HTTP 200 without login. No privacy table in the fetch; one sentence: "By default, Go blocks paid endpoints that train on your requests, and an owner or admin can change that in Settings > Privacy." Plus the limits table (`Model | Relative request allowances | Est. requests / 5 hr | Monthly limit`; the assignment of values was derived from flatly rendered text) and "Included models", 30 display names without ids.
+
+**The 13 entries with `valid_until: "2026-12-14"`** (file as on origin/main e86b714f2):
+
+| Id | Row on the privacy table | Est. requests / 5 hr | Against the file |
+|---|---|---|---|
+| `mimo-v2.6-pro` | "MiMo-V2.6-Pro \| 0 days" | 3,260 | retention as in the file |
+| `mimo-v2.6-flash` | "MiMo-V2.6-Flash \| 0 days" | 30,100 | retention as in the file |
+| `qwen3.7-plus` | "Qwen3.7 Plus \| 0 days" | 4,310 | retention as in the file |
+| `gpt-5.6-luna` | "GPT 5.6 Luna \| 30 days" | 2,050 | retention as in the file |
+| `kimi-k3.1-pro` | "Kimi K3.1 Pro \| 0 days" | 588 | retention as in the file |
+| `minimax-m3.1-flash` | "MiniMax M3.1 Flash \| 0 days" | 3,880 | retention as in the file |
+| `gemini-4-argon` | "Gemini 4 Argon \| 55 days" (note: up to 55 days for abuse monitoring under Google's Gemini API terms) | 142 | **differs: the file says "0 days"** |
+| `longcat-2.0` | not on the pages (only "LongCat 2.5 \| 0 days", another model) | — | no source |
+| `glm-5.2` | not on the pages (only GLM-5.3-Flash, GLM-5.4, GLM-5.3) | — | no source |
+| `mimo-v2.5` | not on the pages | — | no source |
+| `mimo-v2.5-pro` | not on the pages | — | no source |
+| `step-5-preview` | not on the pages (only "Step 5 \| 0 days"; whether the same model is not shown) | — | no source |
+| `beam-free` | not on the pages (only "Beam Contributor \| 30 days"; note: free against permission to use prompts and answers for training; whether `beam-free` is that model is not shown) | — | no source; the file says training "Not used" |
+
+**What follows, as the watch session reads it — nothing decided:**
+
+1. None of the 13 has an end date of its own on the page. Under ADR 0022 the reading date plus 30 days holds: read 2026-12-10, `valid_until` 2027-01-09 — only for the seven models the page lists.
+2. "Not used" for training no longer stands literally on the page for any model. Shown is only: the notes name training for Muse Spark 1.3/1.2 Contributor, Iceman Contributor Free and Beam Contributor, and the console says Go blocks paid endpoints that train by default. The `training` field needs this derivation in its source text, or the maintainer's decision.
+3. `gemini-4-argon`: retention moves from 0 to 55 days. That is a change of the data terms, not a stamp.
+4. The six models the pages do not list cannot be renewed (no source). Four of them leave the list with change pi-pin-1-8-0 (decision Q-1); `glm-5.2` and `longcat-2.0` need a decision (let the record expire, or strike).
+5. Further "Est. requests / 5 hr" values, should `anfragen_5h` be carried along: Kimi K3 98, Qwen3.8 Max 162, Grok 4.7 169, GLM-5.4 198, Qwen4 Max 463, MiniMax M4 790, DeepSeek V4 Pro 1,040, Step 5 1,700, GLM-5.3 2,640, Hy4 2,710, MiniMax-M3 3,210, Claude Haiku 5.5 3,850, GPT-6 Luna 4,230, Qwen3.8 Flash 5,400, GLM-5.3-Flash 6,320, LongCat-2.5 11,400, DeepSeek V4.1 Flash 43,300, Hy4 flash 60,700.
+
+**Limits of this reading.** Second hand twice over (a fetch report, passed on); the anchors `#privacy`, `#limits`, `#models` of the console were not separately visible; exact sentences for the training notes are not quoted here. Before a record cites a sentence as its source, that sentence has to be in this file verbatim.
