@@ -83,4 +83,12 @@ Other provider routes, model declarations outside Q-1, historical evidence, the 
 
 ## Open decisions
 
+[DETAIL] O2-1: reading A. The permitted base update covers the test literals only (`GO_SHIPPED`, `GO_SHIPPED_MESSAGES`, `ZEN_SHIPPED`). The `adresse` record in `model-endpoints.yaml` is never changed from a bundle fact: if the 1.8.0 bundle puts a Go wire API on a base other than the record's `basis`, the existing contract that compares the two fails and the build stops under criterion 12, with the two bases reported.
+
+[DETAIL] O2-2: a collision ID is a `-free` id the installed bundle ships. One that neither exclusion list names is preferred. If every bundled `-free` id is named by an exclusion list, the copied declaration drops that id's exclusion entry together with the paid plant — in the copy only, never in `model-endpoints.yaml` — so the contract still proves the paid skip. Criterion 12's stop applies only when the bundle ships no `-free` id at all.
+
+[DETAIL] O2-3: reading B. The words "this contract pins the installed 1.5.0 path" and the assertion message "Pi 1.5.0 must refuse the length finish with exit 1" present the current pin and name 1.8.0 after the move; an assertion message counts as current-pin text. The dated measurement in the same docstring ("Repair measurement — 2026-11-07", what 1.5.0 and 1.2.0 did) stays as history.
+
+[DETAIL] O2-4: one comment for all four ids stands in the `modelle` list where the removed lines stood, naming the four ids, Q-1 and 2026-12-10, in the manner of the `longcat-2.0` line. The model-endpoint tests assert that comment; a pull request without it fails them.
+
 [DETAIL] A two-hour phase-4 appetite is set as a reversible stop for this bounded move, including repairs; investigation that exceeds it returns evidence to the orchestrator.
