@@ -219,9 +219,6 @@ research_items:
   - 273fae9ab64781fe697f569ebbdc4cd0/H-88
   - 273fae9ab64781fe697f569ebbdc4cd0/H-89
   - 273fae9ab64781fe697f569ebbdc4cd0/H-90
-  - 273fae9ab64781fe697f569ebbdc4cd0/H-91
-  - 273fae9ab64781fe697f569ebbdc4cd0/H-92
-research_neighbours: {keep: [plans/changes/archive/2026-12-07-ladder-next-step/spec.md, plans/changes/review-scoped-recheck/spec.md]}
 context: |
   Topic: the research run 273fae9a left 90 open decision items; Q-1..Q-6 cover 35. The research-handoff gate closes an item only by a maintainer-answered record, so the other 55 wait for this one answer.
   Intention: one answer settles the details, so the change can be drafted; the draft attempt of 2026-12-10 (job 20261210T221446Z-90bce6) wrote spec, plan and design and failed only on this gate.
@@ -247,3 +244,22 @@ context: |
   Architecture change: within Q-4.
 
 In the context of 55 detail items a research run left open, facing a gate that closes each only by the maintainer's answer, we decided to take the orchestrator's recommendations in 15 groups, to achieve a draftable change without re-slicing, accepting one large decision pull request whose details spec review and phase 6 still check. — 2026-12-10
+
+## Q-8 · Keep the two neighbour specs H-91 and H-92 name
+
+asked: 2026-12-10, night run 2026-12-10-a
+answer: "decided without the maintainer's answer, discussed with the watch session: keep both — added by the orchestrator after the maintainer's answer to Q-7; follows from group 1; to be confirmed by the maintainer"
+answered_by: orchestrator, discussed with the watch session
+status: answered
+research_items:
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-91
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-92
+research_neighbours: {keep: [plans/changes/archive/2026-12-07-ladder-next-step/spec.md, plans/changes/review-scoped-recheck/spec.md]}
+context: |
+  Topic: two neighbour items of run 273fae9a: H-91 (ladder-next-step spec, contradicts) and H-92 (review-scoped-recheck spec, contradicts).
+  Intention: the spec's neighbours list names the two changes whose texts this change amends.
+  Today: the orchestrator's count of open items missed these two (its parser read only one-word kinds), so Q-7 put 55 items to the maintainer, not 57; he answered Q-7 on 2026-12-10 and is away until 2026-12-11. Group 1 of Q-7 says this change amends the merged texts of both changes (criterion 5, ladder-next-step criterion 11). The watch session agreed in substance and objected to filing the two under his answer; the research-handoff gate admits no agent waiver, so this record does not close them and the lane waits for his confirmation.
+  Repository change: both specs stay in the spec's neighbours list.
+  Architecture change: none.
+
+In the context of two neighbour items the count for Q-7 missed, facing a gate that admits no agent waiver and a maintainer away until 2026-12-11, we decided to record the keep as the orchestrator's, discussed with the watch session, and leave the items open for his confirmation, to achieve an honest record, accepting that the lane waits. — 2026-12-10
