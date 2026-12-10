@@ -82,7 +82,7 @@ handover to the next phase — not the chat history.**
 | 1 | Explore *(by class, ADR 0020)* | `plans/changes/<name>/research.md` — eleven topics from a finder map for a `feature` or `architectural` change, one report otherwise | the `research-handoff` check for a complete swarm run, otherwise — | [`prompts/01-explore.md`](../prompts/01-explore.md) |
 | 1a | Interview | `plans/changes/<name>/decisions.md` | the `interview-minimums` check — the class minimums met, or a skip record with a reason; after a research swarm every obligation item answered and linked (`research_items`, `research_neighbours`; minimums are no ceiling) | [`01a-interview.md`](../prompts/01a-interview.md) |
 | 2 | Spec | `plans/changes/<name>/spec.md` | validator green, no open `[DECISION]`; after a research swarm `neighbours:` and every criterion's `*Basis:*` match the research (`research-handoff`) | [`02-spec.md`](../prompts/02-spec.md) |
-| 2a | Spec review *(not for a spike)* | rows for `findings.md`, dimension `SPEC`; then the revised `spec.md` | a current review of the spec before the plan card, the final draft after round three excepted; every row worked into the spec or rejected with a reason; no open `[AMBIGUITY]`; at most three spec-review rounds, a fourth only by the maintainer's recorded answer (§4, "The spec review before the plan card") | [`02a-spec-review.md`](../prompts/02a-spec-review.md) |
+| 2a | Spec review *(not for a spike)* | rows for `findings.md`, dimension `SPEC`; then the revised `spec.md` | a current review of the spec before the plan card, the final draft after round three excepted; every row worked into the spec or rejected with a reason; no open `[AMBIGUITY]`; every round beyond the third needs its own maintainer record (§4, "The spec review before the plan card") | [`02a-spec-review.md`](../prompts/02a-spec-review.md) |
 | 2b | Design *(by class)* | `plans/changes/<name>/design.md` | validator green; for an `architectural` change, an ADR draft in it | [`02b-design.md`](../prompts/02b-design.md) |
 | 3 | Plan | `plans/changes/<name>/plan.md` | validator green | [`03-plan.md`](../prompts/03-plan.md) |
 | 4 | Implement | code + tests | `make verify` green | [`04-implement.md`](../prompts/04-implement.md) |
@@ -779,7 +779,7 @@ medium`; for a phase run as its own session: `claude --model claude-sonnet-5-5
 **The spec review improves the spec first.** The spec's author works each 2a
 row into `spec.md` (or rejects it with a reason) before phase 3, and a spec
 changed that way is reviewed again until a current review settles the rows or
-three rounds have run (§4, "The spec review before the plan card"); the revised
+three rounds have run (a further one only by a maintainer record; §4, "The spec review before the plan card"); the revised
 spec is the one yardstick for plan, code and review (`prompts/02-spec.md`,
 "After the spec review"). **One reviewer for both:** since ADR 0016 this holds
 for a `spike` only — a routed change's phase 6 is a fresh Codex session that
@@ -1434,8 +1434,8 @@ into a shell. Thirteen verbs exist:
   two failed Codex attempts ("The draft" below).
 - `spec-review` — Opus 5.5, phase 2a, a headless call with read-only tools and
   no session kept; one retry after the configured pause, then the declared
-  fallback through Pi; at most three rounds ("The spec review before the plan
-  card").
+  fallback through Pi; every round beyond the third needs its own maintainer
+  record ("The spec review before the plan card").
 - `implement` — Sonnet 5.5, phase 4, with one fresh writable Codex session
   after a failed post-run check; an attempt that answers with a complete stop
   report and left no work ends the run as stopped with exit 4, and no Codex
@@ -1518,7 +1518,8 @@ into a shell. Thirteen verbs exist:
   in `findings.md` starts a fresh read-only Codex session. The first phase-6
   review resumes a recorded Codex phase-2a session with `codex exec resume`;
   otherwise it starts fresh. It then releases the loop rows and has Codex
-  mark each one.
+  mark each one. Whether a re-check reads the whole change or the repair only
+  is stated under "What a phase-6 re-check reads".
 - `probe` — one call per discovered free model and per eligible rung of the
   ladder through Pi, the pinned version checked once first, the declaration
   and the leak check in front of each call; measures the address, writes no
@@ -1758,6 +1759,18 @@ A drafted change runs in this order:
    problem.
 3. `python3 scripts/stage2.py spec-review <change>` — Opus 5.5 reviews the
    spec (phase 2a), its rows into `findings.md`; not for a `spike`.
+   Before the first Opus round the same verb runs the cheap first round
+   (ADR 0016, amendment of 2026-12-08): five parallel passes of the Go model
+   declared in `spec_review.first_round` — four with a role, one without —
+   write rows `F<pass>-<n>` into a block of their own. The call then ends
+   with `next: decide the Flash rows of <change> in findings.md, then
+   spec-review <change>`. The orchestrator settles each row (`taken` and a
+   redraft, `rejected` with a reason, or a `[DETAIL] F<pass>-<n>: <answer>`
+   line in `decisions.md` for a `MINOR` or `[AMBIGUITY]` row) and calls the
+   verb again; Opus starts once every row is settled. A round that could not
+   run is skipped and retried once; after two skips in a row Opus starts
+   without it. The first round runs once per change and does not count
+   against the three spec-review rounds.
 4. The orchestrator triages the rows: decisions go to the maintainer one at a
    time, details it decides with reasons; the maintainer answers every
    `[AMBIGUITY]` a row raised. From the second round a `MINOR` or
@@ -1771,7 +1784,7 @@ A drafted change runs in this order:
 6. After the third round one final draft may work the last rows in without a
    new review; rows still open that are no BLOCKER become named limits in
    `plan.md`. A BLOCKER, or an `[AMBIGUITY]` whose answer changes the spec,
-   goes to the maintainer, who authorizes a fourth round or has the change
+   goes to the maintainer, who authorizes a further round or has the change
    re-sliced. Eligible detail answers alone keep the review current; a detail line
    beside another edit refuses it. An ineligible detail-only draft may use
    the final-draft route.
@@ -1826,17 +1839,20 @@ its next `implement`.
   answer - a line that names the row's id and whose row's Severity cell is
   exactly `MINOR` or `[AMBIGUITY]` - releases the row while the exception above holds;
   an answer the newest review already read releases no newly raised row.
-  Otherwise the row holds. Once no further round can run, the maintainer
-  settles such a row in `decisions.md`, with a question of the change headed
+  Otherwise the row holds. While no further round is released, the maintainer
+  may settle such a row in `decisions.md`, with a question of the change headed
   `Q-<n> · Ambiguity <row id>` and an answer.
 - **Three rounds.** After the third round one final draft passes without a new
   review: one changed spec body after the newest qualifying review; a later
   body change needs a current review again. A draft without detail lines keeps this route; an ineligible detail-only
-  draft may also use it, but a detail line beside another edit cannot. A fourth
-  round runs only when the
-  change's `decisions.md` holds a question headed `Q-<n> · Fourth spec-review
-  round` that the maintainer answered with an answer beginning `authorized`;
-  no round runs after the fourth, and otherwise the change is re-sliced.
+  draft may also use it, but a detail line beside another edit cannot.
+- **Further rounds.** Every round beyond the third needs its own maintainer
+  record: a question in the change's `decisions.md`, answered by the maintainer
+  with an answer beginning `authorized`, headed
+  `Q-<n> · Further spec-review round <N>`, where `<N>` is the number of the next
+  round without leading zeroes and nothing follows it. For round four the
+  heading `Q-<n> · Fourth spec-review round` counts too. A record releases only
+  the round it names. Without one, or instead of one, the change is re-sliced.
 - **When Opus fails.** A call that exits nonzero, runs over the call limit, or
   answers empty or unreadably is retried once after the configured pause;
   then the declared fallback reviews through the runner's Pi on OpenCode Go,
@@ -2049,7 +2065,8 @@ a phase-6 row); `triage`, `release-loop` (also
 without a completed round whose stages are consumed still refuses with exit 2.
 After the last repair, phase 6 follows as ever: a fresh full `make verify` and
 the independent reviewer's read of the whole diff, also when the loop's diff was
-cut, come before the release. The rows
+cut, come before the release. A later re-check may read the repair only
+("What a phase-6 re-check reads"). The rows
 go into a **loop record** outside the worktree and outside the git directory
 (`${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/<change>@<digest>/loop.md`),
 not into the repository: the phase-6 reviewer writes its verdict before it
@@ -2154,8 +2171,20 @@ The phase-6 reviewer writes its verdict first: the table, and under it the line
 resumed reviewer; an Opus reviewer writes its own). Only then does
 `release-loop` carry every loop row into `findings.md` with the reviewer its
 round had, and the reviewer marks each row in its `Phase 6` column, `agree` or
-`disagree — <reason>`. Nothing is netted: the reviewer's view of the loop's
-rows is the information.
+`disagree — <reason>`. The mark judges the row's recorded disposition, its
+Status cell, alone: `agree` means the recorded status holds and `disagree`
+means it does not (for a fixed row, no fault of the finding remains; for a
+rejected row, the finding needs no repair; for a released `taken` row with a
+filled `Broke a test` cell, the recorded repair holds). A wrong recorded reason
+or a named test that does not exercise the fault changes no mark. The `Broke a
+test` cell records the repair run's evidence and is no finding of its own: its
+value alone, `yes` or `no`, changes no mark. A
+`disagree` mark prevents queue admission: the queue check refuses the row, and
+a historical mark is neither rewritten nor reinterpreted. A row that still
+stands `taken` is refused as well, whatever its mark: only `fixed` and
+`rejected` are settled. The queue check also refuses a released row whose
+`Phase 6` cell is `—`, `no answer` or empty, and one whose mark it does not
+recognise.
 
 The phase-6 verdict is requested in English (`Answer in English.` in
 `prompts/06-review.md`; bead coding-harness-tscc). The runner checks a valid
@@ -2485,6 +2514,54 @@ inherits the path before it, and tests, the change folder's plans, untracked
 paths and directory grants are no places. Rows without a mechanism name,
 `not a test` rows and hand repairs keep their own routes.
 
+### What a phase-6 re-check reads
+
+The first phase-6 review reads the whole change. A re-check reads the repair
+only when every row of the preceding phase-6 block has Severity exactly
+`MINOR`, whatever its Status, and the repair can be established. Every other
+re-check reads the whole change (bead coding-harness-har2). A fresh full
+`make verify` of the committed head precedes every phase-6 call, scoped or
+not, and the session rules stay as they are.
+
+**The repair** is the non-merge commits on HEAD's first-parent chain after the
+preceding block's `Reviewed commit:`. A merge that `scripts/enqueue_pr.py`
+accepts as a clean merge of main is left out, measured against
+`refs/remotes/origin/main` as it stands, without a fetch. The reviewer gets the
+commit range, the list of changed files and the preceding block's `fixed` or
+`taken` rows, and judges whether each row's class is closed; no diff is written
+into the prompt. The guard-test instruction stays whole-change.
+
+**The whole change is read** when the preceding block has no row, a row that is
+not exactly `MINOR`, or an ambiguity row (also by its Finding cell); when a row
+or the `Reviewed commit:` line cannot be read; when the newest line beginning
+`## Phase 6` is not a heading of the form `## Phase 6 — <who>, <date>`; when the
+preceding verdict marked `disagree` on a released loop row; when the reviewed
+commit is not on HEAD's first-parent chain, or a later merge is not a clean
+merge of main; and when the repair changes the change's `spec.md` or
+`design.md`. Nothing is refused. The call line of every re-check says which it
+was: the range and files of a scoped one, or why it could not be narrowed.
+
+**Side findings.** A row of a scoped re-check whose `Where` names no file of the
+repair's file list is out of repair. Rows of a first review or of a
+whole-change re-check never are. The orchestrator fixes an out-of-repair
+`MINOR` finding in the change when a few lines by hand do it, whether or not
+that fix needs another phase-6 re-check. Otherwise, and
+only when the accepted-minor-limit conditions hold (display, messages or rare
+edge cases, never correctness or security; the pull request names the limit and
+the bead), it records the finding in the change's one collecting bead and marks
+the row `rejected — moved to bead <id>`, optionally followed by `: <reason>`. For
+such a larger finding, a fix that would need another phase-6 re-check counts as
+voiding an expensive review pass. `MAJOR`, `BLOCKER` and ineligible findings stay in the change. The
+gate `finding-duplicates` refuses a moved row that is not exactly `MINOR`, an
+ambiguity row, and a
+second collecting bead in one change. The rule below on a returning mechanism
+stays authoritative: a second finding of one mechanism is never disposed of as a
+side finding.
+
+**By hand.** The same scope rule applies by hand, to the night run's read-only
+sub-agent and to a spike's review: the orchestrator states the scope in its
+request and in the block it records. No runner check covers these two paths.
+
 ### When the same mechanism returns
 
 On 2026-10-27 three runner pull requests (#228, #250, #258) took 14 phase-6
@@ -2524,6 +2601,8 @@ When the orchestrator repairs a row itself instead of through `repair`
 (a held path, a one-line fix, a re-check row), three follow-ups are owed,
 each learned on the night of 2026-10-29/30:
 
+- **The re-check after it** reads what "What a phase-6 re-check reads" says:
+  a hand repair's commits are part of the repair like the runner's.
 - **The loop record learns the repair.** The orchestrator sets the row's
   status cell to `fixed — tests/<path>::<function>` (or `fixed — guard
   test — tests/<path>::<function>` or `fixed — not a test — <reason>`) and its `Broke a test` cell from the evidence, after a
@@ -2545,9 +2624,10 @@ each learned on the night of 2026-10-29/30:
   touched files, and the gates the touched kinds of file feed (for example
   `plans_registry.py --check`, `check_frontmatter_current.py`,
   `check_criterion_ledger.py`, `ci_gates.py --check-ci`). Green, the next
-  round starts. One full `make verify` under the lock runs on the final head
-  before phase 6 and before the pull request leaves draft; CI stays the full
-  gate. A runner repair gets the same shape from the runner (bead
+  round starts. The full `make verify` on the final head before phase 6 is the
+  one `review` runs itself; the orchestrator starts none by hand before
+  `review` or `repair` (maintainer, 2026-12-09). `repair` chooses its own
+  check (targeted, or full as its named fallback); CI stays the full gate. A runner repair gets the same shape from the runner (bead
   coding-harness-gxwg): after its format step and cheap checks, `repair` runs
   the whole touched and linked test files, `ruff` on the touched Python files
   and the local gates the touched kinds of file feed, outside the lock, and
@@ -2633,7 +2713,8 @@ day session would ask:
    orchestrator records unchanged, in the runner's form: the block ends
    with `Reviewed commit: <full sha of the reviewed head>` and, when no row
    is found, the line `Sonnet reported no finding.`, so
-   `scripts/enqueue_pr.py` reads it like a runner verdict. The step carries a note with the reason,
+   `scripts/enqueue_pr.py` reads it like a runner verdict. A re-check on this path follows
+   "What a phase-6 re-check reads", and the request and the block state its scope. The step carries a note with the reason,
    and the run continues. The runner automates this once bead
    coding-harness-m98e lands.
 2. **A further case of the same mechanism at a phase-6 re-check:** record
@@ -2651,8 +2732,8 @@ day session would ask:
    the newest review is Opus and at least two rounds have run. With a fallback
    review or before round two, the exception does not apply: an open `[AMBIGUITY]`
    row still holds admission. Settle the row and run another review when a round
-   is available; otherwise the maintainer settles it under the exhausted-round
-   rule or the change is re-sliced. A `MINOR` answer that changes the spec follows
+   is available; otherwise the maintainer settles it with an ambiguity record, authorizes the next
+   round with its further-round record, or has the change re-sliced. A `MINOR` answer that changes the spec follows
    the existing review-currency rules.
    Answer `MAJOR` rows as
    `[DETAIL]` entries in `decisions.md`; then it starts implementation without

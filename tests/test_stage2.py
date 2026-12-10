@@ -2715,7 +2715,11 @@ def test_every_call_leaves_its_line_in_findings(world: World) -> None:
         ), f"the free member {member} left no call line"
 
 
-def test_a_findings_file_the_runner_creates_has_a_registry_header(world: World) -> None:
+def test_a_findings_file_the_runner_creates_has_a_registry_header(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # This case is about the Opus review's own write; the Flash spec round has its own tests.
+    monkeypatch.setattr(stage2, "first_round_gate", lambda *_args: True)
     world.findings.unlink()
     world.script(claude=[{"stdout": rows(1)}])
     assert world.run("spec-review") == 0
@@ -2772,6 +2776,8 @@ def pinned_stamp_date(monkeypatch: pytest.MonkeyPatch, day: dt.date) -> PinnedSt
 def test_every_write_to_findings_keeps_its_updated_stamp_current(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """Repair round 1, F-7: a findings.md older than today stays one the gate `frontmatter-current` accepts."""
     day = pinned_stamp_date(monkeypatch, dt.date(2026, 11, 8))
+    # The stamp of the Opus review's write is measured; the Flash spec round has its own tests.
+    monkeypatch.setattr(stage2, "first_round_gate", lambda *_args: True)
     world.findings.write_text(old_header(), encoding="utf-8")
     assert updated_of(world.findings) == dt.date(2026, 9, 29)
     world.script(
@@ -9282,8 +9288,11 @@ def test_the_spec_review_starts_opus_with_read_only_tools(world: World) -> None:
     assert "plans/changes/demo/" in prompt
 
 
-def test_a_findings_file_the_spec_review_creates_names_claude_code(world: World) -> None:
+def test_a_findings_file_the_spec_review_creates_names_claude_code(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
     # Criterion 29. Planted fault: the producer map stays at `codex` or `pi`.
+    monkeypatch.setattr(stage2, "first_round_gate", lambda *_args: True)
     world.findings.unlink()
     world.script(claude=[{"stdout": rows(1)}])
     assert world.run("spec-review") == 0
@@ -9583,8 +9592,8 @@ def spec_review_repeat_problems(workflow: str, spec_prompt: str = "") -> list[st
     """Criterion 3: draft and review repeat until a current review settles the rows or round three.
 
     Loop rows L2-11, L2-12, L3-4 and L3-5: the chain and the spec prompt must name the re-review,
-    the three-round limit and the fourth round's recorded form, and that form must be the one
-    `stage2.fourth_round_authorized` reads; no text lets a fourth round run without it.
+    the third round and the fourth round's recorded form, and that form must be the one
+    `stage2.round_authorized` reads; no text lets a further round run without a record.
     """
     problems: list[str] = []
     steps = draft_chain(workflow) or ""
@@ -9597,9 +9606,9 @@ def spec_review_repeat_problems(workflow: str, spec_prompt: str = "") -> list[st
         if not re.search(r"draft and review\s+repeat", between):
             problems.append("the draft chain shows the card after the second draft without a re-review.")
         if not re.search(r"third\s+review\s+round", between):
-            problems.append("the draft chain names no three-round limit.")
-        if not re.search(r"authorizes a\s+fourth\s+round", between) or "re-sliced" not in between:
-            problems.append("the draft chain does not leave round four to the maintainer or a re-slice.")
+            problems.append("the draft chain does not name the third round.")
+        if not re.search(r"authorizes a\s+further\s+round", between) or "re-sliced" not in between:
+            problems.append("the draft chain does not leave a further round to the maintainer or a re-slice.")
     after = section(spec_prompt, "## After the spec review")
     if not re.search(r"draft and review\s+repeat", after) or not re.search(r"third\s+review\s+round", after):
         problems.append("prompts/02-spec.md does not repeat draft and review up to the third round.")
@@ -9616,10 +9625,73 @@ def spec_review_repeat_problems(workflow: str, spec_prompt: str = "") -> list[st
     return problems
 
 
+def further_round_workflow_places(
+    workflow: str, agents: str, spec_prompt: str, review_prompt: str
+) -> dict[str, str | None]:
+    """The six instruction places that state the rule for rounds beyond the third."""
+    verb = re.search(r"^- `spec-review` — .*?(?=^- `)", workflow, re.M | re.S)
+    gate = re.search(r"\*\*Gate:\*\*.*?(?=\*\*Session:)", review_prompt, re.S)
+    return {
+        "the 2a phase row": table_row(workflow, "| 2a | Spec review"),
+        "the section on the spec review": section(workflow, "### The spec review before the plan card"),
+        "the verb list": verb.group(0) if verb else None,
+        "AGENTS.md phase row": table_row(agents, "| 2a | Spec-Review"),
+        "spec prompt": section(spec_prompt, "## After the spec review"),
+        "review prompt gate": gate.group(0) if gate else None,
+    }
+
+
+def further_round_text_problems(places: dict[str, str | None]) -> list[str]:
+    """Each place states the per-round record and keeps no fixed upper number of rounds."""
+    problems: list[str] = []
+    for name, text in places.items():
+        if not text:
+            problems.append(f"{name} anchor is missing.")
+            continue
+        flat = " ".join(text.split())
+        if not re.search(
+            r"(?:every|each) round beyond the third (?:needs its own (?:answered )?maintainer record|only by its own recorded maintainer answer)",
+            flat,
+            re.I,
+        ):
+            problems.append(f"{name} does not require a maintainer record for every round beyond the third.")
+        if re.search(r"at most \w+ (?:spec-review )?rounds|no round runs after|a fourth only|of three", flat, re.I):
+            problems.append(f"{name} states a fixed upper number of rounds.")
+    return problems
+
+
+def further_round_section_problems(name: str, text: str) -> list[str]:
+    """A section with the rule gives the numbered heading the runner accepts, and keeps re-slicing."""
+    flat = " ".join(text.split())
+    problems: list[str] = []
+    form = re.search(r"`Q-<n> · (Further spec-review round <N>)`", flat)
+    if form is None or not stage2.FURTHER_ROUND_TITLE.fullmatch(form.group(1).replace("<N>", "5")):
+        problems.append(f"{name} does not give the numbered heading the runner accepts.")
+    if not re.search(r"re-slic", flat):
+        problems.append(f"{name} no longer names re-slicing as the alternative.")
+    return problems
+
+
 def test_doctrine_repeats_review_after_edit() -> None:
-    """Criterion 3: the live chain repeats review after an edit and leaves the fourth round to the maintainer."""
-    workflow, _agents, spec_prompt, _review_prompt = spec_review_texts()
+    """Criterion 3: the live chain repeats review after an edit and leaves further rounds to the maintainer."""
+    workflow, agents, spec_prompt, review_prompt = spec_review_texts()
     assert spec_review_repeat_problems(workflow, spec_prompt) == []
+    places = further_round_workflow_places(workflow, agents, spec_prompt, review_prompt)
+    assert further_round_text_problems(places) == []
+    for name, text in places.items():
+        assert text is not None
+        flat = " ".join(text.split())
+        silent = re.sub(r"(?:every|each) round beyond the third", "a later round", flat, flags=re.I)
+        assert further_round_text_problems({name: silent}), f"{name} without the per-round rule must go red"
+        for cap in ("at most three rounds", "no round runs after the fourth", "2 of three"):
+            assert further_round_text_problems({name: f"{flat} {cap}"}), f"{name} with `{cap}` must go red"
+    for name in ("the section on the spec review", "spec prompt"):
+        text = places[name]
+        assert text is not None
+        assert further_round_section_problems(name, text) == []
+        for old, new in (("Further spec-review round <N>", "Extra round <N>"), ("re-slic", "re-draft")):
+            wounded = " ".join(text.split()).replace(old, new)
+            assert further_round_section_problems(name, wounded), f"a section without `{old}` must go red"
     planted = (
         workflow
         + "\nA fourth spec-review round runs without the maintainer's authorization when the loop demands it.\n"
@@ -9631,6 +9703,28 @@ def test_doctrine_repeats_review_after_edit() -> None:
         "Fourth spec-review round", "Extra round"
     )
     assert spec_review_repeat_problems(other_form, spec_prompt), "a form the runner does not read must go red"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "the 2a phase row",
+        "the section on the spec review",
+        "the verb list",
+        "AGENTS.md phase row",
+        "spec prompt",
+        "review prompt gate",
+    ],
+)
+def test_further_round_doctrine_covers_each_place(name: str) -> None:
+    """Every named place detects a planted omission of the per-round rule."""
+    places = further_round_workflow_places(*spec_review_texts())
+    assert places[name] is not None
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        places[name] = re.sub(r"(?:every|each) round beyond the third", "a later round", places[name], flags=re.I)
+    assert further_round_text_problems({name: places[name]}) == []
+    if name in ("the section on the spec review", "spec prompt"):
+        assert further_round_section_problems(name, places[name]) == []
 
 
 def test_spec_review_prompt_states_the_strict_answer_format() -> None:
@@ -10841,7 +10935,7 @@ def fourth_round_record(
 def test_fourth_round_is_not_released_by_wording(world: World, text: str) -> None:
     """L2-4, L2-9, L2-13: only a maintainer-answered fourth-round question that authorizes releases a round."""
     (world.root / "plans" / "changes" / "demo" / "decisions.md").write_text(text, encoding="utf-8")
-    assert not stage2.fourth_round_authorized(world.root, "demo")
+    assert not stage2.round_authorized(world.root, "demo", 4)
     seed_review_rounds(world, 3)
     world.script(claude=[{"stdout": rows(1)}])
     assert world.run("spec-review") == 2
@@ -10855,12 +10949,203 @@ def test_one_authorization_releases_exactly_one_extra_round(world: World) -> Non
         + fourth_round_record("Q-21", "authorized — another round"),
         encoding="utf-8",
     )
-    assert stage2.fourth_round_authorized(world.root, "demo")
+    assert stage2.round_authorized(world.root, "demo", 4)
     seed_review_rounds(world, 3)
     world.script(claude=[{"stdout": rows(1)}, {"stdout": rows(1)}])
     assert world.run("spec-review") == 0
     assert world.run("spec-review") == 2
     assert len(stage2.spec_review_blocks(world.text())) == 4
+
+
+def write_round_records(world: World, *records: str) -> None:
+    """The demo change's decisions.md holding exactly the given records."""
+    (world.root / "plans" / "changes" / "demo" / "decisions.md").write_text("".join(records), encoding="utf-8")
+
+
+def further_round_record(number: int | str, answer: str = "authorized", *, answered_by: str = "maintainer") -> str:
+    """A numbered further-round question; the record id follows the number so that ids stay distinct."""
+    return fourth_round_record(
+        f"Q-{number}", answer, answered_by=answered_by, title=f"Further spec-review round {number}"
+    )
+
+
+@pytest.mark.parametrize("rounds", [0, 1, 2])
+def test_first_three_spec_rounds_need_no_further_authorization(
+    world: World, monkeypatch: pytest.MonkeyPatch, rounds: int
+) -> None:
+    """Criterion 1: rounds one to three run without any record.
+
+    A change with no review yet starts with the Flash round (flash-spec-round): a round that reports
+    nothing lets the Opus review follow in the same call, and that first round needs no record either.
+    """
+    seed_review_rounds(world, rounds)
+    if rounds == 0:
+        flash_world(world, monkeypatch)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    assert len(stage2.spec_review_blocks(world.text())) == rounds + 1
+
+
+def test_existing_fourth_round_grant_remains_valid(world: World) -> None:
+    """Criterion 2: the original heading admits round four and no later round."""
+    write_round_records(world, fourth_round_record("Q-20", "authorized — one fourth round"))
+    assert stage2.review_round_open(world.root, "demo", 3, False)
+    assert not stage2.review_round_open(world.root, "demo", 4, False)
+    seed_review_rounds(world, 3)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+
+
+@pytest.mark.parametrize(
+    ("number", "answer"),
+    [(4, "authorized"), (5, '"Authorized — round five"'), (6, "AUTHORISED"), (12, "'authorised'")],
+)
+def test_numbered_further_round_grants(world: World, number: int, answer: str) -> None:
+    """Criterion 3: a numbered record for the next round admits it, round four and rounds past five included."""
+    write_round_records(world, further_round_record(number, answer))
+    seed_review_rounds(world, number - 1)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    assert len(stage2.spec_review_blocks(world.text())) == number
+
+
+@pytest.mark.parametrize(("rounds", "named"), [(4, 6), (5, 5), (3, 5)], ids=["early", "used", "skipping"])
+def test_further_round_grant_only_releases_named_round(world: World, rounds: int, named: int) -> None:
+    """Criterion 4: a record for another round admits nothing."""
+    write_round_records(world, further_round_record(named))
+    seed_review_rounds(world, rounds)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 2
+    assert world.calls() == []
+
+
+@pytest.mark.parametrize(
+    "record",
+    [
+        "",
+        "# Decisions\n\nA note: `Q-<n> · Further spec-review round {n}` answered `authorized` releases it.\n",
+        "declined",
+        "agent",
+    ],
+    ids=["missing", "quoted-rule", "declined", "not-the-maintainer"],
+)
+@pytest.mark.parametrize("rounds", [3, 4])
+def test_further_round_refusal_names_required_record(
+    world: World, capsys: pytest.CaptureFixture[str], rounds: int, record: str
+) -> None:
+    """Criterion 5: without a qualifying record the verb refuses and names the heading and the number."""
+    number = rounds + 1
+    if record == "declined":
+        record = further_round_record(number, "declined — not authorized")
+    elif record == "agent":
+        record = further_round_record(number, answered_by="agent")
+    write_round_records(world, record.replace("{n}", str(number)))
+    seed_review_rounds(world, rounds)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 2
+    error = capsys.readouterr().err
+    assert f"`Q-<n> · Further spec-review round {number}`" in error
+    assert ("`Q-<n> · Fourth spec-review round`" in error) is (rounds == 3)
+    assert "of three" not in error and "after the fourth" not in error
+    assert world.calls() == []
+
+
+@pytest.mark.parametrize(
+    ("title", "admitted"),
+    [
+        ("FURTHER Spec-Review ROUND 5", True),
+        ("Further spec-review round 50", False),
+        ("Further spec-review round 05", False),
+        ("Further spec-review round 5 and 6", False),
+        ("Further spec-review round 5.", False),
+        ("A Further spec-review round 5", False),
+    ],
+)
+def test_numbered_round_heading_matches_whole_canonical_number(world: World, title: str, admitted: bool) -> None:
+    """Criterion 9: the whole title with a canonical number, case ignored."""
+    write_round_records(world, fourth_round_record("Q-20", "authorized", title=title))
+    assert stage2.round_authorized(world.root, "demo", 5) is admitted
+
+
+def test_fallback_recheck_needs_no_additional_round_grant(world: World) -> None:
+    """Criterion 6: the Opus re-check of a fallback stays in its round and needs no further record."""
+    blocks = [opus_review_block(world, 1) for _ in range(3)]
+    blocks.append(fallback_review_block(world, TEST_LADDER[0]))
+    world.write_findings(*blocks)
+    write_round_records(world)
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    kept, _left_out = stage2.qualifying_reviews(world.text())
+    assert len(kept) == 5 and stage2.review_rounds(kept) == 4
+
+
+def test_further_round_preserves_review_currency(world: World) -> None:
+    """Criterion 7: the newest further review is judged by fingerprint and detail answers as before."""
+    detail_decisions_spec(world)
+    write_round_records(world, further_round_record(5))
+    world.write_findings(
+        *[opus_review_block(world, 1) for _ in range(4)],
+        detail_review_block(world, [("S-1", "MINOR", "open")]),
+    )
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.rounds == 5 and admission.review_problem is None
+    commit_detail_body(world, decisions_body(decisions="[DETAIL] S-1: Answer and reason."), "a detail answer")
+    assert stage2.review_admission(world.root, "demo").review_problem is None
+    commit_detail_body(
+        world, decisions_body(criterion="Changed.", decisions="[DETAIL] S-1: Answer and reason."), "another edit"
+    )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None and "is stale" in problem
+
+
+def refused_admission(world: World, rounds: int, kind: str) -> str:
+    """The admission refusal of the given kind after `rounds` review rounds."""
+    detail_decisions_spec(world)
+    severity = {"blocker": "BLOCKER", "ambiguity": "[AMBIGUITY]"}.get(kind, "MINOR")
+    world.write_findings(
+        *[opus_review_block(world, 1) for _ in range(rounds - 1)],
+        detail_review_block(world, [("S-1", severity, "open")]),
+    )
+    if kind == "stale":
+        commit_detail_body(world, decisions_body(criterion="First edit."), "first edit")
+        commit_detail_body(world, decisions_body(criterion="Second edit."), "second edit")
+    elif kind == "detail":
+        commit_detail_body(
+            world, decisions_body(criterion="Changed.", decisions="None open.\n[DETAIL] S-1: Answer."), "mixed edit"
+        )
+    problem = stage2.review_admission(world.root, "demo").review_problem
+    assert problem is not None
+    expected = {"stale": "is stale", "detail": "`[DETAIL]` answer", "blocker": "BLOCKER row S-1"}
+    assert expected.get(kind, "open ambiguity row S-1") in problem
+    return problem
+
+
+@pytest.mark.parametrize("kind", ["stale", "blocker", "detail", "ambiguity"])
+@pytest.mark.parametrize("rounds", [3, 4])
+def test_implement_refusals_name_next_round_remedy(world: World, rounds: int, kind: str) -> None:
+    """Criterion 10: without a grant each refusal names the next round's record and re-slicing."""
+    problem = refused_admission(world, rounds, kind)
+    assert f"`Q-<n> · Further spec-review round {rounds + 1}`" in problem
+    assert ("`Q-<n> · Fourth spec-review round`" in problem) is (rounds == 3)
+    assert "re-sliced" in problem
+    assert "of three" not in problem and "after the fourth" not in problem
+
+
+@pytest.mark.parametrize("rounds", [3, 4])
+def test_ambiguity_refusal_retains_settlement(world: World, rounds: int) -> None:
+    """Criterion 13: the settlement record stays a remedy beside a further round."""
+    assert "`Q-<n> · Ambiguity S-1`" in refused_admission(world, rounds, "ambiguity")
+
+
+@pytest.mark.parametrize("kind", ["stale", "blocker", "detail", "ambiguity"])
+@pytest.mark.parametrize("rounds", [3, 4])
+def test_granted_next_round_remedies(world: World, rounds: int, kind: str) -> None:
+    """Criterion 14: with a grant the remedy is the new review, with the released and the completed count."""
+    write_round_records(world, further_round_record(rounds + 1))
+    problem = refused_admission(world, rounds, kind)
+    assert "scripts/stage2.py spec-review demo" in problem
+    assert f"round {rounds + 1} is released and {rounds} spec-review rounds have run" in problem
+    assert "Q-<n>" not in problem and "of three" not in problem and "after the fourth" not in problem
 
 
 def test_the_morning_inventory_takes_no_verb(world: World, capsys: pytest.CaptureFixture[str]) -> None:
@@ -11093,6 +11378,80 @@ def test_codex_marks_each_loop_row_after_its_verdict(world: World) -> None:
     assert released["L1-1"][9] == "agree"
     assert released["L1-2"][9] == "disagree — it is covered"
     assert released["L1-3"][9] == "no answer"
+
+
+def _mark_request(world: World) -> str:
+    world.write_record(
+        [
+            ("L1-1", "taken — test_a", "yes"),
+            ("L1-2", "rejected — out of scope", ""),
+            ("L1-3", "taken — crit 4", "no"),
+            ("L1-4", "fixed — tests/test_example.py::test_fix", "yes"),
+        ]
+    )
+    world.script(codex=[codex_ok("T1", rows(2)), codex_ok("T1", "L1-1: agree")])
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    return " ".join(world.calls("codex")[1]["argv"][-1].split())
+
+
+def test_mark_request_explains_disposition(world: World) -> None:
+    """Criterion 1. Planted fault: the request omits or reverses a meaning, or judges the reason or test."""
+    request = _mark_request(world)
+    assert "judges the row's recorded disposition, its Status cell, alone" in request
+    assert "`agree` means the recorded status holds and `disagree` means it does not" in request
+    assert "released `taken` row with a filled `Broke a test` cell" in request
+    assert "changes no mark" in request
+
+
+@pytest.mark.parametrize("fault", ["broke-cell", "fixed-status"])
+def test_mark_request_includes_recorded_dispositions(world: World, fault: str) -> None:
+    """The listing retains the repair evidence and every recorded disposition."""
+    with pytest.MonkeyPatch.context() as patch:
+        if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+            original_release = stage2.release
+
+            def faulty_release(root: Path, change: str) -> list[list[str]]:
+                released = original_release(root, change)
+                for row in released:
+                    if fault == "broke-cell" and row[0] == "L1-1":
+                        row[8] = ""
+                    elif fault == "fixed-status" and row[0] == "L1-4":
+                        row[7] = ""
+                return released
+
+            patch.setattr(stage2, "release", faulty_release)
+        request = _mark_request(world)
+    assert "Status: taken — test_a | Broke a test: yes" in request
+    assert "Status: rejected — out of scope" in request
+    assert "Status: taken — crit 4" in request
+    assert "Status: fixed — tests/test_example.py::test_fix" in request
+
+
+@pytest.mark.parametrize("fault", ["broke-cell", "fixed-status"])
+def test_mark_request_fault_reaches_reviewer(world: World, monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
+    """The planted omission must reach the reviewer, not merely alter the captured observation."""
+    monkeypatch.setenv("STAGE2_PLANT_FAULT", "1")
+    with pytest.raises(AssertionError):
+        test_mark_request_includes_recorded_dispositions(world, fault)
+    request = " ".join(world.calls("codex")[1]["argv"][-1].split())
+    expected = (
+        "Status: taken — test_a | Broke a test: yes"
+        if fault == "broke-cell"
+        else "Status: fixed — tests/test_example.py::test_fix"
+    )
+    assert expected not in request, "the reviewer received the unmodified request"
+
+
+def test_claude_review_prompt_explains_disposition() -> None:
+    """Criterion 3. Planted fault: the Claude-path prompt leaves the object of the mark ambiguous."""
+    text = " ".join((REPO_ROOT / "prompts" / "06-review.md").read_text(encoding="utf-8").split())
+    assert "recorded disposition" in text
+    assert "`agree` means the recorded status holds" in text
+    assert "`disagree` means it does not" in text
+    assert "`Broke a test` cell" in text
+    assert "changes no mark" in text
+    assert "reason for" in text
 
 
 def test_a_failed_mark_call_leaves_the_marks_empty(world: World) -> None:
@@ -11731,9 +12090,9 @@ def test_phase6_language_retry_is_audited_and_leak_checked(world: World, monkeyp
         checked.append(prompt)
         return real_checked(ctx, endpoint, prompt, admission_problem)
 
-    def spy_begin(ctx, verb, endpoint, prompt, admission_problem=None):
+    def spy_begin(ctx, verb, endpoint, prompt, admission_problem=None, reason=None):
         verbs.append(verb)
-        return real_begin(ctx, verb, endpoint, prompt, admission_problem)
+        return real_begin(ctx, verb, endpoint, prompt, admission_problem, reason)
 
     monkeypatch.setattr(stage2, "checked_prompt", spy_checked)
     monkeypatch.setattr(stage2, "begin_call", spy_begin)
@@ -11769,10 +12128,10 @@ def test_phase6_saves_first_answer_before_retry_even_when_blocked(
     real_begin = stage2.begin_call
     saved_at_retry: list[int] = []
 
-    def spy_begin(ctx, verb, endpoint, prompt, admission_problem=None):
+    def spy_begin(ctx, verb, endpoint, prompt, admission_problem=None, reason=None):
         if verb == "review (language retry)":
             saved_at_retry.append(len(evidence_files(world)))
-        return real_begin(ctx, verb, endpoint, prompt, admission_problem)
+        return real_begin(ctx, verb, endpoint, prompt, admission_problem, reason)
 
     monkeypatch.setattr(stage2, "begin_call", spy_begin)
     first = {**codex_ok("T1", GERMAN_ANSWER), "plant": {"src/leak.txt": f"{LEAK}\n"}}
@@ -38768,6 +39127,394 @@ def test_language_notice_quotes_evidence_locator(world: World, monkeypatch: pyte
     assert "`<git-dir>/stage2/attempts/demo/a.md`" in notices[0]
 
 
+# ---------------------------------------------------------------------------
+# the scoped phase-6 re-check (review-scoped-recheck, bead coding-harness-har2)
+# ---------------------------------------------------------------------------
+
+SCOPED_START = "Scope of this re-check: the repair only"
+STRICT_HEADING = "## Phase 6 — Codex, 2026-10-12"
+
+
+def scope_row(
+    ident: str = "F-1",
+    severity: str = "MINOR",
+    status: str = FIXED,
+    finding: str = "a stale message Mechanism: stale-message",
+) -> list[str]:
+    return [ident, severity, "MAINT", "base", "src/app.py:1", finding, "Codex", status, "—"]
+
+
+def scope_block(rows_: list[list[str]], reviewed: str, heading: str = STRICT_HEADING) -> str:
+    table = stage2.render_table(stage2.ROW_COLUMNS, rows_) if rows_ else "Codex reported no finding."
+    commit = f"\n\n{stage2.REVIEWED_COMMIT_KEY}{reviewed}" if reviewed else ""
+    return f"{heading}\n\n{table}{commit}\n\nPhase 6 verdict: codex T7, 2026-10-12"
+
+
+def scope_commit(world: World, name: str, body: str) -> str:
+    path = world.root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body, encoding="utf-8")
+    git(world.root, "add", "--", name)
+    git(world.root, "commit", "--quiet", "-m", f"change {name}")
+    return git(world.root, "rev-parse", "HEAD")
+
+
+def scope_world(
+    world: World,
+    rows_: list[list[str]] | None = None,
+    *,
+    reviewed: str | None = None,
+    heading: str = STRICT_HEADING,
+    before: tuple[str, ...] = (),
+    after: tuple[str, ...] = (),
+) -> str:
+    """One earlier verdict, committed, then one repair commit; returns the commit the verdict names.
+
+    `reviewed` replaces the named commit; an empty string leaves the line out.
+    """
+    base = git(world.root, "rev-parse", "HEAD")
+    named = base if reviewed is None else reviewed
+    block = scope_block([scope_row()] if rows_ is None else rows_, named, heading)
+    world.write_findings(*before, block, *after)
+    commit_review_findings(world)
+    scope_commit(world, "src/app.py", "value = 2\n")
+    return base
+
+
+def scope_side_commit(world: World, base: str, name: str, body: str, *, publish: bool = True) -> str:
+    """A commit beside the change's branch; published, it is what `origin/main` holds."""
+    git(world.root, "checkout", "--quiet", "-b", "side", base)
+    sha = scope_commit(world, name, body)
+    if publish:
+        git(world.root, "update-ref", "refs/remotes/origin/main", sha)
+    git(world.root, "checkout", "--quiet", "main")
+    return sha
+
+
+def scope_review(world: World, *answers: str) -> tuple[str, str]:
+    """Run `review`; returns the verdict call's prompt and its call line."""
+    seen = len(world.calls("codex"))
+    world.script(codex=[codex_ok("T9", answer) for answer in answers or ("No finding.",)])
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    prompt = world.calls("codex")[seen]["argv"][-1]
+    line = [text for text in world.text().splitlines() if text.startswith("Stage-2 call, ") and ": review · " in text][
+        -1
+    ]
+    return prompt, line
+
+
+def assert_whole_change(prompt: str, line: str, why: str | None) -> None:
+    assert stage2.WHOLE_CHANGE_SCOPE in prompt and SCOPED_START not in prompt
+    if why is None:
+        assert "reason" not in line, line
+    else:
+        assert "whole change, the re-check could not be narrowed" in line and why in line, line
+
+
+@pytest.mark.parametrize("heading", ["### Notes", "#### Notes"])
+def test_scoped_recheck_heading_ends_verdict(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, heading: str) -> None:
+    commit = "a" * 40
+    text = scope_block([scope_row()], "") + f"\n\n{heading}\n\n{stage2.REVIEWED_COMMIT_KEY}{commit}\n"
+    parsed = stage2.findings_reader.parse_findings(text, change="demo", path="findings.md")
+    assert len(parsed.blocks[0].rows) == 1
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_args: ["src/app.py"])
+    scope = stage2.review_scope(tmp_path, "demo", text, "b" * 40)
+    assert scope.instruction == stage2.WHOLE_CHANGE_SCOPE
+    assert scope.note and "no single readable" in scope.note
+
+
+@pytest.mark.parametrize("finding", ["[AMBIGUITY] two readings", "[ambiguity] unclear", " [AMBIGUITY] undecided"])
+def test_scoped_recheck_legacy_ambiguity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, finding: str) -> None:
+    row = ["F-1", "MINOR", "CODE", "src/app.py:1", finding, "Codex", "fixed"]
+    assert stage2.findings_reader.row_error(row, "phase6") is None
+    text = f"{STRICT_HEADING}\n\n| {' | '.join(row)} |\n\n{stage2.REVIEWED_COMMIT_KEY}{'a' * 40}\n"
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_args: ["src/app.py"])
+    scope = stage2.review_scope(tmp_path, "demo", text, "b" * 40)
+    assert scope.instruction == stage2.WHOLE_CHANGE_SCOPE
+    assert scope.note and "ambiguity" in scope.note
+    assert stage2.mechanism_exempt(row)
+
+
+def test_scoped_recheck_audit_lists_all_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    files = [f"src/file{i:02}.py" for i in range(12)]
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_args: files)
+    scope = stage2.review_scope(tmp_path, "demo", scope_block([scope_row()], "a" * 40), "b" * 40)
+    assert scope.note and all(f"`{path}`" in scope.note for path in files)
+
+
+@pytest.mark.parametrize(
+    ("heading", "why"),
+    [
+        ("## Phase 6, round 3 (a legacy heading)", "is not a heading of the form"),
+        ("## Phase 6 — Codex, 2026-13-40", "is not a heading of the form"),
+        (f"> {STRICT_HEADING}", None),
+        ("## Notes", None),
+    ],
+    ids=["prefix-only", "impossible-date", "quoted", "none"],
+)
+def test_scoped_recheck_first_review_heading(world: World, heading: str, why: str | None) -> None:
+    """Criterion 1. Planted fault: a prefix-only or quoted heading narrows a review with no valid earlier block."""
+    scope_world(world, heading=heading)
+    assert_whole_change(*scope_review(world), why)
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        scope_row(severity="MAJOR"),
+        scope_row(severity="BLOCKER"),
+        scope_row(severity="Minor"),
+        scope_row(severity="[AMBIGUITY]"),
+        scope_row(finding="[AMBIGUITY] two readings"),
+        scope_row(severity="MAJOR", status="rejected — not a defect"),
+    ],
+    ids=["major", "blocker", "misspelt", "ambiguity-severity", "ambiguity-finding", "rejected-major"],
+)
+def test_scoped_recheck_serious_findings(world: World, row: list[str]) -> None:
+    """Criterion 2. Planted fault: one row that is not exactly MINOR, beside a MINOR one, narrows the re-check."""
+    row = [*row]
+    row[0] = "F-2"
+    scope_world(world, [scope_row(), row])
+    assert_whole_change(*scope_review(world), "not exactly MINOR or is an ambiguity: F-2")
+
+
+def test_scoped_recheck_dispute_survives_later_verdict() -> None:
+    row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "finding", "m", "fixed", "no"]
+    disputed = released_block([[*row, "disagree — defect"]])
+    agreed = released_block([[*row, "agree"]])
+    heading = "## Phase 6 — Codex, 2026-12-09\n"
+    text = heading + disputed + "\n" + heading + agreed
+    second = len((heading + disputed).splitlines()) + 1
+    assert stage2._disputed_loop_rows(text, second) == []
+    text = heading + agreed + "\n" + heading + disputed
+    second = len((heading + agreed).splitlines()) + 1
+    assert stage2._disputed_loop_rows(text, second) == ["L1-1"]
+
+
+def test_scoped_recheck_disputes_belong_to_preceding_verdict() -> None:
+    row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "finding", "m", "fixed", "no"]
+    heading = "## Phase 6 — Codex, 2026-12-09\n"
+    disputed = released_block([[*row, "disagree — defect"]])
+    agreed = released_block([[*row, "agree"]])
+    older = heading + disputed + "\n"
+    assert stage2._disputed_loop_rows(older + heading, len(older.splitlines()) + 1) == []
+    preceding = heading + disputed + "\n"
+    assert stage2._disputed_loop_rows(preceding + heading + agreed, 1) == ["L1-1"]
+
+
+def test_scoped_recheck_minor_repair_range(world: World) -> None:
+    """Criterion 3. Planted fault: a qualifying re-check reads the whole change, omits the repair or the mechanism,
+    or counts what a clean merge of main brought in as repair."""
+    base = scope_world(world)
+    scope_side_commit(world, base, "src/from_main.py", "MAIN = 1\n")
+    git(world.root, "merge", "--quiet", "--no-ff", "-m", "merge main", "side")
+    head = git(world.root, "rev-parse", "HEAD")
+    prompt, line = scope_review(world)
+    assert SCOPED_START in prompt and stage2.WHOLE_CHANGE_SCOPE not in prompt
+    assert f"`{base}..{head}`" in prompt and "`src/app.py`" in prompt
+    assert "from_main" not in prompt, "a clean merge of main entered the repair"
+    assert "a stale message Mechanism: stale-message" in prompt
+    assert "every place that shares its mechanism" in prompt
+    assert "covers every guard test of the change" in prompt and stage2.PHASE6_GUARD_INSTRUCTION in prompt
+    assert f"scoped re-check of {base}..{head}; files: " in line and "`src/app.py`" in line, line
+    # A reviewer call that failed leaves this line uncommitted; the next review must still admit it.
+    assert stage2.review_audit_only(b"x\n", b"x\n\n" + line.encode() + b"\n")
+
+
+@pytest.mark.parametrize(
+    ("case", "why"),
+    [
+        ("clean", "has no finding row"),
+        ("broken-row", "cannot be read"),
+        ("no-commit-line", "no single readable `Reviewed commit:` line"),
+        ("unknown-commit", "is not on HEAD's first-parent chain"),
+        ("rebased", "is not on HEAD's first-parent chain"),
+        ("second-parent", "is not on HEAD's first-parent chain"),
+        ("conflict-merge", "is not clean"),
+        ("edited-merge", "differs from the clean merge"),
+        ("merge-not-on-main", "is not on origin's main"),
+        ("spec-changed", "the repair changes plans/changes/demo/spec.md"),
+        ("design-changed", "the repair changes plans/changes/demo/design.md"),
+        ("disputed-loop-row", "disagrees with released loop rows: L1-1"),
+        ("newer-prefix-heading", "is not a heading of the form"),
+    ],
+)
+def test_scoped_recheck_uncertain_evidence_falls_back(world: World, case: str, why: str) -> None:
+    """Criterion 4. Planted fault: clean or uncertain evidence narrows the re-check, refuses it, or hides why."""
+    start = git(world.root, "rev-parse", "HEAD")
+    options: dict[str, Any] = {}
+    rows_: list[list[str]] | None = None
+    if case == "clean":
+        rows_ = []
+    elif case == "no-commit-line":
+        options["reviewed"] = ""
+    elif case == "unknown-commit":
+        options["reviewed"] = "0" * 40
+    elif case in ("rebased", "second-parent"):
+        options["reviewed"] = scope_side_commit(world, start, "src/other.py", "OTHER = 1\n")
+    elif case == "disputed-loop-row":
+        row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "loop finding", "m", "rejected — no", "no"]
+        options["after"] = (released_block([[*row, "disagree — it is a defect"]]),)
+    elif case == "newer-prefix-heading":
+        options["after"] = ("## Phase 6, a later round by hand\n\nSome words.",)
+    base = scope_world(world, rows_, **options)
+    if case == "broken-row":
+        world.findings.write_text(world.text().replace(" | — |\n", " | —\n"), encoding="utf-8")
+    elif case == "second-parent":
+        git(world.root, "merge", "--quiet", "--no-ff", "-m", "merge main", "side")
+    elif case == "conflict-merge":
+        scope_side_commit(world, base, "src/app.py", "value = 3\n")
+        with pytest.raises(subprocess.CalledProcessError):
+            git(world.root, "merge", "--quiet", "--no-ff", "-m", "merge main", "side")
+        (world.root / "src" / "app.py").write_text("value = 4\n", encoding="utf-8")
+        git(world.root, "add", "--", "src/app.py")
+        git(world.root, "commit", "--quiet", "--no-edit")
+    elif case == "edited-merge":
+        scope_side_commit(world, base, "src/from_main.py", "MAIN = 1\n")
+        git(world.root, "merge", "--quiet", "--no-ff", "--no-commit", "side")
+        scope_commit(world, "src/slipped_in.py", "SLIPPED = 1\n")
+    elif case == "merge-not-on-main":
+        scope_side_commit(world, base, "src/other.py", "OTHER = 1\n", publish=False)
+        git(world.root, "merge", "--quiet", "--no-ff", "-m", "merge a side branch", "side")
+    elif case in ("spec-changed", "design-changed"):
+        name = case.split("-")[0]
+        scope_commit(world, f"plans/changes/demo/{name}.md", f"---\ntitle: {name}\nbead: demo-1\n---\n\nReworded.\n")
+    assert_whole_change(*scope_review(world), why)
+
+
+@pytest.mark.parametrize("outcome", ["red", "green"])
+def test_scoped_recheck_requires_full_verification(world: World, outcome: str) -> None:
+    """Criterion 5. Planted fault: a scoped re-check calls the reviewer after a failed or skipped full check."""
+    scope_world(world)
+    red = outcome == "red"
+    make = [{"stdout": f"{outcome}\n", "exit": int(red)}]
+    world.script(make=make, codex=[codex_ok("T9", "No finding.")])
+    assert world.run("review") == int(red)
+    names = [call["name"] for call in world.calls() if call["name"] in ("make", "codex")]
+    assert names == (["make"] if red else ["make", "codex"])
+
+
+def test_scoped_recheck_fresh_read_only_session(world: World) -> None:
+    """Criterion 6. Planted fault: a scoped re-check resumes the 2a or verdict thread, or may write."""
+    scope_world(world, before=(f"## Phase 2a — Codex, 2026-09-30\n\n{rows(1)}\n\nReviewer session: codex T1",))
+    prompt, _line = scope_review(world)
+    assert SCOPED_START in prompt
+    (call,) = world.calls("codex")
+    argv = call["argv"]
+    assert "resume" not in argv and "T1" not in argv and "T7" not in argv
+    assert 'sandbox_mode="read-only"' in argv and not any("workspace-write" in part for part in argv)
+
+
+@pytest.mark.parametrize("severity", ["MINOR", "MAJOR"])
+def test_scoped_recheck_consumed_ladder(world: World, capsys: pytest.CaptureFixture[str], severity: str) -> None:
+    """Criterion 11. Planted fault: a consumed ladder forces the whole diff, ignores severity, or changes the verb."""
+    scope_world(world, [scope_row(severity=severity)])
+    ns_write_rounds(world, {1: [("L1-1", FIXED, "no")]})
+    code, out, err = ns_run(world, capsys)
+    assert code == 0, err
+    assert out == "next: review demo\n"
+    prompt, line = scope_review(world, "No finding.", "L1-1: agree")
+    if severity == "MINOR":
+        assert SCOPED_START in prompt and "scoped re-check of " in line
+    else:
+        assert_whole_change(prompt, line, "not exactly MINOR")
+
+
+def test_scoped_recheck_repair_inputs(world: World) -> None:
+    """Criterion 13. Planted fault: the range or a file is missing, a rejected, moved or older row is given, or a
+    diff is written into the prompt."""
+    older = scope_block([scope_row("F-0", finding="DROP-OLDER Mechanism: older")], "1" * 40)
+    base = scope_world(
+        world,
+        [
+            scope_row("F-1", finding="KEEP-FIXED Mechanism: one"),
+            scope_row("F-2", status="taken — test_a", finding="KEEP-TAKEN Mechanism: two"),
+            scope_row("F-3", status="rejected — not a defect", finding="DROP-REJECTED Mechanism: three"),
+            scope_row("F-4", status="rejected — moved to bead demo-a1", finding="DROP-MOVED Mechanism: four"),
+        ],
+        before=(older,),
+    )
+    head = scope_commit(world, "src/second.py", "SECOND = 1\n")
+    prompt, _line = scope_review(world)
+    assert f"`{base}..{head}`" in prompt
+    listed = prompt.partition("Files the repair changed: ")[2].partition("\n")[0]
+    assert "`src/app.py`" in listed and "`src/second.py`" in listed, listed
+    assert "KEEP-FIXED" in prompt and "KEEP-TAKEN" in prompt
+    for dropped in ("DROP-REJECTED", "DROP-MOVED", "DROP-OLDER"):
+        assert dropped not in prompt, dropped
+    assert "SECOND = 1" not in prompt, "a diff was written into the prompt"
+
+
+# The governing texts and the scoped review and verification commitments each carries.
+SCOPED_DOCTRINE = {
+    "docs/adr/0017-codex-repairs-taken-findings.md": (
+        "A re-check reads the whole change unless every row of the preceding phase-6 block has Severity exactly `MINOR`",
+        "A fresh full `make verify` of the committed head precedes every phase-6 call",
+    ),
+    "docs/adr/0021-review-swarms-until-clean.md": (
+        "a later re-check follows the scope rule of ADR 0017 decision 5",
+        "precedes every phase-6 call",
+    ),
+    "prompts/04b-review-loop.md": (
+        "re-check is narrowed to the repair only when every row of the preceding",
+        "one full `make verify` runs on the final head before phase 6",
+    ),
+    "prompts/06-review.md": (
+        "unless every row of the preceding `## Phase 6` block has Severity exactly `MINOR`",
+        "A fresh full `make verify` of the committed head precedes every review",
+    ),
+    "plans/changes/archive/2026-12-07-ladder-next-step/spec.md": (
+        "a later re-check follows that change's scope rule",
+        "The full verification precedes every phase-6 call",
+    ),
+    "docs/WORKFLOW.md": (
+        "### What a phase-6 re-check reads",
+        "every row of the preceding phase-6 block has Severity exactly `MINOR`",
+        "Every other re-check reads the whole change",
+        "A fresh full `make verify` of the committed head precedes every phase-6 call",
+        "`rejected — moved to bead <id>`",
+        "The same scope rule applies by hand",
+    ),
+}
+
+
+def scoped_doctrine_problems(texts: dict[str, str]) -> list[str]:
+    contradictions = (
+        "Every phase-6 re-check must read the whole diff.",
+        "A phase-6 call may proceed without a fresh full `make verify`.",
+    )
+    return [
+        f"{name} contradicts the scope or verification rule"
+        for name, text in texts.items()
+        for contradiction in contradictions
+        if contradiction in flat(text)
+    ] + [
+        f"{name} lacks '{needle}'"
+        for name, needles in SCOPED_DOCTRINE.items()
+        for needle in needles
+        if needle not in flat(texts[name])
+    ]
+
+
+def test_scoped_recheck_doctrine_consistency() -> None:
+    """Criterion 12. Planted fault: a governing text loses the scoped rule, its whole-change default or the full check."""
+    texts = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in SCOPED_DOCTRINE}
+    assert scoped_doctrine_problems(texts) == []
+    for name, needles in SCOPED_DOCTRINE.items():
+        for needle in needles:
+            planted = {**texts, name: flat(texts[name]).replace(needle, "")}
+            assert scoped_doctrine_problems(planted), (name, needle)
+
+
+@pytest.mark.parametrize("name", list(SCOPED_DOCTRINE))
+def test_scoped_doctrine_rejects_contradictions(name: str) -> None:
+    texts = {path: (REPO_ROOT / path).read_text(encoding="utf-8") for path in SCOPED_DOCTRINE}
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        texts[name] += "\nEvery phase-6 re-check must read the whole diff."
+    assert scoped_doctrine_problems(texts) == []
+
+
 def test_relative_state_root_does_not_replace_prose(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_STATE_HOME", "state")
     roots = stage2.findings_root_markers(world.root)
@@ -38823,7 +39570,8 @@ def test_detail_restriction_remedy_matches_round(world: World) -> None:
         world, decisions_body(criterion="Changed.", decisions="None open.\n[DETAIL] S-1: Answer."), "answer and edit"
     )
     problem = stage2.review_admission(world.root, "demo").review_problem or ""
-    assert "2 of three" in problem and "authorizes a fourth" not in problem
+    assert "2 spec-review rounds have run" in problem and "of three" not in problem
+    assert "Further spec-review round" not in problem
 
 
 def test_legacy_detail_with_other_edit_keeps_final_draft(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -38991,6 +39739,492 @@ def test_every_inherited_line_form_counts_as_a_place(world: World, first: str, s
         ("src/app.py", "10"),
         ("src/app.py", span),
     ]
+
+
+# ---------------------------------------------------------------------------
+# The Flash spec round before the first Opus review (bead coding-harness-1ajx)
+# ---------------------------------------------------------------------------
+
+FLASH_NAMES = ["ambiguity", "testability", "contradiction", "gap"]
+FLASH_LABELS = [*FLASH_NAMES, "role-free"]
+FLASH_NEXT = "next: decide the Flash rows of demo in findings.md, then spec-review demo"
+
+
+def flash_roles(*names: str) -> list[dict]:
+    """Declared passes: one named role per name, each with a marker of its own, and the role-free pass."""
+    return [{"name": name, "text": f"RT-{name}-MARK"} for name in names] + [{"free": True}]
+
+
+def shipped_first_round() -> dict:
+    return {"model": "deepseek-v4.1-flash", "roles": flash_roles(*FLASH_NAMES)}
+
+
+def declare_first_round(world: World, declaration: object) -> None:
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    block = data.setdefault("spec_review", {})
+    if declaration is None:
+        block.pop("first_round", None)
+    else:
+        block["first_round"] = declaration
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+
+
+def flash_row(severity: str = "MAJOR", ident: str = "X1") -> str:
+    return f"| {ident} | {severity} | SPEC | base | spec.md:1 | a finding of {ident} |"
+
+
+class FlashReviewer:
+    """Stands in for the Pi call: records every call and answers by pass label and attempt."""
+
+    def __init__(self, world: World, monkeypatch: pytest.MonkeyPatch, answer=None) -> None:
+        self.world = world
+        self.answer = answer or (lambda _label, _attempt: "No finding.")
+        self.calls: list[dict] = []
+        self.lock = threading.Lock()
+        monkeypatch.setattr(stage2, "run_reviewer", self)
+
+    def __call__(self, _ctx, model, prompt, _key, *, free=False, timeout_seconds=0, **_kwargs):
+        found = re.search(r"RT-([a-z]+)-MARK", prompt)
+        label = found.group(1) if found else "role-free"
+        if "## The spec body under review" in prompt:
+            label = "fallback"
+        with self.lock:
+            attempt = 1 + sum(call["label"] == label for call in self.calls)
+            self.calls.append(
+                {
+                    "label": label,
+                    "model": model,
+                    "prompt": prompt,
+                    "free": free,
+                    "timeout": timeout_seconds,
+                    "claude": len(self.world.calls("claude")),
+                }
+            )
+        result = self.answer(label, attempt)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    def labels(self) -> list[str]:
+        return sorted(call["label"] for call in self.calls)
+
+
+def flash_world(
+    world: World, monkeypatch: pytest.MonkeyPatch, answer=None, declaration: object = "shipped"
+) -> FlashReviewer:
+    """A change with no review yet, the declared round, a stand-in reviewer and a scripted Opus."""
+    declare_first_round(world, shipped_first_round() if declaration == "shipped" else declaration)
+    world.write_findings()
+    world.script(claude=[{"stdout": rows(1)}, {"stdout": rows(1)}])
+    return FlashReviewer(world, monkeypatch, answer)
+
+
+def only(label: str, answer: str):
+    """An answer function: the named pass says `answer`, every other pass reports nothing."""
+    return lambda asked, _attempt: answer if asked == label else "No finding."
+
+
+def all_fail(_label: str, _attempt: int) -> Exception:
+    return stage2.CallFailed("boom: the model is unreachable")
+
+
+def flash_record(world: World) -> dict:
+    return stage2.flash_blocks(world.text())[-1][0]
+
+
+def flash_table(world: World) -> list[list[str]]:
+    body = stage2.flash_blocks(world.text())[-1][1]
+    found = [stage2.split_row(line) for line in body]
+    return [cells for cells in found if cells and re.fullmatch(r"F\d+-\d+", cells[0])]
+
+
+def flash_status(world: World, row_id: str, status: str) -> None:
+    lines = world.text().split("\n")
+    for index, line in enumerate(lines):
+        cells = stage2.split_row(line)
+        if cells and cells[0] == row_id:
+            cells[7] = status
+            lines[index] = "| " + " | ".join(cells) + " |"
+    world.findings.write_text("\n".join(lines), encoding="utf-8")
+
+
+def flash_decisions(world: World, text: str) -> None:
+    (world.root / "plans" / "changes" / "demo" / "decisions.md").write_text(text + "\n", encoding="utf-8")
+
+
+def redraft_spec(world: World) -> None:
+    spec = world.root / "plans" / "changes" / "demo" / "spec.md"
+    spec.write_text(spec.read_text(encoding="utf-8") + "\nA redrafted sentence.\n", encoding="utf-8")
+    git(world.root, "add", "--", "plans/changes/demo/spec.md")
+    git(world.root, "commit", "--quiet", "-m", "redraft after the Flash round")
+
+
+def test_flash_spec_round_criterion_1(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch, only("gap", flash_row()))
+    assert world.run("spec-review") == 0
+    assert fake.labels() == sorted(FLASH_LABELS)
+    assert all(call["claude"] == 0 for call in fake.calls)
+    assert world.calls("claude") == [], "Opus started before the Flash rows were settled"
+
+
+def test_flash_spec_round_criterion_2(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch, only("gap", flash_row()))
+    assert world.run("spec-review") == 0
+    flash_status(world, "F4-1", "rejected — not a hole")
+    assert world.run("spec-review") == 0
+    assert len(fake.calls) == 5, "a second Flash round started"
+    assert len(world.calls("claude")) == 1
+
+
+def test_flash_spec_round_criterion_3(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch, all_fail)
+    assert world.run("spec-review") == 0
+    first = len(fake.calls)
+    fake.answer = only("gap", flash_row())
+    assert world.run("spec-review") == 0
+    assert len(fake.calls) == first + 5, "the skipped round was not retried"
+    assert flash_record(world)["outcome"] == "completed"
+
+
+def test_flash_spec_round_criterion_4(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch, declaration=None)
+    world.write_findings(fallback_review_block(world, TEST_LADDER[0]))
+    assert world.run("spec-review") == 0
+    assert fake.calls == []
+    assert len(world.calls("claude")) == 1
+
+
+def test_flash_spec_round_criterion_5(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    barrier = threading.Barrier(len(FLASH_LABELS))
+
+    def meet(_label: str, _attempt: int) -> str:
+        barrier.wait(timeout=20)
+        return "No finding."
+
+    fake = flash_world(world, monkeypatch, meet)
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["spec_review"]["call_limit_minutes"] = 7
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    assert world.run("spec-review") == 0
+    assert all(item["answered"] for item in flash_record(world)["passes"]), "the passes did not run in parallel"
+    assert {(call["model"], call["timeout"]) for call in fake.calls} == {("deepseek-v4.1-flash", 7 * 60)}
+
+
+def test_flash_spec_round_criterion_6(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    repository = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
+    declared = (repository.get("spec_review") or {}).get("first_round")
+    assert declared, "the shipped spec_review.first_round declaration is missing"
+    fake = flash_world(world, monkeypatch, declaration=declared)
+    assert world.run("spec-review") == 0
+    assert {call["model"] for call in fake.calls} == {"deepseek-v4.1-flash"}
+    assert [item["role"] for item in flash_record(world)["passes"]] == FLASH_LABELS
+
+
+def test_flash_default_declaration_cannot_be_masked_by_fixture(
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    (tmp_path / "model-endpoints.yaml").write_text("spec_review: {}\n", encoding="utf-8")
+    monkeypatch.setitem(test_flash_spec_round_criterion_6.__globals__, "REPO_ROOT", tmp_path)
+    with pytest.raises(AssertionError, match="shipped spec_review.first_round declaration is missing"):
+        test_flash_spec_round_criterion_6(world, monkeypatch)
+
+
+def test_flash_spec_round_criterion_7(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    changed = {"model": TEST_LADDER[1], "roles": flash_roles("renamed", "added")}
+    changed["roles"][0]["text"] = "RT-renamed-MARK with an edited sentence"
+    fake = flash_world(world, monkeypatch, declaration=changed)
+    assert world.run("spec-review") == 0
+    assert fake.labels() == ["added", "renamed", "role-free"]
+    assert {call["model"] for call in fake.calls} == {TEST_LADDER[1]}
+    assert any("with an edited sentence" in call["prompt"] for call in fake.calls)
+    assert [item["role"] for item in flash_record(world)["passes"]] == ["renamed", "added", "role-free"]
+
+
+def test_flash_spec_round_criterion_8(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    spec = world.root / "plans" / "changes" / "demo" / "spec.md"
+    long_body = "".join(f"line {number}\n" for number in range(5000))
+    spec.write_text(spec.read_text(encoding="utf-8") + long_body, encoding="utf-8")
+    git(world.root, "add", "--", "plans/changes/demo/spec.md")
+    git(world.root, "commit", "--quiet", "-m", "a long spec")
+    fake = flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    whole = spec.read_text(encoding="utf-8")
+    assert whole.startswith("---\n")
+    assert len(fake.calls) == 5
+    assert all(whole in call["prompt"] for call in fake.calls)
+
+
+def test_flash_spec_round_criterion_9(world: World) -> None:
+    declare_first_round(world, shipped_first_round())
+    world.write_findings()
+    world.script(pi=[{"stdout": "No finding."} for _ in range(10)], claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    calls = world.reviews("pi")
+    assert len(calls) == 5
+    for call in calls:
+        argv = call["argv"]
+        assert argv[argv.index("--tools") + 1] == stage2.PI_TOOLS and "--no-tools" not in argv
+        assert Path(call["cwd"]).resolve() == world.root.resolve()
+        for source in ("plans/changes/demo/decisions.md", "plans/changes/demo/research.md", "adr_files", "neighbours"):
+            assert source in call["prompt_file"]
+
+
+def test_flash_spec_round_criterion_10(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    base = (world.root / "prompts" / "02a-spec-review.md").read_text(encoding="utf-8").rstrip()
+    named = [call for call in fake.calls if call["label"] != "role-free"]
+    assert len(named) == 4
+    for call in named:
+        prompt = call["prompt"]
+        assert prompt.index(base) < prompt.index(f"RT-{call['label']}-MARK")
+
+
+def test_flash_spec_round_criterion_11(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    base = (world.root / "prompts" / "02a-spec-review.md").read_text(encoding="utf-8").rstrip()
+    free = [call["prompt"] for call in fake.calls if call["label"] == "role-free"]
+    assert len(free) == 1 and base in free[0]
+    assert "## Your reviewer role" not in free[0] and "-MARK" not in free[0]
+
+
+def test_flash_spec_round_criterion_12(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    answer = flash_row(ident="X1") + "\n" + flash_row("MINOR", ident="X2")
+    flash_world(world, monkeypatch, lambda _label, _attempt: answer)
+    assert world.run("spec-review") == 0
+    table = flash_table(world)
+    assert [cells[0] for cells in table] == [f"F{p}-{n}" for p in range(1, 6) for n in (1, 2)]
+    assert [cells[6] for cells in table] == ["deepseek-v4.1-flash"] * 10
+    assert all(
+        label in cells[5] for cells, label in zip(table, [label for label in FLASH_LABELS for _ in (1, 2)], strict=True)
+    )
+    assert {cells[2] for cells in table} == {"SPEC"}
+
+
+def test_flash_spec_round_criterion_13(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, only("ambiguity", flash_row("[AMBIGUITY]")))
+    assert world.run("spec-review") == 0
+    assert world.run("spec-review") == 2
+    assert world.calls("claude") == []
+    flash_decisions(world, "- **[DETAIL] F1-1:** reading A, because it keeps the boundary.")
+    assert world.run("spec-review") == 0
+    assert len(world.calls("claude")) == 1
+
+
+def test_flash_spec_round_criterion_14(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    answer = flash_row("MAJOR", "X1") + "\n" + flash_row("MINOR", "X2")
+    flash_world(world, monkeypatch, only("ambiguity", answer))
+    assert world.run("spec-review") == 0
+    capsys.readouterr()
+    assert world.run("spec-review") == 2
+    error = capsys.readouterr().err
+    assert "F1-1" in error and "F1-2" in error
+    # A detail line settles no MAJOR row; a bare `rejected` and `in spec` settle nothing.
+    flash_decisions(world, "[DETAIL] F1-1: not for a MAJOR row.\n[DETAIL] F1-2: a MINOR answer.")
+    for status in ("open", "rejected", "in spec"):
+        flash_status(world, "F1-1", status)
+        assert world.run("spec-review") == 2
+        error = capsys.readouterr().err
+        assert "F1-1" in error and "F1-2" not in error
+    assert world.calls("claude") == []
+    flash_status(world, "F1-1", "rejected — the case is ruled in criterion 1")
+    assert world.run("spec-review") == 0
+    assert len(world.calls("claude")) == 1
+
+
+def test_flash_spec_round_criterion_15(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flash_world(world, monkeypatch, only("ambiguity", flash_row()))
+    assert world.run("spec-review") == 0
+    flash_status(world, "F1-1", "taken — a real hole")
+    capsys.readouterr()
+    assert world.run("spec-review") == 2
+    assert "F1-1" in capsys.readouterr().err
+    assert world.calls("claude") == []
+    redraft_spec(world)
+    assert world.run("spec-review") == 0
+    assert len(world.calls("claude")) == 1
+
+
+def test_flash_spec_round_criterion_16(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flash_world(world, monkeypatch, only("gap", flash_row()))
+    assert world.run("spec-review") == 0
+    assert FLASH_NEXT in capsys.readouterr().out.splitlines()
+
+
+def test_flash_spec_round_criterion_17(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["outcome"] == "completed"
+    assert len(world.calls("claude")) == 1
+    assert "## Phase 2a — Opus 5.5, " in world.text()
+
+
+def test_flash_spec_round_criterion_18(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    def answer(label: str, _attempt: int):
+        if label == "ambiguity":
+            return stage2.StepTimedOut("ran into the call limit")
+        return "some prose" if label == "testability" else "No finding."
+
+    fake = flash_world(world, monkeypatch, answer)
+    assert world.run("spec-review") == 0
+    assert fake.labels().count("ambiguity") == 2 and fake.labels().count("testability") == 2
+    assert fake.labels().count("gap") == 1
+    reminded = [call["prompt"] for call in fake.calls if call["label"] == "testability"]
+    assert stage2.FORMAT_REMINDER not in reminded[0] and stage2.FORMAT_REMINDER in reminded[1]
+    assert "pass 1 (ambiguity): failed — ran into the call limit" in world.text()
+    assert "pass 2 (testability): failed — " in world.text()
+
+
+def test_flash_spec_round_criterion_19(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, all_fail)
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["outcome"] == "skipped"
+    assert "Skipped: no pass answered (pass 1: boom: the model is unreachable" in world.text()
+
+
+def test_flash_spec_round_criterion_20(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    def answer(label: str, attempt: int):
+        return flash_row() if label == "gap" else all_fail(label, attempt)
+
+    fake = flash_world(world, monkeypatch, answer)
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["outcome"] == "completed"
+    made = len(fake.calls)
+    assert world.run("spec-review") == 2, "the partial round's row is not settled"
+    assert len(fake.calls) == made
+
+
+def test_flash_spec_round_criterion_21(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    pin_spec_review(world)
+    monkeypatch.setattr(stage2, "pause", lambda _seconds: None)
+    fake = flash_world(world, monkeypatch, only("fallback", rows(1)))
+    world.script(claude=[{"exit": 1}, {"exit": 1}])
+    assert world.run("spec-review") == 0
+    order = [call["label"] for call in fake.calls]
+    assert sorted(order[:5]) == sorted(FLASH_LABELS) and order[5:] == ["fallback"]
+    assert [call["claude"] for call in fake.calls] == [0, 0, 0, 0, 0, 2]
+
+
+def test_flash_spec_round_criterion_22(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    kept, _left_out = stage2.qualifying_reviews(world.text())
+    assert stage2.review_rounds(kept) == 1
+    assert len(stage2.spec_review_blocks(world.text())) == 1
+
+
+def test_flash_spec_round_criterion_23(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, only("gap", flash_row()))
+    assert world.run("spec-review") == 0
+    assert not world.record().exists()
+    assert not stage2.LOOP_AUDIT_LINE.search(world.text())
+
+
+def test_flash_spec_round_criterion_24(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake = flash_world(world, monkeypatch)
+    real = stage2.checked_prompt
+
+    def blocking(ctx, endpoint, prompt, *args):
+        if "RT-gap-MARK" in prompt:
+            raise stage2.Refused("the leak check is not clean; the call does not start.")
+        return real(ctx, endpoint, prompt, *args)
+
+    monkeypatch.setattr(stage2, "checked_prompt", blocking)
+    before = world.text()
+    assert world.run("spec-review") == 2
+    assert "leak check" in capsys.readouterr().err
+    assert fake.calls == [] and world.calls("claude") == []
+    assert world.text() == before
+    monkeypatch.setattr(stage2, "checked_prompt", real)
+    (world.root / "src" / "leak.txt").write_text(LEAK, encoding="utf-8")
+    assert world.run("spec-review") == 2
+    assert fake.calls == [] and world.calls("claude") == []
+    assert world.text() == before
+
+
+def test_flash_spec_round_criterion_26(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    flash_world(world, monkeypatch, all_fail)
+    assert world.run("spec-review") == 0
+    assert "next: spec-review demo" in capsys.readouterr().out.splitlines()
+    assert world.calls("claude") == []
+
+
+def test_flash_spec_round_criterion_27(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch, all_fail)
+    assert world.run("spec-review") == 0
+    assert "Opus may start without a Flash round" not in world.text()
+    assert world.run("spec-review") == 0
+    assert "Opus may start without a Flash round" in world.text()
+    assert flash_record(world)["opus_may_start_without_round"] is True
+    assert len(world.calls("claude")) == 1
+    made = len(fake.calls)
+    assert world.run("spec-review") == 0
+    assert len(fake.calls) == made
+
+
+FLASH_NAMED = {"name": "gap", "text": "RT-gap-MARK"}
+
+
+@pytest.mark.parametrize(
+    "declaration",
+    [
+        None,
+        "not a mapping",
+        {"model": "deepseek-v4.1-flash", "roles": []},
+        {"model": "deepseek-v4.1-flash", "roles": [{"free": True}]},
+        {"model": "deepseek-v4.1-flash", "roles": [{"name": "gap"}, {"free": True}]},
+        {"model": "deepseek-v4.1-flash", "roles": [FLASH_NAMED]},
+        {"model": "deepseek-v4.1-flash", "roles": [FLASH_NAMED, {"free": True}, {"free": True}]},
+        {"model": "deepseek-v4.1-flash", "roles": [FLASH_NAMED, {"free": True, "text": "x"}]},
+        {"model": "claude-opus-5-5", "roles": [FLASH_NAMED, {"free": True}]},
+        {"endpoint": "claude-code-plan", "model": "deepseek-v4.1-flash", "roles": [FLASH_NAMED, {"free": True}]},
+        "unread-terms",
+    ],
+    ids=[
+        "missing",
+        "malformed",
+        "no-roles",
+        "no-named-role",
+        "role-without-text",
+        "no-free-entry",
+        "two-free-entries",
+        "free-entry-with-text",
+        "not-a-go-model",
+        "other-endpoint",
+        "unread-terms",
+    ],
+)
+def test_flash_spec_round_criterion_28(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], declaration: object
+) -> None:
+    unread = declaration == "unread-terms"
+    fake = flash_world(world, monkeypatch, declaration=shipped_first_round() if unread else declaration)
+    if unread:
+        path = world.root / "model-endpoints.yaml"
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+        del entry["modelle_terms"]["deepseek-v4.1-flash"]
+        path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    assert world.run("spec-review") == 2
+    assert "first_round" in capsys.readouterr().err
+    assert fake.calls == [] and world.calls() == []
+    # A later Opus call starts no Flash round, so the broken declaration does not hold it.
+    world.write_findings(opus_review_block(world))
+    assert world.run("spec-review") == 0
+    assert fake.calls == [] and len(world.calls("claude")) == 1
 
 
 def test_a_path_with_a_leading_dot_counts_as_a_place(world: World) -> None:
@@ -40043,3 +41277,251 @@ def test_unmeasured_stop_saves_modified_existing_ignored_file(world: World, monk
     except subprocess.CalledProcessError:
         pytest.fail("the saved attempt must contain the modified ignored file")
     assert content == "modified content"
+
+
+def test_scoped_recheck_historical_released_disagreement() -> None:
+    row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "finding", "m", "fixed", "no"]
+    released = released_block([[*row, "disagree — defect"]]).replace("Phase 4b — loop rows", "Phase 4b — GLM loop rows")
+    assert stage2._disputed_loop_rows(STRICT_HEADING + "\n" + released, 1) == ["L1-1"]
+
+
+def test_scoped_recheck_headered_code_ambiguity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    header = "| ID | Severity | Dimension | Origin | Where | Finding | Status |"
+    row = "| F-1 | MINOR | CODE | reviewer | src/app.py | [AMBIGUITY] unclear | fixed |"
+    text = f"{STRICT_HEADING}\n\n{header}\n{row}\n\n{stage2.REVIEWED_COMMIT_KEY}{'a' * 40}\n"
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_: ["src/app.py"])
+    assert stage2.review_scope(tmp_path, "demo", text, "b" * 40).instruction == stage2.WHOLE_CHANGE_SCOPE
+
+
+@pytest.mark.parametrize("fault", ["width", "status"])
+def test_scoped_recheck_unreadable_reader_row(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
+    header = "| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Test |"
+    row = "| F-1 | MINOR | SPEC | reviewer | src/app.py | finding | fixed |"
+    if fault == "status":
+        header = "| ID | Severity | Dimension | Origin | Where | Finding | Status |"
+        row = row.replace("fixed", "unreadable-status")
+    text = f"{STRICT_HEADING}\n\n{header}\n{row}\n\n{stage2.REVIEWED_COMMIT_KEY}{'a' * 40}\n"
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_: ["src/app.py"])
+    assert stage2.review_scope(tmp_path, "demo", text, "b" * 40).instruction == stage2.WHOLE_CHANGE_SCOPE
+
+
+def test_flash_gate_reads_status_with_the_shared_grammar(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, only("ambiguity", flash_row()))
+    assert world.run("spec-review") == 0
+    for status in ("Taken — a real hole", "TAKEN – a real hole", "taken—x"):
+        flash_status(world, "F1-1", status)
+        record, body = stage2.flash_blocks(world.text())[-1]
+        try:
+            stage2.require_flash_settled(
+                stage2.Context(world.root, "demo", world.root / "plans/changes/demo", "demo"),
+                record,
+                body,
+                record["fingerprint"],
+            )
+        except stage2.Refused as error:
+            assert "taken rows not repaired" in str(error)
+        else:
+            pytest.fail("a taken row must require a redraft")
+    flash_status(world, "F1-1", "rejected - see criterion 3")
+    assert world.run("spec-review") == 0
+
+
+def test_flash_block_keeps_leak_receipts_when_the_catalog_fails(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch)
+
+    def fail(*_args, **_kwargs):
+        raise stage2.CallFailed("catalog unavailable")
+
+    monkeypatch.setattr(stage2, "discover_free", fail)
+    assert world.run("spec-review") == 0
+    assert world.text().count("Stage-2 call, ") == 5
+    assert flash_record(world)["outcome"] == "skipped"
+
+
+def test_flash_prompt_names_the_flash_triage_contract(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    assert world.run("spec-review") == 0
+    for call in fake.calls:
+        assert "Flash pass through OpenCode Go" in call["prompt"]
+        assert "[DETAIL] answers in decisions.md, never in the spec body" in call["prompt"]
+
+
+def test_runner_refusal_in_a_flash_pass_ends_the_call(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, lambda _label, _attempt: stage2.Refused("bad address"))
+    before = world.text()
+    assert world.run("spec-review") == 2
+    assert world.text() == before
+    assert not world.calls("claude")
+
+
+def test_flash_retry_after_a_full_timeout_still_runs(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    limit = stage2.spec_review_call_config(world.root)["timeout_seconds"]
+    clock = [100.0]
+    monkeypatch.setattr(stage2, "monotonic_now", lambda: clock[0])
+
+    def answer(label, attempt):
+        if label == "ambiguity" and attempt == 1:
+            clock[0] += limit
+            return stage2.StepTimedOut("full call limit elapsed")
+        return "No finding."
+
+    fake.answer = answer
+    assert world.run("spec-review") == 0
+    calls = [call for call in fake.calls if call["label"] == "ambiguity"]
+    assert len(calls) == 2, "a full timeout must receive a retry"
+    assert all(call["timeout"] == limit for call in fake.calls), "every attempt needs the full call limit"
+    assert flash_record(world)["outcome"] == "completed"
+
+
+def test_flash_round_has_one_deadline(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    fake = flash_world(world, monkeypatch)
+    clock = [100.0]
+    monkeypatch.setattr(stage2, "monotonic_now", lambda: clock[0])
+
+    def answer(_label, attempt):
+        if attempt == 1:
+            clock[0] = 110.0
+            return stage2.CallFailed("retry")
+        return "No finding."
+
+    fake.answer = answer
+    assert world.run("spec-review") == 0
+    assert all(call["timeout"] == 1800 for call in fake.calls)
+
+
+def test_flash_row_reviewer_cell_names_the_model(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    flash_world(world, monkeypatch, only("gap", flash_row()))
+    assert world.run("spec-review") == 0
+    row = flash_table(world)[0]
+    assert row[6] == "deepseek-v4.1-flash"
+    assert "gap" in row[5]
+
+
+@pytest.mark.parametrize("boundary", ["repeat-admission", "thread-join"])
+def test_flash_pass_keeps_the_full_limit_for_all_three_attempts(
+    world: World, monkeypatch: pytest.MonkeyPatch, boundary: str
+) -> None:
+    fake = flash_world(world, monkeypatch)
+    limit = stage2.spec_review_call_config(world.root)["timeout_seconds"]
+    clock = [100.0]
+    monkeypatch.setattr(stage2, "monotonic_now", lambda: clock[0])
+    joins = []
+    real_join = threading.Thread.join
+
+    def join(thread, timeout=None):
+        if thread.name.startswith("stage2-flash-"):
+            joins.append(timeout)
+        return real_join(thread, timeout=timeout)
+
+    monkeypatch.setattr(threading.Thread, "join", join)
+
+    def answer(label, attempt):
+        if label == "ambiguity" and attempt == 1:
+            return stage2.StepTimedOut("timeout")
+        if label == "ambiguity" and attempt == 2:
+            if boundary == "repeat-admission":
+                clock[0] += 2 * limit
+            return "unreadable answer"
+        return "No finding."
+
+    fake.answer = answer
+    assert world.run("spec-review") == 0
+    calls = [call for call in fake.calls if call["label"] == "ambiguity"]
+    if boundary == "repeat-admission":
+        assert len(calls) == 3, "the format reminder must receive its own full call limit"
+        assert all(call["timeout"] == limit for call in calls)
+    else:
+        assert joins and all(timeout is None for timeout in joins), "the round must wait for every bounded pass"
+
+
+@pytest.mark.parametrize("other_models", [[], [{"id": "another-model"}], [{"id": "one"}, {"id": "two"}]])
+def test_flash_missing_catalog_model_records_two_skips(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], other_models: list[dict]
+) -> None:
+    fake = flash_world(world, monkeypatch)
+    store = {stage2.OPENCODE: {"models": other_models}}
+    monkeypatch.setattr(stage2, "discover_free", lambda *_args, **_kwargs: {"models_store": store})
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["outcome"] == "skipped"
+    assert all("missing" in item["reason"] for item in flash_record(world)["passes"])
+    assert "next: spec-review demo" in capsys.readouterr().out
+    assert not fake.calls and not world.calls("claude")
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["opus_may_start_without_round"] is True
+    assert len(world.calls("claude")) == 1
+    assert not fake.calls
+
+
+def test_flash_model_gone_from_the_refreshed_overlay_is_a_skip_on_the_real_call_path(world: World) -> None:
+    """Phase-6 row F-1, with the real discovery and reviewer call. Planted fault: the absent model reaches Pi."""
+    declare_first_round(world, shipped_first_round())
+    world.write_findings()
+    world.script(claude=[{"stdout": rows(1)}], pi_overlay=list(TEST_FREE))
+    assert world.run("spec-review") == 0, "a model absent from the catalog refused the call instead of a skip"
+    assert flash_record(world)["outcome"] == "skipped"
+    assert world.reviews("pi") == [] and world.calls("claude") == []
+    assert world.run("spec-review") == 0
+    assert flash_record(world)["opus_may_start_without_round"] is True
+    assert world.reviews("pi") == [] and len(world.calls("claude")) == 1
+
+
+@pytest.mark.parametrize("boundary", ["pi-version", "catalog-refresh"])
+def test_flash_dispatch_rechecks_expired_admission(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], boundary: str
+) -> None:
+    fake = flash_world(world, monkeypatch)
+    expired = [False]
+    original_admission = stage2.declaration_problem
+    original_pi = stage2.require_pi
+    original_catalog = stage2.discover_free
+
+    def admission(root, endpoint, model):
+        if endpoint == stage2.OPENCODE and expired[0]:
+            return "the model's data terms expired at UTC midnight"
+        return original_admission(root, endpoint, model)
+
+    def pi():
+        result = original_pi()
+        if boundary == "pi-version":
+            expired[0] = True
+        return result
+
+    def catalog(*args, **kwargs):
+        result = original_catalog(*args, **kwargs)
+        if boundary == "catalog-refresh":
+            expired[0] = True
+        return result
+
+    monkeypatch.setattr(stage2, "declaration_problem", admission)
+    monkeypatch.setattr(stage2, "require_pi", pi)
+    monkeypatch.setattr(stage2, "discover_free", catalog)
+    before = world.text()
+    assert world.run("spec-review") == 2, "expired admission must refuse dispatch"
+    assert "expired" in capsys.readouterr().err
+    assert not fake.calls and not world.calls("claude")
+    assert world.text() == before
+
+
+def test_fallback_refusal_names_free_recheck(world: World) -> None:
+    """An open blocker in a fallback needs the same-round re-check, not a grant."""
+    detail_decisions_spec(world)
+    world.write_findings(
+        *[opus_review_block(world, 1) for _ in range(3)],
+        detail_review_block(world, [("S-1", "BLOCKER", "open")], kind="fallback"),
+    )
+    write_round_records(world)
+    admission = stage2.review_admission(world.root, "demo")
+    assert admission.recheck and admission.review_problem is not None
+    assert "free Opus re-check" in admission.review_problem
+    assert "authorizes round" not in admission.review_problem and "re-sliced" not in admission.review_problem
+
+
+def test_doctrine_missing_review_prompt_marker_is_named() -> None:
+    """A renamed gate marker reports the missing anchor rather than crashing."""
+    workflow, agents, spec_prompt, review_prompt = spec_review_texts()
+    review_prompt = review_prompt.replace("**Gate:**", "**Renamed:**", 1)
+    places = further_round_workflow_places(workflow, agents, spec_prompt, review_prompt)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        places["review prompt gate"] = "The anchor was silently replaced."
+    assert further_round_text_problems(places) == ["review prompt gate anchor is missing."]

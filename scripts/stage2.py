@@ -22,7 +22,7 @@ between the rule and the call.
     python3 scripts/stage2.py prepare-explore <change> # report seat and free-model availability before phase 1
     python3 scripts/stage2.py explore      <change>   # the swarm or Haiku by class, phase 1
     python3 scripts/stage2.py draft        <change>   # Codex, phases 2, 2b and 3; GLM 5.3 after two failed attempts
-    python3 scripts/stage2.py spec-review  <change>   # Opus 5.5, phase 2a
+    python3 scripts/stage2.py spec-review  <change>   # Opus 5.5, phase 2a; a Flash spec round before the first one
     python3 scripts/stage2.py --spec-review-inventory # which changes lack a current spec review (the morning inventory)
     python3 scripts/stage2.py implement    <change>   # Sonnet 5.5, then Codex after a failed check unless stopped, phase 4
     python3 scripts/stage2.py repair       <change>   # Codex, the taken findings; Sonnet 5.5 after two failed checks
@@ -205,6 +205,7 @@ import check_frontmatter_current  # noqa: E402
 import check_interview_minimums  # noqa: E402
 import check_question_context  # noqa: E402
 import ci_gates  # noqa: E402
+import findings_reader  # noqa: E402
 import jobs  # noqa: E402
 import leakcheck  # noqa: E402
 import merge_guard  # noqa: E402
@@ -426,7 +427,18 @@ GUARD_EVIDENCE_LINE = re.compile(
     rf" — catches without switch: (?P<catches>(?i:yes)(?:[.!]|{_GUARD_SEPARATOR}\S.*)?"
     rf"|(?i:no){_GUARD_SEPARATOR}(?=.*\w)\S.*)$"
 )
-MARK_FORMAT = "For each loop row answer one line and nothing else: `<ID>: agree` or `<ID>: disagree — <reason>`."
+MARK_FORMAT = (
+    "For each loop row answer one line and nothing else: `<ID>: agree` or `<ID>: disagree — <reason>`. "
+    "The mark judges the row's recorded disposition, its Status cell, alone: `agree` means the recorded "
+    "status holds and `disagree` means it does not. For a fixed row the status holds when no fault of the "
+    "finding remains; for a rejected row it holds when the finding needs no repair; for a released `taken` "
+    "row with a filled `Broke a test` cell, judge whether the recorded repair holds, as for a fixed row. "
+    "An incorrect recorded reason, or a named test that does not exercise the fault, changes no mark. "
+    "The `Broke a test` cell records the repair run's evidence and is no finding of its own: its value "
+    "alone, `yes` or `no`, changes no mark. "
+    "A row that still stands `taken` keeps the change out of the merge queue whatever its mark, and so "
+    "does a row without a mark or with a mark the queue does not recognise."
+)
 RAISING_FAULT_SENTENCE = (
     "When the fault itself raises an exception, catch that specific exception in the regression test body "
     "and fail with `assert` or `pytest.fail` so the baseline failure states the test's expectation."
@@ -1512,7 +1524,7 @@ def mechanism_suffix(finding: str) -> tuple[str, str | None] | None:
     )
 
 
-def mechanism_exempt(cells: list[str]) -> bool:
+def mechanism_exempt(cells: list[str], header: tuple[str, ...] | None = None) -> bool:
     """Whether a row reports no failure mechanism and needs no name: an ambiguity finding.
 
     The Severity cell begins with the ambiguity mark or `AMBIGUITY`, or the Finding
@@ -1520,7 +1532,7 @@ def mechanism_exempt(cells: list[str]) -> bool:
     existing open-ambiguity detection, applied to the exemption.
     """
     severity = cells[1].strip().lower()
-    finding = cells[5].lstrip().lower()
+    finding = findings_reader.finding_cell(cells, header).lstrip().lower()
     return (
         severity.startswith("ambiguity")
         or severity.startswith(AMBIGUITY_MARK.lower())
@@ -2315,10 +2327,11 @@ def checked_prompt(
     return result
 
 
-def call_line(verb: str, endpoint: tuple[str, str, str | None], result) -> str:
+def call_line(verb: str, endpoint: tuple[str, str, str | None], result, reason: str | None = None) -> str:
     """The one audit line of one checked call."""
+    why = f" · reason {reason}" if reason else ""
     return (
-        f"Stage-2 call, {today()}: {verb} · endpoint {endpoint[0]} · model {endpoint[1]} · "
+        f"Stage-2 call, {today()}: {verb} · endpoint {endpoint[0]} · model {endpoint[1]}{why} · "
         f"leak check clean over {result.files} files, {result.commits} commits, {result.rules} rules."
     )
 
@@ -2329,12 +2342,13 @@ def begin_call(
     endpoint: tuple[str, str, str | None],
     prompt: str,
     admission_problem: Callable[[Path, str], str | None] | None = None,
+    reason: str | None = None,
 ) -> None:
     """The admission, the leak check and the call line - for this one call, immediately before it."""
     result = checked_prompt(ctx, endpoint, prompt, admission_problem)
     if not ctx.findings.exists():
         ctx.findings.write_text(findings_header(ctx, producer_for(endpoint)), encoding="utf-8")
-    append(ctx.findings, call_line(verb, endpoint, result))
+    append(ctx.findings, call_line(verb, endpoint, result, reason))
 
 
 def begin_work_call(
@@ -4961,6 +4975,12 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
         )
     recheck = stale is None and newest.is_fallback
     can_run = review_round_open(root, change, rounds, recheck)
+    round_remedy = (
+        f"Run `python3 scripts/stage2.py spec-review {change}` for the free Opus re-check of the same round; "
+        "no further-round authorization is needed."
+        if recheck
+        else next_round_remedy(root, change, rounds)
+    )
     answers = detail_outcome(newest, rounds, bodies)
     ambiguity = next(
         (
@@ -4972,12 +4992,18 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
     )
     if ambiguity is not None:
         if can_run:
-            remedy = "settle the row and review the spec again before a model starts."
+            remedy = (
+                next_round_remedy(root, change, rounds)
+                if rounds >= 3 and not recheck
+                else (round_remedy if recheck else "settle the row and review the spec again before a model starts.")
+            )
         else:
             remedy = (
-                "no further review round can run, so the maintainer settles the row in decisions.md with a "
+                f"round {rounds + 1} is not released, so the maintainer settles the row in decisions.md with a "
                 f"question headed `Q-<n> · Ambiguity {ambiguity}`, a non-empty `asked` and `answer`, "
-                "`status: answered` and `answered_by: maintainer`, or the change is re-sliced."
+                "`status: answered` and `answered_by: maintainer`, or authorizes that round with a question "
+                f"headed {round_record_headings(rounds)} and an answer beginning `authorized`, or the change "
+                "is re-sliced."
             )
         return ReviewAdmission(
             klass=klass,
@@ -5005,7 +5031,7 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
                 recheck=recheck,
                 review_problem=(
                     f"the newest qualifying spec review of {change} has open BLOCKER row {blocker} "
-                    "after three rounds; the maintainer authorizes a fourth round or re-slices the change."
+                    f"after {rounds} spec-review rounds. {round_remedy}"
                 ),
             )
     if answers.restricted and not answers.applies:
@@ -5017,12 +5043,12 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
             review_problem=(
                 f"the newest qualifying spec review of {change} is stale: a `[DETAIL]` answer was added after "
                 "the review and the spec body changed in another way too; detail answers admit no other edit, "
-                "not even the final draft after the third round. Run `python3 scripts/stage2.py spec-review "
-                f"{change}` again first"
+                "not even the final draft after the third round. "
                 + (
-                    f" ({rounds} of three spec-review rounds have run)."
+                    f"Run `python3 scripts/stage2.py spec-review {change}` again first ({rounds} spec-review "
+                    "rounds have run)."
                     if rounds < 3
-                    else " - the maintainer authorizes a fourth round in decisions.md - or the change is re-sliced."
+                    else round_remedy
                 )
             ),
         )
@@ -5035,17 +5061,13 @@ def _review_part(root: Path, change: str, klass: str | None) -> ReviewAdmission:
                     if newest.fingerprint is not None
                     else "the committed spec body versions after the review cannot be counted; "
                 ) + "commit the spec, then rerun spec-review."
-            elif can_run:
+            elif rounds < 3:
                 remedy = (
-                    f"Run `python3 scripts/stage2.py spec-review {change}` again first ({rounds} of three "
-                    "spec-review rounds have run)."
+                    f"Run `python3 scripts/stage2.py spec-review {change}` again first ({rounds} spec-review "
+                    "rounds have run)."
                 )
             else:
-                remedy = (
-                    f"{rounds} spec-review rounds have run and the final draft after the third admits one spec "
-                    "body edit only; the maintainer authorizes a fourth round in decisions.md or the change "
-                    "is re-sliced."
-                )
+                remedy = f"The final draft after the third round admits one spec body edit only. {round_remedy}"
             try:
                 section_readable = open_decisions_section(disk.decode("utf-8")).readable
                 section_notice = (
@@ -5107,31 +5129,55 @@ def pause(seconds: int) -> None:
 
 
 FOURTH_ROUND_TITLE = re.compile(r"fourth spec-review round\b", re.I)
-FOURTH_ROUND_GRANT = re.compile(r"[\"'`\s]*authori[sz]ed\b", re.I)
+FURTHER_ROUND_TITLE = re.compile(r"further spec-review round ([1-9][0-9]*)", re.I)
+ROUND_GRANT = re.compile(r"[\"'`\s]*authori[sz]ed\b", re.I)
 
 
-def fourth_round_authorized(root: Path, change: str) -> bool:
-    """Whether the maintainer's answer in decisions.md releases this change's one fourth review round (spec criterion 3).
+def round_authorized(root: Path, change: str, number: int) -> bool:
+    """Whether the maintainer's answer in decisions.md releases review round `number`, four or later.
 
-    Only a question of this change counts, headed `Q-<n> · Fourth spec-review round` and answered
-    by the maintainer (the interview reader's own selection, `maintainer_answers`) with an answer
-    that begins `authorized`. It releases round four and nothing beyond it: after four rounds the
-    change is re-sliced. A note that merely quotes the rule, or an answer that declines, releases
-    nothing; no wording elsewhere in the file counts.
+    Only a question of this change counts, answered by the maintainer (the interview reader's own
+    selection, `maintainer_answers`) with an answer that begins `authorized`. Its title is the whole
+    `Further spec-review round <number>`; for round four `Fourth spec-review round` counts too. Each
+    record releases the one round it names. A note that merely quotes the rule, or an answer that
+    declines, releases nothing; no wording elsewhere in the file counts.
     """
     try:
         text = (root / "plans" / "changes" / change / "decisions.md").read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError):
         return False
-    return any(
-        FOURTH_ROUND_TITLE.match(record["title"]) and FOURTH_ROUND_GRANT.match(record["answer"])
-        for record in check_interview_minimums.maintainer_answers(text)
-    )
+    for record in check_interview_minimums.maintainer_answers(text):
+        numbered = FURTHER_ROUND_TITLE.fullmatch(record["title"])
+        named = (numbered is not None and numbered.group(1) == str(number)) or (
+            number == 4 and FOURTH_ROUND_TITLE.match(record["title"]) is not None
+        )
+        if named and ROUND_GRANT.match(record["answer"]):
+            return True
+    return False
 
 
 def review_round_open(root: Path, change: str, rounds: int, recheck: bool) -> bool:
     """Whether the `spec-review` verb may run another round: the one rule the verb and the admission share."""
-    return recheck or rounds < 3 or (rounds == 3 and fourth_round_authorized(root, change))
+    return recheck or rounds < 3 or round_authorized(root, change, rounds + 1)
+
+
+def round_record_headings(rounds: int) -> str:
+    """The headings that release the round after `rounds`; round four has two."""
+    numbered = f"`Q-<n> · Further spec-review round {rounds + 1}`"
+    return f"`Q-<n> · Fourth spec-review round` or {numbered}" if rounds == 3 else numbered
+
+
+def next_round_remedy(root: Path, change: str, rounds: int) -> str:
+    """The remedy of an admission refusal once three or more rounds have run."""
+    if round_authorized(root, change, rounds + 1):
+        return (
+            f"Run `python3 scripts/stage2.py spec-review {change}` again first: round {rounds + 1} is released "
+            f"and {rounds} spec-review rounds have run."
+        )
+    return (
+        f"The maintainer authorizes round {rounds + 1} in decisions.md with a question headed "
+        f"{round_record_headings(rounds)} and an answer beginning `authorized`, or the change is re-sliced."
+    )
 
 
 def ambiguity_settled(root: Path, change: str, row_id: str) -> bool:
@@ -5247,15 +5293,424 @@ def run_fallback_review(
     return body, commit, rows, answer, endpoint, result
 
 
+# ---------------------------------------------------------------------------
+# The Flash spec round before the first Opus review (bead coding-harness-1ajx)
+# ---------------------------------------------------------------------------
+
+# Never a `## Phase 2a` heading: the round counter, the review admission and the detail-answer
+# exception read only those, so the Flash round consumes none of the three Opus rounds.
+FLASH_HEADING = "## Flash spec round"
+# The runner's own state of one round, one JSON line directly in its block; reviewer words are
+# quoted with `>` and so can never forge it.
+FLASH_RECORD_KEY = "Flash round record: "
+FLASH_FREE_LABEL = "role-free"
+FLASH_SKIPS_BEFORE_OPUS = 2
+FLASH_DETAIL_LINES = (
+    re.compile(r"^\[DETAIL\] (?P<row>F\d+-\d+): \S"),
+    re.compile(r"^- \*\*\[DETAIL\] (?P<row>F\d+-\d+):\*\* \S"),
+)
+
+
+@dataclass(frozen=True)
+class FlashRole:
+    """One declared pass of the Flash spec round; the role-free pass has no text."""
+
+    label: str
+    text: str | None
+
+
+def first_round_declaration(root: Path) -> tuple[str, list[FlashRole]]:
+    """The model and the passes `spec_review.first_round` of `model-endpoints.yaml` declares.
+
+    Read only on a call that would start a Flash round, and refused before any model call when it
+    is missing, malformed, names no role, holds a named role without text, holds anything but
+    exactly one `free: true` entry, or names a model OpenCode Go does not admit on its terms.
+    """
+    where = "model-endpoints.yaml's `spec_review.first_round` declaration"
+    try:
+        data = yaml.safe_load((root / "model-endpoints.yaml").read_text(encoding="utf-8")) or {}
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
+        raise Refused(f"{where} cannot be read ({error}).") from error
+    block = data.get("spec_review") if isinstance(data, dict) else None
+    first = block.get("first_round") if isinstance(block, dict) else None
+    if first is None:
+        raise Refused(f"{where} is missing; the Flash spec round cannot start.")
+    if not isinstance(first, dict) or set(first) - {"endpoint", "model", "roles"}:
+        raise Refused(f"{where} is malformed: it takes `model`, `roles` and optionally `endpoint`.")
+    if first.get("endpoint", OPENCODE) != OPENCODE:
+        raise Refused(f"{where} is refused: its `endpoint` must be {OPENCODE}.")
+    model = first.get("model")
+    if not isinstance(model, str) or not model.strip():
+        raise Refused(f"{where} is malformed: `model` must name a model id.")
+    entries = first.get("roles")
+    if not isinstance(entries, list) or not all(isinstance(entry, dict) for entry in entries):
+        raise Refused(f"{where} is malformed: `roles` must be a list of entries.")
+    roles: list[FlashRole] = []
+    for position, entry in enumerate(entries, 1):
+        free = entry.get("free", False)
+        if not isinstance(free, bool):
+            raise Refused(f"{where} is malformed: entry {position} has a `free` that is neither true nor false.")
+        if free:
+            if set(entry) != {"free"}:
+                raise Refused(f"{where} is malformed: the `free: true` entry {position} takes no name and no text.")
+            roles.append(FlashRole(FLASH_FREE_LABEL, None))
+            continue
+        name, text = entry.get("name"), entry.get("text")
+        if not isinstance(name, str) or not name.strip() or any(mark in name for mark in "|\r\n"):
+            raise Refused(f"{where} is malformed: entry {position} has no usable role name.")
+        name = name.strip()
+        if name == FLASH_FREE_LABEL or any(role.label == name for role in roles):
+            raise Refused(f"{where} is malformed: the role name {name} is reserved or used twice.")
+        if set(entry) - {"name", "text", "free"}:
+            raise Refused(f"{where} is malformed: the role {name} has an unknown field.")
+        if not isinstance(text, str) or not text.strip():
+            raise Refused(f"{where} is malformed: the role {name} has no role text.")
+        roles.append(FlashRole(name, text.strip()))
+    if not any(role.text is not None for role in roles):
+        raise Refused(f"{where} is refused: it has no named roles.")
+    if sum(role.text is None for role in roles) != 1:
+        raise Refused(f"{where} is refused: exactly one entry marked `free: true` is required.")
+    model = model.strip()
+    problem = declaration_problem(root, OPENCODE, model)
+    if problem:
+        raise Refused(f"{where} names a model that is not admitted: {problem}")
+    return model, roles
+
+
+def flash_prompt(root: Path, change: str, spec_text: str, role: FlashRole) -> str:
+    """The 2a prompt, then the pass's role text if it has one, then the whole spec file."""
+    parts = [
+        "## Flash pass contract\n\nThis is a Flash pass through OpenCode Go, not the Opus review. "
+        "For Flash rows, record reasoned [DETAIL] answers in decisions.md, never in the spec body."
+    ]
+    if role.text is not None:
+        parts.append(f"## Your reviewer role\n\n{role.text}")
+    folder = f"plans/changes/{change}"
+    parts.append(
+        f"## Sources to read with your read-only tools\n\n`{folder}/decisions.md`, `{folder}/research.md`, "
+        "every ADR file the spec's `adr_files` names and every spec its `neighbours` names."
+    )
+    parts.append("## The spec under review (the whole file)\n\n" + spec_text)
+    return phase_prompt(root, "02a-spec-review.md", change, "\n\n".join(parts), answer_format=SPEC_REVIEW_ANSWER_FORMAT)
+
+
+def flash_blocks(text: str) -> list[tuple[dict, list[str]]]:
+    """Every Flash block of findings.md as (record, body lines), in file order.
+
+    A block whose record line is missing or does not have the written shape refuses: the round's
+    state is never guessed.
+    """
+    lines = text.splitlines()
+    blocks: list[tuple[dict, list[str]]] = []
+    for index, line in enumerate(lines):
+        if not line.startswith(FLASH_HEADING):
+            continue
+        body: list[str] = []
+        for following in lines[index + 1 :]:
+            if following.startswith(("## ", "Stage-2 call, ")):
+                break
+            body.append(following)
+        stored = next((item for item in body if item.startswith(FLASH_RECORD_KEY)), "")
+        try:
+            record = json.loads(stored[len(FLASH_RECORD_KEY) :])
+        except ValueError:
+            record = None
+        if not (
+            isinstance(record, dict)
+            and record.get("outcome") in ("completed", "skipped")
+            and isinstance(record.get("fingerprint"), str)
+            and isinstance(record.get("rows"), list)
+            and all(isinstance(row, str) for row in record["rows"])
+        ):
+            raise Refused("findings.md holds a Flash spec round block without a readable record line; repair it.")
+        blocks.append((record, body))
+    return blocks
+
+
+def flash_detail_rows(ctx: Context) -> set[str]:
+    """The Flash row ids decisions.md answers with a one-line `[DETAIL]` entry."""
+    try:
+        text = (ctx.folder / "decisions.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return set()
+    return {
+        found.group("row")
+        for line in text.splitlines()
+        for pattern in FLASH_DETAIL_LINES
+        if (found := pattern.match(line))
+    }
+
+
+def require_flash_settled(ctx: Context, record: dict, body: list[str], fingerprint: str) -> None:
+    """Refuse Opus while a Flash row is untriaged, or a taken one stands on the unchanged spec body."""
+    cells_by_id: dict[str, list[list[str]]] = {}
+    for line in body:
+        cells = split_row(line)
+        if cells is not None and len(cells) == len(ROW_COLUMNS):
+            cells_by_id.setdefault(cells[0], []).append(cells)
+    details = flash_detail_rows(ctx)
+    untriaged: list[str] = []
+    taken: list[str] = []
+    for row_id in record["rows"]:
+        found = cells_by_id.get(row_id, [])
+        if len(found) != 1:
+            untriaged.append(row_id)
+            continue
+        severity, status = found[0][1], found[0][7]
+        parsed = findings_reader.parse_status(status)
+        kind = findings_reader.STATUS_CELL.fullmatch(status.strip())
+        if parsed.known and kind and kind.group("kind").lower() == "taken":
+            taken.append(row_id)
+        elif (
+            parsed.known and kind and kind.group("kind").lower() == "rejected" and kind.group("detail").strip(" —–-\t")
+        ):
+            continue
+        elif not (status.lower() == "open" and severity in DETAIL_ELIGIBLE_SEVERITIES and row_id in details):
+            untriaged.append(row_id)
+    problems = []
+    if untriaged:
+        problems.append(f"untriaged rows: {', '.join(untriaged)}")
+    if taken and record["fingerprint"] == fingerprint:
+        problems.append(f"taken rows not repaired (the spec body is unchanged since the round): {', '.join(taken)}")
+    if problems:
+        raise Refused(
+            f"the Flash spec round of {ctx.change} is not settled, so Opus does not start; {'; '.join(problems)}."
+        )
+
+
+def flash_reason(ctx: Context, error: object) -> str:
+    """A failure as one short findings line, without this machine's local roots."""
+    return " ".join(neutralize_findings_paths(str(error), ctx.root).split())[:300]
+
+
+def run_flash_pass(
+    ctx: Context,
+    endpoint: tuple[str, str, str | None],
+    prompt: str,
+    admitted: object,
+    key: str,
+    limit: int,
+    checking: threading.Lock,
+) -> dict:
+    """One pass: one retry after a failed call, one format reminder after an unreadable answer.
+
+    A repeat prompt is checked when it is sent; a refusal there fails this pass alone.
+    """
+    outcome: dict = {"calls": [admitted], "rows": None, "rest": "", "reason": None}
+    current = prompt
+    retried = reminded = False
+    while True:
+        problem = declaration_problem(ctx.root, endpoint[0], endpoint[1])
+        if problem:
+            if retried or reminded:
+                outcome["reason"] = f"the repeat call was refused: {flash_reason(ctx, problem)}"
+                return outcome
+            raise AdmissionRefused(problem)
+        unreadable = failed = None
+        try:
+            answer = run_reviewer(ctx, endpoint[1], current, key, free=False, timeout_seconds=limit)
+            try:
+                outcome["rows"] = readable_review(answer)
+                outcome["rest"] = parse_rows(answer, ambiguity=True)[1] if outcome["rows"] else ""
+                return outcome
+            except CallFailed as error:
+                unreadable = error
+        except MalformedAnswer as error:
+            unreadable = error
+        except Refused:
+            raise
+        except Exception as error:  # noqa: BLE001 - a pass's failure is recorded beside the others' answers
+            failed = error
+        problem = flash_reason(ctx, unreadable or failed)
+        if unreadable is not None and not reminded:
+            reminded = True
+            current = "\n\n".join([prompt, FORMAT_REMINDER, SPEC_REVIEW_ANSWER_FORMAT])
+        elif failed is not None and not retried:
+            retried = True
+        else:
+            outcome["reason"] = problem
+            return outcome
+        try:
+            with checking:
+                outcome["calls"].append(checked_prompt(ctx, endpoint, current))
+        except Exception as error:  # noqa: BLE001 - this pass alone fails, the others keep their rows
+            outcome["reason"] = f"{problem}; the repeat call was refused: {flash_reason(ctx, error)}"
+            return outcome
+
+
+def run_flash_round(ctx: Context, config: dict, body: bytes, earlier_skips: int) -> bool:
+    """Run the declared passes in parallel and record them; True when Opus starts in this call.
+
+    The declaration and every pass prompt are checked before any pass starts, so a leak-check
+    BLOCK leaves no call, no record and no skip behind.
+    """
+    model, roles = first_round_declaration(ctx.root)
+    endpoint = (OPENCODE, model, None)
+    require_committed_review_spec(ctx.root, ctx.change)
+    try:
+        spec_text = (ctx.folder / "spec.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as error:
+        raise Refused(f"plans/changes/{ctx.change}/spec.md cannot be read ({error}).") from error
+    prompts = [flash_prompt(ctx.root, ctx.change, spec_text, role) for role in roles]
+    admitted = [checked_prompt(ctx, endpoint, prompt) for prompt in prompts]
+    require_pi()
+    key = reviewer_key()
+    unavailable = ""
+    for _attempt in range(2):
+        try:
+            ctx.models_store = discover_free(ctx.root, allow_empty=True).get("models_store")
+            unavailable = ""
+            break
+        except (Refused, CallFailed) as error:
+            unavailable = f"the live catalog could not be read: {flash_reason(ctx, error)}"
+    if not unavailable:
+        store = ctx.models_store
+        provider = store.get(OPENCODE) if isinstance(store, dict) else None
+        models = provider.get("models") if isinstance(provider, dict) else None
+        if isinstance(models, list) and not any(isinstance(row, dict) and row.get("id") == model for row in models):
+            unavailable = f"the configured model {model} is missing from the refreshed catalog"
+    require_committed_review_spec(ctx.root, ctx.change)
+    outcomes: list[dict]
+    if unavailable:
+        outcomes = [{"calls": [receipt], "rows": None, "rest": "", "reason": unavailable} for receipt in admitted]
+    else:
+        results = [
+            {"calls": [receipt], "rows": None, "rest": "", "reason": "the pass did not return"} for receipt in admitted
+        ]
+        checking = threading.Lock()
+        limit = int(config["timeout_seconds"])
+        refusals: list[Refused] = []
+
+        def one(index: int) -> None:
+            try:
+                results[index] = run_flash_pass(ctx, endpoint, prompts[index], admitted[index], key, limit, checking)
+            except Refused as error:
+                refusals.append(error)
+
+        threads = [
+            threading.Thread(
+                target=contextvars.copy_context().run, args=(one, index), name=f"stage2-flash-{index}", daemon=True
+            )
+            for index in range(len(roles))
+        ]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        if refusals:
+            raise refusals[0]
+        outcomes = list(results)
+    if spec_body_bytes(ctx.folder / "spec.md") != body:
+        raise CallFailed("the spec body changed during the Flash spec round; no record is written.")
+    return write_flash_block(ctx, endpoint, body, roles, outcomes, earlier_skips)
+
+
+def write_flash_block(
+    ctx: Context,
+    endpoint: tuple[str, str, str | None],
+    body: bytes,
+    roles: list[FlashRole],
+    outcomes: list[dict],
+    earlier_skips: int,
+) -> bool:
+    """Append the round's call lines and block in one write, and print the next step."""
+    table: list[list[str]] = []
+    passes: list[dict] = []
+    summary: list[str] = []
+    kept: list[str] = []
+    for number, (role, outcome) in enumerate(zip(roles, outcomes, strict=True), 1):
+        found = outcome["rows"]
+        answered = found is not None
+        passes.append({"pass": number, "role": role.label, "answered": answered, "reason": outcome["reason"]})
+        if not answered:
+            summary.append(f"- pass {number} ({role.label}): failed — {outcome['reason']}")
+            continue
+        summary.append(f"- pass {number} ({role.label}): {len(found)} rows")
+        table += [
+            [
+                f"F{number}-{n}",
+                row[1],
+                "SPEC",
+                row[3],
+                row[4],
+                f"{row[5]} (pass: {role.label})",
+                endpoint[1],
+                "open",
+                "—",
+            ]
+            for n, row in enumerate(found, 1)
+        ]
+        if outcome["rest"].strip():
+            kept.append(f"From pass {number} ({role.label}):\n\n{quote_reviewer(outcome['rest'].strip())}")
+    skipped = not any(item["answered"] for item in passes)
+    opus_may_start = skipped and earlier_skips + 1 >= FLASH_SKIPS_BEFORE_OPUS
+    record = {
+        "outcome": "skipped" if skipped else "completed",
+        "model": endpoint[1],
+        "fingerprint": "sha256:" + hashlib.sha256(body).hexdigest(),
+        "rows": [row[0] for row in table],
+        "passes": passes,
+        "opus_may_start_without_round": opus_may_start,
+    }
+    parts: list[str] = []
+    calls = "\n".join(call_line("spec-review", endpoint, call) for item in outcomes for call in item["calls"])
+    heading = f"{FLASH_HEADING} — {endpoint[1]}, {today()}"
+    parts.append(f"{calls}\n\n{heading}" if calls else heading)
+    parts.append(FLASH_RECORD_KEY + json.dumps(record, sort_keys=True))
+    parts.append("\n".join(summary))
+    if table:
+        parts.append(render_table(ROW_COLUMNS, table))
+    if kept:
+        parts.append("\n\n".join([NOT_ROWS_NOTE, *kept]))
+    if skipped:
+        reasons = "; ".join(f"pass {item['pass']}: {item['reason']}" for item in passes)
+        parts.append(f"Skipped: no pass answered ({reasons}).")
+    if opus_may_start:
+        parts.append("Two consecutive Flash rounds were skipped: Opus may start without a Flash round.")
+    if not ctx.findings.exists():
+        ctx.findings.write_text(findings_header(ctx, producer_for(endpoint)), encoding="utf-8")
+    append(ctx.findings, "\n\n".join(parts))
+    print(f"spec-review: the Flash spec round is {record['outcome']} with {len(table)} rows.")
+    if table:
+        print(f"next: decide the Flash rows of {ctx.change} in findings.md, then spec-review {ctx.change}")
+        return False
+    if skipped and not opus_may_start:
+        print(f"next: spec-review {ctx.change}")
+        return False
+    return True
+
+
+def first_round_gate(ctx: Context, config: dict, findings_text: str, kept: list[SpecReviewBlock], body: bytes) -> bool:
+    """Whether Opus may start now, running the Flash spec round first when it is due.
+
+    A qualifying phase-2a block, a fallback awaiting its re-check included, ends the matter. A
+    completed round never runs again and holds Opus until its rows are settled; a skipped round
+    is retried once, and after two skips Opus starts without one.
+    """
+    if kept:
+        return True
+    blocks = flash_blocks(findings_text)
+    completed = [(record, lines) for record, lines in blocks if record["outcome"] == "completed"]
+    if completed:
+        require_flash_settled(ctx, *completed[-1], "sha256:" + hashlib.sha256(body).hexdigest())
+        return True
+    if len(blocks) >= FLASH_SKIPS_BEFORE_OPUS:
+        return True
+    return run_flash_round(ctx, config, body, len(blocks))
+
+
 def spec_review(root: Path, change: str) -> None:
     """Phase 2a: Opus 5.5 in a fresh context reads the spec (ADR 0016, bead coding-harness-ttic).
+
+    Before the first Opus review the Flash spec round runs once (`first_round_gate`, bead
+    coding-harness-1ajx).
 
     The prompt carries exactly the spec body under review, and the block records its SHA-256;
     the body on disk must still be those bytes when the call ends. A call that fails, runs
     over the configured limit, or answers unreadably is retried once after the configured
     pause; then the declared fallback reviews through Pi, its leak check first. A fallback
-    review is re-checked by Opus in the same round on the next call; a fourth round runs only
-    when decisions.md records the maintainer's authorization.
+    review is re-checked by Opus in the same round on the next call; every round beyond the
+    third runs only when decisions.md records the maintainer's authorization for it.
     """
     ctx = preflight(root, change, OPUS)
     require_committed_review_spec(root, change)
@@ -5276,11 +5731,10 @@ def spec_review(root: Path, change: str) -> None:
         recheck = review_staleness(root, change, newest, current) is None and newest.is_fallback
     if not review_round_open(root, change, rounds, recheck):
         raise Refused(
-            f"{rounds} spec-review rounds have run for {change}; a fourth round runs only when "
-            f"plans/changes/{change}/decisions.md holds a question headed `Q-<n> · Fourth spec-review round`, "
+            f"{rounds} spec-review rounds have run for {change}; round {rounds + 1} runs only when "
+            f"plans/changes/{change}/decisions.md holds a question headed {round_record_headings(rounds)}, "
             "with non-empty `asked` and `answer`, `status: answered` and `answered_by: maintainer`; "
-            "the answer begins `authorized`, and no round runs after "
-            "the fourth; otherwise the change is re-sliced."
+            "the answer begins `authorized`; otherwise the change is re-sliced."
         )
     spec = ctx.folder / "spec.md"
     commit = _git_output(root, "rev-parse", "HEAD").strip()
@@ -5291,6 +5745,8 @@ def spec_review(root: Path, change: str) -> None:
     if body != spec_body_of(_git_bytes(root, "show", f"{commit}:plans/changes/{change}/spec.md")):
         raise CallFailed("the spec changed while the review snapshot was read.")
     prompt = spec_review_prompt(root, change, body)
+    if not first_round_gate(ctx, config, findings_text, kept, body):
+        return
     fingerprint = "sha256:" + hashlib.sha256(body).hexdigest()
     limit = f"the spec review's limit of {config['timeout_seconds'] // 60:g} minutes"
     result = checked_prompt(ctx, OPUS, prompt)
@@ -5664,6 +6120,166 @@ def require_fresh_full_verification(root: Path, change: str) -> str:
     return head
 
 
+WHOLE_CHANGE_SCOPE = "Scope of this review: the whole change."
+
+
+@dataclass(frozen=True)
+class ReviewScope:
+    """What one phase-6 call reads: the instruction for the reviewer and the note for its call line."""
+
+    instruction: str = WHOLE_CHANGE_SCOPE
+    note: str | None = None  # None on a first review, which has no scope to explain
+
+
+class WholeChange(Exception):
+    """Why a re-check cannot be narrowed to its repair."""
+
+
+def _preceding_phase6_block(text: str) -> tuple[str, list[list[str]], int]:
+    """(reviewed commit, rows, heading line) of the newest phase-6 block, read by the strict grammar.
+
+    The heading grammar is the findings reader's. When the newest line that begins `## Phase 6` is
+    not that block's heading, or a row or the reviewed commit cannot be read, nothing is narrowed.
+    """
+    lines = list(findings_reader.scan(text))
+    headings = [
+        line.position
+        for line in lines
+        if line.kind == "heading" and not line.setext and findings_reader.heading_kind(line.heading) == "phase6"
+    ]
+    by_prefix = [
+        number
+        for number, raw in enumerate(findings_reader.physical_lines(text), start=1)
+        if raw.startswith("## Phase 6")
+    ]
+    if not headings or by_prefix[-1:] != headings[-1:]:
+        raise WholeChange("the newest `## Phase 6` line is not a heading of the form `## Phase 6 — <who>, <date>`")
+    start = headings[-1]
+    end = next(
+        (line.position for line in lines if line.position > start and line.kind in ("kept", "heading")), len(lines) + 1
+    )
+    section = "\n".join(findings_reader.physical_lines(text)[start - 1 : end - 1])
+    parsed = findings_reader.parse_findings(section, change="", path="findings.md")
+    if parsed.gaps:
+        raise WholeChange("a row of the preceding phase-6 block cannot be read")
+    records = parsed.blocks[0].rows
+    rows = [record.cells for record in records]
+    if not rows:
+        raise WholeChange("the preceding phase-6 block has no finding row")
+    serious = [
+        record.cells[0]
+        for record in records
+        if record.cells[1] != "MINOR" or mechanism_exempt(record.cells, record.header)
+    ]
+    if serious:
+        raise WholeChange(
+            f"the preceding round has a row that is not exactly MINOR or is an ambiguity: {', '.join(serious)}"
+        )
+    commit_line = re.compile(rf"{re.escape(REVIEWED_COMMIT_KEY)}([0-9a-f]{{40}})[ \t]*")
+    reviewed = [
+        match.group(1) for line in lines if start < line.position < end and (match := commit_line.fullmatch(line.raw))
+    ]
+    if len(reviewed) != 1:
+        raise WholeChange("the preceding phase-6 block has no single readable `Reviewed commit:` line")
+    return reviewed[0], rows, start
+
+
+def _disputed_loop_rows(text: str, after: int) -> list[str]:
+    """The released marks belonging to the preceding phase-6 verdict."""
+    lines = list(findings_reader.scan(text))
+    end = next(
+        (
+            line.position
+            for line in lines
+            if line.position > after and line.kind == "heading" and (line.heading or "").startswith("## Phase 6")
+        ),
+        len(findings_reader.physical_lines(text)) + 1,
+    )
+    section = "\n".join(findings_reader.physical_lines(text)[after : end - 1])
+    parsed = findings_reader.parse_findings(section, change="", path="findings.md")
+    if parsed.gaps:
+        raise WholeChange("released loop rows cannot be read completely")
+    latest: dict[str, str] = {}
+    for block in parsed.blocks:
+        if block.kind == "released":
+            for row in block.rows:
+                latest[row.cells[0]] = row.cells[-1]
+    return [row for row, mark in latest.items() if mark.strip().lower().startswith("disagree")]
+
+
+def _repair_files(root: Path, change: str, reviewed: str, head: str) -> list[str]:
+    """The files of the non-merge commits on HEAD's first-parent chain after the reviewed commit.
+
+    A merge stays out only when the admission command accepts it as a clean merge of main
+    (`enqueue_pr.commit_problems`), measured against `refs/remotes/origin/main` as it stands.
+    """
+    import enqueue_pr
+
+    chain = _git_output(root, "rev-list", "--first-parent", head).split()
+    if reviewed not in chain:
+        raise WholeChange(f"the reviewed commit {reviewed[:12]} is not on HEAD's first-parent chain")
+    files: set[str] = set()
+    for commit in chain[: chain.index(reviewed)]:
+        parents = _git_output(root, "rev-list", "--parents", "-n", "1", commit).split()[1:]
+        if len(parents) == 1:
+            options = ("-r", "--no-commit-id", "--no-renames", "--name-only", "-z")
+            raw = _git_bytes(root, "diff-tree", *options, parents[0], commit)
+            files.update(os.fsdecode(path) for path in raw.split(b"\0") if path)
+            continue
+        try:
+            main = _git_output(root, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}").strip()
+            problems = enqueue_pr.commit_problems(root, commit, parents, change, main)
+        except enqueue_pr.Unreadable as error:
+            raise WholeChange(f"merge {commit[:12]} could not be judged ({one_line(error)})") from error
+        if problems:
+            raise WholeChange(problems[0])
+    return sorted(files)
+
+
+def review_scope(root: Path, change: str, text: str, head: str) -> ReviewScope:
+    """What this phase-6 call reads; `review` is the one caller (plans/changes/review-scoped-recheck).
+
+    A re-check narrows to the repair only when every row of the preceding block is exactly MINOR and
+    the repair can be established from the record and the history. Every doubt reads the whole change
+    and says why; nothing is refused.
+    """
+    if not any(line.startswith("## Phase 6") for line in text.splitlines()):
+        return ReviewScope()
+    try:
+        reviewed, rows, heading = _preceding_phase6_block(text)
+        disputed = _disputed_loop_rows(text, heading)
+        if disputed:
+            raise WholeChange(f"the preceding verdict disagrees with released loop rows: {', '.join(disputed)}")
+        files = _repair_files(root, change, reviewed, head)
+        yardstick = {f"plans/changes/{change}/{name}" for name in ("spec.md", "design.md")}
+        if changed := sorted(yardstick.intersection(files)):
+            raise WholeChange(f"the repair changes {', '.join(changed)}")
+    except (WholeChange, Refused, OSError) as error:
+        why = one_line(neutralize_findings_paths(str(error), root))
+        return ReviewScope(note=f"whole change, the re-check could not be narrowed: {why}")
+    span = f"{reviewed}..{head}"
+    listed = ", ".join(f"`{one_line(path)}`" for path in files) or "none"
+    addressed = []
+    for cells in rows:
+        status = findings_reader.normalized_status(findings_reader.status_cell(cells) or "")
+        if status.startswith(("fixed", "taken")):
+            addressed.append("| " + " | ".join(cells) + " |")
+    table = "\n".join(addressed) or "none"
+    instruction = "\n\n".join(
+        [
+            "Scope of this re-check: the repair only, not the whole change. This replaces the whole diff "
+            "named as input above.",
+            f"Commit range: `{span}`. Read the non-merge commits on its first-parent chain "
+            f"(`git log -p --first-parent --no-merges {span}`) and the tree as it stands.",
+            f"Files the repair changed: {listed}",
+            "The preceding round's rows that this repair addressed. For each, judge whether its class is "
+            f"closed: every place that shares its mechanism, not only the place named.\n{table}",
+            "One part stays whole-change: the guard-test instruction below covers every guard test of the change.",
+        ]
+    )
+    return ReviewScope(instruction, f"scoped re-check of {span}; files: {listed}")
+
+
 def review(root: Path, change: str) -> None:
     """Phase 6: a fresh full check first, then the verdict, then release and mark the loop rows.
 
@@ -5672,6 +6288,8 @@ def review(root: Path, change: str) -> None:
     `findings.md` starts a fresh read-only Codex session. The first phase-6 review resumes a recorded
     Codex phase-2a session, otherwise starts fresh; loop marks resume the verdict thread. A valid
     verdict detected as German gets one replacement on its thread (`language_replacement`).
+    What the call reads, the whole change or the repair only, is `review_scope`'s answer; its call
+    line records it for every re-check.
     """
     ctx = preflight(root, change, CODEX)
     record = read_record(change, root)
@@ -5689,15 +6307,18 @@ def review(root: Path, change: str) -> None:
         # An earlier phase-6 block makes this a fresh read-only session: no 2a thread, no earlier
         # verdict thread, never the repair's (ADR 0017). The first review keeps ADR 0016's rule.
         recorded = None
+    reviewed = require_fresh_full_verification(root, change)
+    scope = review_scope(root, change, text, reviewed)
     prompt = phase_prompt(
         root,
         "06-review.md",
         change,
-        "\n\n".join(["Write only your verdict now.", PHASE6_GUARD_INSTRUCTION]),
+        "\n\n".join(["Write only your verdict now.", scope.instruction, PHASE6_GUARD_INSTRUCTION]),
         answer_format=PHASE6_MECHANISM_ANSWER_FORMAT,
     )
-    reviewed = require_fresh_full_verification(root, change)
-    begin_call(ctx, "review", CODEX, prompt)
+    if scope.note:
+        print(f"review: {scope.note}")
+    begin_call(ctx, "review", CODEX, prompt, reason=scope.note)
     answer, thread = run_codex(ctx, prompt, resume=recorded, verb="review")
     # The verdict accepts only what a loop round's answer may say (the swarm's rule, at the verdict
     # boundary): six-cell findings, or exactly `No finding.`. Guard-evidence lines travel beside
@@ -5765,7 +6386,9 @@ def review(root: Path, change: str) -> None:
     released = release(root, change)
     if not released:
         return
-    listing = "\n".join(f"- {r[0]} [{r[1]}, {r[2]}] {r[4]}: {r[5]}" for r in released)
+    listing = "\n".join(
+        f"- {r[0]} [{r[1]}, {r[2]}] {r[4]}: {r[5]} | Status: {r[7]} | Broke a test: {r[8]}" for r in released
+    )
     marks_prompt = "\n\n".join(
         [MARK_FORMAT, "Your verdict stands and is not changed.", f"The loop rows:\n{listing}", READ_REQUEST]
     )
