@@ -126,3 +126,80 @@ Stage-2 call, 2026-12-10: implement · attempt 2 · route codex · endpoint open
 > `tests/test_model_endpoints.py::test_pi_1_8_0_keeps_free_exclusions` (not yet written)
 > `tests/test_model_endpoints.py::test_pi_1_8_0_new_free_models_follow_suffix_policy` (not yet written)
 > ```
+
+Stage-2 call, 2026-12-10: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1524 files, 7406 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `model-endpoints.yaml` +3 -4
+> - `plans/changes/pi-pin-1-8-0/plan.md` +3 -3
+> - `scripts/stage2.py` +1 -1
+> - `tests/test_model_endpoints.py` +198 -10
+> - `tests/test_model_endpoints_pi_1_8_0.tmp` +1 -0
+> - `tests/test_pi_contract.py` +44 -24
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_model_endpoints.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .F.............                                                          [100%]
+> =================================== FAILURES ===================================
+> _____________ test_pi_1_8_0_go_declarations_remove_obsolete_models _____________
+> [gw1] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_pi_1_8_0_go_declarations_remove_obsolete_models() -> None:
+>         """Criteria 6 and 7: the four Q-1 ids leave the Go list, keep their terms records and leave one dated comment."""
+>         text = ENDPUNKTE.read_text(encoding="utf-8")
+>         problems = obsolete_model_problems(text, _assessment_entry())
+> >       assert problems == [], "; ".join(problems)
+> E       AssertionError: the modelle list carries no one comment naming the four ids, Q-1 and 2026-12-10
+> E       assert ['the modelle...d 2026-12-10'] == []
+> E         
+> E         Left contains one more item: 'the modelle list carries no one comment naming the four ids, Q-1 and 2026-12-10'
+> E         Use -v to get more diff
+>
+> tests/test_model_endpoints.py:1458: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_model_endpoints.py::test_pi_1_8_0_go_declarations_remove_obsolete_models
+> 1 failed, 14 passed in 25.51s
+> ```
+
+Stage-2 call, 2026-12-10: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1525 files, 7406 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .F.............                                                          [100%]
+> =================================== FAILURES ===================================
+> _____________ test_pi_1_8_0_go_declarations_remove_obsolete_models _____________
+> [gw1] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_pi_1_8_0_go_declarations_remove_obsolete_models() -> None:
+>         """Criteria 6 and 7: the four Q-1 ids leave the Go list, keep their terms records and leave one dated comment."""
+>         text = ENDPUNKTE.read_text(encoding="utf-8")
+>         problems = obsolete_model_problems(text, _assessment_entry())
+> >       assert problems == [], "; ".join(problems)
+> E       AssertionError: the modelle list carries no one comment naming the four ids, Q-1 and 2026-12-10
+> E       assert ['the modelle...d 2026-12-10'] == []
+> E         
+> E         Left contains one more item: 'the modelle list carries no one comment naming the four ids, Q-1 and 2026-12-10'
+> E         Use -v to get more diff
+>
+> tests/test_model_endpoints.py:1458: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_model_endpoints.py::test_pi_1_8_0_go_declarations_remove_obsolete_models
+> 1 failed, 14 passed in 21.22s
+> ```

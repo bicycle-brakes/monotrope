@@ -77,14 +77,17 @@ GO_MOVED = "https://opencode.ai/inference/go/v1"
 # The move notice names paths only, never the authority (criterion 11).
 GO_MOVED_PATH = "/inference/go/v1"
 ZEN_NATIVE = "https://opencode.ai/zen/v1"
-# Pi 1.5.0 ships Zen at this base (read from the installed catalog, 2026-11-04); the runner never
+# Pi 1.8.0 ships Zen at this base (read from the installed catalog, 2026-12-10); the runner never
 # selects Zen (scripts/stage2.py, the free rule), the synthetic ZEN_NATIVE stays the fixtures' start.
 ZEN_SHIPPED = "https://opencode.ai/inference/openai/v1"
-# The shipped 1.5.0 catalog addresses (spec criteria 2-3, decisions.md Q-1): the moved Go
+# The shipped 1.8.0 catalog addresses (spec criteria 2-3, decisions.md Q-1): the moved Go
 # endpoints the installed package must carry by itself - no live store, no overlay supplies them.
 GO_SHIPPED = "https://opencode.ai/inference/go/openai/v1"
 GO_SHIPPED_MESSAGES = "https://opencode.ai/inference/go/anthropic"
-PI_MOVED_PIN = "1.5.0"
+PI_MOVED_PIN = "1.8.0"
+# The bundled `-free` id of Pi 1.8.0 the offline contract plants as paid in its copied declaration
+# (spec criterion 5, O2-2): the copy drops its exclusion entries, the repository's declaration keeps them.
+COLLISION_ID = "iceman-contributor-free"
 # Native Go offline contracts: Messages and Responses are measured live;
 # Google remains offline-only and undeclared (go-wire-apis, decisions.md Q-2).
 # Each keeps its own protocol route, native body schema and credential header;
@@ -744,13 +747,13 @@ def native_contract_model(api: str, base_url: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# The catalog move: the locked 1.5.0 install and its shipped Go addresses
+# The catalog move: the locked 1.8.0 install and its shipped Go addresses
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.usefixtures("installed_pi")
 def test_real_catalog_move_uses_locked_pi_1_5_0() -> None:
-    """Ledger 1: manifest, lock graph, lock entry and running wrapper agree on exactly Pi 1.5.0.
+    """Ledger 1: manifest, lock graph, lock entry and running wrapper agree on exactly Pi 1.8.0.
 
     Every point is anchored to the literal version, so a floating pin, a lock the manifest
     outgrew, a stale install or a wrapper reporting another version fails this contract
@@ -812,7 +815,7 @@ def test_real_catalog_move_uses_locked_pi_1_5_0() -> None:
 
 @pytest.mark.usefixtures("installed_pi")
 def test_real_catalog_move_contains_new_go_models() -> None:
-    """Ledger 2: the shipped opencode-go catalog carries the 2026-11-04 Go models on the moved base.
+    """Ledger 2: the shipped opencode-go catalog carries the Pi 1.8.0 Go models on the moved base.
 
     The evidence is the installed package's own data file - no live store, no overlay, no
     refresh; a catalog entry alone grants no permission to call its model (spec criterion 2).
@@ -822,7 +825,9 @@ def test_real_catalog_move_contains_new_go_models() -> None:
         for model in provider_data("opencode-go").get("openai-completions", {}).values()
         if isinstance(model, dict)
     }
-    for model_id in ("kimi-k3.1-pro", "minimax-m3.1-flash", "step-5-preview"):
+    # `step-5-preview` is absent from the 1.8.0 bundle (Q-1); `step-5` and `glm-5.4` replace it and
+    # the newly bundled completions ids join the three kept ones (read from the bundle, 2026-12-10).
+    for model_id in ("kimi-k3.1-pro", "minimax-m3.1-flash", "step-5", "glm-5.4"):
         model = catalog.get(model_id)
         assert model is not None, (
             f"{model_id}: absent from the installed Pi's shipped opencode-go catalog (openai-completions)"
@@ -1526,7 +1531,7 @@ def test_real_model_listing_is_a_provider_table(tmp_path: Path) -> None:
 def test_real_opencode_provider_contracts(tmp_path: Path) -> None:
     """Criterion 11: the native addresses hold in the installed sources, and each provider's request carries only the synthetic key."""
     # the chat-completions wire API is the one the runner's requests take (`/chat/completions`);
-    # the shipped 1.5.0 catalog carries its own Go base (GO_SHIPPED, spec criteria 2-3), while the
+    # the shipped 1.8.0 catalog carries its own Go base (GO_SHIPPED, spec criteria 2-3), while the
     # synthetic GO_NATIVE record above keeps its own starting point for the loopback fixtures
     assert native_base_urls("opencode-go", "openai-completions") == {GO_SHIPPED}, (
         f"the installed opencode-go catalog's native base is not the shipped {GO_SHIPPED}"
@@ -1795,7 +1800,7 @@ def test_real_truncated_pi_print_failure_is_refused(project: Path, transport) ->
     refuses it through the nonzero-exit path ("output token limit"). Pi 1.2.0
     instead returned zero with empty stdout, using the empty-answer guard.
     The version change is recorded in pi-no-compaction/research.md, under
-    "Repair measurement — 2026-11-07"; this contract pins the installed 1.5.0 path.
+    "Repair measurement — 2026-11-07"; this contract pins the installed 1.8.0 path.
     """
     standin = StandIn([{"content": "partial review", "finish_reason": "length"}])
     transport.providers["opencode-go"] = {"baseUrl": standin.url}
@@ -1804,7 +1809,7 @@ def test_real_truncated_pi_print_failure_is_refused(project: Path, transport) ->
             stage2.run_reviewer(contract_ctx(project), "contract-rung", "Review demo.", SYNTHETIC_KEY)
         assert len(standin.requests) == 1
         result = transport.calls[-1]["result"]
-        assert result.returncode == 1, "Pi 1.5.0 must refuse the length finish with exit 1"
+        assert result.returncode == 1, "Pi 1.8.0 must refuse the length finish with exit 1"
         assert "Response was truncated" in result.stderr, "Pi's measured length-finish diagnostic changed"
     finally:
         standin.close()
@@ -1972,8 +1977,8 @@ def offline_world(
     monkeypatch.setattr(stage2, "check_overlay", REAL_CHECK_OVERLAY)
     models = shipped_go_models()
     ids = {m["id"] for m in models}
-    if "beam-free" not in ids:
-        pytest.fail("the installed Pi's catalog no longer carries beam-free; the collision is not exercised")
+    if COLLISION_ID not in ids:
+        pytest.fail(f"the installed Pi's catalog no longer carries {COLLISION_ID}; the collision is not exercised")
     scratch = scratch_of(tmp_path)
     with monkeypatch.context() as real:
         real.setattr(stage2, "PI_WRAPPER", REAL_PI_WRAPPER)
@@ -1982,7 +1987,22 @@ def offline_world(
         pytest.fail(f"the real Pi listing ended {done.returncode}: {done.stderr[-600:]}")
     listing = done.stdout
 
-    shutil.copyfile(REPO_ROOT / "model-endpoints.yaml", world.root / "model-endpoints.yaml")
+    # The copy plants the bundled `-free` id as paid (spec criterion 5, O2-2). Both exclusion lists name
+    # that id in the repository's declaration, so the copy drops those entries together with the plant;
+    # `model-endpoints.yaml` itself is never changed by the test.
+    planted = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
+    planted_entry = next(item for item in planted["endpunkte"] if item["name"] == GO)
+    planted_entry["modelle"] = [*planted_entry["modelle"], COLLISION_ID]
+    planted_terms = dict(planted_entry["modelle_terms"])
+    planted_terms[COLLISION_ID] = dict(planted_terms["glm-5.3-flash"])
+    planted_entry["modelle_terms"] = planted_terms
+    stage_rule = planted_entry["free_stage"]
+    stage_rule["exclude"] = [item for item in stage_rule.get("exclude") or [] if item.get("id") != COLLISION_ID]
+    online_rule = planted["research_swarm"]["online_free"]
+    online_rule["exclude"] = [item for item in online_rule.get("exclude") or [] if item != COLLISION_ID]
+    (world.root / "model-endpoints.yaml").write_text(
+        yaml.safe_dump(planted, sort_keys=False, allow_unicode=True), encoding="utf-8"
+    )
     text = world.research.read_text(encoding="utf-8").replace("class: bounded", "class: feature\nneighbours: []")
     world.research.write_text(text, encoding="utf-8")
     run_git(world.root, "add", "-A")
@@ -2084,10 +2104,10 @@ def run_offline_contract(setup: types.SimpleNamespace) -> None:
     assert availability.verify(review, review["report_id"]), "the review receipt is not a valid sealed receipt"
     state = review["state"]
     assert not set(state["free"]["selected"]) & setup.paid, "a paid id is a free member of the review swarm"
-    assert "paid model" in state["availability"]["skipped"].get("beam-free", ""), "review hides the paid drop"
-    assert f"Skipped: beam-free: {stage2_free.PAID_REASON}" in availability.report(state)
+    assert "paid model" in state["availability"]["skipped"].get(COLLISION_ID, ""), "review hides the paid drop"
+    assert f"Skipped: {COLLISION_ID}: {stage2_free.PAID_REASON}" in availability.report(state)
     review_calls = w.reviews()[start:]
-    assert "beam-free" not in probed_models(review_calls), "review probed a paid id as a free candidate"
+    assert COLLISION_ID not in probed_models(review_calls), "review probed a paid id as a free candidate"
 
     middle = len(w.reviews())
     assert w.run("prepare-explore", "demo") == 0, "the research preparation refused the shipped Go catalog"
@@ -2096,16 +2116,16 @@ def run_offline_contract(setup: types.SimpleNamespace) -> None:
     assert availability.verify(research, research["report_id"]), "the research receipt is not a valid sealed receipt"
     state = research["state"]
     reasons = {item["id"]: item["reason"] for item in state["catalog"]["candidates"]}
-    assert reasons.get("beam-free") == "paid-admitted", f"research kept the paid id: {reasons.get('beam-free')}"
+    assert reasons.get(COLLISION_ID) == "paid-admitted", f"research kept the paid id: {reasons.get(COLLISION_ID)}"
     assert not set(state["free"]["selected"]) & setup.paid, "a paid id is a free member of the research swarm"
-    assert f"Dropped (free): beam-free: {stage2_free.PAID_REASON}" in availability.research_report(state)
+    assert f"Dropped (free): {COLLISION_ID}: {stage2_free.PAID_REASON}" in availability.research_report(state)
     source_requests = setup.catalog_sources.requests
     assert any(path.startswith("/api/models/providers/opencode-go") for path, _ in source_requests), (
         "the research catalog helper did not retrieve the shipped rows through the local Pi source"
     )
     assert any(path == "/metadata" for path, _ in source_requests), "synthetic capability evidence was not read"
     research_calls = w.reviews()[middle:]
-    assert "beam-free" not in probed_models(research_calls), "research probed a paid id as a free candidate"
+    assert COLLISION_ID not in probed_models(research_calls), "research probed a paid id as a free candidate"
     for call in [*review_calls, *research_calls]:
         assert call["path"] == str(w.bin / "pin-pi"), "a model request left the stand-in program"
 
@@ -2114,9 +2134,9 @@ def run_offline_contract(setup: types.SimpleNamespace) -> None:
 def test_shipped_catalog_prepares_both_swarms_offline(offline_world: types.SimpleNamespace) -> None:
     """Criterion 9: both production preparations run on the installed Pi's shipped Go catalog, offline.
 
-    The shipped catalog carries `beam-free`, which the declaration admits as paid: both preparations drop it
-    before any probe and still finish with a sealed receipt. A catalog move that breaks either preparation
-    fails here, before merge; missing prerequisites fail the test, they never skip it.
+    The shipped catalog carries `iceman-contributor-free`, which the copied declaration admits as paid:
+    both preparations drop it before any probe and still finish with a sealed receipt. A catalog move
+    that breaks either preparation fails here, before merge; missing prerequisites fail the test, they never skip it.
     """
     run_offline_contract(offline_world)
 
@@ -2143,12 +2163,12 @@ def test_shipped_catalog_prepares_both_swarms_offline(offline_world: types.Simpl
         (
             "review bypasses the shared selection",
             "the review preparation refused the shipped Go catalog",
-            f"refused: the model beam-free is {stage2_free.PAID_REASON}",
+            f"refused: the model {COLLISION_ID} is {stage2_free.PAID_REASON}",
         ),
         (
             "research bypasses the shared selection",
             "the research preparation refused the shipped Go catalog",
-            f"refused: beam-free is {stage2_free.PAID_REASON}",
+            f"refused: {COLLISION_ID} is {stage2_free.PAID_REASON}",
         ),
     ],
 )

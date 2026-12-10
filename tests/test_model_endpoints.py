@@ -16,12 +16,17 @@ from __future__ import annotations
 import copy
 import datetime as dt
 import re
+import sys
 from pathlib import Path
 
 import pytest
 import yaml
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO_ROOT / "scripts"))
+
+import stage2_free  # noqa: E402
+
 ENDPUNKTE = REPO_ROOT / "model-endpoints.yaml"
 AGENTEN = REPO_ROOT / ".claude" / "agents"
 WORKFLOW = REPO_ROOT / "docs" / "WORKFLOW.md"
@@ -1106,8 +1111,10 @@ REMOVED_UNAVAILABLE = {
 INCONCLUSIVE = {"mimo-v2.5": '410 "ModelDeprecated"', "mimo-v2.5-pro": '410 "ModelDeprecated"'}
 
 # Criterion 4: the marks of 2026-10-30 (kimi-admission Q-3) are dated history this change keeps.
-MARKED_KEPT = {
-    "glm-5.2": ("403", "access disabled"),
+MARKED_KEPT = {"glm-5.2": ("403", "access disabled")}
+# The two mimo marks stay guarded on a planted declaration: the models left the list on Q-1 of
+# pi-pin-1-8-0 (2026-12-10), but the rule that a dated mark never shifts or vanishes holds.
+MARKED_PLANTED = {
     "mimo-v2.5": ("410", "deprecated"),
     "mimo-v2.5-pro": ("410", "deprecated"),
 }
@@ -1174,21 +1181,46 @@ def inconclusive_kept_problems(entry: dict) -> list[str]:
 def test_inconclusive_results_do_not_authorize_removal() -> None:
     """Criterion 3: the 410 `ModelDeprecated` ids stay declared and their terms records stay intact.
 
-    A deprecated answer is inconclusive about this account's access: the records of 2026-11-12
-    remain in place, whatever else a later clean-up touches.
+    A deprecated answer is inconclusive about this account's access: the terms records of 2026-11-12
+    remain in place, whatever else a later clean-up touches. The two mimo ids left the `modelle` list on
+    the maintainer's answer Q-1 of pi-pin-1-8-0 (2026-12-10) - a reason of its own, not the 410 - so the
+    removal guard runs on a planted declaration that still lists them: the rule stays, the 410 alone
+    never permits a removal, and the retained terms records are checked in the real entry.
     """
-    assert inconclusive_kept_problems(_assessment_entry()) == []
-    for model in sorted(INCONCLUSIVE):
+    real = _assessment_entry()
+    real_terms = real.get("modelle_terms") or {}
+    for model in INCONCLUSIVE:
+        record = real_terms.get(model)
+        assert isinstance(record, dict) and record.get("gelesen"), f"{model}: its retained terms record was lost"
+
+    def planted() -> dict:
         entry = _assessment_entry()
+        entry["modelle"] = [*(entry.get("modelle") or []), *(m for m in INCONCLUSIVE if m not in entry["modelle"])]
+        return entry
+
+    assert inconclusive_kept_problems(planted()) == []
+    for model in sorted(INCONCLUSIVE):
+        entry = planted()
         entry["modelle"] = [item for item in entry.get("modelle") or [] if item != model]
         assert inconclusive_kept_problems(entry), f"{model}: a planted removal passed"
-        entry = _assessment_entry()
+        entry = planted()
         terms = {key: value for key, value in (entry.get("modelle_terms") or {}).items() if key != model}
         entry["modelle_terms"] = terms
         assert inconclusive_kept_problems(entry), f"{model}: a planted terms drop passed"
 
 
-def marked_model_problems(text: str, entry: dict) -> list[str]:
+def _ladder_mark(code: str, reason: str) -> str:
+    return (
+        f"# not reachable since {MARK_SINCE} (prepare-loop: {code}, {reason}); "
+        "kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)"
+    )
+
+
+def _terms_mark(code: str, reason: str) -> str:
+    return f"# Not reachable since {MARK_SINCE}: prepare-loop got {code}, {reason}; kept, marked (kimi-admission Q-3)."
+
+
+def marked_model_problems(text: str, entry: dict, marks: dict | None = None) -> list[str]:
     """Criterion 4 as the problems found: a marked id gone, or its dated mark changed or lost.
 
     The marks live in YAML comments, which the loader drops - the raw text carries them, so the
@@ -1197,7 +1229,7 @@ def marked_model_problems(text: str, entry: dict) -> list[str]:
     modelle = entry.get("modelle") or []
     terms = entry.get("modelle_terms") or {}
     problems = []
-    for model, (code, reason) in MARKED_KEPT.items():
+    for model, (code, reason) in (MARKED_KEPT if marks is None else marks).items():
         if model not in modelle:
             problems.append(f"{model} is no longer declared in opencode-go modelle")
         if not isinstance(terms, dict) or model not in terms:
@@ -1237,11 +1269,40 @@ def test_marked_models_remain_declared() -> None:
         assert marked_model_problems(text.replace(terms_note, "", 1), _assessment_entry()), (
             f"{model}: a lost terms mark passed"
         )
-    dated = "  # not reachable since 2026-10-30 (prepare-loop: 410, deprecated)"
+    dated = "  # not reachable since 2026-10-30 (prepare-loop: 403, access disabled)"
+    assert dated in text, "the dated glm-5.2 ladder mark is missing"
     shifted = marked_model_problems(
         text.replace(dated, dated.replace(MARK_SINCE, "2026-11-30"), 1), _assessment_entry()
     )
     assert shifted, "a changed mark date passed"
+
+    # The two mimo marks on a planted declaration: they left the real list (Q-1, 2026-12-10), the guard stays.
+    planted_entry = {
+        "modelle": list(MARKED_PLANTED),
+        "modelle_terms": {model: {"gelesen": "2026-11-14"} for model in MARKED_PLANTED},
+    }
+    planted_text = "".join(
+        f"      - {model}  {_ladder_mark(code, reason)}\n      {_terms_mark(code, reason)}\n      {model}:\n"
+        for model, (code, reason) in MARKED_PLANTED.items()
+    )
+    assert marked_model_problems(planted_text, planted_entry, MARKED_PLANTED) == []
+    for model, (code, reason) in MARKED_PLANTED.items():
+        # Both marks are identical for the two ids, so each case edits the line of this model alone.
+        ladder_line = f"      - {model}  {_ladder_mark(code, reason)}\n"
+        assert ladder_line in planted_text
+        lost = planted_text.replace(ladder_line, f"      - {model}\n", 1)
+        assert marked_model_problems(lost, planted_entry, MARKED_PLANTED), f"{model}: a lost planted ladder mark passed"
+        shifted_line = ladder_line.replace(MARK_SINCE, "2026-11-30")
+        shifted_text = planted_text.replace(ladder_line, shifted_line, 1)
+        assert marked_model_problems(shifted_text, planted_entry, MARKED_PLANTED), (
+            f"{model}: a shifted planted mark date passed"
+        )
+        terms_block = f"      {_terms_mark(code, reason)}\n      {model}:\n"
+        assert terms_block in planted_text
+        lost_terms = planted_text.replace(terms_block, f"      {model}:\n", 1)
+        assert marked_model_problems(lost_terms, planted_entry, MARKED_PLANTED), (
+            f"{model}: a lost planted terms mark passed"
+        )
 
 
 def selection_removal_problems(loaded: dict) -> list[str]:
@@ -1357,3 +1418,131 @@ def test_retained_models_have_reread_terms() -> None:
     entry = _assessment_entry()
     entry["modelle"] = [item for item in entry["modelle"] if item != "minimax-m3"]
     assert any("no longer declared" in problem for problem in reread_terms_problems(entry))
+
+
+# ---------------------------------------------------------------------------
+# The Pi 1.8.0 move (pi-pin-1-8-0, maintainer answer Q-1 of 2026-12-10)
+# ---------------------------------------------------------------------------
+
+Q1_REMOVED = ("beam-free", "mimo-v2.5", "mimo-v2.5-pro", "step-5-preview")
+Q1_RETAINED_TERMS = ("mimo-v2.5", "mimo-v2.5-pro", "step-5-preview", "beam-free")
+NEW_FREE_IDS = ("muse-ember-1.1-free", "subq-savant-1.4-free")
+KEPT_EXCLUSIONS = ("hy4-flash-free", "longcat-2.5-free")
+
+
+def obsolete_model_problems(text: str, entry: dict) -> list[str]:
+    """Criteria 6, 7 and O2-4 as the problems found: a Q-1 id still declared, or its comment or terms record lost."""
+    modelle = entry.get("modelle") or []
+    terms = entry.get("modelle_terms") or {}
+    problems = [f"{model} remains in opencode-go modelle" for model in Q1_REMOVED if model in modelle]
+    problems += [f"{model}: its retained terms record is gone" for model in Q1_RETAINED_TERMS if model not in terms]
+    go = text.find("  - name: opencode-go\n")
+    start = text.find("    modelle:\n", go) if go >= 0 else -1
+    end = text.find("    modelle_terms:\n", start) if start >= 0 else -1
+    block = text[start:end] if 0 <= start < end else ""
+    comment_ok = any(
+        line.lstrip().startswith("#")
+        and all(model in line for model in Q1_REMOVED)
+        and "Q-1" in line
+        and "2026-12-10" in line
+        for line in block.splitlines()
+    )
+    if not comment_ok:
+        problems.append("the modelle list carries no one comment naming the four ids, Q-1 and 2026-12-10")
+    return problems
+
+
+def test_pi_1_8_0_go_declarations_remove_obsolete_models() -> None:
+    """Criteria 6 and 7: the four Q-1 ids leave the Go list, keep their terms records and leave one dated comment."""
+    text = ENDPUNKTE.read_text(encoding="utf-8")
+    problems = obsolete_model_problems(text, _assessment_entry())
+    assert problems == [], "; ".join(problems)
+    for model in Q1_REMOVED:
+        entry = _assessment_entry()
+        entry["modelle"] = [*entry["modelle"], model]
+        assert obsolete_model_problems(text, entry), f"{model}: a planted remainder passed"
+    entry = _assessment_entry()
+    entry["modelle_terms"] = {k: v for k, v in entry["modelle_terms"].items() if k != "step-5-preview"}
+    assert obsolete_model_problems(text, entry), "a dropped terms record passed"
+    assert obsolete_model_problems(text.replace("2026-12-10", "2026-12-11"), _assessment_entry()), (
+        "a comment without the Q-1 date passed"
+    )
+
+
+def _free_policies(declaration: dict) -> dict[str, stage2_free.Policy]:
+    """The two free rules of a declaration as shared policies, the way their callers build them."""
+    entry = next(item for item in declaration["endpunkte"] if item.get("name") == "opencode-go")
+    stage = entry["free_stage"]
+    online = declaration["research_swarm"]["online_free"]
+    return {
+        "free_stage": stage2_free.Policy(
+            provider=stage["provider"],
+            suffix=stage.get("id_suffix", ""),
+            include=tuple(str(item["id"]) for item in stage.get("include") or []),
+            exclude=tuple(str(item["id"]) for item in stage.get("exclude") or []),
+            include_adds=True,
+        ),
+        "online_free": stage2_free.Policy(
+            provider=online["provider"],
+            suffix=online["suffix"],
+            include=tuple(str(item) for item in online.get("include") or []),
+            exclude=tuple(str(item) for item in online.get("exclude") or []),
+            include_adds=False,
+        ),
+    }
+
+
+def _admitted_free(declaration: dict, rule: str) -> list[str]:
+    """What one free rule selects from an offline catalog of the two new ids and the two kept exclusions."""
+    ids = [*NEW_FREE_IDS, *KEPT_EXCLUSIONS]
+    entry = next(item for item in declaration["endpunkte"] if item.get("name") == "opencode-go")
+    result = stage2_free.select(
+        [stage2_free.Candidate("opencode-go", model) for model in ids],
+        _free_policies(declaration)[rule],
+        fresh=set(ids),
+        paid=[str(item) for item in entry.get("modelle") or []],
+        exclusion=None,
+    )
+    return result.selected
+
+
+def test_pi_1_8_0_new_free_models_follow_suffix_policy() -> None:
+    """Criterion 10: both free rules admit the two new `-free` ids and the exclusion lists do not name them."""
+    declaration = _erklaerung()
+    for rule in ("free_stage", "online_free"):
+        assert _admitted_free(declaration, rule) == list(NEW_FREE_IDS), f"{rule} does not admit exactly the new ids"
+    planted = copy.deepcopy(declaration)
+    entry = next(item for item in planted["endpunkte"] if item.get("name") == "opencode-go")
+    entry["free_stage"]["exclude"] = [
+        *entry["free_stage"]["exclude"],
+        {"id": NEW_FREE_IDS[0], "date": "2026-12-10", "reason": "planted"},
+    ]
+    assert _admitted_free(planted, "free_stage") != list(NEW_FREE_IDS), "a planted exclusion passed free_stage"
+    planted = copy.deepcopy(declaration)
+    planted["research_swarm"]["online_free"]["exclude"].append(NEW_FREE_IDS[1])
+    assert _admitted_free(planted, "online_free") != list(NEW_FREE_IDS), "a planted exclusion passed online_free"
+
+
+def test_pi_1_8_0_keeps_free_exclusions() -> None:
+    """Criterion 9: `hy4-flash-free` and `longcat-2.5-free` stay in both existing exclusion lists."""
+
+    def missing(declaration: dict) -> list[str]:
+        policies = _free_policies(declaration)
+        return [
+            f"{model} missing from {rule}"
+            for rule, policy in policies.items()
+            for model in KEPT_EXCLUSIONS
+            if model not in policy.exclude
+        ]
+
+    declaration = _erklaerung()
+    assert missing(declaration) == []
+    for model in KEPT_EXCLUSIONS:
+        planted = copy.deepcopy(declaration)
+        entry = next(item for item in planted["endpunkte"] if item.get("name") == "opencode-go")
+        entry["free_stage"]["exclude"] = [item for item in entry["free_stage"]["exclude"] if item["id"] != model]
+        assert missing(planted), f"{model}: a planted drop from free_stage passed"
+        planted = copy.deepcopy(declaration)
+        online = planted["research_swarm"]["online_free"]
+        online["exclude"] = [item for item in online["exclude"] if item != model]
+        assert missing(planted), f"{model}: a planted drop from online_free passed"
