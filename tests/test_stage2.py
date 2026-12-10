@@ -27710,9 +27710,11 @@ def test_time_safety_refusal_reports_original_failure_and_exit(
         monkeypatch.setattr(stage2, "run_work_model", model)
         _no_checkpoint(monkeypatch)
     assert world.run("implement") == (1 if failed_call else 2)
-    # A run that reached its starting-tree check names it first, in one line of its own.
+    # Preflight and protected-answer notices can precede the terminal outcome.
     error = "".join(
-        line for line in capsys.readouterr().err.splitlines(True) if not line.startswith(stage2.PREFLIGHT_LABEL)
+        line
+        for line in capsys.readouterr().err.splitlines(True)
+        if not line.startswith((stage2.PREFLIGHT_LABEL, "implement: the attempt's protected answer is saved at "))
     )
     assert error.startswith("failed: " if failed_call else "refused: ")
     assert str(original) in error
@@ -39343,3 +39345,341 @@ def test_explore_scrubs_stored_key_from_failed_call(
     captured = capsys.readouterr()
     assert "short-key" not in captured.out + captured.err
     assert "short-key" not in world.research.read_text()
+
+
+# ---------------------------------------------------------------------------
+# implement-stop-report (bead coding-harness-b46l): a stop the attempt reports ends the run as stopped
+# ---------------------------------------------------------------------------
+
+STOP_ANSWER = (
+    "expected: the plan names src/app.py\n"
+    "found: the file holds no function to change\n"
+    "relevant: the plan's step cannot be built\n"
+    "proposal: revise the plan"
+)
+STOP_RED = {"stdout": "red\n", "exit": 1}
+# An attempt whose work fails verification: the tracked edit and the new file stay for the next route.
+STOP_EARLIER_WORK = {"stdout": "done", "plant": {"src/app.py": "value = 2\n", "src/notes.txt": "kept\n"}}
+
+
+def stop_step(**more: object) -> dict:
+    """A model step that answers with a complete stop report and leaves what `more` plants."""
+    return {"stdout": STOP_ANSWER, **more}
+
+
+def attempt_refs(world: World) -> list[str]:
+    return git(world.root, "for-each-ref", "--format=%(refname)", "refs/stage2/attempts/demo").splitlines()
+
+
+def stop_evidence(world: World) -> list[Path]:
+    return sorted((world.root / ".git" / "stage2" / "attempts" / "demo").glob("attempt-*.md"))
+
+
+def stop_after_earlier_work(world: World) -> str:
+    """Attempt 1 leaves work that fails verification; attempt 2 reports a stop. Returns the baseline."""
+    return script_work(world, "implement", [STOP_EARLIER_WORK, stop_step()], [STOP_RED, GREEN])
+
+
+def stop_alone(world: World, **more: object) -> str:
+    """One attempt that reports a stop and changes nothing. Returns the baseline."""
+    return script_work(world, "implement", [stop_step(**more)], [GREEN] * 2)
+
+
+def test_implement_attempt_saves_protected_answer(world: World) -> None:
+    """Criterion 1. Planted fault: an answer is absent, unprotected or written after the checks."""
+    set_denylist(DENYLIST + FIXTURE_RULE)
+    answer = STOP_ANSWER + f"\nthe token is {FIXTURE_SECRET}"
+    stop_alone(world, stdout=answer)
+    assert world.run("implement") == stage2.STOP_CODE
+    (saved,) = stop_evidence(world)
+    assert saved.name.startswith("attempt-1-")
+    body = saved.read_text(encoding="utf-8")
+    assert FIXTURE_SECRET not in body and f"the token is {FIXTURE_MARKER}" in body
+    assert body.startswith(STOP_ANSWER.splitlines()[0])
+    assert saved.stat().st_mode & 0o777 == 0o600
+
+
+def test_implement_evidence_path_printed_before_next_attempt(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 2. Planted fault: the path is missing, relative or printed after the next attempt."""
+    real_codex = stage2.run_codex
+    seen: list[str] = []
+
+    def codex(*args, **kwargs):
+        seen.append(capsys.readouterr().err)
+        return real_codex(*args, **kwargs)
+
+    monkeypatch.setattr(stage2, "run_codex", codex)
+    script_work(world, "implement", [idle_step(), idle_step()], [GREEN] * 2)
+    assert world.run("implement") == 1
+    pattern = r"protected answer is saved at (\S+)"
+    (first,) = re.findall(pattern, seen[0])
+    (second,) = re.findall(pattern, capsys.readouterr().err)
+    assert Path(first).is_absolute() and Path(second).is_absolute() and first != second
+    assert Path(first).is_file() and Path(second).is_file()
+
+
+def test_implement_stop_quotes_first_four_lines(world: World) -> None:
+    """Criterion 3. Planted fault: other lines are quoted, a secret is exposed or a long line is not cut."""
+    set_denylist(DENYLIST + FIXTURE_RULE)
+    answer = "\n".join(
+        [
+            "Before the report.",
+            "expected: E",
+            f"found: the key {FIXTURE_SECRET} stood there",
+            "relevant: " + "x" * (stage2.QUOTE_LINE_CHARS + 40),
+            "proposal: P",
+            "a fifth line",
+        ]
+    )
+    stop_alone(world, stdout=answer)
+    assert world.run("implement") == stage2.STOP_CODE
+    text = world.text()
+    assert "> expected: E" in text and "> proposal: P" in text
+    assert f"> found: the key {FIXTURE_MARKER} stood there" in text
+    assert "> relevant: xxxxxxxx" in text and "characters left out" in text
+    assert "Before the report." not in text and "a fifth line" not in text
+    assert FIXTURE_SECRET not in text
+
+
+def test_implement_stop_has_distinct_exit_code(world: World) -> None:
+    """Criterion 4. Planted fault: a stop ends with success, failure, a refusal or the loop's exit 3."""
+    stop_alone(world)
+    assert stage2.STOP_CODE == 4
+    assert world.run("implement") == 4
+
+
+def test_implement_stop_neither_retries_nor_checkpoints(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 5. Planted fault: a second route starts or a checkpoint accepts the stopped attempt."""
+    baseline = stop_alone(world)
+    assert world.run("implement") == stage2.STOP_CODE
+    assert len(world.calls("claude")) == 1 and world.calls("codex") == []
+    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
+    assert "verified and committed" not in capsys.readouterr().out
+
+
+def test_implement_failed_call_with_stop_text_is_failure(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 6. Planted fault: partial output that resembles a stop report ends the run as stopped."""
+
+    def model(*_args, **_kwargs):
+        raise stage2.CallFailed("transport failure", partial_answer=STOP_ANSWER)
+
+    monkeypatch.setattr(stage2, "run_work_model", model)
+    stop_alone(world)
+    assert world.run("implement") == 1
+    (saved,) = stop_evidence(world)
+    assert saved.read_text(encoding="utf-8") == STOP_ANSWER + "\n", "the failed call's partial answer was not kept"
+    assert world.calls("codex") == []
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "expected: a\nfound: b\nrelevant: c",
+        "found: b\nexpected: a\nrelevant: c\nproposal: d",
+        " expected: a\n found: b\n relevant: c\n proposal: d",
+        "expected: a\nfound:\nrelevant: c\nproposal: d",
+        "Expected: a\nFound: b\nRelevant: c\nProposal: d",
+        "I could not do it.",
+    ],
+    ids=["missing-label", "wrong-order", "indented", "empty-field", "other-case", "unrelated"],
+)
+def test_implement_incomplete_stop_retries_as_no_work(
+    world: World, capsys: pytest.CaptureFixture[str], answer: str
+) -> None:
+    """Criterion 7. Planted fault: an incomplete or unrelated answer ends the run as stopped."""
+    script_work(world, "implement", [{"stdout": answer}, {"stdout": answer}], [GREEN] * 2)
+    assert world.run("implement") == 1
+    assert len(world.calls("codex")) == 1, "the existing retry did not run"
+    assert stage2.NO_WORK in world.text()
+    assert "stopped:" not in capsys.readouterr().err
+
+
+def test_implement_stop_text_with_work_does_not_stop(world: World) -> None:
+    """Criterion 8. Planted fault: a stop-shaped answer overrides an attempt that left work."""
+    baseline = script_work(world, "implement", [stop_step(plant={"src/app.py": "value = 2\n"})], [GREEN] * 2)
+    assert world.run("implement") == 0
+    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "1"
+
+
+def test_implement_evidence_failure_stops_without_checkpoint(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 9. Planted fault: a save failure retries, accepts the work or claims a recorded stop."""
+
+    def fail(*_args, **_kwargs):
+        raise stage2.CallFailed("evidence write failed")
+
+    monkeypatch.setattr(stage2, "save_answer_evidence", fail)
+    baseline = script_work(world, "implement", [work_step("implement"), work_step("implement", 2)], [GREEN] * 2)
+    assert world.run("implement") == 1
+    err = capsys.readouterr().err
+    assert "evidence write failed" in err and "stopped:" not in err
+    assert world.calls("codex") == []
+    assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
+
+
+@pytest.mark.parametrize("terminal", ["credential", "verifier"])
+def test_implement_terminal_failure_precedes_stop(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], terminal: str
+) -> None:
+    """Criterion 10. Planted fault: a credential refusal or an unstartable verifier returns the stopped outcome."""
+    if terminal == "credential":
+        script_work(world, "implement", [stop_step(plant={"src/app.py": f'value = "{KEY}"\n'})], [GREEN] * 2)
+        expected = 2
+    else:
+
+        def cannot_start(*_args, **_kwargs):
+            raise stage2.CallFailed("make: command not found")
+
+        monkeypatch.setattr(stage2, "verify_attempt", cannot_start)
+        stop_alone(world)
+        expected = 1
+    assert world.run("implement") == expected
+    err = capsys.readouterr().err
+    assert "stopped:" not in err
+    assert len(world.calls("claude")) == 1 and world.calls("codex") == []
+
+
+def test_implement_findings_identify_stopped_attempt(world: World) -> None:
+    """Criterion 11. Planted fault: the block calls the attempt failed or carries the generic diagnosis."""
+    stop_alone(world)
+    assert world.run("implement") == stage2.STOP_CODE
+    text = world.text()
+    assert "stopped the run with its own stop report" in text
+    assert "failed its post-run checks" not in text
+    assert stage2.NO_WORK not in text and "left no model work" not in text
+
+
+@pytest.mark.parametrize("refusal", [False, True], ids=["restored", "unsafe"])
+def test_implement_stop_restores_baseline_safely(world: World, monkeypatch: pytest.MonkeyPatch, refusal: bool) -> None:
+    """Criterion 12. Planted fault: earlier edits remain, records go, or an unsafe restoration proceeds."""
+    baseline = stop_after_earlier_work(world)
+    plan_before = world.plan.read_text(encoding="utf-8")
+    if refusal:
+
+        def unsafe(*_args, **_kwargs):
+            raise stage2.RestorationRefused("unsafe parent")
+
+        monkeypatch.setattr(stage2, "plan_baseline_restore", unsafe)
+        assert world.run("implement") == 2
+        assert (world.root / "src/app.py").read_text(encoding="utf-8") == "value = 2\n"
+        assert attempt_refs(world) == []
+        return
+    assert world.run("implement") == stage2.STOP_CODE
+    assert (world.root / "src/app.py").read_text(encoding="utf-8") == "value = 1\n"
+    assert not (world.root / "src/notes.txt").exists()
+    assert git(world.root, "rev-parse", "HEAD") == baseline
+    assert git(world.root, "diff", "--stat", baseline, "--", "plans/changes/demo/plan.md") == ""
+    assert world.plan.read_text(encoding="utf-8") == plan_before
+    assert "stopped the run with its own stop report" in world.text()
+    assert len(stop_evidence(world)) == 2
+
+
+def test_implement_stop_stderr_prefix(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 13. Planted fault: the stop is reported without the prefix or with `failed:`."""
+    stop_alone(world)
+    assert world.run("implement") == stage2.STOP_CODE
+    lines = capsys.readouterr().err.splitlines()
+    assert any(line.startswith("stopped:") for line in lines)
+    assert not any(line.startswith(("failed:", "refused:")) for line in lines)
+
+
+def test_implement_stop_saves_earlier_attempt_edits(world: World) -> None:
+    """Criterion 14. Planted fault: the ref lacks the tracked edit or the new file, or follows the restore."""
+    stop_after_earlier_work(world)
+    assert world.run("implement") == stage2.STOP_CODE
+    (ref,) = attempt_refs(world)
+    assert git(world.root, "show", f"{ref}:src/app.py") == "value = 2"
+    assert git(world.root, "show", f"{ref}:src/notes.txt") == "kept"
+
+
+def restore_command(ref: str) -> str:
+    return f"git restore --source={ref} --worktree -- <paths>"
+
+
+def test_implement_stop_stderr_names_recovery(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 15. Planted fault: the message omits the ref or a working restore command."""
+    stop_after_earlier_work(world)
+    assert world.run("implement") == stage2.STOP_CODE
+    (ref,) = attempt_refs(world)
+    assert restore_command(ref) in capsys.readouterr().err
+    git(world.root, "restore", f"--source={ref}", "--worktree", "--", "src/app.py")
+    assert (world.root / "src/app.py").read_text(encoding="utf-8") == "value = 2\n"
+
+
+def test_implement_stop_findings_name_recovery(world: World) -> None:
+    """Criterion 16. Planted fault: the block omits the ref or a working restore command."""
+    stop_after_earlier_work(world)
+    assert world.run("implement") == stage2.STOP_CODE
+    (ref,) = attempt_refs(world)
+    assert restore_command(ref) in world.text()
+
+
+def test_implement_stop_snapshot_failure_preserves_edits(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 17. Planted fault: a failed save restores the edits away or reports a completed stop."""
+    monkeypatch.setattr(stage2, "save_attempt", lambda *_a, **_kw: "saving the attempt failed (disk full)")
+    stop_after_earlier_work(world)
+    assert world.run("implement") == 1
+    err = capsys.readouterr().err
+    assert "failed:" in err and "disk full" in err and "stopped:" not in err
+    assert (world.root / "src/app.py").read_text(encoding="utf-8") == "value = 2\n"
+    assert (world.root / "src/notes.txt").read_text(encoding="utf-8") == "kept\n"
+    assert len(world.calls("codex")) == 1
+
+
+def unmeasured_stop(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """One attempt that leaves work and reports a stop, while the work measurement raises."""
+
+    def unreadable(*_args, **_kwargs):
+        raise stage2.Refused("the tree could not be read")
+
+    monkeypatch.setattr(stage2, "attempt_has_work", unreadable)
+    script_work(world, "implement", [stop_step(plant=STOP_EARLIER_WORK["plant"])], [GREEN] * 2)
+
+
+def test_implement_stop_saves_unmeasured_attempt_tree(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 18. Planted fault: a raising measurement loses the tree, or the save follows the restore."""
+    unmeasured_stop(world, monkeypatch)
+    assert world.run("implement") == stage2.STOP_CODE
+    (ref,) = attempt_refs(world)
+    assert git(world.root, "show", f"{ref}:src/app.py") == "value = 2"
+    assert git(world.root, "show", f"{ref}:src/notes.txt") == "kept"
+    assert (world.root / "src/app.py").read_text(encoding="utf-8") == "value = 1\n"
+    assert "could not measure whether the attempt produced work" in world.text()
+
+
+def test_implement_unmeasured_stop_stderr_names_recovery(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 19. Planted fault: the message omits the ref or a working restore command."""
+    unmeasured_stop(world, monkeypatch)
+    assert world.run("implement") == stage2.STOP_CODE
+    (ref,) = attempt_refs(world)
+    assert restore_command(ref) in capsys.readouterr().err
+    git(world.root, "restore", f"--source={ref}", "--worktree", "--", "src/notes.txt")
+    assert (world.root / "src/notes.txt").read_text(encoding="utf-8") == "kept\n"
+
+
+def test_implement_unmeasured_stop_findings_name_recovery(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 20. Planted fault: the block omits the ref or a working restore command."""
+    unmeasured_stop(world, monkeypatch)
+    assert world.run("implement") == stage2.STOP_CODE
+    (ref,) = attempt_refs(world)
+    assert restore_command(ref) in world.text()
+
+
+def test_implement_unmeasured_stop_snapshot_failure_preserves_edits(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 21. Planted fault: a failed save removes the unsaved edits or reports a completed stop."""
+    monkeypatch.setattr(stage2, "save_attempt", lambda *_a, **_kw: "saving the attempt failed (disk full)")
+    unmeasured_stop(world, monkeypatch)
+    assert world.run("implement") == 1
+    err = capsys.readouterr().err
+    assert "failed:" in err and "disk full" in err and "stopped:" not in err
+    assert (world.root / "src/app.py").read_text(encoding="utf-8") == "value = 2\n"
+    assert (world.root / "src/notes.txt").read_text(encoding="utf-8") == "kept\n"

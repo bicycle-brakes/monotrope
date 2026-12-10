@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-09
+updated: 2026-12-10
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1193,6 +1193,23 @@ attempt without work is rejected as
 diagnostics; so is an attempt whose work cannot be measured. If every allowed
 attempt is rejected, the run exits 1 without a checkpoint commit
 (bead coding-harness-te7q).
+Every implement answer is saved, protected, in the worktree's git directory
+(`stage2/attempts/<change>/`, as for repair), and its absolute path is printed
+to standard error at once. A completed attempt that left no work, or whose work
+could not be measured, and whose answer is a complete stop report — the labels
+`expected:`, `found:`, `relevant:` and `proposal:` at the start of lines, in
+that order, each with content — is not retried: the run ends as **stopped**
+with exit 4 and `stopped:` on standard error, without a checkpoint
+commit. The report's first four lines from `expected:` are quoted into
+`findings.md` under an attempt header that says the attempt stopped, without
+the generic no-work diagnosis. Edits an earlier attempt left, and the tree of an
+attempt whose work could not be measured, are first saved under
+`refs/stage2/attempts/`; the stop message and the findings name that ref and
+`git restore --source=<ref> --worktree -- <paths>`. If the save fails, the run
+exits 1 and leaves the tree as it is. The baseline is then restored through the
+existing safe recovery. A failed call, an incomplete report, an attempt that left
+work, a credential refusal or a verifier that cannot start keeps its own
+outcome (bead coding-harness-b46l).
 If an attempt fails its post-run checks, the runner quotes its diagnostics and
 the files its model changed (lines added and removed) into `findings.md` below
 that attempt's audit line, before the next attempt starts or the run exits 1; a

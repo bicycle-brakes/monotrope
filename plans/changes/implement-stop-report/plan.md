@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-09
 last_reviewed: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-b46l
@@ -39,28 +39,28 @@ Explore route recorded in research: Claude Haiku 5.5 (`claude-code-plan`); the r
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_implement_attempt_saves_protected_answer — an answer is absent or not protected before checks.
-- 2: not yet written tests/test_stage2.py::test_implement_evidence_path_printed_before_next_attempt — the absolute path is missing or late.
-- 3: not yet written tests/test_stage2.py::test_implement_stop_quotes_first_four_lines — the wrong lines are quoted or a secret is exposed.
-- 4: not yet written tests/test_stage2.py::test_implement_stop_has_distinct_exit_code — a stop uses another outcome or exit code.
-- 5: not yet written tests/test_stage2.py::test_implement_stop_neither_retries_nor_checkpoints — another attempt or acceptance checkpoint occurs.
-- 6: not yet written tests/test_stage2.py::test_implement_failed_call_with_stop_text_is_failure — partial output causes a stopped outcome.
-- 7: not yet written tests/test_stage2.py::test_implement_incomplete_stop_retries_as_no_work — an incomplete report ends as stopped.
-- 8: not yet written tests/test_stage2.py::test_implement_stop_text_with_work_does_not_stop — a report overrides work.
-- 9: not yet written tests/test_stage2.py::test_implement_evidence_failure_stops_without_checkpoint — a save failure retries or accepts.
-- 10: not yet written tests/test_stage2.py::test_implement_terminal_failure_precedes_stop — a safety refusal or verification-start failure becomes stopped.
-- 11: not yet written tests/test_stage2.py::test_implement_findings_identify_stopped_attempt — the findings call the stop a failure or show generic no-work text.
-- 12: not yet written tests/test_stage2.py::test_implement_stop_restores_baseline_safely — recoverable edits remain or unsafe recovery proceeds.
-- 13: not yet written tests/test_stage2.py::test_implement_stop_stderr_prefix — stderr omits the stopped prefix.
-- 14: not yet written tests/test_stage2.py::test_implement_stop_saves_earlier_attempt_edits — the saved ref lacks a tracked edit or new file, or is written after restoration.
-- 15: not yet written tests/test_stage2.py::test_implement_stop_stderr_names_recovery — stderr omits the ref or a working restore command.
-- 16: not yet written tests/test_stage2.py::test_implement_stop_findings_name_recovery — findings omit the ref or a working restore command.
-- 17: not yet written tests/test_stage2.py::test_implement_stop_snapshot_failure_preserves_edits — a failed snapshot loses edits or reports a completed stop.
+- 1: tests/test_stage2.py::test_implement_attempt_saves_protected_answer — an answer is absent or not protected before checks.
+- 2: tests/test_stage2.py::test_implement_evidence_path_printed_before_next_attempt — the absolute path is missing or late.
+- 3: tests/test_stage2.py::test_implement_stop_quotes_first_four_lines — the wrong lines are quoted or a secret is exposed.
+- 4: tests/test_stage2.py::test_implement_stop_has_distinct_exit_code — a stop uses another outcome or exit code.
+- 5: tests/test_stage2.py::test_implement_stop_neither_retries_nor_checkpoints — another attempt or acceptance checkpoint occurs.
+- 6: tests/test_stage2.py::test_implement_failed_call_with_stop_text_is_failure — partial output causes a stopped outcome.
+- 7: tests/test_stage2.py::test_implement_incomplete_stop_retries_as_no_work — an incomplete report ends as stopped.
+- 8: tests/test_stage2.py::test_implement_stop_text_with_work_does_not_stop — a report overrides work.
+- 9: tests/test_stage2.py::test_implement_evidence_failure_stops_without_checkpoint — a save failure retries or accepts.
+- 10: tests/test_stage2.py::test_implement_terminal_failure_precedes_stop — a safety refusal or verification-start failure becomes stopped.
+- 11: tests/test_stage2.py::test_implement_findings_identify_stopped_attempt — the findings call the stop a failure or show generic no-work text.
+- 12: tests/test_stage2.py::test_implement_stop_restores_baseline_safely — recoverable edits remain or unsafe recovery proceeds.
+- 13: tests/test_stage2.py::test_implement_stop_stderr_prefix — stderr omits the stopped prefix.
+- 14: tests/test_stage2.py::test_implement_stop_saves_earlier_attempt_edits — the saved ref lacks a tracked edit or new file, or is written after restoration.
+- 15: tests/test_stage2.py::test_implement_stop_stderr_names_recovery — stderr omits the ref or a working restore command.
+- 16: tests/test_stage2.py::test_implement_stop_findings_name_recovery — findings omit the ref or a working restore command.
+- 17: tests/test_stage2.py::test_implement_stop_snapshot_failure_preserves_edits — a failed snapshot loses edits or reports a completed stop.
 
-- 18: not yet written tests/test_stage2.py::test_implement_stop_saves_unmeasured_attempt_tree — a raising work measurement loses tracked edits or new files, or the save follows restoration.
-- 19: not yet written tests/test_stage2.py::test_implement_unmeasured_stop_stderr_names_recovery — stderr omits the saved ref or a working restore command.
-- 20: not yet written tests/test_stage2.py::test_implement_unmeasured_stop_findings_name_recovery — findings omit the saved ref or a working restore command.
-- 21: not yet written tests/test_stage2.py::test_implement_unmeasured_stop_snapshot_failure_preserves_edits — a failed snapshot loses edits or reports a completed stop.
+- 18: tests/test_stage2.py::test_implement_stop_saves_unmeasured_attempt_tree — a raising work measurement loses tracked edits or new files, or the save follows restoration.
+- 19: tests/test_stage2.py::test_implement_unmeasured_stop_stderr_names_recovery — stderr omits the saved ref or a working restore command.
+- 20: tests/test_stage2.py::test_implement_unmeasured_stop_findings_name_recovery — findings omit the saved ref or a working restore command.
+- 21: tests/test_stage2.py::test_implement_unmeasured_stop_snapshot_failure_preserves_edits — a failed snapshot loses edits or reports a completed stop.
 
 ## Verification
 
@@ -74,3 +74,5 @@ Inspect the detached job's result with `python3 scripts/jobs.py list`; phase 6 r
 2026-12-09 18:25:16–18:28:08 UTC, 172 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-09 20:07:58–20:10:29 UTC, 151 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-09 22:16:35–22:18:29 UTC, 114 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-09 23:09:34–23:44:16 UTC, 2082 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-09 23:44:50–2026-12-10 00:27:46 UTC, 2576 s — implement · attempt 2 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
