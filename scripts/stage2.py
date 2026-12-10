@@ -6243,7 +6243,8 @@ def new_state(root: Path, free: dict) -> dict:
     a round (decision 5).
     """
     ladder_ids = ladder(root)
-    flash = ladder_ids[:FLASH_SIZE]
+    preflight = endpoint_entry(root).get("availability_preflight") or {}
+    flash = ladder_ids[: preflight.get("flash_size", FLASH_SIZE)]
     return {
         "free": free,
         "paid": {

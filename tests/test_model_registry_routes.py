@@ -1022,3 +1022,18 @@ def test_judge_model_without_capacity_is_refused(monkeypatch):
     problem = stage2_swarm.invocation_problem({}, "judge", "claude-code-plan", "claude-opus-5")
     assert problem is not None and "claude-opus-5" in problem and "capacity" in problem
     assert stage2_swarm.invocation_problem({}, "judge", "claude-code-plan", "claude-opus-5-5") is None
+
+
+def test_unprepared_flash_size_uses_endpoint_declaration(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A fresh unprepared snapshot respects the declared size and retains the default when absent."""
+    models = ["first", "second", "third", "fourth"]
+    entry = {"availability_preflight": {"flash_size": 2}}
+    monkeypatch.setattr(stage2, "ladder", lambda _root: models)
+    monkeypatch.setattr(stage2, "endpoint_entry", lambda _root: entry)
+
+    state = stage2.new_state(tmp_path, {"selected": []})
+    assert state["paid"]["flash"] == models[:2]
+    assert state["paid"]["rungs"] == models[2:]
+
+    entry.pop("availability_preflight")
+    assert stage2.new_state(tmp_path, {"selected": []})["paid"]["flash"] == models[:3]

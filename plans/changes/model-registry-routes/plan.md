@@ -117,3 +117,4 @@ The first slice's registry reader beyond `on` and `count`, shared admission and 
 2026-12-10 02:18:19–02:28:50 UTC, 632 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-10 02:29:17–02:32:10 UTC, 172 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-10 02:32:50–02:34:21 UTC, 91 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-10 03:09:47–04:00:43 UTC, 3056 s — repair · attempt 1 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
