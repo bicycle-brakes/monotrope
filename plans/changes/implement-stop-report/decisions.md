@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-09
 last_reviewed: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-b46l
@@ -302,3 +302,20 @@ In the context of a spec redrafted after its third review, facing a stale
 review that blocks implement, we decided on one fourth spec-review round,
 to achieve a current review of the spec phase 4 builds, accepting one more
 review run. — 2026-12-09
+
+## Q-10 · Fourth phase-6 re-check
+
+context: |
+  Topic: whether the change gets a fourth phase-6 re-check after its third came back with two MAJOR rows.
+  Intention: the two rows are exactly the loss of work this change exists to prevent, so they are repaired, not deferred.
+  Today: the third phase-6 re-check (job 985770, Codex, whole change at 514c6114b, full make verify green before it) found F6-1 MAJOR (a failed answer save plus a failed recovery snapshot still restores the baseline, so the attempt's edits can be deleted without a recovery ref) and F6-2 MAJOR (restore_baseline ignores a failed removal of a new ignored file and reports success). The night rule allows no fourth phase-6 re-check without the maintainer.
+  Options put: (a, recommended) repair F6-1 and F6-2 and grant a fourth re-check; (b) merge as is and file the two rows as a follow-up bead; (c) re-slice.
+  Repository change: a repair of F6-1 and F6-2 and one more phase-6 review.
+  Architecture change: none.
+  Question: a, b or c? Recommended: a.
+asked: 2026-12-10, night run 2026-12-10-a, through the watch session
+answer: "authorized — a fourth phase-6 re-check for implement-stop-report after the repair of F6-1 and F6-2; if round four also finds something serious, the change is re-sliced instead of a fifth (maintainer chose 'Reparieren, vierte Nachprüfung (Empfohlen)', relayed by the watch session, 2026-12-10)"
+answered_by: maintainer
+status: answered
+
+In the context of a third phase-6 re-check with two MAJOR rows about lost work, facing the rule that a fourth re-check needs the maintainer, we decided to repair both rows and run one fourth re-check, re-slicing instead of a fifth, to achieve a change that keeps its own promise, accepting one more repair and review. — 2026-12-10
