@@ -89,4 +89,6 @@ Other provider routes, model declarations outside Q-1 and Q-6, historical eviden
 
 [DETAIL] O2-4: one comment for all five ids stands in the `modelle` list where the removed lines stood, naming the five ids, Q-1, Q-6 and 2026-12-10, in the manner of the `longcat-2.0` line. The model-endpoint tests assert that comment; a pull request without it fails them.
 
+[DETAIL] O3-1: reading B. Q-5's intention covers the fifth id: the comment line above the `glm-5.2` terms record keeps its 2026-10-30 observation and cites Q-6, dated 2026-12-10, in place of "kept, marked (kimi-admission Q-3)", as the two mimo comments cite Q-1. The record below it stays byte for byte. The model-endpoint tests assert all three comments; a pull request that leaves the `glm-5.2` comment calling the id "kept" fails them.
+
 [DETAIL] A two-hour phase-4 appetite is set as a reversible stop for this bounded move, including repairs; investigation that exceeds it returns evidence to the orchestrator.

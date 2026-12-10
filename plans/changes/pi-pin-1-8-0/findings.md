@@ -205,3 +205,14 @@ Stage-2 call, 2026-12-10: implement · attempt 2 · route codex · endpoint open
 > ```
 
 Stage-2 call, 2026-12-10: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1524 files, 7417 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1524 files, 7419 commits, 12 rules.
+## Phase 2a — Opus 5.5, 2026-12-10
+
+Spec fingerprint: sha256:d7541d13783d45470f1380054323844dd7ff8baafc1022b31506f838b2e6713b
+
+Spec review commit: ecab8366b4e428605570b76448611eff318f8d30
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| O3-1 | [AMBIGUITY] | SPEC | base | spec.md AC14, the paragraph after AC14 ("their preceding comments are outside the byte-identical entries"), Protected areas ("historical evidence"); decisions.md Q-5, Q-6; model-endpoints.yaml:286 | Q-6 strikes `glm-5.2`, and its terms record has the same kind of comment above it as the two mimo records: `# Not reachable since 2026-10-30: prepare-loop got 403, access disabled; kept, marked (kimi-admission Q-3).` Q-6 replaces kimi-admission Q-3 for `glm-5.2`. It covers only the byte-identical record and the model-list comment, though. AC14 and Q-5 name only the two mimo comments. Reading A: AC14 applies to mimo only, and the `glm-5.2` comment is protected historical evidence. It stays byte for byte, so after the change it still calls a struck id "kept" under a decision that no longer applies to it. Reading B: Q-5's intention ("no comment goes on calling a struck id kept") covers the fifth id too. The comment keeps the 2026-10-30 observation and cites Q-6 dated 2026-12-10 instead of "kept, marked (kimi-admission Q-3)". Input: a pull request that strikes `glm-5.2` and leaves line 286 unchanged. That is the correct result under A and wrong under B, and no criterion goes red under either reading, because AC14's refutation names only the two mimo entries. One build edits a comment next to protected evidence, another leaves it, and both pass. | Opus | taken — answered by the orchestrator as [DETAIL] O3-1 in spec.md, Open decisions (reading B) | — |
