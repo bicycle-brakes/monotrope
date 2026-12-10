@@ -5648,6 +5648,8 @@ def review(root: Path, change: str) -> None:
     verdict: tuple[str, str] | None = None
     rejected: list[str] = []
     for _attempt, declared in walk:
+        if walk.pause:
+            pause(walk.pause)
         ran = declared
         review_call = declared.triple
         if walk.index > 0:
@@ -13085,6 +13087,8 @@ def explore(
     endpoint = explore_routes[0].triple
     route = explore_routes[0].label
     for attempt, declared in walk:
+        if walk.pause:
+            pause(walk.pause)
         endpoint = declared.triple
         route = declared.label
         reason = stage2_off or (stage2_routes.describe(walk.last_event) if walk.last_event is not None else None)

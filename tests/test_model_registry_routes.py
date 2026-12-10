@@ -1130,3 +1130,24 @@ def test_online_seat_accepts_admitted_non_go_endpoint() -> None:
     except stage2_swarm.ResearchCatalogError as error:
         pytest.fail(f"an admitted non-Go online seat must launch: {error}")
     assert any(item["role"] == "online" and item["endpoint"] == CLAUDE for item in launches)
+
+
+@pytest.mark.parametrize(
+    "verb,step,provider", [("explore", "bounded_explore", "claude"), ("review", "review", "codex")]
+)
+def test_explore_and_review_wait_before_retry(
+    world: World, monkeypatch: pytest.MonkeyPatch, verb, step, provider
+) -> None:
+    """The registry's retry pause separates the failed call from the next attempt."""
+    if verb == "review":
+        seed_2a_session(world)
+    plant(world.root, lambda data: data["steps"][step]["routes"][0].update(attempts=2, retry_pause_seconds=17))
+    pauses = []
+    monkeypatch.setattr(stage2, "pause", lambda seconds: pauses.append((seconds, len(world.calls(provider)))))
+    if verb == "explore":
+        world.script(claude=[{"exit": 1, "stderr": "boom"}, {"stdout": "Fact from `src/app.py`."}])
+    else:
+        world.script(codex=[{"exit": 1, "stderr": "boom"}, codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree")])
+        commit_review_findings(world)
+    assert world.run(verb) == 0
+    assert pauses == [(17, 1)], f"{verb} did not wait between its first and second calls: {pauses}"

@@ -1807,7 +1807,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/stage2.py | If an explore or review route declares two attempts and a retry pause, a failed first call is retried immediately. Both verbs ignore the pause supplied by the shared route walker, so they do not follow the registry’s declared call settings. Mechanism: ignored-retry-pause (criterion 1) | Codex | taken — every verb that repeats a route waits the pause the route walk supplies before the next attempt: explore and review as draft, implement and repair already do; a test plants a two-attempt route with a pause for each verb | — |
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py | If an explore or review route declares two attempts and a retry pause, a failed first call is retried immediately. Both verbs ignore the pause supplied by the shared route walker, so they do not follow the registry’s declared call settings. Mechanism: ignored-retry-pause (criterion 1) | Codex | fixed — tests/test_model_registry_routes.py::test_explore_and_review_wait_before_retry | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -2029,3 +2029,7 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-10: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1522 files, 7366 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1522 files, 7367 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged
