@@ -7,6 +7,8 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 
 | Artefact | status | implementation_status | last reviewed | Bead |
 |---|---|---|---|---|
+| [`changes/adr-0021-free-round-record/decisions.md`](changes/adr-0021-free-round-record/decisions.md) | draft | none | 2026-12-10 | coding-harness-hf4f |
+| [`changes/adr-0021-free-round-record/spec.md`](changes/adr-0021-free-round-record/spec.md) | draft | none | 2026-12-10 | coding-harness-hf4f |
 | [`changes/architectural-interview-minimum/decisions.md`](changes/architectural-interview-minimum/decisions.md) | draft | none | 2026-12-05 | coding-harness-hg6w |
 | [`changes/architectural-interview-minimum/findings.md`](changes/architectural-interview-minimum/findings.md) | draft | none | 2026-12-05 | coding-harness-hg6w |
 | [`changes/architectural-interview-minimum/plan.md`](changes/architectural-interview-minimum/plan.md) | draft | none | 2026-12-05 | coding-harness-hg6w |
