@@ -54,3 +54,18 @@ In the context of stale released-row marks that block the queue, facing re-check
 [DETAIL] **Nothing to ask, nothing to call.** When no released row qualifies, the runner makes no call, writes no block and prints nothing extra. A failed re-mark call does not fail the review: the verdict stands, one standard-error line names the failure, and the marks stay as they were.
 
 [DETAIL] **Scoped re-checks.** A review whose scope is the repair only (`review_scope` other than `WholeChange`) never makes the re-mark call (Q-1).
+
+## Q-2 · Fourth spec-review round
+
+asked: 2026-12-10
+answer: "authorized — a fourth spec-review round for rerecheck-released-marks (maintainer, relayed by the watch session, 2026-12-10)"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether a fourth spec-review round may run for this change after three rounds.
+  Intention: the answered spec is reviewed once more, so implement may run, instead of re-slicing the change.
+  Today: three spec-review rounds ran (S-1..S-9; round 2 was a fallback block), and every row is answered as [DETAIL] in spec.md, Open decisions. Implement refuses because commit 8e702b976 wrote S-7 and S-8 with bullet continuation lines; after a review the spec may only gain [DETAIL] lines and blank lines (detail_body_transition), and the single-line fix e307d2eeb cannot repair the history. The orchestrator asked through the watch session at 19:25Z and recommended yes, naming the cause; the maintainer chose "Ja, vierte Runde (Empfohlen)" in the watch session's dialog at about 22:08Z.
+  Repository change: one more spec-review round on this change.
+  Architecture change: none.
+
+In the context of a spec whose review went stale through a formatting mistake in two answers, facing a runner that refuses implement until a fourth round runs or the change is re-sliced, we decided to authorize one fourth spec-review round, to achieve a reviewed spec without re-slicing, accepting one more review call. — 2026-12-10
