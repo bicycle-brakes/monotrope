@@ -98,3 +98,31 @@ Spec review commit: d01637a767b640e6e05607ebf3e479b582ecc89d
 | O2-2 | [AMBIGUITY] | SPEC | base | spec.md AC5, AC12 ("the bundle has no `-free` collision ID"); scripts/stage2_free.py:146-161; model-endpoints.yaml:419-461, :661 | "Collision ID" is not defined. `stage2_free.select` treats an id that is both vetoed as paid and on the policy's exclude list as `skipped` "excluded", never as dropped with `PAID_REASON`. So a planted id that an exclusion list names cannot satisfy AC5's "skips that ID as paid". Input: every `-free` id in the 1.8.0 bundle is one the exclusion lists name (for example `step-5-preview-free`, `cat-jam-free`, `longcat-2.5-preview-free`). Reading A: any bundled `-free` id is a collision ID. The copied declaration's exclusion entry for it is removed along with the paid plant, AC5 goes green, and the change ships. Reading B: only a bundled `-free` id that neither exclusion list names counts. There is none, so the build stops under AC12 and nothing ships. | Opus | open | — |
 | O2-3 | [AMBIGUITY] | SPEC | base | spec.md AC11; tests/test_pi_contract.py:1794-1798, :1807 | The docstring of `test_real_truncated_pi_print_failure_is_refused` cites a dated 1.5.0 measurement ("Pi 1.5.0 exits 1 …", "Repair measurement — 2026-11-07"). In the same sentence it says "this contract pins the installed 1.5.0 path", and the assertion message reads "Pi 1.5.0 must refuse the length finish with exit 1". Reading A: the docstring is a dated historical statement, and the assertion message is not a name, docstring or comment, so both keep 1.5.0 and AC11 stays green. Reading B: "pins the installed 1.5.0 path" and the assertion message present 1.5.0 as the current pin and must name 1.8.0. Input: the suite after the move with both lines unchanged. AC11 is red under B and green under A. | Opus | open | — |
 | O2-4 | MINOR | SPEC | base | spec.md, the paragraph after AC15 ("A model-list comment records Q-1 and its date"); model-endpoints.yaml:192-211 | No criterion covers this requirement, and the spec does not say whether there is one comment for all four ids or one per id, or where it goes. Input: a pull request that removes the four `modelle` lines and adds no comment. AC6 checks only that the ids are absent, and AC15 covers only the two terms-block comments, so no criterion goes red. One build adds the comment and another does not, and both pass. | Opus | open | — |
+
+Stage-2 call, 2026-12-10: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1524 files, 7401 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_model_endpoints.py::test_pi_1_8_0_go_declarations_remove_obsolete_models` (not yet written)
+> `tests/test_model_endpoints.py::test_pi_1_8_0_keeps_free_exclusions` (not yet written)
+> `tests/test_model_endpoints.py::test_pi_1_8_0_new_free_models_follow_suffix_policy` (not yet written)
+> ```
+
+Stage-2 call, 2026-12-10: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1524 files, 7401 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_model_endpoints.py::test_pi_1_8_0_go_declarations_remove_obsolete_models` (not yet written)
+> `tests/test_model_endpoints.py::test_pi_1_8_0_keeps_free_exclusions` (not yet written)
+> `tests/test_model_endpoints.py::test_pi_1_8_0_new_free_models_follow_suffix_policy` (not yet written)
+> ```
