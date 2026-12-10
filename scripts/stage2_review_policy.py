@@ -452,18 +452,20 @@ def validate_policy(policy: dict, root: Path) -> list[str]:
         problems.append("seat1_model: must be a model id")
     else:
         referenced.append(seat1)
-    referenced.extend(_string_list(policy["challenger_pool"], "challenger_pool", problems))
+    challenger_pool = _string_list(policy["challenger_pool"], "challenger_pool", problems)
+    referenced.extend(challenger_pool)
     free_pool = _string_list(policy["free_pool"], "free_pool", problems)
     referenced.extend(free_pool)
-    referenced.extend(_string_list(policy["free_substitutes"], "free_substitutes", problems))
+    free_substitutes = _string_list(policy["free_substitutes"], "free_substitutes", problems)
+    referenced.extend(free_substitutes)
     for model in dict.fromkeys(referenced):
         if (families or {}) and model not in families:
             problems.append(f"model_families: {model} is referenced but has no declared family")
 
     endpoints = _endpoint_models(root)
     codex_models = endpoints.get(CODEX_ENDPOINT, [])
-    for key in ("free_pool", "free_substitutes"):
-        for model in [item for item in policy[key] if isinstance(item, str)]:
+    for key, models in (("free_pool", free_pool), ("free_substitutes", free_substitutes)):
+        for model in models:
             family = families.get(model)
             if family == OPENAI_FAMILY:
                 problems.append(f"{key}: {model} belongs to the OpenAI family, which the free round excludes")
@@ -472,7 +474,7 @@ def validate_policy(policy: dict, root: Path) -> list[str]:
                     f"{key}: {model} is served by the {CODEX_ENDPOINT} endpoint, which the free round excludes"
                 )
     cost = _anfragen_values(root)
-    substitutes = [model for model in policy["free_substitutes"] if isinstance(model, str)]
+    substitutes = free_substitutes
     if substitutes and cost:
         values = []
         for model in substitutes:
@@ -518,9 +520,9 @@ def validate_policy(policy: dict, root: Path) -> list[str]:
 
     if policy["mode"] == "shadow" and policy.get("rounds") == 1:
         problems.append("rounds: 1 omits the free round, which shadow mode must not (it collects the evidence)")
-    if policy["lens_seats"] - 1 > len(_string_list(policy["challenger_pool"], "challenger_pool", [])):
+    if type(policy["lens_seats"]) is int and policy["lens_seats"] - 1 > len(challenger_pool):
         problems.append("challenger_pool: too few distinct challengers for the requested lens seats")
-    if policy["free_seats"] > len(_string_list(policy["free_pool"], "free_pool", [])):
+    if type(policy["free_seats"]) is int and policy["free_seats"] > len(free_pool):
         problems.append("free_pool: fewer distinct models than the requested free seats")
 
     _live_problems(policy, root, problems)

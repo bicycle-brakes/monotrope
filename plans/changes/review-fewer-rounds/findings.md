@@ -3333,7 +3333,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MAJOR | SPEC | base | scripts/stage2_review_policy.py:521 | If `lens_seats` is malformed, for example `"two"`, policy validation raises a `TypeError` while subtracting 1 instead of refusing with a diagnostic naming the offending field. A malformed declaration must be rejected before any model call with the field identified. Mechanism: invalid-policy-type-crash; Choke point: validate_policy (criterion 5) | Codex | taken — as a class: every field of the review policy that validate_policy computes with is checked for its type first, and a wrong type is refused by a diagnostic that names the field, before any model call; not only `lens_seats` | — |
+| P6-1 | MAJOR | SPEC | base | scripts/stage2_review_policy.py:521 | If `lens_seats` is malformed, for example `"two"`, policy validation raises a `TypeError` while subtracting 1 instead of refusing with a diagnostic naming the offending field. A malformed declaration must be rejected before any model call with the field identified. Mechanism: invalid-policy-type-crash; Choke point: validate_policy (criterion 5) | Codex | fixed — tests/test_stage2_review_policy.py::test_wrong_policy_types_refuse_with_field_before_calls | — |
 
 Reviewed commit: a10e38e516e53bef337bcc912a7a86137bb6568e
 
@@ -3341,3 +3341,7 @@ Phase 6 budget route: authorization maintainer-2026-12-10-1 · mechanism Fifth v
 
 Phase 6 verdict: codex 01a25f83-88de-70d1-a0e1-ac0a7881f85a, 2026-12-10
 Reviewer session: codex 01a25f83-88de-70d1-a0e1-ac0a7881f85a — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1521 files, 7383 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged

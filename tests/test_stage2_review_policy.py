@@ -423,3 +423,36 @@ def test_the_shipped_review_loop_section_loads() -> None:
 def test_policy_refusal_exit_code(root: Path) -> None:
     (root / policy.ENDPOINTS_FILE).unlink()
     assert policy.main(["--check", "--root", str(root)]) == 2
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [(key, "wrong") for key in policy.INTEGER_RANGES]
+    + [
+        ("threshold", []),
+        ("minor_early_end", []),
+        ("mode", []),
+        ("trigger", {}),
+        ("comparison", []),
+        ("lenses", None),
+        ("model_families", []),
+        ("seat1_model", []),
+        ("seat1_since", []),
+        ("seat1_citation", []),
+        ("challenger_pool", None),
+        ("free_pool", None),
+        ("free_substitutes", None),
+        ("live_decision", []),
+        ("calibration_report", []),
+    ],
+)
+def test_wrong_policy_types_refuse_with_field_before_calls(root: Path, field: str, value: object) -> None:
+    write_declaration(root, dict(declaration(), **{field: value}))
+    try:
+        policy.load_policy(root)
+    except policy.PolicyRefused as error:
+        assert field in str(error)
+    except TypeError as error:
+        pytest.fail(f"{field} must be refused with a diagnostic, not crash: {error}")
+    else:
+        pytest.fail(f"{field} must be refused before a model call")
