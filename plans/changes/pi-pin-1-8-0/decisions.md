@@ -94,6 +94,21 @@ context: |
 
 In the context of retained terms evidence for struck ids, facing a comment that now says the wrong thing, we decided that the entries stay byte for byte and the comments above them name Q-1, to keep the history and drop the false "kept", accepting an edit next to the evidence. — 2026-12-10
 
+## Q-6 · `glm-5.2` is struck as the fifth id
+
+asked: 2026-12-10
+answer: "a"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether `glm-5.2`, which Q-1 left in the Go `modelle` list, is struck as well.
+  Intention: every model the Go list declares is one the pinned Pi ships, so the existing provider contract holds unweakened after the pin move.
+  Today: with the pin at 1.8.0 (551a3c99e) and the rejected implementation attempt kept (fc379deb1), `tests/test_pi_contract.py::test_real_opencode_provider_contracts` fails with "glm-5.2: no exact shipped catalog definition on any wire API": the test requires every rung of the ladder in the shipped catalog, and the Pi 1.8.0 bundle holds no entry with id `glm-5.2` (counted in the installed `opencode-go.json`, 2026-12-10). The id is declared in `model-endpoints.yaml` as "not reachable since 2026-10-30 (prepare-loop: 403, access disabled); kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)". The watch session reports that the catalog of the Go console does not carry the id either (its reading of 2026-12-10, in the research record of change go-terms-renewal; not opened by the orchestrator). The other tests of the four files of the plan pass: 205 passed, 1 failed. Offered: A — strike it like the four of Q-1 and keep its dated terms record (the orchestrator's recommendation); B — keep it and open the contract test for marked ids the bundle does not ship, which weakens an existing contract. The maintainer answered "a".
+  Repository change: `glm-5.2` leaves the Go `modelle` list; its `modelle_terms` record stays byte for byte as dated evidence, and the comment that names the struck ids names five ids and both questions (Q-1, Q-6), dated 2026-12-10. The marked-model guard in `tests/test_model_endpoints.py` no longer has `glm-5.2` to check: spec criterion 14 goes, and the removal witnesses of criteria 6 and 7 cover five ids. This replaces kimi-admission Q-3 for `glm-5.2` and Q-1's "four" wherever the count is meant.
+  Architecture change: none.
+
+In the context of the pin move to Pi 1.8.0, facing a declared id the pinned bundle no longer ships and a provider contract that is red because of it, we decided to strike `glm-5.2` like the four ids of Q-1, to keep the contract unweakened, accepting that a spec criterion changes after implementation began and the pull request therefore waits for the maintainer's own enqueue. — 2026-12-10
+
 ## Spec review round 1 — the two other rows (maintainer and orchestrator, 2026-12-10)
 
 The maintainer agreed to taking both ("Einverstanden mit allen vier Empfehlungen sowie der Übernahme von O-4 und O-6").
