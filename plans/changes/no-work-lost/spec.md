@@ -114,4 +114,29 @@ The Flash spec round of 2026-12-10 (deepseek-v4.1-flash, 38 rows) raised ten que
 
 [DETAIL] F1-6: **The orchestrator pushes its own hand commits immediately**, with `git push origin HEAD:refs/heads/<branch>` and never a bare `git push`. This is the same target rule as the runner's. A failed push goes into the run's handover. The next wake retries it before that lane's next job. The instruction stands in `docs/WORKFLOW.md`, "Night runs", and in `prompts/04b-review-loop.md`.
 
+[DETAIL] S-1: **The `--not` set holds only the advertised origin hashes present in the local object store.**
+- When the branch's own same-named origin hash is missing locally, that branch alone gets "count not measured", and the exit is 2.
+- Any other advertised hash missing locally is left out. The output then names how many were missing and says the counts are upper bounds. That never changes the exit code by itself.
+- Reason: origin always advertises queue heads this clone has not fetched. An upper bound can only name too much, never call work safe that is not, and a missing queue head must not turn every run into exit 2.
+
+[DETAIL] S-2: **A `.venv` symlink at a worktree's root is not work.** An untracked entry exactly `.venv` that is a symbolic link is left out of the untracked count. The worktree's line says `.venv link not counted`. Nothing else is excluded, and `.gitignore` stays unchanged. Reason: `decisions.md` says `.venv` is not work, and lanes link it by design (`tool_state` in `scripts/stage2.py`).
+
+[DETAIL] S-3: **This slice closes bead coding-harness-fbv8, and parts (2) to (4) move to bead coding-harness-4lve.** The orchestrator filed that bead on 2026-12-10; it depends on fbv8. The Definition of Done's `Closes-Bead: coding-harness-fbv8` stands. Reason: the later slices keep an open tracker item of their own, and the merge closes what it finished.
+
+[DETAIL] S-4: **"Missing" means absent from every advertised origin head, as F2-3 counts.** Criterion 8's "absent from its same-named origin branch" reads that way. A commit that origin holds under another name, for example `backup/<branch>-<date>`, is not lost, so its branch is not named for it. Reason: the inventory exists to find work at risk. A commit on origin under any name is safe.
+
+[DETAIL] S-5: **Every checkpoint push and every `ls-remote` runs with the same three settings, in code, never in the caller's config:**
+- `core.hooksPath=/dev/null`, as `scripts/pr_sync.py` sets it;
+- `GIT_TERMINAL_PROMPT=0`, as `scripts/stage2_research_history.py` sets it;
+- a 60-second time limit.
+
+A timeout or a hook-free rejection of the push counts as a failed push under criteria 3 and 4. A timeout of `ls-remote` counts as "cannot read origin" under criterion 10. The tests plant a timeout through the injected git runner. Reason: a prompt or a slow hook must end as a reported failure, never as a wait.
+
+[DETAIL] S-6: **The push instruction stands in three places**: WORKFLOW "Hand repairs by the orchestrator", WORKFLOW "Night runs", and `prompts/04b-review-loop.md`. It covers every commit the orchestrator makes in a lane, by day or by night, not only repairs. A failed push is named, by day in the session's closing message and handover, at night in the run's handover. Reason: the two readings of criterion 6 then agree, and a hand commit is a hand commit whatever its purpose.
+
+[DETAIL] S-7: **The inventory runs at the run end and at a session handover only (criterion 13); a wake does not run it.**
+- A failed runner push is retried by that lane's next checkpoint push. It pushes `HEAD`, so the earlier commits go with it.
+- At the run end the orchestrator pushes every branch the inventory names before writing the handover. Night-run rule: "every lane branch is on origin."
+- Reason: the wake order stays as it is, and the run end already owes that check.
+
 [DETAIL] F4-6: **"The handover" in criterion 13** is the handover file the ending session writes under `docs/journal/handover/`. The documented routine is prose in `docs/WORKFLOW.md`, for the session handover and the night-run end: run the inventory and paste its whole output, or its unmeasured state, into that file. `templates/handover.md`, `scripts/handover_schema.py` and `tools/claude-code/hooks/handover.sh` stay unchanged in this slice. Reason: the hook is a protected area, and a schema field would be a handover-convention change of its own.
