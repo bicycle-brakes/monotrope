@@ -88,3 +88,18 @@ and its reinstall is his step.
 [DETAIL] **Tests never push to a real remote.** Every new test uses a local
 bare repository as `origin`. Reason: a test that reaches GitHub is neither
 repeatable nor safe.
+
+## Q-1 · Fourth spec-review round
+
+asked: 2026-12-10
+answer: "authorized — a fourth spec-review round for no-work-lost (maintainer, relayed by the watch session, 2026-12-10)"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether a fourth spec-review round may run for this change after three Opus rounds.
+  Intention: the spec, with every row of three rounds answered, gets one more review instead of being re-sliced.
+  Today: three Opus spec-review rounds gave 7, 3 and 4 rows (S-1..S-14), all answered as [DETAIL] in spec.md, Open decisions. The runner refuses round 4 without this record (job 20261210T174313Z-8b7d34). The orchestrator asked through the watch session at 18:05Z and recommended yes; the maintainer chose "Ja, vierte Runde (Empfohlen)" in the watch session's dialog at about 22:08Z.
+  Repository change: one more spec-review round on this change.
+  Architecture change: none.
+
+In the context of a spec whose three review rounds are all answered, facing a runner that allows a fourth round only on the maintainer's word, we decided to authorize one fourth spec-review round, to achieve a reviewed spec without re-slicing, accepting one more review call. — 2026-12-10
