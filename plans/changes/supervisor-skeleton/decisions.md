@@ -66,3 +66,18 @@ supervisor core (bead coding-harness-a6ns.11), not with an empty crate.
 [DETAIL] **No `cargo new`, `cargo init` or `cargo add`.** The files are
 written directly. Reason: the night allow list admits only `cargo build`,
 `check`, `clippy`, `fmt` and `test`.
+
+## Q-1 · How the three platform legs enter CI and stay out of a kit without the crate
+
+asked: 2026-12-10, night run 2026-12-10-a, through the watch session
+answer: "Neue Gate-Felder, sofort — option (a): the operating systems and the working directory become new fields of the gate list (schema_version 4), a kit without the Rust project skips the job; merge as soon as it is ready (maintainer, relayed by the watch session, 2026-12-10)"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the mechanism by which the cargo legs for macOS, Linux and Windows enter CI and stay out of a kit that lacks tools/supervisor.
+  Intention: one gate list stays the single source of CI (D-10), and a kit instance without the crate keeps a green CI.
+  Today: decisions/gates.yaml (schema_version 3) has no runner or operating-system field; generate_ci emits one ubuntu job per Python version; gates.yaml and ci.yml travel into the kit verbatim (scripts/kit/manifest.yaml). Ten Flash rows (F1-1, F2-3, F2-4, F3-2, F3-3, F4-1, F4-2, F4-7, F5-4, F5-5) wait on this. Options put: (a, recommended) new gate fields with schema_version 4, a generated job per such gate that verify needs, and a job-level presence guard on tools/supervisor/Cargo.toml; (b) a hard-coded special job in scripts/ci_gates.py; (c) a separate hand-written workflow with its own required check. The watch session had recommended merging only after the kit proof of 2026-12-21 (bead 04fj.1) and named the risk of a schema change shortly before it; the maintainer chose "sofort".
+  Repository change: decisions/gates.yaml schema_version 4 with a runners list and a working directory; scripts/ci_gates.py validates and generates them; the summary job `verify` needs the new job; the job skips itself where tools/supervisor/Cargo.toml is absent.
+  Architecture change: the gate schema gains an operating-system axis.
+
+In the context of a gate list that cannot name an operating system, facing three platform legs that must gate CI here and stay inert in a kit, we decided on new gate fields with schema_version 4 and a presence guard on the crate, merged as soon as ready, to achieve one list for all CI, accepting a schema change before the kit proof of 2026-12-21. — 2026-12-10

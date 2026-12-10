@@ -93,3 +93,23 @@ The Flash spec round of 2026-12-10 (deepseek-v4.1-flash, 27 rows) asked six ques
 - The `rustfmt` and `clippy` components serve the orchestrator's local `cargo fmt` and `cargo clippy` runs in this slice. No CI step consumes them yet.
 
 [DETAIL] F3-4: **The local locked release build and tests are recorded in `plan.md`**, as one line naming the commit, the commands `cargo build --release --locked` and `cargo test --locked`, both run in `tools/supervisor/`, and their exit codes. The phase-6 review checks that line against the reviewed head.
+
+[DETAIL] F1-1: **A crate-absent kit keeps its CI green through a job-level guard** (decisions.md Q-1): the platform job's first step tests for `tools/supervisor/Cargo.toml` and ends the job successfully without running cargo when it is absent, and the `verify` summary accepts that success; nothing is regenerated in the kit.
+
+[DETAIL] F2-3: **The gate list names the platforms** (Q-1): `decisions/gates.yaml` moves to `schema_version: 4` with an optional `runners` list (`macos-latest`, `ubuntu-latest`, `windows-latest`) and an optional `workdir`; `generate_ci` emits one job with that runner matrix per such gate, and the `verify` summary job needs it next to `gates`.
+
+[DETAIL] F2-4: **The gate travels into every kit and is inert there** (Q-1): `decisions/` and `ci.yml` keep travelling as a pair; the job's presence guard on `tools/supervisor/Cargo.toml` replaces any new placement value, and the placement vocabulary stays `hosted`, `writer`, `both`.
+
+[DETAIL] F3-2: **Reading (b)** (Q-1): the job is declared in every copy and guards itself on `tools/supervisor/Cargo.toml`; the generator never omits it, so a kit's ci-drift gate stays green.
+
+[DETAIL] F3-3: **The schema version moves to 4** (Q-1, the maintainer's governance act): `scripts/ci_gates.py` validates `runners` and `workdir` as known keys, refuses a schema_version 3 file that uses them, and the `verify` summary learns the aggregate by needing the new job.
+
+[DETAIL] F4-1: **Reading A** (Q-1): a new gate field and a second generated job; `schema_version`, the gate catalogue, the `gate-schema` validator's field list and the summary job's `needs` all move in this change.
+
+[DETAIL] F4-2: **A condition on the generated job** (Q-1): the job skips its cargo steps where `tools/supervisor/Cargo.toml` is absent; no kit-only generation path and no manifest filter.
+
+[DETAIL] F4-7: **The new gate is `supervisor-platforms`** with `cost: minutes`, `enforcement: block` and `floor: false`; it gets a catalogue row in `docs/governance/gate-catalog.md` and a mutation test `test_supervisor_platforms_goes_red_when_a_platform_leg_fails` in `tests/test_ci.py`.
+
+[DETAIL] F5-4: **Reading A** (Q-1): the three legs are declared in `decisions/gates.yaml` as one gate with `runners`, so `--list`, the committed catalogue, `--check-schema` and the generator all carry it; AC7's local suppression uses `placement: hosted`.
+
+[DETAIL] F5-5: **Reading B** (Q-1): the travelled workflow keeps the job; its steps do not run where `tools/supervisor/Cargo.toml` is absent, and no kit step regenerates `ci.yml`.
