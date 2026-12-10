@@ -69,7 +69,7 @@ Checkpoint work is pushed promptly and a read-only inventory exposes work not ye
 
 ## Definition of Done
 
-- `make verify` green; the pull request includes `docs/WORKFLOW.md`, `prompts/04b-review-loop.md` and the implementation and tests named in the plan.
+- `make verify` green; the pull request includes `docs/WORKFLOW.md`, `prompts/04b-review-loop.md`, `tools/claude-code/skills/handover/SKILL.md` ([DETAIL] S-9) and the implementation and tests named in the plan.
 - Protected areas and non-goals are checked against the pull-request file list.
 - The pull request closes bead `coding-harness-fbv8` and its last commit carries `Closes-Bead: coding-harness-fbv8`.
 - Special runs: none.
@@ -138,5 +138,21 @@ A timeout or a hook-free rejection of the push counts as a failed push under cri
 - A failed runner push is retried by that lane's next checkpoint push. It pushes `HEAD`, so the earlier commits go with it.
 - At the run end the orchestrator pushes every branch the inventory names before writing the handover. Night-run rule: "every lane branch is on origin."
 - Reason: the wake order stays as it is, and the run end already owes that check.
+
+[DETAIL] S-8: **At the run end the orchestrator pushes only the run's own lane branches**, the branches of the worktrees listed in the run's `lanes.txt`. Every other branch the inventory names is only listed in the handover. Before the inventory the orchestrator runs `git fetch origin`, so a lane merged that night is not counted again from a stale clone. The fetch is the orchestrator's step, not the inventory's, and the inventory stays read-only. Reason: another session's branches and the maintainer's local branches are not the run's to publish, and a fetch turns S-1's upper bounds into exact counts for the lanes that get pushed.
+
+[DETAIL] S-9: **Criterion 13 covers both routines a session uses**: the WORKFLOW prose and the `/handover` skill, `tools/claude-code/skills/handover/SKILL.md`.
+- The skill's step 2 keeps its upstream reading, named as that reading.
+- It gains one step that runs the inventory and pastes its output, or its unmeasured state.
+- The skill file joins the Definition of Done's file list, and the pull request says the maintainer reinstalls it after the merge.
+- `AGENTS.md` stays unchanged: its handover bullet points to the skill.
+- Reason: a session ending through `/handover` must not skip the inventory, and the `--spec-review-inventory` precedent changed WORKFLOW and the skill together.
+
+[DETAIL] S-10: **The push-failure append runs under the loop record's lock.**
+- When the checkpoint's caller already holds that lock (`repair` holds it for its whole run), the append uses it through the existing `lock_held` path and takes no second `flock`.
+- Otherwise the append takes the lock itself.
+- When the lock is refused, the append is skipped with the second standard-error line of F1-5.
+- The criterion-4 test covers both: a `repair` checkpoint with the lock held, and a draft checkpoint with a record and no lock held.
+- Reason: the one verb that has a record must be able to write to it.
 
 [DETAIL] F4-6: **"The handover" in criterion 13** is the handover file the ending session writes under `docs/journal/handover/`. The documented routine is prose in `docs/WORKFLOW.md`, for the session handover and the night-run end: run the inventory and paste its whole output, or its unmeasured state, into that file. `templates/handover.md`, `scripts/handover_schema.py` and `tools/claude-code/hooks/handover.sh` stay unchanged in this slice. Reason: the hook is a protected area, and a schema field would be a handover-convention change of its own.
