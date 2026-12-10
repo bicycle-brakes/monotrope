@@ -64,3 +64,5 @@ Explore fallback: Stage 1, Claude Code plan endpoint, `claude-haiku-5-5`; Stage 
 2026-12-10 15:42:37–15:55:08 UTC, 751 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-10 15:55:35–15:56:25 UTC, 50 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-10 16:01:20–16:31:55 UTC, 1835 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it · measured by the runner
+2026-12-10 19:24:16–19:48:25 UTC, 1449 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-10 19:48:47–20:12:16 UTC, 1409 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
