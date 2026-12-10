@@ -258,6 +258,17 @@ def test_class_target_refuses_unknown_step(tmp_path: Path) -> None:
         model_registry.load(registry_root(tmp_path, data))
 
 
+@pytest.mark.parametrize("target", [[], {"step": "review"}, 1, None])
+def test_class_target_refuses_non_string_with_named_error(tmp_path: Path, target: object) -> None:
+    data = registry_data()
+    data["steps"]["explore"]["by_class"]["bounded"] = target
+    try:
+        with pytest.raises(model_registry.RegistryError, match=r"steps\.explore\.by_class\.bounded"):
+            model_registry.load(registry_root(tmp_path, data))
+    except TypeError as error:
+        pytest.fail(f"non-string class target must raise a named RegistryError: {error}")
+
+
 def test_registry_resolution_returns_declared_records_without_dispatch(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

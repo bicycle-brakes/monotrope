@@ -1386,7 +1386,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | `scripts/model_registry.py::_steps` | If an `explore.by_class` target is a YAML list or mapping, loading the registry raises `TypeError: unhashable type` instead of a named `RegistryError`. The malformed target is refused without identifying its section or record. Mechanism: unvalidated-dispatch-target; Choke point: `scripts/model_registry.py::_steps` (criterion 2) | Codex | taken — a class target that is no string is refused with a RegistryError that names the section and the record, before it is looked up | — |
+| F-1 | MAJOR | SPEC | base | `scripts/model_registry.py::_steps` | If an `explore.by_class` target is a YAML list or mapping, loading the registry raises `TypeError: unhashable type` instead of a named `RegistryError`. The malformed target is refused without identifying its section or record. Mechanism: unvalidated-dispatch-target; Choke point: `scripts/model_registry.py::_steps` (criterion 2) | Codex | fixed — tests/test_model_registry_admission.py::test_class_target_refuses_non_string_with_named_error | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -1396,3 +1396,7 @@ Reviewed commit: ada057295525129cc716faaf9c7e1d4c1e55dcbc
 
 Phase 6 verdict: codex 01a25d82-9ac1-7f81-a820-d2f50c2ff5c5, 2026-12-10
 Reviewer session: codex 01a25d82-9ac1-7f81-a820-d2f50c2ff5c5 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7335 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged

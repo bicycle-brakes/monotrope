@@ -151,7 +151,7 @@ def _steps(steps: object, declared: _Declaration) -> None:
     by_class = _mapping(explore["by_class"], "steps.explore.by_class")
     _keys(by_class, "steps.explore.by_class", CLASSES)
     for klass, target in by_class.items():
-        if target != "research_swarm" and target not in steps:
+        if not isinstance(target, str) or (target != "research_swarm" and target not in steps):
             raise RegistryError(
                 f"steps.explore.by_class.{klass} must name a declared step or research_swarm: {target!r}"
             )
