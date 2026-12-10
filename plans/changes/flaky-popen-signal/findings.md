@@ -396,3 +396,229 @@ Stage-2 call, 2026-12-10: repair · attempt 3 · route stage-1 · endpoint claud
 > stand_in_log_guard.RawStandInLogAccess: raw os.open of the declared stand-in counter calls.jsonl.counts.json at <repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py:168: use atomic_test_log.append_counted
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flaky-popen-signal/attempt-3-20261210T221051597490Z-ab2bc451.md
 > ```
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1569 files, 7542 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flaky-popen-signal/plan.md, plans/changes/flaky-popen-signal/spec.md — unchanged
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>         assert self.children, "the signal never landed during process creation"
+>         for pid in self.children:
+> >           with pytest.raises(ChildProcessError):
+> E           Failed: DID NOT RAISE <class 'ChildProcessError'>
+>
+> tests/test_stage2.py:32673: Failed
+> ----------------------------- Captured stderr call -----------------------------
+> interrupted: the run stopped; 1 running program group(s) killed.
+> =============================== warnings summary ===============================
+> tests/test_stage2.py::test_a_signal_during_process_creation_leaves_no_child[True-SIGTERM]
+> tests/test_stage2.py::test_a_signal_during_process_creation_leaves_no_child[True-SIGINT]
+>   <repo>/.venv/lib/python3.12/site-packages/_pytest/threadexception.py:82: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-1 (timed_launch)
+>   
+>   Traceback (most recent call last):
+>     File "<repo>/scripts/stage2.py", line 1279, in launch
+>       raise NotStarted("the runner was interrupted during launch")
+>   stage2.NotStarted: the runner was interrupted during launch
+>   
+>   During handling of the above exception, another exception occurred:
+>   
+>   Traceback (most recent call last):
+>     File "<repo>/scripts/stage2.py", line 1291, in launch
+>       verify_lock.signal_group(process.pid, registered=_LIVE_GROUPS)
+>     File "<repo>/scripts/verify_lock.py", line 1292, in signal_group
+>       os.killpg(leader, signum)
+>   PermissionError: [Errno 1] Operation not permitted
+>   
+>   The above exception was the direct cause of the following exception:
+>   
+>   Traceback (most recent call last):
+>     File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+>       self.run()
+>     File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/threading.py", line 1012, in run
+>       self._target(*self._args, **self._kwargs)
+>     File "<repo>/tests/test_stage2.py", line 32643, in timed_launch
+>       stage2.launch(self.SLEEP_ARGV, tmp_path, {"PATH": "/usr/bin:/bin"}, timeout=60)
+>     File "<repo>/scripts/stage2.py", line 1308, in launch
+>       raise CallFailed(f"{command[0]} could not be started: {scrub(str(error), secret)}") from error
+>   stage2.CallFailed: /bin/sleep could not be started: [Errno 1] Operation not permitted
+>   
+>     warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+>
+> tests/test_stage2.py::test_cancellation_during_timed_launch_stops_and_reaps_the_child[True-SIGTERM]
+>   <repo>/.venv/lib/python3.12/site-packages/_pytest/threadexception.py:82: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-2 (timed_launch)
+>   
+>   Traceback (most recent call last):
+>     File "<repo>/scripts/stage2.py", line 1279, in launch
+>       raise NotStarted("the runner was interrupted during launch")
+>   stage2.NotStarted: the runner was interrupted during launch
+>   
+>   During handling of the above exception, another exception occurred:
+>   
+>   Traceback (most recent call last):
+>     File "<repo>/scripts/stage2.py", line 1291, in launch
+>       verify_lock.signal_group(process.pid, registered=_LIVE_GROUPS)
+>     File "<repo>/scripts/verify_lock.py", line 1292, in signal_group
+>       os.killpg(leader, signum)
+>   PermissionError: [Errno 1] Operation not permitted
+>   
+>   The above exception was the direct cause of the following exception:
+>   
+>   Traceback (most recent call last):
+>     File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+>       self.run()
+>     File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/threading.py", line 1012, in run
+>       self._target(*self._args, **self._kwargs)
+>     File "<repo>/tests/test_stage2.py", line 32643, in timed_launch
+>       stage2.launch(self.SLEEP_ARGV, tmp_path, {"PATH": "/usr/bin:/bin"}, timeout=60)
+>     File "<repo>/scripts/stage2.py", line 1308, in launch
+>       raise CallFailed(f"{command[0]} could not be started: {scrub(str(error), secret)}") from error
+>   stage2.CallFailed: /bin/sleep could not be started: [Errno 1] Operation not permitted
+>   
+>     warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_a_signal_during_process_creation_leaves_no_child[True-SIGINT]
+> FAILED tests/test_stage2.py::test_cancellation_during_timed_launch_stops_and_reaps_the_child[True-SIGTERM]
+> FAILED tests/test_stage2.py::test_cancellation_during_timed_launch_stops_and_reaps_the_child[True-SIGINT]
+> 3 failed, 8 passed, 3 warnings in 1.77s
+>
+> Standard error, last lines:
+> Exception ignored in atexit callback: <function cleanup_numbered_dir at 0x107f6d4e0>
+> Traceback (most recent call last):
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 372, in cleanup_numbered_dir
+>     try_cleanup(path, consider_lock_dead_if_created_before)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 341, in try_cleanup
+>     maybe_delete_a_numbered_dir(path)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 293, in maybe_delete_a_numbered_dir
+>     rm_rf(garbage)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 168, in rm_rf
+>     shutil.rmtree(str(path), onexc=onerror)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 759, in rmtree
+>     _rmtree_safe_fd(stack, onexc)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 674, in _rmtree_safe_fd
+>     topfd = os.open(name, os.O_RDONLY | os.O_NONBLOCK, dir_fd=dirfd)
+>             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+>   File "<repo>/tests/stand_in_log_guard.py", line 134, in os_open
+>     check(path, "os.open")
+>   File "<repo>/tests/stand_in_log_guard.py", line 119, in check
+>     raise RawStandInLogAccess(message)
+> stand_in_log_guard.RawStandInLogAccess: raw os.open of the declared stand-in counter calls.jsonl.counts.json at <repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py:168: use atomic_test_log.append_counted
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flaky-popen-signal/attempt-1-20261210T222055740670Z-c3067529.md
+> ```
+
+Stage-2 call, 2026-12-10: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1569 files, 7544 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flaky-popen-signal/plan.md, plans/changes/flaky-popen-signal/spec.md — unchanged
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_archive_closed_changes.py`, `tests/test_enqueue_pr.py`, `tests/test_frontmatter_current.py`, `tests/test_plans_registry_branches.py`, `tests/test_pr_sync.py`, `tests/test_research_synthesis.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_swarm.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flaky-popen-signal/attempt-2-20261210T222055740670Z-c3067529.md
+> ```
+
+Stage-2 call, 2026-12-10: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1569 files, 7553 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +23 -2
+> - `tests/test_stage2.py` +28 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flaky-popen-signal/plan.md, plans/changes/flaky-popen-signal/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/threading.py:999: in start
+>     self._started.wait()
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/threading.py:655: in wait
+>     signaled = self._cond.wait(timeout)
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/threading.py:355: in wait
+>     waiter.acquire()
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> signum = 15
+> _frame = <frame at 0x11ca3dc40, file '/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/threading.py', line 369, code wait>
+>
+>     def _terminate(signum: int, _frame: object) -> None:
+> >       raise Terminated(signum)
+> E       stage2.Terminated: SIGTERM
+>
+> scripts/stage2.py:17304: Terminated
+>
+> During handling of the above exception, another exception occurred:
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6765/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10935d520>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6765/popen-gw1/test_a_signal_during_process_c1')
+> signum = 'SIGTERM', worker = True
+>
+>     @pytest.mark.parametrize("signum", ["SIGTERM", "SIGINT"])
+>     @pytest.mark.parametrize("worker", [False, True])
+>     def test_a_signal_during_process_creation_leaves_no_child(
+>         world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, signum: str, worker: bool
+>     ) -> None:
+>         """F6-8, controlled: the real signal lands between fork/exec and Popen's return - in a worker
+>         the launch is held until kill_live has begun. Whichever of kill_live and the launch's own
+>         recheck stops the child, the verdict is the child's own state, never a sleep, a retry or a
+>         wider watchdog."""
+>         instrument = SignalDuringCreation(monkeypatch, signum, worker)
+>         try:
+>             if signum == "SIGINT":
+>                 with pytest.raises(KeyboardInterrupt):
+>                     instrument.run(world, monkeypatch, tmp_path, worker)
+>             else:
+> >               assert instrument.run(world, monkeypatch, tmp_path, worker) == 143
+>
+> tests/test_stage2.py:32697: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> tests/test_stage2.py:32663: in run
+>     return world.run("explore")
+> tests/test_stage2.py:469: in run
+>     return stage2.main([*argv, *options, "--root", str(self.root)])
+> scripts/stage2.py:17292: in main
+>     killed = kill_live()
+> tests/test_stage2.py:32629: in kill_live
+>     return real_kill_live()
+> scripts/stage2.py:1174: in kill_live
+>     raise denied
+> scripts/stage2.py:1167: in kill_live
+>     if verify_lock.signal_group(group, registered=_LIVE_GROUPS):
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> leader = 37350, signum = <Signals.SIGKILL: 9>, registered = set()
+>
+>     def signal_group(leader: int, signum: int = signal.SIGKILL, registered: Container[int] | None = None) -> bool:
+>         """Signal the process group `leader` leads; return whether a signal was sent.
+>     
+>         With `registered`, the group is signalled only while `leader` is still in it, so a group whose
+>         owner already reaped it and unregistered it is skipped (its id may have been reused). The caller
+>         holds the lock that guards `registered` across this call, which keeps the check and the signal
+>         one step for every other thread. A group that no longer exists (`ProcessLookupError`) is skipped;
+>         any other `OSError`, such as `PermissionError` for a group this process may not signal, is
+>         raised to the caller.
+>         """
+>         if registered is not None and leader not in registered:
+>             return False
+>         try:
+> >           os.killpg(leader, signum)
+> E           PermissionError: [Errno 1] Operation not permitted
+>
+> scripts/verify_lock.py:1292: PermissionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_a_signal_during_process_creation_leaves_no_child[True-SIGINT]
+> FAILED tests/test_stage2.py::test_a_signal_during_process_creation_leaves_no_child[True-SIGTERM]
+> 2 failed, 11 passed in 19.01s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flaky-popen-signal/attempt-3-20261210T222055740670Z-c3067529.md
+> ```

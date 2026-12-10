@@ -889,6 +889,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/drift-lane-branches/plan.md`](changes/drift-lane-branches/plan.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/research.md`](changes/drift-lane-branches/research.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/spec.md`](changes/drift-lane-branches/spec.md) | draft | none | 2026-11-21 | coding-harness-l54q |
+| [`changes/flaky-popen-signal/assessment.md`](changes/flaky-popen-signal/assessment.md) | draft | none | 2026-12-10 | coding-harness-oag7 |
 | [`changes/flaky-popen-signal/decisions.md`](changes/flaky-popen-signal/decisions.md) | draft | none | 2026-11-21 | coding-harness-oag7 |
 | [`changes/flaky-popen-signal/findings.md`](changes/flaky-popen-signal/findings.md) | draft | none | 2026-11-21 | coding-harness-oag7 |
 | [`changes/flaky-popen-signal/plan.md`](changes/flaky-popen-signal/plan.md) | draft | none | 2026-11-21 | coding-harness-oag7 |
