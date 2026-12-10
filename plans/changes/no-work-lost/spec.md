@@ -175,3 +175,13 @@ The test plants a non-fast-forward rejection on the local bare origin and assert
 - Reason: the skill serves three repositories, and parked lanes lag far behind main.
 
 [DETAIL] F4-6: **"The handover" in criterion 13** is the handover file the ending session writes under `docs/journal/handover/`. The documented routine is prose in `docs/WORKFLOW.md`, for the session handover and the night-run end: run the inventory and paste its whole output, or its unmeasured state, into that file. `templates/handover.md`, `scripts/handover_schema.py` and `tools/claude-code/hooks/handover.sh` stay unchanged in this slice. Reason: the hook is a protected area, and a schema field would be a handover-convention change of its own.
+
+[DETAIL] S-15: **S-1 prevails over F2-7.** An advertised hash missing locally that is not the branch's own same-named hash leaves the count measured as an upper bound, with exit 1 when the branch is at risk; F2-7's "count not measured" with exit 2 applies only when the branch's own count cannot be computed at all. For the input given: `feat/x` is named absent with 2 (an upper bound), exit 1.
+
+[DETAIL] S-16: **The retry is best effort** (reading A). The lane's next job starts whatever the retry's outcome; a push that fails again is named again in the handover and in the run-end inventory. A non-fast-forward rejection is cured by the existing step "merge main into a lane before its next job" (fetch, then merge the lane's origin branch), not by a new step; the retry belongs to the existing step "serve free lanes", so the wake order of S-7 stays as it is.
+
+[DETAIL] S-17: **AC 7 is refuted by a stale read too.** A test moves or deletes origin's `feat/x` after the last fetch, so `refs/remotes/origin/feat/x` still shows the old hash; the inventory must report origin's current state from a fresh `git ls-remote`, and a build that reads `refs/remotes/origin/*` fails it.
+
+[DETAIL] S-18: **A daily handover of a multi-day run is a session handover, not a run end** (reading A). Its pull request carries the inventory's output; S-8's fetch and pushes and S-13's second run come only before the run end. The daily routine runs the inventory script itself, so it does not depend on the Claude Code `/handover` skill.
+
+[DETAIL] S-19: **A push the night profile denies is a denied step, not a failed push** (reading B). It is recorded with the command and the deny in the handover, under "Needed from the maintainer", and never retried at night; the lane's other work goes on, and the run-end inventory names the branch as missing on origin. No other route around the deny is taken.
