@@ -93,3 +93,5 @@ Inspect the detached verification job's exit and output with `python3 scripts/jo
 2026-12-10 13:34:23–13:52:08 UTC, 1066 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-10 16:00:52–16:31:58 UTC, 1867 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-10 16:32:20–16:33:36 UTC, 76 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-10 22:27:46–22:28:59 UTC, 74 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-10 22:29:47–22:31:17 UTC, 90 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner

@@ -549,3 +549,33 @@ Spec review commit: a90f8ff7f230f160915d391f14305e9e25a4e294
 | O4-1 | [AMBIGUITY] | SPEC | base | spec.md AC6, AC12; decisions.md Q-7 ("Q-1 and Q-6 hold as long as the 1.9.0 bundle also lacks the struck ids"); plan.md steps 0 and 5; model-endpoints.yaml:301, :314, :327, :402, :414 | The spec does not say what happens when the installed 1.9.0 bundle carries one of the five struck ids again. Q-7 makes the strikes hold only while the 1.9.0 bundle lacks them, and plan step 0 measures exactly that. AC6 marks all five without that condition, and AC12's stop list does not name the case. The `grund` lines already written give "the Pi 1.8.0 bundle no longer carries it" as the reason, and an implementation attempt may not edit the file (plan step 5). Input: the 1.9.0 `opencode-go.json` holds `step-5-preview`, or `glm-5.2`, whose Q-6 strike rested only on the 1.8.0 bundle lacking it. Reading A: AC6 applies as written. The id stays marked `uebersprungen` with a reason about a version the repository never ships, and the change ships. Reading B: under Q-7 that strike does not hold on 1.9.0, so the build stops and goes to the maintainer. One reading ships and the other stops, and no criterion goes red under either. | Opus | taken — answered by the orchestrator as [DETAIL] O4-1 in spec.md, Open decisions | — |
 | O4-2 | [AMBIGUITY] | SPEC | base | spec.md AC12 and the paragraph after AC14 ("An asserted ID changes only if absent from the 1.9.0 bundle"); decisions.md Q-7 ("An id the 1.9.0 bundle drops beyond them ... stops the build"); plan.md step 0; tests/test_pi_contract.py:830, :1554; model-endpoints.yaml:233-242, :377-380 | Q-7 adds a stop that the spec does not carry, and the spec's permitted update contradicts it. AC12 stops only when a contract fails beyond the permitted updates, and the paragraph lets an asserted id that is absent from the 1.9.0 bundle be replaced. `test_real_opencode_provider_contracts` checks only eligible `review_ladder` rungs (`stage2.ladder`). A declared id that is marked `uebersprungen`, or held only for `research`, is never checked against the bundle. Inputs: the 1.9.0 bundle lacks `kimi-k3.1-pro` (asserted at :830, declared but `uebersprungen` since 2026-10-30). Or it lacks `step-5` or `glm-5.4` (asserted on this branch, carried by the 1.8.0 bundle). Or it lacks `longcat-2.0` (declared with `purposes: [research]` and unmarked, listed only under the old pin in the 2026-12-09 measurement). Reading A (the spec): the asserted id is replaced from the bundle, the unchecked declaration stays as a protected area, every contract is green, and the change ships. Reading B (Q-7, plan step 0): the id is dropped beyond the five strikes, so the build stops and is reported. The spec also does not say whether "drops" is measured against the 1.8.0 bundle or against the declaration. One reading ships and the other ships nothing. | Opus | taken — answered by the orchestrator as [DETAIL] O4-2 in spec.md, Open decisions | — |
 | O4-3 | [AMBIGUITY] | SPEC | base | spec.md, the paragraph after AC14 ("A model-list comment records the five removed IDs, Q-1 and Q-6 and their date"); Open decisions, [DETAIL] Q-9; plan.md step 5; model-endpoints.yaml:189-211 | The body still requires a model-list comment naming the five "removed" ids. The Q-9 detail says there is no `modelle` list to carry it, and that it supersedes O2-4, which only placed that comment and had the tests assert it. Under Q-9 nothing is removed, and the committed file has no comment naming the five ids with Q-1, Q-6 and 2026-12-10. Reading A: Q-9 voids the sentence, so a pull request without such a comment is complete. Reading B: only O2-4's placement fell away and the requirement stands. A comment naming the five ids, Q-1, Q-6 and the date must then be added elsewhere in the `opencode-go` block, which is an edit plan step 5 forbids an implementation attempt to make. Input: the branch's `model-endpoints.yaml` as it stands. Phase 6 accepts it under A and finds a missing requirement under B, and no criterion goes red under either reading. | Opus | taken — answered by the orchestrator as [DETAIL] O4-3 in spec.md, Open decisions | — |
+
+Stage-2 call, 2026-12-10: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1569 files, 7550 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_pi_contract.py::test_real_catalog_move_uses_locked_pi_1_9_0` (written)
+> `tests/test_pi_pin_1_9_0.py::test_pi_1_9_0_go_declarations_remove_obsolete_models` (written)
+> `tests/test_pi_pin_1_9_0.py::test_pi_1_9_0_keeps_free_exclusions` (written)
+> `tests/test_pi_pin_1_9_0.py::test_pi_1_9_0_new_free_models_follow_suffix_policy` (written)
+> ```
+
+Stage-2 call, 2026-12-10: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1569 files, 7553 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_pi_contract.py::test_real_catalog_move_uses_locked_pi_1_9_0` (written)
+> `tests/test_pi_pin_1_9_0.py::test_pi_1_9_0_go_declarations_remove_obsolete_models` (written)
+> `tests/test_pi_pin_1_9_0.py::test_pi_1_9_0_keeps_free_exclusions` (written)
+> `tests/test_pi_pin_1_9_0.py::test_pi_1_9_0_new_free_models_follow_suffix_policy` (written)
+> ```
