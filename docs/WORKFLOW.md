@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-09
+updated: 2026-12-11
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1876,7 +1876,8 @@ wrapper (ADR 0019), never a global `pi`. `--handover <path>` names another
 handover inside the worktree; without it the change's own `handover.md` under
 `plans/changes/<change>/` is the first prompt. The file must be a readable,
 nonempty UTF-8 regular file inside the dedicated worktree; the prompt is bounded
-at 32 KiB and the whole command at 64 KiB.
+at 32 KiB, the launch file's content at 64 KiB and the command typed into
+Terminal at 1,023 UTF-8 bytes (see the launch files below).
 
 A session runs only in the change's own dedicated worktree
 (`<main checkout>/.claude/worktrees/<change>`, attached branch, that directory
@@ -1919,9 +1920,17 @@ One audit line goes into the change's `findings.md` per attempt, first with
 (the file's `updated:` date follows the write; no other line changes) Accepted means Terminal took the command, nothing
 more: whether the CLI started, authenticated or answered shows in the new
 window, and a missing CLI or `osascript` is refused beforehand as a
-prerequisite. The runner's launch files live in a fresh private directory under
-the gitignored `.stage2-sessions/` in the worktree; they carry the launch script
-and, for Pi, the policy extension, no prompt and no credential. A refused or failed attempt, or one
+prerequisite. Terminal is told one short command, at most 1,023 UTF-8 bytes
+(its input line takes 1,024 including the newline), with no prompt text and no
+environment values in it: it verifies the SHA-256 digest of the local launch
+file, which the typed line itself carries, and only then runs that file. The
+runner's launch files live in a fresh owner-only private directory under the
+gitignored `.stage2-sessions/` in the worktree; they carry the AppleScript, the
+prompt-bearing launch file `terminal-session.sh` (mode 0700, the whole quoted
+command, its content at most 64 KiB, so the first prompt of at most 32 KiB
+arrives as one CLI argument) and, for Pi, the policy extension; they hold the
+prompt but no copied credential. A change to the launch file between the digest
+check and its execution is not excluded. A refused or failed attempt, or one
 stopped before the dispatch, removes its directory, an accepted one keeps it for the session to load, and
 nothing user-owned there is ever written or deleted. The runner reads no
 credential file, copies no caller token, hands Pi no key and sets no Pi agent

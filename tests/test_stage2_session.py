@@ -22,12 +22,14 @@ variant at a time and named in the test.
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import io
 import json
 import os
 import re
 import shlex
 import shutil
+import stat
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -100,8 +102,12 @@ record = {"name": name, "path": sys.argv[0], "argv": argv, "env": dict(os.enviro
 append_record(log, record)
 
 if step.get("exec_command") and len(argv) >= 2:
-    done = subprocess.run(["/bin/sh", "-c", argv[1]], capture_output=True, text=True)
-    append_record(log, {"name": "sh", "stdout": done.stdout, "returncode": done.returncode})
+    # Terminal's input line takes 1,024 bytes including the newline; the excess is dropped before any shell runs it.
+    if len(argv[1].encode("utf-8")) + 1 > 1024:
+        append_record(log, {"name": "sh", "stdout": "", "returncode": None, "dropped": True})
+    else:
+        done = subprocess.run(["/bin/sh", "-c", argv[1]], capture_output=True, text=True)
+        append_record(log, {"name": "sh", "stdout": done.stdout, "returncode": done.returncode})
 
 sys.stdout.write(step.get("stdout", ""))
 sys.stderr.write(step.get("stderr", ""))
@@ -185,6 +191,14 @@ class World:
     def script_file(self) -> Path:
         (policy,) = [p for p in self.policies() if p.is_dir()]
         return policy / stage2_session.SCRIPT_NAME
+
+    def launcher_file(self) -> Path:
+        (policy,) = [p for p in self.policies() if p.is_dir()]
+        return policy / stage2_session.LAUNCHER_NAME
+
+    def launcher_text(self) -> str:
+        """The prompt-bearing launch file's content: the command Terminal's shell finally runs."""
+        return self.launcher_file().read_text(encoding="utf-8")
 
     def command(self) -> str:
         (call,) = self.calls("osascript")
@@ -372,7 +386,7 @@ def test_only_stand_ins_answer_the_session() -> None:
 def test_a_session_dispatches_from_the_dedicated_worktree(world: World) -> None:
     assert world.run() == 0
     assert world.calls("codex") == [], "the runner locates the CLI; Terminal, not the runner, starts it"
-    assert world.command().startswith(f"cd {shlex.quote(str(world.tree))} ")
+    assert world.launcher_text().startswith(f"cd {shlex.quote(str(world.tree))} ")
 
 
 @pytest.mark.parametrize(
@@ -431,7 +445,8 @@ def test_the_refusal_reason_reaches_the_caller(world: World, capsys: pytest.Capt
 def test_a_plain_codex_model_selects_the_codex_transport(world: World) -> None:
     assert world.run() == 0
     assert "endpoint openai-codex" in world.text()
-    assert "--sandbox workspace-write" in world.command()
+    # The flags stand in the launch file the terminal command runs (session-launch-length).
+    assert "--sandbox workspace-write" in world.launcher_text()
 
 
 def test_codex_session_ignores_unrelated_go_purpose_mismatch(world: World) -> None:
@@ -451,7 +466,7 @@ def test_a_declared_go_model_selects_the_pi_transport(world: World) -> None:
     world.script(pi=pi_steps())
     assert world.run(model=GO_MODEL) == 0
     assert "endpoint opencode-go" in world.text()
-    assert f"--model {GO_MODEL}" in world.command()
+    assert f"--model {GO_MODEL}" in world.launcher_text()
     assert world.calls("opencode") == [], "the id names the endpoint; the OpenCode CLI is never called"
 
 
@@ -868,7 +883,7 @@ def test_codex_is_dispatched_interactively_with_its_exact_safety_flags(world: Wo
     assert world.calls("codex")[0]["cwd"] == str(world.tree)
     (sh_record,) = [call for call in world.calls() if call["name"] == "sh"]
     assert sh_record["returncode"] == 0
-    words = shlex.split(world.command())
+    words = shlex.split(world.launcher_text())
     assert words[:5] == ["cd", str(world.tree), "&&", "exec", "/usr/bin/env"], "env is absolute, not looked up"
     assert words.count(str(world.bin / "codex")) == 1, "the CLI is named once"
     assert words[words.index(str(world.bin / "codex")) + 1 :] == argv, "Terminal runs the CLI with exactly this argv"
@@ -911,6 +926,7 @@ def test_pi_is_dispatched_interactively_with_the_policy_extension(world: World) 
     assert extension.read_bytes() == stage2_session.POLICY_SOURCE.read_bytes(), "the copy is the tested source"
     assert {p.name for p in extension.parent.iterdir()} == {
         stage2_session.SCRIPT_NAME,
+        stage2_session.LAUNCHER_NAME,
         stage2_session.POLICY_FILE,
         stage2_session.MODEL_SIDECAR,
     }
@@ -927,7 +943,7 @@ def test_all_session_pi_launches_use_repository_wrapper(world: World) -> None:
     assert version["path"] == wrapper, "the pin check resolved Pi from PATH"
     assert readback["path"] == wrapper, "the confirm-load bypassed the repository wrapper"
     assert launch["path"] == wrapper, "the Terminal dispatch bypassed the repository wrapper"
-    assert wrapper in world.command(), "Terminal was not told the repository wrapper"
+    assert wrapper in world.launcher_text(), "the launch file does not name the repository wrapper"
     # the fault: the PATH pi stand-in exists, and nothing called it
     assert (world.bin / "pi").is_file()
     assert not [call for call in world.calls("pi") if call["path"] == str(world.bin / "pi")]
@@ -1007,6 +1023,328 @@ def test_hostile_prompt_text_stays_data(world: World) -> None:
     assert not (world.tree / "PWNED-escape").exists(), "an extra command ran in the launch stand-in"
     script = world.script_file().read_text(encoding="utf-8")
     assert script == stage2_session.APPLESCRIPT and "PWNED" not in script, "the prompt reached the AppleScript source"
+
+
+# ---------------------------------------------------------------------------
+# The short typed command and the prompt-bearing launch file (plans/changes/session-launch-length)
+# ---------------------------------------------------------------------------
+
+TAIL = "TAIL-END-SENTINEL"
+GO_STEPS_PER_RUN = [PI_VERSION_STEP, PI_HELP_STEP]
+
+
+def exact_handover(world: World, size: int, unit: str) -> str:
+    """A handover whose assembled prompt is exactly `size` UTF-8 bytes and ends in a sentinel."""
+    tail = TAIL.encode("utf-8")
+    overhead = len(expected_prompt(world, TAIL).encode("utf-8")) - len(tail)
+    room = size - overhead - len(tail)
+    body = unit * (room // len(unit.encode("utf-8")))
+    body += "a" * (room - len(body.encode("utf-8")))
+    return body + TAIL
+
+
+def start_one(world: World, transport: str, *, exec_command: bool) -> int:
+    """One launch of the transport with the osascript stand-in set to run (or only record) the typed line."""
+    step = [{"exec_command": True}] if exec_command else [{}]
+    if transport == "codex":
+        world.script(osascript=step)
+        return world.run()
+    world.declare_go()
+    world.script(pi=pi_steps({}), osascript=step)
+    return world.run(model=GO_MODEL)
+
+
+def retype(world: World, shell: str = "sh") -> subprocess.CompletedProcess:
+    """Run the dispatched line the way a Terminal shell would: through /bin/sh or an interactive zsh."""
+    command = world.command()
+    argv = ["/bin/sh", "-c", command] if shell == "sh" else [shutil.which("zsh"), "-i", "-c", command]
+    env = {**os.environ, "ZDOTDIR": str(world.bin.parent)}
+    return subprocess.run(
+        argv,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        cwd=world.tree,
+        env=env,
+        timeout=60,
+        check=False,
+    )
+
+
+@pytest.mark.parametrize("transport", ["codex", "pi"])
+def test_long_prompts_use_a_bounded_terminal_command(world: World, transport: str) -> None:
+    """Criterion 1: the typed line is short and the same size whatever the prompt's length."""
+    long_text = exact_handover(world, stage2_session.PROMPT_LIMIT, "é世𝄞\n")
+    world.script(osascript=[{}, {}], pi=GO_STEPS_PER_RUN * 2)
+    model = "gpt-6.1-terra"
+    if transport == "pi":
+        world.declare_go()
+        model = GO_MODEL
+    for text in (HANDOVER, long_text):
+        world.handover.write_text(text, encoding="utf-8")
+        assert world.run(model=model) == 0
+    commands = [call["argv"][1] for call in world.calls("osascript")]
+    assert len(commands) == 2
+    for command, text in zip(commands, (HANDOVER, long_text), strict=True):
+        assert len(command.encode("utf-8")) <= 1023, "the typed line exceeds Terminal's input line"
+        assert "\n" not in command and "\r" not in command
+        for leak in (text.strip()[:40], TAIL, "HOME=", "--model", "env -i"):
+            assert leak not in command, f"{leak!r} travelled through the terminal line"
+    assert len(commands[0].encode("utf-8")) == len(commands[1].encode("utf-8")), "the prompt's size changed the line"
+
+
+@pytest.mark.parametrize("transport", ["codex", "pi"])
+@pytest.mark.parametrize(
+    ("size", "unit"),
+    [(32768, "abcdefghij"), (32768, "é世𝄞\n"), (12000, "it's $(y) `z`; x\n")],
+    ids=["plain-32k", "multibyte-32k", "quotes-and-newlines"],
+)
+def test_boundary_prompts_reach_both_interactive_clis_intact(
+    world: World, transport: str, size: int, unit: str
+) -> None:
+    """Criterion 2: executing the typed line delivers the exact prompt, one argument, tail included."""
+    text = exact_handover(world, size, unit)
+    prompt = expected_prompt(world, text)
+    assert len(prompt.encode("utf-8")) == size
+    world.handover.write_text(text, encoding="utf-8")
+    assert start_one(world, transport, exec_command=True) == 0
+    argv = world.cli_argv() if transport == "codex" else world.calls("pi")[-1]["argv"]
+    assert argv[-2:] == ["--", prompt], "the prompt lost bytes, was split or changed"
+    assert TAIL in argv[-1], "the handover tail sentinel was lost"
+    (record,) = [call for call in world.calls() if call["name"] == "sh"]
+    assert record["returncode"] == 0 and not record.get("dropped"), record
+    assert len(world.command().encode("utf-8")) <= 1023
+
+
+def test_invalid_prompt_or_launch_line_refuses_before_dispatch(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 3: each invalid input exits 2 with its reason, and nothing reaches Terminal."""
+
+    def refused(needle: str) -> None:
+        assert world.run() == 2
+        assert needle in capsys.readouterr().err
+        assert world.calls("osascript") == [] and world.policies() == []
+
+    world.handover.write_text("a\x00b\n", encoding="utf-8")
+    refused("NUL")
+    world.handover.write_text(exact_handover(world, 32769, "abcdefghij"), encoding="utf-8")
+    refused("32768")
+    world.handover.write_text(HANDOVER, encoding="utf-8")
+    with monkeypatch.context() as patch:
+        patch.setattr(stage2_session, "SESSION_ROOT", ".stage2-sessions\x01x")
+        refused("control byte")
+    with monkeypatch.context() as patch:
+        # About 950 bytes of launch path in all: under the system's path limit, over the typed line's.
+        letters = "d" * (950 - len(str(world.tree)) - 40)
+        chunks = [letters[i : i + 100] for i in range(0, len(letters), 100)]
+        patch.setattr(stage2_session, "SESSION_ROOT", "/".join(chunks))
+        refused("dispatched command")
+
+    # The inclusive byte boundary of the typed line, with the digest at its real width.
+    digest = "0" * 64
+    base = len(stage2_session.typed_command(Path("/a"), digest, stage2).encode("utf-8"))
+    pad = stage2_session.TYPED_COMMAND_LIMIT - base
+    fits = stage2_session.typed_command(Path("/" + "a" * (1 + pad)), digest, stage2)
+    assert len(fits.encode("utf-8")) == 1023
+    with pytest.raises(stage2.Refused, match="1024"):
+        stage2_session.typed_command(Path("/" + "a" * (2 + pad)), digest, stage2)
+    # Bytes, not characters: fewer than 1,023 characters but more than 1,023 bytes.
+    with pytest.raises(stage2.Refused):
+        stage2_session.typed_command(Path("/" + "é" * 600), digest, stage2)
+    for char in ("\x01", "\x1f", "\x7f", "\n"):
+        with pytest.raises(stage2.Refused, match="control byte"):
+            stage2_session.typed_command(Path(f"/tmp/a{char}b"), digest, stage2)
+
+
+def test_launch_file_content_limit_counts_quoted_utf8_bytes(
+    world: World, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 3: 65,536 bytes of content are written, 65,537 refuse - bytes, not characters, quoted form included."""
+    limit = stage2_session.LAUNCH_FILE_LIMIT
+    assert limit == 65536
+    cases = [
+        ("a" * limit, True),
+        ("a" * (limit + 1), False),
+        ("é" * (limit // 2), True),
+        ("é" * (limit // 2) + "a", False),
+    ]
+    for number, (content, accepted) in enumerate(cases):
+        private = tmp_path / f"p{number}"
+        private.mkdir()
+        if accepted:
+            launcher, digest = stage2_session.write_launcher(private, content, stage2)
+            assert launcher.stat().st_size == limit
+            assert digest == hashlib.sha256(content.encode("utf-8")).hexdigest()
+        else:
+            with pytest.raises(stage2.Refused, match="launch file content"):
+                stage2_session.write_launcher(private, content, stage2)
+            assert list(private.iterdir()) == [], "a refused content left a file"
+    # A prompt under 32 KiB whose quoted command passes 64 KiB refuses before dispatch.
+    world.handover.write_text(exact_handover(world, 32768, "''''''''''"), encoding="utf-8")
+    assert world.run() == 2
+    assert "launch file content" in capsys.readouterr().err
+    assert world.calls("osascript") == [] and world.policies() == []
+
+
+def test_launcher_paths_and_environment_stay_data(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 4: quotes, substitutions, Unicode and newlines in the path and an allowed variable stay data."""
+    hostile = "q'$(touch PWNED-env)\"`touch PWNED-tick`é;x\nline2"
+    monkeypatch.setenv("LANG", hostile)
+    monkeypatch.setattr(stage2_session, "SESSION_ROOT", ".s2 it's $(touch PWNED-path) é `touch PWNED-tick`")
+    world.script(osascript=[{"exec_command": True}])
+    assert world.run() == 0
+    assert world.calls("codex")[0]["env"]["LANG"] == hostile
+    (record,) = [call for call in world.calls() if call["name"] == "sh"]
+    assert record["returncode"] == 0
+    assert list(world.tree.rglob("PWNED*")) == [] and not list(Path.cwd().glob("PWNED*"))
+    assert hostile not in world.command(), "an environment value travelled through the typed line"
+
+
+def test_prompt_launcher_is_private_and_follows_attempt_lifecycle(
+    world: World, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterion 5: 0700 launcher in a 0700 directory under any umask; failure cleans up, acceptance retains."""
+    base = world.tree / stage2_session.SESSION_ROOT
+    (base / "keep").mkdir(parents=True)
+    (base / "keep" / "user.txt").write_text("mine\n", encoding="utf-8")
+    old = os.umask(0)
+    try:
+        world.script(osascript=[{}])
+        assert world.run() == 0
+    finally:
+        os.umask(old)
+    (attempt,) = [p for p in world.policies() if p.name.startswith("codex-")]
+    assert stat.S_IMODE(attempt.stat().st_mode) == 0o700, "group or other can enter the attempt directory"
+    launcher = attempt / stage2_session.LAUNCHER_NAME
+    assert stat.S_IMODE(launcher.stat().st_mode) == 0o700
+    assert shlex.split(launcher.read_text(encoding="utf-8"))[-1] == expected_prompt(world, HANDOVER)
+    retained = [p.name for p in world.policies()]
+
+    # A launcher that cannot be written dispatches nothing and removes its directory, sparing siblings.
+    def broken(*_args: object, **_kwargs: object) -> None:
+        raise OSError("the mode could not be set")
+
+    world.script(osascript=[{}, {}])
+    with monkeypatch.context() as patch:
+        patch.setattr(os, "fchmod", broken)
+        assert world.run() == 2
+    assert len(world.calls("osascript")) == 1, "a failed write was dispatched"
+    assert [p.name for p in world.policies()] == retained, "the failed attempt left files or removed a sibling"
+    assert (base / "keep" / "user.txt").read_text(encoding="utf-8") == "mine\n"
+    assert world.text().count("dispatch pending") == 0
+
+    # Acceptance retains the launcher even when the final audit update then fails.
+    real_write = Path.write_text
+
+    def picky(self: Path, data: str, *args: object, **kwargs: object) -> int:
+        if "dispatch accepted" in data:
+            raise OSError("the write refused")
+        return real_write(self, data, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(Path, "write_text", picky)
+        assert world.run() == 1
+    assert len(world.calls("osascript")) == 2
+    assert len([p for p in world.policies() if p.name.startswith("codex-")]) == 2, "an accepted launch was removed"
+
+
+def test_launcher_digest_is_checked_before_execution(world: World) -> None:
+    """Criterion 9: an unchanged launcher runs; a modified, missing or unreadable one starts nothing."""
+    world.script(osascript=[{}])
+    assert world.run() == 0
+    launcher = world.launcher_file()
+    original = launcher.read_bytes()
+    assert hashlib.sha256(original).hexdigest() in world.command(), "the digest is not a literal of the typed line"
+    for shell in ["sh", *(["zsh"] if shutil.which("zsh") else [])]:
+        launches = len(world.calls("codex"))
+        done = retype(world, shell)
+        assert done.returncode == 0, f"{shell}: an unchanged launcher was refused: {done.stderr}"
+        launches += 1
+        assert len(world.calls("codex")) == launches
+
+        def refused(why: str, launches: int = launches, shell: str = shell) -> None:
+            done = retype(world, shell)
+            assert done.returncode != 0, f"{shell}: {why} ran"
+            assert len(world.calls("codex")) == launches, f"{shell}: {why} started the CLI"
+            assert not (world.tree / "PWNED-digest").exists(), f"{shell}: {why} ran its injected command"
+
+        launcher.write_bytes(original + b"\ntouch PWNED-digest\n")
+        refused("a modified launcher")
+        launcher.write_bytes(original)
+        launcher.unlink()
+        refused("a missing launcher")
+        launcher.write_bytes(original)
+        launcher.chmod(0o700)
+        if os.geteuid() != 0:
+            launcher.chmod(0)
+            refused("an unreadable launcher")
+            launcher.chmod(0o700)
+
+
+def transport_doc_problems(workflow: str, module: str) -> list[str]:
+    """What the two descriptions of the launch transport lack or claim wrongly."""
+    found = []
+    one = flat(section(workflow, "### The interactive session"))
+    for where, text, phrases in (
+        (
+            "workflow",
+            one,
+            (
+                "1,023 UTF-8 bytes",
+                "SHA-256",
+                "terminal-session.sh",
+                "mode 0700",
+                "32 KiB",
+                "64 KiB",
+                "no copied credential",
+                "removes its directory",
+                "keeps it for the session to load",
+                "Accepted means Terminal took the command",
+            ),
+        ),
+        (
+            "module",
+            flat(module),
+            (
+                "1,023",
+                "SHA-256",
+                "terminal-session.sh",
+                "0700",
+                "32 KiB",
+                "64 KiB",
+                "no copied credential",
+                "removes the directory",
+                "keeps it for the session to load",
+                "Terminal took the command",
+            ),
+        ),
+    ):
+        found += [f"the {where} lacks: {phrase}" for phrase in phrases if phrase not in text]
+        for claim in ("no prompt and no credential", "holds no prompt", "starts the CLI", "proves the CLI"):
+            if claim in text:
+                found.append(f"the {where} claims: {claim}")
+    return found
+
+
+def test_session_transport_documentation_matches_private_launcher() -> None:
+    """Criterion 8: both descriptions state the transport facts and neither promises CLI startup."""
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+    module = stage2_session.__doc__ or ""
+    assert transport_doc_problems(workflow, module) == []
+    assert stage2_session.TYPED_COMMAND_LIMIT == 1023 and stage2_session.LAUNCH_FILE_LIMIT == 64 * 1024
+    assert stage2_session.PROMPT_LIMIT == 32 * 1024
+    for old, new in (
+        ("1,023 UTF-8 bytes", "63,999 UTF-8 bytes"),
+        ("mode 0700", "mode 0755"),
+        ("no copied credential", "no prompt and no credential"),
+        ("keeps it for the session to load", "deletes it at once"),
+    ):
+        spaced = r"\s+".join(re.escape(word) for word in old.split())
+        changed, count = re.subn(spaced, new, workflow)
+        assert count >= 1, old
+        assert transport_doc_problems(changed, module), old
+    assert transport_doc_problems(workflow, module.replace("terminal-session.sh", "a file")), "module fault"
 
 
 # The Pi policy extension: copied in, confirmed loaded (spec 11)
@@ -1134,7 +1472,7 @@ def test_launch_files_stay_inside_their_private_directory(world: World) -> None:
     (base / "existing" / "user.txt").write_text("mine\n", encoding="utf-8")
     assert world.run() == 0
     (policy,) = [p for p in world.policies() if p.name.startswith("codex-")]
-    assert {p.name for p in policy.iterdir()} == {stage2_session.SCRIPT_NAME}
+    assert {p.name for p in policy.iterdir()} == {stage2_session.SCRIPT_NAME, stage2_session.LAUNCHER_NAME}
     assert (base / "existing" / "user.txt").exists(), "an accepted launch keeps user files"
     strays = []
     for path in world.tree.rglob("*"):

@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-07
 created: 2026-11-07
 last_reviewed: 2026-11-07
-updated: 2026-12-10
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-rm8
@@ -58,3 +58,186 @@ Spec review commit: 2f3c3d83f878ec8cb476a45a0d88199fe1dbecd6
 |---|---|---|---|---|---|---|---|---|
 | F-7 | MAJOR | SPEC | base | spec.md criterion 9; Open decisions, fifth [DETAIL]; criterion 1 | [AMBIGUITY] Criterion 9 says the dispatched command verifies "the launch file's SHA-256 digest recorded at preparation", but it does not say where that digest is recorded, and the two readings protect against different things. (a) The digest is a literal inside the dispatched command, which Terminal holds in memory. A process that rewrites the launcher cannot change it, and its 64 hex bytes count against the 1,023-byte budget of criterion 1. (b) Preparation writes the digest to a file and the short command reads it back from there, for example a sidecar in the same attempt directory or the findings.md audit line. A session in the worktree can write both places. Under (b), the same-user process the [DETAIL] gives as the reason for the check rewrites the launcher and the recorded digest together, and the check then passes the changed file. Both readings satisfy criterion 9 as written: its refutation changes only the launcher ("a modified or unreadable launcher starting the CLI") and never the record, so no test tells them apart. The [DETAIL]'s claim that "changes made after preparation are detected at the check" holds only under (a). | Opus | taken — answered by the orchestrator as [DETAIL] F-7 in spec.md, Open decisions | — |
 | F-8 | MAJOR | SPEC | base | spec.md criteria 1, 4 and 9; Definition of Done, "Special runs"; `tests/test_stage2_session.py:62` and `:103` | [AMBIGUITY] The spec does not say which shell grammar the dispatched command must satisfy, and criterion 9 now puts a digest comparison into that command, not just a quoted path. (a) The grammar is that of the user's interactive login shell as Terminal starts it: zsh by default, possibly bash or fish. The stand-in harness runs the command through non-interactive `/bin/sh -c`, so no criterion can go red for a command that only that shell accepts. For example, `[ "$d" == "<digest>" ]` passes under macOS `/bin/sh` but stops in interactive zsh with `= not found`. `!` inside double quotes (history expansion) and `#` without `interactive_comments` also behave differently in an interactive shell than in the stand-in. (b) `/bin/sh` grammar is enough, because that is what the tests run. Under (b) every criterion can be green while the real window refuses or misparses the line before the launcher runs. That gives an accepted dispatch with no CLI, the same failure class as this bead, and with "Special runs: none" nothing in the Definition of Done runs the command in a login shell. Also undecided: which program computes the digest and how the short command finds it. The command may carry no environment assignments (criterion 1), so it runs with the user's rc-modified PATH. | Opus | taken — answered by the orchestrator as [DETAIL] F-8 in spec.md, Open decisions | — |
+
+Stage-2 call, 2026-12-10: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1568 files, 7555 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +13 -4
+> - `plans/changes/session-launch-length/plan.md` +8 -8
+> - `scripts/stage2_session.py` +84 -14
+> - `tests/test_stage2_session.py` +343 -6
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>   - leak check clean: 29 files, 1 commits, 1 rules, 1 prompt texts
+> session: Terminal accepted the launch of opencode-go/mimo-v2.6-flash in /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6767/popen-gw2/test_boundary_prompts_reach_bo1/repo/.claude/worktrees/demo (attempt 3ec68921adb9); acceptance is not a statement about the CLI, the login or the model - what follows shows in the new window.
+> _ test_boundary_prompts_reach_both_interactive_clis_intact[quotes-and-newlines-pi] _
+> [gw4] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6767/popen-gw...age2-session-policy.mjs'), 'bare': 'mimo-v2.6-flash'}], real_confirm_binding=<function confirm_binding at 0x10ab5ac00>)
+> transport = 'pi', size = 12000, unit = "it's $(y) `z`; x\n"
+>
+>     @pytest.mark.parametrize("transport", ["codex", "pi"])
+>     @pytest.mark.parametrize(
+>         ("size", "unit"),
+>         [(32768, "abcdefghij"), (32768, "é世𝄞\n"), (12000, "it's $(y) `z`; x\n")],
+>         ids=["plain-32k", "multibyte-32k", "quotes-and-newlines"],
+>     )
+>     def test_boundary_prompts_reach_both_interactive_clis_intact(
+>         world: World, transport: str, size: int, unit: str
+>     ) -> None:
+>         """Criterion 2: executing the typed line delivers the exact prompt, one argument, tail included."""
+>         text = exact_handover(world, size, unit)
+>         prompt = expected_prompt(world, text)
+>         assert len(prompt.encode("utf-8")) == size
+>         world.handover.write_text(text, encoding="utf-8")
+>         assert start_one(world, transport, exec_command=True) == 0
+>         argv = world.cli_argv() if transport == "codex" else world.calls("pi")[-1]["argv"]
+>         assert argv[-2:] == ["--", prompt], "the prompt lost bytes, was split or changed"
+> >       assert argv[-1].endswith(TAIL)
+> E       assert False
+> E        +  where False = <built-in method endswith of str object at 0x7b8af40000>('TAIL-END-SENTINEL')
+> E        +    where <built-in method endswith of str object at 0x7b8af40000> = "it's $(y) `z`; x\nit's $(y) `z`; x\nit's $(y) `z`; x\nit's $(y) `z`; x\nit's $(y) `z`; x\nit's $(y) `z`; x\nit's $(y)... question, can read\nwhat the user can read.\n\nRead nothing outside this worktree and the repository's git directory.".endswith
+>
+> <repo>/tests/test_stage2_session.py:1112: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 25 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 29 files, 1 commits, 1 rules, 1 prompt texts
+> session: Terminal accepted the launch of opencode-go/mimo-v2.6-flash in /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6767/popen-gw4/test_boundary_prompts_reach_bo1/repo/.claude/worktrees/demo (attempt d7bc30eda706); acceptance is not a statement about the CLI, the login or the model - what follows shows in the new window.
+> __ test_boundary_prompts_reach_both_interactive_clis_intact[multibyte-32k-pi] __
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6767/popen-gw...age2-session-policy.mjs'), 'bare': 'mimo-v2.6-flash'}], real_confirm_binding=<function confirm_binding at 0x10b07ac00>)
+> transport = 'pi', size = 32768, unit = 'é世𝄞\n'
+>
+>     @pytest.mark.parametrize("transport", ["codex", "pi"])
+>     @pytest.mark.parametrize(
+>         ("size", "unit"),
+>         [(32768, "abcdefghij"), (32768, "é世𝄞\n"), (12000, "it's $(y) `z`; x\n")],
+>         ids=["plain-32k", "multibyte-32k", "quotes-and-newlines"],
+>     )
+>     def test_boundary_prompts_reach_both_interactive_clis_intact(
+>         world: World, transport: str, size: int, unit: str
+>     ) -> None:
+>         """Criterion 2: executing the typed line delivers the exact prompt, one argument, tail included."""
+>         text = exact_handover(world, size, unit)
+>         prompt = expected_prompt(world, text)
+>         assert len(prompt.encode("utf-8")) == size
+>         world.handover.write_text(text, encoding="utf-8")
+>         assert start_one(world, transport, exec_command=True) == 0
+>         argv = world.cli_argv() if transport == "codex" else world.calls("pi")[-1]["argv"]
+>         assert argv[-2:] == ["--", prompt], "the prompt lost bytes, was split or changed"
+> >       assert argv[-1].endswith(TAIL)
+> E       assert False
+> E        +  where False = <built-in method endswith of str object at 0x7a02bec000>('TAIL-END-SENTINEL')
+> E        +    where <built-in method endswith of str object at 0x7a02bec000> = "é世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世𝄞\né世... question, can read\nwhat the user can read.\n\nRead nothing outside this worktree and the repository's git directory.".endswith
+>
+> <repo>/tests/test_stage2_session.py:1112: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 25 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 29 files, 1 commits, 1 rules, 1 prompt texts
+> session: Terminal accepted the launch of opencode-go/mimo-v2.6-flash in /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6767/popen-gw3/test_boundary_prompts_reach_bo1/repo/.claude/worktrees/demo (attempt 27295e379275); acceptance is not a statement about the CLI, the login or the model - what follows shows in the new window.
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_session.py::test_boundary_prompts_reach_both_interactive_clis_intact[multibyte-32k-codex]
+> FAILED tests/test_stage2_session.py::test_boundary_prompts_reach_both_interactive_clis_intact[plain-32k-codex]
+> FAILED tests/test_stage2_session.py::test_boundary_prompts_reach_both_interactive_clis_intact[quotes-and-newlines-codex]
+> FAILED tests/test_stage2_session.py::test_boundary_prompts_reach_both_interactive_clis_intact[plain-32k-pi]
+> FAILED tests/test_stage2_session.py::test_boundary_prompts_reach_both_interactive_clis_intact[quotes-and-newlines-pi]
+> FAILED tests/test_stage2_session.py::test_boundary_prompts_reach_both_interactive_clis_intact[multibyte-32k-pi]
+> 6 failed, 19 passed in 9.26s
+> ```
+
+Stage-2 call, 2026-12-10: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1568 files, 7556 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/session-launch-length/plan.md` +8 -8
+> - `tests/test_stage2_session.py` +1 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_enqueue_pr.py`, `tests/test_explorer_reviewer_agents.py`, `tests/test_frontmatter_current.py`, `tests/test_leakcheck.py`, `tests/test_model_endpoints.py`, `tests/test_model_registry_admission.py`, `tests/test_outcome_test.py`, `tests/test_question_frontier.py`, `tests/test_stage2_fail_fast.py`, `tests/test_stage2_go_access.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_session.py`, `tests/test_stage2_swarm.py`, `tests/test_templates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ........................................................................ [  4%]
+> ........................................................................ [  9%]
+> ........................................................................ [ 13%]
+> ........................................................................ [ 18%]
+> ........................................................................ [ 23%]
+> ........................................................................ [ 27%]
+> ........................................................................ [ 32%]
+> ........................................................................ [ 37%]
+> ........................................................................ [ 41%]
+> ........................................................................ [ 46%]
+> ........................................................................ [ 51%]
+> ........................................................................ [ 55%]
+> ........................................................................ [ 60%]
+> .......................................................F.....F.......... [ 65%]
+> ........................................................................ [ 69%]
+> ........................................................................ [ 74%]
+> ........................................................................ [ 79%]
+> ........................................................................ [ 83%]
+> ........................................................................ [ 88%]
+> ........................................................................ [ 93%]
+> ........................................................................ [ 97%]
+> ...................................                                      [100%]
+> =================================== FAILURES ===================================
+> _____________ test_a_plain_codex_model_selects_the_codex_transport _____________
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6770/popen-gw...ypatch.MonkeyPatch object at 0x107617b00>, bindings=[], real_confirm_binding=<function confirm_binding at 0x10777d120>)
+>
+>     def test_a_plain_codex_model_selects_the_codex_transport(world: World) -> None:
+>         assert world.run() == 0
+>         assert "endpoint openai-codex" in world.text()
+> >       assert "--sandbox workspace-write" in world.command()
+> E       assert '--sandbox workspace-write' in '/bin/sh -c \'[ "$(/bin/cat "$1" | /usr/bin/shasum -a 256 | /usr/bin/cut -c1-64)" = 5fee2fca1ad9d3b19657a242a8e2035efb...w3/test_a_plain_codex_model_selec0/repo/.claude/worktrees/demo/.stage2-sessions/codex-0f82e33857b8/terminal-session.sh'
+> E        +  where '/bin/sh -c \'[ "$(/bin/cat "$1" | /usr/bin/shasum -a 256 | /usr/bin/cut -c1-64)" = 5fee2fca1ad9d3b19657a242a8e2035efb...w3/test_a_plain_codex_model_selec0/repo/.claude/worktrees/demo/.stage2-sessions/codex-0f82e33857b8/terminal-session.sh' = command()
+> E        +    where command = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6770/popen-gw...ypatch.MonkeyPatch object at 0x107617b00>, bindings=[], real_confirm_binding=<function confirm_binding at 0x10777d120>).command
+>
+> <repo>/tests/test_stage2_session.py:448: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 25 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 27 files, 1 commits, 1 rules, 1 prompt texts
+> session: Terminal accepted the launch of gpt-6.1-terra in /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6770/popen-gw3/test_a_plain_codex_model_selec0/repo/.claude/worktrees/demo (attempt 330bdc6d9f62); acceptance is not a statement about the CLI, the login or the model - what follows shows in the new window.
+> ______________ test_a_declared_go_model_selects_the_pi_transport _______________
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6770/popen-gw...age2-session-policy.mjs'), 'bare': 'mimo-v2.6-flash'}], real_confirm_binding=<function confirm_binding at 0x10777d120>)
+>
+>     def test_a_declared_go_model_selects_the_pi_transport(world: World) -> None:
+>         world.declare_go()
+>         world.script(pi=pi_steps())
+>         assert world.run(model=GO_MODEL) == 0
+>         assert "endpoint opencode-go" in world.text()
+> >       assert f"--model {GO_MODEL}" in world.command()
+> E       assert '--model opencode-go/mimo-v2.6-flash' in '/bin/sh -c \'[ "$(/bin/cat "$1" | /usr/bin/shasum -a 256 | /usr/bin/cut -c1-64)" = a69f297bde2fcc9fea8eebf1de35678a88...n-gw3/test_a_declared_go_model_selec0/repo/.claude/worktrees/demo/.stage2-sessions/pi-cd76e9f8f1be/terminal-session.sh'
+> E        +  where '/bin/sh -c \'[ "$(/bin/cat "$1" | /usr/bin/shasum -a 256 | /usr/bin/cut -c1-64)" = a69f297bde2fcc9fea8eebf1de35678a88...n-gw3/test_a_declared_go_model_selec0/repo/.claude/worktrees/demo/.stage2-sessions/pi-cd76e9f8f1be/terminal-session.sh' = command()
+> E        +    where command = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6770/popen-gw...age2-session-policy.mjs'), 'bare': 'mimo-v2.6-flash'}], real_confirm_binding=<function confirm_binding at 0x10777d120>).command
+>
+> <repo>/tests/test_stage2_session.py:468: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 25 files, 1 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 29 files, 1 commits, 1 rules, 1 prompt texts
+> session: Terminal accepted the launch of opencode-go/mimo-v2.6-flash in /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6770/popen-gw3/test_a_declared_go_model_selec0/repo/.claude/worktrees/demo (attempt 3e9714aea025); acceptance is not a statement about the CLI, the login or the model - what follows shows in the new window.
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_session.py::test_a_plain_codex_model_selects_the_codex_transport
+> FAILED tests/test_stage2_session.py::test_a_declared_go_model_selects_the_pi_transport
+> 2 failed, 1545 passed in 316.75s (0:05:16)
+> ```

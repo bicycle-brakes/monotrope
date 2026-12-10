@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-11-07
 last_reviewed: 2026-11-07
-updated: 2026-11-22
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-rm8
@@ -114,13 +114,13 @@ are absent at this baseline; use the phase-3 prompt's form and existing gates.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2_session.py::test_long_prompts_use_a_bounded_terminal_command — inline payload exceeds the typed-line ceiling, changes command length, or a 1,023-byte command is refused.
-- 2: not yet written tests/test_stage2_session.py::test_boundary_prompts_reach_both_interactive_clis_intact — shell execution loses the final sentinel or changes one argument byte.
-- 3: not yet written tests/test_stage2_session.py::test_invalid_prompt_or_launch_line_refuses_before_dispatch — prompt NUL or overflow, a 1,024-byte command, or a control-byte launch path reaches osascript without an identifying refusal.
-- 3: not yet written tests/test_stage2_session.py::test_launch_file_content_limit_counts_quoted_utf8_bytes — 65,536 bytes is refused, or 65,537 bytes including quote expansion dispatches.
+- 1: tests/test_stage2_session.py::test_long_prompts_use_a_bounded_terminal_command — inline payload exceeds the typed-line ceiling, changes command length, or a 1,023-byte command is refused.
+- 2: tests/test_stage2_session.py::test_boundary_prompts_reach_both_interactive_clis_intact — shell execution loses the final sentinel or changes one argument byte.
+- 3: tests/test_stage2_session.py::test_invalid_prompt_or_launch_line_refuses_before_dispatch — prompt NUL or overflow, a 1,024-byte command, or a control-byte launch path reaches osascript without an identifying refusal.
+- 3: tests/test_stage2_session.py::test_launch_file_content_limit_counts_quoted_utf8_bytes — 65,536 bytes is refused, or 65,537 bytes including quote expansion dispatches.
 - 4: tests/test_stage2_session.py::test_hostile_prompt_text_stays_data — prompt shell syntax executes a planted sentinel.
-- 4: not yet written tests/test_stage2_session.py::test_launcher_paths_and_environment_stay_data — quoted path or environment value executes shell syntax or changes value.
-- 5: not yet written tests/test_stage2_session.py::test_prompt_launcher_is_private_and_follows_attempt_lifecycle — permissive umask exposes content, failed write dispatches, or cleanup touches siblings.
+- 4: tests/test_stage2_session.py::test_launcher_paths_and_environment_stay_data — quoted path or environment value executes shell syntax or changes value.
+- 5: tests/test_stage2_session.py::test_prompt_launcher_is_private_and_follows_attempt_lifecycle — permissive umask exposes content, failed write dispatches, or cleanup touches siblings.
 - 5: tests/test_stage2_session.py::test_a_failed_terminal_dispatch_is_recorded_and_cleaned — a rejected dispatch leaves the attempt directory.
 - 6: tests/test_stage2_session.py::test_the_second_scan_catches_what_arrived_after_the_first — second-scan leak still dispatches.
 - 6: tests/test_stage2_session.py::test_codex_is_dispatched_interactively_with_its_exact_safety_flags — argv, worktree or safety flags change.
@@ -130,8 +130,8 @@ are absent at this baseline; use the phase-3 prompt's form and existing gates.
 - 7: tests/test_stage2_session.py::test_the_audit_names_the_attempt_and_keeps_prior_findings — transport changes erase the audit or its facts.
 - 7: tests/test_stage2_session.py::test_a_failed_terminal_dispatch_is_recorded_and_cleaned — rejected Terminal dispatch returns success or records acceptance.
 - 7: tests/test_stage2_session.py::test_codex_is_dispatched_interactively_with_its_exact_safety_flags — accepted stand-in dispatch fails the existing exit-0 contract.
-- 8: not yet written tests/test_stage2_session.py::test_session_transport_documentation_matches_private_launcher — workflow or module omits or misstates command form, prompt, any byte limit, removal/retention, or dispatch-only acceptance.
-- 9: not yet written tests/test_stage2_session.py::test_launcher_digest_is_checked_before_execution — a modified, missing or unreadable launcher runs, or an unchanged launcher fails verification.
+- 8: tests/test_stage2_session.py::test_session_transport_documentation_matches_private_launcher — workflow or module omits or misstates command form, prompt, any byte limit, removal/retention, or dispatch-only acceptance.
+- 9: tests/test_stage2_session.py::test_launcher_digest_is_checked_before_execution — a modified, missing or unreadable launcher runs, or an unchanged launcher fails verification.
 
 ## Not touched
 
@@ -146,3 +146,5 @@ runtime data invoked through the already-covered session entry point.
 
 2026-11-22 03:25:20–03:27:49 UTC, 149 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-22 03:34:25–03:36:10 UTC, 105 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-10 22:47:41–22:52:48 UTC, 307 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-10 22:53:15–22:59:50 UTC, 395 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner

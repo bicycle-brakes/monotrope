@@ -30,10 +30,18 @@ before the window opens.
 
 **What acceptance means.** Exit 0 says Terminal took the command, nothing
 more: whether the CLI started, signed in or answered shows in the new window.
-A dispatch that Terminal refuses exits 1 and says so in the audit. The private
-directory under the gitignored `.stage2-sessions/` holds no prompt and no
-credential; a failed attempt removes it, an accepted one keeps it for the
-session to load. The policy extension bounds Pi's file tools and asks before a
+A dispatch that Terminal refuses exits 1 and says so in the audit.
+
+**How the prompt travels.** Terminal is told one short command, at most 1,023
+UTF-8 bytes (its input line takes 1,024 including the newline), with no prompt
+text or environment in it: `/bin/sh -c` verifies the SHA-256 digest of the
+local launch file, a literal of that line, then runs the launch file. The
+launch file `terminal-session.sh`, mode 0700 in the attempt's owner-only
+private directory under the gitignored `.stage2-sessions/`, holds the whole
+quoted command, so the checked first prompt (at most 32 KiB) arrives as one
+CLI argument; its content is bounded at 64 KiB. It holds the prompt but no
+copied credential. A refused or failed attempt removes the directory, an
+accepted one keeps it for the session to load. The policy extension bounds Pi's file tools and asks before a
 few shell commands; it is a configuration, not confinement at the operating-system
 level, and a Pi session signs in with the maintainer's own Pi agent directory, which
 the runner neither reads nor writes.
@@ -41,6 +49,7 @@ the runner neither reads nor writes.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -60,7 +69,13 @@ import yaml
 
 SESSION_ROOT = ".stage2-sessions"
 PROMPT_LIMIT = 32 * 1024
-COMMAND_LIMIT = 64 * 1024
+# The launch file holds the whole quoted command, prompt included; its exact content is bounded here.
+LAUNCH_FILE_LIMIT = 64 * 1024
+# Terminal's input line takes 1,024 bytes including the terminating newline, so the typed command takes 1,023.
+TYPED_COMMAND_LIMIT = 1023
+LAUNCHER_NAME = "terminal-session.sh"
+SHASUM = "/usr/bin/shasum"
+CUT = "/usr/bin/cut"
 CLI_TIMEOUT = 30.0
 
 # The one Terminal dispatch, shared with `/night` through
@@ -462,7 +477,10 @@ def prepare(root: Path, transport: str, cli: str, runner) -> Path:
     private = base / f"{transport}-{uuid.uuid4().hex[:12]}"
     try:
         private.mkdir(parents=True)
+        # Owner-only before any content is written, whatever the umask says.
+        private.chmod(0o700)
     except OSError as error:
+        shutil.rmtree(private, ignore_errors=True)
         raise runner.Refused(f"the session directory {private} could not be created: {error}") from error
     script = private / SCRIPT_NAME
     try:
@@ -532,6 +550,56 @@ def terminal_command(root: Path, env: dict[str, str], argv: list[str]) -> str:
         ["cd", shlex.quote(str(root)), "&&", "exec", "/usr/bin/env", "-i", *assignments]
         + [shlex.quote(argument) for argument in argv]
     )
+
+
+def write_launcher(private: Path, content: str, runner) -> tuple[Path, str]:
+    """Write the exact launch-file content, mode 0700, and return it with its SHA-256 digest.
+
+    The content is the whole quoted command, prompt included, with no wrapper bytes; its UTF-8 size is bounded
+    by `LAUNCH_FILE_LIMIT` and anything longer refuses before the file exists.
+    """
+    data = content.encode("utf-8")
+    if len(data) > LAUNCH_FILE_LIMIT:
+        raise runner.Refused(
+            f"the launch file content is {len(data)} UTF-8 bytes; the launch transport takes at most {LAUNCH_FILE_LIMIT}."
+        )
+    launcher = private / LAUNCHER_NAME
+    try:
+        fd = os.open(launcher, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o700)
+        try:
+            os.fchmod(fd, 0o700)
+            view = memoryview(data)
+            while view:
+                view = view[os.write(fd, view) :]
+        finally:
+            os.close(fd)
+    except OSError as error:
+        raise runner.Refused(f"the launch file {launcher} could not be written: {error}") from error
+    return launcher, hashlib.sha256(data).hexdigest()
+
+
+def typed_command(launcher: Path, digest: str, runner) -> str:
+    """The one short line Terminal is told to type: verify the recorded digest, then run the launcher.
+
+    The body is single-quoted POSIX sh grammar, so zsh, bash and fish pass it to `/bin/sh` unchanged. The digest
+    is a literal of this line, which no process can rewrite from the launcher's side; the path is data after the
+    body, so quotes in it execute nothing. An unreadable, missing or changed launcher fails the comparison and
+    nothing starts. A change between this check and the execution is not excluded.
+    """
+    text = str(launcher)
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text):
+        raise runner.Refused("the launch file path contains a control byte; the terminal line editor would act on it.")
+    body = (
+        f'[ "$(/bin/cat "$1" | {SHASUM} -a 256 | {CUT} -c1-64)" = {digest} ] '
+        '|| { echo "launcher digest check failed" >&2; exit 1; }; exec /bin/sh "$1"'
+    )
+    command = f"/bin/sh -c {shlex.quote(body)} sh {shlex.quote(text)}"
+    size = len(command.encode("utf-8"))
+    if size > TYPED_COMMAND_LIMIT or "\n" in command:
+        raise runner.Refused(
+            f"the dispatched command is {size} UTF-8 bytes; Terminal takes at most {TYPED_COMMAND_LIMIT} per line."
+        )
+    return command
 
 
 def dispatch(terminal: str, script: Path, command: str) -> tuple[bool, str]:
@@ -648,16 +716,18 @@ def run(root: Path, change: str, model: str, handover: str | None, runner) -> No
                 ) from error
             confirm_binding(root, cli, private / POLICY_FILE, endpoint[1], runner)
             destination = binding
-        result = runner.checked_prompt(ctx, endpoint, prompt)
-        command = terminal_command(
-            root,
-            runner.foreign_env({}),
-            cli_argv(transport, root, cli, selection, prompt, private / POLICY_FILE),
+        # The launch file is prepared before the second scan, which stays immediately before audit and dispatch.
+        launcher, digest = write_launcher(
+            private,
+            terminal_command(
+                root,
+                runner.foreign_env({}),
+                cli_argv(transport, root, cli, selection, prompt, private / POLICY_FILE),
+            ),
+            runner,
         )
-        if len(command.encode("utf-8")) > COMMAND_LIMIT:
-            raise runner.Refused(
-                f"the dispatch command is {len(command.encode('utf-8'))} bytes; the launch transport takes at most {COMMAND_LIMIT}."
-            )
+        command = typed_command(launcher, digest, runner)
+        result = runner.checked_prompt(ctx, endpoint, prompt)
         attempt = uuid.uuid4().hex[:12]
 
         def send():
