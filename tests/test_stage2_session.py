@@ -425,6 +425,18 @@ def test_a_plain_codex_model_selects_the_codex_transport(world: World) -> None:
     assert "--sandbox workspace-write" in world.command()
 
 
+def test_codex_session_ignores_unrelated_go_purpose_mismatch(world: World) -> None:
+    world.declare_go()
+    path = world.tree / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    entry = next(item for item in data["endpunkte"] if item["name"] == "opencode-go")
+    entry["modelle_terms"][GO_BARE]["purposes"] = ["flash"]
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    assert world.run() == 0, "an unrelated Go purpose mismatch must not block Codex"
+    with pytest.raises(stage2.Refused, match="flash"):
+        stage2_session.resolve_endpoint(world.tree, GO_MODEL, stage2)
+
+
 def test_a_declared_go_model_selects_the_pi_transport(world: World) -> None:
     world.declare_go()
     world.script(pi=pi_steps())

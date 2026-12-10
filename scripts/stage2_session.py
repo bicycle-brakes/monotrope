@@ -176,8 +176,9 @@ def resolve_endpoint(root: Path, model: str, runner) -> tuple[tuple[str, str, No
             raise runner.Refused(f"no declared endpoint opencode-go lists {bare}; the session invents no approval.")
     else:
         name, bare = "openai-codex", model
-        listed = [entry["name"] for entry in entries if model in _members(entry, runner)]
-        if name not in listed:
+        codex = next((entry for entry in entries if entry["name"] == name), None)
+        if codex is None or model not in _members(codex, runner):
+            listed = [entry["name"] for entry in entries if model in _members(entry, runner)]
             if "opencode-go" in listed:
                 raise runner.Refused(
                     f"opencode-go takes the full id opencode-go/{model}; `{model}` alone selects nothing."

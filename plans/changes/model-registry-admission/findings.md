@@ -1452,7 +1452,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/stage2_session.py | A plain Codex model ID is checked against every endpoint before the session selects `openai-codex`. If an unrelated `opencode-go` record has mismatched `flash` and `review_ladder` tags, `_members` raises and the Codex session is refused. Unrelated Codex calls must remain usable when Go purpose tags are malformed. Mechanism: unrelated-purpose-validation; Choke point: `resolve_endpoint` (criterion 15) | Codex | taken — resolving a Codex or Claude model id reads no Go purpose subgroup: a mismatched flash/review_ladder tag pair on opencode-go refuses only a reader of that subgroup, and a Codex or Claude session still starts | — |
+| F-1 | MAJOR | SPEC | base | scripts/stage2_session.py | A plain Codex model ID is checked against every endpoint before the session selects `openai-codex`. If an unrelated `opencode-go` record has mismatched `flash` and `review_ladder` tags, `_members` raises and the Codex session is refused. Unrelated Codex calls must remain usable when Go purpose tags are malformed. Mechanism: unrelated-purpose-validation; Choke point: `resolve_endpoint` (criterion 15) | Codex | fixed — tests/test_stage2_session.py::test_codex_session_ignores_unrelated_go_purpose_mismatch | — |
 | F-2 | MAJOR | SPEC | base | tests/test_model_registry_admission.py | The parity check reads route-list assignments but does not check whether the runner actually executes each listed route. For example, adding `if attempt == 2: continue` inside the draft loop removes the second attempt while leaving the assignment unchanged, so the parity check still passes. This is new evidence beyond the earlier removed-route finding: it changes route execution without removing an assignment entry. Mechanism: route-execution-parity; Choke point: `parity_problems` (criterion 20) | Codex | rejected — criterion 20 asks for a comparison of every registry value with its runner counterpart, and the check now reads those counterparts from each verb's own code; that the runner executes each listed route is the subject of the verbs' own route tests, not of the parity check, which no static comparison could prove; the parity test is transitional and leaves with the runner constants in model-registry-routes | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
@@ -1465,3 +1465,7 @@ Reviewed commit: d6c2bdefc6144474f858ad027a1b4ce16447fc4f
 
 Phase 6 verdict: codex 01a25e1e-8a45-78e1-95d3-0f7f507c1dfd, 2026-12-10
 Reviewer session: codex 01a25e1e-8a45-78e1-95d3-0f7f507c1dfd — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7353 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
