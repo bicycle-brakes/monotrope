@@ -1407,7 +1407,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | tests/test_model_registry_admission.py::parity_problems; scripts/stage2.py::draft | The parity test constructs the expected draft route list itself instead of reading the active route list. If the runner removes one of its two Codex attempts, the registry still declares two and the parity test passes. The required comparison therefore cannot detect that route divergence. Mechanism: hardcoded-route-parity (criterion 20) | Codex | taken — guard test — the parity check reads the draft's active route list from the runner, not a list written into the test, so a route removed in the runner is a divergence the check reports | — |
+| F-1 | MAJOR | SPEC | base | tests/test_model_registry_admission.py::parity_problems; scripts/stage2.py::draft | The parity test constructs the expected draft route list itself instead of reading the active route list. If the runner removes one of its two Codex attempts, the registry still declares two and the parity test passes. The required comparison therefore cannot detect that route divergence. Mechanism: hardcoded-route-parity (criterion 20) | Codex | fixed — guard test — tests/test_model_registry_admission.py::test_draft_parity_detects_removed_active_route | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -1417,3 +1417,7 @@ Reviewed commit: 347a5e4ea68227662071fa48f26432246c1370bd
 
 Phase 6 verdict: codex 01a25db2-5943-79e2-b0bf-7eb4850371a3, 2026-12-10
 Reviewer session: codex 01a25db2-5943-79e2-b0bf-7eb4850371a3 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7339 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged

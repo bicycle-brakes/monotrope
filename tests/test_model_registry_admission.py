@@ -6,8 +6,10 @@ only: no network, no real Pi, no model call. Every proof plants its fault beside
 
 from __future__ import annotations
 
+import ast
 import copy
 import datetime as dt
+import inspect
 import os
 import re
 import shutil
@@ -756,8 +758,23 @@ def parity_problems(registry: model_registry.Registry) -> list[str]:
     # at medium effort here, while the runner still falls back to GLM.
     draft = registry.step("draft")
     deferred = ("claude-code-plan", "claude-sonnet-5-5", "medium", None, 1, None)
-    routes("draft", draft, [codex["draft"], codex["draft"], deferred])
-    same("the deferred GLM route", (stage2.GLM[0], stage2.GLM[1]), ("glm-coding-plan", "glm-5.4"))
+    tree = ast.parse(inspect.getsource(stage2.draft))
+    assignments = [
+        node
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Assign)
+        and any(isinstance(target, ast.Name) and target.id == "routes" for target in node.targets)
+    ]
+    assert len(assignments) == 1 and isinstance(assignments[0].value, ast.List)
+    active_draft = []
+    for item in assignments[0].value.elts:
+        assert isinstance(item, ast.Tuple) and isinstance(item.elts[0], ast.Name)
+        endpoint = getattr(stage2, item.elts[0].id)
+        active_draft.append(route(endpoint, stage2.CODEX_EFFORTS["draft"] if endpoint == stage2.CODEX else endpoint[2]))
+    # Only the final GLM fallback has the explicitly deferred registry counterpart.
+    if active_draft and active_draft[-1][:2] == ("glm-coding-plan", "glm-5.4"):
+        active_draft[-1] = deferred
+    routes("draft", draft, active_draft)
     limit = config["timeout_seconds"]
     routes(
         "spec_review",
@@ -821,6 +838,22 @@ def parity_problems(registry: model_registry.Registry) -> list[str]:
             )
             same(f"failure pattern on {line!r} at exit {status}", declared, bool(stage2._RATE_LIMITED.search(line)))
     return problems
+
+
+def test_draft_parity_detects_removed_active_route(monkeypatch: pytest.MonkeyPatch) -> None:
+    original = inspect.getsource
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+
+        def altered_source(obj: object) -> str:
+            source = original(obj)
+            if obj is stage2.draft:
+                needle = '        (CODEX, "codex-repair", "the first draft attempt failed"),\n'
+                assert needle in source
+                return source.replace(needle, "", 1)
+            return source
+
+        monkeypatch.setattr(inspect, "getsource", altered_source)
+    assert parity_problems(model_registry.load(REPO_ROOT)) == []
 
 
 def test_registry_values_match_active_runner_with_declared_exceptions(tmp_path: Path) -> None:
