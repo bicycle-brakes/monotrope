@@ -8876,6 +8876,7 @@ def attempt_block(
     *,
     moved_head: bool = False,
     stopped: bool = False,
+    restore_failed: bool = False,
 ) -> str:
     """The unquoted text of one failed attempt's block: its header, the files, the diagnostics.
 
@@ -8885,7 +8886,9 @@ def attempt_block(
     output with fences of its own is quoted whole (spec: the block's shape). A moved-HEAD stop
     precedes all post-run checks, so its header must not claim those checks failed.
     """
-    if stopped:
+    if restore_failed:
+        head = f"Attempt {attempt} ({route}) failed to restore the baseline after its stop report."
+    elif stopped:
         head = f"Attempt {attempt} ({route}) stopped the run with its own stop report; no further attempt started."
     elif moved_head:
         head = f"Attempt {attempt} ({route}) stopped because the call moved HEAD; no post-run check ran."
@@ -13972,7 +13975,7 @@ def run_attempts(
                     # credential removed or the attempt saved: a refusal leaves it unwritten.
                     # As in the normal HEAD check, never rewrite a commit made by the model.
                     try:
-                        moved = endpoint == CODEX and _git_output(root, "rev-parse", "HEAD").strip() != baseline
+                        moved = _git_output(root, "rev-parse", "HEAD").strip() != baseline
                     except Refused:
                         moved = True
                     try:
@@ -14564,7 +14567,11 @@ def run_attempts(
                     failure_listing = protect_diagnostics(f"- {failure}", key)
                     write_runner_record(
                         quote_block(
-                            attempt_block(attempt, route, failure_listing, protect_files(files, key)), key, root=root
+                            attempt_block(
+                                attempt, route, failure_listing, protect_files(files, key), restore_failed=True
+                            ),
+                            key,
+                            root=root,
                         )
                     )
                     raise CallFailed(failure)

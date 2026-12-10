@@ -39834,3 +39834,40 @@ def test_implement_success_prints_evidence_only_to_stderr(world: World, capsys) 
     captured = capsys.readouterr()
     assert captured.err.count("protected answer is saved at") == 1
     assert "protected answer is saved at" not in captured.out
+
+
+def test_sonnet_moved_head_evidence_failure_preserves_work(world: World, monkeypatch, capsys) -> None:
+    stop_alone(world)
+    real = stage2.run_work_model
+    moved = []
+
+    def move(*args, **kwargs):
+        answer = real(*args, **kwargs)
+        git(world.root, "commit", "--quiet", "--allow-empty", "-m", "model commit")
+        moved.append(git(world.root, "rev-parse", "HEAD"))
+        (world.root / "src/app.py").write_text("uncommitted work\n")
+        return answer
+
+    def fail(*_args, **_kwargs):
+        raise OSError("evidence unavailable")
+
+    monkeypatch.setattr(stage2, "run_work_model", move)
+    monkeypatch.setattr(stage2, "save_answer_evidence", fail)
+    assert world.run("implement") == 1
+    assert "evidence unavailable" in capsys.readouterr().err
+    assert git(world.root, "rev-parse", "HEAD") == moved[0]
+    assert (world.root / "src/app.py").read_text() == "uncommitted work\n"
+
+
+def test_stop_restore_failure_header_names_restore(world: World, monkeypatch) -> None:
+    stop_after_earlier_work(world)
+    real = stage2._git_output
+
+    def fail_restore(root, *args, **kwargs):
+        if args[0] == "restore":
+            raise stage2.Refused("restore denied")
+        return real(root, *args, **kwargs)
+
+    monkeypatch.setattr(stage2, "_git_output", fail_restore)
+    assert world.run("implement") == 1
+    assert "failed to restore the baseline" in world.text()
