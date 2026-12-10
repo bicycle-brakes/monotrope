@@ -2080,3 +2080,20 @@ Reviewer session: codex 01a25d90-6ff7-7893-b0a9-8b4fdfe14d00 — a fresh session
 Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1469 files, 7339 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · reason scoped re-check of e6be6629c0aebcfc729204c1d83e7205d563f21d..5c6d7035b5f063b679976fa8679c8aff1c644eb4; files: `plans/changes/review-scoped-recheck/findings.md`, `plans/changes/review-scoped-recheck/plan.md`, `scripts/check_finding_duplicates.py`, `tests/test_finding_duplicates.py` · leak check clean over 1469 files, 7345 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_stage2.py::test_scoped_doctrine_rejects_contradictions — fault: adds a requirement that every phase-6 re-check read the whole diff to a governing text — catches without switch: yes, if that contradiction is present in the text checked.
+
+Reviewed commit: 5c6d7035b5f063b679976fa8679c8aff1c644eb4
+
+Phase 6 verdict: codex 01a25de8-7b93-7c63-94a8-76a99ed3c59b, 2026-12-10
+Reviewer session: codex 01a25de8-7b93-7c63-94a8-76a99ed3c59b — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
