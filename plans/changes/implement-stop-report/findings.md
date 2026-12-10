@@ -2139,3 +2139,16 @@ Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-12-10: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1509 files, 7385 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/implement-stop-report/plan.md, plans/changes/implement-stop-report/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1509 files, 7399 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:8208 | (Also at scripts/stage2.py:14568.) If an earlier attempt modifies an existing Git-ignored file, a later stop does not save that edit in a recovery ref: the comparison checks only newly created ignored paths, and the snapshot includes only those paths. The same omission occurs when the stopped attempt’s work cannot be measured. The saved tree must include the modified file. Mechanism: existing-ignored-edits-omitted; Choke point: stop snapshot selection (criteria 14, 18) | Codex | taken — third return of the mechanism (loop row L6-1, first verdict F-1), taken as a class over the whole choke point: the stop snapshot's selection covers every path an attempt changed, tracked or ignored, created, modified or deleted, measured against the state before the first attempt; it is no longer a list of cases | — |
+
+Reviewed commit: b991c844193deb4331e254dd8b7d73d34b2d30c8
+
+Phase 6 verdict: codex 01a25fbe-02e0-7473-b5f5-725fad6e5d9f, 2026-12-10
+Reviewer session: codex 01a25fbe-02e0-7473-b5f5-725fad6e5d9f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
