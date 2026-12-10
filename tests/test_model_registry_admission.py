@@ -241,11 +241,20 @@ def test_evidence_time_requires_nonempty_text(tmp_path: Path, value: object) -> 
         model_registry.load(registry_root(tmp_path, data))
 
 
-@pytest.mark.parametrize("target", ["explore", "review_loop", "nowhere"])
-def test_class_target_requires_route_step_or_research(tmp_path: Path, target: str) -> None:
+@pytest.mark.parametrize("target", [*model_registry.STEPS, "research_swarm"])
+def test_class_target_accepts_every_declared_step(tmp_path: Path, target: str) -> None:
     data = registry_data()
     data["steps"]["explore"]["by_class"]["bounded"] = target
-    with pytest.raises(model_registry.RegistryError, match=r"by_class.bounded.*route"):
+    try:
+        model_registry.load(registry_root(tmp_path, data))
+    except model_registry.RegistryError as error:
+        pytest.fail(f"declared target {target!r} must load: {error}")
+
+
+def test_class_target_refuses_unknown_step(tmp_path: Path) -> None:
+    data = registry_data()
+    data["steps"]["explore"]["by_class"]["bounded"] = "nowhere"
+    with pytest.raises(model_registry.RegistryError, match=r"by_class.bounded"):
         model_registry.load(registry_root(tmp_path, data))
 
 

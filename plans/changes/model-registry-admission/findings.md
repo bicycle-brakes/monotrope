@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-wq1m
@@ -1365,7 +1365,7 @@ Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/model_registry.py:_steps | An `explore.by_class` target of `review_loop` is refused even though it names a declared step. The registry reader must accept declared steps as targets. Mechanism: restricted-class-targets; Choke point: model_registry._steps (criterion 2) | Codex | taken — an `explore.by_class` target may be any declared step; the reader refuses only a target that names no declared step | — |
+| F-1 | MAJOR | SPEC | base | scripts/model_registry.py:_steps | An `explore.by_class` target of `review_loop` is refused even though it names a declared step. The registry reader must accept declared steps as targets. Mechanism: restricted-class-targets; Choke point: model_registry._steps (criterion 2) | Codex | fixed — tests/test_model_registry_admission.py::test_class_target_accepts_every_declared_step | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -1375,3 +1375,7 @@ Reviewed commit: 19118701a44d3ebe73dc93c112233dc4a0dd39c4
 
 Phase 6 verdict: codex 01a25d05-0555-75f2-bec1-9cc3164ca14e, 2026-12-09
 Reviewer session: codex 01a25d05-0555-75f2-bec1-9cc3164ca14e — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7323 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged

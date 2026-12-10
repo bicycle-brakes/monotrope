@@ -2,7 +2,7 @@
 title: "Plan — model-registry-admission"
 category: plan
 created: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-10
 status: draft
 implementation_status: none
 date: 2026-12-08
@@ -118,3 +118,4 @@ Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run c
 2026-12-09 21:56:44–21:59:42 UTC, 178 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-09 22:00:20–22:06:49 UTC, 389 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-09 22:07:37–22:13:58 UTC, 381 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-09 23:09:59–2026-12-10 00:02:56 UTC, 3177 s — repair · attempt 1 · route codex · model gpt-6.1-terra · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_model_registry_admission.py`, `tests/test_model_registry_failure_parity.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner
