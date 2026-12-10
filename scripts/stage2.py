@@ -14810,7 +14810,8 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
     scanned for and kept out of files and records:
     the endpoints are the Claude plan and Codex, admitted by their own
     declarations, so an expired subscription or a missing key cannot stop the
-    run. A failed model call stops; only a failed post-run check advances.
+    run. A failed model call stops; only a failed post-run check advances, and an attempt that left no work and
+    answers with a complete stop report ends the run as stopped (exit 4) with no later route.
     """
     ctx = preflight(root, change, SONNET, required=("plan.md",))
     allowed = {ctx.findings.relative_to(root)}
