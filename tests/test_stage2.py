@@ -11376,6 +11376,80 @@ def test_codex_marks_each_loop_row_after_its_verdict(world: World) -> None:
     assert released["L1-3"][9] == "no answer"
 
 
+def _mark_request(world: World) -> str:
+    world.write_record(
+        [
+            ("L1-1", "taken — test_a", "yes"),
+            ("L1-2", "rejected — out of scope", ""),
+            ("L1-3", "taken — crit 4", "no"),
+            ("L1-4", "fixed — tests/test_example.py::test_fix", "yes"),
+        ]
+    )
+    world.script(codex=[codex_ok("T1", rows(2)), codex_ok("T1", "L1-1: agree")])
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    return " ".join(world.calls("codex")[1]["argv"][-1].split())
+
+
+def test_mark_request_explains_disposition(world: World) -> None:
+    """Criterion 1. Planted fault: the request omits or reverses a meaning, or judges the reason or test."""
+    request = _mark_request(world)
+    assert "judges the row's recorded disposition, its Status cell, alone" in request
+    assert "`agree` means the recorded status holds and `disagree` means it does not" in request
+    assert "released `taken` row with a filled `Broke a test` cell" in request
+    assert "changes no mark" in request
+
+
+@pytest.mark.parametrize("fault", ["broke-cell", "fixed-status"])
+def test_mark_request_includes_recorded_dispositions(world: World, fault: str) -> None:
+    """The listing retains the repair evidence and every recorded disposition."""
+    with pytest.MonkeyPatch.context() as patch:
+        if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+            original_release = stage2.release
+
+            def faulty_release(root: Path, change: str) -> list[list[str]]:
+                released = original_release(root, change)
+                for row in released:
+                    if fault == "broke-cell" and row[0] == "L1-1":
+                        row[8] = ""
+                    elif fault == "fixed-status" and row[0] == "L1-4":
+                        row[7] = ""
+                return released
+
+            patch.setattr(stage2, "release", faulty_release)
+        request = _mark_request(world)
+    assert "Status: taken — test_a | Broke a test: yes" in request
+    assert "Status: rejected — out of scope" in request
+    assert "Status: taken — crit 4" in request
+    assert "Status: fixed — tests/test_example.py::test_fix" in request
+
+
+@pytest.mark.parametrize("fault", ["broke-cell", "fixed-status"])
+def test_mark_request_fault_reaches_reviewer(world: World, monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
+    """The planted omission must reach the reviewer, not merely alter the captured observation."""
+    monkeypatch.setenv("STAGE2_PLANT_FAULT", "1")
+    with pytest.raises(AssertionError):
+        test_mark_request_includes_recorded_dispositions(world, fault)
+    request = " ".join(world.calls("codex")[1]["argv"][-1].split())
+    expected = (
+        "Status: taken — test_a | Broke a test: yes"
+        if fault == "broke-cell"
+        else "Status: fixed — tests/test_example.py::test_fix"
+    )
+    assert expected not in request, "the reviewer received the unmodified request"
+
+
+def test_claude_review_prompt_explains_disposition() -> None:
+    """Criterion 3. Planted fault: the Claude-path prompt leaves the object of the mark ambiguous."""
+    text = " ".join((REPO_ROOT / "prompts" / "06-review.md").read_text(encoding="utf-8").split())
+    assert "recorded disposition" in text
+    assert "`agree` means the recorded status holds" in text
+    assert "`disagree` means it does not" in text
+    assert "`Broke a test` cell" in text
+    assert "changes no mark" in text
+    assert "reason for" in text
+
+
 def test_a_failed_mark_call_leaves_the_marks_empty(world: World) -> None:
     world.write_record([("L1-1", "taken — test_a", "no")])
     world.script(codex=[codex_ok("T1", rows(1)), {"stdout": "", "exit": 1}])
