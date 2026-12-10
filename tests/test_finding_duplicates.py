@@ -120,6 +120,16 @@ def test_moved_findings_require_minor_and_one_bead(tmp_path):
     assert len(found) == 1 and "demo-a1" in found[0] and "demo-b2" in found[0], "two collecting beads passed"
 
 
+def test_unchanged_moved_major_fails_after_note(tmp_path):
+    row = ROW.format(id="F-1", status="rejected — moved to bead demo-a1")
+    history = HEADER + "## Phase 6 — review\n" + row + "\n"
+    root, base = base_repo(tmp_path, {PATH: history})
+    head = commit(root, {PATH: history + "\nA later note.\n"})
+    assert any("F-1" in finding and "MINOR" in finding for finding in gate.measure(root, base, head)), (
+        "an unchanged moved MAJOR row passed after a note was added"
+    )
+
+
 def test_moved_capitalized_status_refuses_major():
     row = ROW.format(id="F-1", status="Rejected — moved to bead demo-a1")
     assert gate.moved_findings(PATH, "## Phase 6 — review\n" + row), "capitalized moved MAJOR passed"
@@ -135,7 +145,9 @@ def test_moved_row_entering_phase6_is_new(tmp_path):
 
     phase6_base = commit(root, {PATH: HEADER + "## Phase 6 — earlier\n" + row + "\n"})
     later = commit(root, {PATH: HEADER + "## Phase 6 — later\n" + row + "\n"})
-    assert gate.measure(root, phase6_base, later) == [], "unchanged phase-6 history was treated as new"
+    assert any("F-1" in finding for finding in gate.measure(root, phase6_base, later)), (
+        "an unchanged moved MAJOR row passed"
+    )
 
 
 def test_moved_ambiguity_refused():
@@ -315,12 +327,12 @@ def test_template_moved_ambiguity_is_refused(tmp_path):
 
 
 def test_moved_gate_ignores_unchanged_history(tmp_path):
-    row = ROW.format(id="F-1", status="rejected — moved to bead demo-a1")
+    row = ROW.replace("MAJOR", "MINOR").format(id="F-1", status="rejected — moved to bead demo-a1")
     history = HEADER + "## Phase 6 — review\n" + row + "\n"
     root, base = base_repo(tmp_path, {PATH: history})
     head = commit(root, {PATH: history + "\nA later note.\n"})
     assert gate.measure(root, base, head) == []
-    changed = commit(root, {PATH: history.replace("a finding", "changed finding")})
+    changed = commit(root, {PATH: history.replace("MINOR", "MAJOR")})
     assert any("F-1" in problem for problem in gate.measure(root, base, changed))
 
 

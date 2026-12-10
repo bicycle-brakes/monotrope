@@ -232,7 +232,7 @@ def moved_findings(path: str, text: str, before: dict[str, list[RowCells]] | Non
             remaining[cells[0]][tuple(cells)] -= 1
         else:
             changed_beads.add(moved.group("bead"))
-        if not unchanged and cells[1] != "MINOR":
+        if cells[1] != "MINOR":
             findings.append(
                 f"{path}:{cells[0]}: only a row of Severity `MINOR` may be moved to a bead; found {cells[1]!r}"
             )

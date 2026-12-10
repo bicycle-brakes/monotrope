@@ -1999,7 +1999,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MINOR | SPEC | base | scripts/check_finding_duplicates.py::moved_findings | If a phase-6 block already contains a MAJOR row marked `rejected — moved to bead demo-a1`, a later change that adds a note to the same findings file passes the gate because the invalid row is unchanged. The gate must require every moved row to have Severity exactly `MINOR`. Mechanism: unchanged-moved-row-exemption; Choke point: moved_findings (criterion 8) | Codex | taken — the gate checks the severity of every moved row in a phase-6 block, changed or not, so an unchanged MAJOR row marked as moved is refused | — |
+| F-1 | MINOR | SPEC | base | scripts/check_finding_duplicates.py::moved_findings | If a phase-6 block already contains a MAJOR row marked `rejected — moved to bead demo-a1`, a later change that adds a note to the same findings file passes the gate because the invalid row is unchanged. The gate must require every moved row to have Severity exactly `MINOR`. Mechanism: unchanged-moved-row-exemption; Choke point: moved_findings (criterion 8) | Codex | fixed — tests/test_finding_duplicates.py::test_unchanged_moved_major_fails_after_note | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -2009,3 +2009,51 @@ Reviewed commit: 1c5de70864710a50d061df445bd05400afd2a0a5
 
 Phase 6 verdict: codex 01a25d29-c4e8-7921-a3cb-097edafe7606, 2026-12-10
 Reviewer session: codex 01a25d29-c4e8-7921-a3cb-097edafe7606 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1469 files, 7329 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/check_finding_duplicates.py` +1 -1
+> - `tests/test_finding_duplicates.py` +13 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_finding_duplicates.py`, `tests/test_findings_per_model.py`, `tests/test_findings_reader_grammar.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `finding-duplicates` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ........................................................................ [ 40%]
+> ........................................................................ [ 80%]
+> .................F................                                       [100%]
+> =================================== FAILURES ===================================
+> __________________ test_moved_gate_ignores_unchanged_history ___________________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6396/popen-gw2/test_moved_gate_ignores_unchan0')
+>
+>     def test_moved_gate_ignores_unchanged_history(tmp_path):
+>         row = ROW.format(id="F-1", status="rejected — moved to bead demo-a1")
+>         history = HEADER + "## Phase 6 — review\n" + row + "\n"
+>         root, base = base_repo(tmp_path, {PATH: history})
+>         head = commit(root, {PATH: history + "\nA later note.\n"})
+> >       assert gate.measure(root, base, head) == []
+> E       assert ["plans/chang...ound 'MAJOR'"] == []
+> E         
+> E         Left contains one more item: "plans/changes/c1/findings.md:F-1: only a row of Severity `MINOR` may be moved to a bead; found 'MAJOR'"
+> E         Use -v to get more diff
+>
+> tests/test_finding_duplicates.py:334: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_finding_duplicates.py::test_moved_gate_ignores_unchanged_history
+> 1 failed, 177 passed in 6.57s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/review-scoped-recheck/attempt-1-20261210T001758748646Z-ed8fdb6f.md
+> ```
+
+Stage-2 call, 2026-12-10: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1469 files, 7329 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged
