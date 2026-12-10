@@ -1400,3 +1400,20 @@ Reviewer session: codex 01a25d82-9ac1-7f81-a820-d2f50c2ff5c5 — a fresh session
 Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7335 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7338 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | tests/test_model_registry_admission.py::parity_problems; scripts/stage2.py::draft | The parity test constructs the expected draft route list itself instead of reading the active route list. If the runner removes one of its two Codex attempts, the registry still declares two and the parity test passes. The required comparison therefore cannot detect that route divergence. Mechanism: hardcoded-route-parity (criterion 20) | Codex | taken — guard test — the parity check reads the draft's active route list from the runner, not a list written into the test, so a route removed in the runner is a divergence the check reports | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s unprepared Flash selection size from three to two — catches without switch: yes, if the same faulty constant is present without the switch.
+
+Reviewed commit: 347a5e4ea68227662071fa48f26432246c1370bd
+
+Phase 6 verdict: codex 01a25db2-5943-79e2-b0bf-7eb4850371a3, 2026-12-10
+Reviewer session: codex 01a25db2-5943-79e2-b0bf-7eb4850371a3 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
