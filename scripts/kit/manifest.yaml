@@ -162,7 +162,7 @@ rules:
     reason: "the check behind the gate interview-minimums — the gate file travels, so its script does; the day it exempts from comes from the repository's own record (ADR 0014)"
   - prefix: scripts/adoption.py
     rolle: mechanismus
-    reason: "the one reader of decisions/adoption.yaml, the day a repository adopted a gate; the record stays, the reader travels (ADR 0014)"
+    reason: "the reader of decisions/adoption.yaml for gate adoption days and the identity anchor; it refuses a configured anchor without a valid date, while the record stays and the reader travels (ADR 0014)"
   - prefix: scripts/check_question_context.py
     rolle: mechanismus
     reason: "the check behind the gate question-context — the gate file travels, so its script does; the day it holds from comes from the repository's own record (ADR 0018)"
@@ -317,7 +317,7 @@ rules:
     reason: "RB-A6: jedes genannte Modell loest gegen einen deklarierten Endpunkt auf. Die Regel ist portabel, die Endpunkte sind es nicht"
   - prefix: tests/test_repo_settings.py
     rolle: mechanismus
-    reason: "RB-M6: asserts the ruleset of whichever repository it runs in; the live part runs only in the gate `ruleset`, the other ruleset cases check invented API answers (bead coding-harness-bma). RB-P4: reads the history of whichever repository it runs in and skips with a named reason while that repository records no anchor; its planted-fault cases build their own git trees, so it holds in the probe copy. The demand on this repository's own anchor stays home in tests/test_this_repository_adoption.py (bead coding-harness-5ane.21, S-26)"
+    reason: "RB-M6: asserts the ruleset of whichever repository it runs in; the live part runs only in the gate `ruleset`, the other ruleset cases check invented API answers (bead coding-harness-bma). RB-P4: reads the history of whichever repository it runs in and skips with a named reason while that repository records no anchor; an anchor without a date is refused with a named instruction to add it; its planted-fault cases build their own git trees, so it holds in the probe copy. The demand on this repository's own anchor stays home in tests/test_this_repository_adoption.py (bead coding-harness-5ane.21, S-26)"
 
   # --- Regeln und Vorlagen ---------------------------------------------------
   - prefix: docs/governance/regelwerk.md
@@ -387,6 +387,9 @@ rules:
   - prefix: model-endpoints.yaml
     rolle: bestand
     reason: "RB-A6 verlangt sie im Ziel; der Export-Manifest traegt dort weiter den Rumpf — im Kit war sie das letzte getrackte Mitglied der aufgeloesten geruest-Rolle (bead 1jg.3, AK-6)"
+  - prefix: model-registry.yaml
+    rolle: bestand
+    reason: "This repository's model routes and agent choices; a kit registry skeleton belongs to the follow-up change (bead coding-harness-1nuy)"
 
   # --- Bestand ---------------------------------------------------------------
   - prefix: decisions/adoption.yaml

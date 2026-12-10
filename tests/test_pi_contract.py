@@ -934,13 +934,13 @@ console.log(JSON.stringify(runtime.getModel('opencode-go', process.argv[3]) ?? n
     # Discovery reads the exclusions of the declaration (DL-B-2) and drops every id when it cannot.
     # The real entry's copy carries the synthetic record: the held file has none until the
     # orchestrator's bootstrap, and a test never waits on it (plan step 8). The copy also drops the
-    # candidate from `modelle`: the free stage leaves declared paid ids unselected (pi-catalog-move,
+    # candidate from `modelle_terms`: the free stage leaves declared paid ids unselected (pi-catalog-move,
     # criterion 5), and this scratch world needs its one id selectable to prove the replaced
     # definition still activates. The declared-paid behavior itself is contract-tested in
     # tests/test_stage2_availability.py, not here.
     data = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
     entry = next(item for item in data["endpunkte"] if item.get("name") == "opencode-go")
-    entry["modelle"] = [model for model in entry.get("modelle") or [] if model != model_id]
+    entry["modelle_terms"].pop(model_id, None)
     entry["adresse"] = {
         "host": "opencode.ai",
         "apis": {
@@ -2059,7 +2059,7 @@ def offline_world(
     return types.SimpleNamespace(
         world=world,
         catalog_sources=catalog_sources,
-        paid={str(model) for model in entry["modelle"]},
+        paid={str(model) for model in entry["modelle_terms"]},
         free_ids=sorted(i for i in ids if i.endswith("-free")),
     )
 
@@ -2175,15 +2175,21 @@ def test_both_preparation_contracts_detect_planted_faults(
     def refuse_research(*_args, **_kwargs):
         raise stage2_swarm.ResearchCatalogError("planted: the research preparation refuses")
 
-    def bypass(include_adds: bool):
+    def bypass():
         real = stage2_free.select
 
         def planted(candidates, policy, **kwargs):
-            if policy.include_adds == include_adds:
-                kwargs["paid"] = ()
+            kwargs["paid"] = ()
             return real(candidates, policy, **kwargs)
 
         return planted
+
+    real_research_catalog = stage2_swarm.select_research_catalog
+
+    def bypass_research(*args, **kwargs):
+        with monkeypatch.context() as local:
+            local.setattr(stage2_free, "select", bypass())
+            return real_research_catalog(*args, **kwargs)
 
     real_run = subprocess.run
 
@@ -2201,8 +2207,8 @@ def test_both_preparation_contracts_detect_planted_faults(
         "research catalog helper refuses": (subprocess, "run", refuse_catalog_helper),
         "review preparation refuses": (stage2, "discover_free", refuse_review),
         "research preparation refuses": (stage2_swarm, "select_research_catalog", refuse_research),
-        "review bypasses the shared selection": (stage2_free, "select", bypass(True)),
-        "research bypasses the shared selection": (stage2_free, "select", bypass(False)),
+        "review bypasses the shared selection": (stage2_free, "select", bypass()),
+        "research bypasses the shared selection": (stage2_swarm, "select_research_catalog", bypass_research),
     }
     target, attribute, planted = faults[fault_name]
     with monkeypatch.context() as fault:
