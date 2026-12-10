@@ -132,7 +132,11 @@ explicitly, do not delete them.
    stands in for it: the touched and linked test files, `ruff` and the
    gates the touched files feed; one full `make verify` runs on the final
    head before phase 6 (`docs/WORKFLOW.md`, "Hand repairs by the
-   orchestrator").
+   orchestrator"). The first phase-6 review reads the whole change; a
+   re-check is narrowed to the repair only when every row of the preceding
+   phase-6 block is exactly `MINOR` and the repair range can be established
+   (`prompts/06-review.md`, Scope). A `MINOR` side finding outside the repair
+   is fixed by hand or moved to the change's one collecting bead.
 4. After the phase-6 verdict, the rows enter `findings.md` with
    `release-loop`. The release carries the run's snapshot: its stops, its
    consumed stages and its round count survive a release and an edited

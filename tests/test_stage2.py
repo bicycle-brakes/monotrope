@@ -12544,9 +12544,9 @@ def test_phase6_language_retry_is_audited_and_leak_checked(world: World, monkeyp
         checked.append(prompt)
         return real_checked(ctx, endpoint, prompt, admission_problem)
 
-    def spy_begin(ctx, verb, endpoint, prompt, admission_problem=None):
+    def spy_begin(ctx, verb, endpoint, prompt, admission_problem=None, reason=None):
         verbs.append(verb)
-        return real_begin(ctx, verb, endpoint, prompt, admission_problem)
+        return real_begin(ctx, verb, endpoint, prompt, admission_problem, reason)
 
     monkeypatch.setattr(stage2, "checked_prompt", spy_checked)
     monkeypatch.setattr(stage2, "begin_call", spy_begin)
@@ -12582,10 +12582,10 @@ def test_phase6_saves_first_answer_before_retry_even_when_blocked(
     real_begin = stage2.begin_call
     saved_at_retry: list[int] = []
 
-    def spy_begin(ctx, verb, endpoint, prompt, admission_problem=None):
+    def spy_begin(ctx, verb, endpoint, prompt, admission_problem=None, reason=None):
         if verb == "review (language retry)":
             saved_at_retry.append(len(evidence_files(world)))
-        return real_begin(ctx, verb, endpoint, prompt, admission_problem)
+        return real_begin(ctx, verb, endpoint, prompt, admission_problem, reason)
 
     monkeypatch.setattr(stage2, "begin_call", spy_begin)
     first = {**codex_ok("T1", GERMAN_ANSWER), "plant": {"src/leak.txt": f"{LEAK}\n"}}
@@ -39638,6 +39638,397 @@ def test_language_notice_quotes_evidence_locator(world: World, monkeypatch: pyte
     assert "`<git-dir>/stage2/attempts/demo/a.md`" in notices[0]
 
 
+# ---------------------------------------------------------------------------
+# the scoped phase-6 re-check (review-scoped-recheck, bead coding-harness-har2)
+# ---------------------------------------------------------------------------
+
+SCOPED_START = "Scope of this re-check: the repair only"
+STRICT_HEADING = "## Phase 6 — Codex, 2026-10-12"
+
+
+def scope_row(
+    ident: str = "F-1",
+    severity: str = "MINOR",
+    status: str = FIXED,
+    finding: str = "a stale message Mechanism: stale-message",
+) -> list[str]:
+    return [ident, severity, "MAINT", "base", "src/app.py:1", finding, "Codex", status, "—"]
+
+
+def scope_block(rows_: list[list[str]], reviewed: str, heading: str = STRICT_HEADING) -> str:
+    table = stage2.render_table(stage2.ROW_COLUMNS, rows_) if rows_ else "Codex reported no finding."
+    commit = f"\n\n{stage2.REVIEWED_COMMIT_KEY}{reviewed}" if reviewed else ""
+    return f"{heading}\n\n{table}{commit}\n\nPhase 6 verdict: codex T7, 2026-10-12"
+
+
+def scope_commit(world: World, name: str, body: str) -> str:
+    path = world.root / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(body, encoding="utf-8")
+    git(world.root, "add", "--", name)
+    git(world.root, "commit", "--quiet", "-m", f"change {name}")
+    return git(world.root, "rev-parse", "HEAD")
+
+
+def scope_world(
+    world: World,
+    rows_: list[list[str]] | None = None,
+    *,
+    reviewed: str | None = None,
+    heading: str = STRICT_HEADING,
+    before: tuple[str, ...] = (),
+    after: tuple[str, ...] = (),
+) -> str:
+    """One earlier verdict, committed, then one repair commit; returns the commit the verdict names.
+
+    `reviewed` replaces the named commit; an empty string leaves the line out.
+    """
+    base = git(world.root, "rev-parse", "HEAD")
+    named = base if reviewed is None else reviewed
+    block = scope_block([scope_row()] if rows_ is None else rows_, named, heading)
+    world.write_findings(*before, block, *after)
+    commit_review_findings(world)
+    scope_commit(world, "src/app.py", "value = 2\n")
+    return base
+
+
+def scope_side_commit(world: World, base: str, name: str, body: str, *, publish: bool = True) -> str:
+    """A commit beside the change's branch; published, it is what `origin/main` holds."""
+    git(world.root, "checkout", "--quiet", "-b", "side", base)
+    sha = scope_commit(world, name, body)
+    if publish:
+        git(world.root, "update-ref", "refs/remotes/origin/main", sha)
+    git(world.root, "checkout", "--quiet", "main")
+    return sha
+
+
+def scope_review(world: World, *answers: str) -> tuple[str, str]:
+    """Run `review`; returns the verdict call's prompt and its call line."""
+    seen = len(world.calls("codex"))
+    world.script(codex=[codex_ok("T9", answer) for answer in answers or ("No finding.",)])
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    prompt = world.calls("codex")[seen]["argv"][-1]
+    line = [text for text in world.text().splitlines() if text.startswith("Stage-2 call, ") and ": review · " in text][
+        -1
+    ]
+    return prompt, line
+
+
+def assert_whole_change(prompt: str, line: str, why: str | None) -> None:
+    assert stage2.WHOLE_CHANGE_SCOPE in prompt and SCOPED_START not in prompt
+    if why is None:
+        assert "reason" not in line, line
+    else:
+        assert "whole change, the re-check could not be narrowed" in line and why in line, line
+
+
+@pytest.mark.parametrize("heading", ["### Notes", "#### Notes"])
+def test_scoped_recheck_heading_ends_verdict(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, heading: str) -> None:
+    commit = "a" * 40
+    text = scope_block([scope_row()], "") + f"\n\n{heading}\n\n{stage2.REVIEWED_COMMIT_KEY}{commit}\n"
+    parsed = stage2.findings_reader.parse_findings(text, change="demo", path="findings.md")
+    assert len(parsed.blocks[0].rows) == 1
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_args: ["src/app.py"])
+    scope = stage2.review_scope(tmp_path, "demo", text, "b" * 40)
+    assert scope.instruction == stage2.WHOLE_CHANGE_SCOPE
+    assert scope.note and "no single readable" in scope.note
+
+
+@pytest.mark.parametrize("finding", ["[AMBIGUITY] two readings", "[ambiguity] unclear", " [AMBIGUITY] undecided"])
+def test_scoped_recheck_legacy_ambiguity(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, finding: str) -> None:
+    row = ["F-1", "MINOR", "CODE", "src/app.py:1", finding, "Codex", "fixed"]
+    assert stage2.findings_reader.row_error(row, "phase6") is None
+    text = f"{STRICT_HEADING}\n\n| {' | '.join(row)} |\n\n{stage2.REVIEWED_COMMIT_KEY}{'a' * 40}\n"
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_args: ["src/app.py"])
+    scope = stage2.review_scope(tmp_path, "demo", text, "b" * 40)
+    assert scope.instruction == stage2.WHOLE_CHANGE_SCOPE
+    assert scope.note and "ambiguity" in scope.note
+    assert stage2.mechanism_exempt(row)
+
+
+def test_scoped_recheck_audit_lists_all_files(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    files = [f"src/file{i:02}.py" for i in range(12)]
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_args: files)
+    scope = stage2.review_scope(tmp_path, "demo", scope_block([scope_row()], "a" * 40), "b" * 40)
+    assert scope.note and all(f"`{path}`" in scope.note for path in files)
+
+
+@pytest.mark.parametrize(
+    ("heading", "why"),
+    [
+        ("## Phase 6, round 3 (a legacy heading)", "is not a heading of the form"),
+        ("## Phase 6 — Codex, 2026-13-40", "is not a heading of the form"),
+        (f"> {STRICT_HEADING}", None),
+        ("## Notes", None),
+    ],
+    ids=["prefix-only", "impossible-date", "quoted", "none"],
+)
+def test_scoped_recheck_first_review_heading(world: World, heading: str, why: str | None) -> None:
+    """Criterion 1. Planted fault: a prefix-only or quoted heading narrows a review with no valid earlier block."""
+    scope_world(world, heading=heading)
+    assert_whole_change(*scope_review(world), why)
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        scope_row(severity="MAJOR"),
+        scope_row(severity="BLOCKER"),
+        scope_row(severity="Minor"),
+        scope_row(severity="[AMBIGUITY]"),
+        scope_row(finding="[AMBIGUITY] two readings"),
+        scope_row(severity="MAJOR", status="rejected — not a defect"),
+    ],
+    ids=["major", "blocker", "misspelt", "ambiguity-severity", "ambiguity-finding", "rejected-major"],
+)
+def test_scoped_recheck_serious_findings(world: World, row: list[str]) -> None:
+    """Criterion 2. Planted fault: one row that is not exactly MINOR, beside a MINOR one, narrows the re-check."""
+    row = [*row]
+    row[0] = "F-2"
+    scope_world(world, [scope_row(), row])
+    assert_whole_change(*scope_review(world), "not exactly MINOR or is an ambiguity: F-2")
+
+
+def test_scoped_recheck_dispute_survives_later_verdict() -> None:
+    row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "finding", "m", "fixed", "no"]
+    disputed = released_block([[*row, "disagree — defect"]])
+    agreed = released_block([[*row, "agree"]])
+    heading = "## Phase 6 — Codex, 2026-12-09\n"
+    text = heading + disputed + "\n" + heading + agreed
+    second = len((heading + disputed).splitlines()) + 1
+    assert stage2._disputed_loop_rows(text, second) == []
+    text = heading + agreed + "\n" + heading + disputed
+    second = len((heading + agreed).splitlines()) + 1
+    assert stage2._disputed_loop_rows(text, second) == ["L1-1"]
+
+
+def test_scoped_recheck_disputes_belong_to_preceding_verdict() -> None:
+    row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "finding", "m", "fixed", "no"]
+    heading = "## Phase 6 — Codex, 2026-12-09\n"
+    disputed = released_block([[*row, "disagree — defect"]])
+    agreed = released_block([[*row, "agree"]])
+    older = heading + disputed + "\n"
+    assert stage2._disputed_loop_rows(older + heading, len(older.splitlines()) + 1) == []
+    preceding = heading + disputed + "\n"
+    assert stage2._disputed_loop_rows(preceding + heading + agreed, 1) == ["L1-1"]
+
+
+def test_scoped_recheck_minor_repair_range(world: World) -> None:
+    """Criterion 3. Planted fault: a qualifying re-check reads the whole change, omits the repair or the mechanism,
+    or counts what a clean merge of main brought in as repair."""
+    base = scope_world(world)
+    scope_side_commit(world, base, "src/from_main.py", "MAIN = 1\n")
+    git(world.root, "merge", "--quiet", "--no-ff", "-m", "merge main", "side")
+    head = git(world.root, "rev-parse", "HEAD")
+    prompt, line = scope_review(world)
+    assert SCOPED_START in prompt and stage2.WHOLE_CHANGE_SCOPE not in prompt
+    assert f"`{base}..{head}`" in prompt and "`src/app.py`" in prompt
+    assert "from_main" not in prompt, "a clean merge of main entered the repair"
+    assert "a stale message Mechanism: stale-message" in prompt
+    assert "every place that shares its mechanism" in prompt
+    assert "covers every guard test of the change" in prompt and stage2.PHASE6_GUARD_INSTRUCTION in prompt
+    assert f"scoped re-check of {base}..{head}; files: " in line and "`src/app.py`" in line, line
+    # A reviewer call that failed leaves this line uncommitted; the next review must still admit it.
+    assert stage2.review_audit_only(b"x\n", b"x\n\n" + line.encode() + b"\n")
+
+
+@pytest.mark.parametrize(
+    ("case", "why"),
+    [
+        ("clean", "has no finding row"),
+        ("broken-row", "cannot be read"),
+        ("no-commit-line", "no single readable `Reviewed commit:` line"),
+        ("unknown-commit", "is not on HEAD's first-parent chain"),
+        ("rebased", "is not on HEAD's first-parent chain"),
+        ("second-parent", "is not on HEAD's first-parent chain"),
+        ("conflict-merge", "is not clean"),
+        ("edited-merge", "differs from the clean merge"),
+        ("merge-not-on-main", "is not on origin's main"),
+        ("spec-changed", "the repair changes plans/changes/demo/spec.md"),
+        ("design-changed", "the repair changes plans/changes/demo/design.md"),
+        ("disputed-loop-row", "disagrees with released loop rows: L1-1"),
+        ("newer-prefix-heading", "is not a heading of the form"),
+    ],
+)
+def test_scoped_recheck_uncertain_evidence_falls_back(world: World, case: str, why: str) -> None:
+    """Criterion 4. Planted fault: clean or uncertain evidence narrows the re-check, refuses it, or hides why."""
+    start = git(world.root, "rev-parse", "HEAD")
+    options: dict[str, Any] = {}
+    rows_: list[list[str]] | None = None
+    if case == "clean":
+        rows_ = []
+    elif case == "no-commit-line":
+        options["reviewed"] = ""
+    elif case == "unknown-commit":
+        options["reviewed"] = "0" * 40
+    elif case in ("rebased", "second-parent"):
+        options["reviewed"] = scope_side_commit(world, start, "src/other.py", "OTHER = 1\n")
+    elif case == "disputed-loop-row":
+        row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "loop finding", "m", "rejected — no", "no"]
+        # The runner writes a Loop state line with every release; phase 6 reads it for the re-check budget.
+        block = released_block([[*row, "disagree — it is a defect"]])
+        state = 'Loop state: {"free": {}, "paid": {}, "consumed": []}'
+        options["after"] = (block.replace("Rounds run: 1\n", f"Rounds run: 1\n{state}\n"),)
+    elif case == "newer-prefix-heading":
+        options["after"] = ("## Phase 6, a later round by hand\n\nSome words.",)
+    base = scope_world(world, rows_, **options)
+    if case == "broken-row":
+        world.findings.write_text(world.text().replace(" | — |\n", " | —\n"), encoding="utf-8")
+    elif case == "second-parent":
+        git(world.root, "merge", "--quiet", "--no-ff", "-m", "merge main", "side")
+    elif case == "conflict-merge":
+        scope_side_commit(world, base, "src/app.py", "value = 3\n")
+        with pytest.raises(subprocess.CalledProcessError):
+            git(world.root, "merge", "--quiet", "--no-ff", "-m", "merge main", "side")
+        (world.root / "src" / "app.py").write_text("value = 4\n", encoding="utf-8")
+        git(world.root, "add", "--", "src/app.py")
+        git(world.root, "commit", "--quiet", "--no-edit")
+    elif case == "edited-merge":
+        scope_side_commit(world, base, "src/from_main.py", "MAIN = 1\n")
+        git(world.root, "merge", "--quiet", "--no-ff", "--no-commit", "side")
+        scope_commit(world, "src/slipped_in.py", "SLIPPED = 1\n")
+    elif case == "merge-not-on-main":
+        scope_side_commit(world, base, "src/other.py", "OTHER = 1\n", publish=False)
+        git(world.root, "merge", "--quiet", "--no-ff", "-m", "merge a side branch", "side")
+    elif case in ("spec-changed", "design-changed"):
+        name = case.split("-")[0]
+        scope_commit(world, f"plans/changes/demo/{name}.md", f"---\ntitle: {name}\nbead: demo-1\n---\n\nReworded.\n")
+    assert_whole_change(*scope_review(world), why)
+
+
+@pytest.mark.parametrize("outcome", ["red", "green"])
+def test_scoped_recheck_requires_full_verification(world: World, outcome: str) -> None:
+    """Criterion 5. Planted fault: a scoped re-check calls the reviewer after a failed or skipped full check."""
+    scope_world(world)
+    red = outcome == "red"
+    make = [{"stdout": f"{outcome}\n", "exit": int(red)}]
+    world.script(make=make, codex=[codex_ok("T9", "No finding.")])
+    assert world.run("review") == int(red)
+    names = [call["name"] for call in world.calls() if call["name"] in ("make", "codex")]
+    assert names == (["make"] if red else ["make", "codex"])
+
+
+def test_scoped_recheck_fresh_read_only_session(world: World) -> None:
+    """Criterion 6. Planted fault: a scoped re-check resumes the 2a or verdict thread, or may write."""
+    scope_world(world, before=(f"## Phase 2a — Codex, 2026-09-30\n\n{rows(1)}\n\nReviewer session: codex T1",))
+    prompt, _line = scope_review(world)
+    assert SCOPED_START in prompt
+    (call,) = world.calls("codex")
+    argv = call["argv"]
+    assert "resume" not in argv and "T1" not in argv and "T7" not in argv
+    assert 'sandbox_mode="read-only"' in argv and not any("workspace-write" in part for part in argv)
+
+
+@pytest.mark.parametrize("severity", ["MINOR", "MAJOR"])
+def test_scoped_recheck_consumed_ladder(world: World, capsys: pytest.CaptureFixture[str], severity: str) -> None:
+    """Criterion 11. Planted fault: a consumed ladder forces the whole diff, ignores severity, or changes the verb."""
+    scope_world(world, [scope_row(severity=severity)])
+    ns_write_rounds(world, {1: [("L1-1", FIXED, "no")]})
+    code, out, err = ns_run(world, capsys)
+    assert code == 0, err
+    assert out == "next: review demo\n"
+    prompt, line = scope_review(world, "No finding.", "L1-1: agree")
+    if severity == "MINOR":
+        assert SCOPED_START in prompt and "scoped re-check of " in line
+    else:
+        assert_whole_change(prompt, line, "not exactly MINOR")
+
+
+def test_scoped_recheck_repair_inputs(world: World) -> None:
+    """Criterion 13. Planted fault: the range or a file is missing, a rejected, moved or older row is given, or a
+    diff is written into the prompt."""
+    older = scope_block([scope_row("F-0", finding="DROP-OLDER Mechanism: older")], "1" * 40)
+    base = scope_world(
+        world,
+        [
+            scope_row("F-1", finding="KEEP-FIXED Mechanism: one"),
+            scope_row("F-2", status="taken — test_a", finding="KEEP-TAKEN Mechanism: two"),
+            scope_row("F-3", status="rejected — not a defect", finding="DROP-REJECTED Mechanism: three"),
+            scope_row("F-4", status="rejected — moved to bead demo-a1", finding="DROP-MOVED Mechanism: four"),
+        ],
+        before=(older,),
+    )
+    head = scope_commit(world, "src/second.py", "SECOND = 1\n")
+    prompt, _line = scope_review(world)
+    assert f"`{base}..{head}`" in prompt
+    listed = prompt.partition("Files the repair changed: ")[2].partition("\n")[0]
+    assert "`src/app.py`" in listed and "`src/second.py`" in listed, listed
+    assert "KEEP-FIXED" in prompt and "KEEP-TAKEN" in prompt
+    for dropped in ("DROP-REJECTED", "DROP-MOVED", "DROP-OLDER"):
+        assert dropped not in prompt, dropped
+    assert "SECOND = 1" not in prompt, "a diff was written into the prompt"
+
+
+# The governing texts and the scoped review and verification commitments each carries.
+SCOPED_DOCTRINE = {
+    "docs/adr/0017-codex-repairs-taken-findings.md": (
+        "A re-check reads the whole change unless every row of the preceding phase-6 block has Severity exactly `MINOR`",
+        "A fresh full `make verify` of the committed head precedes every phase-6 call",
+    ),
+    "docs/adr/0021-review-swarms-until-clean.md": (
+        "a later re-check follows the scope rule of ADR 0017 decision 5",
+        "precedes every phase-6 call",
+    ),
+    "prompts/04b-review-loop.md": (
+        "re-check is narrowed to the repair only when every row of the preceding",
+        "one full `make verify` runs on the final head before phase 6",
+    ),
+    "prompts/06-review.md": (
+        "unless every row of the preceding `## Phase 6` block has Severity exactly `MINOR`",
+        "A fresh full `make verify` of the committed head precedes every review",
+    ),
+    "plans/changes/archive/2026-12-07-ladder-next-step/spec.md": (
+        "a later re-check follows that change's scope rule",
+        "The full verification precedes every phase-6 call",
+    ),
+    "docs/WORKFLOW.md": (
+        "### What a phase-6 re-check reads",
+        "every row of the preceding phase-6 block has Severity exactly `MINOR`",
+        "Every other re-check reads the whole change",
+        "A fresh full `make verify` of the committed head precedes every phase-6 call",
+        "`rejected — moved to bead <id>`",
+        "The same scope rule applies by hand",
+    ),
+}
+
+
+def scoped_doctrine_problems(texts: dict[str, str]) -> list[str]:
+    contradictions = (
+        "Every phase-6 re-check must read the whole diff.",
+        "A phase-6 call may proceed without a fresh full `make verify`.",
+    )
+    return [
+        f"{name} contradicts the scope or verification rule"
+        for name, text in texts.items()
+        for contradiction in contradictions
+        if contradiction in flat(text)
+    ] + [
+        f"{name} lacks '{needle}'"
+        for name, needles in SCOPED_DOCTRINE.items()
+        for needle in needles
+        if needle not in flat(texts[name])
+    ]
+
+
+def test_scoped_recheck_doctrine_consistency() -> None:
+    """Criterion 12. Planted fault: a governing text loses the scoped rule, its whole-change default or the full check."""
+    texts = {name: (REPO_ROOT / name).read_text(encoding="utf-8") for name in SCOPED_DOCTRINE}
+    assert scoped_doctrine_problems(texts) == []
+    for name, needles in SCOPED_DOCTRINE.items():
+        for needle in needles:
+            planted = {**texts, name: flat(texts[name]).replace(needle, "")}
+            assert scoped_doctrine_problems(planted), (name, needle)
+
+
+@pytest.mark.parametrize("name", list(SCOPED_DOCTRINE))
+def test_scoped_doctrine_rejects_contradictions(name: str) -> None:
+    texts = {path: (REPO_ROOT / path).read_text(encoding="utf-8") for path in SCOPED_DOCTRINE}
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        texts[name] += "\nEvery phase-6 re-check must read the whole diff."
+    assert scoped_doctrine_problems(texts) == []
+
+
 def test_relative_state_root_does_not_replace_prose(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("XDG_STATE_HOME", "state")
     roots = stage2.findings_root_markers(world.root)
@@ -41276,6 +41667,32 @@ def test_focused_round_keeps_its_input_between_lenses(world: World) -> None:
         prompt = prompt_of(call)
         assert "+first_revision = True" in prompt
         assert "+second_revision = True" not in prompt
+
+
+def test_scoped_recheck_historical_released_disagreement() -> None:
+    row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "finding", "m", "fixed", "no"]
+    released = released_block([[*row, "disagree — defect"]]).replace("Phase 4b — loop rows", "Phase 4b — GLM loop rows")
+    assert stage2._disputed_loop_rows(STRICT_HEADING + "\n" + released, 1) == ["L1-1"]
+
+
+def test_scoped_recheck_headered_code_ambiguity(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    header = "| ID | Severity | Dimension | Origin | Where | Finding | Status |"
+    row = "| F-1 | MINOR | CODE | reviewer | src/app.py | [AMBIGUITY] unclear | fixed |"
+    text = f"{STRICT_HEADING}\n\n{header}\n{row}\n\n{stage2.REVIEWED_COMMIT_KEY}{'a' * 40}\n"
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_: ["src/app.py"])
+    assert stage2.review_scope(tmp_path, "demo", text, "b" * 40).instruction == stage2.WHOLE_CHANGE_SCOPE
+
+
+@pytest.mark.parametrize("fault", ["width", "status"])
+def test_scoped_recheck_unreadable_reader_row(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
+    header = "| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Test |"
+    row = "| F-1 | MINOR | SPEC | reviewer | src/app.py | finding | fixed |"
+    if fault == "status":
+        header = "| ID | Severity | Dimension | Origin | Where | Finding | Status |"
+        row = row.replace("fixed", "unreadable-status")
+    text = f"{STRICT_HEADING}\n\n{header}\n{row}\n\n{stage2.REVIEWED_COMMIT_KEY}{'a' * 40}\n"
+    monkeypatch.setattr(stage2, "_repair_files", lambda *_: ["src/app.py"])
+    assert stage2.review_scope(tmp_path, "demo", text, "b" * 40).instruction == stage2.WHOLE_CHANGE_SCOPE
 
 
 def test_flash_gate_reads_status_with_the_shared_grammar(world: World, monkeypatch: pytest.MonkeyPatch) -> None:

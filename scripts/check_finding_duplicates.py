@@ -14,6 +14,11 @@ checked, and rows that move unchanged with their file — ``make archive``
 renames the folder and stamps the header — are not new (decisions F-22,
 rename-aware ``git diff -M``).
 
+In every findings.md added or changed against that base, the gate also holds
+the rows moved to a bead (``rejected — moved to bead <id>``) under the
+``## Phase 6`` headings: each is exactly ``MINOR``, and one change names one
+collecting bead (plans/changes/review-scoped-recheck, criterion 8).
+
     python3 scripts/check_finding_duplicates.py [--root DIR] [--base REV] [--head REV]
 
 Without ``--head``, the gate compares the merge base against the working tree
@@ -42,6 +47,8 @@ CANONICAL = re.compile(
     rf"rejected — duplicate of (?P<ids>{reader.FINDING_ID.pattern}"
     rf"(?: and {reader.FINDING_ID.pattern})*)(?:: .+)?"
 )
+# The Status of a side finding moved to its change's collecting bead; `: <reason>` may follow.
+MOVED = re.compile(r"rejected — moved to bead (?P<bead>[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?)(?=$|: .+)", re.I)
 # A row the gate reads: a finding row of the reader's grammar (`table_rows`),
 # with a width whose Status cell the reader knows.
 RowCells = tuple[str, ...]
@@ -145,15 +152,31 @@ def changed_files(root: Path, base: str, head: str | None = None) -> list[tuple[
     return pairs
 
 
-def _rows_from_text(text: str) -> dict[str, list[RowCells]]:
+def _rows_from_text(text: str, *, phase6_only: bool = False) -> dict[str, list[RowCells]]:
     rows: dict[str, list[RowCells]] = {}
-    for _, cells in reader.table_rows(text):  # the reader's one input grammar
+    if phase6_only:
+        inside = False
+        selected = []
+        for line in reader.scan(text):
+            if line.kind == "heading" and re.match(r"#{1,2}(?!#)", line.heading or ""):
+                inside = (line.heading or "").startswith("## Phase 6")
+            elif inside and line.kind == "row" and line.cells:
+                selected.append((line.position, list(line.cells)))
+        source = selected
+    else:
+        source = reader.table_rows(text)  # the reader's one input grammar
+    for _, cells in source:
         rows.setdefault(cells[0], []).append(tuple(cells))
     return rows
 
 
 def rows_at(root: Path, rev: str | None, path: str) -> dict[str, list[RowCells]]:
     """Every readable row of one findings.md at one commit or in the working tree, by id, in file order."""
+    return _rows_from_text(text_at(root, rev, path))
+
+
+def text_at(root: Path, rev: str | None, path: str) -> str:
+    """One findings.md at one commit or in the working tree."""
     if rev is None:
         try:
             raw = (root / path).read_bytes()
@@ -165,7 +188,7 @@ def rows_at(root: Path, rev: str | None, path: str) -> dict[str, list[RowCells]]
             raise CannotMeasure(
                 f"check-duplicates: cannot measure — {path} in working tree is not valid UTF-8 (3)"
             ) from None
-        return _rows_from_text(text)
+        return text
     done = git(root, "show", f"{rev}:{path}")
     if done.returncode != 0:
         raise CannotMeasure(f"check-duplicates: cannot measure — {path} is not in {rev[:12]} (3)")
@@ -173,7 +196,47 @@ def rows_at(root: Path, rev: str | None, path: str) -> dict[str, list[RowCells]]
         text = done.stdout.decode("utf-8")
     except UnicodeDecodeError:
         raise CannotMeasure(f"check-duplicates: cannot measure — {path} at {rev[:12]} is not valid UTF-8 (3)") from None
-    return _rows_from_text(text)
+    return text
+
+
+def moved_findings(path: str, text: str) -> list[str]:
+    """A phase-6 row moved to a bead is exactly MINOR, and one change names one collecting bead.
+
+    Every block under a heading that begins `## Phase 6` counts, as one change's findings.md holds
+    them. Other rejected statuses that name a bead are not moved rows.
+    """
+    findings: list[str] = []
+    beads: list[str] = []
+    inside = False
+    header = None
+    for line in reader.scan(text):
+        if line.kind == "heading" and re.match(r"#{1,2}(?!#)", line.heading or ""):
+            inside = (line.heading or "").startswith("## Phase 6")
+            header = None
+            continue
+        if line.kind not in ("row", "broken"):
+            header = None
+        if not inside or line.kind != "row":
+            continue
+        cells = list(line.cells or ())
+        if reader.is_header(cells):
+            header = tuple(cells)
+            continue
+        moved = MOVED.match(reader.status_cell(cells) or "")
+        if moved is None:
+            continue
+        if cells[1] != "MINOR":
+            findings.append(
+                f"{path}:{cells[0]}: only a row of Severity `MINOR` may be moved to a bead; found {cells[1]!r}"
+            )
+        finding = reader.finding_cell(cells, header)
+        if finding.lstrip().lower().startswith("[ambiguity]"):
+            findings.append(f"{path}:{cells[0]}: an ambiguity may not be moved to a bead")
+        if moved.group("bead") not in beads:
+            beads.append(moved.group("bead"))
+    if len(beads) > 1:
+        findings.append(f"{path}: one change has one collecting bead; its phase-6 rows name {', '.join(beads)}")
+    return findings
 
 
 def marks_duplicate(status: str) -> bool:
@@ -186,8 +249,11 @@ def measure(root: Path, base: str, head: str | None = None) -> list[str]:
     """The findings of the gate: changed rows whose duplicate form is not the canonical one."""
     findings: list[str] = []
     for old, new in changed_files(root, base, head):
-        before = rows_at(root, base, old) if old is not None else {}
-        after = rows_at(root, head, new)
+        before_text = text_at(root, base, old) if old is not None else ""
+        before = _rows_from_text(before_text)
+        text = text_at(root, head, new)
+        findings += moved_findings(new, text)
+        after = _rows_from_text(text)
         for row_id, rows in sorted(after.items()):
             remaining = Counter(before.get(row_id, []))
             for cells in rows:
