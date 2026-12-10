@@ -109,6 +109,21 @@ context: |
 
 In the context of the pin move to Pi 1.8.0, facing a declared id the pinned bundle no longer ships and a provider contract that is red because of it, we decided to strike `glm-5.2` like the four ids of Q-1, to keep the contract unweakened, accepting that a spec criterion changes after implementation began and the pull request therefore waits for the maintainer's own enqueue. — 2026-12-10
 
+## Q-7 · The pin target moves from 1.8.0 to 1.9.0
+
+asked: 2026-12-10
+answer: "gehe direkt auf 1.9, sende das"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether this change pins Pi 1.8.0 as specified, or moves straight to 1.9.0 with 1.9.0 not left as a later step.
+  Intention: `muse-ember-1.1-free` on `opencode-go` reaches the free stage of the review loop first, then the research swarm, then implementation (the maintainer's order, relayed by the watch session, 2026-12-10). The maintainer says Pi must be 1.9 for that, and that he tested that Pi 1.9.0 lists the model and that it answers (relayed, not measured by the orchestrator).
+  Today: the lane implemented 1.8.0 (package.json, lock, Q-1 and Q-6 strikes, tests), and the review loop had not run. npm lists `@earendil-works/pi-coding-agent` 1.8.0 and 1.9.0, latest 1.9.0 (measured by the watch session, 2026-12-10). The free stage admits `-free` ids on `opencode-go` by suffix; `muse-ember-1.1-free` stands in neither exclusion list (read by the watch session on origin/main a29be7ad5). The question was relayed by the watch session; the answer is the maintainer's, relayed by the watch session, 2026-12-10.
+  Repository change: every place in `spec.md` and `plan.md` that names 1.8.0 as the target now names 1.9.0, including the version-named test file and test names. The folder and the change keep the name `pi-pin-1-8-0`. Q-1 and Q-6 hold as long as the 1.9.0 bundle also lacks the struck ids. An id the 1.9.0 bundle drops beyond them, or a failing runtime contract, stops the build and goes to the maintainer (FS-4). No hand edit of `model-endpoints.yaml`. The decisions above keep their dated 1.8.0 wording as history.
+  Architecture change: none.
+
+In the context of a pin move under way to Pi 1.8.0, facing the maintainer's need for `muse-ember-1.1-free`, which only Pi 1.9 ships, we decided to retarget this change to Pi 1.9.0 instead of shipping 1.8.0 first, to reach the model in one step, accepting that the implementation is redone on 1.9.0 and the change's name keeps its old version. — 2026-12-10
+
 ## Spec review round 1 — the two other rows (maintainer and orchestrator, 2026-12-10)
 
 The maintainer agreed to taking both ("Einverstanden mit allen vier Empfehlungen sowie der Übernahme von O-4 und O-6").

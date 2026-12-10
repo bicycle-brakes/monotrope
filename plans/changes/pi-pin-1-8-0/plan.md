@@ -18,22 +18,29 @@ tags: [plan, pi, model-catalog]
 # Plan — pi-pin-1-8-0
 
 ```text
-For you:     Pi 1.8.0 makes its newer Go catalog available to the existing free swarm.
+For you:     Pi 1.9.0 makes its newer Go catalog available to the existing free swarm.
 Done when:   The exact install, retained model evidence and offline contracts pass verification.
 Appetite:    2 hours of phase 4, repairs included — a stop, not an estimate.
 Not now:     New paid model admissions, live model-answer guarantees or runtime redesign.
-Pre-mortem:  suppose it failed: most likely because Pi 1.8.0 breaks an existing offline contract.
+Pre-mortem:  suppose it failed: most likely because Pi 1.9.0 breaks an existing offline contract.
 Starts unless you say stop.
 ```
 
 ## Build sequence and files
 
-1. Inspect `tools/pi/.node-version`, the 1.8.0 package engines and the installed 1.5.0 bundled provider data before moving the pin. Save the five terms records for byte comparison. A different Node major, a runtime-contract failure or no bundled `-free` collision ID stops the whole move: report versions and output to the orchestrator and maintainer; no part of the change ships and no pull request closes the bead.
-2. Change `tools/pi/package.json` to exact 1.8.0; regenerate `tools/pi/package-lock.json` with the command below and install via the existing installer. Inspect the 1.8.0 bundled provider data, compare the two completions rosters, and run the offline contracts.
+0. Retarget (`decisions.md` Q-7, 2026-12-10). The branch already holds the move to 1.8.0: the pin, the lock, the Q-1 and Q-6 strikes, and the tests.
+   - Move that state on to 1.9.0. The comparison base for "new id" stays the 1.5.0 lock of `main`.
+   - Rename `tests/test_pi_pin_1_8_0.py` to `tests/test_pi_pin_1_9_0.py`, and every `1_8_0` test name to `1_9_0`.
+   - Change the renamed-test note in `plans/changes/archive/2026-11-06-pi-catalog-move/plan.md` to name `test_real_catalog_move_uses_locked_pi_1_9_0`.
+   - Measure first whether the 1.9.0 bundle still lacks every id Q-1 and Q-6 strike, and whether it ships `muse-ember-1.1-free`.
+   - An id dropped beyond those strikes stops the build and is reported, as FS-4 says.
+   - `muse-ember-1.1-free` replaces nothing. It is the preferred new id for the completions-ledger criterion when the bundle ships it.
+1. Inspect `tools/pi/.node-version`, the 1.9.0 package engines and the installed 1.5.0 bundled provider data before moving the pin. Save the five terms records for byte comparison. A different Node major, a runtime-contract failure or no bundled `-free` collision ID stops the whole move: report versions and output to the orchestrator and maintainer; no part of the change ships and no pull request closes the bead.
+2. Change `tools/pi/package.json` to exact 1.9.0; regenerate `tools/pi/package-lock.json` with the command below and install via the existing installer. Inspect the 1.9.0 bundled provider data, compare the two completions rosters, and run the offline contracts.
 3. In `tests/test_pi_contract.py`, update current-version literals, names and prose; keep historical statements. Check at least three literal IDs per Go wire API with API and base against installed bundled data, replacing asserted IDs only when absent; include one newly bundled completions ID if available, adding it as a fourth if all three old IDs remain. Re-read the Go and Zen bundled base facts. Plant an actually bundled `-free` literal as paid in the copied declaration for the existing offline collision contract and preserve all its fault cases. Do not repin runtime behavior.
 4. In `tests/test_model_endpoints.py`, update the two mimo-specific guards for Q-1 while retaining the rule that a 410 alone does not authorize removal; use a planted declaration if needed. Keep the date-shift case on a remaining or planted marked declaration. Add offline witnesses for both free selection rules, both exclusion lists, the five removals and byte-identical retained terms. Record any catalog assertion changes and the absence of a new completions ID in the pull request.
 5. After the accepted implementation attempt, the orchestrator edits held path `model-endpoints.yaml`: remove the four Q-1 IDs and `glm-5.2` under Q-6 from the Go `modelle` list, add one comment naming all five IDs, Q-1, Q-6 and 2026-12-10; preserve the five YAML terms entries byte for byte and both exclusion lists; update the two preceding mimo comments to retain the 2026-10-30 observation and cite Q-1 dated 2026-12-10. Resolve conflicts with the model-registry changes by merging main, not restating their work.
-6. Update the current-pin comment in `scripts/stage2.py` to 1.8.0. If only the bundled catalog data path moves and its JSON schema is unchanged, adjust the test read paths in `tests/test_pi_contract.py` and `tests/test_stage2_go_access.py`; a schema change, doubled Go wire API, changed `--list-models` header, or affected production code stops the entire change.
+6. Update the current-pin comment in `scripts/stage2.py` to 1.9.0. If only the bundled catalog data path moves and its JSON schema is unchanged, adjust the test read paths in `tests/test_pi_contract.py` and `tests/test_stage2_go_access.py`; a schema change, doubled Go wire API, changed `--list-models` header, or affected production code stops the entire change.
 7. Update `plans/changes/pi-pin-1-8-0/plan.md` ledger entries when tests exist; record execution evidence in `plans/changes/pi-pin-1-8-0/findings.md` and time below. Update `plans/changes/pi-pin-1-8-0/spec.md` status only when justified. No files are deleted. The runner regenerates the index and makes the commit.
 
 Leave `tools/pi/.node-version`, installer and wrapper, `tests/test_pi_install.py`'s synthetic fixture, other scripts, other providers, other change folders and ADRs untouched. Phase 1 used Stage 1 route `haiku`, model `claude-haiku-5-5`; research records no reason for this route.
@@ -54,18 +61,18 @@ Inspect the detached verification job's exit and output with `python3 scripts/jo
 
 ## Criterion ledger
 
-- 1: tests/test_pi_contract.py::test_real_catalog_move_uses_locked_pi_1_8_0 — a version mismatch passes
+- 1: tests/test_pi_contract.py::test_real_catalog_move_uses_locked_pi_1_9_0 — a version mismatch passes
 - 2: tests/test_pi_contract.py::test_real_catalog_move_contains_new_go_models — a completions ID or its API/base is wrong and passes
 - 2: tests/test_pi_contract.py::test_real_catalog_move_keeps_messages_catalog_base — a messages ID or its API/base is wrong and passes
-- 3: not a test — compare the saved 1.5.0 and installed 1.8.0 bundles and review the asserted literals; report if no new ID exists
+- 3: not a test — compare the saved 1.5.0 and installed 1.9.0 bundles and review the asserted literals; report if no new ID exists
 - 4: not a test — run the complete Pi contract suite and review its diff for weakened or skipped runtime and provider contracts
 - 5: tests/test_pi_contract.py::test_shipped_catalog_prepares_both_swarms_offline — a paid collision is admitted as free; retain the planted-fault tests
-- 6: tests/test_pi_pin_1_8_0.py::test_pi_1_8_0_go_declarations_remove_obsolete_models — a removed ID remains declared
+- 6: tests/test_pi_pin_1_9_0.py::test_pi_1_9_0_go_declarations_remove_obsolete_models — a removed ID remains declared
 - 7: not a test — compare each retained terms record byte for byte with the pre-change version
 - 8: tests/test_model_endpoints.py::test_inconclusive_results_do_not_authorize_removal — a 410 alone permits removal
 - 8: tests/test_model_endpoints.py::test_marked_models_remain_declared — a remaining or planted guarded model is removed
-- 9: tests/test_pi_pin_1_8_0.py::test_pi_1_8_0_keeps_free_exclusions — an exclusion disappears from either list
-- 10: tests/test_pi_pin_1_8_0.py::test_pi_1_8_0_new_free_models_follow_suffix_policy — either rule rejects either fixture ID
+- 9: tests/test_pi_pin_1_9_0.py::test_pi_1_9_0_keeps_free_exclusions — an exclusion disappears from either list
+- 10: tests/test_pi_pin_1_9_0.py::test_pi_1_9_0_new_free_models_follow_suffix_policy — either rule rejects either fixture ID
 - 11: not a test — phase-6 review checks current-pin names, docstrings and comments in the Pi suite and `scripts/stage2.py`
 - 12: not a test — the orchestrator checks the stopped build's evidence and that no part ships and the bead is not closed
 

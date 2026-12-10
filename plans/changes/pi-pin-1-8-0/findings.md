@@ -516,3 +516,23 @@ Stage-2 call, 2026-12-10: implement · attempt 2 · route codex · endpoint open
 > - Runner format before post-run verification: ruff changed no file.
 > - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_pi_contract.py::test_real_catalog_move_uses_locked_pi_1_5_0` (written)
 > ```
+
+Stage-2 call, 2026-12-10: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1540 files, 7491 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1540 files, 7493 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1540 files, 7495 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1540 files, 7495 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1540 files, 7495 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1540 files, 7495 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1540 files, 7495 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1540 files, 7495 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1540 files, 7495 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1540 files, 7495 commits, 12 rules.

@@ -20,23 +20,24 @@ adr_files: []
 
 # Spec — pi-pin-1-8-0
 
-The repository uses Pi 1.8.0 and aligns its declared Go models with the measured catalog change (bead coding-harness-r2cn). Research: `research.md`. Decisions: `decisions.md`.
+The repository uses Pi 1.9.0 and aligns its declared Go models with the measured catalog change (bead coding-harness-r2cn). Research: `research.md`. Decisions: `decisions.md`.
 
 ## Problem
 
+- The maintainer moved the target from 1.8.0 to 1.9.0 on 2026-12-10 (`decisions.md` Q-7): `muse-ember-1.1-free` needs Pi 1.9.
 - On 2026-12-09 the Pi-version-dependent Go catalog listed models under 1.8.0 that it did not list under the repository's 1.5.0 pin; the repository still pins 1.5.0 (research, topic and pin sections; read 2026-12-10).
 - Four declared Go models were listed only under the old pin in that measurement, and the shipped-catalog contract expects one of them; a later installed-bundle check also found `glm-5.2` absent (research and decisions Q-1 and Q-6, 2026-12-10).
-- Whether Pi 1.8.0 satisfies the existing offline contracts or any model answers was not measured in research.
+- Whether Pi 1.9.0 satisfies the existing offline contracts or any model answers was not measured in research.
 
 ## Acceptance criteria
 
-1. When Pi is installed through the repository installer, the manifest, lock, installed package and wrapper agree on exact version 1.8.0.
+1. When Pi is installed through the repository installer, the manifest, lock, installed package and wrapper agree on exact version 1.9.0.
    *Refuted by:* a floating or different version, or a mismatch in the lock, installed package or wrapper output.
 2. When the shipped Go catalog contract runs, it checks at least three named literal IDs for each of `openai-completions` and `anthropic-messages`, including their API and base address, against the installed package's bundled data.
    *Refuted by:* fewer than three IDs on either wire API, or a missing ID or wrong API or base passing.
-3. When the installed 1.8.0 completions bundle has an ID absent from the 1.5.0 bundle, the completions contract asserts at least one such ID.
+3. When the installed 1.9.0 completions bundle has an ID absent from the 1.5.0 bundle, the completions contract asserts at least one such ID.
    *Refuted by:* a new bundled ID exists but none is asserted.
-4. While existing Pi runtime and provider contracts run on 1.8.0, their behavior remains required without weakening or skipping.
+4. While existing Pi runtime and provider contracts run on 1.9.0, their behavior remains required without weakening or skipping.
    *Refuted by:* a changed runtime expectation, deleted fault case, skipped contract or unreported failure.
 5. When offline swarm preparation encounters a bundled `-free` ID planted as paid in a copied declaration, it skips that ID as paid, including in the existing planted-fault cases.
    *Refuted by:* the collision being admitted as free or its fault cases no longer detecting the fault.
@@ -50,16 +51,16 @@ The repository uses Pi 1.8.0 and aligns its declared Go models with the measured
    *Refuted by:* either ID missing from either list.
 10. When an offline catalog fixture supplies `muse-ember-1.1-free` and `subq-savant-1.4-free` to each of `free_stage` and `research_swarm.online_free`, both rules admit both IDs.
     *Refuted by:* either rule rejecting either ID or either exclusion list naming one of them.
-11. When a current-pin name, docstring or comment in the Pi contract suite or `scripts/stage2.py` identifies the version, it names 1.8.0.
+11. When a current-pin name, docstring or comment in the Pi contract suite or `scripts/stage2.py` identifies the version, it names 1.9.0.
     *Refuted by:* text presenting 1.5.0 as the current pin; dated historical statements are not current-pin text.
-12. If 1.8.0 requires another Node major, an existing runtime contract fails, the bundle has no `-free` collision ID, or any other contract fails beyond the permitted updates below, no part of this change ships and the evidence is reported.
+12. If 1.9.0 requires another Node major, an existing runtime contract fails, the bundle has no `-free` collision ID, or any other contract fails beyond the permitted updates below, no part of this change ships and the evidence is reported.
     *Refuted by:* shipping any part of the change, closing its bead with a pull request, or failing to report the contract output and versions.
 13. When the marked-model guard runs, it detects a shifted date on a remaining or planted marked declaration.
     *Refuted by:* removing the date-shift case or letting a shifted date pass.
 14. While the two mimo terms entries remain byte-identical, their preceding comments preserve the 2026-10-30 observation and cite Q-1 dated 2026-12-10 instead of saying the models are kept.
     *Refuted by:* a changed entry, missing historical observation or Q-1 citation, or a comment still saying the models are kept.
 
-The installed bundle, not the measured live catalog, determines shipped assertions. An asserted ID changes only if absent from the 1.8.0 bundle; if all three old completions IDs remain, the new ID is added as a fourth; the Go completions, Go messages and Zen bundled API/base facts may be updated from that bundle. If no new completions ID exists, the pull request records that fact. The two mimo guards may use remaining or planted declarations, but retain their protection. The five YAML terms entries retain their original citations; their preceding comments are outside the byte-identical entries. A model-list comment records the five removed IDs, Q-1 and Q-6 and their date. A moved bundled-data path may be adjusted only in the read paths of `tests/test_pi_contract.py` and `tests/test_stage2_go_access.py`, and only if the JSON schema is unchanged. A schema change, a Go ID under two wire APIs, a changed `--list-models` header or affected production code stops the build under criterion 12.
+The installed bundle, not the measured live catalog, determines shipped assertions. An asserted ID changes only if absent from the 1.9.0 bundle; if all three old completions IDs remain, the new ID is added as a fourth; the Go completions, Go messages and Zen bundled API/base facts may be updated from that bundle. If no new completions ID exists, the pull request records that fact. The two mimo guards may use remaining or planted declarations, but retain their protection. The five YAML terms entries retain their original citations; their preceding comments are outside the byte-identical entries. A model-list comment records the five removed IDs, Q-1 and Q-6 and their date. A moved bundled-data path may be adjusted only in the read paths of `tests/test_pi_contract.py` and `tests/test_stage2_go_access.py`, and only if the JSON schema is unchanged. A schema change, a Go ID under two wire APIs, a changed `--list-models` header or affected production code stops the build under criterion 12.
 
 ## Non-goals
 
@@ -81,11 +82,11 @@ Other provider routes, model declarations outside Q-1 and Q-6, historical eviden
 
 ## Open decisions
 
-[DETAIL] O2-1: reading A. The permitted base update covers the test literals only (`GO_SHIPPED`, `GO_SHIPPED_MESSAGES`, `ZEN_SHIPPED`). The `adresse` record in `model-endpoints.yaml` is never changed from a bundle fact: if the 1.8.0 bundle puts a Go wire API on a base other than the record's `basis`, the existing contract that compares the two fails and the build stops under criterion 12, with the two bases reported.
+[DETAIL] O2-1: reading A. The permitted base update covers the test literals only (`GO_SHIPPED`, `GO_SHIPPED_MESSAGES`, `ZEN_SHIPPED`). The `adresse` record in `model-endpoints.yaml` is never changed from a bundle fact: if the 1.9.0 bundle puts a Go wire API on a base other than the record's `basis`, the existing contract that compares the two fails and the build stops under criterion 12, with the two bases reported.
 
 [DETAIL] O2-2: a collision ID is a `-free` id the installed bundle ships. One that neither exclusion list names is preferred. If every bundled `-free` id is named by an exclusion list, the copied declaration drops that id's exclusion entry together with the paid plant — in the copy only, never in `model-endpoints.yaml` — so the contract still proves the paid skip. Criterion 12's stop applies only when the bundle ships no `-free` id at all.
 
-[DETAIL] O2-3: reading B. The words "this contract pins the installed 1.5.0 path" and the assertion message "Pi 1.5.0 must refuse the length finish with exit 1" present the current pin and name 1.8.0 after the move; an assertion message counts as current-pin text. The dated measurement in the same docstring ("Repair measurement — 2026-11-07", what 1.5.0 and 1.2.0 did) stays as history.
+[DETAIL] O2-3: reading B. The words "this contract pins the installed 1.5.0 path" and the assertion message "Pi 1.5.0 must refuse the length finish with exit 1" present the current pin and name 1.9.0 after the move; an assertion message counts as current-pin text. The dated measurement in the same docstring ("Repair measurement — 2026-11-07", what 1.5.0 and 1.2.0 did) stays as history.
 
 [DETAIL] O2-4: one comment for all five ids stands in the `modelle` list where the removed lines stood, naming the five ids, Q-1, Q-6 and 2026-12-10, in the manner of the `longcat-2.0` line. The model-endpoint tests assert that comment; a pull request without it fails them.
 
