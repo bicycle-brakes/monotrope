@@ -4,7 +4,7 @@ status: accepted
 implementation_status: done
 date: 2026-11-04
 last_reviewed: 2026-11-06
-updated: 2026-11-06
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-vku6
@@ -110,7 +110,7 @@ make verify
 
 ## Criterion ledger
 
-- 1: tests/test_pi_contract.py::test_real_catalog_move_uses_locked_pi_1_5_0 — a different or floating pin, mismatched lock or different running version passes
+- 1: tests/test_pi_contract.py::test_real_catalog_move_uses_locked_pi_1_8_0 — a different or floating pin, mismatched lock or different running version passes (the same test, renamed from `test_real_catalog_move_uses_locked_pi_1_5_0` when change pi-pin-1-8-0 moved the pin on 2026-12-10)
 - 1: tests/test_pi_install.py::test_install_obeys_lock_integrity_and_disables_scripts — broken lock/integrity or a lifecycle script is accepted
 - 1: tests/test_pi_install.py::test_wrapper_refuses_unusable_local_pi — a mismatched or missing local install starts
 - 2: tests/test_pi_contract.py::test_real_catalog_move_contains_new_go_models — a required shipped id is absent or has another API/base

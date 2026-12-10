@@ -16,14 +16,21 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import stage2_free  # noqa: E402
 from test_model_endpoints import ENDPUNKTE, _assessment_entry, _erklaerung  # noqa: E402
 
-Q1_REMOVED = ("beam-free", "mimo-v2.5", "mimo-v2.5-pro", "step-5-preview")
-Q1_RETAINED_TERMS = ("mimo-v2.5", "mimo-v2.5-pro", "step-5-preview", "beam-free")
+Q1_REMOVED = ("beam-free", "mimo-v2.5", "mimo-v2.5-pro", "step-5-preview", "glm-5.2")
+Q1_RETAINED_TERMS = Q1_REMOVED
+# The terms-record comments keep the 2026-10-30 observation and cite the answer that struck the id
+# (O3-1, criterion 14): no comment goes on calling a struck id "kept".
+HISTORY_COMMENTS = {
+    "glm-5.2": ("prepare-loop got 403, access disabled", "Q-6"),
+    "mimo-v2.5": ("prepare-loop got 410, deprecated", "Q-1"),
+    "mimo-v2.5-pro": ("prepare-loop got 410, deprecated", "Q-1"),
+}
 NEW_FREE_IDS = ("muse-ember-1.1-free", "subq-savant-1.4-free")
 KEPT_EXCLUSIONS = ("hy4-flash-free", "longcat-2.5-free")
 
 
 def obsolete_model_problems(text: str, entry: dict) -> list[str]:
-    """Criteria 6, 7 and O2-4 as the problems found: a Q-1 id still declared, or its comment or terms record lost."""
+    """Criteria 6, 7, 14 as the problems found: a struck id still declared, or its comment or record lost."""
     modelle = entry.get("modelle") or []
     terms = entry.get("modelle_terms") or {}
     problems = [f"{model} remains in opencode-go modelle" for model in Q1_REMOVED if model in modelle]
@@ -36,16 +43,30 @@ def obsolete_model_problems(text: str, entry: dict) -> list[str]:
         line.lstrip().startswith("#")
         and all(model in line for model in Q1_REMOVED)
         and "Q-1" in line
+        and "Q-6" in line
         and "2026-12-10" in line
         for line in block.splitlines()
     )
     if not comment_ok:
-        problems.append("the modelle list carries no one comment naming the four ids, Q-1 and 2026-12-10")
+        problems.append("the modelle list carries no one comment naming the five ids, Q-1, Q-6 and 2026-12-10")
+    for model, (observation, question) in HISTORY_COMMENTS.items():
+        lines = text.splitlines()
+        key = f"      {model}:"
+        if key not in lines:
+            continue  # the lost record is already named above
+        comment = lines[lines.index(key) - 1].strip()
+        if not (
+            comment.startswith("# Not reachable since 2026-10-30")
+            and observation in comment
+            and f"pi-pin-1-8-0 {question}, 2026-12-10" in comment
+            and "kept, marked" not in comment
+        ):
+            problems.append(f"{model}: its terms comment lost the observation, cites no {question} or says kept")
     return problems
 
 
 def test_pi_1_8_0_go_declarations_remove_obsolete_models() -> None:
-    """Criteria 6 and 7: the four Q-1 ids leave the Go list, keep their terms records and leave one dated comment."""
+    """Criteria 6, 7 and 14: the five struck ids leave the Go list, keep their terms records and leave dated comments."""
     text = ENDPUNKTE.read_text(encoding="utf-8")
     problems = obsolete_model_problems(text, _assessment_entry())
     assert problems == [], "; ".join(problems)
@@ -59,6 +80,10 @@ def test_pi_1_8_0_go_declarations_remove_obsolete_models() -> None:
     assert obsolete_model_problems(text.replace("2026-12-10", "2026-12-11"), _assessment_entry()), (
         "a comment without the Q-1 date passed"
     )
+    for model, (observation, _question) in HISTORY_COMMENTS.items():
+        kept = f"# Not reachable since 2026-10-30: {observation}; kept, marked (kimi-admission Q-3).\n      {model}:"
+        planted = text.replace(f"      {model}:", f"      {kept}", 1)
+        assert obsolete_model_problems(planted, _assessment_entry()), f"{model}: a comment calling it kept passed"
 
 
 def _free_policies(declaration: dict) -> dict[str, stage2_free.Policy]:

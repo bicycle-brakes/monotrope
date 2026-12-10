@@ -54,7 +54,7 @@ Inspect the detached verification job's exit and output with `python3 scripts/jo
 
 ## Criterion ledger
 
-- 1: tests/test_pi_contract.py::test_real_catalog_move_uses_locked_pi_1_5_0 — a version mismatch passes; rename the test and update this entry during implementation
+- 1: tests/test_pi_contract.py::test_real_catalog_move_uses_locked_pi_1_8_0 — a version mismatch passes
 - 2: tests/test_pi_contract.py::test_real_catalog_move_contains_new_go_models — a completions ID or its API/base is wrong and passes
 - 2: tests/test_pi_contract.py::test_real_catalog_move_keeps_messages_catalog_base — a messages ID or its API/base is wrong and passes
 - 3: not a test — compare the saved 1.5.0 and installed 1.8.0 bundles and review the asserted literals; report if no new ID exists
@@ -84,3 +84,5 @@ Inspect the detached verification job's exit and output with `python3 scripts/jo
 2026-12-10 12:41:39–12:43:44 UTC, 125 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-10 12:59:44–13:34:01 UTC, 2057 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-10 13:34:23–13:52:08 UTC, 1066 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-10 16:00:52–16:31:58 UTC, 1867 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-10 16:32:20–16:33:36 UTC, 76 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner

@@ -752,7 +752,7 @@ def native_contract_model(api: str, base_url: str) -> dict:
 
 
 @pytest.mark.usefixtures("installed_pi")
-def test_real_catalog_move_uses_locked_pi_1_5_0() -> None:
+def test_real_catalog_move_uses_locked_pi_1_8_0() -> None:
     """Ledger 1: manifest, lock graph, lock entry and running wrapper agree on exactly Pi 1.8.0.
 
     Every point is anchored to the literal version, so a floating pin, a lock the manifest

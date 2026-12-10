@@ -1105,11 +1105,11 @@ REMOVED_UNAVAILABLE = {
 # Criterion 3: a 410 `ModelDeprecated` names a deprecated model, not a disabled one - it removes nothing.
 INCONCLUSIVE = {"mimo-v2.5": '410 "ModelDeprecated"', "mimo-v2.5-pro": '410 "ModelDeprecated"'}
 
-# Criterion 4: the marks of 2026-10-30 (kimi-admission Q-3) are dated history this change keeps.
-MARKED_KEPT = {"glm-5.2": ("403", "access disabled")}
-# The two mimo marks stay guarded on a planted declaration: the models left the list on Q-1 of
-# pi-pin-1-8-0 (2026-12-10), but the rule that a dated mark never shifts or vanishes holds.
+# Criterion 4: the marks of 2026-10-30 (kimi-admission Q-3) are dated history. The three marked ids
+# left the real list (mimo on Q-1, glm-5.2 on Q-6 of pi-pin-1-8-0, 2026-12-10), so the marks stay
+# guarded on a planted declaration: the rule that a dated mark never shifts or vanishes holds.
 MARKED_PLANTED = {
+    "glm-5.2": ("403", "access disabled"),
     "mimo-v2.5": ("410", "deprecated"),
     "mimo-v2.5-pro": ("410", "deprecated"),
 }
@@ -1224,7 +1224,7 @@ def marked_model_problems(text: str, entry: dict, marks: dict | None = None) -> 
     modelle = entry.get("modelle") or []
     terms = entry.get("modelle_terms") or {}
     problems = []
-    for model, (code, reason) in (MARKED_KEPT if marks is None else marks).items():
+    for model, (code, reason) in (MARKED_PLANTED if marks is None else marks).items():
         if model not in modelle:
             problems.append(f"{model} is no longer declared in opencode-go modelle")
         if not isinstance(terms, dict) or model not in terms:
@@ -1246,32 +1246,15 @@ def marked_model_problems(text: str, entry: dict, marks: dict | None = None) -> 
 
 
 def test_marked_models_remain_declared() -> None:
-    """Criterion 4: the three marked ids stay declared with their dated 2026-10-30 marks unchanged."""
-    text = ENDPUNKTE.read_text(encoding="utf-8")
-    problems = marked_model_problems(text, _assessment_entry())
-    assert problems == [], "; ".join(problems)
-    for model, (code, reason) in MARKED_KEPT.items():
-        ladder_note = (
-            f"  # not reachable since {MARK_SINCE} (prepare-loop: {code}, {reason}); "
-            "kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)"
-        )
-        assert marked_model_problems(text.replace(ladder_note, "", 1), _assessment_entry()), (
-            f"{model}: a lost ladder mark passed"
-        )
-        terms_note = (
-            f"# Not reachable since {MARK_SINCE}: prepare-loop got {code}, {reason}; kept, marked (kimi-admission Q-3)."
-        )
-        assert marked_model_problems(text.replace(terms_note, "", 1), _assessment_entry()), (
-            f"{model}: a lost terms mark passed"
-        )
-    dated = "  # not reachable since 2026-10-30 (prepare-loop: 403, access disabled)"
-    assert dated in text, "the dated glm-5.2 ladder mark is missing"
-    shifted = marked_model_problems(
-        text.replace(dated, dated.replace(MARK_SINCE, "2026-11-30"), 1), _assessment_entry()
-    )
-    assert shifted, "a changed mark date passed"
+    """Criterion 4 and 13: a marked id keeps its dated 2026-10-30 marks; a lost or shifted mark is caught.
 
-    # The two mimo marks on a planted declaration: they left the real list (Q-1, 2026-12-10), the guard stays.
+    The three marked ids left the real list on the maintainer's answers Q-1 and Q-6 of pi-pin-1-8-0
+    (2026-12-10); the guard runs on a planted declaration that still lists them.
+    """
+    retained_terms = _assessment_entry().get("modelle_terms") or {}
+    for model in MARKED_PLANTED:
+        assert model in retained_terms, f"{model}: its historical terms record is gone"
+
     planted_entry = {
         "modelle": list(MARKED_PLANTED),
         "modelle_terms": {model: {"gelesen": "2026-11-14"} for model in MARKED_PLANTED},
