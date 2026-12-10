@@ -1046,7 +1046,7 @@ Go (`opencode-go` in `model-endpoints.yaml`) through Pi — **since ADR 0019
 exact version `tools/pi/package.json` pins — calling OpenCode Go's
 chat-completions address, and which
 model answers a round follows the free swarm, the selected paid Flash swarm,
-then the `modelle` set ordered by `anfragen_5h` descending (ties by id;
+then the `review_ladder` subgroup ordered by `anfragen_5h` descending (ties by id;
 missing values last), the paid ladder. The maintainer put the ladder to the
 loop alone on 2026-10-08 — after
 Codex's phase 6 found two real BLOCKERs in a change the loop had passed, as on
@@ -1143,7 +1143,7 @@ admission and cost values live in `model-endpoints.yaml`.
 | 3 Plan | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 2b |
 | 2a Spec review | **Opus 5.5** | effort `xhigh`, through Claude Code and `spec-review`, read-only tools |
 | 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through Claude Code and the runner, for every change, with one fresh writable Codex session after a failed post-run check, unless the attempt stopped with a complete stop report (exit 4) |
-| 4b Review loop | **the swarms, then the ladder** | round 1: every model the `free_stage` rule selects from a forced live Pi catalog refresh of the `opencode-go` provider, in parallel, on the implementation diff alone with no tools; round 2: up to three cheapest reachable admitted paid members in parallel for availability-enabled runs (legacy declarations use `flash_swarm`); then one eligible `modelle` id per round by `anfragen_5h` descending (ties by id, missing values last) — through Pi, effort `max` (Pi clamps it to `high` for a rung that takes no `max`) |
+| 4b Review loop | **the swarms, then the ladder** | round 1: every model the `free_stage` rule selects from a forced live Pi catalog refresh of the `opencode-go` provider, in parallel, on the implementation diff alone with no tools; round 2: up to three cheapest reachable admitted paid members of the `flash` subgroup in parallel for availability-enabled runs (without the preparation, the first three in cost order; the `flash_swarm` list is legacy configuration no code reads); then one eligible `review_ladder` model per round by `anfragen_5h` descending (ties by id, missing values last) — through Pi, effort `max` (Pi clamps it to `high` for a rung that takes no `max`) |
 | 4b Triage | none (a local command) | a local runner command for the orchestrator's already-made decision: it records one row's `Status` in this worktree's loop record and calls no model; a test-only `taken` is refused without `taken — not a test — <reason>`, and `Broke a test` stays the repair's proof mark |
 | Repair after 4b and 6 | **gpt-6.1-terra** | a Codex attempt in the configured `workspace-write` sandbox, effort [`CODEX_EFFORTS["repair"]`](../scripts/stage2.py); one fresh Codex attempt after a failed post-run check, and Sonnet 5.5 at effort `medium` after two failed ones; no GLM credential (`repair`, ADR 0017) |
 | 6 Review | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["review"]`](../scripts/stage2.py), through the Codex CLI and `review`, a fresh Codex session |
@@ -1456,8 +1456,8 @@ into a shell. Thirteen verbs exist:
   gets no retry. No repository content is supplied and no review round is counted.
 - `review-loop` — one round of phase 4b, started through Pi; round 1 the
   free swarm the `free_stage` rule selects live, round 2 the three cheapest
-  reachable admitted models for an availability-enabled run (a legacy
-  declaration uses `flash_swarm`), then one eligible ladder rung each, until a
+  reachable admitted models for an availability-enabled run (without the
+  preparation, the first three in cost order), then one eligible ladder rung each, until a
   round is clean or the ladder is consumed (ADR 0021). Exit 0 means a round
   was written, or that a consumed ladder named its next step without writing
   a round (see below); exit 2 a refusal and exit 3 a loop that finished with
@@ -2014,9 +2014,10 @@ run drops the free stage and the Flash swarm takes the round in the same
 call, with a notice naming each member and its error (bead
 coding-harness-pj98); the Flash round then has its own deadline, so that call
 can take two round limits. Any other failure still writes nothing. Round 2
-is the **Flash swarm**: the three cheapest reachable admitted models in
-parallel — the entry's eligible `flash_swarm` members only for a legacy
-declaration — with the paid rounds' read-only tools. The Flash swarm and the ladder rounds receive
+is the **Flash swarm**: the three cheapest reachable admitted models of the
+`flash` subgroup in parallel — without the preparation, the first three in cost
+order; the `flash_swarm` list is legacy configuration no code reads — with the
+paid rounds' read-only tools. The Flash swarm and the ladder rounds receive
 the full change diff, subject to the same shared 4000-line bound, not the free
 stage's implementation-only diff.
 One deadline of `REVIEWER_MINUTES` covers the round's members and every
@@ -2032,7 +2033,7 @@ it as its own work. Enforcing means a member runs inside a copy that holds only
 what it may see, with the filesystem — not the prompt — as the boundary; the
 `red_first` worktree shows the pattern, and `tmux`, `herdr` and `orca` are to be
 read as possible carriers of that isolation (bead `coding-harness-8df`). Every later round calls one eligible rung of the
-`modelle` ladder by `anfragen_5h` descending (ties by id, missing values last).
+`review_ladder` subgroup by `anfragen_5h` descending (ties by id, missing values last).
 A member that fails is named beside its round's rows; a round completes when at least one member answered, and an
 attempt whose every member failed completes no round and consumes no stage.
 A member whose answer is malformed — no six-cell row and not exactly `No finding.` — is asked once more with the
