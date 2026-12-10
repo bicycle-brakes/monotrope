@@ -160,7 +160,68 @@ In the context of a change that amends existing ADRs only, facing the choice of 
 ## Q-7 · The 55 detail items of the research run: take the orchestrator's recommendations?
 
 asked: 2026-12-10, night run 2026-12-10-a, through the watch session
-status: open
+answer: "Empfehlungen übernehmen (Empfohlen) — option (a): the orchestrator's recommendations below, in 15 groups, are the answer; the alternative to re-slice was offered and not taken (maintainer, relayed by the watch session, 2026-12-10)"
+answered_by: maintainer
+status: answered
+research_items:
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-3
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-4
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-7
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-9
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-10
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-13
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-14
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-16
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-17
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-21
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-22
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-27
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-31
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-34
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-35
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-37
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-39
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-43
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-44
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-45
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-46
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-47
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-48
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-49
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-51
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-52
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-53
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-54
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-55
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-56
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-58
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-59
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-61
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-62
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-63
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-64
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-65
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-67
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-68
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-71
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-72
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-74
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-75
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-76
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-78
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-79
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-80
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-81
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-83
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-84
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-85
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-87
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-88
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-89
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-90
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-91
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-92
+research_neighbours: {keep: [plans/changes/archive/2026-12-07-ladder-next-step/spec.md, plans/changes/review-scoped-recheck/spec.md]}
 context: |
   Topic: the research run 273fae9a left 90 open decision items; Q-1..Q-6 cover 35. The research-handoff gate closes an item only by a maintainer-answered record, so the other 55 wait for this one answer.
   Intention: one answer settles the details, so the change can be drafted; the draft attempt of 2026-12-10 (job 20261210T221446Z-90bce6) wrote spec, plan and design and failed only on this gate.
@@ -184,3 +245,5 @@ context: |
   - H-80: taking a proof skips `hold_admission`; the two-slot rule applies to runs that run.
   Repository change: the details above, written into spec, plan and the decision pull request.
   Architecture change: within Q-4.
+
+In the context of 55 detail items a research run left open, facing a gate that closes each only by the maintainer's answer, we decided to take the orchestrator's recommendations in 15 groups, to achieve a draftable change without re-slicing, accepting one large decision pull request whose details spec review and phase 6 still check. — 2026-12-10
