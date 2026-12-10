@@ -68,3 +68,28 @@ The Python agent policy and existing job containment remain unchanged; they belo
 [DETAIL] The implementation appetite is three hours including repairs: this is a reversible planning limit and no prior appetite is recorded.
 
 [DETAIL] An empty argument list is refused like any list other than `--version`, so the skeleton cannot be mistaken for an operating supervisor.
+
+The Flash spec round of 2026-12-10 (deepseek-v4.1-flash, 27 rows) asked six questions. The orchestrator answered the four below during night run 2026-12-10-a. The two about how the three platform legs enter CI and stay out of the kit are open for the maintainer (bead coding-harness-a6ns.10 notes).
+
+[DETAIL] F1-2: **The printed version is the crate's own**, `0.1.0` in `tools/supervisor/Cargo.toml`, read through `env!("CARGO_PKG_VERSION")`. The binary writes exactly `harness-supervisor 0.1.0` and one newline to standard output, writes nothing to standard error and exits 0. Reason: the toolchain version belongs to `rust-toolchain.toml`, and a tool reports its own version. That is also how `tools/pi/pi --version` works: it reports the pinned tool, not the interpreter.
+
+[DETAIL] F1-3: **The refusal goes to standard error**, as exactly one line ending in a newline that names the refused argument list, or says that none was given. Standard output stays empty and the exit code is 2. Reason: the harness's refusals go to standard error (`scripts/_verdict.py`), so a piped standard output never hides them.
+
+[DETAIL] F1-4: **"No dependencies" covers every table**: `[dependencies]`, `[dev-dependencies]` and `[build-dependencies]` are all absent. `Cargo.lock` therefore lists the package alone. Reason: the slice opens no supply-chain question, and the platform legs build offline.
+
+[DETAIL] F4-4: **Criteria 3 and 4 are observed on the built binary.** An integration test, `tools/supervisor/tests/cli.rs`, starts it through `env!("CARGO_BIN_EXE_harness-supervisor")` and `std::process::Command`. It checks the exact bytes on both streams and the exit code for `--version`, for no argument, and for `--bogus`. A `main` that ignores its arguments makes those cases red under `cargo test --locked` (answers F5-3).
+- In addition, a repository test, `tests/test_supervisor_skeleton.py`, parses `rust-toolchain.toml`, `Cargo.toml` and `Cargo.lock` without Rust:
+  - the channel must be exactly `1.100.1`, with the two components;
+  - there must be one `[[bin]]` named `harness-supervisor`;
+  - no dependency table may exist;
+  - the lock must list the package alone.
+- That makes criteria 1 and 2 red in the local suite (answers F4-6).
+- Reason: "one unit test each" in `decisions.md` meant one case per behaviour, not in-process unit tests.
+
+[DETAIL] F1-5: **The platform legs use the workflow's existing triggers unchanged**: pushes to `main`, pull requests and merge groups. A push to a change branch is measured through its pull request. Reason: a trigger shared by the whole workflow is not this slice's to change.
+
+[DETAIL] F4-5: **Every cargo command of a leg runs with `tools/supervisor` as its working directory**, never with `--manifest-path` from the root. The leg first prints `rustc --version`, and must fail unless the output starts with `rustc 1.100.1`. Reason: rustup reads `rust-toolchain.toml` from the working directory, so the pin only governs a command started there. The printed version makes a leg that ran another toolchain red (answers F1-6).
+- The hosted images' preinstalled rustup fetches the pinned toolchain from that file, so no separate install step is added.
+- The `rustfmt` and `clippy` components serve the orchestrator's local `cargo fmt` and `cargo clippy` runs in this slice. No CI step consumes them yet.
+
+[DETAIL] F3-4: **The local locked release build and tests are recorded in `plan.md`**, as one line naming the commit, the commands `cargo build --release --locked` and `cargo test --locked`, both run in `tools/supervisor/`, and their exit codes. The phase-6 review checks that line against the reviewed head.
