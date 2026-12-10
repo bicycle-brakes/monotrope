@@ -1948,3 +1948,7 @@ Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-
 Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/implement-stop-report/plan.md, plans/changes/implement-stop-report/spec.md — unchanged
 
 Stage-2 call, 2026-12-10: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1509 files, 7369 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1509 files, 7370 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/implement-stop-report/plan.md, plans/changes/implement-stop-report/spec.md — unchanged

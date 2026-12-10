@@ -39907,3 +39907,26 @@ def test_save_attempt_documents_stop_failure_contract() -> None:
     """The snapshot helper must document that a failed stop save prevents restoration."""
     assert "stop path" in stage2.save_attempt.__doc__
     assert "without restoring" in stage2.save_attempt.__doc__
+
+
+@pytest.mark.parametrize("failed_call", [False, True])
+def test_implement_moved_head_scrubs_credential_before_stopping(
+    world: World, monkeypatch, capsys, failed_call: bool
+) -> None:
+    """A moved HEAD must not bypass credential removal, even when the call failed."""
+    stop_alone(world)
+
+    def move(ctx, prompt, endpoint, writable=False, key=None):
+        del prompt, endpoint, writable, key
+        path = ctx.root / "src/app.py"
+        path.write_text(f"secret = {KEY}\n", encoding="utf-8")
+        git(ctx.root, "commit", "--allow-empty", "-qm", "model commit")
+        if failed_call:
+            raise stage2.CallFailed("call failed")
+        return STOP_ANSWER
+
+    monkeypatch.setattr(stage2, "run_work_model", move)
+    assert world.run("implement") == 2
+    content = (world.root / "src/app.py").read_text(encoding="utf-8")
+    assert KEY not in content and "[credential]" in content
+    assert "refused:" in capsys.readouterr().err

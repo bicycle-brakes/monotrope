@@ -14050,6 +14050,20 @@ def run_attempts(
             except (Refused, OSError) as error:
                 raise CallFailed(f"the {verb} call's HEAD could not be read ({error})") from error
             if head_now != baseline:
+                if key is not None:
+                    # Compare with the original baseline: the call may have committed the file.
+                    # Scrub before measuring the tree, which writes blobs to the object store.
+                    exposed = remove_changed_credential(
+                        root,
+                        key,
+                        ignored_before,
+                        against=baseline,
+                        findings=ctx.findings,
+                        scan_seen=scan_seen,
+                        write_record=write_scan_record,
+                    )
+                    if exposed:
+                        raise Refused(credential_message(exposed))
                 # A moved HEAD stops the run without a rewrite: resetting a commit the model made
                 # would rewrite history, and the decision is a person's (ADR 0017). Measure its
                 # files before restoring findings alone, so its own statuses go and the audit stays.
