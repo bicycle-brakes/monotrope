@@ -32,6 +32,17 @@ asked: 2026-12-10
 answer: "Ohne Altersgrenze (Empfohlen) — a proof stands while the checked tree, the gate list, the CI dependencies and the Python version are the same (maintainer, relayed by the watch session, 2026-12-10)"
 answered_by: maintainer
 status: answered
+research_items:
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-1
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-8
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-11
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-18
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-19
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-66
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-69
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-77
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-82
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-86
 context: |
   Topic: the lifetime of a green full `make verify` result used as a proof for a tree.
   Intention: no full run repeats on a tree that is already proven green; a proof never outlives what it proved.
@@ -47,6 +58,13 @@ asked: 2026-12-10
 answer: "Ja, bei gleichem Stand (Empfohlen) — the pull request opens as a draft before phase 6 and is set ready before enqueue (maintainer, relayed by the watch session, 2026-12-10)"
 answered_by: maintainer
 status: answered
+research_items:
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-2
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-32
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-40
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-41
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-60
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-70
 context: |
   Topic: whether CI's green gates run on a pushed commit is a proof for the same local tree.
   Intention: the local full run before phase 6 is skipped when CI has already proven the same tree.
@@ -62,6 +80,11 @@ asked: 2026-12-10
 answer: "1, aber ist das nich auch redundant: vor dem Phase-6-Review, bei der vollen Prüfung eines Implementierungs-Versuchs und als Rückfall einer Reparatur. — option 1: Für alle drei (Empfohlen), one shared store; whoever needs a full run on the same tree takes the existing one (maintainer, relayed by the watch session, 2026-12-10)"
 answered_by: maintainer
 status: answered
+research_items:
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-6
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-25
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-38
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-50
 context: |
   Topic: the reach of a proof: phase-6 entry only, or also the full-mode verification of an implementation attempt and repair's full fallback.
   Intention: whoever needs a full run on a proven tree takes the proof; the maintainer also asks whether the three places that demand a full run are themselves redundant.
@@ -77,6 +100,15 @@ asked: 2026-12-10
 answer: "Datierte Nachträge (Empfohlen) (maintainer, relayed by the watch session, 2026-12-10)"
 answered_by: maintainer
 status: answered
+research_items:
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-5
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-15
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-23
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-24
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-28
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-30
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-33
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-57
 context: |
   Topic: the form of the architecture record for the proof-per-tree rule.
   Intention: the rule is found where the full-verify rule already stands.
@@ -92,6 +124,11 @@ asked: 2026-12-10
 answer: "1, aber der runner und die ergebnisse der prüfung müssen kompatible sein, nutzt gegenfalls jinja oder pydantic oder was anderes — option 1: Pro Change, als Code (Empfohlen), at most three re-checks per change, then the maintainer; the runner checks the progress condition N3 itself (maintainer, relayed by the watch session, 2026-12-10)"
 answered_by: maintainer
 status: answered
+research_items:
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-12
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-20
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-42
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-73
 context: |
   Topic: how phase-6 re-checks are counted and whether the N3 progress condition becomes code.
   Intention: the runner stops after three re-checks per change and checks progress itself; the review results have a fixed machine-readable form the runner reads safely, so the counter and the progress check do not depend on free text. The maintainer leaves the library open (a schema, e.g. pydantic; templates, e.g. jinja; or another).
@@ -107,6 +144,10 @@ asked: 2026-12-10
 answer: "Feature (Empfohlen) (maintainer, relayed by the watch session, 2026-12-10)"
 answered_by: maintainer
 status: answered
+research_items:
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-26
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-29
+  - 273fae9ab64781fe697f569ebbdc4cd0/H-36
 context: |
   Topic: the class of this change.
   Intention: the class matches the size of the architecture change.
@@ -115,3 +156,31 @@ context: |
   Architecture change: none beyond Q-4.
 
 In the context of a change that amends existing ADRs only, facing the choice of class, we decided on feature, to achieve the feature workflow's gates, accepting no architectural-class review. — 2026-12-10
+
+## Q-7 · The 55 detail items of the research run: take the orchestrator's recommendations?
+
+asked: 2026-12-10, night run 2026-12-10-a, through the watch session
+status: open
+context: |
+  Topic: the research run 273fae9a left 90 open decision items; Q-1..Q-6 cover 35. The research-handoff gate closes an item only by a maintainer-answered record, so the other 55 wait for this one answer.
+  Intention: one answer settles the details, so the change can be drafted; the draft attempt of 2026-12-10 (job 20261210T221446Z-90bce6) wrote spec, plan and design and failed only on this gate.
+  Today: review-scoped-recheck (#536) and phase6-mark-meaning (#535) are merged on main.
+  Options: (a, recommended) take the recommendations below as written; (b) the maintainer answers item by item; (c) re-slice: a first change only stores and reads the proof, the doctrine texts follow.
+  Recommendations, one line per group (item numbers are H-<n> of run 273fae9a):
+  - H-3, H-47, H-51, H-53, H-55, H-56, H-59: order — review-scoped-recheck and phase6-mark-meaning are merged; this change amends their merged texts (criterion 5, ladder-next-step criterion 11) in its own decision pull request; no hold.
+  - H-4, H-74, H-75, H-79, H-86 already linked: proof key — `verify_run.tree_snapshot` content of the committed tree plus decisions/gates.yaml, requirements-ci.txt and the Python version; a dirty path outside the change's findings.md audit lines makes no proof.
+  - H-7: a bare `make verify` outside `full_verify` records no tree identity and is no proof.
+  - H-9, H-10, H-13, H-14, H-83, H-84, H-87: no caching tool, no partial reuse, no external guidance and no later search session; the cap comes from Q-5.
+  - H-16, H-21, H-46, H-65, H-67, H-68, H-71, H-72: the pinned needles and contradiction strings move with the sentences they pin, in the same pull request; SCOPED_DOCTRINE keys are repointed by whoever archives a change.
+  - H-17, H-39, H-76, H-78: one choke point — `full_verify` writes the proof under the verify lock, `require_fresh_full_verification` reads it; a new schema-validated JSON store (Q-5's schema wish) beside the duration history; an unreadable store or unknown key falls back to a full run.
+  - H-22, H-54, H-88: the queue keeps its existing `checks` condition; no new queue condition.
+  - H-27, H-31, H-85: the cap of three phase-6 re-checks per change sits beside the review-loop round limits, is written into the ADR amendment, and is counted by its own runner counter, not by `review_round_open`.
+  - H-34, H-37, H-43, H-44, H-45, H-52, H-81, H-89, H-90: one decision pull request carries ADR 0017, 0021, 0025 decision 3, ladder-next-step criterion 11, the AGENTS.md 4b row, docs/WORKFLOW.md and both prompts; the kit carries the doctrine with its code or neither.
+  - H-35, H-62: the text fix targets the sentence now in docs/WORKFLOW.md "Hand repairs by the orchestrator".
+  - H-48: the single full run after the last clean re-check meets criterion 11.
+  - H-49: phase6-mark-meaning is merged; no parallel edit.
+  - H-58, H-61, H-64: ADR 0017's dated history stays as written; the amendment records the same-day reversal of 2026-12-09.
+  - H-63: the counts stay dated evidence with their windows.
+  - H-80: taking a proof skips `hold_admission`; the two-slot rule applies to runs that run.
+  Repository change: the details above, written into spec, plan and the decision pull request.
+  Architecture change: within Q-4.
