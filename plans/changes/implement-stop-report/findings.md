@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-09
 created: 2026-12-09
 last_reviewed: 2026-12-09
-updated: 2026-12-10
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-b46l
@@ -2239,3 +2239,20 @@ Reviewer session: codex 01a260e8-9f84-75e0-a0fe-47b92e55d092 — a fresh session
 Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1568 files, 7544 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/implement-stop-report/plan.md, plans/changes/implement-stop-report/spec.md — unchanged
+
+Stage-2 call, 2026-12-11: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: F6-1, F6-2 · leak check clean over 1584 files, 7571 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-11
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F6-1 | MAJOR | MAINT | implementation | scripts/stage2.py:14878 | If saving answer evidence fails after an implement attempt creates an ignored file, the recovery snapshot omits that file, but baseline restoration deletes it. The run therefore loses the attempt’s work despite reporting a saved recovery ref. Mechanism: evidence-failure-ignored-file-loss; Choke point: run_attempts | Codex | open | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2.py::test_implement_attempt_saves_protected_answer — fault: the evidence writer saves only the first and last lines of the answer — catches without switch: yes; the test compares the saved bytes with the complete protected answer.
+
+Reviewed commit: b6423990e86bac1783661d59d7f1b35fc32d2831
+
+Phase 6 verdict: codex 01a2625a-c831-7d93-85ce-e36556ee81bc, 2026-12-11
+Reviewer session: codex 01a2625a-c831-7d93-85ce-e36556ee81bc — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
