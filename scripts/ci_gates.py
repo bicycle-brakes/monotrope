@@ -88,6 +88,7 @@ COST_CLASSES: tuple[str, ...] = ("seconds", "minutes")
 # Wer hier einen Eintrag streicht, braucht einen Schritt in der Gate-Datei;
 # tests/test_ci.py haelt beide Seiten zusammen.
 OHNE_AUFRUFER: dict[str, str] = {
+    "enqueue_pr.py": "Operator command for guarded queue admission; the orchestrator runs it, not CI.",
     "_verdict.py": ("Bibliothek — das gemeinsame Exit-Vokabular der Scripts, kein eigenstaendiges Werkzeug"),
     "adoption.py": (
         "Library — reads the day a repository adopted a gate for the gates that exempt older changes; "
@@ -113,6 +114,16 @@ OHNE_AUFRUFER: dict[str, str] = {
     "close_merged_beads.py": (
         "Local tracker-writer command — `make close-merged` and the repository session-start hook run it; "
         "it writes the tracker, so CI never does (tests/test_close_merged_beads.py runs it)"
+    ),
+    "findings_per_model.py": (
+        "Local command, not a gate — `make findings-per-model` runs it to count accepted review findings per "
+        "model at one commit for the morning handover; it measures and decides nothing "
+        "(bead coding-harness-qut1; tests/test_findings_per_model.py runs it)"
+    ),
+    "findings_reader.py": (
+        "Library — the one reader of findings.md rows, imported by scripts/findings_per_model.py and by "
+        "scripts/check_finding_duplicates.py (the gate finding-duplicates); tests/test_findings_per_model.py "
+        "imports it"
     ),
     "gate_record.py": (
         "Bibliothek — der Zustandsautomat des Gate-Records. Er wird von "
@@ -148,9 +159,24 @@ OHNE_AUFRUFER: dict[str, str] = {
         "runner and by scripts/check_research_handoff.py (the gate research-handoff); "
         "tests/test_stage2_swarm.py and tests/test_research_handoff.py run it"
     ),
+    "research_records.py": (
+        "Library - the one strict reader of research run envelopes and evidence sidecars, imported by the "
+        "handoff gate, the census and the research runner; tests/test_research_synthesis.py runs it"
+    ),
     "research_census.py": (
         "Library - the research metadata census (explore-provenance); tests/test_explore_provenance.py "
         "imports it, and the pytest gate runs it there. It only reads research files, never rewrites them"
+    ),
+    "jobs.py": (
+        "Entry point, not a gate — the detached job launcher (start, list, stop) that the night orchestrator "
+        "calls on the maintainer's machine; it needs a live tmux server and real processes, which no CI "
+        "checkout can stand in for; tests/test_jobs.py runs it against isolated state roots (bead "
+        "coding-harness-a6ns.1)"
+    ),
+    "job_containment.py": (
+        "Library - the one owner of finding and ending a detached job's processes; scripts/jobs.py stop "
+        "imports it, and tests/test_jobs.py runs it against real processes and a stand-in backend (bead "
+        "coding-harness-a6ns.1)"
     ),
     "machine_facts.py": (
         "Entry point, not a gate — the local, read-only machine-facts snapshot shown at night-run start "
@@ -174,12 +200,32 @@ OHNE_AUFRUFER: dict[str, str] = {
         "Helper of scripts/stage2.py session, never an entry point of its own — it opens a macOS Terminal "
         "window for an interactive model session; tests/test_stage2_session.py runs it against stand-ins"
     ),
+    "terminal_dispatch.py": (
+        "Library of scripts/stage2_session.py and scripts/night_session.py, never an entry point of its own: "
+        "the one macOS Terminal dispatch — the fixed AppleScript and the osascript call — both launch paths "
+        "share; tests/test_stage2_session.py runs it against stand-ins"
+    ),
+    "night_session.py": (
+        "Entry point of the installed /night command (tools/claude-code/commands/night.md), not a gate: it "
+        "checks the checkout's origin, opens the night launcher of the calling profile in a new terminal "
+        "through the shared dispatch and starts no foreign model; tests/test_stage2_session.py runs it "
+        "against stand-ins"
+    ),
     "stage2_availability.py": (
         "Helper of scripts/stage2.py (prepare-loop and review-loop; prepare-explore and explore "
         "--availability-reported), never an entry point of its own; it probes models through the runner's "
         "stand-in-testable launch path. tests/test_stage2_availability.py exercises the review loop's preparation "
         "and consumption against synthetic models, tests/test_stage2_research_availability.py the research "
         "swarm's against stand-ins and a fixture catalog"
+    ),
+    "model_admission.py": (
+        "Library of scripts/stage2.py, stage2_swarm.py, stage2_availability.py and stage2_session.py, never an "
+        "entry point of its own: the one fail-closed model admission decision and central endpoint list reader; "
+        "tests/test_model_registry_admission.py runs it"
+    ),
+    "model_registry.py": (
+        "Library - the validated reader of model-registry.yaml, never an entry point of its own; "
+        "tests/test_model_registry_admission.py runs it"
     ),
     "stage2_free.py": (
         "Helper imported by scripts/stage2.py and scripts/stage2_swarm.py for the shared free-model "
@@ -247,6 +293,11 @@ OHNE_AUFRUFER: dict[str, str] = {
         "entry point of its own: the one address policy of every OpenCode Go launch (bead coding-harness-4tr4); "
         "tests/test_stage2_go_access.py runs it against synthetic address records"
     ),
+    "next_step.py": (
+        "Library of scripts/stage2.py, never an entry point of its own: the one validator against "
+        "scripts/next_step_schema.json and the one atomic writer of the `next.json` instruction beside the "
+        "loop record; tests/test_next_step.py runs it"
+    ),
     "time_records.py": (
         "Library — the one writer, parser and inserter of the fixed time records under `## Time used`; "
         "scripts/harness.py time-log and scripts/stage2.py persist through it and the run report reads "
@@ -267,6 +318,10 @@ OHNE_AUFRUFER: dict[str, str] = {
         "Entry point, not a gate — a person, or an agent on the maintainer's word, records an ADR "
         "answer with it, or logs one measured time span into a change's plan (time-log); "
         "tests/test_harness_decide_adr.py and tests/test_harness_time_log.py run it"
+    ),
+    "agent_policy_hooks.py": (
+        "Hook adapter - Claude Code and Antigravity start it before a tool call on the agent's machine, "
+        "which no CI step can do; tests/test_agent_policy.py runs it"
     ),
     "merge_guard.py": (
         "Library — the one list of ask rules that stop an agent before it merges; "

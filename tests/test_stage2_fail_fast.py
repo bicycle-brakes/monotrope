@@ -10,6 +10,9 @@ starts a real model, a real ruff or a real pytest.
 
 from __future__ import annotations
 
+import ast
+import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -20,23 +23,39 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import stage2  # noqa: E402
 from test_stage2 import (  # noqa: E402
+    FIX_TEST,
     KEY,
+    LIFECYCLE_STATES,
+    PLAN_CARD,
     UTC_START,
+    VERDICT,
     FakeClock,
     ScriptedPrograms,
     World,
     _beside_docs_gate,
+    codex_ok,  # noqa: E402
+    codex_step,  # noqa: E402
+    draft_world,  # noqa: E402
     formatted_attempt,  # noqa: E402
     git,  # noqa: E402
+    lifecycle_damaged,  # noqa: E402
+    phase6_block,  # noqa: E402
+    phase6_cells,  # noqa: E402
+    plant_lifecycle,  # noqa: E402
     prompt_entry,  # noqa: E402
+    prompt_of,  # noqa: E402
+    record_cells,  # noqa: E402
     red_verify,  # noqa: E402
     repair_step,  # noqa: E402
+    repair_world,  # noqa: E402
     runner_entries,  # noqa: E402
     script_repair,  # noqa: E402
     seed_tests,  # noqa: E402
     successful_implementation,  # noqa: E402
+    targeted_mode,  # noqa: E402
     venv_pytest,  # noqa: E402
     venv_ruff,  # noqa: E402
+    write_cells_record,  # noqa: E402
 )
 from test_stage2 import world as stage2_world  # noqa: E402
 
@@ -108,12 +127,13 @@ def test_red_selected_pytest_skips_full_verification(world: World, case: str) ->
     venv_pytest(world)
     baseline = git(world.root, "rev-parse", "HEAD")
     world.script(
-        claude=[one_test_step(), {"stdout": "must not run"}, {"stdout": "must not run"}],
-        python3=[red] * 3,
+        claude=[one_test_step()],
+        codex=[codex_step(one_test_step(), 2)],
+        python3=[red, red],
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 1
-    assert len(world.calls("python3")) == 3
+    assert len(world.calls("python3")) == 2
     assert world.calls("make") == [], "a red selected pytest still started `make verify`"
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
     text = world.text()
@@ -173,13 +193,14 @@ def test_cheap_test_selection_matches_changed_functions_and_ledger(world: World)
     }
     second_red = {"stdout": "nothing that names a test\n", "exit": 1}
     world.script(
-        claude=[attempt, second, {"stdout": "third"}],
-        python3=[first_red, second_red, second_red],
+        claude=[attempt],
+        codex=[codex_step(second, 2)],
+        python3=[first_red, second_red],
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 1
     calls = world.calls("python3")
-    assert len(calls) == 3 and world.calls("make") == []
+    assert len(calls) == 2 and world.calls("make") == []
     head = ["-m", "pytest", "-q", "-n", "auto"]
     first = [
         *head,
@@ -192,11 +213,6 @@ def test_cheap_test_selection_matches_changed_functions_and_ledger(world: World)
     # The retry adds exactly the surviving failed id; the deleted file's id is dropped.
     expected = sorted([*first[len(head) :], "tests/test_existing.py::test_keep"])
     assert calls[1]["argv"] == [*head, *expected]
-    # The attempt before reported no id, so the third run holds the changed and ledger sources only.
-    # The unwritten ledger id is named by the runner itself, never passed to pytest (bead
-    # coding-harness-bxxt.9); the attempt stays red because implement owes it, not because pytest
-    # saw the id.
-    assert calls[2]["argv"] == first
 
 
 def test_failed_test_ids_are_read_from_the_pytest_summary() -> None:
@@ -264,20 +280,21 @@ def test_cheap_green_still_requires_full_verification(world: World) -> None:
     # Since bead coding-harness-bxxt.6 the full check runs the gates of the one list itself, the world's
     # document gate (a seconds member of the verify job) before the protected `make verify`; it is counted
     # apart, so the full check's launch order stays exactly as pinned.
-    names = [call["name"] for call in _beside_docs_gate(world.calls())]
+    names = [call["name"] for call in _beside_docs_gate(world.route_calls())]
     assert names[:2] == ["claude", "make"], names[:2]
     assert "make" in names, "the full check did not run for an uncovered attempt"
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0", "a red full check checkpointed"
 
 
 def test_cheap_failures_reach_findings_and_next_route_safely(world: World) -> None:
-    """Ledger 6. Planted fault: the evidence is lost, a credential escapes, the span or the ladder changes."""
+    """Ledger 6. Planted fault: the evidence is lost, a credential escapes, the span or the route changes."""
     red = {"stdout": f"scripts/a.py:1:1: F401 `a` imported but unused\nsecret {KEY} in the finding\n", "exit": 1}
     venv_ruff(world)
     baseline = git(world.root, "rev-parse", "HEAD")
     world.script(
-        claude=[formatted_attempt(), {"stdout": "second"}, {"stdout": "third"}],
-        ruff=[{}, {}, red] * 4,
+        claude=[formatted_attempt()],
+        codex=[codex_step({"stdout": "second"}, 2)],
+        ruff=[{}, {}, red] * 3,
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 1
@@ -285,13 +302,16 @@ def test_cheap_failures_reach_findings_and_next_route_safely(world: World) -> No
     assert "`.venv/bin/ruff check` exited 1" in text, "the identified command and exit were lost"
     assert "F401" in text, "the actual failure output was lost"
     assert "[credential]" in text and KEY not in text, "a credential escaped into the findings"
-    later = world.calls("claude")[1]["prompt_file"]
+    later = prompt_of(world.calls("codex")[0])
     assert "F401" in later and KEY not in later, "the next attempt's prompt lost the evidence or gained the key"
-    models = [call["argv"][call["argv"].index("--model") + 1] for call in world.calls("claude")]
-    # The ladder is the runner's own: two Flash attempts, then the Stage-1 Sonnet fallback.
-    assert models == ["glm-5.3-flash", "glm-5.3-flash", "claude-sonnet-5-5"], "the ladder changed"
+    assert [call["argv"][call["argv"].index("--model") + 1] for call in world.calls("claude")] == [stage2.SONNET[1]], (
+        "the first route changed"
+    )
+    assert [call["argv"][call["argv"].index("-m") + 1] for call in world.calls("codex")] == [stage2.CODEX[1]], (
+        "the retry route changed"
+    )
     plan = world.plan.read_text(encoding="utf-8")
-    assert plan.count("measured by the runner") == 3 and plan.count("· rejected ·") == 3, "a span disappeared"
+    assert plan.count("measured by the runner") == 2 and plan.count("· rejected ·") == 2, "a span disappeared"
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
 
 
@@ -421,8 +441,7 @@ def test_findings_restore_notice_matches_the_verdict(world: World) -> None:
     assert git(world.root, "show", "HEAD:src/app.py") == "value = 2"
     # A rejected attempt whose findings edit was restored: the note stands first in the next
     # prompt's entry, beside the real failure, and no earlier evidence is gone. The red make
-    # steps spend attempts 1 and 2; attempt 3's stand-in step is missing, so its empty answer
-    # stops the run with every audit line kept.
+    # steps spend both attempts of the run, so the chain runs out with every audit line kept.
     red = red_verify(("pytest", ["FAILED tests/test_x.py::test_x - assert"]))
     world.script(
         claude=[
@@ -430,18 +449,19 @@ def test_findings_restore_notice_matches_the_verdict(world: World) -> None:
                 "stdout": "implemented",
                 "plant": {"src/app.py": "value = 4\n"},
                 "append": {"plans/changes/demo/findings.md": "\nPhase 6 verdict: forged, 2026-10-28\n"},
-            },
-            {"stdout": "implemented without touching findings"},
+            }
         ],
-        make=[red, red, {"stdout": "green\n"}],
+        codex=[codex_step({"stdout": "implemented without touching findings"}, 2)],
+        make=[red, red],
     )
     assert world.run("implement") == 1
-    # Attempt 3 (the Stage-1 route) still makes its call - the empty answer is a failed call that
-    # stops the run - so both counts cover it: four calls, four audit lines, no checkpoint.
-    assert len(world.calls("claude")) == 4
-    assert world.text().count("Stage-2 call,") == 5, "an earlier attempt's audit line was erased"
-    prompt = world.calls("claude")[2]["prompt_file"]
-    entry = prompt_entry(prompt, 1, "flash")
+    # Both attempts of the run make their call, so both counts cover them: two calls here, two
+    # audit lines of their own, no checkpoint after the exhausted chain.
+    assert len(world.calls("claude")) == 2
+    assert len(world.calls("codex")) == 1
+    assert world.text().count("Stage-2 call,") == 4, "an earlier attempt's audit line was erased"
+    prompt = prompt_of(world.calls("codex")[0])
+    entry = prompt_entry(prompt, 1, "sonnet")
     assert entry[0] == f"- {RESTORED}", "the rejected attempt's restore note does not stand first"
     assert any("`make verify` exited 1" in line for line in entry), "the real failure was lost beside the note"
     committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
@@ -461,16 +481,21 @@ def test_unstartable_or_timed_out_cheap_checks_never_pass(world: World, case: st
         venv_pytest(world)
     if case == "missing":
         (world.root / ".venv" / "bin" / "python3").unlink()
+    if case in ("missing", "not-executable"):
+        # The starting-tree check refuses a missing or non-executable interpreter before any call
+        # (test_stage2_preflight_gates.py, phase-6 F-1); it is stood aside so the cheap check meets the fault.
+        monkeypatch.setattr(stage2, "entry_preflight", lambda *_args, **_kwargs: [])
     programs = overstaying_cheap_pytest(monkeypatch) if case == "timeout" else None
     baseline = git(world.root, "rev-parse", "HEAD")
     world.script(
-        claude=[one_test_step(), {"stdout": "must not run"}, {"stdout": "must not run"}],
-        python3=[{}] * 3,
+        claude=[one_test_step()],
+        codex=[codex_step(one_test_step(), 2)],
+        python3=[{}] * 2,
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 1
     if programs is not None:
-        assert [row["outcome"] for row in programs.waits()] == ["timeout"] * 3, "the overstay was not simulated"
+        assert [row["outcome"] for row in programs.waits()] == ["timeout"] * 2, "the overstay was not simulated"
     assert world.calls("make") == [], "an unstartable or over-bound cheap check still reached `make verify`"
     assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "0"
     expected = {
@@ -515,12 +540,13 @@ def test_a_timed_out_cheap_pytest_names_its_selected_tests(world: World, monkeyp
     venv_pytest(world)
     programs = overstaying_cheap_pytest(monkeypatch)
     world.script(
-        claude=[one_test_step(), {"stdout": "must not run"}, {"stdout": "must not run"}],
-        python3=[{}] * 3,
+        claude=[one_test_step()],
+        codex=[codex_step(one_test_step(), 2)],
+        python3=[{}] * 2,
         make=[{"stdout": "green\n"}],
     )
     assert world.run("implement") == 1
-    assert [row["outcome"] for row in programs.waits()] == ["timeout"] * 3, "the overstay was not simulated"
+    assert [row["outcome"] for row in programs.waits()] == ["timeout"] * 2, "the overstay was not simulated"
     assert "did not finish" in world.text()
     assert "selected tests: tests/test_new.py" in world.text()
 
@@ -1381,6 +1407,539 @@ def test_unparseable_ledger_file_keeps_other_missing_ids(world: World) -> None:
     assert "test_later.py::test_later" in "\n".join(evidence)
 
 
+# restore-keeps-runner-entries (bead coding-harness-7awf): every restore of findings.md keeps the
+# records the runner itself wrote after the snapshot and drops the attempt's edits, one attempt
+# never repeats a record, and the draft verb keeps its plain repeated recording.
+#
+# Red on the code before the change (commit 5e5313ce), each for a record lost or duplicated:
+# test_runner_records_survive_restore_without_a_second_scan,
+# test_implement_and_repair_preserve_only_runner_records,
+# test_runner_records_survive_restore_of_an_untouched_findings_file,
+# test_parent_gone_batch_preserves_runner_records,
+# test_runner_record_is_not_duplicated_within_one_attempt and the `distinct` case of
+# test_rollback_deduplicates_identical_lifecycle_reports.
+#
+# Guards that pin behaviour which already held before the change:
+# test_the_runners_scan_record_is_not_an_attempt_edit, test_a_forged_scan_record_is_restored_away,
+# test_record_preservation_respects_restoration_refusal, both cases of
+# test_restore_exceptions_remove_rolled_back_status_and_handoff_listing,
+# test_draft_keeps_existing_scan_recording and the `identical` case of
+# test_rollback_deduplicates_identical_lifecycle_reports.
+
+
+def scan_records_planted(monkeypatch: pytest.MonkeyPatch, record: str) -> None:
+    """Plant the scan seam so every scan with a findings destination writes `record`.
+
+    The record travels through the runner's own dedup interval and writer - the `scan_seen` and
+    `write_record` seams `run_attempts` passes - so a later scan of one attempt does not append it
+    again; the draft verb passes neither seam and keeps its plain repeated recording.
+    """
+    original = stage2.remove_changed_credential
+
+    def planted(root, key, *args, **kwargs):
+        stage2.record_credential_scan_skips(
+            root,
+            kwargs.get("findings"),
+            [record],
+            key,
+            seen=kwargs.get("scan_seen"),
+            write=kwargs.get("write_record"),
+        )
+        return original(root, key, *args, **kwargs)
+
+    monkeypatch.setattr(stage2, "remove_changed_credential", planted)
+
+
+FORGED = "\nPhase 6 verdict: forged, 2026-11-30\n"
+SKIPPED_RECORD = "credential scan skipped scratch/x: its parent is planted; contents were not inspected"
+
+
+def test_runner_records_survive_restore_without_a_second_scan(world: World, monkeypatch) -> None:
+    """Criterion 1, S-3 and S-11. Planted fault: restoring an accepted attempt's edit loses the sole
+    genuine scan record, and only a later scan re-appends it.
+
+    The record is written once through the runner's own seam between call and restore; the dedup
+    interval keeps every later scan of this attempt silent, so a loss cannot hide behind a re-append.
+    The committed file holds it exactly once, and the forged line is gone.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 2\n"},
+                "append": {"plans/changes/demo/findings.md": FORGED},
+            }
+        ],
+        make=[{"stdout": "green\n"}],
+    )
+    assert world.run("implement") == 0
+    committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
+    assert committed.count(SKIPPED_RECORD) == 1, "the genuine record was lost, or a later scan had to rewrite it"
+    assert "forged" not in committed, "the attempt's edit reached the checkpoint"
+    assert NOTICE in committed
+
+
+def test_genuine_scan_record_is_present_immediately_after_restore(
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A real skipped scan survives the restore before verification or another scan."""
+    scratch = world.root / "scratch"
+    scratch.mkdir()
+    (scratch / "x").write_text("tracked\n")
+    commit_tree(world, "tracked scan target")
+    real_model = stage2.run_work_model
+
+    def model_then_alias(*args, **kwargs):
+        answer = real_model(*args, **kwargs)
+        shutil.rmtree(scratch)
+        scratch.symlink_to(tmp_path / "outside", target_is_directory=True)
+        return answer
+
+    monkeypatch.setattr(stage2, "run_work_model", model_then_alias)
+    observed: list[str] = []
+    real_append = stage2.append
+    real_verify = stage2.verify_attempt
+    scan_writes = 0
+
+    def append_with_fault(path: Path, text: str) -> None:
+        nonlocal scan_writes
+        if "credential scan skipped scratch/x:" in text:
+            scan_writes += 1
+            if os.environ.get("STAGE2_PLANT_FAULT") == "1" and scan_writes == 2:
+                return
+        real_append(path, text)
+
+    def observe_before_verify(*args, **kwargs):
+        observed.append(world.findings.read_text())
+        return real_verify(*args, **kwargs)
+
+    monkeypatch.setattr(stage2, "append", append_with_fault)
+    monkeypatch.setattr(stage2, "verify_attempt", observe_before_verify)
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 2\n"},
+                "append": {"plans/changes/demo/findings.md": FORGED},
+            }
+        ],
+        make=[{"stdout": "green\n"}],
+    )
+    world.run("implement")
+    assert observed, "the attempt did not reach verification after restoration"
+    assert observed[0].count("credential scan skipped scratch/x:") == 1, (
+        "the genuine skipped-scan record was lost during restoration"
+    )
+    assert "forged" not in observed[0], "the attempt's edit survived restoration"
+
+
+def test_record_preservation_respects_restoration_refusal(world: World, monkeypatch) -> None:
+    """Criterion 4. Planted fault: the runner wrote findings.md after a restoration refusal to keep a record.
+
+    Only the preflight of the findings restore refuses: the one that finds the attempt's edit still
+    standing. The record stands written before it; the refusal then leaves the file byte for byte as
+    it stood, the record included - nothing is written after the stop. Under `STAGE2_PLANT_FAULT`
+    the runner appends the record once more after the refusal.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    at_refusal: dict[str, bytes] = {}
+    real_preflight = stage2.preflight_recovery
+
+    def refusing(root: Path, destinations, *, aliases) -> None:
+        standing = world.findings.read_bytes()
+        restoring = any(path.name == world.findings.name for path in destinations)
+        if not at_refusal and restoring and FORGED.strip().encode("utf-8") in standing:
+            at_refusal["bytes"] = standing
+            raise stage2.RestorationRefused(
+                "restoration of plans/changes/demo/findings.md is refused: its parent is planted"
+            )
+        real_preflight(root, destinations, aliases=aliases)
+
+    monkeypatch.setattr(stage2, "preflight_recovery", refusing)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        real_attempts = stage2.run_attempts
+
+        def writes_after_refusal(ctx, *args, **kwargs):
+            try:
+                return real_attempts(ctx, *args, **kwargs)
+            except stage2.RestorationRefused:
+                stage2.append(ctx.findings, stage2.quote_block(SKIPPED_RECORD, None))
+                raise
+
+        monkeypatch.setattr(stage2, "run_attempts", writes_after_refusal)
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 2\n"},
+                "append": {"plans/changes/demo/findings.md": FORGED},
+            }
+        ],
+        make=[{"stdout": "green\n"}],
+    )
+    assert world.run("implement") == 2
+    assert at_refusal, "the findings restore never reached its preflight"
+    after = world.findings.read_bytes()
+    assert SKIPPED_RECORD in after.decode("utf-8"), "the record written before the refusal was lost"
+    assert after == at_refusal["bytes"], "the runner wrote findings.md after the refusal"
+
+
+@pytest.mark.parametrize("verb", ["implement", "repair"])
+def test_implement_and_repair_preserve_only_runner_records(world: World, monkeypatch, verb: str) -> None:
+    """Criterion 5. Planted fault: either verb loses a genuine record or keeps an attempt-authored edit.
+
+    Implement writes a genuine scan record between call and restore of an accepted attempt; repair
+    (keyless, so no scan) shows the same rules on its rollback restore, with the notice and the
+    restoration line it wrote before the checkpoint kept and the forged edit gone.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    if verb == "implement":
+        world.script(
+            claude=[
+                {
+                    "stdout": "implemented",
+                    "plant": {"src/app.py": "value = 2\n"},
+                    "append": {"plans/changes/demo/findings.md": FORGED},
+                }
+            ],
+            make=[{"stdout": "green\n"}],
+        )
+        assert world.run("implement") == 0
+        committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
+        assert committed.count(SKIPPED_RECORD) == 1, "implement lost the genuine record or duplicated it"
+        assert "forged" not in committed, "implement kept an attempt-authored edit"
+        assert NOTICE in committed
+    else:
+        seed_tests(world)
+        world.write_record([("L1-1", "taken — test_a", "no")])
+        script_repair(
+            world,
+            [
+                repair_step(
+                    plant={
+                        "src/app.py": "value = 2\n",
+                        "tests/test_fix.py": FIX_TEST,
+                        "model-endpoints.yaml": "tampered: true\n",
+                    },
+                    append={
+                        "plans/changes/demo/plan.md": "2026-10-12 10:00–10:05, 5 min\n",
+                        "plans/changes/demo/research.md": "repair note\n",
+                        "plans/changes/demo/findings.md": FORGED,
+                    },
+                )
+            ],
+            make=[{"stdout": "green\n"}],
+        )
+        assert world.run("repair") == 1
+        text = world.text()
+        assert "forged" not in text, "repair kept an attempt-authored edit"
+        assert NOTICE in text, "repair lost the runner's restoration notice"
+        assert text.count("Runner restoration,") == 1, "repair lost the restoration line or repeated it"
+
+
+def test_runner_records_survive_restore_of_an_untouched_findings_file(world: World, monkeypatch) -> None:
+    """Criterion 1, S-10. Planted fault: a scan record written before a put_findings_back exit is gone
+    although the attempt never edited findings.md.
+
+    A planted credential stops the attempt right after the first scan; the put_findings_back restore
+    puts the untouched snapshot back and the record goes back on top of it once, with no edit notice.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": f"credential = '{KEY}'\n"},
+            },
+            {"stdout": "must not run"},
+        ],
+        make=[{"stdout": "must not run"}],
+    )
+    assert world.run("implement") == 2
+    assert world.calls("make") == [], "the credential stop did not come before the checks"
+    text = world.text()
+    assert text.count(SKIPPED_RECORD) == 1, "the record was lost with the untouched snapshot, or written twice"
+    assert NOTICE not in text, "an untouched findings file was called an attempt edit"
+
+
+def test_parent_gone_batch_preserves_runner_records(world: World, monkeypatch) -> None:
+    """Criterion 1, decisions.md Q-2. Planted fault: the parent-gone batch restore loses a scan record.
+
+    The first attempt's checks really remove the change folder after the scan wrote its record, so the
+    batch restore rebuilds every snapshotted input and findings.md; that attempt is rejected and the
+    second commits. Each of the two attempts' records stands once and the forged edit is gone. Under
+    `STAGE2_PLANT_FAULT` a record appended again, as a restore does, is silently dropped.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        real_append = stage2.append
+        appended: set[str] = set()
+
+        def lossy_append(path: Path, text: str) -> None:
+            if SKIPPED_RECORD in text:
+                if text in appended:
+                    return
+                appended.add(text)
+            real_append(path, text)
+
+        monkeypatch.setattr(stage2, "append", lossy_append)
+    real_verify = stage2.verify_attempt
+    removed: list[Path] = []
+
+    def verify_then_remove_folder(*args, **kwargs):
+        problems = real_verify(*args, **kwargs)
+        if not removed:
+            shutil.rmtree(world.plan.parent)
+            removed.append(world.plan.parent)
+        return problems
+
+    monkeypatch.setattr(stage2, "verify_attempt", verify_then_remove_folder)
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 2\n"},
+                "append": {"plans/changes/demo/findings.md": FORGED},
+            }
+        ],
+        codex=[codex_step({"stdout": "implemented", "plant": {"src/app.py": "value = 3\n"}}, 2)],
+        make=[{"stdout": "green\n"}] * 2,
+    )
+    assert world.run("implement") == 0
+    assert removed, "the change folder was never removed"
+    committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
+    assert committed.count(SKIPPED_RECORD) == 2, "a restore lost an attempt's record or wrote it twice"
+    assert "forged" not in committed
+
+
+@pytest.mark.parametrize("case", ["status-cell", "handoff-listing"])
+def test_restore_exceptions_remove_rolled_back_status_and_handoff_listing(world: World, monkeypatch, case: str) -> None:
+    """Criterion 1's exceptions. Planted fault: a rolled-back `fixed —` status cell or the hand-step
+    listing survives the restore that exists to remove it.
+
+    The status cell a repair wrote before its refused checkpoint is not among the runner's records,
+    so the rollback restore drops it while the row itself stands; the hand-off restore on a red gate
+    still removes the listing a held-only run wrote.
+    """
+    if case == "status-cell":
+        seed_tests(world)
+        world.write_record([("L1-1", "taken — test_a", "no")])
+        world.write_findings(
+            VERDICT,
+            phase6_block([phase6_cells("F-1", "taken — crit 6", "phase finding")]),
+        )
+        script_repair(
+            world,
+            [
+                repair_step(
+                    stdout=("L1-1: fixed — tests/test_fix.py::test_fix\nF-1: fixed — tests/test_fix.py::test_fix"),
+                    plant={
+                        "src/app.py": "value = 2\n",
+                        "tests/test_fix.py": FIX_TEST,
+                        "model-endpoints.yaml": "tampered: true\n",
+                    },
+                )
+            ],
+            make=[{"stdout": "green\n"}],
+        )
+        baseline = git(world.root, "rev-parse", "HEAD")
+        assert world.run("repair") == 1
+        assert git(world.root, "rev-parse", "HEAD") == baseline, "a refused checkpoint left a commit"
+        text = world.text()
+        assert "fixed — tests/test_fix.py::test_fix" not in text, "the rolled-back status cell survived"
+        assert "taken — crit 6" in text, "the phase-6 row itself was lost"
+    else:
+        world.script(codex=[codex_ok("TR1", "must not run")])
+        seed_tests(world)
+        write_cells_record(world, [record_cells("L1-1", "taken — test_a", where="AGENTS.md")])
+        baseline = git(world.root, "rev-parse", "HEAD")
+
+        def failing(*_args: object, **_kwargs: object) -> None:
+            raise stage2.Refused("the checkpoint failed")
+
+        monkeypatch.setattr(stage2, "checkpoint", failing)
+        assert world.run("repair") != 0
+        assert git(world.root, "rev-parse", "HEAD") == baseline
+        left = world.text() if world.findings.exists() else ""
+        assert stage2.HAND_STEP_HEADING not in left, "the hand-off listing survived its restore"
+
+
+@pytest.mark.parametrize("case", ["identical", "distinct"])
+def test_rollback_deduplicates_identical_lifecycle_reports(world: World, case: str) -> None:
+    """Criterion 6, decisions.md Q-4. Planted fault: a rolled-back attempt shows the lifecycle report
+    in two restoration lines, including when both reports are identical.
+
+    Identical reports stand once. Where the model changed fields, the pre-check restore reports them
+    and the rollback moves nothing more, so the one line names the changed fields and no second line
+    calls them unchanged.
+    """
+    repair_world(world)
+    held_work = {"src/app.py": "value = 2\n", "tests/test_fix.py": FIX_TEST, "model-endpoints.yaml": "tampered: true\n"}
+    if case == "distinct":
+        plant_lifecycle(world)
+        damage = {
+            relative: lifecycle_damaged(world, relative, status="superseded", implementation="done")
+            for relative in LIFECYCLE_STATES
+        }
+        script_repair(
+            world,
+            [repair_step(plant={**damage, **held_work})],
+            make=[{"stdout": "green\n"}],
+        )
+    else:
+        script_repair(
+            world,
+            [repair_step(plant=held_work)],
+            make=[{"stdout": "green\n"}],
+        )
+    baseline = git(world.root, "rev-parse", "HEAD")
+    assert world.run("repair") == 1
+    assert git(world.root, "rev-parse", "HEAD") == baseline, "a refused checkpoint left a commit"
+    lines = [line for line in world.text().splitlines() if line.startswith(stage2.RESTORATION_PREFIX)]
+    if case == "identical":
+        assert len(lines) == 1, "identical restoration lines stood twice"
+        assert lines[0].endswith("— unchanged"), "the surviving line is not the attempt's own report"
+    else:
+        assert len(lines) == 1, "the rollback added a line beside the report of the changed fields"
+        assert "status, implementation_status" in lines[0], "the changed fields are not reported"
+        assert stage2.LIFECYCLE_UNCHANGED not in lines[0], "changed fields were called unchanged"
+
+
+def test_runner_record_is_not_duplicated_within_one_attempt(world: World, monkeypatch) -> None:
+    """Criterion 6, S-9 and S-12. Planted fault: one attempt's record appears twice, or an earlier
+    attempt's identical record suppresses the next one.
+
+    Two attempts run over the same skip: each writes its own copy exactly once - within an attempt
+    the dedup interval silences the later scans, across attempts nothing is shared - so the committed
+    file holds the record twice, no more and no less.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    red = red_verify(("pytest", ["FAILED tests/test_x.py::test_x - assert"]))
+    world.script(
+        claude=[{"stdout": "implemented", "plant": {"src/app.py": "value = 2\n"}}],
+        codex=[codex_step({"stdout": "implemented", "plant": {"src/app.py": "value = 3\n"}}, 2)],
+        make=[red, {"stdout": "green\n"}],
+    )
+    assert world.run("implement") == 0
+    committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
+    assert committed.count(SKIPPED_RECORD) == 2, "an attempt wrote its record twice, or the second was suppressed"
+
+
+def test_draft_keeps_existing_scan_recording(world: World, monkeypatch) -> None:
+    """Criterion 6, decisions.md Q-3. Planted fault: the draft verb deduplicated its scan records.
+
+    The deduplication interval starts at an attempt's own findings snapshot, which only implement and
+    repair have: the two failed Codex calls push the draft to its key-bearing GLM attempt, which
+    still writes the record at every scan, so the committed file holds it more than once.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    spec = "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n"
+    plant = {"plans/changes/demo/spec.md": spec, "plans/changes/demo/plan.md": PLAN_CARD}
+    draft_world(world)
+    world.script(
+        codex=[{"exit": 1, "stderr": "boom"}, {"exit": 1, "stderr": "boom"}],
+        claude=[{"stdout": "glm", "plant": plant}],
+        docs=[{"stdout": "green\n"}],
+    )
+    assert world.run("draft") == 0
+    committed = git(world.root, "show", "HEAD:plans/changes/demo/findings.md")
+    assert committed.count(SKIPPED_RECORD) > 1, "the draft's repeated scan recording changed"
+
+
+def test_findings_records_are_never_reapplied_through_an_aliased_parent(
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Row L1-1. Planted fault: the kept records are appended through a parent that became unsafe.
+
+    Right after the first findings restore the change folder is replaced by a link leading outside
+    the worktree. The reapplication must refuse and leave the link's target as it stood.
+    """
+    scan_records_planted(monkeypatch, SKIPPED_RECORD)
+    outside = tmp_path / "aliased-change"
+    real_restore = stage2.restore_work_input
+    target_bytes: dict[str, bytes] = {}
+
+    def restore_then_alias(root: Path, path: Path, content: bytes) -> None:
+        real_restore(root, path, content)
+        if path.name == "findings.md" and not target_bytes:
+            shutil.copytree(path.parent, outside)
+            target_bytes["findings"] = (outside / "findings.md").read_bytes()
+            shutil.rmtree(path.parent)
+            path.parent.symlink_to(outside, target_is_directory=True)
+
+    monkeypatch.setattr(stage2, "restore_work_input", restore_then_alias)
+    world.script(
+        claude=[
+            {
+                "stdout": "implemented",
+                "plant": {"src/app.py": "value = 2\n"},
+                "append": {"plans/changes/demo/findings.md": FORGED},
+            }
+        ],
+        make=[{"stdout": "must not run"}],
+    )
+    code = world.run("implement")
+    assert target_bytes, "the findings restore never ran"
+    assert (outside / "findings.md").read_bytes() == target_bytes["findings"], "a record was written through the alias"
+    assert code == 2, "the unsafe reapplication was not refused"
+
+
+def test_scan_record_is_written_to_the_path_the_scan_validated(world: World) -> None:
+    """Row L1-2. Planted fault: the writer received only the text and chose the destination itself."""
+    calls: list[tuple[object, ...]] = []
+    stage2.record_credential_scan_skips(
+        world.root, world.findings, [SKIPPED_RECORD], None, write=lambda *args: calls.append(args)
+    )
+    assert len(calls) == 1, "the record did not reach the writer once"
+    assert calls[0][0] == world.findings, "the writer was not handed the validated findings path"
+
+
+def test_failed_scan_record_write_leaves_no_dedup_entry(world: World) -> None:
+    """Row L1-3. Planted fault: a failed write marked its diagnostic as written, so it was never retried."""
+    seen: set[str] = set()
+
+    def failing(*_args: object) -> None:
+        raise OSError("planted write failure")
+
+    try:
+        stage2.record_credential_scan_skips(
+            world.root, world.findings, [SKIPPED_RECORD], None, seen=seen, write=failing
+        )
+    except stage2.Refused:
+        pass
+    except OSError:
+        pytest.fail("a failed findings write was not a named refusal")
+    else:
+        pytest.fail("a failed findings write passed silently")
+    assert seen == set(), "the failed write left a phantom dedup entry"
+    written: list[tuple[object, ...]] = []
+    stage2.record_credential_scan_skips(
+        world.root, world.findings, [SKIPPED_RECORD], None, seen=seen, write=lambda *args: written.append(args)
+    )
+    assert len(written) == 1 and seen == {SKIPPED_RECORD}, "the record was not written on the next scan"
+
+
+def test_attempt_restores_pass_one_choke_point() -> None:
+    """Row L1-4. Planted fault: a restore in the attempt loop bypasses the function that keeps the records."""
+    tree = ast.parse(Path(stage2.__file__).read_text(encoding="utf-8"))
+    loop = next(node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == "run_attempts")
+    chokes = [
+        node for node in ast.walk(loop) if isinstance(node, ast.FunctionDef) and node.name == "restore_attempt_input"
+    ]
+    assert len(chokes) == 1, "the attempt loop has no single restore function"
+    inside = {id(node) for node in ast.walk(chokes[0])}
+    bypassing = [
+        f"{node.id} at line {node.lineno}"
+        for node in ast.walk(loop)
+        if isinstance(node, ast.Name)
+        and node.id in {"restore_findings", "restore_work_input"}
+        and isinstance(node.ctx, ast.Load)
+        and id(node) not in inside
+    ]
+    assert bypassing == [], "a restore bypasses the choke point"
+
+
 def test_whole_file_filter_drops_nonstanding_explicit_target(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     """A future target source cannot pass an absent name alongside a whole file to pytest."""
     tests = world.root / "tests"
@@ -1459,3 +2018,119 @@ def test_repair_prompt_names_file_when_stat_is_denied(world: World, monkeypatch)
     prompt = stage2.repair_must_run_refs(world.root, plan)
     assert "tests/test_denied.py" in prompt and "cannot be read or parsed" in prompt
     assert "plan's criterion ledger could not be read" not in prompt
+
+
+# ---------------------------------------------------------------------------
+# The cheap pytest's worker policy (bead coding-harness-bxxt.13): both preparations launch it with
+# the targeted check's worker bound, outside the verify admission, without writing the computed
+# setting into the caller's environment.
+# ---------------------------------------------------------------------------
+
+WORKERS = "PYTEST_XDIST_AUTO_NUM_WORKERS"
+CONTROLLED_BOUND = "3"
+
+
+def cheap_world(world: World) -> str:
+    """Worktree tools, a committed baseline and one new test file the cheap pytest selects whole."""
+    venv_ruff(world)
+    venv_pytest(world)
+    seed_tests(world)
+    baseline = git(world.root, "rev-parse", "HEAD")
+    (world.root / "tests" / "test_cheap.py").write_text("def test_cheap():\n    assert 1\n", encoding="utf-8")
+    world.script(make=[{"stdout": "green\n"}] * 3)
+    return baseline
+
+
+def controlled_workers(monkeypatch: pytest.MonkeyPatch) -> list[tuple[int | None, int | None]]:
+    """Fix the worker rule's answer whatever the machine reads, and clear an inherited setting."""
+    seen: list[tuple[int | None, int | None]] = []
+
+    def rule(cores: int | None, memory: int | None) -> int:
+        seen.append((cores, memory))
+        return int(CONTROLLED_BOUND)
+
+    monkeypatch.setattr(stage2.verify_run, "worker_bound", rule)
+    monkeypatch.delenv(WORKERS, raising=False)
+    return seen
+
+
+def cheap_spy(monkeypatch: pytest.MonkeyPatch, commands) -> list[dict]:
+    """Record each cheap-checks call: the caller's dictionary, its contents before, the pytest launches inside."""
+    calls: list[dict] = []
+    real = stage2.cheap_checks
+
+    def spy(root, env, *args, **kwargs):
+        before = dict(env)
+        start = len(commands.of("pytest"))
+        try:
+            return real(root, env, *args, **kwargs)
+        finally:
+            calls.append({"env": env, "before": before, "launches": commands.of("pytest")[start:]})
+
+    monkeypatch.setattr(stage2, "cheap_checks", spy)
+    return calls
+
+
+@pytest.mark.parametrize("mode", ["targeted", "full"])
+def test_cheap_pytest_uses_targeted_worker_policy_in_both_modes(
+    world: World, monkeypatch: pytest.MonkeyPatch, mode: str
+) -> None:
+    """Spec criterion 1. Planted fault: either preparation launches uncapped pytest."""
+    baseline = cheap_world(world)
+    controlled_workers(monkeypatch)
+    commands = targeted_mode(monkeypatch)
+    calls = cheap_spy(monkeypatch, commands)
+    stage2.verify_attempt(world.root, world.plan, mode=mode, against=baseline)
+    assert len(calls) == 1, f"the {mode} preparation did not run the cheap checks once"
+    (call,) = calls
+    (launch,) = call["launches"]
+    assert launch["command"][len(stage2.PYTEST) :] == ["tests/test_cheap.py"], launch["command"]
+    assert launch["env"].get(WORKERS) == CONTROLLED_BOUND, f"the {mode} preparation launched uncapped pytest"
+    assert launch["env"] == stage2.targeted_pytest_env(world.root, call["before"]), (
+        "the cheap pytest's environment is not the targeted policy's for the same input"
+    )
+    assert WORKERS not in call["env"], "the computed setting escaped into the caller's environment"
+
+
+def test_cheap_pytest_preserves_explicit_worker_setting(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Spec criterion 3. Planted fault: the launch replaces a nonempty input setting."""
+    cheap_world(world)
+    controlled_workers(monkeypatch)
+    commands = targeted_mode(monkeypatch)
+    env = {**stage2.runner_env(stage2.foreign_env({}), world.root), WORKERS: "2"}
+    assert stage2.cheap_checks(world.root, env, world.plan, None, None) == []
+    (launch,) = commands.of("pytest")
+    assert launch["env"][WORKERS] == "2", "the caller's own worker setting was replaced"
+    assert env[WORKERS] == "2"
+
+
+@pytest.mark.parametrize("mode", ["targeted", "full"])
+def test_cheap_pytest_failure_remains_blocking(world: World, monkeypatch: pytest.MonkeyPatch, mode: str) -> None:
+    """Spec criterion 5. Planted fault: a red cheap pytest is accepted."""
+    baseline = cheap_world(world)
+    controlled_workers(monkeypatch)
+    commands = targeted_mode(monkeypatch)
+    commands.outcomes["pytest"] = (1, "FAILED tests/test_cheap.py::test_cheap - assert 0\n")
+    problems = stage2.verify_attempt(world.root, world.plan, mode=mode, against=baseline)
+    assert problems, "a red cheap pytest was reported as a successful check"
+    assert problems[0].startswith(stage2.CHEAP_LABEL), problems
+    assert "exited 1" in problems[0] and "FAILED tests/test_cheap.py::test_cheap" in problems[0], problems
+    assert len(commands.of("pytest")) == 1, "the check continued past the red cheap pytest"
+    assert commands.of("make") == [], "a red cheap pytest still started `make verify`"
+
+
+def test_cheap_worker_setting_does_not_escape_pytest(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Spec criterion 6. Planted fault: the computed setting is written into the caller-supplied dictionary."""
+    cheap_world(world)
+    controlled_workers(monkeypatch)
+    commands = targeted_mode(monkeypatch)
+    env = stage2.runner_env(stage2.foreign_env({}), world.root)
+    env.pop(WORKERS, None)
+    before = dict(env)
+    assert stage2.cheap_checks(world.root, env, world.plan, None, None) == []
+    (launch,) = commands.of("pytest")
+    assert launch["env"][WORKERS] == CONTROLLED_BOUND, "the cheap pytest did not carry its computed setting"
+    assert env == before, "the cheap checks changed the caller-supplied dictionary"
+    assert commands.of("ruff"), "the cheap ruff did not run"
+    for record in commands.of("ruff"):
+        assert WORKERS not in record["env"], "the computed setting reached a launch other than pytest"

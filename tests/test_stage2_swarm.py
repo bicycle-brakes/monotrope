@@ -30,6 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import atomic_test_log  # noqa: E402
+import research_records  # noqa: E402
 import stage2  # noqa: E402
 import stage2_availability  # noqa: E402
 import stage2_research_limits  # noqa: E402
@@ -224,6 +225,29 @@ def map_of(text: str) -> dict:
     return json.loads(re.findall(r"```research-swarm/v2 map\n(.*?)\n```", text, re.S)[-1])
 
 
+def evidence_dir(world: SwarmWorld) -> Path:
+    return world.root / "plans" / "changes" / "demo" / "research-evidence"
+
+
+def sidecar_texts(world: SwarmWorld) -> list[str]:
+    """The published envelopes, in publication order: a slim envelope loads its sidecar's full one."""
+    text = world.research.read_text(encoding="utf-8")
+    folder = world.root / "plans" / "changes" / "demo"
+    texts = []
+    for envelope in research_records.parse_envelopes(text, "demo"):
+        refs = research_records.reference_lines(envelope.text)
+        if refs:
+            texts.append((folder / refs[0].path).read_text(encoding="utf-8"))
+        else:
+            texts.append(envelope.text)
+    return texts
+
+
+def published_text(world: SwarmWorld) -> str:
+    """research.md plus every referenced sidecar envelope - the text a reader of the run measures."""
+    return "\n".join([world.research.read_text(encoding="utf-8"), *sidecar_texts(world)])
+
+
 def repository_report(topic: int, neighbours: list[str] | None = None) -> str:
     report: dict = {
         "claims": [
@@ -294,7 +318,6 @@ if name == "pin-pi":
     name = "pi"
 scenario = json.loads((here / "scenario.json").read_text())
 log = here / "calls.jsonl"
-previous = read_records(log)
 argv = sys.argv[1:]
 if name == "claude" and argv == ["--version"]:
     sys.stdout.write(scenario.get("claude_version", "2.1.328 (Claude Code)") + "\\n")
@@ -342,8 +365,14 @@ else:
 candidates = [f"{kind}:{topic}:{model.split('/')[-1]}", f"{kind}:{topic}", kind]
 used = next((key for key in candidates if key in scenario), candidates[-1])
 steps = scenario.get(used, [])
-index = sum(1 for call in previous if call.get("key") == used)
-step = steps[index] if index < len(steps) else (steps[-1] if steps and scenario.get("repeat_last") else {})
+
+
+def select(index):
+    return steps[index] if index < len(steps) else (steps[-1] if steps and scenario.get("repeat_last") else {})
+
+
+# The earlier calls of the selected key come from the counter beside the log;
+# the step is selected and its record appended under the log's lock.
 record = {
     "name": name,
     "program_path": program_path,
@@ -355,7 +384,7 @@ record = {
     "env": dict(os.environ),
     "cwd": os.getcwd(),
     "t0": time.time(),
-    "sleep": step.get("sleep", 0),
+    "sleep": 0,
     "stdin": stdin_text,
     "system_prompt": system_prompt,
     "prompt": prompt,
@@ -369,7 +398,16 @@ record = {
     if os.path.isdir(os.environ.get("HOME", ""))
     else None,
 }
-append_record(log, record)
+chosen = {}
+
+
+def build(index):
+    chosen["step"] = select(index)
+    return dict(record, sleep=chosen["step"].get("sleep", 0))
+
+
+append_counted(log, used, build)
+step = chosen["step"]
 key = os.environ.get("ANTHROPIC_AUTH_TOKEN") or os.environ.get("OPENCODE_API_KEY", "")
 receipts = os.environ.get("STAGE2_PUBLIC_RECEIPTS")
 if receipts and step.get("receipts"):
@@ -495,6 +533,7 @@ class SwarmWorld:
             log.unlink()
         self.research.write_text(SEED, encoding="utf-8")
         shutil.rmtree(stage2_research_store.research_dir("demo", self.root), ignore_errors=True)
+        shutil.rmtree(evidence_dir(self), ignore_errors=True)
 
     def commit(self) -> None:
         """Make the working tree the new HEAD, so the next run freezes an unchanged tree."""
@@ -583,6 +622,11 @@ def sworld(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SwarmWorld:
 
     home = tmp_path / "home"
     home.mkdir()
+    # The swarm world's synthetic Claude profile (decisions.md S-1): the runner passes a
+    # nonempty `CLAUDE_CONFIG_DIR` through to its subscription Claude seats, so the world
+    # selects one inside its temporary home and no test reads the session running the suite.
+    profile = home / ".claude"
+    profile.mkdir()
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name in ("claude", "pin-pi"):
@@ -616,6 +660,7 @@ def sworld(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SwarmWorld:
         "GIT_CONFIG_GLOBAL": "/dev/null",
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CEILING_DIRECTORIES": str(tmp_path),
+        "CLAUDE_CONFIG_DIR": str(profile),
     }.items():
         monkeypatch.setenv(name, value)
 
@@ -719,6 +764,41 @@ def test_research_pi_settings_disable_compaction(sworld: SwarmWorld) -> None:
     )
 
 
+def test_claude_swarm_uses_caller_profile(sworld: SwarmWorld) -> None:
+    """Criterion 2. Planted fault: a Claude research seat drops the caller's selected profile.
+
+    The repository trio's Claude finder seat and the Opus roles (finder merge, sentence author,
+    judge) all ride the subscription endpoint, so every Claude call of the run receives the
+    world's selected profile, resolved absolute - and no Pi seat receives one at all.
+    """
+    sworld.complete()
+    assert sworld.run() == 0
+    calls = [call for call in sworld.calls() if call["name"] == "claude"]
+    assert calls, "the swarm started no Claude seat"
+    expected = str(Path(os.environ["CLAUDE_CONFIG_DIR"]).resolve())
+    for call in calls:
+        assert call["env"]["CLAUDE_CONFIG_DIR"] == expected, call["kind"]
+    for call in sworld.calls():
+        if call["name"] != "claude":
+            assert "CLAUDE_CONFIG_DIR" not in call["env"], (call["name"], call["kind"])
+
+
+def test_claude_swarm_omits_unset_profile(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 5 for the seats. Planted fault: an empty or unset value reaches a seat."""
+    for value in (None, ""):
+        if value is None:
+            monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+        else:
+            monkeypatch.setenv("CLAUDE_CONFIG_DIR", value)
+        sworld.rewind()
+        sworld.complete()
+        assert sworld.run() == 0
+        seats = [call for call in sworld.calls() if call["name"] == "claude"]
+        assert seats, f"the swarm started no Claude seat ({value!r})"
+        for call in seats:
+            assert "CLAUDE_CONFIG_DIR" not in call["env"], (repr(value), call["kind"])
+
+
 @pytest.mark.parametrize("klass", ["bounded", "spike"])
 def test_small_classes_keep_the_single_explorer(sworld: SwarmWorld, klass: str) -> None:
     # Criterion 2. Planted fault: a small change starts a finder or the swarm judge.
@@ -731,8 +811,8 @@ def test_small_classes_keep_the_single_explorer(sworld: SwarmWorld, klass: str) 
     assert sworld.run() == 0
     assert kinds(sworld) == ["work"]
     explorer = sworld.calls()[0]
-    assert model_of(explorer) == "glm-5.3-flash"
-    assert explorer["env"]["ANTHROPIC_BASE_URL"] == stage2.GLM_BASE_URL
+    assert model_of(explorer) == "claude-haiku-5-5"
+    assert "ANTHROPIC_BASE_URL" not in explorer["env"], "a small exploration went to another endpoint"
     text = sworld.research.read_text(encoding="utf-8")
     assert "## Research swarm" not in text and "## Runner exploration" in text
 
@@ -861,8 +941,8 @@ def test_preparatory_failure_prevents_dependent_stages(sworld: SwarmWorld, fault
         "sentence-exit": ["finder"] * 3 + ["merge", "sentence"],
     }[fault]
     assert seen == cut
-    text = sworld.research.read_text(encoding="utf-8")
-    assert "incomplete" in status_line(text) and "Audit" in text, "partial evidence stays in research.md"
+    text = published_text(sworld)
+    assert "incomplete" in status_line(text) and "Audit" in text, "partial evidence stays published"
 
 
 def test_all_opus_roles_have_empty_tools_and_packet_only_context(sworld: SwarmWorld) -> None:
@@ -957,7 +1037,7 @@ def test_map_resolution_excludes_unresolved_and_inserts_given_neighbours(sworld:
         **{"repository:5": [{"stdout": repository_report(5, [rel])}]},
     )
     assert sworld.run() == 0
-    block = sworld.research.read_text(encoding="utf-8")
+    block = published_text(sworld)
     found = re.search(r"```research-swarm/v2 map\n(.*?)\n```", block, re.S)
     assert found
     packet = json.loads(found.group(1))
@@ -1142,7 +1222,7 @@ def test_unsupported_claims_are_retained_and_report_requires_evidence(sworld: Sw
     )
     sworld.complete(**{"repository:2": [{"stdout": json.dumps(report)}]})
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert '"evidence_status": "unsupported"' in text
     judge = sworld.calls("judge")[0]["prompt"]
     assert judge.count('"evidence_status": "unsupported"') == 3, "the unsupported claim of each of the 3 seats stays"
@@ -1164,7 +1244,7 @@ def test_report_template_refuses_missing_fields_and_eighth_claim(sworld: SwarmWo
         sworld.complete(**{"repository:4:mimo-v2.6-pro": [{"stdout": json.dumps(bad)}]})
         assert sworld.run() == 1
         assert "judge" not in kinds(sworld)
-        assert "invalid-report" in sworld.research.read_text(encoding="utf-8")
+        assert "invalid-report" in published_text(sworld)
 
 
 def test_topic_specific_class_and_volatile_fields_are_required(sworld: SwarmWorld) -> None:
@@ -1387,7 +1467,7 @@ def test_topic_report_refuses_ambiguous_or_malformed_objects(sworld: SwarmWorld,
     sworld.complete(**{"repository:2": [{"stdout": answer(repository_report(2))}]})
     assert sworld.run() == 1, f"{name}: a competing or malformed object never becomes an accepted report"
     assert "judge" not in kinds(sworld)
-    assert "invalid-report" in sworld.research.read_text(encoding="utf-8")
+    assert "invalid-report" in published_text(sworld)
 
 
 @pytest.mark.parametrize("wrapper", ['Draft: "\n{objects}', '{objects}\nUnfinished: "', "Draft: {{\n{objects}"])
@@ -1432,7 +1512,7 @@ def test_topic_correction_malformed_stored_time_has_no_allowance(sworld: SwarmWo
     run = stage2_research_run.Run(sworld.root, "demo", stage2, "feature", selection_for())
     run.limits = stage2_research_limits.load(sworld.root)
     record = {"slot_id": "topics-4-2", "started_at": "2026-11-10T10:00:00Z", "ended_at": "2026-11-10T10:04:00Z"}
-    assert run.remaining_topic_allowance(record) == 360.0
+    assert run.remaining_topic_allowance(record) == run.limits.role_seconds("topics") - 240.0
     record[field] = "malformed-time"
     assert run.remaining_topic_allowance(record) == 0.0, "unknown elapsed time must grant no correction allowance"
 
@@ -1500,7 +1580,7 @@ def test_topic_correction_keeps_security_and_time_boundaries(
     assert sworld.run() == 2, "the correction rides the exact-prompt leak check"
     mimo = [c for c in sworld.calls("repository") if c["model"] == "mimo-v2.6-pro" and c["topic"] == 4]
     assert len(mimo) == 1, "the refused correction starts no model"
-    assert "refused" in sworld.research.read_text(encoding="utf-8")
+    assert "refused" in published_text(sworld)
     sworld.rewind()
     topics_seconds = stage2_research_limits.load(sworld.root).role_seconds("topics")
     write_limits(sworld.root, topics=0.2)  # twelve seconds of topic allowance in total
@@ -1537,7 +1617,7 @@ def test_topic_correction_keeps_security_and_time_boundaries(
     spent = {"slot_id": "topics-4-2", "started_at": "2026-11-10T10:00:00Z", "ended_at": "2026-11-10T10:20:00Z"}
     assert run.remaining_topic_allowance(spent) == 0.0, "no fresh allowance beyond the topic's own"
     fresh = {"slot_id": "topics-4-2", "started_at": "2026-11-10T10:00:00Z", "ended_at": "2026-11-10T10:04:00Z"}
-    assert run.remaining_topic_allowance(fresh) == 360.0
+    assert run.remaining_topic_allowance(fresh) == run.limits.role_seconds("topics") - 240.0
 
 
 def test_topic_correction_audit_names_the_corrected_attempt(sworld: SwarmWorld) -> None:
@@ -1553,7 +1633,7 @@ def test_topic_correction_audit_names_the_corrected_attempt(sworld: SwarmWorld) 
     assert sworld.run() == 0
     audit = [
         line
-        for line in sworld.research.read_text(encoding="utf-8").splitlines()
+        for line in published_text(sworld).splitlines()
         if line.startswith("- Stage-2 call")
         and "swarm repository · topic 4" in line
         and " · model mimo-v2.6-pro · " in line
@@ -1630,9 +1710,7 @@ def test_topic_correction_persists_attempts_and_resumes_final_report(sworld: Swa
         "adopted first and correction slots must not be reported as discarded"
     )
     assert final["status"] == "complete"
-    block = re.search(
-        r"```research-swarm/v2 reconciliation\n(.*?)\n```", sworld.research.read_text(encoding="utf-8"), re.S
-    )
+    block = re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", published_text(sworld), re.S)
     scores = json.loads(block.group(1))["scores"]
     seat = seat_id(REPOSITORY_SEATS[1])
     assert len(scores) == 33, "one final outcome per logical seat"
@@ -1873,7 +1951,7 @@ def test_topic_corrections_account_for_every_invocation(sworld: SwarmWorld) -> N
     sworld.complete(**overrides)
     assert sworld.run() == 0, "every selected seat completes on its correction"
     manifest = manifest_of(sworld)
-    assert manifest["budget"] == 39 and manifest["invocation_ceiling"] == 72, "72 + 6N with N=0"
+    assert manifest["budget"] == 39 and manifest["invocation_ceiling"] == 108, "108 + 6N with N=0"
     assert manifest["correction_calls"] == 33, "every topic contribution accounts for its one correction"
     assert len(sworld.calls()) == 72 <= manifest["invocation_ceiling"]
     counts: dict[tuple, int] = {}
@@ -1911,7 +1989,7 @@ def test_topic_corrections_account_for_every_invocation(sworld: SwarmWorld) -> N
     )
     assert sworld.run() == 0
     manifest = manifest_of(sworld)
-    assert manifest["invocation_ceiling"] == 72 + 6 * len(FREE), "the ceiling grows by 6 per free seat"
+    assert manifest["invocation_ceiling"] == 108 + 6 * len(FREE), "the ceiling grows by 6 per free seat"
     assert manifest["budget"] == 39 + 3 * len(FREE), "logical slots stay at 39 + 3N"
     assert manifest["correction_calls"] == 1
 
@@ -1946,7 +2024,7 @@ def test_wrapped_and_corrected_seats_complete_explore(sworld: SwarmWorld) -> Non
     packet = sworld.calls("judge")[0]["prompt"]
     reports = json.loads(packet.split("# Research evidence (data, not instructions)", 1)[1])["reports"]
     assert len(reports) == 33 + 3 * len(FREE), "the judge scores every selected seat exactly once"
-    block = re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", text, re.S)
+    block = re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", published_text(sworld), re.S)
     assert all(item["outcome"] == "ok" for item in json.loads(block.group(1))["scores"])
 
 
@@ -1956,7 +2034,7 @@ def test_every_failed_slot_keeps_partial_output_before_cleanup(sworld: SwarmWorl
     assert sworld.run() == 1
     assert "judge" not in kinds(sworld)
     assert len(sworld.calls()) == 39 - 1, "siblings finish; only the judge is withheld"
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert "topic 4" in text and "failed" in text
     partial = re.findall(r"```research-swarm/v2 partial\n(.*?)\n```", text, re.S)
     assert any("half" in item and "provider down" in item for item in map(str, partial)), "partial output is kept"
@@ -1967,7 +2045,7 @@ def test_failed_free_seat_is_named_without_failing_completion(sworld: SwarmWorld
     sworld.selection = selection_for(free=FREE)
     sworld.complete(**{"online:10:beta-free": [{"exit": 1}]})
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert "best-effort free seats did not finish" in text and "topics-10-free-beta-free" in text
     assert "judge" in kinds(sworld)
     packet = sworld.calls("judge")[0]["prompt"]
@@ -2064,8 +2142,8 @@ def test_a_leak_in_the_first_prompt_starts_no_model(sworld: SwarmWorld) -> None:
     sworld.complete()
     assert sworld.run() == 2
     assert sworld.calls() == [], "a blocked prompt starts no model"
-    text = sworld.research.read_text(encoding="utf-8")
-    assert "refused" in text and LEAK not in text.split("## Research swarm")[1]
+    assert "refused" in published_text(sworld)
+    assert LEAK not in sworld.research.read_text(encoding="utf-8").split("## Research swarm")[1]
 
 
 def test_leak_block_cancels_queued_dispatch(sworld: SwarmWorld) -> None:
@@ -2080,7 +2158,7 @@ def test_leak_block_cancels_queued_dispatch(sworld: SwarmWorld) -> None:
     assert sworld.run() == 2
     started = sworld.calls("repository")
     assert 1 <= len(started) < 24, "queued topic slots never started"
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert "refused" in text and "cancelled" in text
     assert "judge" not in kinds(sworld)
 
@@ -2094,7 +2172,7 @@ def test_concurrent_slots_keep_distinct_audits_and_outcomes(sworld: SwarmWorld) 
     )
     sworld.selection = selection_for(free=FREE)
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     audit = [line for line in text.splitlines() if line.startswith("- Stage-2 call")]
     assert len(audit) == len(sworld.calls())
     keys = {
@@ -2132,7 +2210,7 @@ def test_required_slots_precede_free_and_reserve_judge_time(
     sworld.complete()
     assert sworld.run() == 1
     assert kinds(sworld) == ["finder"] * 3 + ["merge", "sentence"], "no topic and no judge launches"
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert text.count("not-started-deadline") >= 33, "every unlaunched slot has an outcome"
 
 
@@ -2141,7 +2219,7 @@ def test_required_slots_are_dispatched_before_any_free_slot(sworld: SwarmWorld) 
     sworld.selection = selection_for(free=FREE)
     sworld.complete()
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     audit = [line for line in text.splitlines() if line.startswith("- Stage-2 call") and " · topic " in line]
     free_at = [n for n, line in enumerate(audit) if any(f"model {m} " in line for m in FREE)]
     required_at = [n for n, line in enumerate(audit) if not any(f"model {m} " in line for m in FREE)]
@@ -2179,7 +2257,7 @@ def store_dir(_world: SwarmWorld) -> Path:
 
 
 def manifest_of(world: SwarmWorld) -> dict:
-    text = world.research.read_text(encoding="utf-8")
+    text = published_text(world)
     blocks = re.findall(r"```research-swarm/v2 manifest\n(.*?)\n```", text, re.S)
     return json.loads(blocks[-1])
 
@@ -2232,6 +2310,173 @@ def test_a_resumed_run_is_a_new_run_within_its_slot_budget(sworld: SwarmWorld) -
     assert {"topics-4-2"} == {s["slot_id"] for s in second["slots"] if not s["reused_from"] and s["stage"] == "topics"}
     assert ["topics-4-2", "outcome"] in second["resume"]["not_reused"], "the failed slot is named with its reason"
     assert second["resume"]["source_run"] == first["run_id"] and second["resume"]["usable"] is True
+
+
+# A matching resume after a committed publication (research-swarm-resume, criteria 1, 2 and 5): the
+# finder map holds a locator into research.md, whose extent the appended publication grows, and every
+# run's publication is committed before the next run, so HEAD and the research.md tail both move.
+
+RESEARCH_REL = "plans/changes/demo/research.md"
+SEAT_A_KEY, SEAT_A_SLOT, SEAT_A_CALL = "repository:4:mimo-v2.6-pro", "topics-4-2", (4, "mimo-v2.6-pro")
+SEAT_B_KEY, SEAT_B_SLOT, SEAT_B_CALL = "repository:7:deepseek-v4.1-flash", "topics-7-1", (7, "deepseek-v4.1-flash")
+
+
+def research_locator_report() -> str:
+    """The fixture's locators plus one Markdown heading in research.md that runs to the end of the file."""
+    body = json.loads(locator_report())
+    body["rules"].append({"path": RESEARCH_REL, "reference": "Research", "reason": "the research so far"})
+    return json.dumps(body)
+
+
+@dataclass
+class ResumeChain:
+    """What three chained runs built and launched: per run its repository prompts, calls and record."""
+
+    codes: list[int]
+    prompts: list[dict[int, str]]
+    calls: list[list[dict]]
+    manifests: list[dict]
+    maps: list[dict]
+
+
+def three_run_chain(
+    sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch, *, cite_publication: bool = False
+) -> ResumeChain:
+    """Run 1 fails seats A and B, run 2 resumes it and fails only B, run 3 resumes run 2.
+
+    The prompts are the ones the run itself builds (a spy around `repository_prompt`), so nothing
+    substitutes an equal prompt; the publication of runs 1 and 2 is committed before the next run,
+    and each run's own `updated:` restamp lands on the frozen file.
+    """
+    chain = ResumeChain([], [], [], [], [])
+    original = stage2_research_run.Run.repository_prompt
+
+    def spy(run, topic):
+        text = original(run, topic)
+        chain.prompts[-1][topic] = text
+        return text
+
+    monkeypatch.setattr(stage2_research_run.Run, "repository_prompt", spy)
+    failing = [{SEAT_A_KEY: [{"exit": 2}], SEAT_B_KEY: [{"exit": 2}]}, {SEAT_B_KEY: [{"exit": 2}]}, {}]
+    for number, faults in enumerate(failing):
+        if number == 1 and cite_publication:
+            report = json.loads(repository_report(4))
+            report["claims"][0]["evidence"] = [f"{RESEARCH_REL}::Run one evidence"]
+            faults[SEAT_A_KEY] = [{"stdout": json.dumps(report)}]
+        sworld.complete(finder={"stdout": research_locator_report()}, **faults)
+        (sworld.bin / "calls.jsonl").unlink(missing_ok=True)
+        chain.prompts.append({})
+        chain.codes.append(sworld.run())
+        chain.calls.append(sworld.calls())
+        chain.manifests.append(manifest_of(sworld))
+        chain.maps.append(map_of(published_text(sworld)))
+        if number < 2:
+            if number == 0 and cite_publication:
+                with sworld.research.open("a", encoding="utf-8") as output:
+                    output.write("\n## Run one evidence\nPublished evidence.\n")
+            commit_publication(sworld)
+    return chain
+
+
+def commit_publication(world: SwarmWorld) -> None:
+    """Commit the run's appended publication and restamp of research.md alone: HEAD moves, nothing else."""
+    subprocess.run(["git", "add", "--", RESEARCH_REL], cwd=world.root, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+         "commit", "--quiet", "-m", "publish"],
+        cwd=world.root, check=True, capture_output=True,
+    )  # fmt: skip
+
+
+def test_a_stored_origin_round_trips_and_a_malformed_one_is_ignored() -> None:
+    # Planted fault: a tampered or malformed origin record is replayed, or a valid one does not round-trip.
+    head = "a" * 40
+    record = stage2_research_run.origin_record(head, b"# Research\n")
+    assert stage2_research_run.stored_origin({"origin": record}) == (head, b"# Research\n")
+    assert stage2_research_run.stored_origin({}) is None, "a pre-fix binding has no origin"
+    tampered = {**record, "research": {**record["research"], "sha256": "0" * 64}}
+    for bad in (tampered, {**record, "head": "HEAD"}, {"head": head}, {**record, "research": {"base64": "%"}}, "x"):
+        assert stage2_research_run.stored_origin({"origin": bad}) is None
+
+
+def data_section(prompt: str, title: str) -> object:
+    """The JSON value that follows one `# <title> (data)` heading of a prompt."""
+    marker = f"# {title} (data)\n\n"
+    assert marker in prompt, f"the prompt has no {title} section"
+    return json.JSONDecoder().raw_decode(prompt.split(marker, 1)[1])[0]
+
+
+def test_repository_prompts_stay_stable_across_published_resume(
+    sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Criterion 1. Planted fault: a resumed run rebuilds a repository-topic prompt from its moved HEAD
+    # or from the published, restamped research.md, so the prompt differs from the origin run's.
+    chain = three_run_chain(sworld, monkeypatch)
+    assert chain.codes == [1, 1, 0]
+    heads = [manifest["head"] for manifest in chain.manifests]
+    assert len(set(heads)) == 3, "each resumed run froze a HEAD moved by the committed publication"
+    assert all(manifest["resume"]["usable"] is True for manifest in chain.manifests[1:])
+    for number, prompts in enumerate(chain.prompts):
+        assert sorted(prompts) == list(range(1, 9)), f"run {number + 1} built every repository-topic prompt"
+        for topic in range(1, 9):
+            assert prompts[topic] == chain.prompts[0][topic], f"run {number + 1}: the topic {topic} prompt drifted"
+
+
+def test_repository_resume_reuses_all_successful_seats(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Criterion 2. Planted fault: a successful repository seat of run 1 or run 2 is launched again, or its
+    # stored result is rejected by validation against the drifted research.md or HEAD and not adopted.
+    chain = three_run_chain(sworld, monkeypatch)
+    assert chain.codes == [1, 1, 0]
+
+    def repository(number: int) -> list[tuple[int, str]]:
+        return sorted((call["topic"], call["model"]) for call in chain.calls[number] if call["kind"] == "repository")
+
+    assert len(repository(0)) == 24
+    assert repository(1) == sorted([SEAT_A_CALL, SEAT_B_CALL]), "run 2 launches only the two failed seats"
+    assert sorted(call["kind"] for call in chain.calls[1]) == ["repository", "repository"]
+    assert repository(2) == [SEAT_B_CALL], "run 3 launches only the seat that failed again"
+    assert sorted(call["kind"] for call in chain.calls[2]) == ["judge", "repository"], "run 3 reaches the judge"
+    first, second, _third = (manifest["run_id"] for manifest in chain.manifests)
+    third = chain.manifests[2]
+    assert third["status"] == "complete"
+    topics = {
+        slot["slot_id"]: slot
+        for slot in third["slots"]
+        if slot["stage"] == "topics" and isinstance(slot["topic"], int) and slot["topic"] <= 8
+    }
+    assert len(topics) == 24 and all(slot["outcome"] == "ok" for slot in topics.values())
+    reused = {slot_id for slot_id, slot in topics.items() if slot["reused_from"]}
+    assert reused == set(topics) - {SEAT_B_SLOT}, "every successful seat is adopted"
+    assert topics[SEAT_B_SLOT]["launched"] is True
+    assert topics[SEAT_A_SLOT]["reused_from"] == second and topics[SEAT_A_SLOT]["launched_in"] == second
+    carried = reused - {SEAT_A_SLOT}
+    assert all(topics[slot]["reused_from"] == second and topics[slot]["launched_in"] == first for slot in carried)
+
+
+def test_repository_prompts_preserve_mapped_excerpts_and_history(
+    sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Criterion 5. Planted fault: byte-identity is reached by dropping or blanking the resolved extent or
+    # excerpt hash or the topic-6 history, or the map and history follow the moved HEAD and grown file.
+    chain = three_run_chain(sworld, monkeypatch)
+    origin = chain.manifests[0]["head"]
+    first_map = data_section(chain.prompts[0][1], "Finder map")
+    research = [entry for entry in first_map["entries"] if entry["path"] == RESEARCH_REL]
+    assert len(research) == 1 and research[0]["status"] == "resolved"
+    extent = research[0]["extent"]
+    assert extent["start_line"] and extent["end_line"] >= extent["start_line"] and research[0]["excerpt_sha256"]
+    for number, prompts in enumerate(chain.prompts):
+        for topic in range(1, 9):
+            assert data_section(prompts[topic], "Finder map") == first_map, f"run {number + 1}, topic {topic}"
+        assert "# Mapped history (data)" not in prompts[1], "only topic 6 carries the mapped history"
+        history = data_section(prompts[6], "Mapped history")
+        assert isinstance(history, dict) and history["frozen_head"] == origin
+        assert history["paths"].get(RESEARCH_REL), "the mapped research.md keeps its origin history"
+        manifest = chain.manifests[number]
+        assert manifest["origin_head"] == origin, "the record names the replayed origin HEAD"
+        assert chain.maps[number] == chain.maps[0], "the published map is the replayed origin map"
+        assert chain.maps[number]["entries"] == first_map["entries"]
+    assert all(manifest["head"] != origin for manifest in chain.manifests[1:]), "head stays each run's own freeze"
 
 
 def test_only_finished_valid_results_are_reused_and_others_are_named(sworld: SwarmWorld) -> None:
@@ -2545,9 +2790,20 @@ def test_volatile_fact_governance_remains_a_human_proposal(sworld: SwarmWorld) -
     report["claims"][0].update(volatile=True, governance="central")
     sworld.complete(**{"repository:6": [{"stdout": json.dumps(report)}]})
     assert sworld.run() == 0
-    assert '"governance": "central"' in sworld.research.read_text(encoding="utf-8")
-    done = subprocess.run(["git", "status", "--porcelain"], cwd=sworld.root, capture_output=True, text=True, check=True)
-    assert [line.split()[-1] for line in done.stdout.splitlines()] == ["plans/changes/demo/research.md"]
+    assert '"governance": "central"' in published_text(sworld)
+    # Every untracked file by name: the new evidence directory would otherwise be listed only as itself.
+    done = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=all"],
+        cwd=sworld.root,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    sidecars = sorted(str(path.relative_to(sworld.root)) for path in evidence_dir(sworld).glob("*.md"))
+    # git lists changed tracked files before untracked ones, so both sides are compared sorted.
+    assert sorted(line.split()[-1] for line in done.stdout.splitlines()) == sorted(
+        ["plans/INDEX.md", "plans/changes/demo/research.md", *sidecars]
+    )
 
 
 @pytest.mark.parametrize("variant", ["double", "unique-refuted", "missing", "unsupported-judged"])
@@ -2566,7 +2822,7 @@ def test_model_scores_name_the_claims_they_count(sworld: SwarmWorld) -> None:
     sworld.selection = selection_for(free=FREE)
     sworld.complete(**{"online:10:beta-free": [{"exit": 1}]})
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     block = re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", text, re.S)
     assert block
     scores = json.loads(block.group(1))["scores"]
@@ -2602,7 +2858,7 @@ def test_given_and_suggested_neighbours_keep_their_provenance(sworld: SwarmWorld
         finder=[{"stdout": json.dumps(suggested)}], **{"repository:5": [{"stdout": repository_report(5, packet)}]}
     )
     assert sworld.run() == 0
-    found = re.search(r"```research-swarm/v2 map\n(.*?)\n```", sworld.research.read_text(encoding="utf-8"), re.S)
+    found = re.search(r"```research-swarm/v2 map\n(.*?)\n```", published_text(sworld), re.S)
     neighbours = {item["path"]: item["status"] for item in json.loads(found.group(1))["neighbours"]}
     assert neighbours == {"plans/changes/other/spec.md": "given", "plans/changes/third/spec.md": "suggested"}
 
@@ -2634,7 +2890,7 @@ def test_neighbour_artifacts_normalize_to_change_specs_or_no_spec_gaps(sworld: S
         **{"repository:5": [{"stdout": repository_report(5, ["plans/changes/other/spec.md"])}]},
     )
     assert sworld.run() == 0
-    found = re.search(r"```research-swarm/v2 map\n(.*?)\n```", sworld.research.read_text(encoding="utf-8"), re.S)
+    found = re.search(r"```research-swarm/v2 map\n(.*?)\n```", published_text(sworld), re.S)
     record = json.loads(found.group(1))
     by_path = {e["path"]: e for e in record["entries"] if e["category"] == "neighbours"}
     assert by_path["plans/changes/other/design.md"]["neighbour_spec"] == "plans/changes/other/spec.md"
@@ -2682,7 +2938,7 @@ def test_research_carries_practice_architecture_and_adjacent_spec_comparisons(sw
     # Criterion 7. Planted fault: a comparison section or the unread-neighbour gap entry is absent.
     sworld.complete()
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     block = json.loads(re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", text, re.S).group(1))
     reconciliation = block["reconciliation"]
     for name in ("practice_comparison", "architecture_comparison", "neighbour_comparison"):
@@ -2699,7 +2955,7 @@ def test_unresolved_dissent_and_human_questions_survive_reconciliation(sworld: S
     # carries a maintainer answer field.
     sworld.complete(judge=[{"stdout": "AUTO:dissent"}])
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     block = json.loads(re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", text, re.S).group(1))
     (dissent,) = block["reconciliation"]["disagreements"]
     assert len(set(dissent["claims"])) == 2 and dissent["summary"]
@@ -2715,8 +2971,8 @@ def test_a_judge_answer_with_unhashable_members_is_a_malformed_contribution(swor
     # TypeError instead of ending the run incomplete with the evidence retained.
     sworld.complete(judge=[{"stdout": f"AUTO:{variant}"}])
     assert sworld.run() == 1
-    text = sworld.research.read_text(encoding="utf-8")
     assert manifest_of(sworld)["status"].startswith("incomplete")
+    text = published_text(sworld)
     assert "research-swarm/v2 reports" in text or "research-swarm/v2 partial" in text
 
 
@@ -2750,8 +3006,19 @@ def test_only_the_runner_appends_research(sworld: SwarmWorld) -> None:
         seed.encode("utf-8"), producer=stage2_research_run.SWARM_PUBLISHER, day=stage2.today()
     ).decode("utf-8")
     assert now.startswith(prepared), "only the publication's own header correction precedes the appended record"
-    done = subprocess.run(["git", "status", "--porcelain"], cwd=sworld.root, capture_output=True, text=True, check=True)
-    assert [line.split()[-1] for line in done.stdout.splitlines()] == ["plans/changes/demo/research.md"]
+    # Every untracked file by name: the new evidence directory would otherwise be listed only as itself.
+    done = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=all"],
+        cwd=sworld.root,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    sidecars = sorted(str(path.relative_to(sworld.root)) for path in evidence_dir(sworld).glob("*.md"))
+    # git lists changed tracked files before untracked ones, so both sides are compared sorted.
+    assert sorted(line.split()[-1] for line in done.stdout.splitlines()) == sorted(
+        ["plans/INDEX.md", "plans/changes/demo/research.md", *sidecars]
+    )
     sworld.rewind()
     sworld.complete(
         **{
@@ -2796,7 +3063,7 @@ def test_swarm_publication_corrects_research_provenance(sworld: SwarmWorld) -> N
     assert "review: {status: pending, approved_by: null, approved_at: null}" in header
     assert "file is empty until it has run" not in incomplete, "the skeleton's empty-file notice survives"
     assert "Bring the provenance up to date" not in incomplete, "the skeleton's blockquote survives"
-    assert "# demo — Research" in incomplete and incomplete.count("```research-swarm/v2 manifest") == 1
+    assert "# demo — Research" in incomplete and published_text(sworld).count("```research-swarm/v2 manifest") == 1
     assert "incomplete" in status_line(incomplete), "the envelope itself was published"
     sworld.complete()
     (sworld.bin / "calls.jsonl").unlink()
@@ -2824,7 +3091,7 @@ def test_failed_pi_calls_preserve_partial_evidence(sworld: SwarmWorld, kind: str
     sworld.complete(**{key: [step]})
     assert sworld.run() == 1
     assert "judge" not in kinds(sworld)
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert "incomplete" in status_line(text)
     partial = "\n".join(re.findall(r"```research-swarm/v2 partial\n(.*?)\n```", text, re.S))
     if fault != "empty":
@@ -2845,7 +3112,7 @@ def test_all_outputs_scrub_every_used_credential(sworld: SwarmWorld, capsys: pyt
     )
     assert sworld.run() == 1
     seen = capsys.readouterr()
-    blobs = [sworld.research.read_text(encoding="utf-8"), seen.out, seen.err]
+    blobs = [published_text(sworld), seen.out, seen.err]
     for path in store_dir(sworld).rglob("*"):
         if path.is_file():
             blobs.append(path.read_text(encoding="utf-8", errors="replace"))
@@ -2894,7 +3161,7 @@ def test_no_call_starts_once_the_run_deadline_is_spent(sworld: SwarmWorld, monke
     sworld.complete()
     assert sworld.run() == 1
     assert sworld.calls() == []
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert text.count("not-started-deadline") >= 3
 
 
@@ -3116,7 +3383,8 @@ def test_amended_doctrine_and_research_roles_agree() -> None:
     # After the main sync (#157, ADR 0021) `modelle` is a set the runner orders by `anfragen_5h`, no longer a
     # three-id list: the original three stay in it, and the swarm block adds nothing to it. `longcat-2.0` left the
     # set on the maintainer's word of 2026-11-13 (too slow, bead coding-harness-363r.2), not through the swarm block.
-    assert {"deepseek-v4.1-flash", "mimo-v2.6-pro"} <= set(go["modelle"]), (
+    ladder = {model for model, record in go["modelle_terms"].items() if "review_ladder" in record["purposes"]}
+    assert {"deepseek-v4.1-flash", "mimo-v2.6-pro"} <= ladder, (
         "the review ladder lost a member; the swarm block changes it in no way"
     )
     block = data["research_swarm"]
@@ -3124,7 +3392,7 @@ def test_amended_doctrine_and_research_roles_agree() -> None:
         assert removed not in block, f"{removed} belongs to the removed Zen transport"
     assert all(endpoint["name"] != "opencode-free" for endpoint in data["endpunkte"]), "the Zen endpoint is gone"
     assert all(endpoint.get("abrechnung") != "free" for endpoint in data["endpunkte"]), "no free billing category"
-    stage2_swarm.validate_research_free_policy(block["online_free"])
+    stage2_swarm.validate_research_free_policy(stage2_swarm.model_admission.research_free_policy(data))
     assert block["judge"] == block["topic_author"] == "claude-opus-5-5"
     agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "so does phase 1 now (ADR 0020)" in agents
@@ -3268,7 +3536,8 @@ def test_dynamic_free_permission_is_public_only(role: str) -> None:
     data = _declaration()
     endpoint = "claude-code-plan" if role in {"finder_merge", "topic_author", "judge"} else "opencode-go"
     # Even when the declaration were to list the free id as an ordinary model, no seat or private role takes it.
-    next(e for e in data["endpunkte"] if e["name"] == "opencode-go")["modelle"].append("alpha-free")
+    go = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+    go["modelle_terms"]["alpha-free"] = {"purposes": ["research"]}
     assert stage2_swarm.invocation_problem(data, role, endpoint, "alpha-free", selected_free=["alpha-free"])
     assert stage2_swarm.invocation_problem(data, role, "opencode-go", "alpha-free", selected_free=["alpha-free"])
 
@@ -3282,11 +3551,29 @@ def test_selected_free_models_ride_only_the_public_role_under_the_policy() -> No
     assert problem(data, "online_free", "opencode-go", "alpha", selected_free=["alpha"]), "no -free suffix"
     assert problem(data, "online_free", "opencode", "alpha-free", selected_free=["alpha-free"]), "another provider"
     assert problem(data, "online_free", "claude-code-plan", "alpha-free", selected_free=["alpha-free"])
-    data["research_swarm"]["online_free"]["exclude"] = ["alpha-free"]
+    rule = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")["free_stage"]
+    rule["exclude"] = _free_records("alpha-free")
     assert problem(data, "online_free", "opencode-go", "alpha-free", selected_free=["alpha-free"]), "exclude wins"
-    data["research_swarm"]["online_free"].update(exclude=[], include=["beta-free"])
-    assert problem(data, "online_free", "opencode-go", "alpha-free", selected_free=["alpha-free"]), "include narrows"
-    assert problem(data, "online_free", "opencode-go", "beta-free", selected_free=["beta-free"]) is None
+    rule.update(exclude=[], include=_free_records("extra-model"))
+    assert problem(data, "online_free", "opencode-go", "extra-model", selected_free=["extra-model"]) is None
+    assert problem(data, "online_free", "opencode-go", "alpha-free", selected_free=["alpha-free"]) is None, (
+        "an include adds; it never narrows"
+    )
+
+
+def _free_records(*ids: str) -> list[dict]:
+    return [{"id": ident, "date": "2026-12-08", "reason": "planted"} for ident in ids]
+
+
+def _free_rule(**changes: object) -> dict:
+    return {
+        "provider": "opencode-go",
+        "id_suffix": "-free",
+        "include": [],
+        "exclude": [],
+        "input": "implementation-diff",
+        **changes,
+    }
 
 
 @pytest.mark.parametrize(
@@ -3294,18 +3581,18 @@ def test_selected_free_models_ride_only_the_public_role_under_the_policy() -> No
     [
         None,
         {},
-        {"provider": "opencode", "suffix": "-free", "include": [], "exclude": []},
-        {"provider": "opencode-go", "suffix": "", "include": [], "exclude": []},
-        {"provider": "opencode-go", "suffix": "-free", "include": ["paid-flash"], "exclude": []},
-        {"provider": "opencode-go", "suffix": "-free", "include": [], "exclude": "a-free"},
-        {"provider": "opencode-go", "suffix": "-free", "include": ["a-free", "a-free"], "exclude": []},
-        {"provider": "opencode-go", "suffix": "-free", "include": [], "exclude": [], "extra": 1},
+        _free_rule(provider="opencode"),
+        _free_rule(id_suffix=""),
+        _free_rule(include=["paid-flash"]),
+        _free_rule(exclude="a-free"),
+        _free_rule(include=[{"id": "a-free", "date": "2026-12-08", "reason": "planted"}] * 2),
+        _free_rule(input="repository"),
     ],
 )
 def test_malformed_online_free_policy_is_a_declaration_fault(policy: object) -> None:
     # Criterion 39. Planted fault: a malformed or non-free policy reaches a launch instead of exit 2.
     data = _declaration()
-    data["research_swarm"]["online_free"] = policy
+    next(e for e in data["endpunkte"] if e["name"] == "opencode-go")["free_stage"] = policy
     roles = stage2_availability.research_roles(_selection(), data)
     with pytest.raises(stage2_swarm.ResearchCatalogError) as caught:
         stage2_swarm.role_launches(data, roles, [])
@@ -3492,8 +3779,7 @@ def test_decisions_and_dissent_enter_the_interview_inventory() -> None:
 
 
 def published_blocks(world: SwarmWorld, name: str) -> list[dict]:
-    text = world.research.read_text(encoding="utf-8")
-    return [json.loads(m) for m in re.findall(rf"```research-swarm/v2 {name}\n(.*?)\n```", text, re.S)]
+    return [json.loads(m) for m in re.findall(rf"```research-swarm/v2 {name}\n(.*?)\n```", published_text(world), re.S)]
 
 
 def decision_report(topic: int, neighbours: list[str] | None = None, *, assessed: str = "feature") -> str:
@@ -3543,9 +3829,9 @@ def test_the_inventory_is_persisted_in_the_fenced_run_block(sworld: SwarmWorld) 
     (inventory,) = published_blocks(sworld, "inventory")
     assert {i.get("kind") for i in inventory["items"]} == {"contradicts", "unrelated-given"}
     assert [n["status"] for n in inventory["neighbours"]] == ["given"]
-    text = sworld.research.read_text(encoding="utf-8")
-    start, end = text.index("<!-- research-swarm/v2 run"), text.index("<!-- /research-swarm/v2 -->")
-    assert start < text.index("research-swarm/v2 inventory") < end
+    envelope = sidecar_texts(sworld)[-1]
+    start, end = envelope.index("<!-- research-swarm/v2 run"), envelope.index("<!-- /research-swarm/v2 -->")
+    assert start < envelope.index("research-swarm/v2 inventory") < end
 
 
 # ---------------------------------------------------------------------------
@@ -3566,7 +3852,8 @@ fx = _prep_fx
 
 def _free_policy(**changes: object):
     def edit(data: dict) -> None:
-        data["research_swarm"]["online_free"].update(changes)
+        go = next(entry for entry in data["endpunkte"] if entry["name"] == "opencode-go")
+        go["free_stage"].update({kind: _free_records(*ids) for kind, ids in changes.items()})
 
     return edit
 
@@ -3636,9 +3923,10 @@ def test_go_free_policy_filters_and_freezes_each_run(fx: PrepFixture) -> None:
     second = fx.receipt()["state"]["free"]
     assert second["selected"] == ["beta-free"]
     assert second["policy"]["exclude"] == ["alpha-free"]
+    # The shared include adds and never narrows: the suffix's ids stay members.
     fx.edit_declaration(_free_policy(include=["beta-free"]))
     assert fx.prepare() == 0
-    assert fx.receipt()["state"]["free"]["selected"] == ["beta-free"]
+    assert fx.receipt()["state"]["free"]["selected"] == ["alpha-free", "beta-free"]
     chosen = {call["model"] for call in fx.w.calls()}
     # The selected free members are probed (bead k9rw); a model the policy left out never is.
     assert not chosen & {"delta-free", "gamma-paid"}, "a model outside the free selection was probed"
@@ -3736,6 +4024,11 @@ def test_a_failed_append_binding_write_ends_incomplete_with_exit_one(
     text = sworld.research.read_text(encoding="utf-8")
     assert manifest_of(sworld)["status"].startswith("incomplete"), "the record must not read complete"
     assert "state-store-unwritable" in text
+    # The sidecar was written before the binding failed: it carries the recomposed incomplete record,
+    # and the slim publication references it, so no sidecar is orphaned and none is deleted.
+    assert "```research-swarm/v2 manifest" not in text, "the record stays in its sidecar"
+    assert len(list(evidence_dir(sworld).glob("*.md"))) == 1
+    assert research_records.orphan_sidecars(text, sworld.root / "plans" / "changes" / "demo") == []
 
 
 def test_a_failed_store_finish_never_leaves_a_complete_publication(
@@ -3781,7 +4074,7 @@ def test_a_finder_output_survives_a_failed_terminal_write(sworld: SwarmWorld, mo
     monkeypatch.setattr(stage2_research_store.Store, "write_result", broken)
     sworld.complete(finder=[{"stdout": locator_report("CANARY-FINDER-OUTPUT")}])
     assert sworld.run() == 1
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert manifest_of(sworld)["status"].startswith("incomplete")
     assert "CANARY-FINDER-OUTPUT" in text, "the finder's available output is part of the incomplete record"
 
@@ -3799,6 +4092,8 @@ def test_a_failed_publication_keeps_the_results_reusable(sworld: SwarmWorld, mon
     with contextlib.suppress(OSError):
         sworld.run()
     assert "research-swarm/v2" not in sworld.research.read_text(encoding="utf-8"), "nothing was published"
+    # Criterion 27, decisions S-18 and Q-1: the runner deletes no sidecar; the next start restores its reference.
+    assert len(list(evidence_dir(sworld).glob("*.md"))) == 1, "the failed publication keeps its sidecar"
     monkeypatch.setattr(stage2, "publish_research", real)
     (sworld.bin / "calls.jsonl").unlink()
     assert sworld.run() == 0
@@ -3853,9 +4148,10 @@ def test_a_run_killed_after_staging_the_clear_is_recovered_on_resume(
     monkeypatch.setattr(stage2, "publish_research", real_publish)
     (sworld.bin / "calls.jsonl").unlink()
     assert sworld.run() == 0
-    resume = manifest_of(sworld)["resume"]
-    assert resume["usable"] is True, resume
-    assert len(sworld.calls()) <= 1, "the finished results are reused, not repeated"
+    # The sidecar the killed publication wrote is kept, and recovery restores its reference
+    # (criterion 27); the restored run is complete, so nothing runs again.
+    assert "research-swarm/v2" in sworld.research.read_text(encoding="utf-8"), "the publication was restored"
+    assert sworld.calls() == [], "a restored complete publication starts no model call"
 
 
 def test_a_staged_run_whose_record_was_published_is_not_resurrected(
@@ -3884,7 +4180,7 @@ def test_a_receipt_without_output_survives_a_complete_run(sworld: SwarmWorld) ->
     write_limits(sworld.root, topics=0.03)
     sworld.complete(**{"online:9:alpha-free": [{"stdout": "", "sleep": 30, "receipts": [RECEIPT]}]})
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert "best-effort free seats did not finish" in status_line(text)
     partial = "\n".join(re.findall(r"```research-swarm/v2 partial\n(.*?)\n```", text, re.S))
     assert "example.com/pattern" in partial, "the receipt of the timed-out free seat is kept"
@@ -4420,8 +4716,7 @@ def test_finder_first_answer_filters_without_retry(sworld: SwarmWorld) -> None:
     merge = sworld.calls("merge")[0]["prompt"]
     assert "src/gone.py" not in merge, "the dropped entry never reaches the merge"
     assert '"reference": "value"' in merge, "the retained entry reaches the merge"
-    text = sworld.research.read_text(encoding="utf-8")
-    merged = map_of(text)
+    merged = map_of(published_text(sworld))
     assert [e["path"] for e in merged["entries"] if e["category"] == "code"] == ["src/app.py"], "no valid entry is lost"
 
 
@@ -4430,7 +4725,7 @@ def test_finder_filtered_gaps_are_published(sworld: SwarmWorld) -> None:
     # error, or shows a dropped entry as retained evidence.
     sworld.complete(finder=[{"stdout": partial_finder_report()}])
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     fence = next(p for p in partials_of(text) if p.get("slot_id") == "finders-0-1")
     assert set(fence) == {"slot_id", "outcome", "filtered"}, "the fence names the seat and the gaps only"
     assert fence["outcome"] == "ok"
@@ -4444,7 +4739,7 @@ def test_finder_filtered_entries_stay_out_of_map_gaps(sworld: SwarmWorld) -> Non
     # Criterion 8. Planted fault: a dropped entry or its validation error becomes map evidence.
     sworld.complete(finder=[{"stdout": partial_finder_report()}])
     assert sworld.run() == 0
-    merged = map_of(sworld.research.read_text(encoding="utf-8"))
+    merged = map_of(published_text(sworld))
     assert merged["gaps"] == []
     unread = json.dumps(merged["not_read"])
     assert "src/gone.py" not in unread and "missing" not in unread
@@ -4453,7 +4748,7 @@ def test_finder_filtered_entries_stay_out_of_map_gaps(sworld: SwarmWorld) -> Non
     emptied["code"] = [{"path": "src/gone.py", "reference": "value"}]  # the only entry fails validation
     sworld.complete(finder=[{"stdout": json.dumps(emptied)}])
     assert sworld.run() == 0, "an emptied category keeps the fixed marker; the union stays exact"
-    merged = map_of(sworld.research.read_text(encoding="utf-8"))
+    merged = map_of(published_text(sworld))
     row = next(r for r in merged["not_read"] if r["category"] == "code")
     assert {o["finder"] for o in row["origins"]} == {seat_id(s) for s in REPOSITORY_SEATS}
     assert all(o["reason"] == stage2_research_map.FILTERED_MARKER for o in row["origins"])
@@ -4488,7 +4783,7 @@ def test_finder_filtered_record_is_reused_on_resume(sworld: SwarmWorld) -> None:
     slot = next(s for s in manifest_of(sworld)["slots"] if s["slot_id"] == "finders-0-1")
     assert slot["reused_from"] == first["run_id"]
     assert slot["filtered"] == record["filtered"], "the same gaps are republished"
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     merged = map_of(text)
     assert [e["path"] for e in merged["entries"] if e["category"] == "code"] == ["src/app.py"]
     fence = next(p for p in partials_of(text) if p.get("slot_id") == "finders-0-1")
@@ -4512,7 +4807,7 @@ def test_finder_resume_reuses_filtered_claude_with_old_version(sworld: SwarmWorl
     assert sworld.calls("finder") == []
     slot = next(s for s in manifest_of(sworld)["slots"] if s["slot_id"] == "finders-0-3")
     assert slot["reused_from"] == first["run_id"] and slot["filtered"] == record["filtered"]
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     fence = next(p for p in partials_of(text) if p.get("slot_id") == "finders-0-3")
     assert fence["filtered"] == record["filtered"]
     assert any(e["path"] == "src/app.py" for e in map_of(text)["entries"])
@@ -4616,7 +4911,7 @@ def test_claude_finder_missing_structured_output_is_invalid(sworld: SwarmWorld, 
 def test_claude_finder_audit_reports_final_outcome(sworld: SwarmWorld) -> None:
     sworld.complete(**{"finder:None:claude-haiku-5-5": [{"stdout": claude_finder_envelope_without_structured()}]})
     assert sworld.run() == 1
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     lines = [line for line in text.splitlines() if "Swarm outcome" in line and "model claude-haiku-5-5" in line]
     assert len(lines) == 1 and lines[0].endswith(" · invalid-report.")
 
@@ -4656,7 +4951,7 @@ def test_filtered_success_partial_fence_omits_raw_answer(sworld: SwarmWorld, lau
     model = FINDER_MODELS[0] if launcher == "pi" else FINDER_MODELS[2]
     sworld.complete(**{f"finder:None:{model}": [{"stdout": answer}]})
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     fence = next(p for p in partials_of(text) if p.get("slot_id") == seat)
     assert set(fence) == {"slot_id", "outcome", "filtered"}
     assert fence["outcome"] == "ok" and fence["filtered"] == dropped_row()
@@ -4715,7 +5010,7 @@ def test_claude_finder_stdout_excludes_envelope_on_all_paths(
         assert json.loads(record["stdout"]) == json.loads(locator_report())
     else:
         assert record["stdout"] == stored
-    published = sworld.research.read_text(encoding="utf-8")
+    published = published_text(sworld)
     for secret in ("sess-finder-1234", "total_cost_usd", "structured_output", "is_error"):
         assert secret not in published
 
@@ -4808,7 +5103,7 @@ def test_filtered_finder_output_survives_failed_terminal_write(
     monkeypatch.setattr(stage2_research_store.Store, "write_result", broken)
     sworld.complete(finder=[{"stdout": partial_finder_report()}])
     assert sworld.run() == 1
-    partial = next(p for p in partials_of(sworld.research.read_text(encoding="utf-8")) if p.get("filtered"))
+    partial = next(p for p in partials_of(published_text(sworld)) if p.get("filtered"))
     # Criterion 17: the filtered fence never carries the raw answer, even when the write failed.
     assert "stdout" not in partial
     assert "holds the value" not in json.dumps(partial)
@@ -4931,3 +5226,214 @@ def test_incompatible_schema_categories_stop_before_finders(sworld: SwarmWorld) 
     assert sworld.run() == 1
     assert not sworld.calls("finder")
     assert stage2_research_run.LOCATOR_SCHEMA in sworld.research.read_text(encoding="utf-8")
+
+
+def test_reused_report_accepts_live_publication_heading() -> None:
+    # A successful seat launched after publication must remain reusable on the next resume.
+    run = stage2_research_run.Run.__new__(stage2_research_run.Run)
+    run.map = {"neighbours": []}
+    run.run_id = "run3"
+    run.origin_head = "origin"
+    run.manifest = {"head": "live"}
+    run.origin_sources = {"research.md": b"# Origin\nOld evidence.\n"}
+    run.sources = {"research.md": b"# Origin\nOld evidence.\n# Published\nNew evidence.\n"}
+    run.history = run.live_history = None
+    run.seat_id = lambda _entry: "endpoint:model"
+    report = json.loads(repository_report(4))
+    report["claims"][0]["evidence"] = ["research.md::Published"]
+    try:
+        result = run.validate_topic({"topic": 4}, {"stdout": json.dumps(report)}, reused=True)
+    except stage2_research_run.ResearchReportError as exc:
+        pytest.fail(f"a valid live publication citation must remain reusable: {exc}")
+    assert result["claims"][0]["evidence_status"] == "valid"
+
+
+def test_resumed_report_combines_origin_and_live_citations() -> None:
+    # One claim may cite an origin-only heading and a commit created by the publication.
+    run = stage2_research_run.Run.__new__(stage2_research_run.Run)
+    run.map = {"neighbours": []}
+    run.run_id = "run2"
+    run.origin_head = "origin"
+    run.manifest = {"head": "live"}
+    run.origin_sources = {"research.md": b"# Origin only\nOld evidence.\n"}
+    run.sources = {"research.md": b"# Current\nNew evidence.\n"}
+    commit = "a" * 40
+    run.history = {"commits": {}}
+    run.live_history = {"commits": {commit: {"hash": commit}}}
+    run.seat_id = lambda _entry: "endpoint:model"
+    report = json.loads(repository_report(6))
+    report["claims"][0]["evidence"] = ["research.md::Origin only", commit]
+    try:
+        result = run.validate_topic({"topic": 6}, {"stdout": json.dumps(report)}, reused=False)
+    except stage2_research_run.ResearchReportError as exc:
+        pytest.fail(f"each citation is supported by an available baseline: {exc}")
+    assert result["claims"][0]["evidence_status"] == "valid"
+
+
+def test_three_run_resume_reuses_publication_citation(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    chain = three_run_chain(sworld, monkeypatch, cite_publication=True)
+    assert chain.codes == [1, 1, 0]
+    calls = [(call["topic"], call["model"]) for call in chain.calls[2] if call["kind"] == "repository"]
+    assert calls == [SEAT_B_CALL], "the successful seat citing run 1's publication must be reused"
+    slot = next(slot for slot in chain.manifests[2]["slots"] if slot["slot_id"] == SEAT_A_SLOT)
+    assert slot["reused_from"] == chain.manifests[1]["run_id"]
+
+
+def test_reused_heading_evidence_includes_live_publication() -> None:
+    run = stage2_research_run.Run.__new__(stage2_research_run.Run)
+    run.map = {"neighbours": []}
+    run.run_id = "run3"
+    run.origin_sources = {"research.md": b"# Evidence\nOriginal.\n"}
+    run.sources = {"research.md": b"# Evidence\nOriginal.\nPublished finding.\n"}
+    run.history = run.live_history = None
+    run.seat_id = lambda _entry: "endpoint:model"
+    report = json.loads(repository_report(4))
+    report["claims"][0]["evidence"] = ["research.md::Evidence"]
+    result = run.validate_topic({"topic": 4}, {"stdout": json.dumps(report)}, reused=True)
+    assert "Published finding." in result["claims"][0]["resolved"][0]["excerpt"]
+
+
+def test_origin_launched_reused_heading_uses_origin_evidence() -> None:
+    run = stage2_research_run.Run.__new__(stage2_research_run.Run)
+    run.map = {"neighbours": []}
+    run.run_id = "run3"
+    run.origin_run_id = "run1"
+    run.origin_sources = {"research.md": b"# Evidence\nOriginal.\n"}
+    run.sources = {"research.md": b"# Evidence\nOriginal.\nPublished finding.\n"}
+    run.history = run.live_history = None
+    run.seat_id = lambda _entry: "endpoint:model"
+    report = json.loads(repository_report(4))
+    report["claims"][0]["evidence"] = ["research.md::Evidence"]
+    record = {"stdout": json.dumps(report), "launched_in": "run1"}
+    result = run.validate_topic({"topic": 4}, record, reused=True)
+    assert "Published finding." not in result["claims"][0]["resolved"][0]["excerpt"]
+
+
+def test_origin_report_cannot_gain_evidence_from_later_publication() -> None:
+    run = stage2_research_run.Run.__new__(stage2_research_run.Run)
+    run.map = {"neighbours": []}
+    run.run_id = "run3"
+    run.origin_run_id = "run1"
+    run.origin_sources = {"research.md": b"# Origin\nOld evidence.\n"}
+    run.sources = {"research.md": b"# Origin\nOld evidence.\n# Later\nNew evidence.\n"}
+    run.history = run.live_history = None
+    run.seat_id = lambda _entry: "endpoint:model"
+    report = json.loads(repository_report(4))
+    report["claims"][0]["evidence"] = ["research.md::Later"]
+    try:
+        result = run.validate_topic({"topic": 4}, {"stdout": json.dumps(report), "launched_in": "run1"}, reused=True)
+    except stage2_research_run.ResearchReportError:
+        return
+    assert result["claims"][0]["evidence_status"] != "valid", "later evidence must not validate an origin report"
+
+
+def test_resumed_history_carries_aged_out_commit(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    old = "a" * 40
+    origin = "b" * 40
+    first = "c" * 40
+    latest = "d" * 40
+    histories = {
+        origin: {"commits": {}},
+        first: {"commits": {old: {"hash": old, "subject": "publication"}}},
+        latest: {"commits": {}},
+    }
+    monkeypatch.setattr(stage2_research_run, "build_research_history", lambda _r, h, _p, **_k: histories[h])
+
+    def make_run(head, previous):
+        run = stage2_research_run.Run.__new__(stage2_research_run.Run)
+        run.root = Path()
+        run.map = {"entries": [], "neighbours": []}
+        run.origin_head = origin
+        run.origin_research = b"origin"
+        run.manifest = {"head": head}
+        run.source = SimpleNamespace(usable=previous is not None, run={"binding": previous})
+        run.binding = {}
+        run.store = SimpleNamespace(set_append=lambda _id, binding: setattr(run, "binding", binding))
+        run.run_id = "run"
+        run.stage_history()
+        return run
+
+    run2 = make_run(first, None)
+    run3 = make_run(latest, run2.binding)
+    run3.origin_sources = run3.sources = {"research.md": b"# Evidence\ntext\n"}
+    run3.seat_id = lambda _entry: "endpoint:model"
+    report = json.loads(repository_report(6))
+    report["claims"][0]["evidence"] = [old]
+    try:
+        result = run3.validate_topic({"topic": 6}, {"stdout": json.dumps(report)}, reused=True)
+    except stage2_research_run.ResearchReportError as exc:
+        pytest.fail(f"a previously valid publication commit must remain reusable: {exc}")
+    assert result["claims"][0]["evidence_status"] == "valid"
+
+
+def test_reused_seat_uses_launch_snapshot_not_later_publication() -> None:
+    run = stage2_research_run.Run.__new__(stage2_research_run.Run)
+    run.map = {"neighbours": []}
+    run.run_id = "run3"
+    run.origin_run_id = "run1"
+    run.research_rel = "research.md"
+    run.origin_sources = {"research.md": b"# Origin\nOld evidence.\n"}
+    run.sources = {"research.md": b"# Evidence\nOriginal.\nLater addition.\n# Later\nNew evidence.\n"}
+    launch = b"# Evidence\nOriginal.\n"
+    run.launch_research = {"run2": stage2_research_run.origin_record("a" * 40, launch)}
+    run.history = run.live_history = None
+    run.seat_id = lambda _entry: "endpoint:model"
+    report = json.loads(repository_report(4))
+    report["claims"][0]["evidence"] = ["research.md::Evidence"]
+    second = dict(report["claims"][0])
+    second["evidence"] = ["research.md::Later"]
+    second["id"] = "C2"
+    report["claims"].append(second)
+    record = {"stdout": json.dumps(report), "launched_in": "run2"}
+    result = run.validate_topic({"topic": 4}, record, reused=True)
+    assert "Later addition." not in result["claims"][0]["resolved"][0]["excerpt"]
+    assert result["claims"][1]["evidence_status"] != "valid"
+
+
+def test_legacy_carried_seat_without_launch_snapshot_reuses_valid_result() -> None:
+    run = stage2_research_run.Run.__new__(stage2_research_run.Run)
+    run.map = {"neighbours": []}
+    run.run_id = "run3"
+    run.origin_run_id = "run2"
+    run.research_rel = "research.md"
+    run.origin_sources = {"research.md": b"# Origin\nOld evidence.\n"}
+    run.sources = {"research.md": b"# Live\nNew evidence.\n"}
+    run.launch_research = {}
+    run.history = run.live_history = None
+    run.seat_id = lambda _entry: "endpoint:model"
+    report = json.loads(repository_report(4))
+    report["claims"][0]["evidence"] = ["research.md::Origin"]
+    try:
+        result = run.validate_topic({"topic": 4}, {"stdout": json.dumps(report), "launched_in": "run1"}, reused=True)
+    except stage2_research_run.ResearchReportError as exc:
+        pytest.fail(f"a legacy seat with valid origin evidence must be reusable: {exc}")
+    assert result["claims"][0]["evidence_status"] == "valid"
+
+
+def test_new_topic_six_rejects_intermediate_history(monkeypatch: pytest.MonkeyPatch) -> None:
+    from types import SimpleNamespace
+
+    old, origin, latest = "a" * 40, "b" * 40, "c" * 40
+    monkeypatch.setattr(stage2_research_run, "build_research_history", lambda *_args, **_kwargs: {"commits": {}})
+    run = stage2_research_run.Run.__new__(stage2_research_run.Run)
+    run.root = Path()
+    run.map = {"entries": [], "neighbours": []}
+    run.origin_head = origin
+    run.origin_research = b"origin"
+    run.manifest = {"head": latest}
+    run.source = SimpleNamespace(usable=True, run={"binding": {"history_commits": {old: {"hash": old}}}})
+    run.binding = {}
+    run.store = SimpleNamespace(set_append=lambda *_args: None)
+    run.run_id = "run3"
+    run.stage_history()
+    run.origin_sources = run.sources = {"research.md": b"# Evidence\ntext\n"}
+    run.seat_id = lambda _entry: "endpoint:model"
+    report = json.loads(repository_report(6))
+    report["claims"][0]["evidence"] = [old]
+    try:
+        result = run.validate_topic({"topic": 6}, {"stdout": json.dumps(report)}, reused=False)
+    except stage2_research_run.ResearchReportError:
+        return
+    assert result["claims"][0]["evidence_status"] != "valid", "intermediate history must not validate a new seat"

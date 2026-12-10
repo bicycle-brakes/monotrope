@@ -8,11 +8,14 @@ returns; the catalog helper itself is covered with loopback servers in
 
 from __future__ import annotations
 
+import ast
 import copy
 import datetime as dt
 import hashlib
 import json
+import os
 import sys
+import types
 from contextlib import suppress
 from pathlib import Path
 
@@ -24,6 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import atomic_test_log  # noqa: E402
 import stage2  # noqa: E402
 import stage2_availability as availability  # noqa: E402
+import stage2_research_run as research_run  # noqa: E402
 import stage2_swarm as swarm  # noqa: E402
 from terms_fixtures import admissible_terms  # noqa: E402
 from test_stage2 import OKEY, World  # noqa: E402
@@ -250,7 +254,9 @@ class Fixture:
             "exclude_until": [],
             "measured_wire_apis": ["openai-completions"],
         }
-        block["online_free"] = {"provider": GO, "suffix": "-free", "include": [], "exclude": []}
+        # Both swarms read the free rule from the Go entry's `free_stage` alone.
+        block.pop("online_free", None)
+        go["free_stage"].update(include=[], exclude=[])
         change(data)
         path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
 
@@ -476,7 +482,7 @@ def test_one_terms_record_admits_a_new_substitute_without_other_edits(fx: Fixtur
     assert "fresh-model" not in [item["model"] for item in fx.receipt()["state"]["pool"]]
     fx.edit_declaration(
         lambda data: next(e for e in data["endpunkte"] if e["name"] == GO)["modelle_terms"].update(
-            {"fresh-model": terms_record(20000)}
+            {"fresh-model": terms_record(20000, purposes=["research"])}
         )
     )
     assert fx.prepare() == 0
@@ -645,8 +651,10 @@ def test_probes_send_only_the_fixed_text_without_tools(fx: Fixture, monkeypatch:
     monkeypatch.setattr(stage2, "launch", capture)
     assert fx.prepare() == 0
     calls = [call for call in fx.w.calls() if call["name"] in {"pi", "claude"}]
-    assert len(calls) == 6
-    assert limits == [60] * 4 + [availability.FREE_PROBE_SECONDS] * 2
+    # The two designated trio spares ride the same probe budget: the repository's
+    # spare was already probed for a seat, the online trio's spare adds one call.
+    assert len(calls) == 7
+    assert limits == [60] * 5 + [availability.FREE_PROBE_SECONDS] * 2
     for call in calls:
         assert CANARY not in json.dumps(call), "a private canary reached a probe"
         assert call["cwd"] != str(fx.w.root)
@@ -658,7 +666,7 @@ def test_probes_send_only_the_fixed_text_without_tools(fx: Fixture, monkeypatch:
             assert "--no-tools" in call["argv"] and "--tools" not in call["argv"]
             assert "--no-context-files" in call["argv"] and "--no-extensions" in call["argv"]
     audit = fx.receipt()["state"]["audit"]
-    assert len(audit) == 6 and all("leak check clean" in line for line in audit)
+    assert len(audit) == 7 and all("leak check clean" in line for line in audit)
 
 
 def test_claude_code_candidate_is_probed_through_official_claude(fx: Fixture) -> None:
@@ -677,6 +685,163 @@ def test_claude_code_candidate_is_probed_through_official_claude(fx: Fixture) ->
     state = fx.receipt()["state"]
     # The Claude Code seat is not reachable without a successful probe; a Go model substitutes.
     assert seats(state, "repository")[2][2].startswith("substitute for 3")
+
+
+def test_claude_probe_uses_caller_profile(fx: Fixture) -> None:
+    """Criterion 3. Planted fault: the Claude availability probe drops the selected profile.
+
+    The probe must measure the account the Claude seats themselves use, so it receives the
+    world's selected profile, resolved absolute, exactly as a seat would.
+    """
+    assert fx.prepare() == 0
+    probes = [call for call in fx.w.calls() if call["name"] == "claude"]
+    assert len(probes) == 1, "the preparation probed Claude Code not exactly once"
+    assert probes[0]["env"]["CLAUDE_CONFIG_DIR"] == str(Path(os.environ["CLAUDE_CONFIG_DIR"]).resolve())
+
+
+def test_probe_omits_unset_profile(fx: Fixture, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 5 for the probe. Planted fault: an empty or unset value reaches the probe."""
+    for value in (None, ""):
+        if value is None:
+            monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+        else:
+            monkeypatch.setenv("CLAUDE_CONFIG_DIR", value)
+        before = len(fx.w.calls())
+        assert fx.prepare() == 0
+        probes = [call for call in fx.w.calls()[before:] if call["name"] == "claude"]
+        assert len(probes) == 1, f"the preparation probed Claude Code not exactly once ({value!r})"
+        assert "CLAUDE_CONFIG_DIR" not in probes[0]["env"], repr(value)
+
+
+def test_relative_profile_resolves_at_runner_start(fx: Fixture, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 4. Planted fault: the child resolves the path against its own scratch directory.
+
+    The probe starts in a scratch working directory of its own; a relative `CLAUDE_CONFIG_DIR`
+    must arrive resolved against the runner's startup directory - never the child's, and never
+    relative at all.
+    """
+    startup = fx.w.root.parent / "startup"
+    (startup / "selected-profile").mkdir(parents=True)
+    monkeypatch.setattr(stage2, "STARTUP_CWD", startup)
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", "selected-profile")
+    assert fx.prepare() == 0
+    probe = [call for call in fx.w.calls() if call["name"] == "claude"][0]
+    received = probe["env"]["CLAUDE_CONFIG_DIR"]
+    assert Path(received).is_absolute(), "the child received the relative path"
+    assert received == str((startup / "selected-profile").resolve()), received
+    scratch_choice = str((Path(probe["cwd"]) / "selected-profile").resolve())
+    assert received != scratch_choice, "the child's own working directory chose the profile"
+
+
+def test_research_receipt_records_profile(fx: Fixture, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 8. Planted fault: the receipt omits or misstates the selected profile or unset state."""
+    assert fx.prepare() == 0
+    binding = fx.receipt()["binding"]
+    assert binding["claude_profile"] == str(Path(os.environ["CLAUDE_CONFIG_DIR"]).resolve())
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    assert fx.prepare() == 0
+    assert fx.receipt()["binding"]["claude_profile"] is None, "the unset state was not recorded"
+
+
+def test_research_receipt_version_names_the_profile_binding(fx: Fixture) -> None:
+    """Planted fault: the binding gains a required key while the receipt's version stays."""
+    assert fx.prepare() == 0
+    receipt = fx.receipt()
+    assert receipt["version"] == 2, "the profile-bound receipt still carries the unbound version"
+    old = {**receipt, "version": 1}
+    old["report_id"] = availability.seal(old)
+    path = availability.research_receipt_path("demo", stage2, fx.w.root)
+    path.write_text(json.dumps(old), encoding="utf-8")
+    with pytest.raises(stage2.Refused):
+        availability.consume_research(fx.w.root, "demo", old["report_id"], stage2, "feature")
+    assert path.exists(), "a refused receipt was consumed"
+
+
+def test_every_claude_call_carries_the_isolation_flags(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The work call, a research seat and the probe keep the profile's customizations out.
+
+    The three flags are why a passed-through profile brings its login and no hooks or
+    instruction files (research.md, measured 2026-12-08). Planted fault: a call loses one.
+    """
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    planted = os.environ.get("STAGE2_PLANT_FAULT") == "1"
+    commands: list[list[str]] = []
+
+    def built(command: list[str]) -> None:
+        commands.append(command)
+
+    def launch(command: list[str], *_args: object, **_kwargs: object) -> types.SimpleNamespace:
+        if planted:
+            command.remove("--safe-mode")
+        built(command)
+        return types.SimpleNamespace(returncode=0, stdout="OK", stderr="")
+
+    monkeypatch.setattr(stage2, "launch", launch)
+    monkeypatch.setattr(availability, "_checked_probe", lambda *_args: None)
+    ctx = types.SimpleNamespace(change="demo", root=tmp_path)
+    stage2.run_work_model(ctx, "prompt", (CLAUDE, HAIKU, None), writable=False)
+    availability.probe_claude(stage2, tmp_path, "demo", HAIKU, [])
+    seat = types.SimpleNamespace(change="demo", root=tmp_path, runner=stage2, locator_schema_text="{}")
+    entry = {"model": HAIKU, "tools": "none", "stage": "finders"}
+    original_builder = research_run.Run.claude_command
+
+    def faulty_builder(*args: object) -> tuple:
+        result = original_builder(*args)
+        result[0].remove("--safe-mode")
+        return result
+
+    if planted:
+        monkeypatch.setattr(research_run.Run, "claude_command", faulty_builder)
+    built(research_run.Run.claude_command(seat, entry, "prompt", tmp_path)[0])
+
+    assert len(commands) == 3, "not all three Claude calls were built"
+    for command in commands:
+        assert command[0] == "claude"
+        for flag in ("--restricted", "--safe-mode", "--strict-mcp-config"):
+            assert flag in command, f"{flag} is missing: {command}"
+
+
+def test_research_receipt_rejects_profile_mismatch(fx: Fixture, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 9. Planted fault: a changed or missing binding permits research calls.
+
+    A receipt prepared under one profile refuses under another and under none; an older
+    receipt without the binding refuses too; the explore verb refuses before any research
+    call starts; the profile the receipt was prepared under consumes it once.
+    """
+    prepared_profile = os.environ["CLAUDE_CONFIG_DIR"]
+    assert fx.prepare() == 0
+    receipt = fx.receipt()
+    token = receipt["report_id"]
+    path = availability.research_receipt_path("demo", stage2, fx.w.root)
+    before = len(fx.w.calls())
+    other = fx.w.root.parent / "other-profile"
+    other.mkdir()
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", str(other))
+    with pytest.raises(stage2.Refused):
+        availability.consume_research(fx.w.root, "demo", token, stage2, "feature")
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+    with pytest.raises(stage2.Refused):
+        availability.consume_research(fx.w.root, "demo", token, stage2, "feature")
+    assert fx.w.run("explore", "demo", "--availability-reported", token) == 2
+    assert len(fx.w.calls()) == before, "a research call started on a receipt of another profile"
+    # An older receipt without the profile binding refuses too, sealed as it came —
+    # under the prepared profile as well as under none.
+    unbound = json.loads(path.read_text(encoding="utf-8"))
+    del unbound["binding"]["claude_profile"]
+    unbound["report_id"] = availability.seal(unbound)
+    path.write_text(json.dumps(unbound), encoding="utf-8")
+    with pytest.raises(stage2.Refused):
+        availability.consume_research(fx.w.root, "demo", unbound["report_id"], stage2, "feature")
+    assert path.exists(), "a refused receipt was consumed"
+    monkeypatch.setenv("CLAUDE_CONFIG_DIR", prepared_profile)
+    with pytest.raises(stage2.Refused):
+        availability.consume_research(fx.w.root, "demo", unbound["report_id"], stage2, "feature")
+    assert path.exists(), "a refused receipt was consumed"
+    # The profile the receipt was prepared under consumes the bound receipt once.
+    path.write_text(json.dumps(receipt), encoding="utf-8")
+    state = availability.consume_research(fx.w.root, "demo", token, stage2, "feature")
+    assert state["seats"] == receipt["state"]["seats"]
+    assert not path.exists(), "the prepared profile did not consume the receipt"
 
 
 def test_a_leak_stops_preparation_before_any_probe(fx: Fixture) -> None:
@@ -702,8 +867,16 @@ def test_probes_are_lazy_unique_and_outside_the_run_budget(fx: Fixture) -> None:
     assert fx.prepare() == 0
     probed = fx.probed()
     assert sorted(probed) == sorted(set(probed)), "a model was probed twice"
-    # Pool models beyond the one substitute that was needed are never probed.
-    assert set(probed) == {"deepseek-v4.1-flash", "mimo-v2.6-flash", HAIKU, "longcat-2.0", "alpha-free", "beta-free"}
+    # Pool models beyond the seats and the online trio's designated spare are never probed.
+    assert set(probed) == {
+        "deepseek-v4.1-flash",
+        "mimo-v2.6-flash",
+        HAIKU,
+        "longcat-2.0",
+        "glm-5.3-flash",
+        "alpha-free",
+        "beta-free",
+    }
     assert "claude-opus-5-5" not in probed, "an Opus role was probed"
     assert tree_digest(fx.w.root) == before, "preparation changed the worktree"
     assert run_git(fx.w.root, "status", "--porcelain") == ""
@@ -1108,9 +1281,61 @@ def test_intelligence_errors_redact_credential_fragments(monkeypatch, offset, le
         raise OSError(f"request failed: {fragment}")
 
     monkeypatch.setattr(availability, "INTELLIGENCE_FETCH", broken)
-    reading = availability.read_intelligence(["model"], {})
+    reading = availability.read_intelligence(["model"], {}, runner=stage2)
     assert "not read" in reading["status"]
     assert fragment not in json.dumps(reading)
+
+
+@pytest.mark.parametrize("raised", [OSError, ValueError, KeyError])
+def test_intelligence_errors_redact_whole_credential(monkeypatch, raised):
+    key = "synthetic-credential-0123456789-abcdef"
+    monkeypatch.setenv(availability.INTELLIGENCE_KEY_ENV, key)
+
+    def broken(_key):
+        raise raised(f"request failed with credential {key} in the message")
+
+    monkeypatch.setattr(availability, "INTELLIGENCE_FETCH", broken)
+    try:
+        reading = availability.read_intelligence(["model"], {}, runner=stage2)
+    except Exception as error:  # an optional reading must never propagate its error
+        pytest.fail(f"read_intelligence propagated {error!r} instead of a not-read reading")
+    assert reading["status"].startswith("not read: ")
+    assert reading["scores"] == {"model": None}
+    assert key not in json.dumps(reading)
+
+
+def test_intelligence_error_uses_supplied_runner_scrub(monkeypatch):
+    # The stand-in is a distinct object from the importable `stage2` module: a reader that imported its
+    # own runner would use the real redactor and the sentinel would be missing.
+    sentinel = "SENTINEL-FROM-SUPPLIED-RUNNER"
+    calls = []
+
+    def scrub(text, key):
+        calls.append((text, key))
+        return sentinel
+
+    stand_in = types.SimpleNamespace(scrub=scrub)
+    assert stand_in is not stage2
+    monkeypatch.setenv(availability.INTELLIGENCE_KEY_ENV, "synthetic-key-for-stand-in")
+
+    def broken(_key):
+        raise OSError("request failed")
+
+    monkeypatch.setattr(availability, "INTELLIGENCE_FETCH", broken)
+    reading = availability.read_intelligence(["model"], {}, runner=stand_in)
+    assert reading["status"] == f"not read: {sentinel}"
+    assert calls and calls[0][1] == "synthetic-key-for-stand-in"
+
+
+def test_availability_never_imports_stage2():
+    source = Path(availability.__file__).read_text(encoding="utf-8")
+    offenders = []
+    for node in ast.walk(ast.parse(source)):
+        if isinstance(node, ast.Import):
+            offenders += [(node.lineno, alias.name) for alias in node.names if alias.name.split(".")[0] == "stage2"]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and (node.module or "").split(".")[0] == "stage2":
+            offenders.append((node.lineno, node.module))
+    assert offenders == [], f"stage2_availability imports the runner by name: {offenders}"
 
 
 @pytest.mark.parametrize(
@@ -1135,7 +1360,7 @@ def test_malformed_intelligence_never_blocks_a_receipt(fx, monkeypatch, capsys, 
 def test_unmatched_intelligence_has_per_model_reason_and_cost_only_caveat(monkeypatch):
     monkeypatch.setenv(availability.INTELLIGENCE_KEY_ENV, "synthetic-key")
     monkeypatch.setattr(availability, "INTELLIGENCE_FETCH", lambda _key: intelligence_document())
-    reading = availability.read_intelligence(["longcat-2.0", "deepseek-v4.1-flash"], {})
+    reading = availability.read_intelligence(["longcat-2.0", "deepseek-v4.1-flash"], {}, runner=stage2)
     state = {
         "intelligence": reading,
         "pool": [],
@@ -1334,13 +1559,18 @@ def test_a_free_model_is_not_probed_when_it_is_excluded_for_the_public_web(fx: F
 PAID_FREE_REASON = "a paid model; the free class does not admit it"
 
 
-def declare_paid_free(fx: Fixture) -> None:
+def declare_paid_free(fx: Fixture, *, excluded: bool = False) -> None:
     """The Pi 1.5.0 collision: `beam-free` is in the fresh catalog and the declaration admits it as paid."""
     fx.catalog.pi.append(pi_model("beam-free"))
     fx.catalog.tools["beam-free"] = {"id": "beam-free", "tool_call": True}
-    fx.edit_declaration(
-        lambda data: next(e for e in data["endpunkte"] if e["name"] == GO)["modelle"].append("beam-free")
-    )
+
+    def admit(data: dict) -> None:
+        go = next(e for e in data["endpunkte"] if e["name"] == GO)
+        go["modelle_terms"]["beam-free"] = {"purposes": ["research"]}
+        if excluded:
+            data["ausgeschlossen"] = [{"klasse": "public-web", "modelle": ["beam-free"]}]
+
+    fx.edit_declaration(admit)
 
 
 def test_paid_free_candidate_is_dropped_before_research_probes(fx: Fixture) -> None:

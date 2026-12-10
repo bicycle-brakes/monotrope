@@ -7,8 +7,11 @@ otherwise started by `python3 scripts/stage2.py spec-review <change>`
 declared fallback reviewer reads the same prompt through Pi.
 **Input:** `spec.md`, `research.md`, `decisions.md`. **Not** the author's reasoning.
 **Result:** rows for `plans/changes/<name>/findings.md`, dimension `SPEC`.
-**Gate:** a current review of the spec, no open `[AMBIGUITY]`; at most three
-spec-review rounds (`docs/WORKFLOW.md` §4, "The spec review before the plan card").
+**Gate:** a current review of the spec, no open `[AMBIGUITY]`; three
+spec-review rounds run without a record, and each round beyond the third needs
+its own answered maintainer record in `decisions.md`, headed
+`Q-<n> · Further spec-review round <N>` (`docs/WORKFLOW.md` §4, "The spec review
+before the plan card").
 **Session:** the same reviewer later runs phase 6 for a spike. On the by-hand
 path (a spike), start it with a fixed id, `claude --model claude-opus-5-5
 --session-id <uuid> -n review-<name>`, and write the id under the table in
@@ -17,7 +20,8 @@ kept: phase 6 is Codex's (`gpt-6.1-terra`), in a fresh session. The runner adds
 the reviewer and the Status to each row it writes, and no session line. The
 review loop
 between the two phases runs until a round is clean — a free-model swarm, a
-Flash swarm, then the paid ladder (`docs/WORKFLOW.md` §4, ADR 0021).
+Flash swarm, then the paid ladder (`docs/WORKFLOW.md` §4, ADR 0021) — or until
+the ladder is consumed; then it names the next step: `next: repair <change>` while a taken row is unrepaired, `next: review <change>` once every taken row is repaired.
 
 Through the runner you answer in table rows of six cells — `| ID | Severity |
 Dimension | Origin | Where | Finding |` — and the runner adds the reviewer and
@@ -40,7 +44,13 @@ and nothing else**:
 
 1. **Where does this admit two plausible readings?**
    Not "this is unclear" — name both readings and say what each would produce.
-   Every one of these is `[AMBIGUITY]`, and the human settles it, never you.
+   Every one of these is `[AMBIGUITY]`, and you never settle it: from round
+   two the orchestrator may answer a row whose Severity cell is exactly
+   `[AMBIGUITY]` or `MINOR` as a `[DETAIL] <row id>:` line in the spec's Open
+   decisions; otherwise the maintainer settles it. Such an answer releases
+   the row for admission and keeps the review current; it settles nothing
+   beyond the row it names, and a reading that changes the spec still goes
+   to the maintainer.
 
 2. **What is missing that would have to be decided while building?**
    The test: could someone implement this without inventing something the spec

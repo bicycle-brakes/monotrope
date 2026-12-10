@@ -4,7 +4,7 @@ status: accepted
 implementation_status: done
 date: 2026-11-07
 last_reviewed: 2026-11-16
-updated: 2026-11-16
+updated: 2026-12-07
 supersedes: null
 superseded_by: null
 bead: coding-harness-te7q
@@ -105,7 +105,7 @@ Starts unless you say stop.
 - 4: tests/test_stage2.py::test_all_empty_attempts_leave_no_checkpoint — default or explicit Stage-2-off exhaustion reports success or moves HEAD
 - 5: tests/test_stage2.py::test_empty_attempt_keeps_rejected_records — audit or measured entry is lost, duplicated or accepted, or repair status becomes fixed
 - 6: tests/test_stage2.py::test_work_measurement_failure_prevents_acceptance — unreadable snapshots or comparison errors reach a checkpoint
-- 7: tests/test_stage2.py::test_a_postcheck_failure_gets_one_flash_repair_with_its_diagnostic — work bypasses a failing verifier
+- 7: tests/test_stage2.py::test_a_postcheck_failure_gets_one_fresh_codex_attempt_with_its_diagnostic — work bypasses a failing verifier
 - 7: tests/test_stage2.py::test_nonempty_repair_still_requires_answer_proof — actual work bypasses the existing repair proof
 
 ## Verification

@@ -1,0 +1,12 @@
+# Owners of the decision paths (RB-M7, bead coding-harness-5ane.25).
+# Each path whose provenance is exactly `human-decided` in provenance.yaml has its
+# own entry with a handle from the roster there. A later line over one of these
+# paths must name the same owner (decisions.md Q-4).
+/docs/governance/quality-gates.md @MPAdesso
+/docs/governance/regelwerk.md @MPAdesso
+/decisions/answers/ @MPAdesso
+/decisions/adoption.yaml @MPAdesso
+/decisions/gates.yaml @MPAdesso
+/model-registry.yaml @MPAdesso
+/docs/adr/ @MPAdesso
+/.claude/rules/ @MPAdesso

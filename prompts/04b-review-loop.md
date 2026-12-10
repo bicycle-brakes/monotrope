@@ -2,7 +2,7 @@
 
 **Model:** none of its own — every round is called through Pi against
 OpenCode Go; started only by `python3 scripts/stage2.py review-loop <change>`.
-The loop runs until a round is clean (ADR 0021): round 1 is the **free
+The loop runs until a round is clean or the ladder is consumed (ADR 0021): round 1 is the **free
 swarm** — every model a forced live catalog refresh (`pi update --models`
 before `pi --list-models`) finds under the `opencode-go` provider that the
 `free_stage` rule in `model-endpoints.yaml` selects, called in parallel; round
@@ -17,9 +17,10 @@ once, and the swap is recorded. The rule, the set and the cost values are
 data: a one-line pull request changes any of them, and this text names no
 model. A round whose every row
 is decided and none accepted ends the loop; two consecutive rounds whose only
-accepted findings came from the repair trip the brake; a spent ladder stops
-the loop for the maintainer — no model is substituted for a spent ladder's
-last rung, and no model reviews twice in the completed run. Availability
+accepted findings came from the repair trip the brake; on a consumed ladder
+`review-loop` names the next step and exits 0 — `next: repair <change>` while a taken row is unrepaired, `next: review <change>` once every taken row is repaired (phase 6 follows the
+last repair). No model is substituted for a consumed ladder's last rung, and
+no model reviews twice in the completed run. Availability
 probes are additional audited calls, not reviews.
 **Input:** a paid round reads the change's diff against its merge base with
 `origin/main`, uncommitted changes included, and this text. A free round is
@@ -27,7 +28,7 @@ confined to the implementation diff alone — source and test code in bounded
 hunks, no tools, no repository access, and nothing else in its prompt.
 **Result:** rows for the loop record, outside the repository until the phase-6
 verdict.
-**Gate:** rounds until a clean round, bounded by the declared ladder; the
+**Gate:** rounds until a clean round or a consumed ladder (then the named next step), bounded by the declared ladder; the
 repair brake and the maintainer stop stand above it; the repair's targeted
 check green after each repair (the full `make verify` on any fallback of the runner's targeted selection), and one full `make verify` on the final head before phase 6.
 
@@ -52,6 +53,16 @@ outward, security). Use the dimensions `SPEC` and `MAINT`, and the severities
 Answer with table rows only: `| ID | Severity | Dimension | Origin | Where |
 Finding |` — six cells, one row per finding, no header; write a `|` inside a
 cell as `\|`. When you find nothing, answer exactly: `No finding.`
+
+One row per mechanism: group sibling places that share one failure mechanism
+into one row and name every affected place you can establish in the Where cell.
+End the finding with `Mechanism: <name>` (2-64 lowercase letters, digits and
+hyphen-separated groups). When you know a choke point, the one place whose
+correction closes all listed instances, add `; Choke point: <target>` and name
+its file in the Where cell when it lies outside the affected places. A reference
+like `(criterion 5)` may follow the suffix. Every finding carries the suffix; a
+finding without it is malformed. A finding marked `[AMBIGUITY]` reports no
+failure mechanism and needs no name.
 
 ## For the orchestrator
 
@@ -114,7 +125,11 @@ explicitly, do not delete them.
    stands in for it: the touched and linked test files, `ruff` and the
    gates the touched files feed; one full `make verify` runs on the final
    head before phase 6 (`docs/WORKFLOW.md`, "Hand repairs by the
-   orchestrator").
+   orchestrator"). The first phase-6 review reads the whole change; a
+   re-check is narrowed to the repair only when every row of the preceding
+   phase-6 block is exactly `MINOR` and the repair range can be established
+   (`prompts/06-review.md`, Scope). A `MINOR` side finding outside the repair
+   is fixed by hand or moved to the change's one collecting bead.
 4. After the phase-6 verdict, the rows enter `findings.md` with
    `release-loop`. The release carries the run's snapshot: its stops, its
    consumed stages and its round count survive a release and an edited

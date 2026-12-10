@@ -1,11 +1,14 @@
 """The Z.ai subscription expires: the `valid_until` boundary of the `glm-coding-plan` endpoint (bead coding-harness-dcu3).
 
-Explore and implement run over Z.ai (`GLM_FLASH`), and the draft falls back to
-`GLM`. Until this change only `opencode-go` carried a terms expiry, so a Z.ai
-call ran on whatever the subscription said, or no longer said. The endpoint
-now declares a `modelle_terms` record per model; the runner warns within seven
-UTC days of its end and refuses every call after it, through the same choke
-point (`stage2.declaration_problem`) every Z.ai route already passes.
+Since bead coding-harness-364q explore and implement no longer ride Z.ai:
+explore runs on Haiku 5.5, implement on Sonnet 5.5 with one fresh Codex retry;
+the draft's last fallback (`glm-5.4`) is the only runner call left on the
+endpoint. Until bead coding-harness-dcu3 only `opencode-go` carried a terms
+expiry, so a Z.ai call ran on whatever the subscription said, or no longer
+said. The endpoint now declares a `modelle_terms` record per model; the runner
+warns within seven UTC days of its end and refuses every call after it,
+through the same choke point (`stage2.declaration_problem`) every endpoint
+call already passes.
 
 The record states a subscription end, not a retention or training reading: the
 expiry part of the terms rule binds, the Go-only retention and training fields
@@ -35,7 +38,6 @@ from test_stage2 import (  # noqa: E402
     gate_red_then_green,
     git,
     red_verify,
-    successful_implementation,
 )
 from test_stage2 import world as stage2_world  # noqa: E402
 
@@ -63,7 +65,7 @@ def declaration(root: Path, terms: dict | None) -> Path:
         "residenz": "anbieter-erklaert",
         "abrechnung": "abonnement",
         "darf_sehen": ["framework"],
-        "modelle": ["glm-5.3", "glm-5.3-flash"],
+        "modelle": ["glm-5.4", "glm-5.3-flash"],
     }
     if terms is not None:
         entry["modelle_terms"] = terms
@@ -90,12 +92,12 @@ def set_zai_terms(w: World, model: str, **changes: object) -> None:
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("model", ["glm-5.3-flash", "glm-5.3"])
+@pytest.mark.parametrize("model", ["glm-5.3-flash", "glm-5.4"])
 def test_zai_terms_are_valid_through_their_last_utc_day(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, model: str
 ) -> None:
-    """Explore/implement (Flash) and the draft fallback (glm-5.3) are admitted through 2026-12-08, refused after."""
-    root = declaration(tmp_path, {m: zai_record() for m in ("glm-5.3", "glm-5.3-flash")})
+    """Each listed model — the draft's fallback glm-5.4, and glm-5.3-flash, still listed — is admitted through 2026-12-08, refused after."""
+    root = declaration(tmp_path, {m: zai_record() for m in ("glm-5.4", "glm-5.3-flash")})
     on(monkeypatch, "2026-12-08")
     assert stage2.declaration_problem(root, ZAI, model) is None
     on(monkeypatch, "2026-12-09")
@@ -105,7 +107,7 @@ def test_zai_terms_are_valid_through_their_last_utc_day(
 
 def test_zai_record_needs_no_retention_or_training_reading(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """The subscription record binds by its end date; the Go page's retention and training fields are not asked for."""
-    root = declaration(tmp_path, {m: zai_record() for m in ("glm-5.3", "glm-5.3-flash")})
+    root = declaration(tmp_path, {m: zai_record() for m in ("glm-5.4", "glm-5.3-flash")})
     on(monkeypatch, "2026-11-15")
     assert stage2.declaration_problem(root, ZAI, "glm-5.3-flash") is None
 
@@ -122,7 +124,7 @@ def test_zai_record_needs_no_retention_or_training_reading(tmp_path: Path, monke
 def test_an_unusable_zai_record_refuses(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: dict, fragment: str
 ) -> None:
-    root = declaration(tmp_path, {"glm-5.3": zai_record(), "glm-5.3-flash": zai_record(**change)})
+    root = declaration(tmp_path, {"glm-5.4": zai_record(), "glm-5.3-flash": zai_record(**change)})
     on(monkeypatch, "2026-11-15")
     problem = stage2.declaration_problem(root, ZAI, "glm-5.3-flash")
     assert problem is not None and fragment in problem
@@ -130,9 +132,9 @@ def test_an_unusable_zai_record_refuses(
 
 def test_a_zai_model_without_its_record_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Once the endpoint declares terms, a listed model with no record is not admitted on silence."""
-    root = declaration(tmp_path, {"glm-5.3": zai_record()})
+    root = declaration(tmp_path, {"glm-5.4": zai_record()})
     on(monkeypatch, "2026-11-15")
-    assert stage2.declaration_problem(root, ZAI, "glm-5.3") is None
+    assert stage2.declaration_problem(root, ZAI, "glm-5.4") is None
     problem = stage2.declaration_problem(root, ZAI, "glm-5.3-flash")
     assert problem is not None and "glm-5.3-flash" in problem
 
@@ -149,66 +151,65 @@ def test_zai_without_a_terms_block_refuses(tmp_path: Path, monkeypatch: pytest.M
 # ---------------------------------------------------------------------------
 
 
-def test_explore_over_zai_warns_within_seven_days(
+def test_draft_over_zai_warns_within_seven_days(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    set_zai_terms(world, "glm-5.3-flash", valid_until="2026-12-08")
+    """The notice reaches the one verb that still rides Z.ai: the draft's last fallback call."""
+    draft_world(world)
+    set_zai_terms(world, "glm-5.4", valid_until="2026-12-08")
+    git(world.root, "commit", "--quiet", "-am", "the subscription's end")  # a draft refuses a dirty tree
     on(monkeypatch, "2026-12-05")
-    world.script(claude=[{"stdout": "Fact from `src/app.py` and its symbol `value`."}])
-    assert world.run("explore") == 0
-    out = capsys.readouterr().out
-    assert "Terms warning: the Z.ai subscription for glm-5.3-flash ends on 2026-12-08 (3 days left)" in out
-    assert "data terms" not in out
-    assert len(world.calls("claude")) == 1
-
-
-def test_explore_over_zai_prints_no_warning_outside_the_window(
-    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    set_zai_terms(world, "glm-5.3-flash", valid_until="2026-12-08")
-    on(monkeypatch, "2026-11-15")
-    world.script(claude=[{"stdout": "Fact from `src/app.py` and its symbol `value`."}])
-    assert world.run("explore") == 0
-    assert "Terms warning" not in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("verb", ["explore", "implement"])
-def test_expired_zai_terms_refuse_explore_and_implement_before_any_call(
-    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], verb: str
-) -> None:
-    set_zai_terms(world, "glm-5.3-flash", valid_until="2026-12-08")
-    on(monkeypatch, "2026-12-09")
-    if verb == "implement":
-        successful_implementation(world)
-    else:
-        world.script(claude=[{"stdout": "Fact from `src/app.py` and its symbol `value`."}])
-    assert world.run(verb) != 0
-    captured = capsys.readouterr()
-    assert "the Z.ai subscription for glm-5.3-flash expired on 2026-12-08" in captured.out + captured.err
-    assert world.calls("claude") == [], "a Z.ai call started on expired subscription terms"
-
-
-def test_implement_over_zai_warns_within_seven_days(
-    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> None:
-    """Phase 6, F6-1: the notice reaches the implement route too, and the call still runs."""
-    set_zai_terms(world, "glm-5.3-flash", valid_until="2026-12-08")
-    git(world.root, "commit", "--quiet", "-am", "the subscription's end")  # implement refuses a dirty tree
-    on(monkeypatch, "2026-12-05")
-    successful_implementation(world)
-    assert world.run("implement") == 0
-    assert "Terms warning: the Z.ai subscription for glm-5.3-flash ends on 2026-12-08 (3 days left)" in (
+    red = red_verify(OTHER_RED)["stdout"]
+    world.script(
+        codex=[codex_ok("T1", "drafted", plant={"plans/changes/demo/plan.md": PLAN_CARD}), codex_ok("T2", "again")],
+        claude=[
+            {
+                "stdout": "drafted the fallback",
+                "plant": {
+                    "plans/changes/demo/spec.md": "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n"
+                },
+            }
+        ],
+    )
+    gate_red_then_green(LocalCommands(monkeypatch), red, reds=2)
+    assert world.run("draft") == 0
+    assert "Terms warning: the Z.ai subscription for glm-5.4 ends on 2026-12-08 (3 days left)" in (
         capsys.readouterr().out
     )
-    assert world.calls("claude"), "the implement call did not run inside the warning window"
+    assert world.calls("claude"), "the Z.ai fallback call did not run inside the warning window"
+
+
+def test_draft_over_zai_prints_no_warning_outside_the_window(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Outside the seven-day window the fallback call runs without the notice."""
+    draft_world(world)
+    set_zai_terms(world, "glm-5.4", valid_until="2026-12-08")
+    git(world.root, "commit", "--quiet", "-am", "the subscription's end")
+    on(monkeypatch, "2026-11-15")
+    red = red_verify(OTHER_RED)["stdout"]
+    world.script(
+        codex=[codex_ok("T1", "drafted", plant={"plans/changes/demo/plan.md": PLAN_CARD}), codex_ok("T2", "again")],
+        claude=[
+            {
+                "stdout": "drafted the fallback",
+                "plant": {
+                    "plans/changes/demo/spec.md": "---\ntitle: Spec\nupdated: 2026-09-30\nbead: demo-1\n---\n\n# Spec\n"
+                },
+            }
+        ],
+    )
+    gate_red_then_green(LocalCommands(monkeypatch), red, reds=2)
+    assert world.run("draft") == 0
+    assert "Terms warning" not in capsys.readouterr().out
 
 
 def test_expired_zai_terms_refuse_the_draft_fallback_before_its_call(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Phase 6, F6-1: `draft` preflights Codex only; the glm-5.3 attempt is refused at its own call check."""
+    """Phase 6, F6-1: `draft` preflights Codex only; the glm-5.4 attempt is refused at its own call check."""
     draft_world(world)
-    set_zai_terms(world, "glm-5.3", valid_until="2026-12-08")
+    set_zai_terms(world, "glm-5.4", valid_until="2026-12-08")
     git(world.root, "commit", "--quiet", "-am", "the subscription's end")  # a draft refuses a dirty tree
     on(monkeypatch, "2026-12-09")
     red = red_verify(OTHER_RED)["stdout"]
@@ -221,7 +222,7 @@ def test_expired_zai_terms_refuse_the_draft_fallback_before_its_call(
     assert len(world.calls("codex")) == 2, "the refusal must come at the GLM attempt, after both Codex attempts"
     assert world.calls("claude") == [], "a Z.ai draft call started on an expired subscription"
     captured = capsys.readouterr()
-    assert "the Z.ai subscription for glm-5.3 expired on 2026-12-08" in captured.out + captured.err
+    assert "the Z.ai subscription for glm-5.4 expired on 2026-12-08" in captured.out + captured.err
 
 
 # ---------------------------------------------------------------------------

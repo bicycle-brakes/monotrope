@@ -42,9 +42,9 @@ A card **widens** the scope when its `For you:` or `Done when:` line includes
 what `spec.md` names as a non-goal or no acceptance criterion covers, and the
 appetite when its `Appetite:` is larger than one `decisions.md` or `spec.md`
 states (where neither states one, the card's appetite widens nothing). A
-widening card needs the maintainer's "ok" before phase 4 starts: its last line
-names what widens and asks for that "ok" in place of `Starts unless you say
-stop.`
+widening card needs the maintainer's yes (Ja, ok) before phase 4 starts: it
+keeps its six fixed lines, and its last line names what widens and is worded so
+that yes accepts the wider scope, in place of `Starts unless you say stop.`
 
 Required:
 
@@ -58,7 +58,7 @@ Required:
   attempt never commits a held path: `provenance.yaml`,
   `decisions/gates.yaml`, `model-endpoints.yaml`, `.claude/`, `.codex/`,
   `.agents/`, `.pi/`, `.mcp.json`, `CLAUDE.md`, `prompts/`, `templates/`,
-  `.github/`, `.beads/`, `AGENTS.md`, `README.md`, and every prefix whose
+  `.github/`, `.beads/`, `AGENTS.md`, `README.md`, `docs/journal/`, and every prefix whose
   `allowed` classes in the committed `provenance.yaml` are exactly
   `human-decided`; the runner matches them as prefixes in any letter case, so
   `claude.md` or `README.md.bak` is held too. Every step that edits one of
@@ -69,7 +69,7 @@ Required:
   describes is a finding, not diligence. What fits in one sentence stays one
   sentence.
 - **Carry an Explore fallback forward.** When `research.md` records a
-  Stage-1 route because Stage 2 was off or Z.ai unavailable, copy that route,
+  Stage-1 route because Stage 2 was off, copy that route,
   model and reason into `plan.md`; phase 1 cannot write it here before this
   file exists.
 
