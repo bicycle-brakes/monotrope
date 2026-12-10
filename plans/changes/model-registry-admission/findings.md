@@ -1492,3 +1492,24 @@ Reviewer session: codex 01a25e41-7739-7b31-885b-7641c725318b — a fresh session
 Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7356 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7361 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: sets the runner’s Flash swarm size to two instead of three — catches without switch: yes.
+> 
+> Guard evidence: tests/test_model_registry_admission.py::test_draft_parity_detects_removed_active_route — fault: presents the parity check with draft source missing its Codex repair route — catches without switch: yes, if that route is removed from the actual source.
+> 
+> Guard evidence: tests/test_model_registry_admission.py::test_route_parity_detects_removed_active_route — fault: presents the parity check with a removed active route in each parametrized verb: explore, spec review, review, implement and repair — catches without switch: yes, if the corresponding route is removed from the actual source.
+
+Reviewed commit: 2cf65c8530e80b760aa3a66c9cdbac09d17039ca
+
+Phase 6 verdict: codex 01a25e77-0b8e-79e1-a15d-fb753765285b, 2026-12-10
+Reviewer session: codex 01a25e77-0b8e-79e1-a15d-fb753765285b — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
