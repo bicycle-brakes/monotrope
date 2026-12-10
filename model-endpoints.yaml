@@ -738,6 +738,16 @@ spec_review:
 # maintainer switched it off on 2026-09-30 and said so in the conversation that
 # day (an agent did not read it in the account).
 
+# Time limits of the covered model calls, whole minutes from 1 through 1440 per
+# verb (change runner-call-time-limits, bead coding-harness-yv9i.7). A missing or
+# null key takes its default; spec review keeps `spec_review.call_limit_minutes`.
+call_limits:
+  explore: 30
+  draft: 30
+  review: 30
+  implement: 60
+  repair: 60
+
 # ---------------------------------------------------------------------------
 # Ausdruecklich NICHT zugelassen
 # ---------------------------------------------------------------------------
