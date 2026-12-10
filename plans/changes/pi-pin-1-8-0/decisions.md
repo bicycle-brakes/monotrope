@@ -139,6 +139,21 @@ context: |
 
 In the context of a spec retargeted from Pi 1.8.0 to 1.9.0 after three review rounds, facing a runner that refuses implement on a stale review, we decided to authorize one fourth spec-review round limited to the switch, to achieve a reviewed spec without re-slicing, accepting one more review call. — 2026-12-10
 
+## Q-9 · How the five struck Go ids stay after the one central list
+
+asked: 2026-12-10
+answer: "Als übersprungen markieren (Empfohlen) — the five records (beam-free, mimo-v2.5, mimo-v2.5-pro, step-5-preview, glm-5.2) stay and are marked uebersprungen since 2026-12-10 with a reason; they are never selected and the evidence stays, as in PR #545 for gemini-4-argon; the fourth spec-review round covers this adjustment (maintainer, relayed by the watch session, 2026-12-10)"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how Q-1 and Q-6 (five Go ids leave the declaration, their dated records stay) are written once main has the one central list.
+  Intention: the five ids are never selected and their dated terms records stay as evidence (FS-6).
+  Today: model-registry-admission (#537, merged 2026-12-10) removed the opencode-go `modelle` list; every `modelle_terms` record must carry `purposes` and so is a member. Merging main into this lane conflicted in model-endpoints.yaml and tests/test_model_endpoints.py; the merge was aborted. The orchestrator asked through the watch session at 22:12Z with options (a) mark uebersprungen, (b) delete the records, (c) an `ausgeschlossen` entry; the maintainer chose (a).
+  Repository change: the five records gain `uebersprungen: "2026-12-10"` and a `grund` citing Q-1/Q-6; the spec's criteria read "never selected" instead of "not declared"; the tests check the marks.
+  Architecture change: none.
+
+In the context of a registry without a separate member list, facing five Go ids the maintainer struck while keeping their dated records, we decided to mark them uebersprungen with the Q-1/Q-6 reason, to achieve never-selected ids whose evidence stays, accepting that they remain formal members. — 2026-12-10
+
 ## Spec review round 1 — the two other rows (maintainer and orchestrator, 2026-12-10)
 
 The maintainer agreed to taking both ("Einverstanden mit allen vier Empfehlungen sowie der Übernahme von O-4 und O-6").
