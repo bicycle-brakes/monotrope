@@ -37,3 +37,15 @@ public topic: Reusing one full verification result per code tree to avoid needle
 run 18860666e395ea1f42595986002b929f status: incomplete - required topic slots did not finish with a valid report: topic 5 opencode-go:glm-5.3-flash (invalid-report); no judge starts. · failed slots: topics-5-2 failed · not completed: 2 required slots. · evidence: research-evidence/18860666e395ea1f42595986002b929f.md · sha256 eb0d4fdaef7d59e21b678bb58b940f7b68d50c32cb97d45fa2a36890ee6f6605
 
 <!-- /research-swarm/v2 -->
+
+<!-- research-swarm/v2 run 97612de16336c7b4c006cf2f47e85f6e -->
+
+## Research swarm — 2026-12-10
+
+run 97612de16336c7b4c006cf2f47e85f6e · class feature · baseline HEAD 054115577761 · input digest 132336a9fca2ecd5
+
+evidence: research-evidence/97612de16336c7b4c006cf2f47e85f6e.md · sha256 65a46036225bd03f42ecb60fc558bdb743dcdc59253e3d2f20e31407ece49e70
+
+run 97612de16336c7b4c006cf2f47e85f6e status: incomplete - the map merge failed: merge (failed); no later stage starts. · failed slots: merge failed · not completed: 36 required slots. · evidence: research-evidence/97612de16336c7b4c006cf2f47e85f6e.md · sha256 65a46036225bd03f42ecb60fc558bdb743dcdc59253e3d2f20e31407ece49e70
+
+<!-- /research-swarm/v2 -->

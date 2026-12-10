@@ -922,6 +922,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/night-allow-list/research.md`](changes/night-allow-list/research.md) | draft | none | 2026-12-04 | coding-harness-oswk |
 | [`changes/night-allow-list/spec.md`](changes/night-allow-list/spec.md) | draft | none | 2026-12-04 | coding-harness-oswk |
 | [`changes/one-verify-per-tree/research-evidence/18860666e395ea1f42595986002b929f.md`](changes/one-verify-per-tree/research-evidence/18860666e395ea1f42595986002b929f.md) | draft | none | 2026-12-10 | coding-harness-8etv |
+| [`changes/one-verify-per-tree/research-evidence/97612de16336c7b4c006cf2f47e85f6e.md`](changes/one-verify-per-tree/research-evidence/97612de16336c7b4c006cf2f47e85f6e.md) | draft | none | 2026-12-10 | coding-harness-8etv |
 | [`changes/one-verify-per-tree/research.md`](changes/one-verify-per-tree/research.md) | draft | none | 2026-12-10 | coding-harness-8etv |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
