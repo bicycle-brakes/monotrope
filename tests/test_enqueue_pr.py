@@ -439,6 +439,43 @@ def test_historical_disagreement_is_not_reinterpreted(tmp_path: Path, monkeypatc
     assert "| agree |" in latest
 
 
+def remark_block(*rows: tuple[str, str]) -> str:
+    """A phase-6 re-mark block as the runner writes it: the rows repeated whole, the mark renewed."""
+    lines = [
+        f"| L1-{n} | MAJOR | CODE | criterion 1 | src/app.py:{n} | loop finding {n} | m | {status} | — | {mark} |"
+        for n, (status, mark) in enumerate(rows, 1)
+    ]
+    return "\n\n".join(
+        [
+            "## Phase 4b — loop rows, released (re-marked by phase 6, 2026-12-10)",
+            "Re-marked on the phase 6 verdict codex T1; earlier blocks unchanged.",
+            "\n".join([RELEASED_HEADER, *lines]),
+            "<!-- End of re-marked loop rows -->",
+        ]
+    )
+
+
+def test_released_remark_latest_row_controls_admission() -> None:
+    """Criterion 11. Planted fault: an earlier mark controls admission over the latest, or Status is read from a copy."""
+    assert ep.REMARK_MARKER == stage2.REMARK_MARKER
+    cases = {
+        "disagree then agree": (released((FIXED, "disagree — the fix misses the case")), (FIXED, "agree"), True),
+        "agree then disagree": (released((FIXED, "agree")), (FIXED, "disagree — it fails again"), False),
+        "no answer": (released((FIXED, "disagree — old")), (FIXED, "no answer"), False),
+        "stale status copy": (released((FIXED, "disagree — old")), ("taken — stale copy", "agree"), True),
+    }
+    for name, (old, row, admitted_) in cases.items():
+        text = old + "\n\n" + remark_block(row)
+        problems = ep.released_problems(text)
+        assert (problems == []) is admitted_, (name, problems)
+        # History stays: the older block is still in the text, and the shared reader agrees with the queue.
+        assert old in text
+        mark = stage2.latest_released_marks(text, glm=False)["L1-1"]
+        assert ep.agreed(mark) is not any("phase 6" in problem for problem in problems), name
+    old, row, _ = cases["agree then disagree"]
+    assert any("disagrees" in problem for problem in ep.released_problems(old + "\n\n" + remark_block(row)))
+
+
 @pytest.mark.parametrize("status", [FIXED, "rejected — an accepted limit"])
 def test_settled_dispositions_with_agree_pass(status: str) -> None:
     """Criterion 5. Planted fault: a fixed or rejected row marked agree is refused."""

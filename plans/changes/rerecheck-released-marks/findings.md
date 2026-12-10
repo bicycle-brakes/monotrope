@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-10
 created: 2026-12-10
 last_reviewed: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-s37r
@@ -117,3 +117,149 @@ Spec review commit: 7e838a26afabe343815def21a5cba0b45a8dbe5a
 | S-10 | [AMBIGUITY] | SPEC | base | spec.md, [DETAIL] F1-4 ("an error, a timeout, or a refused prompt"), criterion 9; scripts/stage2.py:2275 `checked_prompt` (raises `Refused`), :2297 `begin_call`, :5780 `language_replacement` | The re-mark call goes through `begin_call`. Its leak check raises `Refused` before any call starts. F1-4 counts "a refused prompt" as a failure that ends in one standard-error line. Reading A: a leak-check BLOCK on the re-mark prompt is that refused prompt. `review` catches `Refused`, writes no block and exits 0, and the verdict stands. Reading B: "refused prompt" means the endpoint refusing the call (`CallFailed` from `run_codex`). A leak-check `Refused` then propagates, as it does for the language retry (its docstring says "a leak-check block (`Refused`) is not caught here, so the review stops"). The review exits non-zero after the verdict and the normal marks are already written. Input: an old row whose Finding cell holds text the leak check blocks, listed in the re-mark prompt. Under A the review exits 0 with one standard-error line. Under B the review stops. Criterion 9 goes red under B only if a leak-check block counts as the call failing, and the spec does not say whether it does. | Opus | taken — answered by the orchestrator as [DETAIL] S-10 in spec.md, Open decisions | — |
 | S-11 | [AMBIGUITY] | SPEC | base | spec.md, [DETAIL] S-4 (one helper `latest_released_marks`, the same rule as `released_problems`), [DETAIL] F2-1, [DETAIL] F1-5, Non-goals (scope selection); scripts/stage2.py:6010 `_disputed_loop_rows`; scripts/findings_reader.py:119 `RELEASE_HEADING_PATTERN`; scripts/enqueue_pr.py:638 | Today `_disputed_loop_rows` reads every block that `findings_reader` classifies as `released`, and that pattern includes `## Phase 4b — GLM loop rows, released`. `released_problems` reads only the non-GLM prefix, and F2-1 keeps GLM rows out of the selector. S-4 makes the selector and the scope reader share one helper whose marks must agree with `released_problems` on every id. Reading A: the helper skips GLM blocks. `_disputed_loop_rows` then stops seeing a GLM row's `disagree`, so a re-check that today reads the whole change narrows to the repair. That changes scope selection, against the non-goal and F1-5's "the scope rule is unchanged". Reading B: the helper reads GLM blocks, so the scope reader keeps today's input. The selector then requests GLM rows, against F2-1, unless it filters them itself, and S-4's agreement test fails on any file that holds a GLM block. Input: a preceding phase-6 section whose rows are all exactly MINOR, followed by a GLM release block with `L1-4` marked `disagree — …` (the shape of `plans/changes/stage2-session/findings.md:101-108`). Under A the re-check narrows; under B it reads the whole change. | Opus | taken — answered by the orchestrator as [DETAIL] S-11 in spec.md, Open decisions | — |
 | S-12 | MINOR | SPEC | base | spec.md, [DETAIL] S-3, [DETAIL] F1-2, criteria 2 and 8; scripts/stage2.py:6209-6222, the mark step in `review()` | S-3 filters the normal mark call on the already-released record path. The listing can therefore be empty while `release()` still returned rows; today the guard `if not released: return` never lets that happen. The spec does not say what the normal call does then. Nor does it say what M counts in `review: N of M loop rows marked` once agreed ids are dropped. Reading A: when every returned row is already `agree`, there is no call, no `review (loop marks)` line and no print, and M counts the rows actually asked. Reading B: the call is made with an empty listing and its call line is written, and M stays the number of rows returned. Input: the already-released path returning only L2-1, whose latest mark is `agree`. Criterion 2 is green under both readings, and criterion 8 covers only the re-mark call, so no criterion tells them apart. | Opus | taken — answered by the orchestrator as [DETAIL] S-12 in spec.md, Open decisions | — |
+
+Stage-2 call, 2026-12-10: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1568 files, 7539 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +10 -1
+> - `plans/changes/rerecheck-released-marks/plan.md` +11 -11
+> - `scripts/enqueue_pr.py` +17 -7
+> - `scripts/stage2.py` +166 -31
+> - `scripts/stage2_runs.py` +5 -1
+> - `tests/test_enqueue_pr.py` +37 -0
+> - `tests/test_stage2.py` +283 -3
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/enqueue_pr.py`, `scripts/stage2.py`; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> scripts/stage2.py:6306:40: ARG001 Unused function argument: `root`
+>      |
+> 6306 | def remark_released_rows(ctx: Context, root: Path, excluded: set[str], thread: str) -> None:
+>      |                                        ^^^^ ARG001
+> 6307 |     """Ask the verdict's thread once to mark again the old rows whose latest mark the queue does not accept.
+>      |
+>
+> Found 1 error.
+> ```
+
+Stage-2 call, 2026-12-10: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1568 files, 7546 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/rerecheck-released-marks/plan.md` +11 -11
+> - `scripts/stage2.py` +2 -2
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 214 lines of this gate left out …]
+> >       assert world.run("review") == 1 and len(_beside_docs_gate(world.calls())) == 3
+> E       AssertionError: assert (0 == 1)
+> E        +  where 0 = run('review')
+> E        +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-20a_81ev/pytest-of-mikypiky/...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:11659: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> review: full `make verify` green on 7893c085602f before the reviewer starts
+> INFO  (1):
+>   - leak check clean: 34 files, 4 commits, 1 rules, 1 prompt texts
+> review: verdict appended to plans/changes/demo/findings.md; session codex T1
+> release-loop: 1 loop rows appended to plans/changes/demo/findings.md
+> INFO  (1):
+>   - leak check clean: 34 files, 4 commits, 1 rules, 1 prompt texts
+> review: 1 of 1 loop rows marked
+> review: full `make verify` green on 49f026a4f935 before the reviewer starts
+> review: whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: X1
+> INFO  (1):
+>   - leak check clean: 34 files, 5 commits, 1 rules, 1 prompt texts
+> review: full `make verify` green on 8bff9d320edc before the reviewer starts
+> review: whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: X1
+> INFO  (1):
+>   - leak check clean: 34 files, 6 commits, 1 rules, 1 prompt texts
+> review: returning mechanism: x1-mechanism (first seen in X1)
+> review: verdict appended to plans/changes/demo/findings.md; session codex T1
+> release-loop: the record was released already (sha256:d07a3e6dd5b37acebeefb7ff55c5a6563bc0b68b7de6ba80d81a67076c0ce13d); nothing is appended, the record is removed
+> ----------------------------- Captured stderr call -----------------------------
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> refused: the loop record has undecided rows (L1-1); decide them first (`taken — <reason>`, `fixed — <anchor>` or `rejected — <reason>`, and `Broke a test` `yes`, `no`, `yes — <reason>` or `no — <reason>`).
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> failed: codex call failed: exit 1
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=69411) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:29857: DeprecationWarning: This process (pid=69423) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_mark_request_fault_reaches_reviewer[broke-cell]
+> FAILED tests/test_stage2.py::test_mark_request_fault_reaches_reviewer[fixed-status]
+> FAILED tests/test_stage2.py::test_review_releases_record_lock_on_exit - Asser...
+> 3 failed, 8956 passed, 17 skipped, 6 warnings in 1082.68s (0:18:02)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 111937 earlier lines left out …]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 133]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:50:81 error MD013/line-length Line length [Expected: 80; Actual: 165]
+> tools/claude-code/README.md:73:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:123:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:127:81 error MD013/line-length Line length [Expected: 80; Actual: 107]
+> tools/claude-code/README.md:175:81 error MD013/line-length Line length [Expected: 80; Actual: 159]
+> tools/claude-code/README.md:196:81 error MD013/line-length Line length [Expected: 80; Actual: 118]
+> tools/claude-code/README.md:205:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:206:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:207:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:208:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> ```

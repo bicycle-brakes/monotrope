@@ -618,7 +618,12 @@ KEPT_FROM = re.compile(r"^Kept from the loop record:[ \t]*$", re.M)
 NO_LOOP_LINE = "Loop rows: none — the loop did not run for this change."
 # Readers of findings.md match these at the start of a line only: a failed attempt's block quotes its
 # lines with `>`, so quoted gate output can hold them without being taken for the runner's own (criterion 11).
-RELEASE_LINE = re.compile("^" + re.escape(RELEASE_HEADING), re.M)
+# A phase-6 re-mark block repeats released rows with newer marks; every reader that counts or rewrites the
+# release skips it (plans/changes/rerecheck-released-marks, F2-4). Its heading begins like a release heading.
+REMARK_MARKER = "(re-marked by phase 6"
+REMARK_HEADING = re.compile(r"## Phase 4b — loop rows, released \(re-marked by phase 6, \d{4}-\d{2}-\d{2}\)")
+REMARK_END = "<!-- End of re-marked loop rows -->"
+RELEASE_LINE = re.compile("^" + re.escape(RELEASE_HEADING) + "(?![^\n]*" + re.escape(REMARK_MARKER) + ")", re.M)
 NO_LOOP = re.compile("^" + re.escape(NO_LOOP_LINE) + r"[ \t]*$", re.M)
 # The release block's own line: the digest of the record it released. A release-loop whose record has
 # the digest of the last released block appends nothing again (DL-A-3 of the deep review).
@@ -1572,7 +1577,7 @@ def mechanism_history(text: str) -> list[tuple[str, str]]:
     for line in text.splitlines():
         if line.startswith("## "):
             kind = ""
-            if line.startswith(RELEASE_HEADING):
+            if is_release_heading(line):
                 kind = "released"
             elif line.startswith("## Phase 6"):
                 kind = "phase-6"
@@ -3874,6 +3879,64 @@ def superseded_release_refusal(change: str, text: str) -> str | None:
     return None
 
 
+def is_release_heading(line: str) -> bool:
+    """A real release block's heading: the re-mark block's heading begins alike and is not one."""
+    return line.startswith(RELEASE_HEADING) and REMARK_MARKER not in line
+
+
+def latest_released_marks(text: str, *, glm: bool = True) -> dict[str, str]:
+    """Each loop id's latest Phase 6 cell across release blocks and re-mark blocks, in file order.
+
+    The one reader the re-mark selector and the scope reader share; `enqueue_pr.released_problems`
+    reads the same lines by the same rule. A line narrower than a released row is no row. `glm`
+    also reads the GLM release blocks, which the queue never reads (F2-1, S-11).
+    """
+    prefixes = (RELEASE_HEADING, "## Phase 4b — GLM loop rows, released") if glm else (RELEASE_HEADING,)
+    marks: dict[str, str] = {}
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = line.startswith(prefixes)
+            continue
+        if inside and KEPT_FROM.match(line):
+            inside = False
+            continue
+        cells = split_row(line) if inside else None
+        if cells and len(cells) == len(RELEASED_COLUMNS) and LOOP_ID.fullmatch(cells[0]):
+            marks[cells[0]] = cells[-1]
+    return marks
+
+
+def latest_release_rows(text: str) -> dict[str, list[str]]:
+    """Each loop id's latest row in a real, non-GLM release block (Status and Broke a test come from here)."""
+    rows: dict[str, list[str]] = {}
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = is_release_heading(line)
+            continue
+        if inside and KEPT_FROM.match(line):
+            inside = False
+            continue
+        cells = split_row(line) if inside else None
+        if cells and len(cells) == len(RELEASED_COLUMNS) and LOOP_ID.fullmatch(cells[0]):
+            rows[cells[0]] = cells
+    return rows
+
+
+def unresolved_released_rows(text: str) -> list[list[str]]:
+    """The latest rows whose mark the queue does not accept, with the latest mark in the last cell."""
+    import enqueue_pr
+
+    marks = latest_released_marks(text, glm=False)
+    rows = []
+    for loop_id, cells in latest_release_rows(text).items():
+        mark = marks.get(loop_id, "—")
+        if not enqueue_pr.agreed(mark):
+            rows.append([*cells[:-1], mark])
+    return rows
+
+
 def findings_rows(text: str) -> tuple[list[list[str]], list[list[str]]]:
     """The released loop rows (ten cells) and the phase-6 rows (nine cells) of findings.md, any status.
 
@@ -3889,7 +3952,7 @@ def findings_rows(text: str) -> tuple[list[list[str]], list[list[str]]]:
     for line in text.splitlines():
         if line.startswith("## "):
             kind = ""
-            if line.startswith(RELEASE_HEADING):
+            if is_release_heading(line):
                 kind = "released"
             elif line.startswith("## Phase 6"):
                 kind = "phase-6"
@@ -3950,7 +4013,7 @@ def resolve_finding_rows(record: str | None, findings_text: str) -> list[Resolve
                 # Unicode separators that splitlines() would mistake for additional source lines.
                 wide = len(cells) == len(RELEASED_COLUMNS) and LOOP_ID.fullmatch(cells[0])
                 rows = []
-                if heading.startswith(RELEASE_HEADING) and wide:
+                if is_release_heading(heading) and wide:
                     rows = [("released", cells)]
                 elif heading.startswith("## Phase 6") and len(cells) == len(ROW_COLUMNS):
                     rows = [("phase-6", cells)]
@@ -6022,11 +6085,8 @@ def _disputed_loop_rows(text: str, after: int) -> list[str]:
     parsed = findings_reader.parse_findings(section, change="", path="findings.md")
     if parsed.gaps:
         raise WholeChange("released loop rows cannot be read completely")
-    latest: dict[str, str] = {}
-    for block in parsed.blocks:
-        if block.kind == "released":
-            for row in block.rows:
-                latest[row.cells[0]] = row.cells[-1]
+    # The re-mark block a whole-change review appended after the verdict stands in this section too.
+    latest = latest_released_marks(section)
     return [row for row, mark in latest.items() if mark.strip().lower().startswith("disagree")]
 
 
@@ -6206,20 +6266,86 @@ def review(root: Path, change: str) -> None:
     append(ctx.findings, block)
     print(f"review: verdict appended to {ctx.findings.relative_to(root)}; session codex {thread}")
 
-    released = release(root, change)
-    if not released:
+    released, outcome = release_outcome(root, change)
+    # The rows this review released stay with the normal mark call. On the already-released path a row
+    # whose latest mark the queue accepts is not asked again (criterion 2).
+    current = ctx.findings.read_text(encoding="utf-8") if ctx.findings.exists() else ""
+    standing = latest_released_marks(current)
+    asked = released
+    if outcome == "already-released":
+        import enqueue_pr
+
+        asked = [row for row in released if not enqueue_pr.agreed(standing.get(row[0], "—"))]
+    if asked:
+        marks_prompt = "\n\n".join(
+            [
+                MARK_FORMAT,
+                "Your verdict stands and is not changed.",
+                f"The loop rows:\n{mark_listing(asked)}",
+                READ_REQUEST,
+            ]
+        )
+        begin_call(ctx, "review (loop marks)", CODEX, marks_prompt)
+        answer, _ = run_codex(ctx, marks_prompt, resume=thread, verb="review")
+        marks = parse_marks(answer)
+        fill_marks(ctx.findings, [r[0] for r in asked], marks)
+        print(f"review: {len(marks)} of {len(asked)} loop rows marked")
+    if outcome != "superseded" and scope.instruction == WHOLE_CHANGE_SCOPE:
+        remark_released_rows(ctx, {row[0] for row in released}, thread)
+
+
+def mark_listing(rows: list[list[str]]) -> str:
+    """One line per row for a mark call: the cells the reviewer judges, the row's current mark when it has one."""
+    return "\n".join(
+        f"- {r[0]} [{r[1]}, {r[2]}] {r[4]}: {r[5]} | Status: {r[7]} | Broke a test: {r[8]}"
+        + (f" | Current mark: {r[9]}" if len(r) > 9 else "")
+        for r in rows
+    )
+
+
+def remark_released_rows(ctx: Context, excluded: set[str], thread: str) -> None:
+    """Ask the verdict's thread once to mark again the old rows whose latest mark the queue does not accept.
+
+    Old rows are those of earlier releases; `excluded` holds the ids this review released and marked. The
+    answer goes into a new block after the verdict that repeats each requested row with its new mark and
+    leaves every earlier block as it stands. A failed call changes nothing and reports on standard error
+    (plans/changes/rerecheck-released-marks).
+    """
+    text = ctx.findings.read_text(encoding="utf-8") if ctx.findings.exists() else ""
+    rows = [row for row in unresolved_released_rows(text) if row[0] not in excluded]
+    if not rows:
         return
-    listing = "\n".join(
-        f"- {r[0]} [{r[1]}, {r[2]}] {r[4]}: {r[5]} | Status: {r[7]} | Broke a test: {r[8]}" for r in released
+    prompt = "\n\n".join(
+        [
+            MARK_FORMAT,
+            "Your verdict stands and is not changed. These loop rows were released and marked earlier and "
+            "their latest mark is not an agreement; judge each recorded disposition again on the change as "
+            "it stands.",
+            f"The loop rows:\n{mark_listing(rows)}",
+            READ_REQUEST,
+        ]
     )
-    marks_prompt = "\n\n".join(
-        [MARK_FORMAT, "Your verdict stands and is not changed.", f"The loop rows:\n{listing}", READ_REQUEST]
+    begin_call(ctx, "review (re-mark released rows)", CODEX, prompt)
+    try:
+        answer, _ = run_codex(ctx, prompt, resume=thread, verb="review")
+    except CallFailed as error:
+        print(
+            f"review: re-marking {len(rows)} released rows failed ({one_line(error)}); the verdict and the marks stand",
+            file=sys.stderr,
+        )
+        return
+    requested = {row[0] for row in rows}
+    marks = {loop_id: mark for loop_id, mark in parse_marks(answer).items() if loop_id in requested}
+    block = "\n\n".join(
+        [
+            f"{RELEASE_HEADING} {REMARK_MARKER}, {today()})",
+            f"Re-marked on the phase 6 verdict codex {thread}; earlier blocks unchanged.",
+            render_table(RELEASED_COLUMNS, [[*row[:-1], marks.get(row[0], "no answer")] for row in rows]),
+            REMARK_END,
+        ]
     )
-    begin_call(ctx, "review (loop marks)", CODEX, marks_prompt)
-    answer, _ = run_codex(ctx, marks_prompt, resume=thread, verb="review")
-    marks = parse_marks(answer)
-    fill_marks(ctx.findings, [r[0] for r in released], marks)
-    print(f"review: {len(marks)} of {len(released)} loop rows marked")
+    append(ctx.findings, block)
+    print(f"review: {len(marks)} of {len(rows)} released rows re-marked")
 
 
 def parse_marks(answer: str) -> dict[str, str]:
@@ -6241,8 +6367,11 @@ def fill_marks(findings: Path, ids: list[str], marks: dict[str, str]) -> None:
     start = _last_release(text)
     head, tail = text[:start], text[start:]
     lines = []
+    remark = False
     for line in tail.split("\n"):
-        cells = split_row(line)
+        if line.startswith("## "):
+            remark = REMARK_MARKER in line
+        cells = None if remark else split_row(line)
         if cells and len(cells) == len(RELEASED_COLUMNS) and cells[0] in ids:
             cells[-1] = marks.get(cells[0], "no answer")
             line = "| " + " | ".join(cells) + " |"
@@ -6634,7 +6763,7 @@ def released_cut_rounds(findings_text: str) -> set[int]:
     own = False
     for line in findings_text.splitlines():
         if line.startswith("## "):
-            own = line.startswith(RELEASE_HEADING)
+            own = is_release_heading(line)
         elif KEPT_FROM.match(line):
             own = False
         elif own and (match := CUT_ROUNDS_LINE.fullmatch(line)):
@@ -6916,7 +7045,7 @@ def highest_assigned_round(
     own = False
     for line in findings_text.splitlines():
         if line.startswith("## "):
-            own = line.startswith(RELEASE_HEADING)
+            own = is_release_heading(line)
         elif KEPT_FROM.match(line):
             own = False
         elif own and (match := ROUNDS_LINE.fullmatch(line)):
@@ -7081,15 +7210,20 @@ def superseded_by(root: Path, change: str, after_round: int | None = None) -> st
 
 
 def release(root: Path, change: str) -> list[list[str]]:
+    return release_outcome(root, change)[0]
+
+
+def release_outcome(root: Path, change: str) -> tuple[list[list[str]], str]:
+    """The rows released and which branch ran: `released`, `already-released`, `superseded` or `nothing-new`."""
     with holding_supersession(change, root):
-        rows = _release_locked(root, change)
+        rows, outcome = _release_locked(root, change)
         # A successful release ends the instruction even when the record was gone already.
         drop_next_step(root, change)
-    return rows
+    return rows, outcome
 
 
-def _release_locked(root: Path, change: str) -> list[list[str]]:
-    """The loop rows into findings.md, after the phase-6 verdict. Returns the rows released."""
+def _release_locked(root: Path, change: str) -> tuple[list[list[str]], str]:
+    """The loop rows into findings.md, after the phase-6 verdict. Returns the rows released and the branch."""
     findings = folder_of(root, change) / "findings.md"
     text = findings.read_text(encoding="utf-8") if findings.exists() else ""
     record = read_record(change, root)
@@ -7121,7 +7255,7 @@ def _release_locked(root: Path, change: str) -> list[list[str]]:
             f"release-loop: the record was released already ({record_digest(record)}); nothing is appended, "
             "the record is removed"
         )
-        return rows
+        return rows, "already-released"
     if record is None:
         refusal = superseded_release_refusal(change, text)
         # Only an archive with a round after this restart can supersede the new run.
@@ -7130,7 +7264,7 @@ def _release_locked(root: Path, change: str) -> list[list[str]]:
             line = f"Loop rows: superseded by {superseder}"
             if line not in text:
                 append(findings, line)
-            return []
+            return [], "superseded"
         if refusal:
             raise Refused(refusal)
         refusal = lost_record_refusal(change, root, text)
@@ -7157,7 +7291,7 @@ def _release_locked(root: Path, change: str) -> list[list[str]]:
         # The runner's own lines stand at a line start; a block's quote of either line is not one (criterion 12).
         if not (NO_LOOP.search(text) or RELEASE_LINE.search(text)):
             append(findings, NO_LOOP_LINE)
-        return []
+        return [], "nothing-new"
     rows = record_rows(record)
     refusal = released_overlap_refusal(record, text)
     if refusal:
@@ -7168,7 +7302,7 @@ def _release_locked(root: Path, change: str) -> list[list[str]]:
     append(findings, release_block(record, text))
     remove_loop_record(record_dir(change, root))
     print(f"release-loop: {len(rows)} loop rows appended to {findings.relative_to(root)}")
-    return rows
+    return rows, "released"
 
 
 def remove_loop_record(directory: Path) -> None:

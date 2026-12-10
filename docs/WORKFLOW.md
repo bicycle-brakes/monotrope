@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-09
+updated: 2026-12-11
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1495,7 +1495,16 @@ into a shell. Thirteen verbs exist:
   in `findings.md` starts a fresh read-only Codex session. The first phase-6
   review resumes a recorded Codex phase-2a session with `codex exec resume`;
   otherwise it starts fresh. It then releases the loop rows and has Codex
-  mark each one. Whether a re-check reads the whole change or the repair only
+  mark each one. A whole-change review then asks once more, on the verdict's
+  thread, for a new mark on each older released row whose latest mark the
+  queue does not accept (empty, `—`, `no answer`, unrecognised or `disagree`),
+  and appends the answers as a block headed `released (re-marked by phase 6,
+  <date>)` after the verdict; earlier blocks stay as they are, the latest row
+  per id decides, and an omitted id is recorded `no answer` and asked again
+  by the next whole-change review. A repair-scoped re-check re-marks nothing,
+  and a phase-6 review conducted by hand has no runner call, so its stale marks
+  wait for the next runner review or the maintainer's `--maintainer`
+  admission. Whether a re-check reads the whole change or the repair only
   is stated under "What a phase-6 re-check reads".
 - `probe` — one call per discovered free model and per eligible rung of the
   ladder through Pi, the pinned version checked once first, the declaration

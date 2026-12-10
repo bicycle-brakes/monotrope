@@ -103,7 +103,7 @@ class Counts:
 def _section(heading: str) -> str | None:
     if heading.startswith("## Phase 2a"):
         return "2a"
-    if heading.startswith(stage2.RELEASE_HEADING):
+    if stage2.is_release_heading(heading):
         return "loop"
     if heading.startswith("## Phase 6"):
         return "6"
@@ -122,12 +122,16 @@ def measure(findings: str, research: str = "") -> Counts:
     # table line ends the table, a heading included (phase 6, F-1, F-5, F-6, F-8).
     header: list[str] = []
     previous: list[str] | None = None
+    remark = False  # a phase-6 re-mark block repeats rows; it is no round and adds no row
     for line in findings.splitlines():
         cells = stage2.split_row(line)
         if not cells:
             header, previous = [], None
             if line.startswith("## "):
                 section = _section(line)
+                remark = stage2.REMARK_MARKER in line
+            continue
+        if remark:
             continue
         if not header:
             # Only the second line of a table can be its separator; a body row of dashes is a row (F-8).

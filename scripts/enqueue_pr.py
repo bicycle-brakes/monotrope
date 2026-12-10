@@ -89,6 +89,9 @@ PAGE = 100
 # line (`> …`) is a reviewer's or an attempt's words, never the runner's.
 PHASE6_HEADING = "## Phase 6"
 RELEASE_HEADING = "## Phase 4b — loop rows, released"
+# A phase-6 re-mark block's heading begins like a release heading; a copy of `stage2.REMARK_MARKER`, pinned
+# by a test. Its rows renew the Phase 6 mark only; Status and Broke a test stay the real release row's.
+REMARK_MARKER = "(re-marked by phase 6"
 KEPT_FROM = re.compile(r"Kept from the loop record:[ \t]*")
 # The runner's state line in a released loop block; a copy of `stage2.STATE_KEY`, pinned by a test, so this
 # command reads nothing it does not carry itself.
@@ -631,11 +634,14 @@ def runner_state_line(line: str) -> bool:
 def released_problems(text: str) -> list[str]:
     """Released phase-4b loop rows that are unsettled or that phase 6 disagreed with; the latest row per id."""
     latest: dict[str, list[str]] = {}
+    marks: dict[str, str] = {}
     inside = False
+    remark = False
     problems: list[str] = []
     for line in text.splitlines():
         if line.startswith("## "):
             inside = line.startswith(RELEASE_HEADING)
+            remark = inside and REMARK_MARKER in line
             continue
         if inside and KEPT_FROM.fullmatch(line):
             inside = False
@@ -651,19 +657,23 @@ def released_problems(text: str) -> list[str]:
         if len(cells) != RELEASED_COLUMNS or not LOOP_ID.fullmatch(cells[0]):
             problems.append(f"an unrecognised table line in the released block: {line.strip()[:80]}")
             continue
-        latest[cells[0]] = cells
+        # A re-mark block renews the mark only; the row's Status stays the latest real release row's.
+        if not remark:
+            latest[cells[0]] = cells
+        marks[cells[0]] = cells[9]
     for loop_id, cells in latest.items():
+        mark = marks[loop_id]
         if not settled(cells[7]):
             problems.append(f"released loop row {loop_id} stands `{cells[7]}`, not fixed or rejected")
-        if cells[9].strip().lower() in {"—", "no answer", ""}:
+        if mark.strip().lower() in {"—", "no answer", ""}:
             problems.append(f"phase 6 has no answer for released loop row {loop_id}")
-        elif cells[9].strip().lower().startswith("disagree"):
+        elif mark.strip().lower().startswith("disagree"):
             problems.append(
                 f"phase 6 disagrees that the recorded status of released loop row {loop_id} holds: "
-                f"status `{cells[7][:80]}`, mark `{cells[9][:80]}`"
+                f"status `{cells[7][:80]}`, mark `{mark[:80]}`"
             )
-        elif not agreed(cells[9]):
-            problems.append(f"phase 6 has an unrecognised mark for released loop row {loop_id}: {cells[9][:80]}")
+        elif not agreed(mark):
+            problems.append(f"phase 6 has an unrecognised mark for released loop row {loop_id}: {mark[:80]}")
     return problems
 
 

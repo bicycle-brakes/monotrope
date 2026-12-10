@@ -11408,18 +11408,20 @@ def test_mark_request_includes_recorded_dispositions(world: World, fault: str) -
     """The listing retains the repair evidence and every recorded disposition."""
     with pytest.MonkeyPatch.context() as patch:
         if os.environ.get("STAGE2_PLANT_FAULT") == "1":
-            original_release = stage2.release
+            # review() reads the released rows through release_outcome (rerecheck-released-marks), so the
+            # planted omission goes there to reach the reviewer's request.
+            original_release = stage2.release_outcome
 
-            def faulty_release(root: Path, change: str) -> list[list[str]]:
-                released = original_release(root, change)
+            def faulty_release(root: Path, change: str) -> tuple[list[list[str]], str]:
+                released, outcome = original_release(root, change)
                 for row in released:
                     if fault == "broke-cell" and row[0] == "L1-1":
                         row[8] = ""
                     elif fault == "fixed-status" and row[0] == "L1-4":
                         row[7] = ""
-                return released
+                return released, outcome
 
-            patch.setattr(stage2, "release", faulty_release)
+            patch.setattr(stage2, "release_outcome", faulty_release)
         request = _mark_request(world)
     assert "Status: taken — test_a | Broke a test: yes" in request
     assert "Status: rejected — out of scope" in request
@@ -11543,7 +11545,7 @@ def test_review_holds_record_lock_through_release(world: World, monkeypatch: pyt
     """Criterion 3. Planted fault: the lock starts at the release and leaves the read record open to change."""
     world.write_record([("L1-1", "taken — test_a", "no")])
     world.script(codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree")])
-    real = {name: getattr(stage2, name) for name in ("read_record", "run_codex", "append", "release")}
+    real = {name: getattr(stage2, name) for name in ("read_record", "run_codex", "append", "release_outcome")}
     seen: list[str] = []
 
     def observe(where: str) -> None:
@@ -11564,11 +11566,16 @@ def test_review_holds_record_lock_through_release(world: World, monkeypatch: pyt
 
     def release(root, change):
         observe("the release, before the record is removed")
-        released = real["release"](root, change)
+        released = real["release_outcome"](root, change)
         observe("the release, after the record is removed")
         return released
 
-    for name, spy in (("read_record", read_record), ("run_codex", run_codex), ("append", append), ("release", release)):
+    for name, spy in (
+        ("read_record", read_record),
+        ("run_codex", run_codex),
+        ("append", append),
+        ("release_outcome", release),
+    ):
         monkeypatch.setattr(stage2, name, spy)
 
     commit_review_findings(world)
@@ -11629,7 +11636,9 @@ def test_review_releases_record_lock_on_exit(world: World) -> None:
     """Criterion 5. Planted fault: an exit keeps the lock, or the cleanup changes the outcome it reports."""
     world.write_record([("L1-1", "taken — test_a", "no")])
     seed_2a_session(world)
-    world.script(codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree")])
+    # A `disagree` mark keeps L1-1 askable on the already-released path below, so the failed marks
+    # call at the end still runs (an `agree` row is not asked again, spec [DETAIL] S-3 and S-12).
+    world.script(codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: disagree — it is covered")])
     commit_review_findings(world)
     assert world.run("review") == 0
     assert len(_beside_docs_gate(world.calls())) == 3 and not world.record().exists()
@@ -40827,3 +40836,278 @@ def test_doctrine_missing_review_prompt_marker_is_named() -> None:
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         places["review prompt gate"] = "The anchor was silently replaced."
     assert further_round_text_problems(places) == ["review prompt gate anchor is missing."]
+
+
+# ---------------------------------------------------------------------------
+# Re-marking released rows (plans/changes/rerecheck-released-marks)
+# ---------------------------------------------------------------------------
+
+REMARK_AUDIT = re.compile(
+    r"^Stage-2 call, \d{4}-\d{2}-\d{2}: review \(re-mark released rows\) · endpoint openai-codex · "
+    r"model gpt-6\.1-terra · leak check clean over \d+ files, \d+ commits, \d+ rules\.$",
+    re.M,
+)
+REMARK_HEADING_LINE = re.compile(
+    r"^## Phase 4b — loop rows, released \(re-marked by phase 6, \d{4}-\d{2}-\d{2}\)$", re.M
+)
+
+
+def old_release(world: World, marks: dict[str, str], *, status: str = FIXED, extra: str = "") -> list[list[str]]:
+    """Plant one old released block whose rows carry the given Phase 6 cells; commit it."""
+    planted = []
+    for ident, mark in marks.items():
+        cells = released_cells(ident, status, "no", f"finding of {ident}")
+        cells[9] = mark
+        planted.append(cells)
+    world.write_findings(released_block(planted) + extra)
+    commit_review_findings(world)
+    return planted
+
+
+def remark_calls(world: World) -> list[dict]:
+    return [call for call in world.calls("codex") if "Current mark:" in call["argv"][-1]]
+
+
+def remark_rows(text: str) -> list[list[str]]:
+    """The rows of every re-mark block of findings.md, in file order."""
+    found: list[list[str]] = []
+    inside = False
+    for line in text.splitlines():
+        if line.startswith("## "):
+            inside = REMARK_HEADING_LINE.fullmatch(line) is not None
+            continue
+        cells = stage2.split_row(line) if inside else None
+        if cells and len(cells) == 10 and stage2.LOOP_ID.fullmatch(cells[0]):
+            found.append(cells)
+    return found
+
+
+def test_remark_selects_unresolved_old_latest_rows(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 1. Planted fault: an unresolved old row (any mark class) is omitted, or an agreed one requested."""
+    old_release(
+        world,
+        {
+            "L1-1": "agree",
+            "L1-2": "—",
+            "L1-3": "no answer",
+            "L1-4": "disagree — still broken",
+            "L1-5": "maybe",
+            "L1-6": "",
+            "L1-7": "agree — fine",
+        },
+    )
+    answer = "\n".join(f"L1-{n}: agree" for n in range(2, 7))
+    world.script(codex=[codex_ok("T1", "No finding."), codex_ok("T1", answer)])
+    assert world.run("review") == 0
+    asked = remark_calls(world)
+    assert len(asked) == 1
+    prompt = asked[0]["argv"][-1]
+    for ident in ("L1-2", "L1-3", "L1-4", "L1-5", "L1-6"):
+        assert f"- {ident} [" in prompt, ident
+    for ident in ("L1-1", "L1-7"):
+        assert f"- {ident} [" not in prompt, ident
+    assert [row[0] for row in remark_rows(world.text())] == ["L1-2", "L1-3", "L1-4", "L1-5", "L1-6"]
+    assert "5 of 5 released rows re-marked" in capsys.readouterr().out
+
+
+def test_remark_excludes_agreed_rows_on_all_release_paths(world: World) -> None:
+    """Criterion 2. Planted fault: the already-released path asks an agreed row again."""
+    world.write_record([("L2-1", "taken — test_a", "no"), ("L2-2", "taken — test_a", "no")], number=2)
+    saved = world.record().read_text(encoding="utf-8")
+    block = stage2.release_block(saved, "")
+    block = re.sub(r"^(\| L2-1 \|.*)\| — \|$", r"\1| agree |", block, flags=re.M)
+    world.write_findings(block)
+    commit_review_findings(world)
+    world.script(codex=[codex_ok("T1", "No finding."), codex_ok("T1", "L2-2: agree")])
+    assert world.run("review") == 0
+    calls = world.calls("codex")
+    assert len(calls) == 2, "an agreed row, or an empty selection, caused another call"
+    asked = calls[1]["argv"][-1]
+    assert "- L2-2 [" in asked and "- L2-1 [" not in asked
+    assert not remark_calls(world) and not remark_rows(world.text())
+    assert stage2.latest_released_marks(world.text()) == {"L2-1": "agree", "L2-2": "agree"}
+
+
+def test_newly_released_rows_are_not_remarked(world: World) -> None:
+    """Criterion 3. Planted fault: a row released by this review is also asked by the re-mark call."""
+    old_release(world, {"L1-1": "—"})
+    world.write_record([("L2-1", "taken — test_a", "no")], number=2)
+    world.script(
+        codex=[
+            codex_ok("T1", "No finding."),
+            codex_ok("T1", "L2-1: disagree — not repaired"),
+            codex_ok("T1", "L1-1: agree"),
+        ]
+    )
+    assert world.run("review") == 0
+    calls = world.calls("codex")
+    assert len(calls) == 3
+    marks_prompt, remark_prompt = calls[1]["argv"][-1], calls[2]["argv"][-1]
+    assert "- L2-1 [" in marks_prompt and "- L1-1 [" not in marks_prompt
+    assert "- L1-1 [" in remark_prompt and "- L2-1 [" not in remark_prompt
+    assert [row[0] for row in remark_rows(world.text())] == ["L1-1"]
+    assert stage2.latest_released_marks(world.text()) == {"L1-1": "agree", "L2-1": "disagree — not repaired"}
+
+
+def test_scoped_review_does_not_remark_old_rows(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 4. Planted fault: a repair-scoped re-check asks to re-mark an old row."""
+    old_release(world, {"L1-1": "disagree — old"})
+    scoped = stage2.ReviewScope("Scope of this re-check: the repair only.", "scoped re-check of a..b; files: none")
+    monkeypatch.setattr(stage2, "review_scope", lambda *_args: scoped)
+    world.script(codex=[codex_ok("T1", "No finding."), codex_ok("T1", "L1-1: agree")])
+    assert world.run("review") == 0
+    assert len(world.calls("codex")) == 1
+    assert "re-mark" not in world.text() and not remark_rows(world.text())
+
+
+def test_remark_call_uses_verdict_thread_and_audited_prompt(world: World) -> None:
+    """Criterion 5. Planted fault: another thread, no audit line, a missing prompt part, or a second call."""
+    old_release(world, {"L1-1": "—", "L1-2": "disagree — old reason"})
+    world.script(codex=[codex_ok("T7", "No finding."), codex_ok("T7", "L1-1: agree\nL1-2: agree")])
+    assert world.run("review") == 0
+    calls = world.calls("codex")
+    assert len(calls) == 2, "the re-mark call was made more than once"
+    assert calls[1]["argv"][:3] == ["exec", "resume", "T7"], "the call did not resume the verdict thread"
+    prompt = calls[1]["argv"][-1]
+    assert stage2.MARK_FORMAT in prompt and prompt.endswith(stage2.READ_REQUEST)
+    assert f"| Status: {FIXED} | Broke a test: no | Current mark: —" in prompt
+    assert "Current mark: disagree — old reason" in prompt
+    text = world.text()
+    assert len(REMARK_AUDIT.findall(text)) == 1
+    assert text.index("review (re-mark released rows)") > text.index("Phase 6 verdict: codex T7")
+
+
+def test_remark_appends_exact_rows_and_preserves_history(world: World) -> None:
+    """Criterion 6. Planted fault: an old block changes, a cell besides the mark differs or `no answer` is missing."""
+    planted = old_release(world, {"L1-1": "disagree — old \\| reason", "L1-2": "—", "L1-3": "agree"})
+    planted[0][5] = "finding with a \\| pipe"
+    world.write_findings(released_block(planted))
+    commit_review_findings(world)
+    before = world.text()
+    world.script(codex=[codex_ok("T1", "No finding."), codex_ok("T1", "L1-1: agree")])
+    assert world.run("review") == 0
+    after = world.text()
+    assert after.startswith(before), "an earlier byte changed"
+    tail = after[len(before) :]
+    assert tail.index("Phase 6 verdict:") < tail.index("## Phase 4b — loop rows, released (re-marked by phase 6, ")
+    assert after.rstrip().endswith(stage2.REMARK_END)
+    assert "Re-marked on the phase 6 verdict codex T1; earlier blocks unchanged." in after
+    for marker in ("Rounds run", "Cut rounds", "Loop state", "Record digest", "Record identity", "Kept from"):
+        assert marker not in after[after.index("(re-marked by phase 6") :], marker
+    rows_ = remark_rows(after)
+    assert [row[0] for row in rows_] == ["L1-1", "L1-2"]
+    assert rows_[0][:9] == planted[0][:9] and rows_[0][9] == "agree"
+    assert rows_[1][:9] == planted[1][:9] and rows_[1][9] == "no answer"
+    # The re-mark block is no release: digest, identity and mark filling still find the real block.
+    assert stage2._last_release(after) == stage2._last_release(before)
+    assert stage2.findings_rows(after) == stage2.findings_rows(before)
+
+
+def test_remark_retries_no_answer_on_later_review(world: World) -> None:
+    """Criterion 7. Planted fault: a row recorded `no answer` is not requested by the next whole-change review."""
+    old_release(world, {"L1-1": "—", "L1-2": "—"})
+    world.script(codex=[codex_ok("T1", "No finding."), codex_ok("T1", "L1-1: agree")])
+    assert world.run("review") == 0
+    assert stage2.latest_released_marks(world.text()) == {"L1-1": "agree", "L1-2": "no answer"}
+    commit_review_findings(world)
+    world.script(codex=[codex_ok("T2", "No finding."), codex_ok("T2", "L1-2: agree")])
+    assert world.run("review") == 0
+    asked = remark_calls(world)
+    assert len(asked) == 2, "one re-mark call per review"
+    assert "- L1-1 [" in asked[0]["argv"][-1]
+    assert "- L1-2 [" in asked[-1]["argv"][-1] and "- L1-1 [" not in asked[-1]["argv"][-1]
+    assert stage2.latest_released_marks(world.text()) == {"L1-1": "agree", "L1-2": "agree"}
+    assert len(REMARK_HEADING_LINE.findall(world.text())) == 2
+
+
+def test_remark_empty_selection_does_nothing(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 8. Planted fault: a call, a block, an audit line or a message appears with nothing to re-mark."""
+    narrow = "| L1-9 | MAJOR | MAINT | base | src/app.py:1 | narrow | m | fixed — x | no |"
+    old_release(world, {"L1-1": "agree", "L1-2": "agree — fine"}, extra="\n" + narrow)
+    world.script(codex=[codex_ok("T1", "No finding.")])
+    assert world.run("review") == 0
+    assert len(world.calls("codex")) == 1
+    text = world.text()
+    assert not REMARK_HEADING_LINE.search(text) and "re-mark" not in text
+    assert "re-marked" not in capsys.readouterr().out
+
+
+def test_remark_failure_preserves_verdict_and_marks(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criterion 9. Planted fault: a failed re-mark call fails the review, changes a mark or is silent."""
+    old_release(world, {"L1-1": "disagree — old", "L1-2": "—"})
+    before = world.text()
+    world.script(codex=[codex_ok("T1", "No finding."), codex_ok("T1", "", exit=1)])
+    capsys.readouterr()
+    assert world.run("review") == 0
+    after = world.text()
+    assert re.search(r"^Phase 6 verdict: codex T1, ", after, re.M)
+    assert after.startswith(before) and not REMARK_HEADING_LINE.search(after)
+    assert stage2.latest_released_marks(after) == {"L1-1": "disagree — old", "L1-2": "—"}
+    assert "re-marking 2 released rows failed" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("answer", "returned"),
+    [("L1-1: agree\nL1-2: disagree — still wrong\nL9-9: agree\nL1-1: disagree — twice", 2), ("no marks here", 0)],
+    ids=["partial", "unparsed"],
+)
+def test_remark_reports_requested_and_returned_counts(
+    world: World, capsys: pytest.CaptureFixture[str], answer: str, returned: int
+) -> None:
+    """Criterion 10. Planted fault: the count includes an unrequested id, a repeat, or the wrong total."""
+    old_release(world, {"L1-1": "—", "L1-2": "—", "L1-3": "—"})
+    world.script(codex=[codex_ok("T1", "No finding."), codex_ok("T1", answer)])
+    assert world.run("review") == 0
+    assert f"review: {returned} of 3 released rows re-marked" in capsys.readouterr().out
+    rows_ = remark_rows(world.text())
+    assert [row[0] for row in rows_] == ["L1-1", "L1-2", "L1-3"], "the block must repeat every requested row"
+    assert sum(row[9] == "no answer" for row in rows_) == 3 - returned
+
+
+def test_remark_block_is_skipped_by_counting_readers(world: World) -> None:
+    """A re-mark block is no round and no row: the counting readers and the mark filler pass over it."""
+    planted = old_release(world, {"L1-1": "—"})
+    base = world.text()
+    remark = (
+        "## Phase 4b — loop rows, released (re-marked by phase 6, 2026-12-10)\n\n"
+        "Re-marked on the phase 6 verdict codex T1; earlier blocks unchanged.\n\n"
+        + stage2.render_table(stage2.RELEASED_COLUMNS, [[*planted[0][:9], "agree"]])
+        + "\n\n"
+        + stage2.REMARK_END
+    )
+    planted_text = base + "\n" + remark + "\n"
+    assert stage2.REMARK_HEADING.fullmatch(remark.splitlines()[0])
+    assert stage2._last_release(planted_text) == stage2._last_release(base)
+    assert stage2.findings_rows(planted_text) == stage2.findings_rows(base)
+    assert stage2.rounds_run(None, planted_text) == stage2.rounds_run(None, base)
+    assert stage2_runs.measure(planted_text).loop_rows == stage2_runs.measure(base).loop_rows == 1
+    assert stage2_runs.measure(planted_text).disagree == stage2_runs.measure(base).disagree
+    world.findings.write_text(planted_text, encoding="utf-8")
+    stage2.fill_marks(world.findings, ["L1-1"], {"L1-1": "disagree — later"})
+    written = world.text()
+    assert written.endswith(remark + "\n"), "fill_marks rewrote the re-mark block"
+    assert "disagree — later" in written.split(stage2.REMARK_END)[0]
+    assert stage2.latest_released_marks(written)["L1-1"] == "agree"
+
+
+def test_scope_reader_and_queue_read_the_newest_mark() -> None:
+    """The scope reader takes a re-mark `disagree` and lifts an earlier one with a re-mark `agree` (F1-5)."""
+    cells = released_cells("L1-1", FIXED, "no", "f")[:9]
+    old = "\n\n".join(
+        [
+            "## Phase 6 — Codex, 2026-12-09",
+            "Codex reported no finding.",
+            stage2.RELEASE_HEADING + " 2026-12-09",
+            stage2.render_table(stage2.RELEASED_COLUMNS, [[*cells, "agree"]]),
+        ]
+    )
+    remark = (
+        "\n\n## Phase 4b — loop rows, released (re-marked by phase 6, 2026-12-10)\n\n"
+        + stage2.render_table(stage2.RELEASED_COLUMNS, [[*cells, "disagree — x"]])
+        + "\n\n"
+        + stage2.REMARK_END
+        + "\n"
+    )
+    assert stage2._disputed_loop_rows(old + remark, 1) == ["L1-1"]
+    lifted = old.replace("| agree |", "| disagree — x |") + remark.replace("disagree — x", "agree")
+    assert stage2._disputed_loop_rows(lifted, 1) == []

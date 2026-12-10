@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-10
 last_reviewed: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-s37r
@@ -36,17 +36,17 @@ Explore fallback: Stage 1 used the Claude Code plan endpoint with `claude-haiku-
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_remark_selects_unresolved_old_latest_rows — an eligible row is omitted or latest selection is wrong.
-- 2: not yet written tests/test_stage2.py::test_remark_excludes_agreed_rows_on_all_release_paths — an agreed row is requested.
-- 3: not yet written tests/test_stage2.py::test_newly_released_rows_are_not_remarked — a newly released ID appears twice.
-- 4: not yet written tests/test_stage2.py::test_scoped_review_does_not_remark_old_rows — scoped review requests an old row.
-- 5: not yet written tests/test_stage2.py::test_remark_call_uses_verdict_thread_and_audited_prompt — the thread, audit, prompt or call count differs.
-- 6: not yet written tests/test_stage2.py::test_remark_appends_exact_rows_and_preserves_history — history or non-mark cells change, or an omitted ID lacks `no answer`.
-- 7: not yet written tests/test_stage2.py::test_remark_retries_no_answer_on_later_review — an omitted row is not requested later.
-- 8: not yet written tests/test_stage2.py::test_remark_empty_selection_does_nothing — a call, block or message appears.
-- 9: not yet written tests/test_stage2.py::test_remark_failure_preserves_verdict_and_marks — failure changes marks, fails review or is silent.
-- 10: not yet written tests/test_stage2.py::test_remark_reports_requested_and_returned_counts — the report or counts differ.
-- 11: not yet written tests/test_enqueue_pr.py::test_released_remark_latest_row_controls_admission — an earlier mark controls admission over the latest.
+- 1: tests/test_stage2.py::test_remark_selects_unresolved_old_latest_rows — an eligible row is omitted or latest selection is wrong.
+- 2: tests/test_stage2.py::test_remark_excludes_agreed_rows_on_all_release_paths — an agreed row is requested.
+- 3: tests/test_stage2.py::test_newly_released_rows_are_not_remarked — a newly released ID appears twice.
+- 4: tests/test_stage2.py::test_scoped_review_does_not_remark_old_rows — scoped review requests an old row.
+- 5: tests/test_stage2.py::test_remark_call_uses_verdict_thread_and_audited_prompt — the thread, audit, prompt or call count differs.
+- 6: tests/test_stage2.py::test_remark_appends_exact_rows_and_preserves_history — history or non-mark cells change, or an omitted ID lacks `no answer`.
+- 7: tests/test_stage2.py::test_remark_retries_no_answer_on_later_review — an omitted row is not requested later.
+- 8: tests/test_stage2.py::test_remark_empty_selection_does_nothing — a call, block or message appears.
+- 9: tests/test_stage2.py::test_remark_failure_preserves_verdict_and_marks — failure changes marks, fails review or is silent.
+- 10: tests/test_stage2.py::test_remark_reports_requested_and_returned_counts — the report or counts differ.
+- 11: tests/test_enqueue_pr.py::test_released_remark_latest_row_controls_admission — an earlier mark controls admission over the latest.
 
 ## Do not touch
 
@@ -55,3 +55,5 @@ Do not change queue policy, review scope selection, historical released blocks, 
 ## Time used
 
 2026-12-10 16:44:55–16:47:31 UTC, 156 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-10 22:17:02–22:24:37 UTC, 455 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-10 22:25:29–23:07:18 UTC, 2508 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
