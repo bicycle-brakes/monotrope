@@ -3314,7 +3314,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | BLOCKER | SPEC | base | scripts/stage2.py:17215, scripts/stage2.py:17367, scripts/stage2.py:17720 | Each focused lens runs as a separate invocation, and an accepted finding from an earlier lens must be repaired before the next lens runs. The later lens then reads the current diff, so a repair between lenses makes the focused round review different revisions. All lenses must review one frozen revision before repairs begin. Mechanism: focused-round-revision-drift; Choke point: review_loop | Codex | taken — every lens of a focused round reads the one revision frozen when the round starts (spec Terms, "Round"); no repair is asked for or admitted until the last lens of that round has answered | — |
+| P6-1 | BLOCKER | SPEC | base | scripts/stage2.py:17215, scripts/stage2.py:17367, scripts/stage2.py:17720 | Each focused lens runs as a separate invocation, and an accepted finding from an earlier lens must be repaired before the next lens runs. The later lens then reads the current diff, so a repair between lenses makes the focused round review different revisions. All lenses must review one frozen revision before repairs begin. Mechanism: focused-round-revision-drift; Choke point: review_loop | Codex | fixed — tests/test_stage2.py::test_focused_round_continues_with_taken_findings, tests/test_stage2.py::test_focused_round_refuses_repair_until_all_lenses_answer, tests/test_stage2.py::test_focused_round_keeps_its_input_between_lenses | — |
 
 Reviewed commit: c5c7759486ab77fbfd9bededdc97ba6d931fc23f
 
@@ -3322,3 +3322,7 @@ Phase 6 budget route: authorization maintainer-2026-12-09-3 · mechanism Fourth 
 
 Phase 6 verdict: codex 01a25d97-ec4e-7171-b681-c2c4eb50bbd0, 2026-12-10
 Reviewer session: codex 01a25d97-ec4e-7171-b681-c2c4eb50bbd0 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1521 files, 7338 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged

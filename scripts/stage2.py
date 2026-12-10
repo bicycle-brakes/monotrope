@@ -16107,6 +16107,11 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
     refuse_preexisting(root, allowed)
     record = read_record(change, root)
     current = ctx.findings.read_text(encoding="utf-8") if ctx.findings.exists() else ""
+    state = None
+    if not restarted_fresh(record, current) and STATE_LINE.search(record or current):
+        state = read_state(record, current)
+    if _focused_lenses_pending(state):
+        raise Refused("the focused round is incomplete; finish every lens before repairing its findings.")
     resolved = resolve_finding_rows(record, current)
     taken, waiting = repair_targets(ctx, record, current, resolved=resolved)
     if waiting:
@@ -16604,6 +16609,15 @@ def _focused_snapshot(root: Path, change: str, policy: dict, reported: dict | No
     for note in substitutions:
         print(f"review-loop: substituted seat: {note}", file=sys.stderr)
     return {"free": {}, "paid": {}, "consumed": [], "lenses_run": state}
+
+
+def _focused_lenses_pending(state: dict | None) -> bool:
+    """The focused round ends only after every scheduled lens has answered."""
+    lenses = (state or {}).get("lenses_run")
+    if not isinstance(lenses, dict):
+        return False
+    consumed = set(state["consumed"])
+    return any(f"lens:{name}" not in consumed for name in lens_order(lenses))
 
 
 def _focused_round_pending(state: dict | None) -> bool:
@@ -17177,8 +17191,6 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
     # A taken row without its `Broke a test` mark waits for a repair, not for a decision: it holds the
     # loop as before, except on a consumed ladder, which names `repair` (next-step rule).
     awaiting_repair: str | None = None
-    if record is not None:
-        awaiting_repair = taken_awaiting_refusal(record_rows(record), "decide them first")
     findings_text = ""
     findings_path = folder_of(root, change) / "findings.md"
     if findings_path.exists():
@@ -17197,11 +17209,15 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
     # The snapshot before the stops: a released block without the runner's snapshot is refused here,
     # never read as a finished run (DL-A-2 of the deep review).
     state = None if restarted_fresh(record, findings_text) else read_state(record, findings_text)
+    focused_pending = _focused_lenses_pending(state)
+    if record is not None and not focused_pending:
+        awaiting_repair = taken_awaiting_refusal(record_rows(record), "decide them first")
     # After a maintainer's restart the stops read only the rounds that followed it (restart amendment).
     floor = restart_floor(findings_text)
     history = {number: rows for number, rows in history_rounds(record, findings_text).items() if number > floor}
     for rows in history.values():
-        awaiting_repair = taken_awaiting_refusal(rows, "decide them first") or awaiting_repair
+        if not focused_pending:
+            awaiting_repair = taken_awaiting_refusal(rows, "decide them first") or awaiting_repair
     # A round that found nothing has a heading but no row: it is counted by its heading.
     last = max(max(history, default=0), rounds_run(record, findings_text))
     if last > floor:
@@ -17212,7 +17228,8 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
         ):
             raise CleanStop(f"round {last} was clean: every row was decided and none accepted; the loop stops.")
         if (
-            last in history
+            not focused_pending
+            and last in history
             and last - 1 in history
             and fix_r_only(history[last], last)
             and fix_r_only(history[last - 1], last - 1)
@@ -17348,7 +17365,7 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
         unrepaired = [
             row[0] for number in sorted(history) for row in history[number] if row[7].lower().startswith("taken")
         ]
-        if unrepaired:
+        if unrepaired and stage["kind"] != "focused":
             raise Refused(
                 f"taken rows are not repaired yet ({', '.join(unrepaired)}); run `repair` and make `make verify` "
                 "green before the next round starts."
@@ -17717,7 +17734,13 @@ def _review_round(
     saved: dict[str, str] = {}
     resume_notes: list[str] = []
     if chunked:
-        whole = free_input if free else change_diff(root)
+        if stage["kind"] == "focused":
+            lenses_run = state["lenses_run"]
+            if "focused_input" not in lenses_run:
+                lenses_run["focused_input"] = change_diff(root)
+            whole = lenses_run["focused_input"]
+        else:
+            whole = free_input
         chunks, expected_units = review_diff_chunks(whole or "")
         diff = chunks[0]["text"]
         cut_note = free_cut or None

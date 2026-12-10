@@ -40373,3 +40373,60 @@ def test_explore_scrubs_stored_key_from_failed_call(
     captured = capsys.readouterr()
     assert "short-key" not in captured.out + captured.err
     assert "short-key" not in world.research.read_text()
+
+
+def test_focused_round_continues_with_taken_findings(world: World) -> None:
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    world.script(
+        pi=[
+            {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+            {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+            {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+        ]
+    )
+    assert world.run("review-loop") == 0
+    decide_record(world, status="taken — needs repair")
+    world.script(pi=[{"stdout": "No finding."}, {"stdout": "No finding."}])
+    assert world.run("review-loop") == 0, "a taken row must not interrupt the focused round"
+
+
+def test_focused_round_refuses_repair_until_all_lenses_answer(
+    world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    world.script(
+        pi=[
+            {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+            {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+            {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+        ]
+    )
+    assert world.run("review-loop") == 0
+    decide_record(world, status="taken — needs repair")
+    monkeypatch.setattr(stage2, "refuse_preexisting", lambda *_args: None)
+    assert world.run("repair") == 2, "repair must wait for the remaining focused lenses"
+    assert "finish every lens" in capsys.readouterr().err
+    assert not world.calls("codex"), "repair started before the focused round ended"
+
+
+def test_focused_round_keeps_its_input_between_lenses(world: World) -> None:
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    path = world.root / "src" / "revision.py"
+    path.write_text("first_revision = True\n", encoding="utf-8")
+    world.script(
+        pi=[
+            {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+            {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+            {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+        ]
+    )
+    assert world.run("review-loop") == 0
+    decide_record(world, status="rejected — noise")
+    path.write_text("second_revision = True\n", encoding="utf-8")
+    before = len(world.reviews("pi"))
+    world.script(pi=[{"stdout": "No finding."}, {"stdout": "No finding."}])
+    assert world.run("review-loop") == 0
+    for call in world.reviews("pi")[before:]:
+        prompt = prompt_of(call)
+        assert "+first_revision = True" in prompt
+        assert "+second_revision = True" not in prompt
