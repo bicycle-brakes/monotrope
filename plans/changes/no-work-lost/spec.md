@@ -79,3 +79,39 @@ Checkpoint work is pushed promptly and a read-only inventory exposes work not ye
 [DETAIL] Inventory counts non-ignored untracked files separately as well as tracked changes: a new untracked file can be real work, and the maintainer's tracked-file minimum remains covered (`decisions.md`).
 
 [DETAIL] If the live origin hash is unavailable locally, the inventory reports the comparison as not measured instead of fetching or guessing: this preserves read-only behavior and avoids a false clean result.
+
+The Flash spec round of 2026-12-10 (deepseek-v4.1-flash, 38 rows) raised ten questions; the orchestrator answered each once below during night run 2026-12-10-a. The rows that ask the same question point to the row named here.
+
+[DETAIL] F1-1: **An owned lane branch** is the branch HEAD names when the runner's checkout is a linked worktree registered under `<main checkout>/.claude/worktrees/` and that branch is neither `main` nor `master`. Its name need not match the change. The primary checkout on any branch, a worktree outside `.claude/worktrees/`, `main`, `master` and a detached HEAD are not owned: the runner skips the push and prints one skip line naming the reason. Reason: the 2026-12-10 incident was lane worktrees whose commits never reached origin. A lane on a freely named branch (WORKFLOW §3 rule 2) must still push, and the primary checkout is the maintainer's.
+
+[DETAIL] F1-2: **The inventory's branch set** is every local branch except `main`, `master` and those under `backup/`. It does not depend on worktrees, so a lane branch whose worktree was removed is still named. The excluded `backup/` branches appear as one count line and never change the exit code. Reason: the maintainer found the local-only branches by listing branches, and the `backup/` branches are kept local on purpose. Where `decisions.md` keys the listing to worktrees, this criterion-8 reading prevails: the output has a branch section and a worktree section (answers F3-4).
+
+[DETAIL] F2-3: **The missing-commit count** of a branch is `git rev-list --count <branch> --not <every advertised origin head hash>`. That is the commits reachable from the branch and from no head origin advertises. One rule serves an absent branch and an ahead branch. A branch counts as "ahead" or "missing work" when its count is above 0. A branch absent on origin with count 0 is listed as absent, does not change the exit code, and is not counted as missing work. Reason: a lane freshly cut from `main` holds nothing that origin lacks.
+
+[DETAIL] F2-7: **Exit precedence is 2 over 1 over 0, and nothing measured is withheld.** Every measured finding is printed even when something else could not be measured. An unmeasured comparison is named with "not measured" and its reason, and then the exit is 2. A branch known to be absent whose count cannot be measured (an advertised hash missing locally) is named as absent with "count not measured", and the exit is 2. Reason: one wake with origin down must not hide the dirty worktrees this change exists to surface (answers F1-4 and F4-3).
+
+[DETAIL] F1-3: **The inventory's worktree set** is every non-bare record of `git worktree list --porcelain`, the primary checkout included. Reason: the long-untracked draft of 2026-12-06 sat in the primary checkout.
+
+[DETAIL] F2-6: **Unusual worktree records do not make the run exit 2 by themselves.**
+- A registration whose directory is gone is named "registered, directory missing, not measured" and does not change the exit code. Stale registrations are normal in this repository (`scripts/machine_facts.py` counts them).
+- A worktree on a detached HEAD, or on a branch without a local ref, is measured for its status like any other and shown as detached.
+- Only a `git status` that fails on an existing directory is unmeasured, and that makes the exit 2.
+
+[DETAIL] F1-8: **The two worktree counts** come from `git status --porcelain=v1 -z --untracked-files=all --no-renames`.
+- Tracked work counts one per entry whose status is not `??`. A rename therefore counts as a deletion plus an addition, and a staged-then-edited file (`MM`) counts once.
+- Untracked work counts one per untracked file, so a directory holding three new files counts 3.
+- Ignored files are not listed and not counted.
+- Reason: the per-file unit matches `scripts/pr_sync.py`, and `--no-renames` keeps one entry per path.
+
+[DETAIL] F1-7: **No read changes any index.** Every git call of the inventory runs with `GIT_OPTIONAL_LOCKS=0`, as `scripts/stage2_research_history.py` already does. The read-only test compares the bytes of every worktree's index file, plus the refs, before and after a run. Reason: a plain `git status` rewrites another worktree's index stat cache, which is a write into another lane.
+
+[DETAIL] F1-5: **A failed push is reported first on standard error, as one line naming the branch and git's last error line.**
+- A loop record for the change and this worktree may already exist under the runner's state directory. Then the same text is also appended to it as its own prose paragraph, beginning `Checkpoint push failed (<UTC time>):`, and never as a table row.
+- When no record exists, none is created.
+- A failed append to the record gets a second standard-error line and never fails the checkpoint.
+- The criterion-4 test checks both cases. It also checks that the record's rows parse unchanged after the append.
+- Reason: draft, plan and implement checkpoints have no loop record, and inventing one would collide with the review loop's own lifecycle.
+
+[DETAIL] F1-6: **The orchestrator pushes its own hand commits immediately**, with `git push origin HEAD:refs/heads/<branch>` and never a bare `git push`. This is the same target rule as the runner's. A failed push goes into the run's handover. The next wake retries it before that lane's next job. The instruction stands in `docs/WORKFLOW.md`, "Night runs", and in `prompts/04b-review-loop.md`.
+
+[DETAIL] F4-6: **"The handover" in criterion 13** is the handover file the ending session writes under `docs/journal/handover/`. The documented routine is prose in `docs/WORKFLOW.md`, for the session handover and the night-run end: run the inventory and paste its whole output, or its unmeasured state, into that file. `templates/handover.md`, `scripts/handover_schema.py` and `tools/claude-code/hooks/handover.sh` stay unchanged in this slice. Reason: the hook is a protected area, and a schema field would be a handover-convention change of its own.
