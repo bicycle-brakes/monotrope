@@ -2146,8 +2146,20 @@ The phase-6 reviewer writes its verdict first: the table, and under it the line
 resumed reviewer; an Opus reviewer writes its own). Only then does
 `release-loop` carry every loop row into `findings.md` with the reviewer its
 round had, and the reviewer marks each row in its `Phase 6` column, `agree` or
-`disagree — <reason>`. Nothing is netted: the reviewer's view of the loop's
-rows is the information.
+`disagree — <reason>`. The mark judges the row's recorded disposition, its
+Status cell, alone: `agree` means the recorded status holds and `disagree`
+means it does not (for a fixed row, no fault of the finding remains; for a
+rejected row, the finding needs no repair; for a released `taken` row with a
+filled `Broke a test` cell, the recorded repair holds). A wrong recorded reason
+or a named test that does not exercise the fault changes no mark. The `Broke a
+test` cell records the repair run's evidence and is no finding of its own: its
+value alone, `yes` or `no`, changes no mark. A
+`disagree` mark prevents queue admission: the queue check refuses the row, and
+a historical mark is neither rewritten nor reinterpreted. A row that still
+stands `taken` is refused as well, whatever its mark: only `fixed` and
+`rejected` are settled. The queue check also refuses a released row whose
+`Phase 6` cell is `—`, `no answer` or empty, and one whose mark it does not
+recognise.
 
 The phase-6 verdict is requested in English (`Answer in English.` in
 `prompts/06-review.md`; bead coding-harness-tscc). The runner checks a valid
