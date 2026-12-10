@@ -3345,3 +3345,21 @@ Reviewer session: codex 01a25f83-88de-70d1-a0e1-ac0a7881f85a — a fresh session
 Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1521 files, 7383 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/review-fewer-rounds/design.md, plans/changes/review-fewer-rounds/plan.md, plans/changes/review-fewer-rounds/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1521 files, 7390 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | implementation | scripts/stage2.py:16690; scripts/stage2_review_lenses.py:497 | An accepted MINOR logic defect reported as MAINT with status `taken` and no category is classified as maintainability. It can therefore permit the minor-only early end without repair; the same fallback can let an unrepaired free-round defect pass phase 6. Classification must follow the defect’s nature. Mechanism: dimension-as-defect-category; Choke point: scripts/stage2.py:_decision_row (criteria 9, 12, 13) | Codex | open | — |
+| P6-2 | MAJOR | SPEC | implementation | scripts/stage2.py:16850; scripts/stage2.py:16909; scripts/stage2_review_lenses.py:431 | The observation builder ignores recorded defect groups and primary lenses: it counts each taken row separately under its reporting lens, and omits deferred accepted rows. For example, two accepted rows assigned to one defect by different seats become two singleton defects instead of one shared defect. The resulting share and live re-review decision can be wrong; the model report also attributes out-of-lens rows to the reporting lens. Mechanism: observations-ignore-triage-provenance (criteria 7, 8, 11, 18) | Codex | open | — |
+| P6-3 | MAJOR | SPEC | implementation | scripts/stage2_review_lenses.py:1086; scripts/stage2_review_lenses.py:1224; scripts/stage2_review_lenses.py:1272 | Calibration export accepts caller-supplied records and treats `complete: true` as proof of completion without checking the recorded seats, triage or phase-6 verdict. A record with no lenses or review evidence can therefore count toward the ten complete shadow changes, producing a misleading calibration report. Mechanism: calibration-trusts-unverified-completion (criterion 10) | Codex | open | — |
+| P6-4 | MAJOR | SPEC | implementation | scripts/stage2_review_lenses.py:1025 | The weekly cleanup report assigns a change to the week when its `findings.md` was first added to main. If that file was merged in an earlier planning change and deferred findings were merged later, those findings are assigned to the earlier week and omitted from the week in which the change actually merged. Mechanism: cleanup-uses-file-creation-week (criterion 21) | Codex | open | — |
+
+Reviewed commit: 604cf5f45dea3f2c6dc27184af0a6245c3e1ac9f
+
+Phase 6 budget route: authorization maintainer-2026-12-10-2 · mechanism Sixth verdict P6-1 repaired: every field of the review policy is type-checked and a malformed field is refused by name before any model call · repair revision 604cf5f45dea3f2c6dc27184af0a6245c3e1ac9f
+
+Phase 6 verdict: codex 01a25fae-db33-7640-bb46-f1ce36d7cf3f, 2026-12-10
+Reviewer session: codex 01a25fae-db33-7640-bb46-f1ce36d7cf3f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
