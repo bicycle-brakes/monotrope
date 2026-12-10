@@ -919,6 +919,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/research.md`](changes/ontology-relation-layer/research.md) | draft | none | 2026-11-18 | coding-harness-kpo7 |
+| [`changes/pi-pin-1-8-0/research.md`](changes/pi-pin-1-8-0/research.md) | draft | none | 2026-12-10 | coding-harness-r2cn |
 | [`changes/question-frontier/decisions.md`](changes/question-frontier/decisions.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/findings.md`](changes/question-frontier/findings.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/plan.md`](changes/question-frontier/plan.md) | draft | partial | 2026-12-05 | coding-harness-e4zd |
