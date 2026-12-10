@@ -2246,7 +2246,7 @@ Stage-2 call, 2026-12-11: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F6-1 | MAJOR | MAINT | implementation | scripts/stage2.py:14878 | If saving answer evidence fails after an implement attempt creates an ignored file, the recovery snapshot omits that file, but baseline restoration deletes it. The run therefore loses the attempt’s work despite reporting a saved recovery ref. Mechanism: evidence-failure-ignored-file-loss; Choke point: run_attempts | Codex | open | — |
+| F6-1 | MAJOR | MAINT | implementation | scripts/stage2.py:14878 | If saving answer evidence fails after an implement attempt creates an ignored file, the recovery snapshot omits that file, but baseline restoration deletes it. The run therefore loses the attempt’s work despite reporting a saved recovery ref. Mechanism: evidence-failure-ignored-file-loss; Choke point: run_attempts | Codex | rejected — moved to coding-harness-242c by the maintainer's cut (2026-12-10, relayed by the watch session); the path stands unchanged on origin/main (plan_baseline_restore with ignored_before, then save_attempt without the ignored files), so this change does not introduce it | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
