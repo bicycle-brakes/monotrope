@@ -155,3 +155,7 @@ None open. The agent chose the following reversible details and recorded why:
   between digest verification and execution.
 - [DETAIL] Set phase 4's appetite to two hours including repair; stop and report
   remaining work at that limit. Neither research nor the answer sets an appetite.
+
+[DETAIL] F-7: **The digest is a literal inside the dispatched command** (reading a). Preparation computes the launcher's SHA-256 and writes the 64 hex characters into the typed line itself, which Terminal holds in memory, so a process that rewrites the launcher cannot rewrite the expected digest; the 64 bytes count against criterion 1's budget, and a test rewrites the launcher after preparation and requires the check to refuse it.
+
+[DETAIL] F-8: **The typed line is one `/bin/sh -c '<check>'` call whose single-quoted body uses POSIX sh grammar only** (no `==`, no `!`, no `#`), so zsh, bash and fish all pass the body to `/bin/sh` unchanged; the body computes the digest with the absolute `/usr/bin/shasum -a 256`, compares it with `=` and then runs the launcher; the stand-in harness runs the typed line through `zsh -i -c` as well as `/bin/sh -c` when zsh is installed, so a grammar only one shell accepts goes red.
