@@ -2097,3 +2097,20 @@ Reviewed commit: 5c6d7035b5f063b679976fa8679c8aff1c644eb4
 
 Phase 6 verdict: codex 01a25de8-7b93-7c63-94a8-76a99ed3c59b, 2026-12-10
 Reviewer session: codex 01a25de8-7b93-7c63-94a8-76a99ed3c59b — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding phase-6 block has no finding row · leak check clean over 1532 files, 7419 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_stage2.py::test_scoped_doctrine_rejects_contradictions — fault: adds a statement requiring every phase-6 re-check to read the whole diff, contradicting the scoped-review rule — catches without switch: yes.
+
+Reviewed commit: 71b951751d9bce0f77aead42e5e9a6816f490508
+
+Phase 6 verdict: codex 01a25fff-96b5-75f3-b1c0-13ca6f0ad49c, 2026-12-10
+Reviewer session: codex 01a25fff-96b5-75f3-b1c0-13ca6f0ad49c — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
