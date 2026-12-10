@@ -2040,7 +2040,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F-1 | MAJOR | SPEC | base | scripts/stage2.py:2254 | If admission refuses the first declared route, `preflight` raises before the route walk starts. For example, a refused Sonnet implementation route stops instead of trying the declared Codex route on another endpoint, and the notice does not identify the refused route label. The same early check affects spec review, draft and repair. Mechanism: preflight-blocks-fallback; Choke point: preflight (criterion 6) | Codex | taken — an admission refusal of the first declared route is an event of the route walk like a refusal of any later route: the walk announces it with the refused route's label and advances to a later route that declares `refused`; this holds for every verb that walks routes (spec review, draft, implement, repair, explore, review), one test per verb; checks that concern the change and not a route (the change folder, the leak check) stay ahead of the walk | — |
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:2254 | If admission refuses the first declared route, `preflight` raises before the route walk starts. For example, a refused Sonnet implementation route stops instead of trying the declared Codex route on another endpoint, and the notice does not identify the refused route label. The same early check affects spec review, draft and repair. Mechanism: preflight-blocks-fallback; Choke point: preflight (criterion 6) | Codex | fixed — tests/test_model_registry_routes.py::test_first_refused_route_advances_for_each_verb | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -2050,3 +2050,128 @@ Reviewed commit: e4e8660e5056be04afc423f5025d914914b7973c
 
 Phase 6 verdict: codex 01a25f14-d27c-72e3-985e-484c7325ba6a, 2026-12-10
 Reviewer session: codex 01a25f14-d27c-72e3-985e-484c7325ba6a — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1522 files, 7371 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +17 -6
+> - `tests/test_model_registry_routes.py` +73 -0
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 312 lines of this gate left out …]
+>             ("claude-sonnet-5-5", (), 2),
+>         ],
+>     )
+>     def test_an_undeclared_repair_endpoint_refuses_before_call(
+>         world: World, missing: str, options: tuple[str, ...], calls_before: int
+>     ) -> None:
+>         """Criterion 9. Planted fault: no declaration check before a Codex or a Sonnet attempt."""
+>         repair_world(world)
+>         script_repair(world, [{"stdout": "first"}, {"stdout": "second"}, repair_step()], make=[{"stdout": "green\n"}] * 3)
+>         drop_declared_model(world, "claude-code-plan" if missing.startswith("claude") else "openai-codex", missing)
+>         git(world.root, "add", "-A")
+>         git(world.root, "commit", "--quiet", "-m", "drop a declared model")
+> >       assert world.run("repair", "demo", *options) == 2
+> E       AssertionError: assert 0 == 2
+> E        +  where 0 = run('repair', 'demo', *())
+> E        +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-afupsrxl/pytest-of-mikypiky/...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:15850: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> stage2: route codex (openai-codex · gpt-6.1-terra) was refused by admission (the endpoint openai-codex does not list the model gpt-6.1-terra); the next declared route on another endpoint runs.
+> stage2: route stage-1 for step repair runs because admission refused the previous route.
+> INFO  (1):
+>   - leak check clean: 35 files, 5 commits, 1 rules, 1 prompt texts
+> repair: the attempt's protected answer is saved at /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-afupsrxl/pytest-of-mikypiky/pytest-1/popen-gw4/test_an_undeclared_repair_endp0/repo/.git/stage2/attempts/demo/attempt-2-20261210T084921175928Z-fd6b677c.md
+> repair: verified and committed · route stage-1 · attempt 2
+> ----------------------------- Captured stderr call -----------------------------
+> preflight: repair · document gates over the starting tree, before any model call; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report)
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> [verify-lock] admitted
+> [verify-lock] available memory cannot be measured; proceeding without a reading
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=69818) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:29307: DeprecationWarning: This process (pid=69840) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_an_endpoint_the_declaration_does_not_clear_refuses[no-framework-spec-review-claude-code-plan]
+> FAILED tests/test_stage2.py::test_an_endpoint_the_declaration_does_not_clear_refuses[no-residency-spec-review-claude-code-plan]
+> FAILED tests/test_stage2.py::test_an_endpoint_the_declaration_does_not_clear_refuses[missing-spec-review-claude-code-plan]
+> FAILED tests/test_stage2.py::test_an_endpoint_the_declaration_does_not_clear_refuses[no-model-spec-review-claude-code-plan]
+> FAILED tests/test_stage2.py::test_an_undeclared_repair_endpoint_refuses_before_call[gpt-6.1-terra-options0-0]
+> 5 failed, 8686 passed, 17 skipped, 6 warnings in 1116.97s (0:18:36)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 98614 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-routes/attempt-1-20261210T083736639567Z-f4a0a528.md
+> ````
+
+Stage-2 call, 2026-12-10: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason the previous attempt's post-run check failed · leak check clean over 1522 files, 7372 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged

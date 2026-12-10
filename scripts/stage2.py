@@ -2260,6 +2260,7 @@ def preflight(
     admission_problem: Callable[[Path, str], str | None] | None = None,
     purpose: str = "review_ladder",
     data_class: str = "framework",
+    route_walk_admission: bool = False,
 ) -> Context:
     """The refusals that precede everything else: change, artefacts and declaration.
 
@@ -2281,11 +2282,15 @@ def preflight(
         except (OSError, UnicodeDecodeError) as error:
             raise Refused(f"plans/changes/{change}/{name} cannot be read.") from error
     problem = (
-        admission_problem(root, endpoint[1])
-        if admission_problem is not None
-        else declaration_problem(root, endpoint[0], endpoint[1], purpose, data_class)
+        None
+        if route_walk_admission
+        else (
+            admission_problem(root, endpoint[1])
+            if admission_problem is not None
+            else declaration_problem(root, endpoint[0], endpoint[1], purpose, data_class)
+        )
     )
-    if problem:
+    if problem and not route_walk_admission:
         raise Refused(problem)
     return Context(root, change, folder, bead, go_admission=admission_problem, purpose=purpose, data_class=data_class)
 
@@ -5161,7 +5166,9 @@ def spec_review(root: Path, change: str) -> None:
     when decisions.md records the maintainer's authorization.
     """
     routes = declared_routes(root, "spec_review")
-    ctx = preflight(root, change, routes[0].triple, data_class=step_data_class(root, "spec_review"))
+    ctx = preflight(
+        root, change, routes[0].triple, data_class=step_data_class(root, "spec_review"), route_walk_admission=True
+    )
     require_committed_review_spec(root, change)
     try:
         findings_text = ctx.findings.read_text(encoding="utf-8") if ctx.findings.exists() else ""
@@ -5615,7 +5622,7 @@ def review(root: Path, change: str) -> None:
     """
     review_routes = declared_routes(root, "review")
     review_call = review_routes[0].triple
-    ctx = preflight(root, change, review_call, data_class=step_data_class(root, "review"))
+    ctx = preflight(root, change, review_call, data_class=step_data_class(root, "review"), route_walk_admission=True)
     record = read_record(change, root)
     if record is not None:
         refusal = undecided_refusal(record_rows(record), "decide them first")
@@ -13070,6 +13077,7 @@ def explore(
         explore_routes[0].triple,
         bead_file="research.md",
         data_class=step_data_class(root, explore_step, explore_stage1),
+        route_walk_admission=True,
     )
     key = read_secret("GLM_KEY") if stage2_off is None else None  # Scrub only; never send it to the explorer.
     extra = (
@@ -14728,6 +14736,7 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         routes[0].triple,
         required=("plan.md",),
         data_class=step_data_class(root, "implement", stage2_off is not None),
+        route_walk_admission=True,
     )
     allowed = {ctx.findings.relative_to(root)}
     refuse_preexisting(root, allowed)
@@ -15556,6 +15565,7 @@ def draft(root: Path, change: str) -> None:
         declared_draft[0].triple,
         bead_file="research.md",
         data_class=step_data_class(root, "draft"),
+        route_walk_admission=True,
     )
     allowed = {ctx.findings.relative_to(root)}
     refuse_preexisting(root, allowed)
@@ -15872,6 +15882,7 @@ def repair(root: Path, change: str, stage2_off: str | None = None) -> None:
         repair_routes[0].triple,
         required=("plan.md",),
         data_class=step_data_class(root, "repair", stage2_off is not None),
+        route_walk_admission=True,
     )
     allowed = {ctx.findings.relative_to(root)}
     refuse_preexisting(root, allowed)

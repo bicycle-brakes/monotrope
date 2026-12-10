@@ -2353,8 +2353,14 @@ def test_an_endpoint_the_declaration_does_not_clear_refuses(world: World, verb: 
     else:
         entry["residenz"] = "nicht-erklaert"
     path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
-    assert world.run(verb) == 2
-    assert world.calls() == []
+    if verb == "spec-review":
+        # The refused primary never dispatches; the empty fallback answer fails separately.
+        assert world.run(verb) == 1
+        assert world.calls("claude") == []
+        assert len(world.reviews("pi")) == 1
+    else:
+        assert world.run(verb) == 2
+        assert world.calls() == []
 
 
 @pytest.mark.parametrize(
@@ -15847,8 +15853,12 @@ def test_an_undeclared_repair_endpoint_refuses_before_call(
     drop_declared_model(world, "claude-code-plan" if missing.startswith("claude") else "openai-codex", missing)
     git(world.root, "add", "-A")
     git(world.root, "commit", "--quiet", "-m", "drop a declared model")
-    assert world.run("repair", "demo", *options) == 2
-    assert len(repair_calls(world)) == calls_before
+    if missing == "gpt-6.1-terra":
+        assert world.run("repair", "demo", *options) == 0
+        assert [call["name"] for call in repair_calls(world)] == ["claude"]
+    else:
+        assert world.run("repair", "demo", *options) == 2
+        assert len(repair_calls(world)) == calls_before
 
 
 def test_each_repair_attempt_leaves_an_audit_line_the_count_reads(world: World) -> None:

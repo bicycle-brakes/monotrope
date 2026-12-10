@@ -1151,3 +1151,76 @@ def test_explore_and_review_wait_before_retry(
         commit_review_findings(world)
     assert world.run(verb) == 0
     assert pauses == [(17, 1)], f"{verb} did not wait between its first and second calls: {pauses}"
+
+
+@pytest.mark.parametrize(
+    "verb,step",
+    [
+        ("spec-review", "spec_review"),
+        ("draft", "draft"),
+        ("implement", "implement"),
+        ("repair", "repair"),
+        ("explore", "bounded_explore"),
+        ("review", "review"),
+    ],
+)
+def test_first_refused_route_advances_for_each_verb(world, monkeypatch, capsys, verb, step):
+    """The first admission refusal belongs to the walk, including its named notice."""
+    from test_stage2 import repair_world
+
+    if verb == "repair":
+        repair_world(world)
+    if verb == "draft":
+        draft_world(world)
+    if verb == "explore":
+        monkeypatch.setitem(stage2.ROLE_ENDPOINTS, "bounded_explore", (CLAUDE, CODEX))
+    if verb == "review":
+        monkeypatch.setitem(stage2.ROLE_ENDPOINTS, "review", (CODEX, CLAUDE))
+        seed_2a_session(world)
+        commit_review_findings(world)
+
+    def configure(data):
+        routes = data["steps"][step]["routes"]
+        if step in ("bounded_explore", "review"):
+            other = CLAUDE if routes[0]["endpoint"] == CODEX else CODEX
+            model = "claude-sonnet-5-5" if other == CLAUDE else "gpt-6.1-terra"
+            routes.append(
+                {
+                    "endpoint": other,
+                    "model": model,
+                    "effort": "high",
+                    "attempts": 1,
+                    "timeout_seconds": None,
+                    "on": ["call_failed"],
+                    "label": "fallback-test",
+                }
+            )
+
+    plant(world.root, configure)
+    routes = stage2.declared_routes(world.root, step)
+    first, later = routes[0], next(r for r in routes[1:] if r.endpoint != routes[0].endpoint)
+    original_problem = stage2.declaration_problem
+    original_checked = stage2.checked_prompt
+    observed = []
+
+    def refusal(root, endpoint, model, purpose, data_class):
+        if endpoint == first.endpoint and model == first.model:
+            return "planted first-route refusal"
+        return original_problem(root, endpoint, model, purpose, data_class)
+
+    class ReachedFallback(Exception):
+        pass
+
+    def checked(ctx, endpoint, prompt, *args, **kwargs):
+        observed.append(endpoint)
+        if endpoint[0] == later.endpoint:
+            raise ReachedFallback
+        return original_checked(ctx, endpoint, prompt, *args, **kwargs)
+
+    monkeypatch.setattr(stage2, "declaration_problem", refusal)
+    monkeypatch.setattr(stage2, "checked_prompt", checked)
+    with pytest.raises(ReachedFallback):
+        world.run(verb)
+    assert [endpoint[0] for endpoint in observed] == [first.endpoint, later.endpoint], "fallback was not reached"
+    notice = capsys.readouterr().out
+    assert first.label in notice and "planted first-route refusal" in notice
