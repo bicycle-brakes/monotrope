@@ -152,6 +152,12 @@ paths:
   - prefix: "decisions/gates.yaml"
     allowed: [human-decided]
     frontmatter: none
+  # The one model registry: which model each workflow step uses. A change is a
+  # decision pull request the maintainer merges (bead coding-harness-wq1m,
+  # criterion 2; ADR 0027 proposed).
+  - prefix: "model-registry.yaml"
+    allowed: [human-decided]
+    frontmatter: none
 
   # --- Phase 2: kartiert, Klassifizierung folgt als eigene Arbeit ---------
   - prefix: "docs/adr/"
