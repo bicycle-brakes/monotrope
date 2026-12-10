@@ -31,19 +31,31 @@ The repository uses Pi 1.8.0 and aligns its declared Go models with the measured
 ## Acceptance criteria
 
 1. When Pi is installed through the repository installer, the manifest, lock, installed package and wrapper agree on exact version 1.8.0.
-   *Refuted by:* a floating or different version, a mismatched lock, installed package or wrapper output.
-2. When the installed Pi 1.8.0 shipped Go catalog is checked, its contract asserts actual shipped model IDs and their API and base address.
-   *Refuted by:* an assertion for a removed ID, fabricated catalog data, or a required asserted model with a missing or wrong API or base address passing.
-3. When the offline Pi contract suite runs on the 1.8.0 installation, its existing runtime and provider contracts pass without weakening or skipping them.
-   *Refuted by:* a failed, removed, weakened or skipped existing contract other than the authorized version and obsolete catalog expectation updates.
-4. While the Go model list is declared, `beam-free`, `mimo-v2.5`, `mimo-v2.5-pro` and `step-5-preview` are absent from that list.
+   *Refuted by:* a floating or different version, or a mismatch in the lock, installed package or wrapper output.
+2. When the shipped Go catalog contract runs, it checks three named literal IDs for each of `openai-completions` and `anthropic-messages`, including their API and base address, against the installed package's bundled data.
+   *Refuted by:* fewer than three IDs on either wire API, or a missing ID or wrong API or base passing.
+3. When the installed 1.8.0 completions bundle has an ID absent from the 1.5.0 bundle, the completions contract asserts at least one such ID.
+   *Refuted by:* a new bundled ID exists but none is asserted.
+4. While existing Pi runtime and provider contracts run on 1.8.0, their behavior remains required without weakening or skipping.
+   *Refuted by:* a changed runtime expectation, deleted fault case, skipped contract or unreported failure.
+5. When offline swarm preparation encounters a bundled `-free` ID planted as paid in a copied declaration, it skips that ID as paid, including in the existing planted-fault cases.
+   *Refuted by:* the collision being admitted as free or its fault cases no longer detecting the fault.
+6. While the Go model list is declared, `beam-free`, `mimo-v2.5`, `mimo-v2.5-pro` and `step-5-preview` are absent from that list.
    *Refuted by:* any of the four IDs remaining in `opencode-go`'s `modelle` list.
-5. While the Go model terms evidence is retained, the dated records for those four IDs remain unchanged.
-   *Refuted by:* any of the four dated terms records being removed or altered.
-6. While the two existing free-model exclusions `hy4-flash-free` and `longcat-2.5-free` are declared, they remain in both existing exclusion lists.
+7. While the four dated Go terms records are retained, they remain byte for byte unchanged.
+   *Refuted by:* any byte of those records being removed or altered.
+8. When an inconclusive 410 result is the only evidence for removing a model, the existing removal guard continues to reject its removal.
+   *Refuted by:* the guard accepting removal on that evidence alone, or disappearing when its old examples are removed.
+9. While the exclusions `hy4-flash-free` and `longcat-2.5-free` are declared, both remain in each of the two existing exclusion lists.
    *Refuted by:* either ID missing from either list.
-7. When a fresh Go catalog contains `muse-ember-1.1-free` or `subq-savant-1.4-free`, the existing free-stage suffix policy admits that ID unless another existing eligibility rule excludes it.
-   *Refuted by:* either ID being excluded for unknown terms or not admitted solely because it lacks an explicit inclusion.
+10. When an offline catalog fixture supplies `muse-ember-1.1-free` and `subq-savant-1.4-free` to each of `free_stage` and `research_swarm.online_free`, both rules admit both IDs.
+    *Refuted by:* either rule rejecting either ID or either exclusion list naming one of them.
+11. When a current-pin name, docstring or comment in the Pi contract suite identifies the version, it names 1.8.0.
+    *Refuted by:* text presenting 1.5.0 as the current pin; dated historical statements are not current-pin text.
+12. If 1.8.0 requires another Node major, an existing runtime contract fails, or the bundle has no `-free` collision ID, the change does not ship the pin or the four model removals and reports the evidence.
+    *Refuted by:* shipping any of those changes despite such a failure, or failing to report the contract output and versions.
+
+The installed bundle, not the measured live catalog, determines shipped assertions. An asserted ID changes only if absent from the 1.8.0 bundle; the Go completions, Go messages and Zen bundled API/base facts may be updated from that bundle. If no new completions ID exists, the pull request records that fact. The two mimo guards may use remaining or planted declarations, but retain their protection. The four historical terms records retain their original citations; a model-list comment records Q-1 and its date.
 
 ## Non-goals
 
@@ -58,7 +70,7 @@ Other provider routes, model declarations outside Q-1, historical evidence, the 
 ## Definition of Done
 
 - The offline contracts and `make verify` pass.
-- The Pi manifest and lock, Pi contract tests, and Go model declarations move together in the pull request; no ADR changes.
+- The Pi manifest and lock, Pi contract tests, model-endpoint tests, and Go model declarations move together in the pull request; no ADR changes.
 - The protected areas remain untouched and the non-goals unbuilt, as shown by the pull request's file list.
 - The pull request closes bead `coding-harness-r2cn` and its last commit carries `Closes-Bead: coding-harness-r2cn`.
 - Special runs: none.
