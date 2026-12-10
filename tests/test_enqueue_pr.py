@@ -25,6 +25,7 @@ sys.path.insert(0, str(REPO / "scripts"))
 
 import enqueue_pr as ep  # noqa: E402
 import pr_sync  # noqa: E402
+import stage2  # noqa: E402
 
 GIT = shutil.which("git")
 REAL_SCRIPT = Path(ep.__file__).read_bytes()
@@ -413,6 +414,45 @@ def test_released_loop_rows_and_disagreements_refuse(
         err = refused(world, capsys)
         assert any(line.startswith("phase-6: ") and "L1-1" in line for line in refusal_lines(err))
         assert "L9-9" not in err, "a quoted kept line was read as a released row"
+
+
+def test_disagreement_refuses_the_disposition() -> None:
+    """Criterion 6. Planted fault: a disagreement passes, or the diagnostic names no recorded status."""
+    problems = ep.released_problems(released((FIXED, "disagree — the fix misses the case")))
+    assert len(problems) == 1
+    assert "recorded status" in problems[0] and FIXED in problems[0] and "disagree" in problems[0]
+    assert "original finding" not in problems[0]
+
+
+def test_historical_disagreement_is_not_reinterpreted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 8: filling a later release must neither rewrite nor admit the historical mark."""
+    historical = released((FIXED, "disagree — the fault is fixed"))
+    findings = tmp_path / "findings.md"
+    findings.write_text(historical + "\n\n" + released((FIXED, "—")) + "\n", encoding="utf-8")
+    if os.environ.get("STAGE2_PLANT_FAULT") == "1":
+        monkeypatch.setattr(stage2, "_last_release", lambda _text: 0)
+    stage2.fill_marks(findings, ["L1-1"], {"L1-1": "agree"})
+    written = findings.read_text(encoding="utf-8")
+    old, latest = written.split("## Phase 4b — loop rows, released", 2)[1:]
+    assert "disagree — the fault is fixed" in old
+    assert ep.released_problems("## Phase 4b — loop rows, released" + old)
+    assert "| agree |" in latest
+
+
+@pytest.mark.parametrize("status", [FIXED, "rejected — an accepted limit"])
+def test_settled_dispositions_with_agree_pass(status: str) -> None:
+    """Criterion 5. Planted fault: a fixed or rejected row marked agree is refused."""
+    assert ep.released_problems(released((status, "agree"))) == []
+
+
+def test_workflow_explains_disposition_and_queue_consequence() -> None:
+    """Criterion 4. Planted fault: the workflow calls the mark information only or omits the refusal."""
+    text = " ".join((REPO / "docs" / "WORKFLOW.md").read_text(encoding="utf-8").split())
+    assert "judges the row's recorded disposition" in text
+    assert "`agree` means the recorded status holds" in text
+    assert "`disagree` means it does not" in text
+    assert "A `disagree` mark prevents queue admission" in text
+    assert "the reviewer's view of the loop's rows is the information" not in text
 
 
 @pytest.mark.parametrize("missing", ["leading", "trailing"])
@@ -1332,8 +1372,6 @@ def _released_with(line: str) -> str:
 def test_released_runner_state_line_is_accepted(line: str) -> None:
     """Criterion 4. Planted fault: the runner's `Loop state: {…}` line with a pipe in its state is refused as an
     unrecognised table line in a released block."""
-    import stage2  # the copy of the prefix must not drift from the runner's own
-
     assert stage2.STATE_KEY == ep.LOOP_STATE_PREFIX
     assert ep.released_problems(_released_with(line)) == []
 

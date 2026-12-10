@@ -93,6 +93,96 @@ def test_new_duplicate_form_gate(tmp_path):
     assert any("c2" in line for line in gate.measure(root, canonical, added)), "a new file was not checked"
 
 
+def test_moved_findings_require_minor_and_one_bead(tmp_path):
+    """Criterion 8. Planted fault: a moved MAJOR row or a second collecting bead passes the gate."""
+
+    def block(*rows: tuple[str, str, str]) -> str:
+        lines = [ROW.replace("MAJOR", severity).format(id=row_id, status=status) for row_id, severity, status in rows]
+        return "## Phase 6 — Codex, 2026-12-08\n\n" + "\n".join(lines) + "\n\n"
+
+    root, base = base_repo(tmp_path, {PATH: HEADER})
+    moved = "rejected — moved to bead demo-a1"
+    good = block(("F-1", "MINOR", moved)) + block(
+        ("F-2", "MINOR", moved + ": a rare edge case"),
+        ("F-3", "MAJOR", "rejected — accepted limit, follow-up bead demo-b2"),
+    )
+    head = commit(root, {PATH: HEADER + good})
+    assert gate.measure(root, base, head) == [], "same-bead MINOR rows or another rejected form were refused"
+
+    for severity in ("MAJOR", "BLOCKER", "Minor"):
+        head = commit(root, {PATH: HEADER + block(("F-1", severity, moved))})
+        found = gate.measure(root, base, head)
+        assert len(found) == 1 and "F-1" in found[0], f"a moved {severity} row passed"
+
+    two = block(("F-1", "MINOR", moved)) + block(("F-2", "MINOR", "rejected — moved to bead demo-b2"))
+    head = commit(root, {PATH: HEADER + two})
+    found = gate.measure(root, base, head)
+    assert len(found) == 1 and "demo-a1" in found[0] and "demo-b2" in found[0], "two collecting beads passed"
+
+
+def test_unchanged_moved_major_fails_after_note(tmp_path):
+    row = ROW.format(id="F-1", status="rejected — moved to bead demo-a1")
+    history = HEADER + "## Phase 6 — review\n" + row + "\n"
+    root, base = base_repo(tmp_path, {PATH: history})
+    head = commit(root, {PATH: history + "\nA later note.\n"})
+    assert any("F-1" in finding and "MINOR" in finding for finding in gate.measure(root, base, head)), (
+        "an unchanged moved MAJOR row passed after a note was added"
+    )
+
+
+def test_unchanged_moved_rows_checked_after_note(tmp_path):
+    minor = ROW.replace("MAJOR", "MINOR")
+    first = minor.format(id="F-1", status="rejected — moved to bead demo-a1")
+    second = minor.format(id="F-2", status="rejected — moved to bead demo-b2")
+    history = HEADER + "## Phase 6 — review\n" + first + "\n## Phase 6 — re-check\n" + second + "\n"
+    root, base = base_repo(tmp_path, {PATH: history})
+    head = commit(root, {PATH: history + "\nA later note.\n"})
+    assert any("demo-a1" in item and "demo-b2" in item for item in gate.measure(root, base, head)), (
+        "unchanged rows naming two collecting beads passed"
+    )
+
+
+def test_unchanged_moved_ambiguity_fails_after_note(tmp_path):
+    row = (
+        ROW.replace("MAJOR", "MINOR")
+        .replace("a finding", "[AMBIGUITY] unresolved")
+        .format(id="F-1", status="rejected — moved to bead demo-a1")
+    )
+    history = HEADER + "## Phase 6 — review\n" + row + "\n"
+    root, base = base_repo(tmp_path, {PATH: history})
+    head = commit(root, {PATH: history + "\nA later note.\n"})
+    assert any("ambiguity" in item for item in gate.measure(root, base, head)), "unchanged ambiguity passed"
+
+
+def test_moved_capitalized_status_refuses_major():
+    row = ROW.format(id="F-1", status="Rejected — moved to bead demo-a1")
+    assert gate.moved_findings(PATH, "## Phase 6 — review\n" + row), "capitalized moved MAJOR passed"
+
+
+def test_moved_row_entering_phase6_is_new(tmp_path):
+    row = ROW.format(id="F-1", status="rejected — moved to bead demo-a1")
+    root, base = base_repo(tmp_path, {PATH: HEADER + "## Phase 2a — review\n" + row + "\n"})
+    head = commit(root, {PATH: HEADER + "## Phase 6 — review\n" + row + "\n"})
+    assert any("F-1" in finding for finding in gate.measure(root, base, head)), (
+        "a MAJOR row entering phase 6 passed as unchanged history"
+    )
+
+    phase6_base = commit(root, {PATH: HEADER + "## Phase 6 — earlier\n" + row + "\n"})
+    later = commit(root, {PATH: HEADER + "## Phase 6 — later\n" + row + "\n"})
+    assert any("F-1" in finding for finding in gate.measure(root, phase6_base, later)), (
+        "an unchanged moved MAJOR row passed"
+    )
+
+
+def test_moved_ambiguity_refused():
+    row = (
+        ROW.replace("MAJOR", "MINOR")
+        .replace("a finding", "[AMBIGUITY] unresolved")
+        .format(id="F-1", status="rejected — moved to bead demo-a1")
+    )
+    assert gate.moved_findings(PATH, "## Phase 6 — review\n" + row), "moved ambiguity passed"
+
+
 def test_new_duplicate_form_gate_keeps_moved_rows(tmp_path):
     rows = [(f"L1-{number}", "fixed") for number in range(3, 30)]
     history = table(("L1-1", "fixed"), ("L1-2", "rejected — Same as L1-1"), *rows)
@@ -250,3 +340,39 @@ def test_backticked_duplicate_targets_are_gaps_and_fail_gate(tmp_path):
             found = gate.measure(root, base, head)
             assert any("L1-2" in item for item in found), f"changed row passed: {status}"
             assert any("L1-3" in item for item in found), f"new row passed: {status}"
+
+
+def test_template_moved_ambiguity_is_refused(tmp_path):
+    header = "| ID | Severity | Dimension | Origin | Where | Finding | Status |\n| --- | --- | --- | --- | --- | --- | --- |\n"
+    row = "| F-1 | MINOR | SPEC | Codex | x.py | [AMBIGUITY] unresolved | rejected — moved to bead demo-a1 |\n"
+    root, base = base_repo(tmp_path, {PATH: HEADER})
+    head = commit(root, {PATH: HEADER + "## Phase 6 — review\n" + header + row})
+    assert any("ambiguity" in problem for problem in gate.measure(root, base, head))
+
+
+def test_moved_gate_ignores_unchanged_history(tmp_path):
+    row = ROW.replace("MAJOR", "MINOR").format(id="F-1", status="rejected — moved to bead demo-a1")
+    history = HEADER + "## Phase 6 — review\n" + row + "\n"
+    root, base = base_repo(tmp_path, {PATH: history})
+    head = commit(root, {PATH: history + "\nA later note.\n"})
+    assert gate.measure(root, base, head) == []
+    changed = commit(root, {PATH: history.replace("MINOR", "MAJOR")})
+    assert any("F-1" in problem for problem in gate.measure(root, base, changed))
+
+
+def test_moved_headered_code_ambiguity_refused():
+    text = (
+        "## Phase 6 — Codex, 2026-12-09\n\n"
+        "| ID | Severity | Dimension | Origin | Where | Finding | Status |\n"
+        "| F-1 | MINOR | CODE | reviewer | src/app.py | [AMBIGUITY] unclear | rejected — moved to bead demo-a1 |\n"
+    )
+    assert any("ambiguity" in problem for problem in gate.moved_findings(PATH, text))
+
+
+def test_moved_status_requires_end_or_reason():
+    heading = "## Phase 6 — review\n"
+    valid = ROW.replace("MAJOR", "MINOR").format(id="F-1", status="rejected — moved to bead demo-a1")
+    other = ROW.format(id="F-2", status="rejected — moved to bead demo-b2 for a separate reason")
+    assert gate.moved_findings(PATH, heading + valid + "\n" + other) == [], (
+        "a different rejected status must not count as a moved row or a second collecting bead"
+    )
