@@ -800,6 +800,19 @@ class StepTimedOut(CallFailed):
     """A started program ran into its time limit and its whole process group was killed (R-20)."""
 
 
+class CallTimedOut(StepTimedOut):
+    """A covered model call reached its configured limit: it names the verb and the effective minutes.
+
+    The recorders (the timeout line, a draft's attempt block) and the failed-call paths read the
+    two attributes, so a timeout never has to be told from another failure by its text.
+    """
+
+    def __init__(self, message: str, verb: str, minutes: int) -> None:
+        super().__init__(message)
+        self.verb = verb
+        self.minutes = minutes
+
+
 class MalformedAnswer(CallFailed):
     """A review answer with no six-cell row that is not exactly `No finding.`; it carries the answer.
 
@@ -3536,6 +3549,122 @@ def thread_id(stdout: str) -> str | None:
     return None
 
 
+# The time limits of the covered model calls, in whole minutes per verb (change
+# runner-call-time-limits). `model-endpoints.yaml` may override each in its top-level
+# `call_limits` mapping; an absent or null block or key takes the default. Spec review keeps its
+# own `spec_review.call_limit_minutes` and never reads this mapping.
+CALL_LIMIT_DEFAULTS = {"explore": 30, "draft": 30, "review": 30, "implement": 60, "repair": 60}
+CALL_LIMIT_MAXIMUM = 1440
+# The covered call being made, set around exactly one model call: `run_work_model` (which has no
+# verb of its own) and `run_codex` read the verb and the effective minutes from it.
+_ACTIVE_CALL_LIMIT: contextvars.ContextVar[tuple[str, int] | None] = contextvars.ContextVar(
+    "stage2_call_limit", default=None
+)
+
+
+def call_limits(root: Path) -> dict[str, int]:
+    """The effective whole-minute limit of every covered verb, validated as a whole.
+
+    The whole mapping is checked on every read: a block that is not a mapping is refused as
+    `call_limits`; an unknown key and a value that is not an integer from 1 through 1440 (a
+    boolean never is one) are each refused as `call_limits.<key>`, every offending entry named,
+    sorted by key. The refusal comes before any call line is written or any model starts.
+    """
+    try:
+        data = yaml.safe_load((root / "model-endpoints.yaml").read_text(encoding="utf-8"))
+        if data is None:
+            data = {}
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as error:
+        raise Refused(f"model-endpoints.yaml cannot be read ({error}).") from error
+    if not isinstance(data, dict):
+        raise Refused("model-endpoints.yaml is not a field mapping; repair it.")
+    limits = dict(CALL_LIMIT_DEFAULTS)
+    block = data.get("call_limits")
+    if block is None:
+        return limits
+    if not isinstance(block, dict):
+        raise Refused("`call_limits` in model-endpoints.yaml is not a mapping of verbs to whole minutes; repair it.")
+    bad: list[str] = []
+    for key in sorted(block, key=str):
+        value = block[key]
+        if key not in CALL_LIMIT_DEFAULTS:
+            bad.append(f"`call_limits.{key}`")
+        elif value is None:
+            continue
+        elif not isinstance(value, int) or isinstance(value, bool) or not 1 <= value <= CALL_LIMIT_MAXIMUM:
+            bad.append(f"`call_limits.{key}`")
+        else:
+            limits[key] = value
+    if bad:
+        raise Refused(
+            f"model-endpoints.yaml has invalid call limit settings: {', '.join(bad)}; a key is one of "
+            f"{', '.join(CALL_LIMIT_DEFAULTS)} and its value a whole number of minutes from 1 through "
+            f"{CALL_LIMIT_MAXIMUM}; no call starts."
+        )
+    return limits
+
+
+def call_limit(root: Path, verb: str) -> int:
+    """The effective minutes of one covered verb; refuses on any invalid `call_limits` entry."""
+    return call_limits(root)[verb]
+
+
+@contextlib.contextmanager
+def call_scope(verb: str, minutes: int) -> Iterator[None]:
+    """Make `verb` and `minutes` the limit of the one model call made inside."""
+    token = _ACTIVE_CALL_LIMIT.set((verb, minutes))
+    try:
+        yield
+    finally:
+        _ACTIVE_CALL_LIMIT.reset(token)
+
+
+def timeout_line(label: str, route: str, minutes: int) -> str:
+    """The runner's record of a timed-out covered call, written as the record after its call line.
+
+    It never begins `Stage-2 call`, so no reader of call lines counts it as another call.
+    """
+    return f"Stage-2 timeout, {today()}: {label} · route {route} · {minutes} minutes"
+
+
+def record_timeout(destination: Path, label: str, route: str, error: CallTimedOut) -> None:
+    """Append the timeout line of `error` to the artefact that carries the call's call line."""
+    append(destination, timeout_line(label, route, error.minutes))
+
+
+@contextlib.contextmanager
+def covered_call(destination: Path, label: str, route: str, verb: str, minutes: int) -> Iterator[None]:
+    """One covered call under its limit; a timeout leaves its line in `destination` and then propagates."""
+    try:
+        with call_scope(verb, minutes):
+            yield
+    except CallTimedOut as error:
+        record_timeout(destination, label, route, error)
+        raise
+
+
+def timed_launch(
+    command: list[str],
+    root: Path,
+    env: dict[str, str],
+    secret: str | None,
+    verb: str,
+    minutes: int,
+) -> subprocess.CompletedProcess:
+    """`launch` under the verb's limit; a timeout is re-raised as `CallTimedOut` naming verb and minutes."""
+    try:
+        return launch(
+            command,
+            root,
+            env,
+            secret,
+            timeout=minutes * 60.0,
+            limit=f"the {verb} call limit of {minutes} minutes",
+        )
+    except StepTimedOut as error:
+        raise CallTimedOut(str(error), verb, minutes) from error
+
+
 def run_codex(
     ctx: Context,
     prompt: str,
@@ -3559,6 +3688,10 @@ def run_codex(
     """
     _, model, _ = CODEX
     effort = CODEX_EFFORTS[verb]
+    # The caller's scope fixes the minutes its call line and timeout record carry; a call made
+    # outside any scope reads the configuration itself, so no Codex call is ever unbounded.
+    active = _ACTIVE_CALL_LIMIT.get()
+    minutes = active[1] if active is not None and active[0] == verb else call_limit(ctx.root, verb)
     with tempfile.TemporaryDirectory(prefix="stage2-") as tmp:
         answer_file = Path(tmp) / "answer.md"
         command = ["codex", "exec"]
@@ -3580,7 +3713,7 @@ def run_codex(
             str(answer_file),
             prompt,
         ]
-        done = launch(command, ctx.root, foreign_env({}), secret)
+        done = timed_launch(command, ctx.root, foreign_env({}), secret, verb, minutes)
         thread = thread_id(done.stdout or "")
         if done.returncode != 0:
             raise failed_with_answer_file(fail("codex", done, f"exit {done.returncode}", secret), answer_file)
@@ -5974,9 +6107,11 @@ def language_replacement(
             f"protected evidence ({one_line(neutralize_findings_paths(str(error), ctx.root))}), so no replacement was asked for and the first verdict stands."
         )
         return answer, rows, thread, None
+    minutes = call_limit(ctx.root, "review")
     begin_call(ctx, "review (language retry)", CODEX, LANGUAGE_REMINDER)
     try:
-        reply, reply_thread = run_codex(ctx, LANGUAGE_REMINDER, resume=thread, verb="review")
+        with covered_call(ctx.findings, "review (language retry)", CODEX[0], "review", minutes):
+            reply, reply_thread = run_codex(ctx, LANGUAGE_REMINDER, resume=thread, verb="review")
     except CallFailed as error:
         notices.append(
             "Language notice: the first verdict was detected as non-English; the replacement call failed "
@@ -6005,9 +6140,9 @@ def language_replacement(
 
 
 def review_audit_only(before: bytes, after: bytes) -> bool:
-    """Admit runner call lines under any heading, comparing all remaining input bytes.
+    """Admit runner call lines and timeout lines under any heading, comparing all remaining input bytes.
 
-    Remove each call's blank separator with it and permit append's current-date
+    Remove each record's blank separator with it and permit append's current-date
     header stamp. All other bytes, including reviewer sessions and verdicts,
     remain review inputs and must match HEAD.
     """
@@ -6018,7 +6153,13 @@ def review_audit_only(before: bytes, after: bytes) -> bool:
         rb" \xc2\xb7 endpoint [a-z0-9-]+ \xc2\xb7 model [A-Za-z0-9_./:+-]+(?: \xc2\xb7 reason [^\r\n]+)?"
         rb" \xc2\xb7 leak check clean over \d+ files, \d+ commits, \d+ rules\.(?=\n|$)"
     )
-    clean_before, clean_after = call.sub(b"", before), call.sub(b"", after)
+    # A timed-out covered call's own record, written right after its call line (`timeout_line`).
+    timeout = re.compile(
+        rb"\n\nStage-2 timeout, \d{4}-\d{2}-\d{2}: [a-z][a-z0-9-]*(?: \((?:loop marks|language retry)\))?"
+        rb" \xc2\xb7 route [a-z0-9-]+ \xc2\xb7 [1-9]\d* minutes(?=\n|$)"
+    )
+    clean_before = timeout.sub(b"", call.sub(b"", before))
+    clean_after = timeout.sub(b"", call.sub(b"", after))
     if clean_before == clean_after:
         return True
     try:
@@ -6307,8 +6448,10 @@ def review(root: Path, change: str) -> None:
     )
     if scope.note:
         print(f"review: {scope.note}")
+    minutes = call_limit(root, "review")
     begin_call(ctx, "review", CODEX, prompt, reason=scope.note)
-    answer, thread = run_codex(ctx, prompt, resume=recorded, verb="review")
+    with covered_call(ctx.findings, "review", CODEX[0], "review", minutes):
+        answer, thread = run_codex(ctx, prompt, resume=recorded, verb="review")
     # The verdict accepts only what a loop round's answer may say (the swarm's rule, at the verdict
     # boundary): six-cell findings, or exactly `No finding.`. Guard-evidence lines travel beside
     # them and never instead of them (spec, criterion 9); `answer_block` below keeps the full
@@ -6381,8 +6524,10 @@ def review(root: Path, change: str) -> None:
     marks_prompt = "\n\n".join(
         [MARK_FORMAT, "Your verdict stands and is not changed.", f"The loop rows:\n{listing}", READ_REQUEST]
     )
+    minutes = call_limit(root, "review")
     begin_call(ctx, "review (loop marks)", CODEX, marks_prompt)
-    answer, _ = run_codex(ctx, marks_prompt, resume=thread, verb="review")
+    with covered_call(ctx.findings, "review (loop marks)", CODEX[0], "review", minutes):
+        answer, _ = run_codex(ctx, marks_prompt, resume=thread, verb="review")
     marks = parse_marks(answer)
     fill_marks(ctx.findings, [r[0] for r in released], marks)
     print(f"review: {len(marks)} of {len(released)} loop rows marked")
@@ -8905,7 +9050,16 @@ def run_work_model(
     timeout: float | None = None,
     limit: str | None = None,
 ) -> str:
-    """One non-interactive Claude Code work call with file tools only."""
+    """One non-interactive Claude Code work call with file tools only.
+
+    An explicit `timeout` (the spec review's own limit) is used as given. Otherwise the covered
+    call's scope (`call_scope`) fixes the verb and the effective minutes, and a timeout raises
+    `CallTimedOut` naming both.
+    """
+    active = _ACTIVE_CALL_LIMIT.get() if timeout is None else None
+    if active is not None:
+        timeout = active[1] * 60.0
+        limit = f"the {active[0]} call limit of {active[1]} minutes"
     with tempfile.TemporaryDirectory(prefix="stage2-") as tmp:
         prompt_file = Path(tmp) / "work-prompt.md"
         prompt_file.write_text(prompt, encoding="utf-8")
@@ -8940,7 +9094,12 @@ def run_work_model(
             config_dir = Path(tmp) / "claude-config"
             config_dir.mkdir()
             env = glm_env(key, config_dir, endpoint[1])
-        done = launch(command, ctx.root, env, key, timeout=timeout, limit=limit)
+        try:
+            done = launch(command, ctx.root, env, key, timeout=timeout, limit=limit)
+        except StepTimedOut as stopped:
+            if active is None:
+                raise
+            raise CallTimedOut(str(stopped), active[0], active[1]) from stopped
     if done.returncode != 0:
         error = fail("claude", done, f"exit {done.returncode}", key)
         # A failed call's printed answer travels along for the repair evidence; nothing else changes.
@@ -13677,8 +13836,10 @@ def explore(
         "Do not design, recommend, edit a file or use review-table formatting."
     )
     prompt = work_prompt(root, "01-explore.md", change, extra)
+    minutes = call_limit(root, "explore")
     begin_work_call(ctx, "explore", endpoint, prompt, 1, route, ctx.research, stage2_off)
-    answer = run_work_model(ctx, prompt, endpoint, writable=False, key=key)
+    with covered_call(ctx.research, "explore", route, "explore", minutes):
+        answer = run_work_model(ctx, prompt, endpoint, writable=False, key=key)
     if not names_a_repository_file(root, answer):
         # Research names its sources; an answer that names no file of the repository is a refusal or a
         # question, not research, and is shown rather than appended (bead coding-harness-e7m).
@@ -14345,6 +14506,7 @@ def run_attempts(
                     READ_REQUEST,
                 ]
             )
+        minutes = call_limit(root, verb)
         begin_work_call(ctx, verb, endpoint, prompt, attempt, route, ctx.findings, reason)
         if route == "stage-1":
             insert_before_time(
@@ -14372,6 +14534,8 @@ def run_attempts(
         # resets with every attempt, and a verb without a findings snapshot keeps its recording.
         runner_records: list[str] = []
         scan_seen: set[str] = set()
+        # The call's timeout, when it reached its limit: read by the one recovery preflight below.
+        timed_out: list[CallTimedOut] = []
 
         def write_runner_record(text: str, path=ctx.findings, records=runner_records) -> None:
             """The one writer for the runner's own findings appends of this attempt."""
@@ -14421,6 +14585,9 @@ def run_attempts(
             original: BaseException | None = None,
             kept=kept,
             destinations=(*inputs_before, ctx.findings),
+            timed=timed_out,
+            route=route,
+            write=write_runner_record,
         ) -> None:
             """Put findings.md back, refusing first when its parent would carry the write outside."""
             # Even implement (without a findings snapshot) must validate the complete batch
@@ -14430,6 +14597,11 @@ def run_attempts(
             except RestorationRefused as safety_error:
                 preserve_attempt_failure(safety_error, original)
                 raise
+            if timed:
+                # The timed-out call's record, the first runner record after its call line, is
+                # written only once the recovery preflight above has passed; the restore below
+                # puts it back on top of the snapshot like every runner record of the attempt.
+                write(timeout_line(verb, route, timed[0].minutes))
             if kept is not None:
                 # The refusal above stands ahead of every write: after it nothing is written,
                 # so a record from before the refusal simply remains (criterion 4).
@@ -14499,16 +14671,20 @@ def run_attempts(
                 contributions.append((endpoint[1], "", ""))
                 if endpoint == CODEX:
                     # A fresh writing Codex call, never resumed; its thread is not kept (ADR 0017).
-                    if verb == "implement":
-                        answer, _ = run_codex(ctx, prompt, writable=True, verb=verb, secret=key)
-                    else:
-                        answer, _ = run_codex(ctx, prompt, writable=True, verb=verb)
+                    with call_scope(verb, minutes):
+                        if verb == "implement":
+                            answer, _ = run_codex(ctx, prompt, writable=True, verb=verb, secret=key)
+                        else:
+                            answer, _ = run_codex(ctx, prompt, writable=True, verb=verb)
                     if not answer.strip():
                         raise CallFailed("codex: the answer is empty")
                 else:
-                    answer = run_work_model(ctx, prompt, endpoint, writable=True, key=credential)
+                    with call_scope(verb, minutes):
+                        answer = run_work_model(ctx, prompt, endpoint, writable=True, key=credential)
             except CallFailed as error:
                 call_error = error
+                if isinstance(error, CallTimedOut):
+                    timed_out.append(error)
             else:
                 completed = True
             if retain_answer:
@@ -16077,6 +16253,7 @@ def draft(root: Path, change: str) -> None:
         prior_time = prior_plan if TIME_HEADING.search(prior_plan) else "## Time used\n"
         started_wall, started_mono = utc_now(), monotonic_now()
         prompt = draft_prompt(ctx, diagnostics, entry_reports)
+        minutes = call_limit(root, "draft")
         begin_work_call(ctx, "draft", endpoint, prompt, attempt, route, ctx.findings, reason)
         unmeasured: str | None = None
         try:
@@ -16086,10 +16263,12 @@ def draft(root: Path, change: str) -> None:
         call_error: CallFailed | None = None
         try:
             draft_contributions.append((endpoint[1], "", ""))
-            if endpoint == CODEX:
-                run_codex(ctx, prompt, writable=True, verb="draft")
-            else:
-                run_work_model(ctx, prompt, endpoint, writable=True, key=key)
+            # A timeout leaves its record directly after the call line, before any scan or stop below.
+            with covered_call(ctx.findings, "draft", route, "draft", minutes):
+                if endpoint == CODEX:
+                    run_codex(ctx, prompt, writable=True, verb="draft")
+                else:
+                    run_work_model(ctx, prompt, endpoint, writable=True, key=key)
         except CallFailed as error:
             call_error = error
         if key is not None:
@@ -16115,9 +16294,18 @@ def draft(root: Path, change: str) -> None:
         if call_error is not None:
             saved = save_attempt(root, baseline, ctx.change, f"draft-attempt-{attempt}")
             put = put_back(root, baseline, allowed)
-            listing = f"- the call failed: {call_error}\n- {saved}"
+            if isinstance(call_error, CallTimedOut):
+                # The outcome is told apart from an ordinary failed call: verb, route and minutes.
+                outcome = (
+                    f"the {call_error.verb} call on route {route} timed out at its limit of "
+                    f"{call_error.minutes} minutes"
+                )
+                listing = f"- {outcome}: {call_error}\n- {saved}"
+                block = f"Attempt {attempt} ({route}) timed out: {outcome}: {call_error}\n\n{saved}."
+            else:
+                listing = f"- the call failed: {call_error}\n- {saved}"
+                block = f"Attempt {attempt} ({route}) failed its call: {call_error}\n\n{saved}."
             diagnostics.append(f"Attempt {attempt} ({route}):\n{listing}")
-            block = f"Attempt {attempt} ({route}) failed its call: {call_error}\n\n{saved}."
             if put:
                 block += "\n\nThe runner put back:\n" + "\n".join(put_back_lines(put))
             append(ctx.findings, quote_block(block, key, put_back_lines(put), root=root))

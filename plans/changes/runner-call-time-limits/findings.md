@@ -130,3 +130,191 @@ Spec review commit: 239ba4397b09dd558ca8a7016871971e8c3ab300
 | 2a-16 | [AMBIGUITY] | SPEC | reviewer | spec.md, criterion 9 (implement, repair); scripts/stage2.py:15038-15040, 15117-15119, 16386-16414, 14487-14495 | Criterion 9 calls its per-verb list "the existing failed-call path for that verb" and says "implement and repair restore their eligible changes and stop with restart advice". Today's code does not match that for every route. Only implement on a normal route passes `call_failure_advice=RESTART_IMPLEMENT_ADVICE` (:15119). The explicit Stage-1 override passes None and "keeps its bare failure message". Repair passes no advice at all (:16386-16414). So a failed repair call raises `{error}; {saved}; {restored}` with no advice (:14487-14495). Input: a Codex repair call, or a `--stage2-off` implement call, reaches its limit. Reading A (the existing path governs): the run stops with today's message and no advice, and a test written to the criterion's sentence ("restart advice") goes red. Reading B (the sentence governs): a timeout adds restart advice to repair and to the Stage-1 implement, which none of their other failed calls carry, so the timeout no longer follows the existing path. The refutation never mentions missing advice, so it cannot tell the two readings apart. | Opus | taken — answered by the orchestrator as [DETAIL] 2a-16 in spec.md, Open decisions | — |
 | 2a-17 | [AMBIGUITY] | SPEC | reviewer | spec.md, criteria 8 and 9 (implement, repair); Open decisions, second [DETAIL] and [DETAIL] 2a-11; scripts/stage2.py:14399-14458, 9278-9281, 14403, 15939-15941 | In `run_attempts` a Codex route's HEAD check runs before the failed-call path (:14399 comes before :14459). Input: a Codex implement or repair call commits and then reaches its limit. Today this takes the moved-HEAD stop. findings.md goes back, and for repair the lifecycle fields too. Nothing else is restored and no restart advice is added. An attempt block headed "stopped because the call moved HEAD" quotes the call's error. The raised text is only "the implement call moved HEAD from … to …; history was not rewritten …", which names the verb but no limit. Criterion 8 excepts "the existing draft credential or moved-HEAD safety stop". [DETAIL] 2a-11 settles only draft's two stops, and the second [DETAIL] says only draft has an attempt block for a failed call. Reading A (as 2a-11 did for draft): this stop keeps today's path and text. Then criterion 8 is refuted because the escaping text names no limit, and criterion 9 is refuted because no eligible change is restored and no advice is given. Reading B (criteria 8 and 9 govern): the moved-HEAD stop's raised text must gain the limit, and the stop must restore and advise, which changes a safety stop that never resets the model's commit. The HEAD-unreadable stops raise the same question. They also drop the call's error (:14403, :15941). The draft one also skips the remaining routes, and criterion 9 does not name it as a safety refusal. | Opus | taken — answered by the orchestrator as [DETAIL] 2a-17 in spec.md, Open decisions | — |
 | 2a-18 | [AMBIGUITY] | SPEC | reviewer | spec.md, criterion 4; scripts/stage2.py:4281-4283 | Criterion 4 does not say whether the refusal names one offending setting or every one. Input: `call_limits: {draft: 0, review: 1441}`. Reading A: the refusal names the first offending entry found, as `spec_review_call_config` stops at its first bad field. For example, it names `call_limits.draft` alone. Reading B: the refusal names every offending entry, so a refusal naming only `call_limits.draft` "omits the offending setting" `call_limits.review` and meets the refutation. A criterion-4 test with two bad entries passes an implementation under one reading and fails it under the other. | Opus | taken — answered by the orchestrator as [DETAIL] 2a-18 in spec.md, Open decisions | — |
+
+Stage-2 call, 2026-12-10: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1537 files, 7462 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/runner-call-time-limits/plan.md` +12 -12
+> - `scripts/stage2.py` +209 -21
+> - `tests/test_stage2.py` +424 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> tests/test_stage2.py:41151: AssertionError
+> ____________ test_work_call_timeout_restores_and_retries[implement] ____________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6671/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10b488e90>
+> capsys = <_pytest.capture.CaptureFixture object at 0x10b4769f0>
+> case = 'implement'
+>
+>     @pytest.mark.parametrize(
+>         "case", ["implement", "implement-off", "draft", "explore", "review", "language-retry", "loop-marks"]
+>     )
+>     def test_work_call_timeout_restores_and_retries(
+>         world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], case: str
+>     ) -> None:
+>         """Criterion 9. Planted fault: edits stay, draft skips a route, implement continues, or a retry loses the verdict."""
+>         head = git(world.root, "rev-parse", "HEAD")
+>         if case in ("implement", "implement-off"):
+>             covered_world(world, "implement")
+>             spy = LaunchSpy(monkeypatch, stop=lambda _n: True, before=plant_stray_edits(world))
+>             options = ("--stage2-off", "maintainer decided") if case == "implement-off" else ()
+>             assert world.run("implement", "demo", *options) == 1
+>             error = capsys.readouterr().err
+>             # Restart advice only where today's failed-call path gives it: a normal route.
+>             assert (stage2.RESTART_IMPLEMENT_ADVICE in error) == (case == "implement")
+>             assert (world.root / "src" / "app.py").read_text(encoding="utf-8") == "value = 1\n"
+>             assert not (world.root / "src" / "stray.py").exists()
+> >           assert git(world.root, "rev-parse", "HEAD") == head
+> E           AssertionError: assert 'eef6b9c15605...d1efa9865a458' == 'cae1c509b46b...34cce043f05fd'
+> E             
+> E             - cae1c509b46ba23c475fdcb68a734cce043f05fd
+> E             + eef6b9c1560525d93c11bc40c1ed1efa9865a458
+>
+> tests/test_stage2.py:41151: AssertionError
+> _____________ test_work_call_timeout_phase_records[implement-link] _____________
+> [gw1] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6671/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1095a9d00>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6671/popen-gw1/test_work_call_timeout_phase_r0')
+> case = 'implement-link'
+>
+>     @pytest.mark.parametrize("case", ["explore", "draft", "review", "implement", "implement-link"])
+>     def test_work_call_timeout_phase_records(
+>         world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: str
+>     ) -> None:
+>         """Criterion 6. Planted fault: no, a doubled, a misplaced or an incomplete timeout line; or one written through a link."""
+>         verb = case.split("-")[0]
+>         covered_world(world, verb)
+>         artefact = world.research if verb == "explore" else world.findings
+>         before = artefact.read_text(encoding="utf-8")
+>         target = tmp_path / "external-change"
+>     
+>         def plant_link(_n: int) -> None:
+>             shutil.copytree(world.plan.parent, target)
+>             shutil.rmtree(world.plan.parent)
+>             world.plan.parent.symlink_to(target, target_is_directory=True)
+>     
+>         spy = LaunchSpy(monkeypatch, stop=lambda _n: True, before=plant_link if case == "implement-link" else None)
+>         if case == "implement-link":
+>             # The recovery preflight refuses the aliased parent: nothing is written through the link.
+> >           assert world.run("implement") == 2
+> E           AssertionError: assert 1 == 2
+> E            +  where 1 = run('implement')
+> E            +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6671/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:41051: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 34 files, 4 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> preflight: implement · document gates over the starting tree, before any model call; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report)
+> failed: restoration of plans/changes/demo/spec.md is refused: its parent plans/changes/demo escapes the worktree; the attempt's own failure stands: claude was stopped by the implement call limit of 60 minutes
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_spec_review_keeps_separate_limit[block1] - ...
+> FAILED tests/test_stage2.py::test_spec_review_keeps_separate_limit[block0] - ...
+> FAILED tests/test_stage2.py::test_work_call_timeout_restores_and_retries[implement-off]
+> FAILED tests/test_stage2.py::test_work_call_timeout_restores_and_retries[implement]
+> FAILED tests/test_stage2.py::test_work_call_timeout_phase_records[implement-link]
+> 5 failed, 46 passed in 21.17s
+> ```
+
+Stage-2 call, 2026-12-10: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1537 files, 7466 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> tests/test_stage2.py:41151: AssertionError
+> _____________ test_work_call_timeout_phase_records[implement-link] _____________
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6673/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x107ddf770>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6673/popen-gw3/test_work_call_timeout_phase_r0')
+> case = 'implement-link'
+>
+>     @pytest.mark.parametrize("case", ["explore", "draft", "review", "implement", "implement-link"])
+>     def test_work_call_timeout_phase_records(
+>         world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: str
+>     ) -> None:
+>         """Criterion 6. Planted fault: no, a doubled, a misplaced or an incomplete timeout line; or one written through a link."""
+>         verb = case.split("-")[0]
+>         covered_world(world, verb)
+>         artefact = world.research if verb == "explore" else world.findings
+>         before = artefact.read_text(encoding="utf-8")
+>         target = tmp_path / "external-change"
+>     
+>         def plant_link(_n: int) -> None:
+>             shutil.copytree(world.plan.parent, target)
+>             shutil.rmtree(world.plan.parent)
+>             world.plan.parent.symlink_to(target, target_is_directory=True)
+>     
+>         spy = LaunchSpy(monkeypatch, stop=lambda _n: True, before=plant_link if case == "implement-link" else None)
+>         if case == "implement-link":
+>             # The recovery preflight refuses the aliased parent: nothing is written through the link.
+> >           assert world.run("implement") == 2
+> E           AssertionError: assert 1 == 2
+> E            +  where 1 = run('implement')
+> E            +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6673/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:41051: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 34 files, 4 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> preflight: implement · document gates over the starting tree, before any model call; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report)
+> failed: restoration of plans/changes/demo/spec.md is refused: its parent plans/changes/demo escapes the worktree; the attempt's own failure stands: claude was stopped by the implement call limit of 60 minutes
+> ____________ test_work_call_timeout_restores_and_retries[implement] ____________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6673/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10b77c470>
+> capsys = <_pytest.capture.CaptureFixture object at 0x10a6982c0>
+> case = 'implement'
+>
+>     @pytest.mark.parametrize(
+>         "case", ["implement", "implement-off", "draft", "explore", "review", "language-retry", "loop-marks"]
+>     )
+>     def test_work_call_timeout_restores_and_retries(
+>         world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], case: str
+>     ) -> None:
+>         """Criterion 9. Planted fault: edits stay, draft skips a route, implement continues, or a retry loses the verdict."""
+>         head = git(world.root, "rev-parse", "HEAD")
+>         if case in ("implement", "implement-off"):
+>             covered_world(world, "implement")
+>             spy = LaunchSpy(monkeypatch, stop=lambda _n: True, before=plant_stray_edits(world))
+>             options = ("--stage2-off", "maintainer decided") if case == "implement-off" else ()
+>             assert world.run("implement", "demo", *options) == 1
+>             error = capsys.readouterr().err
+>             # Restart advice only where today's failed-call path gives it: a normal route.
+>             assert (stage2.RESTART_IMPLEMENT_ADVICE in error) == (case == "implement")
+>             assert (world.root / "src" / "app.py").read_text(encoding="utf-8") == "value = 1\n"
+>             assert not (world.root / "src" / "stray.py").exists()
+> >           assert git(world.root, "rev-parse", "HEAD") == head
+> E           AssertionError: assert 'f6109f520c78...56bc52423f4da' == 'e84b9bc978de...27111f03b080a'
+> E             
+> E             - e84b9bc978de92f2fa4906a798227111f03b080a
+> E             + f6109f520c78392a15a13d20caa56bc52423f4da
+>
+> tests/test_stage2.py:41151: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_spec_review_keeps_separate_limit[block1] - ...
+> FAILED tests/test_stage2.py::test_spec_review_keeps_separate_limit[block0] - ...
+> FAILED tests/test_stage2.py::test_work_call_timeout_restores_and_retries[implement-off]
+> FAILED tests/test_stage2.py::test_work_call_timeout_phase_records[implement-link]
+> FAILED tests/test_stage2.py::test_work_call_timeout_restores_and_retries[implement]
+> 5 failed, 46 passed in 8.38s
+> ```
