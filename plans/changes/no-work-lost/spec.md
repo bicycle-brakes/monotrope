@@ -155,4 +155,23 @@ A timeout or a hook-free rejection of the push counts as a failed push under cri
 - The criterion-4 test covers both: a `repair` checkpoint with the lock held, and a draft checkpoint with a record and no lock held.
 - Reason: the one verb that has a record must be able to write to it.
 
+[DETAIL] S-11: **The reported error line is git's cause line.**
+- It is the first stderr line that begins with ` ! `. That is git's per-ref rejection, which names the branch and the reason, for example `(non-fast-forward)`.
+- When there is none, it is the last line that begins with `error:` or `fatal:`.
+- When there is none of those either, it is the last non-empty line.
+- `hint:` lines are never chosen.
+- A timeout reports `timed out after 60 s`.
+
+The test plants a non-fast-forward rejection on the local bare origin and asserts the ` ! [rejected]` line.
+
+[DETAIL] S-12: **"The run's own lane branches" are the branches of every worktree the run served**, not only the lines `lanes.txt` holds at the end. The orchestrator keeps one line per worktree it served in `lanes.txt` until the run end. A parked or finished lane stays listed, with its state. The run-end push walks all of them. Reason: a lane that finished early can hold the very hand commit whose push failed.
+
+[DETAIL] S-13: **At the run end the inventory runs twice: before the pushes and after them. The handover carries the second output and its exit code.** The first output goes only into the run's log line. Reason: only the second run shows whether a run-end push failed.
+
+[DETAIL] S-14: **The `/handover` skill runs the inventory only in coding-harness, and always the main checkout's copy.**
+- It runs `<main checkout>/scripts/<inventory>`. The main checkout is the parent of `git rev-parse --path-format=absolute --git-common-dir`, so a lane cut before this change still finds the script.
+- In portfolio and lakeswitch the step is skipped with the line `inventory: not part of this repository`.
+- A script missing from the main checkout gives the line `inventory: not available in <path>`. That line is distinct from the inventory's own exit 2.
+- Reason: the skill serves three repositories, and parked lanes lag far behind main.
+
 [DETAIL] F4-6: **"The handover" in criterion 13** is the handover file the ending session writes under `docs/journal/handover/`. The documented routine is prose in `docs/WORKFLOW.md`, for the session handover and the night-run end: run the inventory and paste its whole output, or its unmeasured state, into that file. `templates/handover.md`, `scripts/handover_schema.py` and `tools/claude-code/hooks/handover.sh` stay unchanged in this slice. Reason: the hook is a protected area, and a schema field would be a handover-convention change of its own.
