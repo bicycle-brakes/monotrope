@@ -67,7 +67,7 @@ Historical released blocks and unrelated review findings remain unchanged; their
 ## Definition of Done
 
 - `make verify` green; targeted tests cover the ledger in `plan.md`.
-- Documents, models and ADRs moved with code: none beyond this change's artifacts.
+- Documents, models and ADRs moved with code: `docs/WORKFLOW.md`, the phase-6 paragraph on releasing and marking loop rows ([DETAIL] F1-7).
 - Protected areas and non-goals checked against the pull request.
 - The pull request closes bead `coding-harness-s37r`; its last commit carries `Closes-Bead: coding-harness-s37r`.
 - Special runs: none.
@@ -75,3 +75,54 @@ Historical released blocks and unrelated review findings remain unchanged; their
 ## Open decisions
 
 [DETAIL] The implementation appetite is three hours including repairs; it is a reversible stop boundary for this bounded change.
+
+The Flash spec round of 2026-12-10 (deepseek-v4.1-flash, 21 rows) asked 15 questions. The orchestrator answered each once below during night run 2026-12-10-a. The rows that ask the same question point to the row named here.
+
+[DETAIL] F1-1: **Eligibility is the mark rule alone.** An old latest row is requested when its Phase 6 cell fails `enqueue_pr.agreed()`. That covers an absent cell (a row narrower than `RELEASED_COLUMNS`), an empty cell, `—`, `no answer`, any `disagree…` and any unrecognised text. The row's Status plays no part: a status the queue refuses stays refused, and a re-mark cannot settle it. Reason: the change renews marks, not dispositions, and "the queue's agreement rule" is `agreed()` (answers F2-3).
+
+[DETAIL] F1-2: **The already-released record path keeps today's behaviour.** The rows that `_release_locked` returns from its "record was released already" branch count as released by this review. The normal mark call asks them and `fill_marks` writes them, as today. The re-mark call excludes their ids. Reason: that branch finishes an interrupted release of the same record. Its block is the one this release would have written, so marking it is not a rewrite of an older review's marks (answers F2-2, F3-1, F5-3).
+
+[DETAIL] F2-4: **The re-mark block has its own fixed shape, and the release readers skip it.**
+- Shape:
+  - the heading `## Phase 4b — loop rows, released (re-marked by phase 6, <YYYY-MM-DD>)`;
+  - one line `Re-marked on the phase 6 verdict <reviewer> <thread>; earlier blocks unchanged.`;
+  - the table;
+  - the end marker `<!-- End of re-marked loop rows -->`.
+- It carries no `Rounds run`, `Cut rounds`, `Loop state`, `Record digest`, `Record identity` or `Kept from the loop record` line. It stands after the verdict, and after the release block if this review appended one.
+- These readers skip any heading that contains `(re-marked by phase 6`:
+  - `_last_release`
+  - `released_digest`
+  - `released_identity`
+  - `matches_released_identity`
+  - `fill_marks`
+  - the crash reconciliation in `_release_locked`
+
+  So "the last released block" still means the last real release.
+- Only `scripts/enqueue_pr.py::released_problems` and `_disputed_loop_rows` read the block. Both take the latest row per id.
+- A test plants a re-mark block after a release block and checks that digest, identity and `fill_marks` still find the release block (answers F1-3, F5-2).
+
+[DETAIL] F2-5: **The counting readers skip re-mark blocks**: `stage2_runs.measure`, `findings_rows`, `history_rounds`, `rounds_run` and `taken_awaiting_refusal`. A re-mark is not a loop round and adds no row. Their counts stay what they were before the block was appended, and a test pins that for `stage2_runs.measure`.
+
+[DETAIL] F1-5: **The scope reader takes the newest mark too.** `_disputed_loop_rows` reads the latest row per id, so a returned `disagree` makes the next re-check read the whole change, and a returned `agree` lifts that. The non-goal "review-scope selection is unchanged" means the scope rule is unchanged; it reads newer data. Reason: the queue and the scope reader must agree on what a row's mark is.
+
+[DETAIL] F2-1: **Only blocks under `## Phase 4b — loop rows, released` hold old rows.** Rows under `## Phase 4b — GLM loop rows, released` are neither requested nor repeated. Reason: the queue does not read them, and this change does not widen what the queue admits.
+
+[DETAIL] F1-4: **A call that returns an answer is a success, whatever it parses to.**
+- Every requested id without a parsed mark gets `no answer`, the block is written, and the line reads `review: 0 of M released rows re-marked` when nothing parsed.
+- The call fails only when the call itself fails: an error, a timeout, or a refused prompt. Then no block is written and one standard-error line names the failure.
+
+[DETAIL] F3-2: **N counts the requested ids that received a parsed mark.** A mark for an id that was not requested is ignored and not counted. The first occurrence per id wins, as in `parse_marks`. So N never exceeds M.
+
+[DETAIL] F3-3: **A superseded loop does not re-mark.** When `release()` takes the `superseded by` branch, the review makes no re-mark call and writes no block. "No rows are newly released" in criterion 1 means only the outcome where the record had nothing new to release.
+
+[DETAIL] F5-1: **The re-mark call resumes the thread of the verdict this review just appended**, for a re-check that is the fresh session. It never uses a thread named in an old block. Reason: that session is the one that read the whole change.
+
+[DETAIL] F5-4: **The listing repeats each requested row whole**, the cells the existing mark call lists: id, severity, dimension, origin, where, finding, status and broke a test. Status and Broke a test are the minimum, not the limit.
+
+[DETAIL] F2-7: **The audit artifact is the call line `review (re-mark released rows)`**, written through `begin_call`, plus the printed line `review: N of M released rows re-marked`. A test asserts both texts, and asserts that one review writes the call line at most once.
+
+[DETAIL] F2-6: **Criterion 11's history half is tested on bytes.** Every block that stood before the review must be byte for byte the same after it, the old `disagree` row included. A planted findings file with a `disagree` row, a clean whole-change review and the re-mark `agree` must give an unchanged older block, a new block holding `agree`, and a queue check that admits the row.
+
+[DETAIL] F1-6: **Only the runner re-marks.** A phase-6 review conducted by hand has no runner call. WORKFLOW says that a hand whole-change review leaves stale marks for the next runner review, or for the maintainer's `--maintainer` admission.
+
+[DETAIL] F1-7: **The WORKFLOW phase-6 paragraph moves with the code.** It currently says the `review` verb "releases the loop rows and has Codex mark each one". It gains one sentence on the re-mark call, the block and the whole-change-only rule (Q-1). The Definition of Done names the file.
