@@ -204,7 +204,7 @@ endpunkte:
       - mimo-v2.6-flash
       - qwen3.7-plus
       - gpt-5.6-luna
-      - gemini-4-argon
+      # gemini-4-argon struck on 2026-12-10 (maintainer, plans/changes/go-terms-renewal Q-1): retention grew to 55 days; its dated record below stays as evidence
       - kimi-k3.1-pro
       - minimax-m3.1-flash
       - step-5-preview
@@ -220,14 +220,14 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       mimo-v2.6-pro:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/v2/docs/console/go/ (https://opencode.ai/docs/go redirects there); re-read 2026-11-03: 'MiMo-V2.6-Pro | Not used | 0 days', no end date stated, so gelesen plus 30 days (ADR 0022)"
+        gelesen: "2026-12-10"
+        valid_until: "2027-01-09"
+        quelle: "re-read 2026-12-10 (plans/changes/go-terms-renewal/research.md) — retention: privacy table of the Go page, https://opencode.ai/v2/docs/console/go/ (final address https://opencode.ai/docs/console/go/), row 'MiMo-V2.6-Pro | 0 days', no end date stated, so gelesen plus 30 days (ADR 0022); training: training=false in the model catalog the console page https://opencode.ai/console/go loads (script sha256 ad80ec9e0108447b365ef1ff089fdbd67694d81ac3e4e3a7b38f12823461b9e1); both read by the watch session with curl"
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 3250
         anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-10; valid_until covers the terms reading only"
       longcat-2.0:
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
@@ -317,34 +317,34 @@ endpunkte:
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       mimo-v2.6-flash:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
+        gelesen: "2026-12-10"
+        valid_until: "2027-01-09"
+        quelle: "re-read 2026-12-10 (plans/changes/go-terms-renewal/research.md) — retention: privacy table of the Go page, https://opencode.ai/v2/docs/console/go/ (final address https://opencode.ai/docs/console/go/), row 'MiMo-V2.6-Flash | 0 days', no end date stated, so gelesen plus 30 days (ADR 0022); training: training=false in the model catalog the console page https://opencode.ai/console/go loads (script sha256 ad80ec9e0108447b365ef1ff089fdbd67694d81ac3e4e3a7b38f12823461b9e1); both read by the watch session with curl"
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 30100
         anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-10; valid_until covers the terms reading only"
       qwen3.7-plus:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
+        gelesen: "2026-12-10"
+        valid_until: "2027-01-09"
+        quelle: "re-read 2026-12-10 (plans/changes/go-terms-renewal/research.md) — retention: privacy table of the Go page, https://opencode.ai/v2/docs/console/go/ (final address https://opencode.ai/docs/console/go/), row 'Qwen3.7 Plus | 0 days', no end date stated, so gelesen plus 30 days (ADR 0022); training: training=false in the model catalog the console page https://opencode.ai/console/go loads (script sha256 ad80ec9e0108447b365ef1ff089fdbd67694d81ac3e4e3a7b38f12823461b9e1); both read by the watch session with curl"
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 4300
         anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-10; valid_until covers the terms reading only"
       gpt-5.6-luna:
         uebersprungen: "2026-11-06"
         grund: "Responses API measured 2026-11-06 (grok-4.7), but this model answered 403 \"Model access is disabled\""
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go (https://opencode.ai/v2/docs/console/go/)"
+        gelesen: "2026-12-10"
+        valid_until: "2027-01-09"
+        quelle: "re-read 2026-12-10 (plans/changes/go-terms-renewal/research.md) — retention: privacy table of the Go page, https://opencode.ai/v2/docs/console/go/ (final address https://opencode.ai/docs/console/go/), row 'GPT 5.6 Luna | 30 days' with the note 'Abuse monitoring logs are generated for all API feature usage and retained for up to 30 days.', no end date stated, so gelesen plus 30 days (ADR 0022); training: training=false in the model catalog the console page https://opencode.ai/console/go loads (script sha256 ad80ec9e0108447b365ef1ff089fdbd67694d81ac3e4e3a7b38f12823461b9e1); both read by the watch session with curl"
         aufbewahrung: "30 days"
         training: "Not used"
         anfragen_5h: 2050
         anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-10; valid_until covers the terms reading only"
       gemini-4-argon:
         uebersprungen: "2026-10-30"
         grund: "wire API not measured (the Go page names the Google endpoint; its measurement is bead coding-harness-twdu); the live catalog of 2026-11-08 lists gemini-4-argon again"
@@ -356,23 +356,23 @@ endpunkte:
       kimi-k3.1-pro:
         uebersprungen: "2026-10-30"
         grund: "not in the live Go catalog (2026-10-30)"
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go (https://opencode.ai/v2/docs/console/go/)"
+        gelesen: "2026-12-10"
+        valid_until: "2027-01-09"
+        quelle: "re-read 2026-12-10 (plans/changes/go-terms-renewal/research.md) — retention: privacy table of the Go page, https://opencode.ai/v2/docs/console/go/ (final address https://opencode.ai/docs/console/go/), row 'Kimi K3.1 Pro | 0 days', no end date stated, so gelesen plus 30 days (ADR 0022); training: training=false in the model catalog the console page https://opencode.ai/console/go loads (script sha256 ad80ec9e0108447b365ef1ff089fdbd67694d81ac3e4e3a7b38f12823461b9e1); both read by the watch session with curl"
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 147
         anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-10; valid_until covers the terms reading only"
       minimax-m3.1-flash:
-        gelesen: "2026-11-14"
-        valid_until: "2026-12-14"
-        quelle: "privacy table of the Go page, https://opencode.ai/docs/go; re-read 2026-11-08: 'MiniMax M3.1 Flash | Not used | 0 days'; listed in the live Go catalog 2026-11-08; endpoint OpenAI-compatible chat completions"
+        gelesen: "2026-12-10"
+        valid_until: "2027-01-09"
+        quelle: "re-read 2026-12-10 (plans/changes/go-terms-renewal/research.md) — retention: privacy table of the Go page, https://opencode.ai/v2/docs/console/go/ (final address https://opencode.ai/docs/console/go/), row 'MiniMax M3.1 Flash | 0 days', no end date stated, so gelesen plus 30 days (ADR 0022); training: training=false in the model catalog the console page https://opencode.ai/console/go loads (script sha256 ad80ec9e0108447b365ef1ff089fdbd67694d81ac3e4e3a7b38f12823461b9e1); both read by the watch session with curl; endpoint OpenAI-compatible chat completions"
         aufbewahrung: "0 days"
         training: "Not used"
         anfragen_5h: 3880
         anfragen_gelesen: "2026-11-14"
-        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-10; valid_until covers the terms reading only"
       step-5-preview:
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
