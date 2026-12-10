@@ -1421,3 +1421,23 @@ Reviewer session: codex 01a25db2-5943-79e2-b0bf-7eb4850371a3 — a fresh session
 Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7339 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7346 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | tests/test_model_registry_admission.py:729 | The parity check constructs the expected implement and repair routes from constants instead of reading the routes those verbs execute. Removing the Codex fallback from `implement`, or removing one Codex attempt from `repair`, leaves the registry unchanged and the parity check green despite a route mismatch. Mechanism: hardcoded-route-parity; Choke point: parity_problems (criterion 20) | Codex | taken — guard test — returning mechanism, taken as a class: the parity check reads the routes every verb executes from that verb's own code (draft, implement, repair and every other step the registry declares a route for), never from a list or constant in the test; one test per verb plants a removed route and must go red | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s Flash swarm size from three to two — catches without switch: yes; the assertion compares the actual runner value with three.
+> Guard evidence: tests/test_model_registry_admission.py::test_draft_parity_detects_removed_active_route — fault: removes the first Codex retry from the draft route source presented to the parity check — catches without switch: yes; the parity check reads the draft function’s source and compares its routes with the registry.
+
+returning mechanism: hardcoded-route-parity (first seen in F-1)
+
+Reviewed commit: b13cfcafc22814006bf24321a4d958dbc11c452b
+
+Phase 6 verdict: codex 01a25dec-3a59-73a1-a6fd-824249d7114d, 2026-12-10
+Reviewer session: codex 01a25dec-3a59-73a1-a6fd-824249d7114d — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
