@@ -635,6 +635,14 @@ endpunkte:
 # Merge der Finder. Der Block aendert
 # NICHT die Reihenfolge der `review_ladder`-Modelle in `modelle_terms` — die bleibt die Leiter der
 # Review-Schleife (phase 4b).
+#
+# SEIT DEM REGISTRY-WECHSEL (model-registry-routes): Die Modelle und Efforts
+# der drei Rollen deklariert model-registry.yaml, `research_swarm.roles`; der
+# Lauf liest sie dort. `topic_author` und `judge` hier unten BESTIMMEN NICHT
+# MEHR, welches Modell laeuft: eine Aenderung dieser beiden Werte aendert
+# nichts, und der oben beschriebene Rueckfall von `finder_merge` auf `judge`
+# greift auf keinem Laufweg mehr. Die beiden Felder bleiben nur, bis der Leser
+# ohne Registry (scripts/stage2_availability.py, `research_roles`) entfaellt.
 research_swarm:
   paid_endpoint: claude-code-plan
   topic_author: claude-opus-5-5

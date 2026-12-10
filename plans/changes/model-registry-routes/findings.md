@@ -1652,3 +1652,5 @@ Stage-2 call, 2026-12-10: repair · attempt 3 · route stage-1 · endpoint claud
 > 79 failed, 32 passed in 40.84s
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-routes/attempt-3-20261210T021735238203Z-7f3d4229.md
 > ```
+
+Stage-2 call, 2026-12-10: review-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1522 files, 7345 commits, 12 rules.
