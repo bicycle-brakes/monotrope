@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-10-14
 last_reviewed: 2026-10-16
-updated: 2026-12-09
+updated: 2026-12-10
 owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: codex, version: "2026-10-16"}
@@ -175,7 +175,9 @@ the corrected order and automatic free admission.
   with failed members named rather than presented as successful coverage.
 - New free Go models can receive implementation diffs under unread terms
   immediately. This exception does not authorize broader repository input,
-  Zen models or paid models on unread terms.
+  Zen models or paid models on unread terms. Since the settled-record
+  amendment of 2026-12-10 it also covers one bounded extract of the change's
+  settled record (criteria, `[DETAIL]` lines, non-goals, slice cuts).
 - The loop can cost more than three single calls. Its finite paid membership
   bounds a completed pass, while the changing free catalog determines F;
   failed attempts, probes and subscription consumption remain visible.
@@ -305,3 +307,41 @@ with exit 0 and one line on standard output, `next: repair <change>` or
 coding-harness-hwll, change `ladder-next-step`, its `decisions.md` Q-2).
 Until that change merges, the orchestrator applies this amendment by hand,
 as `AGENTS.md` states.
+
+## Settled-record amendment — a free round may read what is already decided, 2026-12-10
+
+The maintainer decided on 2026-12-10, in an interview in the watch session's
+window of night run 2026-12-09-a, that a free review round may carry the full
+extract of the change's settled record, the same as a paid round (bead
+coding-harness-hf4f, its notes of 2026-12-10). Decision 3 confined a free call
+to the implementation diff alone, with nothing else in its prompt
+(`prompts/04b-review-loop.md`).
+
+The reason is measured, not assumed. Over the `findings.md` of eight lanes
+read on 2026-12-10 (297 loop rows), 59 rows were rejected; by a keyword
+grouping of their reasons, not read row by row, 32 of them reported a point
+the spec, a decision or an ADR already settles. A reviewer who never sees the
+settled points reports them again, and each such row costs a hand rejection.
+
+Decision 3 now reads, for the prompt of a free call: besides the bounded
+implementation diff, the prompt may carry one bounded extract of the change's
+settled record — its acceptance criteria, its `[DETAIL]` lines, its non-goals
+and its named slice cuts — ahead of the diff, as a paid round's prompt carries
+it. Unchanged: no tools, no repository-reading instructions, no context
+loaders, no whole-worktree prompt, and the per-call declaration and leak
+checks. The extract is text the runner assembles from the change folder; the
+free model never reads a file itself. The same holds for the free second round
+of ADR 0030 decision 4, once that ADR is merged.
+
+Consequence named to the maintainer and accepted: spec and decision text of a
+change now goes to free models whose retention and training terms are unread
+(the exception of decision 3 and of the Consequences below widens from code
+hunks to that text). The leak check still runs over every prompt before the
+call, and a `BLOCK` stops it.
+
+This amendment decides only what a free prompt may hold. Building the extract
+and putting it into both prompts is its own change (bead coding-harness-hf4f,
+part 1), started after this amendment is merged; until then a free round keeps
+reading the diff alone. Counting rejections by cause (part 2 of that bead)
+follows the ten shadow changes of bead coding-harness-3rtn (maintainer,
+2026-12-10).
