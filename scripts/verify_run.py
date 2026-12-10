@@ -588,11 +588,14 @@ def _install_run_handlers() -> dict[int, object]:
 
     def interrupted(signum: int, _frame: object) -> None:
         # Signals are released after registration; Popen established the gate's session first.
-        for group in list(_LIVE_GROUPS):
-            verify_lock.signal_group(group, signal.SIGTERM)
-        for group in list(_LIVE_GROUPS):
-            verify_lock.signal_group(group, signal.SIGKILL)
-        raise GateInterrupted(signum)
+        denied: PermissionError | None = None
+        for stage in (signal.SIGTERM, signal.SIGKILL):
+            for group in list(_LIVE_GROUPS):
+                try:
+                    verify_lock.signal_group(group, stage, registered=_LIVE_GROUPS)
+                except PermissionError as error:
+                    denied = denied or error
+        raise GateInterrupted(signum) from denied
 
     for signum in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP, signal.SIGQUIT):
         with contextlib.suppress(ValueError, OSError):

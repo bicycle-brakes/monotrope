@@ -35,30 +35,42 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 import verify_lock  # noqa: E402
 
 
-def test_missing_group_does_not_signal_a_reused_pid(monkeypatch):
-    def missing_group(_group, _signum):
-        raise ProcessLookupError
-
+def _record_killpg(monkeypatch):
     calls = []
-    monkeypatch.setattr(os, "killpg", missing_group)
-    monkeypatch.setattr(os, "kill", lambda pid, signum: calls.append((pid, signum)))
-    verify_lock.signal_group(12345)
-    assert calls == [], "a missing group must not cause a signal to a reused pid"
+    monkeypatch.setattr(os, "killpg", lambda group, signum: calls.append((group, signum)))
+    return calls
 
 
-def test_missing_group_cleanup_swallows_pid_signal_errors(monkeypatch):
-    def missing_group(_group, _signum):
-        raise ProcessLookupError
+def test_signal_group_signals_the_registered_group_with_the_signal(monkeypatch):
+    """Planted fault: a signal_group that signals nothing, or another group or signal, goes red."""
+    calls = _record_killpg(monkeypatch)
+    assert verify_lock.signal_group(12345, signal.SIGTERM, registered={12345, 999}) is True
+    assert calls == [(12345, signal.SIGTERM)]
+    assert verify_lock.signal_group(777) is True
+    assert calls[-1] == (777, signal.SIGKILL), "the default signal is SIGKILL on the given group"
 
-    def denied_pid(_pid, _signum):
-        raise PermissionError("pid signal denied")
 
-    monkeypatch.setattr(os, "killpg", missing_group)
-    monkeypatch.setattr(os, "kill", denied_pid)
-    try:
+def test_signal_group_skips_a_group_that_is_no_longer_registered(monkeypatch):
+    """Planted fault: signalling a group id its owner already unregistered (a reusable id) goes red."""
+    calls = _record_killpg(monkeypatch)
+    assert verify_lock.signal_group(12345, registered={999}) is False
+    assert calls == [], "an unregistered group must not be signalled"
+
+
+def test_signal_group_skips_a_missing_group_and_lets_permission_errors_surface(monkeypatch):
+    """Planted fault: swallowing every OSError hides a group this process may not signal."""
+
+    def raising(error):
+        def killpg(_group, _signum):
+            raise error
+
+        return killpg
+
+    monkeypatch.setattr(os, "killpg", raising(ProcessLookupError()))
+    assert verify_lock.signal_group(12345) is False, "a vanished group is skipped quietly"
+    monkeypatch.setattr(os, "killpg", raising(PermissionError("denied")))
+    with pytest.raises(PermissionError):
         verify_lock.signal_group(12345)
-    except PermissionError:
-        pytest.fail("a pid signal error escaped group cleanup")
 
 
 # One protected body, run as a supervised child: it records its pid before the

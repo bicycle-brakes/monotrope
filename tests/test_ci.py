@@ -2840,6 +2840,35 @@ def test_an_interrupt_reaches_a_registered_gate_group(monkeypatch: pytest.Monkey
             child.wait(timeout=10)
 
 
+def test_an_interrupt_skips_a_gate_group_that_left_the_registry(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Planted fault (the pre-change handler): it snapshots the registry and signals every
+    snapshotted group although the gate's own thread has meanwhile reaped and unregistered it. The
+    registry here empties itself the moment the snapshot is taken: that interleaving, deterministic."""
+    import signal
+
+    import verify_run
+
+    class EmptiesAfterSnapshot(set):
+        def __iter__(self):
+            items = list(super().__iter__())
+            self.clear()
+            return iter(items)
+
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
+    monkeypatch.setattr(verify_run, "_LIVE_GROUPS", EmptiesAfterSnapshot({child.pid}))
+    previous = verify_run._install_run_handlers()
+    try:
+        with pytest.raises(verify_run.GateInterrupted):
+            os.kill(os.getpid(), signal.SIGTERM)
+        assert child.poll() is None, "the interrupt signalled a group that was no longer registered"
+    finally:
+        verify_run._restore_run_handlers(previous)
+        with contextlib.suppress(OSError):
+            child.kill()
+        with contextlib.suppress(subprocess.TimeoutExpired, ChildProcessError):
+            child.wait(timeout=10)
+
+
 def test_verify_runner_retains_only_on_explicit_request(tmp_path: Path) -> None:
     """Criterion 5: exactly HARNESS_VERIFY_KEEP_TMP=1 keeps a failed or interrupted run's area,
     reports its absolute path, and no later start sweeps that evidence; another value removes."""

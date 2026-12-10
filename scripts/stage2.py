@@ -1152,15 +1152,24 @@ KILL_DRAIN_SECONDS = 5
 def kill_live() -> int:
     """Kill the process group of every timed program still running; return how many were signalled.
 
-    Only registered groups are signalled. A launch registers after Popen has established the
-    child's session, and cancellation during creation is checked after registration.
+    A launch holds `_LIVE_LOCK` from before Popen until its child is registered, so this waits for
+    a child still being created and then sees it. The groups are signalled while the lock is held
+    and only while still registered, so a group its launch already reaped and unregistered is never
+    signalled. A `PermissionError` is raised after every other group was signalled.
     """
     _LAUNCH_STOPPED.set()
+    signalled = 0
+    denied: PermissionError | None = None
     with _LIVE_LOCK:
-        groups = sorted(_LIVE_GROUPS)
-    for group in groups:
-        verify_lock.signal_group(group)
-    return len(groups)
+        for group in sorted(_LIVE_GROUPS):
+            try:
+                if verify_lock.signal_group(group, registered=_LIVE_GROUPS):
+                    signalled += 1
+            except PermissionError as error:
+                denied = denied or error
+    if denied is not None:
+        raise denied
+    return signalled
 
 
 # The trapped signals besides SIGINT: each stops the run like SIGTERM, so a closed terminal
@@ -1277,9 +1286,12 @@ def launch(
                 raise
             # Kill before unregistering and before any Popen cleanup could wait for a live child;
             # The child's session was established before Popen returned.
-            verify_lock.signal_group(process.pid)
-            with contextlib.suppress(subprocess.TimeoutExpired):
-                process.communicate(timeout=KILL_DRAIN_SECONDS)
+            try:
+                with _LIVE_LOCK:
+                    verify_lock.signal_group(process.pid, registered=_LIVE_GROUPS)
+            finally:
+                with contextlib.suppress(subprocess.TimeoutExpired):
+                    process.communicate(timeout=KILL_DRAIN_SECONDS)
             raise
         finally:
             if process is not None:

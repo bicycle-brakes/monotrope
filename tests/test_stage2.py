@@ -28827,16 +28827,25 @@ def _child_alive(pid: int) -> bool:
 
 
 def _abandon(pid: int) -> None:
-    """Best-effort teardown of a launch child: its group through the production route, then its
-    exit status. Never raises: the 2026-10-31 runs turned this cleanup's own `PermissionError`
-    into a red test (plans/changes/archive/2026-11-06-go-access-point/findings.md)."""
-    with contextlib.suppress(ChildProcessError):
+    """Best-effort teardown of a launch child: kill it and, when it leads a group, that group, then
+    collect its exit status. Never raises, and never blocks without bound: the 2026-10-31 runs
+    turned this cleanup's own `PermissionError` into a red test
+    (plans/changes/archive/2026-11-06-go-access-point/findings.md), and a launch's own `communicate`
+    may reap the child between the probe and the wait (`ChildProcessError`)."""
+    with contextlib.suppress(OSError):  # ChildProcessError is an OSError
         waited, _ = os.waitpid(pid, os.WNOHANG)
         if waited:
             return
         with contextlib.suppress(OSError):
+            os.killpg(pid, signal.SIGKILL)
+        with contextlib.suppress(OSError):
             os.kill(pid, signal.SIGKILL)
-        os.waitpid(pid, 0)
+        deadline = time.monotonic() + 10.0  # watchdog only: bounds a wedged reap, never a verdict
+        while time.monotonic() < deadline:
+            waited, _ = os.waitpid(pid, os.WNOHANG)
+            if waited:
+                return
+            time.sleep(0.01)
 
 
 def _interrupting_verb(tmp: Path, interrupt):
@@ -32569,14 +32578,21 @@ def test_catalog_allowlist_fails_closed_when_pi_rejects_the_overlay(
 class SignalDuringCreation:
     """Instruments a timed launch so the real cancellation lands between fork/exec and Popen's return.
 
-    The `_fork_exec` hook records the child's pid the moment the fork returns it, delivers the real
-    signal to this process, and - for a worker launch - holds `Popen` until the runner's
-    cancellation has begun: `kill_live` has been entered and already sits blocked on the launch
-    lock, so the group is registered before the kill's snapshot. That is the ordering the CI log
-    of run 44591912821 recorded ("1 running program group(s) killed.", child alive), and the lock
-    discipline of `launch` makes it deterministic. The bounded wait is the independent release
-    path that never depends on the interrupted main thread.
+    The `_fork_exec` hook acts only for the launch under test (its argv is `SLEEP_ARGV`; every
+    other fork passes through untouched). It records the child's pid the moment the fork returns
+    it, delivers the real signal to this process, and - for a worker launch - holds `Popen` until
+    the runner's cancellation has begun: `kill_live` has been entered. `launch` holds the live
+    lock from before `Popen` until the child is registered, so `kill_live` then waits for the
+    lock and signals the child only after it is registered, or, if the released worker takes the
+    lock first, the worker's own `_LAUNCH_STOPPED` recheck stops it. Which of the two wins is not
+    forced, and the verdict (the child is stopped and reaped before the launch ends) holds for
+    both. The bounded wait is the independent release path that never depends on the interrupted
+    main thread. The CI log of run 44591912821 ("1 running program group(s) killed.", child
+    alive) was read through the research, not re-read here; the test does not claim to
+    reproduce that run, only the signal-during-creation window it names.
     """
+
+    SLEEP_ARGV = ["/bin/sleep", "30"]
 
     def __init__(self, monkeypatch: pytest.MonkeyPatch, signum: str, worker: bool) -> None:
         self.children: list[int] = []
@@ -32591,6 +32607,8 @@ class SignalDuringCreation:
 
         def fork_exec(*args, **kwargs):
             pid = real_fork_exec(*args, **kwargs)
+            if list(args[0]) != instrument.SLEEP_ARGV:
+                return pid  # not the launch under test: no signal, no bookkeeping
             instrument.children.append(pid)
             instrument._forked = pid
             os.kill(os.getpid(), getattr(signal, signum))
@@ -32622,7 +32640,7 @@ class SignalDuringCreation:
         """
         try:
             with contextlib.suppress(stage2.NotStarted):
-                stage2.launch(["/bin/sleep", "30"], tmp_path, {"PATH": "/usr/bin:/bin"}, timeout=60)
+                stage2.launch(self.SLEEP_ARGV, tmp_path, {"PATH": "/usr/bin:/bin"}, timeout=60)
         finally:
             self.launch_ended.append(time.monotonic())
 
@@ -32667,8 +32685,9 @@ def test_a_signal_during_process_creation_leaves_no_child(
     world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, signum: str, worker: bool
 ) -> None:
     """F6-8, controlled: the real signal lands between fork/exec and Popen's return - in a worker
-    the launch is held until kill_live has begun, so the registered group is the one the kill
-    sees. The verdict is the child's own state, never a sleep, a retry or a wider watchdog."""
+    the launch is held until kill_live has begun. Whichever of kill_live and the launch's own
+    recheck stops the child, the verdict is the child's own state, never a sleep, a retry or a
+    wider watchdog."""
     instrument = SignalDuringCreation(monkeypatch, signum, worker)
     try:
         if signum == "SIGINT":
@@ -32694,6 +32713,31 @@ def test_a_cancellation_kills_a_registered_session_leader() -> None:
     finally:
         with stage2._LIVE_LOCK:
             stage2._LIVE_GROUPS.discard(child.pid)
+        _abandon(child.pid)
+
+
+def test_kill_live_does_not_signal_a_group_its_launch_unregistered_after_the_snapshot(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Planted fault (the pre-change kill_live): the registry is snapshotted, then every snapshotted
+    group is signalled although its launch has meanwhile reaped and unregistered it - a group id
+    that may by then belong to another process. The registry here empties itself the moment the
+    snapshot is taken, which is that interleaving made deterministic."""
+
+    class EmptiesAfterSnapshot(set):
+        def __iter__(self):
+            items = list(super().__iter__())
+            self.clear()
+            return iter(items)
+
+    child = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)"], start_new_session=True)
+    registry = EmptiesAfterSnapshot({child.pid})
+    monkeypatch.setattr(stage2, "_LIVE_GROUPS", registry)
+    try:
+        assert stage2.kill_live() == 0, "a group no longer registered was counted as signalled"
+        assert child.poll() is None, "kill_live signalled a group that was no longer registered"
+    finally:
+        stage2._LAUNCH_STOPPED.clear()
         _abandon(child.pid)
 
 

@@ -121,7 +121,7 @@ import sys
 import threading
 import time
 import uuid
-from collections.abc import Iterator
+from collections.abc import Container, Iterator
 from pathlib import Path
 
 LOCK_ENV = "HARNESS_VERIFY_LOCK_HELD"
@@ -1276,15 +1276,23 @@ def _group_alive(group: int) -> bool:
     return True
 
 
-def signal_group(leader: int, signum: int = signal.SIGKILL) -> None:
-    """Signal a registered group without risking a recycled leader pid.
+def signal_group(leader: int, signum: int = signal.SIGKILL, registered: Container[int] | None = None) -> bool:
+    """Signal the process group `leader` leads; return whether a signal was sent.
 
-    A missing group is left alone: its leader may already have been reaped and its pid reused.
-    Launches register after Popen returns with start_new_session, which establishes the group
-    before the child executes its program.
+    With `registered`, the group is signalled only while `leader` is still in it, so a group whose
+    owner already reaped it and unregistered it is skipped (its id may have been reused). The caller
+    holds the lock that guards `registered` across this call, which keeps the check and the signal
+    one step for every other thread. A group that no longer exists (`ProcessLookupError`) is skipped;
+    any other `OSError`, such as `PermissionError` for a group this process may not signal, is
+    raised to the caller.
     """
-    with contextlib.suppress(OSError):
+    if registered is not None and leader not in registered:
+        return False
+    try:
         os.killpg(leader, signum)
+    except ProcessLookupError:
+        return False
+    return True
 
 
 def end_lingering_group(group: int) -> None:
