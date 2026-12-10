@@ -25,7 +25,7 @@ The repository uses Pi 1.8.0 and aligns its declared Go models with the measured
 ## Problem
 
 - On 2026-12-09 the Pi-version-dependent Go catalog listed models under 1.8.0 that it did not list under the repository's 1.5.0 pin; the repository still pins 1.5.0 (research, topic and pin sections; read 2026-12-10).
-- Four declared Go models were listed only under the old pin in that measurement, and the shipped-catalog contract expects one of them (research, model declarations and contract suite; decision Q-1, 2026-12-10).
+- Four declared Go models were listed only under the old pin in that measurement, and the shipped-catalog contract expects one of them; a later installed-bundle check also found `glm-5.2` absent (research and decisions Q-1 and Q-6, 2026-12-10).
 - Whether Pi 1.8.0 satisfies the existing offline contracts or any model answers was not measured in research.
 
 ## Acceptance criteria
@@ -40,9 +40,9 @@ The repository uses Pi 1.8.0 and aligns its declared Go models with the measured
    *Refuted by:* a changed runtime expectation, deleted fault case, skipped contract or unreported failure.
 5. When offline swarm preparation encounters a bundled `-free` ID planted as paid in a copied declaration, it skips that ID as paid, including in the existing planted-fault cases.
    *Refuted by:* the collision being admitted as free or its fault cases no longer detecting the fault.
-6. While the Go model list is declared, `beam-free`, `mimo-v2.5`, `mimo-v2.5-pro` and `step-5-preview` are absent from that list.
-   *Refuted by:* any of the four IDs remaining in `opencode-go`'s `modelle` list.
-7. While the four dated Go terms records are retained, they remain byte for byte unchanged.
+6. While the Go model list is declared, `beam-free`, `mimo-v2.5`, `mimo-v2.5-pro`, `step-5-preview` and `glm-5.2` are absent from that list.
+   *Refuted by:* any of the five IDs remaining in `opencode-go`'s `modelle` list.
+7. While the five dated Go terms records are retained, they remain byte for byte unchanged.
    *Refuted by:* any byte of those records being removed or altered.
 8. When an inconclusive 410 result is the only evidence for removing a model, the existing removal guard continues to reject its removal.
    *Refuted by:* the guard accepting removal on that evidence alone, or disappearing when its old examples are removed.
@@ -56,12 +56,10 @@ The repository uses Pi 1.8.0 and aligns its declared Go models with the measured
     *Refuted by:* shipping any part of the change, closing its bead with a pull request, or failing to report the contract output and versions.
 13. When the marked-model guard runs, it detects a shifted date on a remaining or planted marked declaration.
     *Refuted by:* removing the date-shift case or letting a shifted date pass.
-14. When the marked-model guard runs, it checks both the model-list and terms-comment marks for `glm-5.2`.
-    *Refuted by:* dropping either check or allowing its mark to disappear.
-15. While the two mimo terms entries remain byte-identical, their preceding comments preserve the 2026-10-30 observation and cite Q-1 dated 2026-12-10 instead of saying the models are kept.
+14. While the two mimo terms entries remain byte-identical, their preceding comments preserve the 2026-10-30 observation and cite Q-1 dated 2026-12-10 instead of saying the models are kept.
     *Refuted by:* a changed entry, missing historical observation or Q-1 citation, or a comment still saying the models are kept.
 
-The installed bundle, not the measured live catalog, determines shipped assertions. An asserted ID changes only if absent from the 1.8.0 bundle; if all three old completions IDs remain, the new ID is added as a fourth; the Go completions, Go messages and Zen bundled API/base facts may be updated from that bundle. If no new completions ID exists, the pull request records that fact. The two mimo guards may use remaining or planted declarations, but retain their protection. The four YAML terms entries retain their original citations; their preceding comments are outside the byte-identical entries. A model-list comment records Q-1 and its date. A moved bundled-data path may be adjusted only in the read paths of `tests/test_pi_contract.py` and `tests/test_stage2_go_access.py`, and only if the JSON schema is unchanged. A schema change, a Go ID under two wire APIs, a changed `--list-models` header or affected production code stops the build under criterion 12.
+The installed bundle, not the measured live catalog, determines shipped assertions. An asserted ID changes only if absent from the 1.8.0 bundle; if all three old completions IDs remain, the new ID is added as a fourth; the Go completions, Go messages and Zen bundled API/base facts may be updated from that bundle. If no new completions ID exists, the pull request records that fact. The two mimo guards may use remaining or planted declarations, but retain their protection. The five YAML terms entries retain their original citations; their preceding comments are outside the byte-identical entries. A model-list comment records the five removed IDs, Q-1 and Q-6 and their date. A moved bundled-data path may be adjusted only in the read paths of `tests/test_pi_contract.py` and `tests/test_stage2_go_access.py`, and only if the JSON schema is unchanged. A schema change, a Go ID under two wire APIs, a changed `--list-models` header or affected production code stops the build under criterion 12.
 
 ## Non-goals
 
@@ -71,7 +69,7 @@ The installed bundle, not the measured live catalog, determines shipped assertio
 
 ## Protected areas
 
-Other provider routes, model declarations outside Q-1, historical evidence, the synthetic installer fixture, and existing run snapshots remain unchanged because this move does not decide them.
+Other provider routes, model declarations outside Q-1 and Q-6, historical evidence, the synthetic installer fixture, and existing run snapshots remain unchanged because this move does not decide them.
 
 ## Definition of Done
 
@@ -89,6 +87,6 @@ Other provider routes, model declarations outside Q-1, historical evidence, the 
 
 [DETAIL] O2-3: reading B. The words "this contract pins the installed 1.5.0 path" and the assertion message "Pi 1.5.0 must refuse the length finish with exit 1" present the current pin and name 1.8.0 after the move; an assertion message counts as current-pin text. The dated measurement in the same docstring ("Repair measurement — 2026-11-07", what 1.5.0 and 1.2.0 did) stays as history.
 
-[DETAIL] O2-4: one comment for all four ids stands in the `modelle` list where the removed lines stood, naming the four ids, Q-1 and 2026-12-10, in the manner of the `longcat-2.0` line. The model-endpoint tests assert that comment; a pull request without it fails them.
+[DETAIL] O2-4: one comment for all five ids stands in the `modelle` list where the removed lines stood, naming the five ids, Q-1, Q-6 and 2026-12-10, in the manner of the `longcat-2.0` line. The model-endpoint tests assert that comment; a pull request without it fails them.
 
 [DETAIL] A two-hour phase-4 appetite is set as a reversible stop for this bounded move, including repairs; investigation that exceeds it returns evidence to the orchestrator.
