@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-09
 last_reviewed: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-h9a7
@@ -35,7 +35,7 @@ Research for `phase6-mark-meaning` (read-only pass, 2026-12-09). Nothing was run
 
 **What exists today**
 
-- **The instruction the reviewer gets for the marks.** `scripts/stage2.py`, constant `MARK_FORMAT` (line 423), reads: "For each loop row answer one line and nothing else: `<ID>: agree` or `<ID>: disagree — <reason>`." It does not say what a mark judges. It is sent in `review()` (`scripts/stage2.py`, around lines 5715–5718) together with the released rows as `- <id> [<reviewer>, <status>] <where>: <finding>` and the line "Your verdict stands and is not changed."
+- **The instruction the reviewer gets for the marks.** `scripts/stage2.py`, constant `MARK_FORMAT` (line 423), reads: "For each loop row answer one line and nothing else: `<ID>: agree` or `<ID>: disagree — <reason>`." It does not say what a mark judges. It is sent in `review()` (`scripts/stage2.py`, around lines 5715–5718) together with the released rows as `- <id> [<reviewer>, <status>] <where>: <finding>` and the line "Your verdict stands and is not changed." (Correction, 2026-12-10, orchestrator, after loop row L1-3 and the phase-6 mark on it: the form given here is wrong. The code emitted `- <ID> [<Severity>, <Dimension>] <Where>: <Finding>`, without the Status cell, as the spec's Problem section states; the sentence above is left as the exploration wrote it.)
 - **The Claude-path instruction.** `prompts/06-review.md`, lines 43–46: on the Claude path, run `release-loop` and "mark the `Phase 6` cell of each loop row `agree` or `disagree — <reason>`". The prompt does not define the mark either.
 - **The parser and the writer.** `scripts/stage2.py`, `parse_marks` (around line 5726) accepts `<ID>: agree` or `<ID>: disagree`, case-insensitively, with optional text after it. A `disagree` without a reason is stored as the bare word `disagree`. Missing ids become `no answer` in `fill_marks` (around line 5739), which rewrites the `Phase 6` cell of the last released block only. `fill_marks` is called once, after `release()` in `review()`. I found no other call site in what I read.
 - **The queue check.** `scripts/enqueue_pr.py`, `released_problems` (lines 631–664), works on the latest row per loop id. Its checks are:

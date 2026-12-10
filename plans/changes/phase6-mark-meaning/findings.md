@@ -550,3 +550,24 @@ Stage-2 call, 2026-12-10: repair · attempt 3 · route stage-1 · endpoint claud
 > - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/phase6-mark-meaning/attempt-3-20261209T231348459479Z-ce5a6e7a.md
 > ```
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1495 files, 7338 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_enqueue_pr.py::test_historical_disagreement_is_not_reinterpreted — fault: selecting the start of the file as the latest release causes filling marks to overwrite an earlier disagreement — catches without switch: yes, if the release-selection code has that fault.
+> 
+> Guard evidence: tests/test_stage2.py::test_mark_request_includes_recorded_dispositions — fault: the released row loses either its repair-evidence cell or its fixed status before the reviewer receives it — catches without switch: yes, if either omission occurs in the request.
+> 
+> Guard evidence: tests/test_stage2.py::test_mark_request_fault_reaches_reviewer — fault: the companion test’s planted omission reaches the reviewer’s request — catches without switch: no; this test sets the switch itself and verifies the planted omission, rather than independently detecting an omission in an unmodified request.
+
+Reviewed commit: 4c69786aa757ee692082f04dd3107130b500e37a
+
+Phase 6 verdict: codex 01a25db2-0eb4-7b23-a879-ea5f5edd0969, 2026-12-10
+Reviewer session: codex 01a25db2-0eb4-7b23-a879-ea5f5edd0969 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
