@@ -29,7 +29,7 @@ PROMPTS = REPO_ROOT / "prompts"
 
 RESIDENZEN = ("anbieter-erklaert", "region-waehlbar", "nicht-erklaert")
 # The free Zen plan is gone: free Go models are a dynamic online permission
-# (`research_swarm.online_free`), not a billing kind of an endpoint.
+# (`opencode-go.free_stage`), not a billing kind of an endpoint.
 ABRECHNUNGEN = ("token", "abonnement")
 
 
@@ -105,7 +105,9 @@ def _endpunkt_ids(e: object) -> str:
 
 
 def zugelassene_modelle() -> set[str]:
-    return {m for e in _erklaerung()["endpunkte"] if isinstance(e, dict) for m in (e.get("modelle") or [])}
+    # `opencode-go` lists its models as the keys of `modelle_terms`, every other endpoint in `modelle`.
+    entries = [e for e in _erklaerung()["endpunkte"] if isinstance(e, dict)]
+    return {m for e in entries for m in [*(e.get("modelle") or []), *(e.get("modelle_terms") or {})]}
 
 
 def agent_modelle() -> list[tuple[Path, str]]:
@@ -177,7 +179,8 @@ def test_agents_are_found_at_all() -> None:
 def test_every_endpoint_states_operator_residency_and_billing(endpunkt: object) -> None:
     """An endpoint without an operator is a name, not a commitment."""
     assert isinstance(endpunkt, dict), f"entry is not a mapping: {endpunkt!r}"
-    for feld in ("name", "betreiber", "residenz", "abrechnung", "darf_sehen", "modelle"):
+    models = "modelle_terms" if endpunkt.get("name") == "opencode-go" else "modelle"
+    for feld in ("name", "betreiber", "residenz", "abrechnung", "darf_sehen", models):
         assert endpunkt.get(feld), f"{endpunkt.get('name')}: field '{feld}' is missing or empty"
     assert endpunkt["residenz"] in RESIDENZEN, (
         f"{endpunkt['name']}: residenz '{endpunkt['residenz']}' lies outside {RESIDENZEN}"
@@ -356,15 +359,11 @@ def test_the_opencode_go_entry_is_declared() -> None:
     assert entry["abrechnung"] == "abonnement"
     assert entry["darf_sehen"] == ["framework"]
     # Membership is configuration: adding a model must require no test edit.
-    models = entry["modelle"]
-    assert isinstance(models, list) and models
-    assert all(isinstance(model, str) and model for model in models)
-    assert len(models) == len(set(models))
-    # The paid Flash swarm (Q-10) and the free-stage rule (ADR 0021, decision 2).
-    flash = entry["flash_swarm"]
-    assert isinstance(flash, list)
-    assert all(isinstance(model, str) and model for model in flash)
-    assert len(flash) == len(set(flash))
+    terms = entry["modelle_terms"]
+    assert isinstance(terms, dict) and terms
+    assert all(isinstance(model, str) and model for model in terms)
+    assert all(record.get("purposes") for record in terms.values())
+    # The free-stage rule (ADR 0021, decision 2).
     free = entry["free_stage"]
     assert free["provider"] == "opencode-go"
     assert free["id_suffix"] == "-free"
@@ -438,14 +437,14 @@ def test_free_selection_exceptions_require_dates_and_reasons() -> None:
 def test_every_new_paid_model_carries_its_terms_reading() -> None:
     """Criterion 6: a paid model is admitted only with a dated terms reading or a dated skip.
 
-    Every `modelle` id holds a `modelle_terms` record; an admitted one carries
-    the date and the source of the retention/training reading, a skipped one
-    its date and reason - so no paid model is silently omitted.
+    Every `modelle_terms` key is a paid model; an admitted one carries the
+    date and the source of the retention/training reading, a skipped one its
+    date and reason - so no paid model is silently omitted.
     """
     entry = _endpunkt("opencode-go")
-    modelle = entry.get("modelle") or []
-    assert modelle and len(modelle) == len(set(modelle))
     terms = entry.get("modelle_terms") or {}
+    modelle = list(terms)
+    assert modelle
     admitted, skipped = [], []
     for model in modelle:
         record = terms.get(model) or {}
@@ -479,9 +478,9 @@ def test_every_new_paid_model_carries_its_terms_reading() -> None:
     values = [terms[model]["anfragen_5h"] for model in order]
     assert values == sorted(values, reverse=True), "the ladder is not cheapest first"
     assert set(order) == set(admitted)
-    # The hand-kept Flash swarm may drift as new cheaper models are declared.
-    notice = stage2.cheapest_notice(entry, order, entry["flash_swarm"])
-    assert bool(notice) == (set(entry["flash_swarm"]) != set(order[:3]))
+    # A run's Flash swarm that is not the three cheapest is noticed.
+    assert stage2.cheapest_notice(entry, order, order[:3]) is None
+    assert stage2.cheapest_notice(entry, order, order[1:4])
 
 
 def test_unread_terms_reach_the_free_stage_alone() -> None:
@@ -877,8 +876,9 @@ def test_the_declaration_carries_the_swarm_block() -> None:
 def _seat_fixture() -> dict:
     """A complete seat declaration: three repository and three online seats, one preferred model each."""
     go = {"name": "opencode-go", "darf_sehen": ["framework"], "residenz": "anbieter-erklaert"}
-    go["modelle"] = ["d-flash", "m-flash"]
-    go["modelle_terms"] = {"q-flash": {"gelesen": "2026-10-17", "anfragen_5h": 5400}}
+    go["modelle_terms"] = {
+        model: {"gelesen": "2026-10-17", "anfragen_5h": 5400} for model in ("d-flash", "m-flash", "q-flash")
+    }
     claude = {"name": "claude-code-plan", "darf_sehen": ["framework"], "residenz": "anbieter-erklaert"}
     claude["modelle"] = ["haiku", "opus"]
     return {
@@ -944,10 +944,10 @@ def test_seat_candidate_lists_and_availability_rule_are_validated() -> None:
         data = _seat_fixture()
         fault(data)
         assert stage2_swarm.seat_problems(data), f"{name}: the fault passed declaration validation"
-    # A terms record alone declares a research model; the review ladder `modelle` is untouched.
+    # A terms record alone declares a research model: without it the seat's model is undeclared.
     data = _seat_fixture()
-    assert "q-flash" not in data["endpunkte"][0]["modelle"]
-    assert not any("q-flash" in problem for problem in stage2_swarm.seat_problems(data))
+    del data["endpunkte"][0]["modelle_terms"]["q-flash"]
+    assert any("q-flash is not declared" in problem for problem in stage2_swarm.seat_problems(data))
 
 
 def _measured_apis_problems(data: dict) -> list[str]:
@@ -1015,20 +1015,6 @@ def test_the_repository_declaration_carries_six_seats_and_the_rule() -> None:
     assert block["online_seats"] == [{"endpoint": "opencode-go"}] * 3
     rule = block["availability_preflight"]
     assert rule["max_age_seconds"] == 900
-    # The research free rule keeps the review loop's exclusions (maintainer, 2026-11-13, bead coding-harness-363r.2).
-    assert block["online_free"] == {
-        "provider": "opencode-go",
-        "suffix": "-free",
-        "include": [],
-        "exclude": [
-            "iceman-contributor-free",
-            "longcat-2.5-free",
-            "longcat-2.5-preview-free",
-            "hy4-flash-free",
-            "step-5-preview-free",
-            "cat-jam-free",
-        ],
-    }
     # Criterion 4: exactly the three measured APIs, with matching mappings.
     assert _measured_apis_problems(geladen) == []
     # The check's own teeth: each planted fault names its disagreement, on a
@@ -1105,10 +1091,8 @@ REMOVED_UNAVAILABLE = {
 # Criterion 3: a 410 `ModelDeprecated` names a deprecated model, not a disabled one - it removes nothing.
 INCONCLUSIVE = {"mimo-v2.5": '410 "ModelDeprecated"', "mimo-v2.5-pro": '410 "ModelDeprecated"'}
 
-# Criterion 4: the marks of 2026-10-30 (kimi-admission Q-3) are dated history. The three marked ids
-# left the real list (mimo on Q-1, glm-5.2 on Q-6 of pi-pin-1-8-0, 2026-12-10), so the marks stay
-# guarded on a planted declaration: the rule that a dated mark never shifts or vanishes holds.
-MARKED_PLANTED = {
+# Criterion 4: the marks of 2026-10-30 (kimi-admission Q-3) are dated history this change keeps.
+MARKED_KEPT = {
     "glm-5.2": ("403", "access disabled"),
     "mimo-v2.5": ("410", "deprecated"),
     "mimo-v2.5-pro": ("410", "deprecated"),
@@ -1161,12 +1145,11 @@ def test_unavailable_models_removed_with_terms() -> None:
 
 def inconclusive_kept_problems(entry: dict) -> list[str]:
     """Criterion 3 as the problems found: an inconclusive result that lost a declaration or its record."""
-    modelle = entry.get("modelle") or []
     terms = entry.get("modelle_terms") or {}
     problems = []
     for model, response in INCONCLUSIVE.items():
-        if model not in modelle:
-            problems.append(f"{model} left opencode-go modelle; a {response} result authorizes no removal")
+        if model not in terms:
+            problems.append(f"{model} left opencode-go; a {response} result authorizes no removal")
         record = terms.get(model) if isinstance(terms, dict) else None
         if not isinstance(record, dict) or not record.get("gelesen"):
             problems.append(f"{model}: its opencode-go modelle_terms record was dropped or lost its reading date")
@@ -1176,66 +1159,28 @@ def inconclusive_kept_problems(entry: dict) -> list[str]:
 def test_inconclusive_results_do_not_authorize_removal() -> None:
     """Criterion 3: the 410 `ModelDeprecated` ids stay declared and their terms records stay intact.
 
-    A deprecated answer is inconclusive about this account's access: the terms records of 2026-11-12
-    remain in place, whatever else a later clean-up touches. The two mimo ids left the `modelle` list on
-    the maintainer's answer Q-1 of pi-pin-1-8-0 (2026-12-10) - a reason of its own, not the 410 - so the
-    removal guard runs on a planted declaration that still lists them: the rule stays, the 410 alone
-    never permits a removal, and the retained terms records are checked in the real entry.
+    A deprecated answer is inconclusive about this account's access: the records of 2026-11-12
+    remain in place, whatever else a later clean-up touches.
     """
-    real = _assessment_entry()
-    real_terms = real.get("modelle_terms") or {}
-    for model in INCONCLUSIVE:
-        record = real_terms.get(model)
-        assert isinstance(record, dict) and record.get("gelesen"), f"{model}: its retained terms record was lost"
-
-    def planted() -> dict:
-        entry = _assessment_entry()
-        entry["modelle"] = [*(entry.get("modelle") or []), *(m for m in INCONCLUSIVE if m not in entry["modelle"])]
-        return entry
-
-    assert inconclusive_kept_problems(planted()) == []
+    assert inconclusive_kept_problems(_assessment_entry()) == []
     for model in sorted(INCONCLUSIVE):
-        entry = planted()
-        entry["modelle"] = [item for item in entry.get("modelle") or [] if item != model]
-        assert inconclusive_kept_problems(entry), f"{model}: a planted removal passed"
-        entry = planted()
+        entry = _assessment_entry()
         terms = {key: value for key, value in (entry.get("modelle_terms") or {}).items() if key != model}
         entry["modelle_terms"] = terms
         assert inconclusive_kept_problems(entry), f"{model}: a planted terms drop passed"
 
 
-def _ladder_mark(code: str, reason: str) -> str:
-    return (
-        f"# not reachable since {MARK_SINCE} (prepare-loop: {code}, {reason}); "
-        "kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)"
-    )
-
-
-def _terms_mark(code: str, reason: str) -> str:
-    return f"# Not reachable since {MARK_SINCE}: prepare-loop got {code}, {reason}; kept, marked (kimi-admission Q-3)."
-
-
-def marked_model_problems(text: str, entry: dict, marks: dict | None = None) -> list[str]:
+def marked_model_problems(text: str, entry: dict) -> list[str]:
     """Criterion 4 as the problems found: a marked id gone, or its dated mark changed or lost.
 
     The marks live in YAML comments, which the loader drops - the raw text carries them, so the
     check holds both views: the declaration through the loader, the dated comments through the text.
     """
-    modelle = entry.get("modelle") or []
     terms = entry.get("modelle_terms") or {}
     problems = []
-    for model, (code, reason) in (MARKED_PLANTED if marks is None else marks).items():
-        if model not in modelle:
-            problems.append(f"{model} is no longer declared in opencode-go modelle")
+    for model, (code, reason) in MARKED_KEPT.items():
         if not isinstance(terms, dict) or model not in terms:
             problems.append(f"{model}: its opencode-go modelle_terms record is gone")
-        ladder_text = (
-            f"- {model}  # not reachable since {MARK_SINCE} (prepare-loop: {code}, {reason}); "
-            "kept, marked, on the maintainer's word (plans/changes/kimi-admission Q-3)"
-        )
-        ladder = r"^\s*" + re.escape(ladder_text) + r"$"
-        if not re.search(ladder, text, re.M):
-            problems.append(f"{model}: the ladder mark of {MARK_SINCE} is changed or lost")
         terms_text = (
             f"# Not reachable since {MARK_SINCE}: prepare-loop got {code}, {reason}; kept, marked (kimi-admission Q-3)."
         )
@@ -1246,41 +1191,22 @@ def marked_model_problems(text: str, entry: dict, marks: dict | None = None) -> 
 
 
 def test_marked_models_remain_declared() -> None:
-    """Criterion 4 and 13: a marked id keeps its dated 2026-10-30 marks; a lost or shifted mark is caught.
-
-    The three marked ids left the real list on the maintainer's answers Q-1 and Q-6 of pi-pin-1-8-0
-    (2026-12-10); the guard runs on a planted declaration that still lists them.
-    """
-    retained_terms = _assessment_entry().get("modelle_terms") or {}
-    for model in MARKED_PLANTED:
-        assert model in retained_terms, f"{model}: its historical terms record is gone"
-
-    planted_entry = {
-        "modelle": list(MARKED_PLANTED),
-        "modelle_terms": {model: {"gelesen": "2026-11-14"} for model in MARKED_PLANTED},
-    }
-    planted_text = "".join(
-        f"      - {model}  {_ladder_mark(code, reason)}\n      {_terms_mark(code, reason)}\n      {model}:\n"
-        for model, (code, reason) in MARKED_PLANTED.items()
+    """Criterion 4: the three marked ids stay declared with their dated 2026-10-30 marks unchanged."""
+    text = ENDPUNKTE.read_text(encoding="utf-8")
+    problems = marked_model_problems(text, _assessment_entry())
+    assert problems == [], "; ".join(problems)
+    for model, (code, reason) in MARKED_KEPT.items():
+        terms_note = (
+            f"# Not reachable since {MARK_SINCE}: prepare-loop got {code}, {reason}; kept, marked (kimi-admission Q-3)."
+        )
+        assert marked_model_problems(text.replace(terms_note, "", 1), _assessment_entry()), (
+            f"{model}: a lost terms mark passed"
+        )
+    dated = "# Not reachable since 2026-10-30: prepare-loop got 410, deprecated"
+    shifted = marked_model_problems(
+        text.replace(dated, dated.replace("2026-10-30", "2026-11-30"), 1), _assessment_entry()
     )
-    assert marked_model_problems(planted_text, planted_entry, MARKED_PLANTED) == []
-    for model, (code, reason) in MARKED_PLANTED.items():
-        # Both marks are identical for the two ids, so each case edits the line of this model alone.
-        ladder_line = f"      - {model}  {_ladder_mark(code, reason)}\n"
-        assert ladder_line in planted_text
-        lost = planted_text.replace(ladder_line, f"      - {model}\n", 1)
-        assert marked_model_problems(lost, planted_entry, MARKED_PLANTED), f"{model}: a lost planted ladder mark passed"
-        shifted_line = ladder_line.replace(MARK_SINCE, "2026-11-30")
-        shifted_text = planted_text.replace(ladder_line, shifted_line, 1)
-        assert marked_model_problems(shifted_text, planted_entry, MARKED_PLANTED), (
-            f"{model}: a shifted planted mark date passed"
-        )
-        terms_block = f"      {_terms_mark(code, reason)}\n      {model}:\n"
-        assert terms_block in planted_text
-        lost_terms = planted_text.replace(terms_block, f"      {model}:\n", 1)
-        assert marked_model_problems(lost_terms, planted_entry, MARKED_PLANTED), (
-            f"{model}: a lost planted terms mark passed"
-        )
+    assert shifted, "a changed mark date passed"
 
 
 def selection_removal_problems(loaded: dict) -> list[str]:
@@ -1312,9 +1238,6 @@ def selection_removal_problems(loaded: dict) -> list[str]:
             for seat in swarm_block.get(places) or []:
                 if isinstance(seat, dict) and seat.get("model") == model:
                     problems.append(f"{model} remains pinned by the research swarm's {places}")
-        online_includes = (swarm_block.get("online_free") or {}).get("include") or []
-        if model in online_includes:
-            problems.append(f"{model} remains included by the online_free rule")
     return problems
 
 
@@ -1344,19 +1267,14 @@ def test_removed_models_absent_from_selection_declarations() -> None:
     entry["free_stage"]["include"] = [{"id": "hy4-preview", "date": "2026-12-06", "reason": "planted"}]
     found = selection_removal_problems(planted)
     assert any("free_stage" in problem for problem in found), found
-    planted = copy.deepcopy(loaded)
-    planted["research_swarm"]["online_free"]["include"] = ["deepseek-v4-pro"]
-    found = selection_removal_problems(planted)
-    assert any("online_free" in problem for problem in found), found
 
 
 def reread_terms_problems(entry: dict) -> list[str]:
     """Criterion 8 as the problems found: a retained id without its sourced re-reading past the floors."""
-    modelle = entry.get("modelle") or []
     terms = entry.get("modelle_terms") or {}
     problems = []
     for model in RE_READ_IDS:
-        if model not in modelle:
+        if model not in terms:
             problems.append(f"{model} is no longer declared, but no recorded decision removes it")
             continue
         record = terms.get(model) or {}
@@ -1394,5 +1312,5 @@ def test_retained_models_have_reread_terms() -> None:
     entry["modelle_terms"] = {**entry["modelle_terms"], "claude-haiku-5-5": record}
     assert reread_terms_problems(entry), "an unsourced reading passed"
     entry = _assessment_entry()
-    entry["modelle"] = [item for item in entry["modelle"] if item != "minimax-m3"]
+    entry["modelle_terms"] = {key: value for key, value in entry["modelle_terms"].items() if key != "minimax-m3"}
     assert any("no longer declared" in problem for problem in reread_terms_problems(entry))
