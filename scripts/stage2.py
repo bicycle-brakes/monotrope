@@ -2699,7 +2699,13 @@ def skipped_models(root: Path) -> list[str]:
     """The declared paid models that are not eligible, each named with its reason (ADR 0021, decision 5)."""
     entry = endpoint_entry(root)
     named = []
-    for model in review_members(root, entry):
+    # The ladder and the Flash subgroup are both paid stages (review-fewer-rounds Q-47); since
+    # model-registry-admission both derive from the purposes in `modelle_terms`.
+    try:
+        flash = model_admission.members(entry, "flash")
+    except model_admission.DeclarationError as error:
+        raise Refused(str(error)) from None
+    for model in dict.fromkeys([*review_members(root, entry), *flash]):
         problem = paid_problem(root, entry, model)
         if problem is not None:
             named.append(f"{model} ({problem})")

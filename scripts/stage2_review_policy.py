@@ -224,10 +224,12 @@ def _endpoint_models(root: Path) -> dict[str, list[str]]:
     except (OSError, UnicodeDecodeError, yaml.YAMLError):
         return {}
     endpoints = (document or {}).get("endpunkte") if isinstance(document, dict) else None
+    import model_admission  # the Go entry declares its members as the keys of `modelle_terms`
+
     declared: dict[str, list[str]] = {}
     for entry in endpoints or []:
         if isinstance(entry, dict) and isinstance(entry.get("name"), str):
-            declared[entry["name"]] = [str(model) for model in entry.get("modelle") or []]
+            declared[entry["name"]] = model_admission.declared_ids(entry)
     return declared
 
 

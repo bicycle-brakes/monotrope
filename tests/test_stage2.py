@@ -700,7 +700,8 @@ def pin_review_policy(target: Path) -> None:
     """
     data = yaml.safe_load(target.read_text(encoding="utf-8"))
     entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
-    models = list(entry["modelle"])
+    # The Go entry declares its members in `modelle_terms` by purpose (model-registry-admission).
+    models = stage2.model_admission.members(entry, "review_ladder")
     citation = target.parent / "docs" / "research" / "2026-11-08-lens-seat-measurement.md"
     citation.parent.mkdir(parents=True, exist_ok=True)
     citation.write_text("# The 2026-11-08 aggregate lens measurement\n", encoding="utf-8")
@@ -27733,25 +27734,29 @@ def test_ineligible_flash_member_is_named_and_skipped(world: World, capsys: pyte
     assert member not in called
 
 
-@pytest.mark.parametrize("member", [TEST_FLASH[1], "undeclared-paid"])
+@pytest.mark.parametrize("fault", ["training", "no-reading"])
 def test_declared_review_loop_names_and_skips_an_ineligible_paid_model(
-    world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, member: str
+    world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, fault: str
 ) -> None:
     """Q-47: under the declared review loop an ineligible paid model is named, in the output and the record, never called.
 
-    One case is a declared model whose terms no longer rule out training, the
-    other a Flash member the declaration does not hold. The runner's own start runs, without
-    the world's legacy seed.
+    One case is a declared Flash member whose terms no longer rule out training,
+    the other a Flash member whose terms record lost its reading. (A Flash member
+    the declaration does not hold cannot exist since model-registry-admission: the
+    subgroup derives from the declared purposes.) The runner's own start runs,
+    without the world's legacy seed.
     """
     production_fresh_run_state(monkeypatch)
     path = world.root / "model-endpoints.yaml"
     pin_review_policy(path)
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
-    entry["flash_swarm"] = [TEST_FLASH[0], member]
-    if member in entry["modelle_terms"]:
-        # The record keeps its declared cost, so the policy's order check still reads it.
+    member = TEST_FLASH[1]
+    # The record keeps its declared cost and purposes, so the policy's order check still reads it.
+    if fault == "training":
         entry["modelle_terms"][member]["training"] = "Used"
+    else:
+        del entry["modelle_terms"][member]["gelesen"]
     path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
     world.script(
         pi=[
@@ -27780,7 +27785,10 @@ def test_declared_review_loop_without_an_eligible_paid_model_names_them_and_call
     pin_review_policy(path)
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
-    entry["modelle_terms"] = {}
+    # Since model-registry-admission the records declare the members, so each keeps its
+    # purposes and cost and loses only its terms reading.
+    for record in entry["modelle_terms"].values():
+        record.pop("gelesen", None)
     path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
     world.script(pi=[{"stdout": rows(1)}] * 2)
     capsys.readouterr()
