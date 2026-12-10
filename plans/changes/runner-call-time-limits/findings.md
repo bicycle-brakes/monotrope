@@ -76,3 +76,5 @@ From pass 5 (role-free):
 > </｜DSML｜ parameter>
 > </｜DSML｜ invoke>
 > </｜DSML｜ calls>
+
+Stage-2 call, 2026-12-10: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1525 files, 7404 commits, 12 rules.

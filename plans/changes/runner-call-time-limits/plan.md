@@ -28,10 +28,10 @@ Starts unless you say stop.
 
 ## Steps
 
-1. In `scripts/stage2.py`, read a per-verb minutes block at call time with the defaults in the spec; reject malformed blocks and invalid values before model launch. Thread the verb and effective limit through every `run_codex` and `run_work_model` call in scope, including resumed review and loop-mark calls, without changing spec review. Use the existing `launch` group cleanup and explicit verb/minutes diagnostic. Keep any route limit taking precedence when the route-limit change lands; do not implement that separate change.
-2. In `scripts/stage2.py`, distinguish `StepTimedOut` before generic `CallFailed` in each explore, draft, implement, repair and review path. Persist a runner-owned timeout diagnostic with verb, route and effective minutes in the phase artefact and its attempt record, surviving restoration; preserve existing safety stops, retries, rate-limit classification and prior records. A timeout is a failed attempt for recovery, not an accepted or ordinary failure record.
-3. In `tests/test_stage2.py`, add the criterion-ledger tests with real call-site coverage, controlled timeouts, recovery and distinct records. Exercise fallback routes, resumed review and loop-mark, invalid values and unchanged spec review; use the existing process-group test facilities for cleanup.
-4. After the accepted implementation attempt, the orchestrator edits held `model-endpoints.yaml` to declare the five default minute values in the block read by the runner. The implementation attempt does not edit this held path.
+1. The orchestrator adds `call_limits` with explore: 30, draft: 30, review: 30, implement: 60 and repair: 60 to the held `model-endpoints.yaml` before the implementation attempt, as a separate bootstrap commit.
+2. In `scripts/stage2.py`, validate the complete mapping at each covered call, apply defaults and require the verb in `run_work_model`; thread limits through all covered Codex and work-model calls while retaining spec review's separate limit. Use `launch`'s existing process-group cleanup and a verb/minutes timeout error.
+3. In `scripts/stage2.py`, persist a separate timeout line directly below each existing call line, including on aborted explore and all review paths; preserve it across restoration. For draft, implement and repair additionally mark the attempt block timed out with the same details, while preserving safety stops, retries, rate-limit handling and fixed call-line and elapsed-time grammars.
+4. In `tests/test_stage2.py`, add the ledger tests using planted configuration and real covered call paths, including fallback, resumed review and loop-mark calls; test group cleanup, restoration and independent records. The implementation attempt does not edit the held configuration.
 5. Run `python3 scripts/jobs.py start -- make verify` and inspect the completed job result; record its commit in the pull request.
 
 Explore fallback: Stage 1, Claude Code plan endpoint, `claude-haiku-5-5`; Stage 2 was off for exploration (the recorded call names route `haiku`; a more specific reason was not recorded).
@@ -40,15 +40,15 @@ Explore fallback: Stage 1, Claude Code plan endpoint, `claude-haiku-5-5`; Stage 
 
 - 1: not yet written tests/test_stage2.py::test_work_call_limits_default_by_verb — a covered call lacks its verb's default.
 - 2: not yet written tests/test_stage2.py::test_work_call_limits_use_configured_values — a call ignores its configured value.
-- 3: not yet written tests/test_stage2.py::test_work_call_limits_refuse_invalid_values_before_launch — an invalid value starts a model or is not named.
-- 4: not yet written tests/test_stage2.py::test_work_call_timeout_kills_process_group — a child survives or cleanup exceeds the bound.
-- 5: not yet written tests/test_stage2.py::test_work_call_timeout_phase_records — a phase record lacks the timeout, verb, route or minutes.
-- 6: not yet written tests/test_stage2.py::test_work_call_timeout_attempt_records — an attempt record lacks its distinct timeout details.
-- 7: not yet written tests/test_stage2.py::test_work_call_timeout_names_effective_limit — a diagnostic names the wrong verb or minutes.
-- 8: not yet written tests/test_stage2.py::test_work_call_timeout_restores_and_retries — failed edits remain or a permitted retry is skipped.
-- 9: not yet written tests/test_stage2.py::test_work_call_timeout_is_not_rate_limited — a timeout is classified as rate-limited.
-- 10: not yet written tests/test_stage2.py::test_work_call_timeout_is_per_call — a later call inherits elapsed time.
-- 11: not yet written tests/test_stage2.py::test_route_limit_precedes_verb_fallback — a declared route limit loses to the fallback when supported.
+- 3: not yet written tests/test_stage2.py::test_work_call_limits_missing_configuration — an absent block or key does not use its default.
+- 4: not yet written tests/test_stage2.py::test_work_call_limits_refuse_invalid_values_before_launch — a malformed block, unknown key or invalid value starts any covered model or the setting is not named.
+- 5: not yet written tests/test_stage2.py::test_work_call_timeout_kills_process_group — an in-group child survives or the drain exceeds its bound.
+- 6: not yet written tests/test_stage2.py::test_work_call_timeout_phase_records — a call line lacks its separate, complete timeout line or is changed.
+- 7: not yet written tests/test_stage2.py::test_work_call_timeout_attempt_records — a chained attempt lacks its distinct timeout details.
+- 8: not yet written tests/test_stage2.py::test_work_call_timeout_names_effective_limit — the error text names the wrong verb or minutes.
+- 9: not yet written tests/test_stage2.py::test_work_call_timeout_restores_and_retries — failed edits remain or a permitted retry is skipped.
+- 10: not yet written tests/test_stage2.py::test_work_call_timeout_is_not_rate_limited — a timeout is classified as rate-limited.
+- 11: not yet written tests/test_stage2.py::test_work_call_timeout_is_per_call — a later call inherits elapsed time.
 - 12: not yet written tests/test_stage2.py::test_spec_review_keeps_separate_limit — verb configuration alters spec review.
 
 ## Not touched
@@ -58,3 +58,4 @@ Explore fallback: Stage 1, Claude Code plan endpoint, `claude-haiku-5-5`; Stage 
 ## Time used
 
 2026-12-10 11:29:46–11:32:10 UTC, 144 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-10 11:47:14–11:49:21 UTC, 127 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner

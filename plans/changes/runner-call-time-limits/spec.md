@@ -25,30 +25,36 @@ Every covered runner model call has a configurable finite time limit, and a time
 
 At commit `5546c4a3a`, the exploration identifies unbounded Codex and work-model calls for the covered verbs, while the existing launch mechanism already stops a process group on timeout. A stopped call is caught as a general call failure and does not have a distinct attempt result; its default timeout message can name the wrong duration (`research.md`, 2026-12-10).
 
+## Terms
+
+**Covered calls:** `run_codex` for draft, implement, repair and review (phase-6 review, language retry and loop-mark), and `run_work_model` for explore, draft, implement and repair. Spec review and Pi review-loop reviewers are separate.
+
+**Effective minutes:** the configured whole-minute limit for the verb, or its default. **Route:** the route label on the call line, or the endpoint name for review calls that have no route label.
+
 ## Acceptance criteria
 
-1. When a covered call starts without a configured limit for its verb, its limit is 30 minutes for explore, draft and review and 60 minutes for implement and repair.
+1. When a covered call has no configured limit for its verb, it receives 30 minutes for explore, draft or review and 60 minutes for implement or repair.
    *Refuted by:* a covered call receives no limit or a different default.
-2. When a positive finite number of minutes is configured for a covered verb, each covered call of that verb uses that limit.
-   *Refuted by:* a call uses the default or another verb's value.
-3. If a configured covered-verb limit is not a positive finite number, the runner refuses it by name before starting the model.
-   *Refuted by:* zero, a negative number, a boolean, a non-number or a non-finite value starts a model or is not named in the refusal.
-4. When a covered model call reaches its limit, its process group is stopped using the existing bounded cleanup.
-   *Refuted by:* a surviving child process or a cleanup that does not return within the existing drain bound.
-5. When a covered call times out, the phase artefact records it as timed out with the verb, route and effective minutes.
-   *Refuted by:* an ordinary failure record, a missing timeout record or missing identifying information.
-6. When a covered attempt times out, its attempt record identifies the timeout with the verb, route and effective minutes.
-   *Refuted by:* an attempt record that calls it only a failure or omits any of those details.
-7. When a covered call times out, the diagnostic names the verb and the actual limit in minutes.
-   *Refuted by:* a diagnostic naming another verb or duration, including the unrelated 45-minute reviewer default.
-8. When a covered attempt times out, its changes are restored and the existing attempt chain continues as for a failed call, subject to the existing safety refusals.
+2. When a covered call has a configured positive whole-minute limit, it uses that verb's value from the top-level `call_limits` mapping in `model-endpoints.yaml`.
+   *Refuted by:* a call ignores its configured value or uses another verb's value.
+3. If `call_limits` is absent or a verb key is absent, the runner uses the default for each absent key.
+   *Refuted by:* an absent block or key causes refusal or a different limit.
+4. If `call_limits` is not a mapping, has a key other than explore, draft, review, implement or repair, or has a value other than a positive integer (excluding booleans), every covered call refuses before its model starts and identifies `call_limits` for a bad block or `call_limits.<key>` for a bad key or value.
+   *Refuted by:* a model starts with any invalid entry, or the refusal omits the offending setting.
+5. When a covered call reaches its limit, a child remaining in its process group is gone when the call returns within the existing five-second drain bound.
+   *Refuted by:* such a child survives or the bounded drain is exceeded.
+6. When a covered call times out, the artefact carrying its existing call line gains exactly one separate timeout line directly below it with date, verb, route and effective minutes.
+   *Refuted by:* a missing, duplicate, misplaced or incomplete timeout line, or a modified existing call line.
+7. When a draft, implement or repair attempt times out, its attempt block separately identifies the outcome as timed out with verb, route and effective minutes.
+   *Refuted by:* a missing or ordinary failure outcome or a missing detail in the attempt block.
+8. When a covered call times out, its timeout error text names the verb and effective minutes.
+   *Refuted by:* the exception text, quoted attempt diagnostic or escaping standard-error diagnostic names a different verb or limit.
+9. When a covered attempt times out, its changes are restored and the existing attempt chain continues as for a failed call, subject to existing safety refusals.
    *Refuted by:* retained attempt changes or a skipped available retry without a safety refusal.
-9. When a covered call times out, the runner does not classify it as rate-limited.
-   *Refuted by:* the rate-limit handling path accepts the timeout.
-10. When a covered verb makes multiple calls, each call receives its own full limit.
+10. When a covered call times out, the runner does not classify it as rate-limited.
+    *Refuted by:* rate-limit handling accepts the timeout.
+11. When a covered verb makes multiple calls, each call receives its own full limit.
     *Refuted by:* a later call inherits elapsed time from an earlier call.
-11. When a route has its own declared limit, that limit takes precedence over the per-verb fallback once route limits are available.
-    *Refuted by:* the per-verb value overrides the route's limit.
 12. When spec review runs, it retains its separate configured limit.
     *Refuted by:* a covered-verb setting changes the spec-review limit.
 
@@ -58,7 +64,7 @@ Research swarm seats and research capture, a whole-job limit, the supervisor's 9
 
 ## Protected areas
 
-The existing spec-review and research-swarm limit policies remain unchanged. The model endpoint configuration is held for the orchestrator's edit.
+The existing spec-review and research-swarm limit policies remain unchanged. `model-endpoints.yaml` is held: the orchestrator adds the five defaults before the implementation attempt; the attempt uses test fixtures and does not edit it.
 
 ## Definition of Done
 
@@ -70,4 +76,6 @@ The existing spec-review and research-swarm limit policies remain unchanged. The
 
 ## Open decisions
 
-[DETAIL] The attempt record is the runner-owned attempt diagnostic in the phase artefact; it carries a distinct timeout outcome. The fixed elapsed-time grammar remains unchanged because it records accepted or rejected completed work, while a failed model call currently has no elapsed-time entry. This preserves existing readers while making a timeout identifiable in its own attempt record.
+[DETAIL] `run_work_model` receives a required verb from each caller; this makes the applicable limit explicit. Spec review retains its independent limit.
+
+[DETAIL] The fixed call-line grammar and `## Time used` grammar remain unchanged; failed calls receive no elapsed-time entry, preserving existing readers. The separate timeout line and, for chained verbs, attempt block make both records independently checkable.
