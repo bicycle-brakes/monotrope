@@ -80,6 +80,8 @@ def test_bead_records_unreadable_export_returns_none(
 import runner_clock_guard  # noqa: E402
 import stage2  # noqa: E402
 import stage2_go  # noqa: E402
+import stage2_review_lenses  # noqa: E402
+import stage2_review_policy  # noqa: E402
 import stage2_runs  # noqa: E402
 import time_records  # noqa: E402
 import verify_duration  # noqa: E402
@@ -658,6 +660,8 @@ def pin_the_ladder(target: Path) -> None:
     break when it changes, so they run on this order and these terms.
     """
     data = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
+    # The worlds run the legacy route; a test of the focused loop adds its own policy (`pin_review_policy`).
+    data.pop("review_loop", None)
     entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
     # This fixture exercises legacy declarations and frozen run histories.
     # Availability-enabled fresh runs have their own integration suite.
@@ -684,6 +688,98 @@ def pin_the_ladder(target: Path) -> None:
         for model in zai["modelle"]
     }
     target.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+
+
+def pin_review_policy(target: Path) -> None:
+    """Add a valid `review_loop` section to a test world's central file.
+
+    The world's ladder is every pool: DeepSeek Flash holds the fixed seat, the
+    MiMo models challenge and substitute in declared order. The citation names
+    a repository file this helper writes, so the reference resolves; each
+    model's family is its id's first segment.
+    """
+    data = yaml.safe_load(target.read_text(encoding="utf-8"))
+    entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+    # The Go entry declares its members in `modelle_terms` by purpose (model-registry-admission).
+    models = stage2.model_admission.members(entry, "review_ladder")
+    citation = target.parent / "docs" / "research" / "2026-11-08-lens-seat-measurement.md"
+    citation.parent.mkdir(parents=True, exist_ok=True)
+    citation.write_text("# The 2026-11-08 aggregate lens measurement\n", encoding="utf-8")
+    data["review_loop"] = {
+        "lenses": [
+            {
+                "id": lens_id,
+                "questions": [{"text": text, "source": "decisions.md#Q-13"} for text in texts],
+                "substitutes": list(models[1:]),
+            }
+            for lens_id, texts in stage2_review_policy.APPROVED_LENSES
+        ],
+        "model_families": {model: model.split("-")[0] for model in models},
+        "lens_seats": 2,
+        "rounds": 2,
+        "free_seats": 3,
+        "seat1_model": models[0],
+        "seat1_since": "2026-11-08",
+        "seat1_citation": {"source": "docs/research/2026-11-08-lens-seat-measurement.md", "date": "2026-11-08"},
+        "challenger_pool": list(models[1:]),
+        "free_pool": list(models),
+        # The declared order is fewest `anfragen_5h` first (most expensive
+        # first): the world's cost falls along its ladder, so this is the
+        # ladder reversed. The validator refuses any other order.
+        "free_substitutes": list(reversed(models)),
+        "finding_cap": 5,
+        "minor_early_end": True,
+        "mode": "shadow",
+        "live_decision": None,
+        "calibration_report": None,
+        "trigger": "singleton_share",
+        "comparison": "gt",
+        "threshold": 0.5,
+        "phase6_rechecks": 1,
+    }
+    target.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+
+
+PRODUCTION_FRESH_RUN_STATE = getattr(stage2, "_fresh_run_state", None)
+
+
+def legacy_world_fresh_run_state(root: Path, change: str, availability_reported: str | None) -> tuple[dict, bool]:
+    """The test world's seed for a legacy-ladder run: the stand-in for a snapshot written before the policy merged.
+
+    The runner starts a run without a snapshot only from the central `review_loop`
+    declaration (`stage2._fresh_run_state`); the legacy ladder survives solely in
+    snapshots that already exist. The tests of that ladder start from a world that
+    declares no policy, so this seam hands them the legacy snapshot they would
+    otherwise have found on disk. A world that declares a policy - or whose
+    declaration cannot be read - gets the runner's own choke point unchanged, and
+    a test of the refusal restores it (`production_fresh_run_state`).
+    """
+    assert PRODUCTION_FRESH_RUN_STATE is not None
+    try:
+        declared = stage2_review_policy.read_declaration(root) is not None
+    except stage2_review_policy.PolicyRefused:
+        declared = True
+    if declared:
+        return PRODUCTION_FRESH_RUN_STATE(root, change, availability_reported)
+    import stage2_availability
+    import stage2_review_start
+
+    # The legacy seed keeps the same start checks as the runner's choke point, from the one module (Q-47).
+    stage2_review_start.check_start(root, stage2)
+    receipt_taken = False
+    state = None
+    if stage2_availability.settings(root, stage2) is not None:
+        state = stage2_availability.consume(root, change, availability_reported, stage2)
+        receipt_taken = True
+    stage2.require_pi()
+    if state is None:
+        state = stage2.new_state(root, stage2.discover_free(root))
+    return state, receipt_taken
+
+
+def production_fresh_run_state(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give a test the runner's own choke point back, without the legacy seed of the world."""
+    monkeypatch.setattr(stage2, "_fresh_run_state", PRODUCTION_FRESH_RUN_STATE, raising=False)
 
 
 RUNNER_TIME_LINE = re.compile(r"^.* · measured by the runner\n", re.M)
@@ -890,6 +986,8 @@ def world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> World:
     (root / "scripts" / "helper.py").write_text("VALUE = 2\n", encoding="utf-8")
     git(root, "add", "-A")
     git(root, "commit", "--quiet", "-m", "code change")
+    if PRODUCTION_FRESH_RUN_STATE is not None:
+        monkeypatch.setattr(stage2, "_fresh_run_state", legacy_world_fresh_run_state)
     w = World(root, bin_dir, tmp_path / "state")
     # The cheap checks (bead coding-harness-5tyh) run the worktree's own tools between the
     # format step and `make verify`: the stand-ins below answer them from each test's scenario,
@@ -2335,6 +2433,358 @@ def test_each_call_runs_its_own_leak_check(world: World) -> None:
     assert len(world.calls("codex")) == 1, "the mark call started on the first call's check"
 
 
+def called_models(calls: list[dict]) -> list[str]:
+    """The model id each stand-in reviewer call asked for, in call order."""
+    return [call["argv"][call["argv"].index("--model") + 1].split("/")[-1] for call in calls]
+
+
+def test_fresh_review_refuses_missing_central_policy(
+    world: World, capsys: pytest.CaptureFixture, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Criterion 5, P6-1: a fresh run without the declaration refuses before any call; no legacy ladder starts.
+
+    The world's legacy seed is taken away, so the runner's own choke point answers.
+    """
+    production_fresh_run_state(monkeypatch)
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data.pop("review_loop", None)
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    assert world.run("review-loop") == 2
+    assert "review_loop" in capsys.readouterr().err
+    assert world.reviews("pi") == []
+    assert not world.record().exists()
+
+
+def test_focused_calls_keep_admission_and_leak_checks(world: World) -> None:
+    """The focused loop draws its two seats per lens and keeps every standing boundary (criterion 19).
+
+    A planted leak refuses the whole round before any reviewer starts; with the
+    tree clean, the round calls the fixed seat and its drawn challenger, never
+    a third model, and every prompt is a lens prompt with the evidence
+    self-check; an expired challenger leaves the lens waiting for a replacement.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    first_lens = stage2_review_policy.APPROVED_IDS[0]
+    (world.root / "src" / "leak.txt").write_text(LEAK, encoding="utf-8")
+    assert world.run("review-loop") == 2
+    assert world.reviews("pi") == [], "a reviewer call started despite the leak"
+    assert not world.record().exists(), "a refused snapshot wrote a record"
+    (world.root / "src" / "leak.txt").unlink()
+    world.script(
+        pi=[
+            {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+            {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+            {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+        ]
+    )
+    assert world.run("review-loop") == 0
+    calls = world.reviews("pi")
+    assert len(calls) == 2, "the lens seats exactly the fixed model and one challenger"
+    models_called = called_models(calls)
+    assert "deepseek-v4.1-flash" in models_called
+    assert set(models_called) <= {"deepseek-v4.1-flash", "mimo-v2.6-flash", "mimo-v2.6-pro"}
+    for call in calls:
+        prompt = prompt_of(call)
+        assert f"Lens: {first_lens}" in prompt, "the seat answered a role-only prompt"
+        assert "Check questions:" in prompt
+        assert stage2_review_lenses.SELF_CHECK_SENTENCE in prompt
+    state = json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
+    assert state["consumed"] == [f"lens:{first_lens}"]
+    assert state["lenses_run"]["free_round"]["scheduled"] is False, "a bounded change scheduled a free round"
+    # An expired challenger is never called and cannot complete a two-seat lens.
+    decide_record(world, status="rejected — noise")
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+    for model in ("mimo-v2.6-flash", "mimo-v2.6-pro"):
+        entry["modelle_terms"][model]["valid_until"] = "2000-01-01"
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    world.script(pi=[{"model": "deepseek-v4.1-flash", "stdout": rows(1)}])
+    assert world.run("review-loop") != 0
+    fresh = world.reviews("pi")[len(calls) :]
+    assert called_models(fresh) == ["deepseek-v4.1-flash"], "an expired challenger was called"
+    state = json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
+    assert len(state["consumed"]) == 1, "one seat cannot complete a two-seat lens"
+
+
+def test_the_free_round_reads_the_whole_diff_without_lens_questions(world: World) -> None:
+    """The free second round reads the whole post-repair diff and carries no lens prompt (criteria 9, 25).
+
+    The class flip makes a plans/ hunk part of the change diff; the legacy
+    implementation-only free diff filters that file out, so its presence in a
+    free-round prompt is the whole-diff evidence. The reachable pool offers two
+    distinct families, so the round seats two models and reports the shortfall
+    instead of filling it.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    research = world.root / "plans" / "changes" / "demo" / "research.md"
+    research.write_text(
+        research.read_text(encoding="utf-8").replace("class: bounded", "class: feature"), encoding="utf-8"
+    )
+
+    def seat_steps() -> list[dict]:
+        return [
+            {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+            {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+            {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+        ]
+
+    for _ in stage2_review_policy.APPROVED_IDS:
+        world.script(pi=seat_steps())
+        assert world.run("review-loop") == 0
+        decide_record(world, status="rejected — noise")
+    world.script(pi=seat_steps())
+    assert world.run("review-loop") == 0
+    state = json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
+    assert [key for key in state["consumed"] if key.startswith("lens:")] == [
+        f"lens:{lens_id}" for lens_id in stage2_review_policy.APPROVED_IDS
+    ]
+    assert state["consumed"][-1] == "free-round"
+    free = world.reviews("pi")[-2:]
+    assert len(free) == 2, "two distinct families seat the free round; the shortfall is reported, not filled"
+    body = (world.root / "prompts" / "04b-review-loop.md").read_text(encoding="utf-8")
+    reviewer = body.split("## For the reviewer", 1)[1].split("## For the orchestrator", 1)[0]
+    body_lines = [line for line in reviewer.splitlines() if line.strip()]
+    middle = body_lines[len(body_lines) // 2]
+    for call in free:
+        prompt = prompt_of(call)
+        assert "Lens:" not in prompt and "Check questions:" not in prompt, "round 2 asked lens questions"
+        assert middle in prompt, "the free round's prompt lost the rules for the reviewer"
+        assert "+class: feature" in prompt, "the free round read the implementation diff, not the whole change diff"
+
+
+def _big_change(world: World, monkeypatch: pytest.MonkeyPatch, limit: int) -> list[str]:
+    """Four untracked files whose diff exceeds a small review bound; returns their added lines."""
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    world.script(pi=[{"stdout": "No finding."}])
+    monkeypatch.setattr(stage2, "REVIEW_DIFF_MAX_LINES", limit)
+    added: list[str] = []
+    for n in range(4):
+        body = [f"value_{n}_{k} = {k}" for k in range(5)]
+        (world.root / "src" / f"big{n}.py").write_text("".join(f"{line}\n" for line in body), encoding="utf-8")
+        added.extend(f"+{line}" for line in body)
+    return added
+
+
+def test_focused_seat_reads_the_whole_diff_in_chunks(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 17 and the chunk detail: a diff above the bound is read whole, in bounded chunks.
+
+    Planted fault: the seat's prompt carries only the first `REVIEW_DIFF_MAX_LINES` lines,
+    so the later files never reach a reviewer while the round completes as reviewed.
+    """
+    limit = 6
+    added = _big_change(world, monkeypatch, limit)
+    seen: dict[str, list[str]] = {}
+
+    def answered(_ctx, members, prompts, _key, **_options):
+        for member in members:
+            seen.setdefault(member, []).append(prompts[member])
+        return {member: "No finding." for member in members}
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    assert len(seen) == 2, "the lens seats its two seats"
+    for member, prompts in seen.items():
+        assert len(prompts) > 1, f"{member} read the diff in one call over the bound"
+        joined = "\n".join(prompts)
+        missing = [line for line in added if line not in joined]
+        assert not missing, f"{member} never read {missing}"
+        for prompt in prompts:
+            shown = prompt.split("## The diff\n\n", 1)[1].split("\n\n" + stage2.READ_REQUEST, 1)[0]
+            assert len(shown.split("\n")) <= limit, "a chunk exceeds the review bound"
+    text = world.record().read_text(encoding="utf-8")
+    assert stage2.CUT_LINE not in text, "the round still records a cut diff"
+    state = json.loads(stage2.STATE_LINE.search(text).group(1))
+    coverage = state["lenses_run"]["chunk_coverage"]
+    assert {item["seat"] for item in coverage} == set(seen)
+    assert all(item["complete"] for item in coverage)
+
+
+def test_focused_seat_with_a_failed_chunk_is_not_counted(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A seat counts only when every chunk answered: a failing later chunk fails the seat and the round.
+
+    Planted fault: the round counts a seat on its first chunk alone, so a seat that never
+    read the rest of the diff completes the lens.
+    """
+    _big_change(world, monkeypatch, 6)
+
+    def answered(_ctx, members, prompts, _key, **_options):
+        return {
+            member: stage2.CallFailed("the chunk failed") if "reads part 2 of" in prompts[member] else "No finding."
+            for member in members
+        }
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 1, "a seat whose second chunk failed was counted"
+    assert not world.record().exists(), "a round was written without any seat reading the whole diff"
+
+
+def test_focused_answers_pass_the_runner_admission(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criteria 27 and 28 at the runner: every focused seat answer is admitted before triage.
+
+    Each seat answers six MINOR rows and one MAJOR without a line. Planted
+    fault: the round writes every parsed row, so the sixth MINOR and the
+    locationless MAJOR reach triage. The rows not admitted stay reported.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    world.script(pi=[{"stdout": "No finding."}])
+
+    def answer(member: str) -> str:
+        minors = [f"| N{n} | MINOR | SPEC | base | spec.md:{n} | {member} minor {n} |" for n in range(1, 7)]
+        return "\n".join([*minors, f"| N9 | MAJOR | SPEC | base | spec.md | {member} names no line |"])
+
+    def answered(_ctx, members, _prompts, _key, **_options):
+        return {member: answer(member) for member in members}
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    text = world.record().read_text(encoding="utf-8")
+    loop_rows = stage2.record_rows(text)
+    assert len(loop_rows) == 10, "a sixth MINOR or a locationless row reached triage"
+    assert all(row[1] == "MINOR" and "spec.md:" in row[4] for row in loop_rows)
+    assert text.count("was not admitted (MINOR cap of 5") == 2, "an excess MINOR left the report"
+    assert text.count("was not admitted (no file and line") == 2, "a locationless row left the report"
+
+
+def test_a_failed_focused_seat_is_retried_then_substituted(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 17: a failed seat is called once more, then its first eligible substitute takes the seat.
+
+    Seat 1 fails on every call. Planted fault: the round completes on the
+    surviving challenger alone, with neither the retry nor the substitute.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    world.script(pi=[{"stdout": "No finding."}])
+    batches: list[list[str]] = []
+
+    def answered(_ctx, members, _prompts, _key, **_options):
+        batches.append(list(members))
+        return {
+            member: (
+                stage2.CallFailed("pi call failed: exit 1 (Model is unavailable)")
+                if member == "deepseek-v4.1-flash"
+                else rows(1, member[-3:].upper())
+            )
+            for member in members
+        }
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    assert batches[0][0] == "deepseek-v4.1-flash" and len(batches[0]) == 2
+    substitute = ({"mimo-v2.6-flash", "mimo-v2.6-pro"} - {batches[0][1]}).pop()
+    assert batches[1:] == [["deepseek-v4.1-flash"], [substitute]], "the failed seat was neither retried nor substituted"
+    text = world.record().read_text(encoding="utf-8")
+    failure = "deepseek-v4.1-flash failed: pi call failed: exit 1 (Model is unavailable)"
+    assert f"{failure}; retried once on the same input" in text
+    assert f"{failure}; replaced by {substitute}" in text
+    state = json.loads(stage2.STATE_LINE.search(text).group(1))
+    (attempt,) = state["lenses_run"]["attempts"]
+    assert attempt["retried"] is True and attempt["substitute"] == substitute and attempt["outcome"] == "substituted"
+
+
+def _focused_phase6_world(world: World) -> None:
+    """A focused run's record with one taken row, its inputs committed; its first review releases it."""
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    state = loop_state()
+    state["lenses_run"] = {"run_id": "run-1", "phase6": stage2_review_lenses.fresh_phase6()}
+    world.write_record([("L1-1", "taken — test_a", "no")], state=state)
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "the focused run's inputs")
+
+
+def _phase6_exception(world: World, verb: str, *options: str) -> int:
+    """Record a phase-6 exception through the lenses entry point; an unknown verb fails the test."""
+    try:
+        return stage2_review_lenses.main(["--root", str(world.root), verb, "--change", "demo", *options])
+    except SystemExit as error:
+        pytest.fail(f"the `{verb}` exception cannot be recorded in the run: exit {error.code}")
+
+
+def test_phase6_recheck_budget_survives_the_release(world: World) -> None:
+    """Criterion 15: the first review releases the loop record; the re-check budget holds after it.
+
+    Planted fault: the budget lives only in the record's Loop state line, so
+    every review after the release runs unlimited. A lost store never resets it.
+    """
+    _focused_phase6_world(world)
+    world.script(
+        codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree"), codex_ok("T2", rows(1)), codex_ok("T3", rows(1))]
+    )
+    assert world.run("review") == 0
+    assert not world.record().exists(), "the first review did not release the record"
+    commit_review_findings(world)
+    assert world.run("review") == 0, "the one ordinary re-check was refused"
+    commit_review_findings(world)
+    assert world.run("review") == 2, "a re-check beyond the ordinary budget ran after the release"
+    assert len(world.calls("codex")) == 3
+    (stage2.record_dir("demo", world.root) / stage2_review_lenses.PHASE6_STORE).unlink()
+    assert world.run("review") == 2, "losing the budget store reset the budget"
+    assert len(world.calls("codex")) == 3
+
+
+def test_night_exception_records_its_mechanism_and_runs_once(world: World) -> None:
+    """Criterion 15: the night exception runs once, on recorded evidence linking every unresolved row.
+
+    Planted fault: no entry point records the evidence, so `review --night`
+    can never be spent - or runs without it.
+    """
+    _focused_phase6_world(world)
+    world.script(
+        codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree"), codex_ok("T2", rows(1)), codex_ok("T3", rows(1))]
+    )
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    assert world.run("review", "demo", "--night") == 2, "the night exception ran without recorded evidence"
+    night = ("--mechanism", "retry-mechanism", "--repair-revision", "HEAD", "--rows")
+    assert _phase6_exception(world, "night", *night, "X9") == 2, "evidence missing an unresolved row was recorded"
+    assert _phase6_exception(world, "night", *night, "X1") == 0
+    assert world.run("review", "demo", "--night") == 0, "the recorded night exception was refused"
+    commit_review_findings(world)
+    assert _phase6_exception(world, "night", *night, "X1") == 2, "a spent night exception took new evidence"
+    assert world.run("review", "demo", "--night") == 2, "a second night exception ran"
+    assert len(world.calls("codex")) == 4
+
+
+def test_authorization_is_saved_in_the_run_and_bound_to_its_revision(world: World) -> None:
+    """Criterion 15: a maintainer authorization lands in the run's saved state and buys one re-check of its repair.
+
+    Planted fault: the authorization goes to a file `review` never reads, and
+    the recorded repair revision is not compared with the reviewed head.
+    """
+    _focused_phase6_world(world)
+    world.script(
+        codex=[
+            codex_ok("T1", rows(1)),
+            codex_ok("T1", "L1-1: agree"),
+            codex_ok("T2", rows(1)),
+            codex_ok("T3", rows(1)),
+            codex_ok("T4", rows(1)),
+        ]
+    )
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    commit_review_findings(world)
+
+    def authorize(ident: str, revision: str) -> int:
+        options = ("--id", ident, "--mechanism", "retry-mechanism", "--repair-revision", revision)
+        return _phase6_exception(world, "authorize", *options)
+
+    assert world.run("review", "demo", "--authorization", "a1") == 2, "an unrecorded authorization ran"
+    assert authorize("a1", "HEAD") == 0
+    assert authorize("a1", "HEAD") == 2, "an authorization id was recorded twice"
+    assert world.run("review", "demo", "--authorization", "a1") == 0, "the recorded authorization was refused"
+    commit_review_findings(world)
+    assert world.run("review", "demo", "--authorization", "a1") == 2, "a spent authorization was replayed"
+    assert authorize("a2", "HEAD~1") == 0
+    assert world.run("review", "demo", "--authorization", "a2") == 2, "an authorization ran on another revision"
+    assert authorize("a3", "HEAD") == 0
+    assert world.run("review", "demo", "--authorization", "a3") == 0, "a newly chosen repair was denied its re-check"
+    assert len(world.calls("codex")) == 5
+
+
 REVIEW_VERBS = ("spec-review", "review-loop", "review", "probe")
 
 
@@ -2348,9 +2798,18 @@ REVIEW_VERBS = ("spec-review", "review-loop", "review", "probe")
     ],
 )
 @pytest.mark.parametrize("fault", ["missing", "no-model", "no-framework", "no-residency"])
-def test_an_endpoint_the_declaration_does_not_clear_refuses(world: World, verb: str, endpoint: str, fault: str) -> None:
-    """Criterion 10: every call clears the entry it calls, each in front of its own check."""
+def test_an_endpoint_the_declaration_does_not_clear_refuses(
+    world: World, monkeypatch: pytest.MonkeyPatch, verb: str, endpoint: str, fault: str
+) -> None:
+    """Criterion 10: every call clears the entry it calls, each in front of its own check.
+
+    The review loop starts from the declared policy, so its cases run on a world
+    that declares one: the runner's own start refuses, not the legacy seed (Q-47).
+    """
     path = world.root / "model-endpoints.yaml"
+    if verb == "review-loop":
+        pin_review_policy(path)
+        production_fresh_run_state(monkeypatch)
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     entry = next(e for e in data["endpunkte"] if e["name"] == endpoint)
     if fault == "missing":
@@ -25152,7 +25611,7 @@ STAGE2_ROUTING = {
     "2a Spec review": "Opus 5.5",
     "3 Plan": "gpt-6.1-terra",
     "4 Implement": "Sonnet 5.5",
-    "4b Review loop": "the swarms, then the ladder",
+    "4b Review loop": "focused lenses, then at most one free round",
     "4b Triage": "none (a local command)",
     "6 Review": "gpt-6.1-terra",
 }
@@ -25382,14 +25841,23 @@ def test_workflow_section_4_routes_the_three_reviews() -> None:
     assert routing_problems(text) == []
     assert class_table_problems(text) == []
     four = routing_rows(section(text, "## 4 · "))
-    for needle in ("free_stage", "`flash` subgroup", "`review_ladder`", "anfragen_5h", "descending"):
+    for needle in (
+        "two independent reviewers per lens",
+        "up to three distinct families",
+        "bounded changes skip",
+        "free_stage",
+        "`flash` subgroup",
+        "`review_ladder`",
+        "anfragen_5h",
+        "descending",
+    ):
         assert needle in four["4b Review loop"][1], needle
     assert four["2a Spec review"][0] == "Opus 5.5"
     for phase in ("2 Spec", "2b Design", "3 Plan", "6 Review"):
         assert four[phase][0] == "gpt-6.1-terra", phase
     for old, new in (
         ("| 2a Spec review | **Opus 5.5** |", "| 2a Spec review | **gpt-6.1-terra** |"),
-        ("| 4b Review loop | **the swarms, then the ladder** |", "| 4b Review loop | **GLM 5.3** |"),
+        ("| 4b Review loop | **focused lenses, then at most one free round** |", "| 4b Review loop | **GLM 5.3** |"),
         ("| 6 Review | **gpt-6.1-terra** |", "| 6 Review | **Opus 5.5** |"),
         ("| 4b Triage | none (a local command) |", "| 4b Triage | misspelled-model |"),
         (
@@ -27273,6 +27741,72 @@ def test_ineligible_flash_member_is_named_and_skipped(world: World, capsys: pyte
     called = [rung_of(call) for call in world.reviews("pi")]
     assert sorted(called[len(TEST_FREE) :]) == sorted((TEST_FLASH[1], *TEST_RUNGS))
     assert member not in called
+
+
+@pytest.mark.parametrize("fault", ["training", "no-reading"])
+def test_declared_review_loop_names_and_skips_an_ineligible_paid_model(
+    world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch, fault: str
+) -> None:
+    """Q-47: under the declared review loop an ineligible paid model is named, in the output and the record, never called.
+
+    One case is a declared Flash member whose terms no longer rule out training,
+    the other a Flash member whose terms record lost its reading. (A Flash member
+    the declaration does not hold cannot exist since model-registry-admission: the
+    subgroup derives from the declared purposes.) The runner's own start runs,
+    without the world's legacy seed.
+    """
+    production_fresh_run_state(monkeypatch)
+    path = world.root / "model-endpoints.yaml"
+    pin_review_policy(path)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+    member = TEST_FLASH[1]
+    # The record keeps its declared cost and purposes, so the policy's order check still reads it.
+    if fault == "training":
+        entry["modelle_terms"][member]["training"] = "Used"
+    else:
+        del entry["modelle_terms"][member]["gelesen"]
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    world.script(
+        pi=[
+            {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+            {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+            {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+        ]
+    )
+    capsys.readouterr()
+    assert world.run("review-loop") == 0
+    out = capsys.readouterr().out
+    assert "paid models skipped:" in out
+    assert member in out, "the skipped model was not named"
+    assert member in world.record().read_text(encoding="utf-8")
+    called = called_models(world.reviews("pi"))
+    assert called, "no seat reviewed"
+    assert member not in called, "an ineligible paid model was called"
+
+
+def test_declared_review_loop_without_an_eligible_paid_model_names_them_and_calls_none(
+    world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Q-47: with every terms reading gone no seat is drawn; each model is named as skipped and none is called."""
+    production_fresh_run_state(monkeypatch)
+    path = world.root / "model-endpoints.yaml"
+    pin_review_policy(path)
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    entry = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+    # Since model-registry-admission the records declare the members, so each keeps its
+    # purposes and cost and loses only its terms reading.
+    for record in entry["modelle_terms"].values():
+        record.pop("gelesen", None)
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    world.script(pi=[{"stdout": rows(1)}] * 2)
+    capsys.readouterr()
+    assert world.run("review-loop") == 2
+    out = capsys.readouterr().out
+    assert "paid models skipped:" in out
+    for model in TEST_LADDER:
+        assert model in out, f"{model} was skipped without being named"
+    assert world.reviews("pi") == []
 
 
 @pytest.mark.parametrize(
@@ -39360,7 +39894,10 @@ def test_scoped_recheck_uncertain_evidence_falls_back(world: World, case: str, w
         options["reviewed"] = scope_side_commit(world, start, "src/other.py", "OTHER = 1\n")
     elif case == "disputed-loop-row":
         row = ["L1-1", "MAJOR", "SPEC", "base", "src/app.py:1", "loop finding", "m", "rejected — no", "no"]
-        options["after"] = (released_block([[*row, "disagree — it is a defect"]]),)
+        # The runner writes a Loop state line with every release; phase 6 reads it for the re-check budget.
+        block = released_block([[*row, "disagree — it is a defect"]])
+        state = 'Loop state: {"free": {}, "paid": {}, "consumed": []}'
+        options["after"] = (block.replace("Rounds run: 1\n", f"Rounds run: 1\n{state}\n"),)
     elif case == "newer-prefix-heading":
         options["after"] = ("## Phase 6, a later round by hand\n\nSome words.",)
     base = scope_world(world, rows_, **options)
@@ -39528,6 +40065,519 @@ def test_relative_state_root_does_not_replace_prose(world: World, monkeypatch: p
         stage2.neutralize_findings_paths(str(Path("state").resolve()) + "/record", world.root, roots)
         == stage2.FINDINGS_STATE_FORM + "/record"
     )
+
+
+def test_lost_phase6_verdict_spends_recheck(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    _focused_phase6_world(world)
+    world.script(
+        codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree"), codex_ok("T2", rows(1)), codex_ok("T3", rows(1))]
+    )
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    original = stage2.run_codex
+
+    def change_tree(*args, **kwargs):
+        answer = original(*args, **kwargs)
+        (world.root / "src" / "app.py").write_text("changed during review\n")
+        return answer
+
+    with monkeypatch.context() as patch:
+        patch.setattr(stage2, "run_codex", change_tree)
+        assert world.run("review") != 0
+    git(world.root, "checkout", "--", "src/app.py")
+    assert world.run("review") == 2, "a launched re-check must remain spent even without a verdict"
+
+
+def test_an_unreadable_run_state_never_lifts_the_recheck_limit() -> None:
+    """Criterion 15 (lens 2, HI-2). Planted fault: a broken state counts as a legacy run without a limit."""
+    intro = "# Loop record\n\n"
+    assert stage2._phase6_run(intro, "") is None, "a record without a state line predates the focused loop"
+    for broken in ("{not json", json.dumps({"consumed": [], "free": {}, "paid": {}, "lenses_run": "gone"})):
+        with pytest.raises(stage2.Refused):
+            stage2._phase6_run(f"{intro}{stage2.STATE_KEY}{broken}\n", "")
+
+
+def test_missing_implementer_evidence_refuses_the_seating(world: World) -> None:
+    """Criterion 3 (lens 2, HI-3). Planted fault: an absent ledger makes every model count as independent."""
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    policy = stage2_review_policy.load_policy(world.root)
+    assert policy is not None
+    text = world.plan.read_text(encoding="utf-8")
+    assert stage2._implementer_families(world.root, "demo", policy) == set(), (
+        "a readable ledger without implement lines"
+    )
+    world.plan.write_text(text.replace("## Time used", "## Something else"), encoding="utf-8")
+    with pytest.raises(stage2.Refused):
+        stage2._implementer_families(world.root, "demo", policy)
+    world.plan.unlink()
+    with pytest.raises(stage2.Refused):
+        stage2._implementer_families(world.root, "demo", policy)
+
+
+def test_only_an_implement_attempt_that_left_edits_restricts_the_seats(world: World) -> None:
+    """Row L6-31 (Q-38). Planted fault: a rejected implement attempt, its edits restored, bars its family."""
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    policy = stage2_review_policy.load_policy(world.root)
+    assert policy is not None
+    families = policy["model_families"]
+    first = next(iter(families))
+    second = next(model for model in families if families[model] != families[first])
+    start = dt.datetime(2026, 12, 3, 22, 0, 0, tzinfo=dt.UTC)
+    end = start + dt.timedelta(seconds=60)
+    rejected = time_records.format_entry(start, end, 60, "implement", 1, "flash", first, "rejected")
+    accepted = time_records.format_entry(start, end, 60, "implement", 2, "stage-1", second, "accepted")
+    text = world.plan.read_text(encoding="utf-8")
+    assert "## Time used" in text
+    entries = f"## Time used\n\n{rejected}\n{accepted}\n"
+    world.plan.write_text(text.replace("## Time used", entries, 1), encoding="utf-8")
+    assert stage2._implementer_families(world.root, "demo", policy) == {families[second]}, (
+        "only the accepted implement attempt left edits in the reviewed diff"
+    )
+
+
+def test_retried_chunk_coverage_keeps_standing_attempt(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    _big_change(world, monkeypatch, 6)
+    failed = set()
+
+    def answered(_ctx, members, prompts, _key, **_options):
+        result = {}
+        for member in members:
+            if member not in failed and "reads part 2 of" in prompts[member]:
+                failed.add(member)
+                result[member] = stage2.CallFailed("temporary failure")
+            else:
+                result[member] = "No finding."
+        return result
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    state = json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
+    coverage = state["lenses_run"]["chunk_coverage"]
+    assert len({(item["round"], item["stage"], item["seat"]) for item in coverage}) == len(coverage)
+    assert all(item["complete"] for item in coverage)
+
+
+def test_an_aborted_round_keeps_its_answered_seats(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L3-1, criterion 6: a round that aborts after a seat answered saves that answer; the resume skips it.
+
+    Seat 1 answers, the challenger fails, and its retry aborts the round. Planted
+    fault: the answer lives only in the aborted call, so the next invocation
+    calls seat 1 again.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    batches: list[list[str]] = []
+
+    def answered(_ctx, members, _prompts, _key, **_options):
+        batches.append(list(members))
+        if len(batches) == 1:
+            return {
+                member: rows(1, "A") if member == "deepseek-v4.1-flash" else stage2.CallFailed("pi call failed")
+                for member in members
+            }
+        if len(batches) == 2:
+            raise stage2.CallFailed("the connection dropped during the retry")
+        return {member: rows(1, "B") for member in members}
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    world.script(pi=[{"stdout": "No finding."}])
+    assert world.run("review-loop") != 0, "the aborted round reported success"
+    assert "deepseek-v4.1-flash" in batches[0]
+    called_before = len(batches)
+    world.script(pi=[{"stdout": "No finding."}])
+    assert world.run("review-loop") == 0
+    resumed = [model for batch in batches[called_before:] for model in batch]
+    assert resumed, "the resumed round called no seat"
+    assert "deepseek-v4.1-flash" not in resumed, "the resumed round called a seat that had answered"
+    text = world.record().read_text(encoding="utf-8")
+    reviewers = {row[6] for row in stage2.record_rows(text)}
+    assert "deepseek-v4.1-flash" in reviewers, "the saved answer of the completed seat is not in the round"
+    state = json.loads(stage2.STATE_LINE.search(text).group(1))
+    assert not (state["lenses_run"].get("seat_answers") or {}), "the written round left its saved seats behind"
+
+
+def test_a_crash_after_the_verdict_keeps_the_recheck_spent(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L3-3, criterion 15: a re-check is booked before its verdict is written.
+
+    The verdict is written, then the run crashes. Planted fault: the budget is
+    saved after the verdict, so the crash leaves the re-check unspent and one
+    more ordinary re-check runs.
+    """
+    _focused_phase6_world(world)
+    world.script(
+        codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree"), codex_ok("T2", rows(1)), codex_ok("T3", rows(1))]
+    )
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    original = stage2.append
+
+    def crash_after_verdict(path, text):
+        original(path, text)
+        if text.startswith("## Phase 6"):
+            raise stage2.CallFailed("the runner died after the verdict was written")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(stage2, "append", crash_after_verdict)
+        assert world.run("review") != 0
+    assert len(stage2.PHASE6_HEADING.findall(world.text())) == 2, "the crashed re-check wrote no verdict"
+    commit_review_findings(world)
+    assert world.run("review") == 2, "a crash after the verdict granted one more re-check"
+    assert len(world.calls("codex")) == 3
+
+
+def test_a_lost_store_keeps_a_spent_authorization_spent(world: World) -> None:
+    """L3-10, criterion 15: the spent authorization stands in findings.md, so a lost store cannot revive it.
+
+    Planted fault: the reconstruction of a lost store rebuilds only the counts,
+    so the spent id can be recorded again and buys one more re-check.
+    """
+    _focused_phase6_world(world)
+    world.script(
+        codex=[
+            codex_ok("T1", rows(1)),
+            codex_ok("T1", "L1-1: agree"),
+            codex_ok("T2", rows(1)),
+            codex_ok("T3", rows(1)),
+            codex_ok("T4", rows(1)),
+        ]
+    )
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    assert world.run("review") == 0
+    commit_review_findings(world)
+    options = ("--id", "a1", "--mechanism", "retry-mechanism", "--repair-revision", "HEAD")
+    assert _phase6_exception(world, "authorize", *options) == 0
+    assert world.run("review", "demo", "--authorization", "a1") == 0
+    commit_review_findings(world)
+    assert "Phase 6 budget route: authorization a1" in world.text(), "the spent route is not in findings.md"
+    (stage2.record_dir("demo", world.root) / stage2_review_lenses.PHASE6_STORE).unlink()
+    assert _phase6_exception(world, "authorize", *options) == 2, "a lost store made the spent authorization new"
+    assert world.run("review", "demo", "--authorization", "a1") == 2, "a spent authorization ran again"
+    assert len(world.calls("codex")) == 4
+
+
+def test_focused_loop_rejects_shared_finding_answers(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L4-7, criterion 2: the runner refuses two seats of one lens that return the same nonempty answer.
+
+    Two clean seats are no shared answer: both answer "No finding." and the
+    round completes. Planted fault: the runner never compares the seats'
+    answers, so identical rows complete the round as two independent seats.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    monkeypatch.setattr(
+        stage2,
+        "run_swarm",
+        lambda _ctx, members, _prompts, _key, **_options: {member: rows(1) for member in members},
+    )
+    assert world.run("review-loop") != 0, "identical finding answers completed the round"
+    written = world.record().read_text(encoding="utf-8") if world.record().exists() else ""
+    assert "## Round " not in written, "a round of shared answers was written"
+    monkeypatch.setattr(
+        stage2,
+        "run_swarm",
+        lambda _ctx, members, _prompts, _key, **_options: {member: "No finding." for member in members},
+    )
+    assert world.run("review-loop") == 0, "two clean seats were taken for a shared answer"
+    assert "## Round 1 " in world.record().read_text(encoding="utf-8")
+
+
+def _loop_state_of(world: World) -> dict:
+    """The run snapshot the loop record carries now."""
+    return json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
+
+
+def _minor_rows(member: str, count: int) -> str:
+    """`count` located MINOR rows whose findings name the seat, so two seats never answer alike."""
+    return "\n".join(f"| N{n} | MINOR | SPEC | base | spec.md:{n} | {member} minor {n} |" for n in range(1, count + 1))
+
+
+def test_a_resumed_run_keeps_its_frozen_policy(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L4-3, criterion 6: every later call of a focused run runs on its frozen policy, checked against its digest.
+
+    An edited central file never reaches the running run: the second lens
+    round still admits five MINORs per seat after the declaration says one.
+    Planted fault: the pinned digest is never compared on resume, so a run
+    whose frozen copy was changed after preparation continues on settings
+    nobody prepared.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    batches: list[list[str]] = []
+
+    def answered(_ctx, members, _prompts, _key, **_options):
+        batches.append(list(members))
+        return {member: _minor_rows(member, 6) for member in members}
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    decide_record(world, status="rejected — noise")
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["review_loop"]["finding_cap"] = 1
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    assert world.run("review-loop") == 0
+    second = [row for row in stage2.record_rows(world.record().read_text(encoding="utf-8")) if row[0].startswith("L2-")]
+    assert len(second) == 10, "the edited central cap reached the running run"
+    decide_record(world, status="rejected — noise")
+    text = world.record().read_text(encoding="utf-8")
+    match = stage2.STATE_LINE.search(text)
+    state = json.loads(match.group(1))
+    state["lenses_run"]["frozen_policy"]["finding_cap"] = 20
+    world.record().write_text(
+        text[: match.start(1)] + json.dumps(state, sort_keys=True) + text[match.end(1) :], encoding="utf-8"
+    )
+    called = len(batches)
+    assert world.run("review-loop") == 2, "a run whose frozen policy no longer matches its digest continued"
+    assert len(batches) == called, "a reviewer was called on a changed frozen policy"
+
+
+def test_the_run_keeps_every_source_row_with_its_lens_and_group(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L4-1, criterion 7: the runner keeps every reviewer row with its seat, lens and admission, and its group.
+
+    Each seat answers one located row and one without a line. Planted fault:
+    the round keeps only the admitted rows of its table, so the non-admitted
+    rows, the seats and the lenses are lost and no defect group can be
+    recorded - or two rows are grouped by their shared location alone.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    first_lens = stage2_review_policy.APPROVED_IDS[0]
+
+    def answered(_ctx, members, _prompts, _key, **_options):
+        return {
+            member: "\n".join(
+                [
+                    f"| A1 | MAJOR | SPEC | base | spec.md:1 | {member} replays an answered seat |",
+                    f"| A2 | MAJOR | SPEC | base | spec.md | {member} names no line |",
+                ]
+            )
+            for member in members
+        }
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    kept = _loop_state_of(world)["lenses_run"].get("rows") or []
+    assert len(kept) == 4, "the run did not keep every reviewer row"
+    admitted = [row for row in kept if row["admitted"]]
+    assert sorted(row["id"] for row in admitted) == ["L1-1", "L1-2"]
+    assert len({row["seat"] for row in admitted}) == 2, "a row lost its seat"
+    assert {row["lens"] for row in kept} == {first_lens}, "a row lost its lens"
+    rejected = [row for row in kept if not row["admitted"]]
+    assert len(rejected) == 2 and all("no file and line" in row["reason"] for row in rejected)
+    assert all(row["id"] is None and row["source"] == "A2" for row in rejected)
+
+    def group(*options: str) -> int:
+        try:
+            return stage2_review_lenses.main(["--root", str(world.root), "group", "--change", "demo", *options])
+        except SystemExit as error:
+            pytest.fail(f"no entry point records a defect group in the run: exit {error.code}")
+
+    triple = ("--mechanism", "resume replay", "--trigger", "aborted round", "--invariant", "no seat answers twice")
+    assert group("--rows", "L1-1,L1-2", *triple) == 0
+    kept = _loop_state_of(world)["lenses_run"]["rows"]
+    groups = {row["id"]: row["group"] for row in kept if row["admitted"]}
+    assert groups["L1-1"] is not None and groups["L1-1"] == groups["L1-2"]
+    assert all(row["group"] is None for row in kept if not row["admitted"]), "a non-admitted row was grouped"
+    grouped = next(row for row in kept if row["id"] == "L1-1")
+    assert (grouped["mechanism"], grouped["trigger"], grouped["invariant"]) == triple[1::2]
+    # the same location under another invariant is no member of the group; a non-admitted row never joins one
+    other = ("--mechanism", "resume replay", "--trigger", "aborted round", "--invariant", "a different invariant")
+    assert group("--rows", "L1-1", *other) == 2
+    assert group("--rows", "A2", *triple) == 2
+    assert len(_loop_state_of(world)["lenses_run"]["rows"]) == 4
+
+
+def _feature_class(world: World) -> None:
+    """Make the demo change a full change, so its focused run owes the free round."""
+    research = world.root / "plans" / "changes" / "demo" / "research.md"
+    research.write_text(
+        research.read_text(encoding="utf-8").replace("class: bounded", "class: feature"), encoding="utf-8"
+    )
+
+
+def _round_of(prompt: str) -> int:
+    """The round number the runner wrote into a reviewer's prompt."""
+    match = re.search(r"This is round (\d+);", prompt)
+    assert match is not None, "a reviewer prompt names no round"
+    return int(match.group(1))
+
+
+def test_each_round_records_its_lens_for_the_free_round_decision(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L4-14, criterion 11: each written round records its lens; a clean round shifts no row to another lens.
+
+    The first lens's round is clean and leaves no row; the second lens finds
+    one defect, repaired. Planted fault: the decision maps the released rounds
+    to lenses by position, so the second lens's defect lands on the first
+    lens and its observation.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    _feature_class(world)
+    lens_ids = list(stage2_review_policy.APPROVED_IDS)
+
+    def answered(_ctx, members, prompts, _key, **_options):
+        found = {}
+        for index, member in enumerate(members):
+            if _round_of(prompts[member]) == 2 and index == 0:
+                found[member] = f"| D1 | MAJOR | SPEC | base | spec.md:4 | {member} finds the defect |"
+            else:
+                found[member] = "No finding."
+        return found
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    for number in range(1, len(lens_ids) + 1):
+        assert world.run("review-loop") == 0
+        if number == 2:
+            decide_record(world, status=FIXED)
+    recorded = _loop_state_of(world)["lenses_run"].get("round_lens") or {}
+    assert {number: item["lens"] for number, item in recorded.items()} == {
+        str(number): lens_id for number, lens_id in enumerate(lens_ids, 1)
+    }, "a round did not record its lens"
+    assert world.run("review-loop") == 0  # the free-round decision, then the free round
+    state = _loop_state_of(world)
+    observations = state["lenses_run"].get("observations") or {}
+    assert observations.get(lens_ids[1], {}).get("S") == 1, "the second lens lost its defect"
+    assert observations.get(lens_ids[0], {}).get("S") == 0, "the clean first lens was given another lens's defect"
+    assert state["consumed"][-1] == "free-round"
+
+
+def test_the_run_writes_its_measurements_and_provenance(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """L4-10, criteria 9 and 18: the run writes its call measurements and the free round's provenance itself.
+
+    Every seat answers one row per lens round; after the focused rounds a
+    repair touches `src/app.py`. Planted fault: the run measures nothing and
+    labels nothing, so the report reads no shares, calls or origins.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    _feature_class(world)
+    lens_ids = list(stage2_review_policy.APPROVED_IDS)
+
+    def answered(_ctx, members, prompts, _key, **_options):
+        found = {}
+        for member in members:
+            number = _round_of(prompts[member])
+            if number <= len(lens_ids):
+                found[member] = f"| R1 | MAJOR | SPEC | base | spec.md:{number} | {member} lens finding |"
+            else:
+                found[member] = "\n".join(
+                    [
+                        f"| F1 | MAJOR | SPEC | base | src/app.py:1 | {member} repaired file |",
+                        f"| F2 | MAJOR | SPEC | base | spec.md:9 | {member} older file |",
+                    ]
+                )
+        return found
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    for _ in lens_ids:
+        assert world.run("review-loop") == 0
+        decide_record(world, status="rejected — noise")
+    (world.root / "src" / "app.py").write_text("value = 3\n", encoding="utf-8")
+    assert world.run("review-loop") == 0
+    lenses_run = _loop_state_of(world)["lenses_run"]
+    measured = lenses_run.get("measurements") or []
+    assert len(measured) == len(lens_ids) + 1, "a round wrote no measurements"
+    for item in measured:
+        assert item["call_count"] == len(item["calls"]) >= 2
+        assert all(call["tokens"] is None and call["outcome"] == "answered" for call in item["calls"])
+        assert any("tokens was not measured" in gap for gap in item["unmeasured"]), "an unmeasured quantity is unnamed"
+    origins = {row["file"]: row["provenance"] for row in lenses_run.get("rows") or [] if row["stage"] == "free-round"}
+    # File membership cannot prove an origin (P6-1): the run records `unknown` for the orchestrator to attribute.
+    assert origins == {"src/app.py": "unknown", "spec.md": "unknown"}
+
+    capsys.readouterr()
+    try:
+        code = stage2_review_lenses.main(["--root", str(world.root), "report", "--change", "demo"])
+    except SystemExit as error:
+        pytest.fail(f"no report reads what the run wrote: exit {error.code}")
+    assert code == 0
+    report = json.loads(capsys.readouterr().out)
+    fixed = report["shares"]["by_model"]["deepseek-v4.1-flash"]
+    assert fixed == {"share": 0.0, "accepted": 0, "triaged": len(lens_ids)}
+    assert set(lens_ids) <= set(report["shares"]["by_lens"])
+    assert all(report["shares"]["by_lens"][lens_id]["triaged"] == 2 for lens_id in lens_ids)
+    assert len(report["measurements"]) == len(measured)
+    assert sorted(report["provenance"].values()) == ["unknown"] * 4
+    assert set(lens_ids) <= set(report["seat1_overtake"]["lenses"])
+
+
+def test_free_round_rows_take_their_final_repair_before_phase_six(world: World, capsys) -> None:
+    """L4-9, criterion 12: phase 6 waits for the free round's one final repair; nothing required is deferred.
+
+    The free round accepted a MAJOR that is not repaired yet. Planted fault:
+    phase 6 starts anyway, so the required repair is deferred past the review.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    state = loop_state()
+    state["lenses_run"] = {
+        "run_id": "run-1",
+        "phase6": stage2_review_lenses.fresh_phase6(),
+        "round_lens": {"1": {"stage": "free-round", "lens": "free-round", "head": None, "date": "2026-12-04"}},
+    }
+    world.write_record([("L1-1", "taken — test_a", "no")], state=state)
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "the focused run's inputs")
+    world.script(codex=[codex_ok("T1", rows(1)), codex_ok("T1", "L1-1: agree")])
+    capsys.readouterr()
+    assert world.run("review") == 2, "phase 6 started while a free-round MAJOR awaited its final repair"
+    assert world.calls("codex") == []
+    assert "final repair" in capsys.readouterr().err
+    text = world.record().read_text(encoding="utf-8")
+    world.record().write_text(text.replace("taken — test_a", FIXED), encoding="utf-8")
+    world.run("review")
+    assert "final repair" not in capsys.readouterr().err, "a repaired free-round row still held phase 6"
+
+
+def test_a_linked_mechanism_refuses_a_case_only_repair(world: World, capsys) -> None:
+    """L4-9, criterion 16: confirmed phase-6 rows of one recorded mechanism are repaired as a mechanism.
+
+    Planted fault: the runner records no link and checks no instruction, so
+    the repair of the second finding fixes only its latest case.
+    """
+    seed_tests(world)
+    world.write_findings(
+        VERDICT,
+        phase6_block(
+            [
+                phase6_cells("F-1", "taken — fix the latest case in spec.md:3", "resume replays a seat"),
+                phase6_cells("F-2", "taken — fix the latest case in spec.md:3", "retry replays a seat"),
+            ]
+        ),
+    )
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "phase-6 findings")
+
+    def link(*options: str) -> int:
+        try:
+            return stage2_review_lenses.main(["--root", str(world.root), "link", "--change", "demo", *options])
+        except SystemExit as error:
+            pytest.fail(f"no entry point records a shared mechanism: exit {error.code}")
+
+    assert link("--mechanism", "seat-replay", "--rows", "F-1,F-9") == 2, "an unknown row was linked"
+    assert link("--mechanism", "seat-replay", "--rows", "F-1,F-2") == 0
+    script_repair(world, [repair_step()])
+    capsys.readouterr()
+    assert world.run("repair") == 2, "a case-only repair of linked rows started"
+    assert world.calls("codex") == []
+    assert "seat-replay" in capsys.readouterr().err
+
+
+def test_an_edited_finding_cap_reaches_a_fresh_run(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L4-11, criterion 4: the declared finding cap is what the runner admits, not a constant.
+
+    Planted fault: the runner hard-codes five MINORs per seat answer.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["review_loop"]["finding_cap"] = 2
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    monkeypatch.setattr(
+        stage2,
+        "run_swarm",
+        lambda _ctx, members, _prompts, _key, **_options: {member: _minor_rows(member, 4) for member in members},
+    )
+    assert world.run("review-loop") == 0
+    text = world.record().read_text(encoding="utf-8")
+    assert len(stage2.record_rows(text)) == 4, "the declared cap of two did not reach the runner"
+    assert text.count("was not admitted (MINOR cap of 2") == 4
 
 
 def test_duplicate_detail_with_other_edit_is_stale(world: World) -> None:
@@ -40588,6 +41638,63 @@ def test_explore_scrubs_stored_key_from_failed_call(
     captured = capsys.readouterr()
     assert "short-key" not in captured.out + captured.err
     assert "short-key" not in world.research.read_text()
+
+
+def test_focused_round_continues_with_taken_findings(world: World) -> None:
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    world.script(
+        pi=[
+            {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+            {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+            {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+        ]
+    )
+    assert world.run("review-loop") == 0
+    decide_record(world, status="taken — needs repair")
+    world.script(pi=[{"stdout": "No finding."}, {"stdout": "No finding."}])
+    assert world.run("review-loop") == 0, "a taken row must not interrupt the focused round"
+
+
+def test_focused_round_refuses_repair_until_all_lenses_answer(
+    world: World, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    world.script(
+        pi=[
+            {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+            {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+            {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+        ]
+    )
+    assert world.run("review-loop") == 0
+    decide_record(world, status="taken — needs repair")
+    monkeypatch.setattr(stage2, "refuse_preexisting", lambda *_args: None)
+    assert world.run("repair") == 2, "repair must wait for the remaining focused lenses"
+    assert "finish every lens" in capsys.readouterr().err
+    assert not world.calls("codex"), "repair started before the focused round ended"
+
+
+def test_focused_round_keeps_its_input_between_lenses(world: World) -> None:
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    path = world.root / "src" / "revision.py"
+    path.write_text("first_revision = True\n", encoding="utf-8")
+    world.script(
+        pi=[
+            {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+            {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+            {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+        ]
+    )
+    assert world.run("review-loop") == 0
+    decide_record(world, status="rejected — noise")
+    path.write_text("second_revision = True\n", encoding="utf-8")
+    before = len(world.reviews("pi"))
+    world.script(pi=[{"stdout": "No finding."}, {"stdout": "No finding."}])
+    assert world.run("review-loop") == 0
+    for call in world.reviews("pi")[before:]:
+        prompt = prompt_of(call)
+        assert "+first_revision = True" in prompt
+        assert "+second_revision = True" not in prompt
 
 
 def test_scoped_recheck_historical_released_disagreement() -> None:
