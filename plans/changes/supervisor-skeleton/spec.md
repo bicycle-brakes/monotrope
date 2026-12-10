@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-10
 last_reviewed: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-a6ns.10
@@ -113,3 +113,23 @@ The Flash spec round of 2026-12-10 (deepseek-v4.1-flash, 27 rows) asked six ques
 [DETAIL] F5-4: **Reading A** (Q-1): the three legs are declared in `decisions/gates.yaml` as one gate with `runners`, so `--list`, the committed catalogue, `--check-schema` and the generator all carry it; AC7's local suppression uses `placement: hosted`.
 
 [DETAIL] F5-5: **Reading B** (Q-1): the travelled workflow keeps the job; its steps do not run where `tools/supervisor/Cargo.toml` is absent, and no kit step regenerates `ci.yml`.
+
+[DETAIL] S1-1: **(c)**, decided by the orchestrator: the gate's one `command` is `python3 scripts/supervisor_leg.py`, which runs the three actions in the gate's `workdir`; `pruefling` finds that script, its mutation test reaches it, no exemption is added and `scripts/mutation_evidence.py` is unchanged (GitHub's three images ship Python 3).
+
+[DETAIL] S1-2: the test keeps its name `test_repository_gate_schema_is_v3`, because the archived verify-cheap-first ledger names it, and asserts `schema_version == 4` with `supervisor-platforms` added beside `pytest` and `leerprobe` as gates allowed `cost: minutes`; its docstring says the name is kept for that ledger, and no archived plan is edited.
+
+[DETAIL] S1-3: **Reading A**: the validator accepts versions 3 and 4 and refuses `runners` and `workdir` only under 3; the schema-3 fixtures stay unchanged.
+
+[DETAIL] S1-4: **Reading A with a generator check**: the generated job skips its legs only where `<workdir>/Cargo.toml` is absent (F5-5, a receiving repository), and `generate_ci` and `--check-schema` refuse, in this repository, a `runners` gate whose `workdir` does not exist, so a typo is red here and never a silent green leg.
+
+[DETAIL] S1-5: `scripts/supervisor_leg.py` (S1-1) runs `rustc --version`, `cargo build --release --locked` and `cargo test --locked` one after another with argument lists, no shell, and stops with the first non-zero exit as its own exit; the generated step's shell does not matter, and a test covers a failing build followed by a passing test as red.
+
+[DETAIL] S1-6: a gate with `runners` leaves the local `verify_all.sh --ci` selection and the ubuntu `gates` job; it runs only in its own generated job, and `--commands` and `--list` show it with its runners and its `workdir`.
+
+[DETAIL] S1-7: `runners` is the closed vocabulary `ubuntu-latest`, `macos-latest`, `windows-latest`, non-empty and without repeats; `workdir` is allowed only together with `runners`; `runners` only on a command gate with `placement: hosted`, never on `job: drift` or an `action` gate; the committed catalogue gains a `runners` column.
+
+[DETAIL] S1-8: **Reading B**: the named commit is an ancestor of the reviewed head, and no later commit changes a file under `tools/supervisor/`, `decisions/gates.yaml` or `.github/workflows/ci.yml`; any such change makes phase 6 refuse.
+
+[DETAIL] S1-9: the binary reads `std::env::args_os()`, and the refusal renders the argument list on one line with Rust's `{:?}` escaping; the tests add an argument with a newline and, on Unix, the non-UTF-8 argument `\xff`, both refused with exit 2 and one line.
+
+[DETAIL] S1-10: `tools/supervisor/Cargo.toml` sets `autobins = false`, and the repository test also asserts that `tools/supervisor/src/bin/` does not exist.
