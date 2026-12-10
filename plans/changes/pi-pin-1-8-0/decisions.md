@@ -124,6 +124,21 @@ context: |
 
 In the context of a pin move under way to Pi 1.8.0, facing the maintainer's need for `muse-ember-1.1-free`, which only Pi 1.9 ships, we decided to retarget this change to Pi 1.9.0 instead of shipping 1.8.0 first, to reach the model in one step, accepting that the implementation is redone on 1.9.0 and the change's name keeps its old version. — 2026-12-10
 
+## Q-8 · Fourth spec-review round
+
+asked: 2026-12-10
+answer: "authorized — a fourth spec-review round for pi-pin, limited to the switch to 1.9.0 (maintainer, relayed by the watch session, 2026-12-10)"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether a fourth spec-review round may run for this change after its spec moved from Pi 1.8.0 to Pi 1.9.0 (Q-7).
+  Intention: the retargeted spec is reviewed before implement runs again, without re-slicing the change.
+  Today: three spec-review rounds have run on the 1.8.0 spec. The retarget (commit 22b079fd7) changed the spec body beyond [DETAIL] answers, so implement refuses: "the newest qualifying spec review ... is stale ... The maintainer authorizes round 4 in decisions.md ... or the change is re-sliced" (job 20261210T180151Z-7ef9e7). The orchestrator asked through the watch session at 18:05Z and recommended yes; the maintainer chose "Ja, vierte Runde (Empfohlen)" in the watch session's dialog at about 22:05Z.
+  Repository change: one more spec-review round on this change; its scope is the switch from 1.8.0 to 1.9.0 (spec, plan step 0, Q-7).
+  Architecture change: none.
+
+In the context of a spec retargeted from Pi 1.8.0 to 1.9.0 after three review rounds, facing a runner that refuses implement on a stale review, we decided to authorize one fourth spec-review round limited to the switch, to achieve a reviewed spec without re-slicing, accepting one more review call. — 2026-12-10
+
 ## Spec review round 1 — the two other rows (maintainer and orchestrator, 2026-12-10)
 
 The maintainer agreed to taking both ("Einverstanden mit allen vier Empfehlungen sowie der Übernahme von O-4 und O-6").
