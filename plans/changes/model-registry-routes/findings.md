@@ -1670,3 +1670,133 @@ Stage-2 call, 2026-12-10: review-loop · endpoint opencode-go · model minimax-m
 Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1522 files, 7361 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1522 files, 7362 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1522 files, 7363 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +14 -0
+> - `scripts/stage2_availability.py` +1 -1
+> - `scripts/stage2_research_run.py` +2 -0
+> - `scripts/stage2_swarm.py` +8 -4
+> - `tests/test_model_registry_routes.py` +58 -0
+>
+> Diagnostics:
+> ````text
+> - lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 112 lines of this gate left out …]
+> ........................................................................ [ 91%]
+> ........................................................................ [ 91%]
+> ........................................................................ [ 92%]
+> ........................................................................ [ 93%]
+> ........................................................................ [ 94%]
+> ........................................................................ [ 95%]
+> ........................................................................ [ 96%]
+> ........................................................................ [ 96%]
+> ........................................................................ [ 97%]
+> ........................................................................ [ 98%]
+> ........................................................................ [ 99%]
+> ............................................................             [100%]
+> =================================== FAILURES ===================================
+> ___________ test_role_permissions_do_not_follow_endpoint_privileges ____________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_role_permissions_do_not_follow_endpoint_privileges() -> None:
+>         # Criterion 11. Planted fault: the endpoint's framework permission lets a role carry data it was not given.
+>         data = _declaration()
+>         go = next(entry for entry in data["endpunkte"] if entry["name"] == "opencode-go")
+>         assert "framework" in go["darf_sehen"], "the premise: the Go endpoint itself may see framework content"
+>         problem = stage2_swarm.invocation_problem
+>         assert problem(data, "repository", "opencode-go", "deepseek-v4.1-flash") is None
+>         assert problem(data, "online", "opencode-go", "deepseek-v4.1-flash") is None
+>         # An online seat never carries the framework packet, however much its endpoint may see.
+>         assert problem(data, "online", "opencode-go", "deepseek-v4.1-flash", data_class="framework")
+>         assert problem(
+>             data, "online_free", "opencode-go", "alpha-free", data_class="framework", selected_free=["alpha-free"]
+>         )
+>         # A private role never carries public-only data under a mislabelled class either.
+>         assert problem(data, "repository", "opencode-go", "deepseek-v4.1-flash", data_class="public-web")
+>         # A model outside its role's endpoint kind is refused: online seats ride Go, Opus rides Claude Code.
+> >       assert problem(data, "online", "claude-code-plan", "claude-haiku-5-5")
+> E       AssertionError: assert None
+> E        +  where None = <function invocation_problem at 0x10ae7ae80>({'ausgeschlossen': [{'grund': 'Kundencode traegt Struktur und Bezeichner des Kunden. Ohne erklaerte Residenz ist nicht...nai-responses']}, 'intelligence_slugs': {}, 'judge': 'claude-opus-5-5', 'paid_endpoint': 'claude-code-plan', ...}, ...}, 'online', 'claude-code-plan', 'claude-haiku-5-5')
+>
+> tests/test_stage2_swarm.py:3479: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=62593) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:29307: DeprecationWarning: This process (pid=62596) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2_swarm.py::test_role_permissions_do_not_follow_endpoint_privileges
+> 1 failed, 8682 passed, 17 skipped, 6 warnings in 1030.62s (0:17:10)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 98366 earlier lines left out …]
+> tests/fixtures/research_refs/plan-prompt-d862bc2.md:99 error MD040/fenced-code-language Fenced code blocks should have a language specified [Context: "```"]
+> tools/claude-code/README.md:19:81 error MD013/line-length Line length [Expected: 80; Actual: 90]
+> tools/claude-code/README.md:20:81 error MD013/line-length Line length [Expected: 80; Actual: 94]
+> tools/claude-code/README.md:21:81 error MD013/line-length Line length [Expected: 80; Actual: 87]
+> tools/claude-code/README.md:25:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 155]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 113]
+> tools/claude-code/README.md:72:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:178:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:178:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:178:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:179:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:180:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:181:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-routes/attempt-1-20261210T060222367921Z-3f3655d7.md
+> ````
+
+Stage-2 call, 2026-12-10: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason the previous attempt's post-run check failed · leak check clean over 1522 files, 7363 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged

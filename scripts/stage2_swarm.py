@@ -466,8 +466,6 @@ def invocation_problem(
         return f"the {role} role is Opus on {CLAUDE_ENDPOINT}"
     if role == "judge" and model != stage2_research_judge.research_judge_capacity_policy()["model"]:
         return f"the judge model {model} has no known judge packet capacity policy"
-    if role == "online" and endpoint != GO_ENDPOINT:
-        return f"online seats run on {GO_ENDPOINT}"
     return model_admission.decide(
         data,
         endpoint,
@@ -501,7 +499,13 @@ def role_launches(data: dict, roles: dict, selected_free: Sequence[str], *, toda
     launches = []
     for role, seat in plan:
         problem = invocation_problem(
-            data, role, seat["endpoint"], seat["model"], selected_free=selected_free, today=today
+            data,
+            role,
+            seat["endpoint"],
+            seat["model"],
+            data_class=seat.get("data_class"),
+            selected_free=selected_free,
+            today=today,
         )
         if problem:
             raise ResearchCatalogError(f"{role} {seat['endpoint']}/{seat['model']}: {problem}", 2)
@@ -511,7 +515,7 @@ def role_launches(data: dict, roles: dict, selected_free: Sequence[str], *, toda
                 "endpoint": seat["endpoint"],
                 "model": seat["model"],
                 "program": LAUNCHERS[seat["endpoint"]],
-                "data_class": ROLE_CLASS[role],
+                "data_class": seat.get("data_class", ROLE_CLASS[role]),
             }
         )
     return launches

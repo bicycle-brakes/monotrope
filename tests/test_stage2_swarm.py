@@ -3475,8 +3475,8 @@ def test_role_permissions_do_not_follow_endpoint_privileges() -> None:
     )
     # A private role never carries public-only data under a mislabelled class either.
     assert problem(data, "repository", "opencode-go", "deepseek-v4.1-flash", data_class="public-web")
-    # A model outside its role's endpoint kind is refused: online seats ride Go, Opus rides Claude Code.
-    assert problem(data, "online", "claude-code-plan", "claude-haiku-5-5")
+    # An admitted online seat may use another launcher; Opus roles retain their constraint.
+    assert problem(data, "online", "claude-code-plan", "claude-haiku-5-5") is None
     assert problem(data, "judge", "opencode-go", "deepseek-v4.1-flash")
     assert problem(data, "judge", "claude-code-plan", "claude-haiku-5-5"), "only Opus fills an Opus role"
     assert problem(data, "topic_author", "claude-code-plan", "claude-opus-5-5") is None

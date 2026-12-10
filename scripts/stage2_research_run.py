@@ -1255,6 +1255,7 @@ class Run:
                 entry["role"],
                 entry["endpoint"],
                 entry["model"],
+                data_class=entry.get("data_class"),
                 selected_free=self.free,
                 today=self.runner.terms_today,
             )
@@ -1665,6 +1666,7 @@ class Run:
             "endpoint": spec["endpoint"],
             "model": spec["model"],
             "effort": spec.get("effort"),
+            "data_class": spec.get("data_class"),
             "program": stage2_swarm.LAUNCHERS[spec["endpoint"]],
             "tools": tools,
             "prompt": prompt,

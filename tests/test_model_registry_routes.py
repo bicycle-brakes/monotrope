@@ -1072,3 +1072,61 @@ def test_duplicate_seat_override_names_repeated_model() -> None:
         assert "repeated-model" in str(error), "the refusal must identify the duplicate model"
     else:
         pytest.fail("a repeated model must be refused")
+
+
+def test_failed_work_call_with_credential_stops_route_walk(world: World) -> None:
+    from test_stage2 import KEY
+
+    def change(data):
+        routes = data["steps"]["implement"]["routes"]
+        routes[0]["attempts"] = 2
+        routes[1]["on"] = ["call_failed"]
+
+    plant(world.root, change)
+    world.script(claude=[{"exit": 1, "stderr": "boom", "plant": {"src/half.py": f"key = '{KEY}'\n"}}])
+    assert world.run("implement") == 1
+    assert len(world.calls("claude")) == 1
+    assert not world.calls("codex"), "an exposed credential must stop before any retry or fallback"
+
+
+def test_review_unreadable_answer_advances_declared_route(world: World) -> None:
+    second = {
+        "endpoint": CODEX,
+        "model": "gpt-6.1-terra",
+        "effort": "high",
+        "timeout_seconds": None,
+        "attempts": 1,
+        "on": ["unreadable"],
+    }
+    seed_2a_session(world)
+    plant(world.root, lambda d: d["steps"]["review"]["routes"].append(second))
+    world.script(codex=[codex_ok("T1", "malformed"), codex_ok("T2", rows(1)), codex_ok("T2", "L1-1: agree")])
+    commit_review_findings(world)
+    assert world.run("review") == 0, "an unreadable verdict must advance to the declared route"
+    assert len(world.calls("codex")) >= 2
+
+
+def test_research_role_declared_data_class_reaches_launch(tmp_path: Path) -> None:
+    import stage2_swarm
+    from test_stage2_swarm import _declaration, _selection
+
+    root = plant(tmp_path, lambda d: d["research_swarm"]["roles"]["topic_author"].update(data_class="public-web"))
+    data = _declaration()
+    roles = availability.research_roles(_selection(), data, model_registry.load(root))
+    assert roles["topic_author"].get("data_class") == "public-web", "the declared data class must be retained"
+    with pytest.raises(stage2_swarm.ResearchCatalogError, match="topic_author.*framework.*public-web"):
+        stage2_swarm.role_launches(data, roles, ["alpha-free", "beta-free"])
+
+
+def test_online_seat_accepts_admitted_non_go_endpoint() -> None:
+    import stage2_swarm
+    from test_stage2_swarm import _declaration, _selection
+
+    data = _declaration()
+    roles = availability.research_roles(_selection(), data)
+    roles["online_agents"][0] = {"endpoint": CLAUDE, "model": "claude-haiku-5-5"}
+    try:
+        launches = stage2_swarm.role_launches(data, roles, ["alpha-free", "beta-free"])
+    except stage2_swarm.ResearchCatalogError as error:
+        pytest.fail(f"an admitted non-Go online seat must launch: {error}")
+    assert any(item["role"] == "online" and item["endpoint"] == CLAUDE for item in launches)

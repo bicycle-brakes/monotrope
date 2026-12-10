@@ -1514,7 +1514,7 @@ def research_roles(state: dict, data: dict, registry=None) -> dict:
 
         def declared(name: str) -> dict:
             record = registry.research_role(name)
-            return {key: record[key] for key in ("endpoint", "model", "effort")}
+            return {key: record[key] for key in ("endpoint", "model", "effort", "data_class")}
 
         topic_author, finder_merge, judge = (declared(name) for name in ("topic_author", "finder_merge", "judge"))
     else:

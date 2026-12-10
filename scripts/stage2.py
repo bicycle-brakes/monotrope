@@ -5646,6 +5646,7 @@ def review(root: Path, change: str) -> None:
     failure: CallFailed | None = None
     route_refusal: Refused | None = None
     verdict: tuple[str, str] | None = None
+    rejected: list[str] = []
     for _attempt, declared in walk:
         ran = declared
         review_call = declared.triple
@@ -5668,6 +5669,12 @@ def review(root: Path, change: str) -> None:
                 timeout=call_timeout,
                 limit=call_limit,
             )
+            answer, thread = verdict
+            if phase6_rows(answer) is None:
+                rejected.append(rejected_review_block(answer, thread))
+                verdict = None
+                failure = CallFailed("malformed finding output: expected six-cell findings or exactly 'No finding.'")
+                walk.fail("unreadable")
         except CallFailed as error:
             failure = error
             walk.fail(
@@ -5676,6 +5683,8 @@ def review(root: Path, change: str) -> None:
                 exit_status=error.exit_status,
             )
     if verdict is None:
+        for block in rejected:
+            append(ctx.findings, block)
         if failure is not None:
             raise failure
         raise route_refusal if route_refusal is not None else CallFailed("the review ran no route")
@@ -5715,6 +5724,8 @@ def review(root: Path, change: str) -> None:
         raise CallFailed(f"the checkout could not be read after the reviewer call ({error})") from error
     if current_head != reviewed or dirty:
         raise CallFailed("the head or working tree changed during phase 6 review; no verdict was recorded")
+    for rejected_block in rejected:
+        append(ctx.findings, rejected_block)
     notice_roots = findings_root_markers(root) if notices else []
     block = "\n\n".join(
         [
@@ -14126,6 +14137,9 @@ def run_attempts(
                     ended += f"; {LIFECYCLE_LABEL}: {line}"
                 if retain_answer and evidence is not None:
                     ended += f"\nthe attempt's protected answer is saved at {evidence}"
+                if exposed:
+                    walk.stop()
+                    raise CallFailed(ended) from error
                 walk.fail(
                     "timed_out" if isinstance(error, StepTimedOut) else "call_failed",
                     output=error.output or str(error),
