@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-09
 last_reviewed: 2026-12-09
-updated: 2026-12-09
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-h9a7
@@ -58,6 +58,10 @@ Inspect the detached job's completed exit status and record the verification com
 - 7: tests/test_enqueue_pr.py::test_unrecognised_released_mark_refuses — an unknown mark passes.
 - 8: tests/test_enqueue_pr.py::test_historical_disagreement_is_not_reinterpreted — a fixed row marked `disagree — the fault is fixed` passes or is rewritten.
 
+## Runner route — 2026-12-10
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-12-09 11:48:16–11:51:20 UTC, 184 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
@@ -69,3 +73,6 @@ Inspect the detached job's completed exit status and record the verification com
 2026-12-09 17:55:09–17:56:55 UTC, 107 s — repair · attempt 1 · route codex · model gpt-6.1-terra · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_enqueue_pr.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner
 2026-12-09 19:17:02–19:18:01 UTC, 59 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-09 19:18:45–20:03:25 UTC, 2681 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it · measured by the runner
+2026-12-09 23:14:17–2026-12-10 00:07:54 UTC, 3217 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-10 00:08:23–00:34:04 UTC, 1541 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-10 00:34:24–01:03:18 UTC, 1733 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

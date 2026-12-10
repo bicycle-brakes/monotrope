@@ -348,7 +348,7 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | BLOCKER | MAINT | base | tests/test_stage2.py::test_mark_request_includes_recorded_dispositions | The guard removes text from a local copy of the captured request after the review call has already sent it. With the switch enabled, neither the request sent to the reviewer nor the code producing it is faulty; the assertion fails only because the test alters its observation. The guard therefore does not plant a fault in the behavior it exercises. Mechanism: post-call-observation-mutation | Codex | taken — the guard plants its fault in the code that builds the mark request, before the review call, so the request the reviewer receives is the faulty one | — |
+| P6-1 | BLOCKER | MAINT | base | tests/test_stage2.py::test_mark_request_includes_recorded_dispositions | The guard removes text from a local copy of the captured request after the review call has already sent it. With the switch enabled, neither the request sent to the reviewer nor the code producing it is faulty; the assertion fails only because the test alters its observation. The guard therefore does not plant a fault in the behavior it exercises. Mechanism: post-call-observation-mutation | Codex | fixed — guard test — tests/test_stage2.py::test_mark_request_fault_reaches_reviewer | yes — the test runs the guarded test with the fault planted and requires its AssertionError and a faulty request at the reviewer; 5 mark-request tests pass (orchestrator, 2026-12-10); the runner's full make verify on this tree was green (repair attempt 1 of job 92eaba, rejected only for the missing red first) |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -504,3 +504,49 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-10: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1495 files, 7321 commits, 12 rules.
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1495 files, 7324 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_stage2.py` +30 -6
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/phase6-mark-meaning/plan.md, plans/changes/phase6-mark-meaning/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it
+> - P6-1: tests/test_stage2.py::test_mark_request_fault_reaches_reviewer: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/phase6-mark-meaning/attempt-1-20261209T231348459479Z-ce5a6e7a.md
+> ```
+
+Stage-2 call, 2026-12-10: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1495 files, 7328 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/phase6-mark-meaning/plan.md, plans/changes/phase6-mark-meaning/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/phase6-mark-meaning/attempt-2-20261209T231348459479Z-ce5a6e7a.md
+> ```
+
+Stage-2 call, 2026-12-10: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1495 files, 7332 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/phase6-mark-meaning/plan.md, plans/changes/phase6-mark-meaning/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: the whole tests/test_stage2.py requires full verification until coding-harness-vg9 splits it
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/phase6-mark-meaning/attempt-3-20261209T231348459479Z-ce5a6e7a.md
+> ```
