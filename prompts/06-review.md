@@ -57,7 +57,20 @@ repository until your verdict stands, so that they cannot shape it. Only then
 do the loop rows come in. On the Claude path you run
 `python3 scripts/stage2.py release-loop
 <change>` and mark the `Phase 6` cell of each loop row `agree` or `disagree —
-<reason>`; on the Codex path the runner does both. A change that ran stage 2
+<reason>`; on the Codex path the runner does both. The mark judges the row's
+recorded disposition — its Status cell — alone: `agree` means the recorded
+status holds, `disagree` means it does not, and a `disagree` carries the
+reason for it. For a fixed row the status holds when no fault of the finding
+remains; for a rejected row it holds when the finding needs no repair; for a
+released `taken` row with a filled `Broke a test` cell, judge whether the
+recorded repair holds, as for a fixed row. An incorrect recorded reason, or a
+named test that does not exercise the fault, changes no mark. The `Broke a
+test` cell records the repair run's evidence and is no finding of its own: its
+value alone, `yes` or `no`, changes no mark. A `disagree`
+keeps the pull request out of the merge queue (`scripts/enqueue_pr.py`), and so
+does a row that still stands `taken`, whatever its mark, a row without a mark
+(`—`, `no answer` or empty) and a row with a mark the queue does not recognise.
+A change that ran stage 2
 has the columns `Reviewer` and `Broke a test` in `findings.md`
 (`docs/WORKFLOW.md` §4). The verdict line is one line: `<date>` as `YYYY-MM-DD`
 comes last on it, `<session>` is left out when you have no id, and `<reviewer>` names

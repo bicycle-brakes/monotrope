@@ -30,7 +30,10 @@ most one substitute call (ADR 0020 point 9 as amended), so a run makes at most
 `108 + 6N` calls. The free models work the online topics only and are
 best-effort. The judge holds evidence authority only: it
 exposes support, dissent, gaps and human questions, and decides no design and
-no workflow question. Only the runner writes `research.md`.
+no workflow question. Only the runner writes `research.md`: a synthesis
+rendered by code (or one line for an incomplete run) inside the run envelope,
+with a reference line to `research-evidence/<run>.md`, which holds the run's
+complete evidence unchanged. Read the evidence there; edit neither file.
 
 **Required header: `neighbours:`.** The header of `research.md` carries a
 `neighbours:` list of the neighbouring specs you already know (paths to a

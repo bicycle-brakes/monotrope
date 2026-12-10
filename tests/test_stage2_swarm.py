@@ -30,6 +30,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import atomic_test_log  # noqa: E402
+import research_records  # noqa: E402
 import stage2  # noqa: E402
 import stage2_availability  # noqa: E402
 import stage2_research_limits  # noqa: E402
@@ -222,6 +223,29 @@ def partials_of(text: str) -> list[dict]:
 
 def map_of(text: str) -> dict:
     return json.loads(re.findall(r"```research-swarm/v2 map\n(.*?)\n```", text, re.S)[-1])
+
+
+def evidence_dir(world: SwarmWorld) -> Path:
+    return world.root / "plans" / "changes" / "demo" / "research-evidence"
+
+
+def sidecar_texts(world: SwarmWorld) -> list[str]:
+    """The published envelopes, in publication order: a slim envelope loads its sidecar's full one."""
+    text = world.research.read_text(encoding="utf-8")
+    folder = world.root / "plans" / "changes" / "demo"
+    texts = []
+    for envelope in research_records.parse_envelopes(text, "demo"):
+        refs = research_records.reference_lines(envelope.text)
+        if refs:
+            texts.append((folder / refs[0].path).read_text(encoding="utf-8"))
+        else:
+            texts.append(envelope.text)
+    return texts
+
+
+def published_text(world: SwarmWorld) -> str:
+    """research.md plus every referenced sidecar envelope - the text a reader of the run measures."""
+    return "\n".join([world.research.read_text(encoding="utf-8"), *sidecar_texts(world)])
 
 
 def repository_report(topic: int, neighbours: list[str] | None = None) -> str:
@@ -509,6 +533,7 @@ class SwarmWorld:
             log.unlink()
         self.research.write_text(SEED, encoding="utf-8")
         shutil.rmtree(stage2_research_store.research_dir("demo", self.root), ignore_errors=True)
+        shutil.rmtree(evidence_dir(self), ignore_errors=True)
 
     def commit(self) -> None:
         """Make the working tree the new HEAD, so the next run freezes an unchanged tree."""
@@ -597,6 +622,11 @@ def sworld(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SwarmWorld:
 
     home = tmp_path / "home"
     home.mkdir()
+    # The swarm world's synthetic Claude profile (decisions.md S-1): the runner passes a
+    # nonempty `CLAUDE_CONFIG_DIR` through to its subscription Claude seats, so the world
+    # selects one inside its temporary home and no test reads the session running the suite.
+    profile = home / ".claude"
+    profile.mkdir()
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name in ("claude", "pin-pi"):
@@ -630,6 +660,7 @@ def sworld(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SwarmWorld:
         "GIT_CONFIG_GLOBAL": "/dev/null",
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CEILING_DIRECTORIES": str(tmp_path),
+        "CLAUDE_CONFIG_DIR": str(profile),
     }.items():
         monkeypatch.setenv(name, value)
 
@@ -731,6 +762,41 @@ def test_research_pi_settings_disable_compaction(sworld: SwarmWorld) -> None:
     assert all(call["agent_settings"] is None for call in sworld.calls() if call["name"] == "claude"), (
         "a Claude role carried a Pi settings file"
     )
+
+
+def test_claude_swarm_uses_caller_profile(sworld: SwarmWorld) -> None:
+    """Criterion 2. Planted fault: a Claude research seat drops the caller's selected profile.
+
+    The repository trio's Claude finder seat and the Opus roles (finder merge, sentence author,
+    judge) all ride the subscription endpoint, so every Claude call of the run receives the
+    world's selected profile, resolved absolute - and no Pi seat receives one at all.
+    """
+    sworld.complete()
+    assert sworld.run() == 0
+    calls = [call for call in sworld.calls() if call["name"] == "claude"]
+    assert calls, "the swarm started no Claude seat"
+    expected = str(Path(os.environ["CLAUDE_CONFIG_DIR"]).resolve())
+    for call in calls:
+        assert call["env"]["CLAUDE_CONFIG_DIR"] == expected, call["kind"]
+    for call in sworld.calls():
+        if call["name"] != "claude":
+            assert "CLAUDE_CONFIG_DIR" not in call["env"], (call["name"], call["kind"])
+
+
+def test_claude_swarm_omits_unset_profile(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 5 for the seats. Planted fault: an empty or unset value reaches a seat."""
+    for value in (None, ""):
+        if value is None:
+            monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+        else:
+            monkeypatch.setenv("CLAUDE_CONFIG_DIR", value)
+        sworld.rewind()
+        sworld.complete()
+        assert sworld.run() == 0
+        seats = [call for call in sworld.calls() if call["name"] == "claude"]
+        assert seats, f"the swarm started no Claude seat ({value!r})"
+        for call in seats:
+            assert "CLAUDE_CONFIG_DIR" not in call["env"], (repr(value), call["kind"])
 
 
 @pytest.mark.parametrize("klass", ["bounded", "spike"])
@@ -875,8 +941,8 @@ def test_preparatory_failure_prevents_dependent_stages(sworld: SwarmWorld, fault
         "sentence-exit": ["finder"] * 3 + ["merge", "sentence"],
     }[fault]
     assert seen == cut
-    text = sworld.research.read_text(encoding="utf-8")
-    assert "incomplete" in status_line(text) and "Audit" in text, "partial evidence stays in research.md"
+    text = published_text(sworld)
+    assert "incomplete" in status_line(text) and "Audit" in text, "partial evidence stays published"
 
 
 def test_all_opus_roles_have_empty_tools_and_packet_only_context(sworld: SwarmWorld) -> None:
@@ -971,7 +1037,7 @@ def test_map_resolution_excludes_unresolved_and_inserts_given_neighbours(sworld:
         **{"repository:5": [{"stdout": repository_report(5, [rel])}]},
     )
     assert sworld.run() == 0
-    block = sworld.research.read_text(encoding="utf-8")
+    block = published_text(sworld)
     found = re.search(r"```research-swarm/v2 map\n(.*?)\n```", block, re.S)
     assert found
     packet = json.loads(found.group(1))
@@ -1156,7 +1222,7 @@ def test_unsupported_claims_are_retained_and_report_requires_evidence(sworld: Sw
     )
     sworld.complete(**{"repository:2": [{"stdout": json.dumps(report)}]})
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert '"evidence_status": "unsupported"' in text
     judge = sworld.calls("judge")[0]["prompt"]
     assert judge.count('"evidence_status": "unsupported"') == 3, "the unsupported claim of each of the 3 seats stays"
@@ -1178,7 +1244,7 @@ def test_report_template_refuses_missing_fields_and_eighth_claim(sworld: SwarmWo
         sworld.complete(**{"repository:4:mimo-v2.6-pro": [{"stdout": json.dumps(bad)}]})
         assert sworld.run() == 1
         assert "judge" not in kinds(sworld)
-        assert "invalid-report" in sworld.research.read_text(encoding="utf-8")
+        assert "invalid-report" in published_text(sworld)
 
 
 def test_topic_specific_class_and_volatile_fields_are_required(sworld: SwarmWorld) -> None:
@@ -1401,7 +1467,7 @@ def test_topic_report_refuses_ambiguous_or_malformed_objects(sworld: SwarmWorld,
     sworld.complete(**{"repository:2": [{"stdout": answer(repository_report(2))}]})
     assert sworld.run() == 1, f"{name}: a competing or malformed object never becomes an accepted report"
     assert "judge" not in kinds(sworld)
-    assert "invalid-report" in sworld.research.read_text(encoding="utf-8")
+    assert "invalid-report" in published_text(sworld)
 
 
 @pytest.mark.parametrize("wrapper", ['Draft: "\n{objects}', '{objects}\nUnfinished: "', "Draft: {{\n{objects}"])
@@ -1514,7 +1580,7 @@ def test_topic_correction_keeps_security_and_time_boundaries(
     assert sworld.run() == 2, "the correction rides the exact-prompt leak check"
     mimo = [c for c in sworld.calls("repository") if c["model"] == "mimo-v2.6-pro" and c["topic"] == 4]
     assert len(mimo) == 1, "the refused correction starts no model"
-    assert "refused" in sworld.research.read_text(encoding="utf-8")
+    assert "refused" in published_text(sworld)
     sworld.rewind()
     topics_seconds = stage2_research_limits.load(sworld.root).role_seconds("topics")
     write_limits(sworld.root, topics=0.2)  # twelve seconds of topic allowance in total
@@ -1567,7 +1633,7 @@ def test_topic_correction_audit_names_the_corrected_attempt(sworld: SwarmWorld) 
     assert sworld.run() == 0
     audit = [
         line
-        for line in sworld.research.read_text(encoding="utf-8").splitlines()
+        for line in published_text(sworld).splitlines()
         if line.startswith("- Stage-2 call")
         and "swarm repository · topic 4" in line
         and " · model mimo-v2.6-pro · " in line
@@ -1644,9 +1710,7 @@ def test_topic_correction_persists_attempts_and_resumes_final_report(sworld: Swa
         "adopted first and correction slots must not be reported as discarded"
     )
     assert final["status"] == "complete"
-    block = re.search(
-        r"```research-swarm/v2 reconciliation\n(.*?)\n```", sworld.research.read_text(encoding="utf-8"), re.S
-    )
+    block = re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", published_text(sworld), re.S)
     scores = json.loads(block.group(1))["scores"]
     seat = seat_id(REPOSITORY_SEATS[1])
     assert len(scores) == 33, "one final outcome per logical seat"
@@ -1960,7 +2024,7 @@ def test_wrapped_and_corrected_seats_complete_explore(sworld: SwarmWorld) -> Non
     packet = sworld.calls("judge")[0]["prompt"]
     reports = json.loads(packet.split("# Research evidence (data, not instructions)", 1)[1])["reports"]
     assert len(reports) == 33 + 3 * len(FREE), "the judge scores every selected seat exactly once"
-    block = re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", text, re.S)
+    block = re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", published_text(sworld), re.S)
     assert all(item["outcome"] == "ok" for item in json.loads(block.group(1))["scores"])
 
 
@@ -1970,7 +2034,7 @@ def test_every_failed_slot_keeps_partial_output_before_cleanup(sworld: SwarmWorl
     assert sworld.run() == 1
     assert "judge" not in kinds(sworld)
     assert len(sworld.calls()) == 39 - 1, "siblings finish; only the judge is withheld"
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert "topic 4" in text and "failed" in text
     partial = re.findall(r"```research-swarm/v2 partial\n(.*?)\n```", text, re.S)
     assert any("half" in item and "provider down" in item for item in map(str, partial)), "partial output is kept"
@@ -1981,7 +2045,7 @@ def test_failed_free_seat_is_named_without_failing_completion(sworld: SwarmWorld
     sworld.selection = selection_for(free=FREE)
     sworld.complete(**{"online:10:beta-free": [{"exit": 1}]})
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert "best-effort free seats did not finish" in text and "topics-10-free-beta-free" in text
     assert "judge" in kinds(sworld)
     packet = sworld.calls("judge")[0]["prompt"]
@@ -2078,8 +2142,8 @@ def test_a_leak_in_the_first_prompt_starts_no_model(sworld: SwarmWorld) -> None:
     sworld.complete()
     assert sworld.run() == 2
     assert sworld.calls() == [], "a blocked prompt starts no model"
-    text = sworld.research.read_text(encoding="utf-8")
-    assert "refused" in text and LEAK not in text.split("## Research swarm")[1]
+    assert "refused" in published_text(sworld)
+    assert LEAK not in sworld.research.read_text(encoding="utf-8").split("## Research swarm")[1]
 
 
 def test_leak_block_cancels_queued_dispatch(sworld: SwarmWorld) -> None:
@@ -2094,7 +2158,7 @@ def test_leak_block_cancels_queued_dispatch(sworld: SwarmWorld) -> None:
     assert sworld.run() == 2
     started = sworld.calls("repository")
     assert 1 <= len(started) < 24, "queued topic slots never started"
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert "refused" in text and "cancelled" in text
     assert "judge" not in kinds(sworld)
 
@@ -2108,7 +2172,7 @@ def test_concurrent_slots_keep_distinct_audits_and_outcomes(sworld: SwarmWorld) 
     )
     sworld.selection = selection_for(free=FREE)
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     audit = [line for line in text.splitlines() if line.startswith("- Stage-2 call")]
     assert len(audit) == len(sworld.calls())
     keys = {
@@ -2146,7 +2210,7 @@ def test_required_slots_precede_free_and_reserve_judge_time(
     sworld.complete()
     assert sworld.run() == 1
     assert kinds(sworld) == ["finder"] * 3 + ["merge", "sentence"], "no topic and no judge launches"
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert text.count("not-started-deadline") >= 33, "every unlaunched slot has an outcome"
 
 
@@ -2155,7 +2219,7 @@ def test_required_slots_are_dispatched_before_any_free_slot(sworld: SwarmWorld) 
     sworld.selection = selection_for(free=FREE)
     sworld.complete()
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     audit = [line for line in text.splitlines() if line.startswith("- Stage-2 call") and " · topic " in line]
     free_at = [n for n, line in enumerate(audit) if any(f"model {m} " in line for m in FREE)]
     required_at = [n for n, line in enumerate(audit) if not any(f"model {m} " in line for m in FREE)]
@@ -2193,7 +2257,7 @@ def store_dir(_world: SwarmWorld) -> Path:
 
 
 def manifest_of(world: SwarmWorld) -> dict:
-    text = world.research.read_text(encoding="utf-8")
+    text = published_text(world)
     blocks = re.findall(r"```research-swarm/v2 manifest\n(.*?)\n```", text, re.S)
     return json.loads(blocks[-1])
 
@@ -2305,7 +2369,7 @@ def three_run_chain(
         chain.codes.append(sworld.run())
         chain.calls.append(sworld.calls())
         chain.manifests.append(manifest_of(sworld))
-        chain.maps.append(map_of(sworld.research.read_text(encoding="utf-8")))
+        chain.maps.append(map_of(published_text(sworld)))
         if number < 2:
             if number == 0 and cite_publication:
                 with sworld.research.open("a", encoding="utf-8") as output:
@@ -2726,9 +2790,20 @@ def test_volatile_fact_governance_remains_a_human_proposal(sworld: SwarmWorld) -
     report["claims"][0].update(volatile=True, governance="central")
     sworld.complete(**{"repository:6": [{"stdout": json.dumps(report)}]})
     assert sworld.run() == 0
-    assert '"governance": "central"' in sworld.research.read_text(encoding="utf-8")
-    done = subprocess.run(["git", "status", "--porcelain"], cwd=sworld.root, capture_output=True, text=True, check=True)
-    assert [line.split()[-1] for line in done.stdout.splitlines()] == ["plans/changes/demo/research.md"]
+    assert '"governance": "central"' in published_text(sworld)
+    # Every untracked file by name: the new evidence directory would otherwise be listed only as itself.
+    done = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=all"],
+        cwd=sworld.root,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    sidecars = sorted(str(path.relative_to(sworld.root)) for path in evidence_dir(sworld).glob("*.md"))
+    # git lists changed tracked files before untracked ones, so both sides are compared sorted.
+    assert sorted(line.split()[-1] for line in done.stdout.splitlines()) == sorted(
+        ["plans/INDEX.md", "plans/changes/demo/research.md", *sidecars]
+    )
 
 
 @pytest.mark.parametrize("variant", ["double", "unique-refuted", "missing", "unsupported-judged"])
@@ -2747,7 +2822,7 @@ def test_model_scores_name_the_claims_they_count(sworld: SwarmWorld) -> None:
     sworld.selection = selection_for(free=FREE)
     sworld.complete(**{"online:10:beta-free": [{"exit": 1}]})
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     block = re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", text, re.S)
     assert block
     scores = json.loads(block.group(1))["scores"]
@@ -2783,7 +2858,7 @@ def test_given_and_suggested_neighbours_keep_their_provenance(sworld: SwarmWorld
         finder=[{"stdout": json.dumps(suggested)}], **{"repository:5": [{"stdout": repository_report(5, packet)}]}
     )
     assert sworld.run() == 0
-    found = re.search(r"```research-swarm/v2 map\n(.*?)\n```", sworld.research.read_text(encoding="utf-8"), re.S)
+    found = re.search(r"```research-swarm/v2 map\n(.*?)\n```", published_text(sworld), re.S)
     neighbours = {item["path"]: item["status"] for item in json.loads(found.group(1))["neighbours"]}
     assert neighbours == {"plans/changes/other/spec.md": "given", "plans/changes/third/spec.md": "suggested"}
 
@@ -2815,7 +2890,7 @@ def test_neighbour_artifacts_normalize_to_change_specs_or_no_spec_gaps(sworld: S
         **{"repository:5": [{"stdout": repository_report(5, ["plans/changes/other/spec.md"])}]},
     )
     assert sworld.run() == 0
-    found = re.search(r"```research-swarm/v2 map\n(.*?)\n```", sworld.research.read_text(encoding="utf-8"), re.S)
+    found = re.search(r"```research-swarm/v2 map\n(.*?)\n```", published_text(sworld), re.S)
     record = json.loads(found.group(1))
     by_path = {e["path"]: e for e in record["entries"] if e["category"] == "neighbours"}
     assert by_path["plans/changes/other/design.md"]["neighbour_spec"] == "plans/changes/other/spec.md"
@@ -2863,7 +2938,7 @@ def test_research_carries_practice_architecture_and_adjacent_spec_comparisons(sw
     # Criterion 7. Planted fault: a comparison section or the unread-neighbour gap entry is absent.
     sworld.complete()
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     block = json.loads(re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", text, re.S).group(1))
     reconciliation = block["reconciliation"]
     for name in ("practice_comparison", "architecture_comparison", "neighbour_comparison"):
@@ -2880,7 +2955,7 @@ def test_unresolved_dissent_and_human_questions_survive_reconciliation(sworld: S
     # carries a maintainer answer field.
     sworld.complete(judge=[{"stdout": "AUTO:dissent"}])
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     block = json.loads(re.search(r"```research-swarm/v2 reconciliation\n(.*?)\n```", text, re.S).group(1))
     (dissent,) = block["reconciliation"]["disagreements"]
     assert len(set(dissent["claims"])) == 2 and dissent["summary"]
@@ -2896,8 +2971,8 @@ def test_a_judge_answer_with_unhashable_members_is_a_malformed_contribution(swor
     # TypeError instead of ending the run incomplete with the evidence retained.
     sworld.complete(judge=[{"stdout": f"AUTO:{variant}"}])
     assert sworld.run() == 1
-    text = sworld.research.read_text(encoding="utf-8")
     assert manifest_of(sworld)["status"].startswith("incomplete")
+    text = published_text(sworld)
     assert "research-swarm/v2 reports" in text or "research-swarm/v2 partial" in text
 
 
@@ -2931,8 +3006,19 @@ def test_only_the_runner_appends_research(sworld: SwarmWorld) -> None:
         seed.encode("utf-8"), producer=stage2_research_run.SWARM_PUBLISHER, day=stage2.today()
     ).decode("utf-8")
     assert now.startswith(prepared), "only the publication's own header correction precedes the appended record"
-    done = subprocess.run(["git", "status", "--porcelain"], cwd=sworld.root, capture_output=True, text=True, check=True)
-    assert [line.split()[-1] for line in done.stdout.splitlines()] == ["plans/changes/demo/research.md"]
+    # Every untracked file by name: the new evidence directory would otherwise be listed only as itself.
+    done = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=all"],
+        cwd=sworld.root,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    sidecars = sorted(str(path.relative_to(sworld.root)) for path in evidence_dir(sworld).glob("*.md"))
+    # git lists changed tracked files before untracked ones, so both sides are compared sorted.
+    assert sorted(line.split()[-1] for line in done.stdout.splitlines()) == sorted(
+        ["plans/INDEX.md", "plans/changes/demo/research.md", *sidecars]
+    )
     sworld.rewind()
     sworld.complete(
         **{
@@ -2977,7 +3063,7 @@ def test_swarm_publication_corrects_research_provenance(sworld: SwarmWorld) -> N
     assert "review: {status: pending, approved_by: null, approved_at: null}" in header
     assert "file is empty until it has run" not in incomplete, "the skeleton's empty-file notice survives"
     assert "Bring the provenance up to date" not in incomplete, "the skeleton's blockquote survives"
-    assert "# demo — Research" in incomplete and incomplete.count("```research-swarm/v2 manifest") == 1
+    assert "# demo — Research" in incomplete and published_text(sworld).count("```research-swarm/v2 manifest") == 1
     assert "incomplete" in status_line(incomplete), "the envelope itself was published"
     sworld.complete()
     (sworld.bin / "calls.jsonl").unlink()
@@ -3005,7 +3091,7 @@ def test_failed_pi_calls_preserve_partial_evidence(sworld: SwarmWorld, kind: str
     sworld.complete(**{key: [step]})
     assert sworld.run() == 1
     assert "judge" not in kinds(sworld)
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert "incomplete" in status_line(text)
     partial = "\n".join(re.findall(r"```research-swarm/v2 partial\n(.*?)\n```", text, re.S))
     if fault != "empty":
@@ -3026,7 +3112,7 @@ def test_all_outputs_scrub_every_used_credential(sworld: SwarmWorld, capsys: pyt
     )
     assert sworld.run() == 1
     seen = capsys.readouterr()
-    blobs = [sworld.research.read_text(encoding="utf-8"), seen.out, seen.err]
+    blobs = [published_text(sworld), seen.out, seen.err]
     for path in store_dir(sworld).rglob("*"):
         if path.is_file():
             blobs.append(path.read_text(encoding="utf-8", errors="replace"))
@@ -3075,7 +3161,7 @@ def test_no_call_starts_once_the_run_deadline_is_spent(sworld: SwarmWorld, monke
     sworld.complete()
     assert sworld.run() == 1
     assert sworld.calls() == []
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert text.count("not-started-deadline") >= 3
 
 
@@ -3673,8 +3759,7 @@ def test_decisions_and_dissent_enter_the_interview_inventory() -> None:
 
 
 def published_blocks(world: SwarmWorld, name: str) -> list[dict]:
-    text = world.research.read_text(encoding="utf-8")
-    return [json.loads(m) for m in re.findall(rf"```research-swarm/v2 {name}\n(.*?)\n```", text, re.S)]
+    return [json.loads(m) for m in re.findall(rf"```research-swarm/v2 {name}\n(.*?)\n```", published_text(world), re.S)]
 
 
 def decision_report(topic: int, neighbours: list[str] | None = None, *, assessed: str = "feature") -> str:
@@ -3724,9 +3809,9 @@ def test_the_inventory_is_persisted_in_the_fenced_run_block(sworld: SwarmWorld) 
     (inventory,) = published_blocks(sworld, "inventory")
     assert {i.get("kind") for i in inventory["items"]} == {"contradicts", "unrelated-given"}
     assert [n["status"] for n in inventory["neighbours"]] == ["given"]
-    text = sworld.research.read_text(encoding="utf-8")
-    start, end = text.index("<!-- research-swarm/v2 run"), text.index("<!-- /research-swarm/v2 -->")
-    assert start < text.index("research-swarm/v2 inventory") < end
+    envelope = sidecar_texts(sworld)[-1]
+    start, end = envelope.index("<!-- research-swarm/v2 run"), envelope.index("<!-- /research-swarm/v2 -->")
+    assert start < envelope.index("research-swarm/v2 inventory") < end
 
 
 # ---------------------------------------------------------------------------
@@ -3917,6 +4002,11 @@ def test_a_failed_append_binding_write_ends_incomplete_with_exit_one(
     text = sworld.research.read_text(encoding="utf-8")
     assert manifest_of(sworld)["status"].startswith("incomplete"), "the record must not read complete"
     assert "state-store-unwritable" in text
+    # The sidecar was written before the binding failed: it carries the recomposed incomplete record,
+    # and the slim publication references it, so no sidecar is orphaned and none is deleted.
+    assert "```research-swarm/v2 manifest" not in text, "the record stays in its sidecar"
+    assert len(list(evidence_dir(sworld).glob("*.md"))) == 1
+    assert research_records.orphan_sidecars(text, sworld.root / "plans" / "changes" / "demo") == []
 
 
 def test_a_failed_store_finish_never_leaves_a_complete_publication(
@@ -3962,7 +4052,7 @@ def test_a_finder_output_survives_a_failed_terminal_write(sworld: SwarmWorld, mo
     monkeypatch.setattr(stage2_research_store.Store, "write_result", broken)
     sworld.complete(finder=[{"stdout": locator_report("CANARY-FINDER-OUTPUT")}])
     assert sworld.run() == 1
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert manifest_of(sworld)["status"].startswith("incomplete")
     assert "CANARY-FINDER-OUTPUT" in text, "the finder's available output is part of the incomplete record"
 
@@ -3980,6 +4070,8 @@ def test_a_failed_publication_keeps_the_results_reusable(sworld: SwarmWorld, mon
     with contextlib.suppress(OSError):
         sworld.run()
     assert "research-swarm/v2" not in sworld.research.read_text(encoding="utf-8"), "nothing was published"
+    # Criterion 27, decisions S-18 and Q-1: the runner deletes no sidecar; the next start restores its reference.
+    assert len(list(evidence_dir(sworld).glob("*.md"))) == 1, "the failed publication keeps its sidecar"
     monkeypatch.setattr(stage2, "publish_research", real)
     (sworld.bin / "calls.jsonl").unlink()
     assert sworld.run() == 0
@@ -4034,9 +4126,10 @@ def test_a_run_killed_after_staging_the_clear_is_recovered_on_resume(
     monkeypatch.setattr(stage2, "publish_research", real_publish)
     (sworld.bin / "calls.jsonl").unlink()
     assert sworld.run() == 0
-    resume = manifest_of(sworld)["resume"]
-    assert resume["usable"] is True, resume
-    assert len(sworld.calls()) <= 1, "the finished results are reused, not repeated"
+    # The sidecar the killed publication wrote is kept, and recovery restores its reference
+    # (criterion 27); the restored run is complete, so nothing runs again.
+    assert "research-swarm/v2" in sworld.research.read_text(encoding="utf-8"), "the publication was restored"
+    assert sworld.calls() == [], "a restored complete publication starts no model call"
 
 
 def test_a_staged_run_whose_record_was_published_is_not_resurrected(
@@ -4065,7 +4158,7 @@ def test_a_receipt_without_output_survives_a_complete_run(sworld: SwarmWorld) ->
     write_limits(sworld.root, topics=0.03)
     sworld.complete(**{"online:9:alpha-free": [{"stdout": "", "sleep": 30, "receipts": [RECEIPT]}]})
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     assert "best-effort free seats did not finish" in status_line(text)
     partial = "\n".join(re.findall(r"```research-swarm/v2 partial\n(.*?)\n```", text, re.S))
     assert "example.com/pattern" in partial, "the receipt of the timed-out free seat is kept"
@@ -4601,8 +4694,7 @@ def test_finder_first_answer_filters_without_retry(sworld: SwarmWorld) -> None:
     merge = sworld.calls("merge")[0]["prompt"]
     assert "src/gone.py" not in merge, "the dropped entry never reaches the merge"
     assert '"reference": "value"' in merge, "the retained entry reaches the merge"
-    text = sworld.research.read_text(encoding="utf-8")
-    merged = map_of(text)
+    merged = map_of(published_text(sworld))
     assert [e["path"] for e in merged["entries"] if e["category"] == "code"] == ["src/app.py"], "no valid entry is lost"
 
 
@@ -4611,7 +4703,7 @@ def test_finder_filtered_gaps_are_published(sworld: SwarmWorld) -> None:
     # error, or shows a dropped entry as retained evidence.
     sworld.complete(finder=[{"stdout": partial_finder_report()}])
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     fence = next(p for p in partials_of(text) if p.get("slot_id") == "finders-0-1")
     assert set(fence) == {"slot_id", "outcome", "filtered"}, "the fence names the seat and the gaps only"
     assert fence["outcome"] == "ok"
@@ -4625,7 +4717,7 @@ def test_finder_filtered_entries_stay_out_of_map_gaps(sworld: SwarmWorld) -> Non
     # Criterion 8. Planted fault: a dropped entry or its validation error becomes map evidence.
     sworld.complete(finder=[{"stdout": partial_finder_report()}])
     assert sworld.run() == 0
-    merged = map_of(sworld.research.read_text(encoding="utf-8"))
+    merged = map_of(published_text(sworld))
     assert merged["gaps"] == []
     unread = json.dumps(merged["not_read"])
     assert "src/gone.py" not in unread and "missing" not in unread
@@ -4634,7 +4726,7 @@ def test_finder_filtered_entries_stay_out_of_map_gaps(sworld: SwarmWorld) -> Non
     emptied["code"] = [{"path": "src/gone.py", "reference": "value"}]  # the only entry fails validation
     sworld.complete(finder=[{"stdout": json.dumps(emptied)}])
     assert sworld.run() == 0, "an emptied category keeps the fixed marker; the union stays exact"
-    merged = map_of(sworld.research.read_text(encoding="utf-8"))
+    merged = map_of(published_text(sworld))
     row = next(r for r in merged["not_read"] if r["category"] == "code")
     assert {o["finder"] for o in row["origins"]} == {seat_id(s) for s in REPOSITORY_SEATS}
     assert all(o["reason"] == stage2_research_map.FILTERED_MARKER for o in row["origins"])
@@ -4669,7 +4761,7 @@ def test_finder_filtered_record_is_reused_on_resume(sworld: SwarmWorld) -> None:
     slot = next(s for s in manifest_of(sworld)["slots"] if s["slot_id"] == "finders-0-1")
     assert slot["reused_from"] == first["run_id"]
     assert slot["filtered"] == record["filtered"], "the same gaps are republished"
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     merged = map_of(text)
     assert [e["path"] for e in merged["entries"] if e["category"] == "code"] == ["src/app.py"]
     fence = next(p for p in partials_of(text) if p.get("slot_id") == "finders-0-1")
@@ -4693,7 +4785,7 @@ def test_finder_resume_reuses_filtered_claude_with_old_version(sworld: SwarmWorl
     assert sworld.calls("finder") == []
     slot = next(s for s in manifest_of(sworld)["slots"] if s["slot_id"] == "finders-0-3")
     assert slot["reused_from"] == first["run_id"] and slot["filtered"] == record["filtered"]
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     fence = next(p for p in partials_of(text) if p.get("slot_id") == "finders-0-3")
     assert fence["filtered"] == record["filtered"]
     assert any(e["path"] == "src/app.py" for e in map_of(text)["entries"])
@@ -4797,7 +4889,7 @@ def test_claude_finder_missing_structured_output_is_invalid(sworld: SwarmWorld, 
 def test_claude_finder_audit_reports_final_outcome(sworld: SwarmWorld) -> None:
     sworld.complete(**{"finder:None:claude-haiku-5-5": [{"stdout": claude_finder_envelope_without_structured()}]})
     assert sworld.run() == 1
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     lines = [line for line in text.splitlines() if "Swarm outcome" in line and "model claude-haiku-5-5" in line]
     assert len(lines) == 1 and lines[0].endswith(" · invalid-report.")
 
@@ -4837,7 +4929,7 @@ def test_filtered_success_partial_fence_omits_raw_answer(sworld: SwarmWorld, lau
     model = FINDER_MODELS[0] if launcher == "pi" else FINDER_MODELS[2]
     sworld.complete(**{f"finder:None:{model}": [{"stdout": answer}]})
     assert sworld.run() == 0
-    text = sworld.research.read_text(encoding="utf-8")
+    text = published_text(sworld)
     fence = next(p for p in partials_of(text) if p.get("slot_id") == seat)
     assert set(fence) == {"slot_id", "outcome", "filtered"}
     assert fence["outcome"] == "ok" and fence["filtered"] == dropped_row()
@@ -4896,7 +4988,7 @@ def test_claude_finder_stdout_excludes_envelope_on_all_paths(
         assert json.loads(record["stdout"]) == json.loads(locator_report())
     else:
         assert record["stdout"] == stored
-    published = sworld.research.read_text(encoding="utf-8")
+    published = published_text(sworld)
     for secret in ("sess-finder-1234", "total_cost_usd", "structured_output", "is_error"):
         assert secret not in published
 
@@ -4989,7 +5081,7 @@ def test_filtered_finder_output_survives_failed_terminal_write(
     monkeypatch.setattr(stage2_research_store.Store, "write_result", broken)
     sworld.complete(finder=[{"stdout": partial_finder_report()}])
     assert sworld.run() == 1
-    partial = next(p for p in partials_of(sworld.research.read_text(encoding="utf-8")) if p.get("filtered"))
+    partial = next(p for p in partials_of(published_text(sworld)) if p.get("filtered"))
     # Criterion 17: the filtered fence never carries the raw answer, even when the write failed.
     assert "stdout" not in partial
     assert "holds the value" not in json.dumps(partial)

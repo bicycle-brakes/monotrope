@@ -159,6 +159,10 @@ OHNE_AUFRUFER: dict[str, str] = {
         "runner and by scripts/check_research_handoff.py (the gate research-handoff); "
         "tests/test_stage2_swarm.py and tests/test_research_handoff.py run it"
     ),
+    "research_records.py": (
+        "Library - the one strict reader of research run envelopes and evidence sidecars, imported by the "
+        "handoff gate, the census and the research runner; tests/test_research_synthesis.py runs it"
+    ),
     "research_census.py": (
         "Library - the research metadata census (explore-provenance); tests/test_explore_provenance.py "
         "imports it, and the pytest gate runs it there. It only reads research files, never rewrites them"
@@ -195,6 +199,17 @@ OHNE_AUFRUFER: dict[str, str] = {
     "stage2_session.py": (
         "Helper of scripts/stage2.py session, never an entry point of its own — it opens a macOS Terminal "
         "window for an interactive model session; tests/test_stage2_session.py runs it against stand-ins"
+    ),
+    "terminal_dispatch.py": (
+        "Library of scripts/stage2_session.py and scripts/night_session.py, never an entry point of its own: "
+        "the one macOS Terminal dispatch — the fixed AppleScript and the osascript call — both launch paths "
+        "share; tests/test_stage2_session.py runs it against stand-ins"
+    ),
+    "night_session.py": (
+        "Entry point of the installed /night command (tools/claude-code/commands/night.md), not a gate: it "
+        "checks the checkout's origin, opens the night launcher of the calling profile in a new terminal "
+        "through the shared dispatch and starts no foreign model; tests/test_stage2_session.py runs it "
+        "against stand-ins"
     ),
     "stage2_availability.py": (
         "Helper of scripts/stage2.py (prepare-loop and review-loop; prepare-explore and explore "

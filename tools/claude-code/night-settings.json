@@ -1,5 +1,60 @@
 {
   "permissions": {
-    "defaultMode": "dontAsk"
-  }
+    "defaultMode": "dontAsk",
+    "allow": [
+      "Bash(python3 scripts/*)",
+      "Bash(.venv/bin/python *)",
+      "Bash(tools/bd *)",
+      "Bash(tools/pi/*)",
+      "Bash(bash tools/*)",
+      "Bash(make *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git fetch *)",
+      "Bash(git merge *)",
+      "Bash(git push *)",
+      "Bash(git worktree *)",
+      "Bash(git rev-parse *)",
+      "Bash(git show *)",
+      "Bash(git branch *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh run view *)",
+      "Bash(gh run list *)",
+      "Bash(caffeinate *)",
+      "Bash(sleep *)",
+      "Bash(mkdir *)",
+      "Bash(ls *)",
+      "Bash(ps *)",
+      "Bash(date *)",
+      "Bash(date)",
+      "Bash(cat *)",
+      "Bash(grep *)",
+      "Bash(/usr/bin/grep *)",
+      "Bash(head *)",
+      "Bash(tail *)",
+      "Bash(wc *)",
+      "Bash(set -o pipefail*)",
+      "Read(~/.local/state/coding-harness/**)",
+      "Edit(~/.local/state/coding-harness/**)",
+      "Read(~/.claude/**)",
+      "Edit(//__NIGHT_WORKTREE_ROOT__/**)"
+    ],
+    "deny": [
+      "Bash(git config *)",
+      "Bash(git -c *)"
+    ]
+  },
+  "nightRepositories": [
+    {
+      "host": "github.com",
+      "owner": "bicycle-brakes",
+      "name": "monotrope"
+    }
+  ]
 }
