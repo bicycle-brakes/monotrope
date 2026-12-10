@@ -48,6 +48,61 @@ Twenty-nine rows of the cheap first round (deepseek-v4.1-flash, five passes), al
 - **FS-8 · how a work-model call knows its verb (F2-3):** `run_work_model` gets a required verb argument, passed by each of its call sites, as `run_codex` has; no inference from the enclosing function. A covered call without a verb cannot be written.
 - **FS-9 · "the diagnostic" (F2-5):** the text of the timeout error names the verb and the limit in minutes. That one text is what the attempt block quotes and what reaches standard error when the timeout leaves the verb; both channels are judged by it.
 
+## Q-1 · Ambiguity 2a-1 — a timeout continues as a failed call does today, per verb
+
+asked: 2026-12-10
+answer: "lass das durchgehen"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what the attempt chain does after a covered call reaches its limit.
+  Intention: the change adds a limit and a record, and no new behaviour of the chain.
+  Today: in `run_attempts` (`scripts/stage2.py`), which implement and repair use, a failed model call is restored and then raises, so the run stops with the restart advice; only a failed post-run check moves on to the next route. Draft is the only verb that goes to the next route after a failed call. The spec's criterion 9 says "continues as for a failed call" and its refutation names a "skipped available retry"; an earlier detail in this file says the chain "moves on as today (a second Codex attempt, then the fallback route)", which holds for draft only. Spec-review row 2a-1. Offered: A — a timeout behaves per verb exactly as a failed call does today (the orchestrator's recommendation); B — a timeout moves on to the next route for implement and repair too. The orchestrator put all eight rows of the round to the maintainer with one recommendation each (chat, 2026-12-10 11:57 UTC) and asked whether he agrees with all eight; the maintainer answered "lass das durchgehen" for them. That the answer accepts each recommendation is the orchestrator's reading.
+  Repository change: a timeout is a failed call: draft moves on to its next route, implement and repair stop with the restart advice, explore and the review calls fail as today. The criterion's refutation is worded per verb, and the earlier detail's "moves on as today" is read as "behaves as today".
+  Architecture change: none.
+
+In the context of per-verb call limits, facing a chain that treats failed calls differently per verb, we decided that a timeout follows today's failed-call path of its verb, to keep the change to a limit and a record, accepting that a Sonnet timeout in implement does not fall through to Codex. — 2026-12-10
+
+## Q-2 · Ambiguity 2a-4 — spec review stays outside
+
+asked: 2026-12-10
+answer: "lass das durchgehen"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the spec-review calls, which also go through `run_work_model`, are covered calls.
+  Intention: an invalid `call_limits` block cannot stop the spec-review gate, and spec review keeps the limit it has.
+  Today: spec review calls `run_work_model` and has its own setting `spec_review.call_limit_minutes` (30 minutes). FS-8 above gives `run_work_model` a required verb. Spec-review row 2a-4. Offered: A — the block is checked wherever `run_work_model` resolves a verb's limit, so spec review refuses on an invalid block; B — spec review never reads `call_limits` (the orchestrator's recommendation). Asked and answered together with Q-1; the reading of the answer is the orchestrator's, as there.
+  Repository change: spec review passes its own verb, is not a covered call, keeps `spec_review.call_limit_minutes` and never reads or checks `call_limits`.
+  Architecture change: none.
+
+In the context of a shared call function, facing a new block that could refuse an uncovered verb, we decided that spec review never reads `call_limits`, to keep its gate independent, accepting two places where a limit in minutes is configured. — 2026-12-10
+
+## Q-3 · Ambiguity 2a-5 — a YAML null counts as not set
+
+asked: 2026-12-10
+answer: "lass das durchgehen"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what an empty `call_limits:` line or a key without a value (`explore:`) means.
+  Intention: the new block is read the way the existing limit setting is read.
+  Today: `spec_review_call_config` treats a null block and a null value as absent. The spec's criterion 3 (absent gives the default) and criterion 4 (not a mapping, or not a positive whole number, refuses) disagree on a null; FS-6 above says the block is read as `spec_review.call_limit_minutes` is read. Spec-review row 2a-5. Offered: A — a null refuses; B — a null counts as absent and gives the default (the orchestrator's recommendation). Asked and answered together with Q-1; the reading of the answer is the orchestrator's, as there.
+  Repository change: a null block and a null value count as absent and give the default; criterion 4 refuses only a present value that is not a positive whole number, a present block that is not a mapping, and an unknown key.
+  Architecture change: none.
+
+In the context of the `call_limits` reader, facing two criteria that disagree on a null, we decided that a null is absent, to match the existing reader, accepting that a key left without a value silently gets the default. — 2026-12-10
+
+## Spec review round 1 — the five other rows (maintainer, 2026-12-10)
+
+Put to the maintainer in the same message as Q-1 to Q-3, each with the orchestrator's recommendation, and answered by the same "lass das durchgehen"; the same reading applies.
+
+- **2a-2 (MAJOR), taken:** no attempt block is built for implement and repair. The criterion on the attempt record applies to draft only, where a failed call writes such a block today; for implement and repair the timeout line under FS-4 and the text of the raised error carry the verb, the route and the limit.
+- **2a-3 (MAJOR), taken:** `review_audit_only` accepts the timeout line beside the call line, so a timed-out review call does not block the next `review` run. This is the one existing reader the change touches; FS-4's "readers stay unchanged" holds for the readers of the call line's own grammar.
+- **2a-6 (MINOR), taken:** the criterion that a timeout is not taken for a rate limit goes: no covered call reaches the rate-limit handling, so it cannot go red.
+- **2a-7 (MINOR), taken:** an invalid `call_limits` refuses before the call line is written, so no call line stands for a call that never ran.
+- **2a-8 (MINOR), taken:** the timeout line is appended as the runner's next record in the artefact, after the call line; "directly below" is dropped, since a model may have written to the file in between.
+
 ## Not measured
 
 - How long today's calls take per verb; the defaults are the maintainer's, not derived from run times.
