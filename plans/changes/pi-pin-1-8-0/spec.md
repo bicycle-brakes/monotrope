@@ -95,3 +95,9 @@ Other provider routes, model declarations outside Q-1 and Q-6, historical eviden
 [DETAIL] Q-9 (maintainer, 2026-12-10) supersedes O2-4 and O3-1: there is no `modelle` list to carry the one comment, and the three 2026-10-30 comments stay as main has them; the five records are marked `uebersprungen` with the reason (criteria 6, 7, 14).
 
 [DETAIL] A two-hour phase-4 appetite is set as a reversible stop for this bounded move, including repairs; investigation that exceeds it returns evidence to the orchestrator.
+
+[DETAIL] O4-1: **A struck id the 1.9.0 bundle carries again stops the build** (reading B). Q-7 holds the strikes only while the 1.9.0 bundle lacks them; plan step 0 measures that, and a struck id found in the installed 1.9.0 `opencode-go.json` stops the change and goes to the maintainer under AC12. When step 0 confirms all five absent, the orchestrator rewrites the four `grund` texts that name "the Pi 1.8.0 bundle" to name the 1.8.0 and 1.9.0 bundles (plan step 5, the orchestrator's file); an implementation attempt does not edit them.
+
+[DETAIL] O4-2: **Q-7 prevails over the replacement paragraph** (reading B). "Drops" is measured against the Pi 1.8.0 bundle this branch was built on: an id the 1.8.0 bundle carries and that a test asserts or `modelle_terms` declares without an `uebersprungen` mark, absent from the 1.9.0 bundle beyond the five Q-1/Q-6 ids, stops the build and is reported; the paragraph's permission to replace an asserted id covers only an id the 1.8.0 bundle already lacked.
+
+[DETAIL] O4-3: **Q-9 voids the model-list comment sentence** (reading A). There is no `modelle` list since #537; the five records' `uebersprungen` and `grund` lines carry the strike, its answers and its date (AC6), and a pull request without a separate comment naming the five ids is complete.
