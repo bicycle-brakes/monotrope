@@ -2057,3 +2057,22 @@ Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-12-10: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1469 files, 7329 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/review-scoped-recheck/design.md, plans/changes/review-scoped-recheck/plan.md, plans/changes/review-scoped-recheck/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · reason scoped re-check of 1c5de70864710a50d061df445bd05400afd2a0a5..e6be6629c0aebcfc729204c1d83e7205d563f21d; files: `plans/changes/review-scoped-recheck/findings.md`, `plans/changes/review-scoped-recheck/plan.md`, `scripts/check_finding_duplicates.py`, `tests/test_finding_duplicates.py` · leak check clean over 1469 files, 7335 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MINOR | SPEC | base | scripts/check_finding_duplicates.py::moved_findings | If a phase-6 findings file already contains two MINOR rows moved to different collecting beads, adding a note to that file passes the gate because neither row changed. The gate must require at most one collecting bead across the change’s phase-6 blocks. Mechanism: unchanged-moved-row-exemption; Choke point: moved_findings (criterion 8) | Codex | taken — the mechanism returned (first seen in the preceding F-1), so the class is closed at the choke point: every rule of criterion 8 for a moved row (severity exactly MINOR, the moved-row form, at most one collecting bead) is checked over all phase-6 rows of the file, changed or not; no rule of the gate reads only the changed rows | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2.py::test_scoped_doctrine_rejects_contradictions — fault: appends a requirement that every phase-6 re-check read the whole diff to a governing text — catches without switch: yes, when that contradiction is present in the text checked.
+
+returning mechanism: unchanged-moved-row-exemption (first seen in F-1)
+
+Reviewed commit: e6be6629c0aebcfc729204c1d83e7205d563f21d
+
+Phase 6 verdict: codex 01a25d90-6ff7-7893-b0a9-8b4fdfe14d00, 2026-12-10
+Reviewer session: codex 01a25d90-6ff7-7893-b0a9-8b4fdfe14d00 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
