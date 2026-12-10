@@ -31,7 +31,7 @@ schema_version: 1
 
 # ---------------------------------------------------------------------------
 # Runner verbs (scripts/stage2.py). Each `routes` list is tried in order; a
-# later route runs only for the reason named in `when`.
+# later route runs only for the events named in `on`.
 # ---------------------------------------------------------------------------
 steps:
   explore:
@@ -292,8 +292,9 @@ agents:
 # ---------------------------------------------------------------------------
 # Failure patterns per endpoint (criterion 16): a matching failure advances to
 # the next declared route; an unmatched failure keeps the runner's existing
-# retry and fallback rules. Only patterns the runner already recognizes are
-# listed (scripts/stage2.py `_RATE_LIMITED`, free review rounds). An endpoint
+# retry and fallback rules. Only patterns measured on a real failure are
+# listed (the free review rounds' rate limit); the runner reads them from
+# here and keeps no copy of its own. An endpoint
 # with an empty list has no measured pattern yet: add one from an observed
 # failure in a decision pull request, never from guesswork.
 # ---------------------------------------------------------------------------
@@ -301,7 +302,8 @@ failure_patterns:
   opencode-go:
     limit_or_unreachable:
       # Source: plans/changes/archive/2026-11-06-free-member-rate-limit/research.md
-      # (bead coding-harness-pj98); the pattern is the runner's `_RATE_LIMITED`.
+      # (bead coding-harness-pj98); the pattern stood in the runner as the
+      # constant `_RATE_LIMITED` until model-registry-routes moved it here.
       - pattern: '(?<![\w-])429(?![\w-])|rate[ _-]?limit|too many requests|\bunavailable\b'
         evidence:
           change: review-verdict-validated
