@@ -2033,3 +2033,20 @@ Stage-2 call, 2026-12-10: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1522 files, 7367 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-routes/design.md, plans/changes/model-registry-routes/plan.md, plans/changes/model-registry-routes/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1522 files, 7370 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/stage2.py:2254 | If admission refuses the first declared route, `preflight` raises before the route walk starts. For example, a refused Sonnet implementation route stops instead of trying the declared Codex route on another endpoint, and the notice does not identify the refused route label. The same early check affects spec review, draft and repair. Mechanism: preflight-blocks-fallback; Choke point: preflight (criterion 6) | Codex | taken — an admission refusal of the first declared route is an event of the route walk like a refusal of any later route: the walk announces it with the refused route's label and advances to a later route that declares `refused`; this holds for every verb that walks routes (spec review, draft, implement, repair, explore, review), one test per verb; checks that concern the change and not a route (the change folder, the leak check) stay ahead of the walk | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s Flash swarm size from three to two — catches without switch: yes; a production size of two is captured before the fixture and fails the assertion.
+
+Reviewed commit: e4e8660e5056be04afc423f5025d914914b7973c
+
+Phase 6 verdict: codex 01a25f14-d27c-72e3-985e-484c7325ba6a, 2026-12-10
+Reviewer session: codex 01a25f14-d27c-72e3-985e-484c7325ba6a — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
