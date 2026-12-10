@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-09
 created: 2026-11-09
 last_reviewed: 2026-11-09
-updated: 2026-12-09
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-3rtn
@@ -946,3 +946,18 @@ context: |
   Architecture change: none beyond the ADR of this change.
 
 In the context of a repair that removes the fallback to the legacy ladder, facing a choice between keeping the ladder's two guarantees and dropping them with it, we decided to keep both for the declared review loop in one module of their own, to lose no protection with the old path, accepting the move of seven tests. — 2026-12-08
+
+## Q-48 · The seventh phase-6 verdict ends the loop by a one-time exception
+
+asked: 2026-12-10
+answer: "Keine 8. Whole-Change-Phase-6-Runde mehr. Der 6. Fix (604cf5f45, scripts/stage2_review_policy.py) blieb befundfrei, und alle vier neuen MAJOR-Zeilen (P6-1 bis P6-4) liegen in unberührtem Code eines ~4.300-Zeilen-scripts/-Diffs (31 files, 13623 insertions). Ich beende die Schleife per einmaliger Maintainer-Ausnahme von Hausregel 10 (Accepted minor limits) im Decision-PR — als vier getrennte Einzel-Beads, nicht als Sammel-Bead und nicht als allgemeine Regel."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what follows the seventh phase-6 verdict of this change, which carries four new MAJOR rows.
+  Intention: the change merges; the four defects are not lost and are not called anything but defects.
+  Today: seven phase-6 verdicts have been recorded for this change. The sixth repair (604cf5f45, a validation in `scripts/stage2_review_policy.py`) was verified by the runner; the seventh verdict, reviewed at 6b2b5be09 under the single-use authorization maintainer-2026-12-10-2, left that repair without a finding and reported P6-1 to P6-4 in code the repair had not touched (`scripts/stage2.py`, `scripts/stage2_review_lenses.py`). House rule 10 of `AGENTS.md` allows an accepted limit with a follow-up bead only for a MINOR row on display, messages or rare edge cases; these four are MAJOR, so the rule does not cover them. The orchestrator had recommended a new cut of the change over a repair, and a next re-check would have been a further round needing its own authorization. The size figures in the answer are the maintainer's, not measured by the orchestrator.
+  Repository change: rows P6-1 to P6-4 of the seventh verdict are marked `rejected — accepted limit by a one-time maintainer exception from house rule 10` in findings.md, each with its bead: coding-harness-2xz9 (P6-1) and coding-harness-tnk3 (P6-2), both to close before the ten shadow changes are evaluated, coding-harness-u709 (P6-3) and coding-harness-ifu6 (P6-4). No further whole-change phase-6 round runs. The pull request is a decision pull request for ADR 0030, names the exception, the four beads and the known deviation of Q-47, and is merged by the maintainer himself; it is not enqueued by an agent. The exception is for these four rows only and sets no rule.
+  Architecture change: none beyond the ADR of this change.
+
+In the context of a seventh verdict with four MAJOR rows in code the last repair did not touch, facing a whole-change review that keeps finding new rows in a large diff, we decided to end the loop by a one-time exception from house rule 10 with four separate beads, to merge the change and keep each defect visible, accepting that four known MAJOR defects reach main and two of them must close before the shadow evaluation. — 2026-12-10
