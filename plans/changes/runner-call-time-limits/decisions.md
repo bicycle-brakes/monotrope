@@ -103,6 +103,21 @@ Put to the maintainer in the same message as Q-1 to Q-3, each with the orchestra
 - **2a-7 (MINOR), taken:** an invalid `call_limits` refuses before the call line is written, so no call line stands for a call that never ran.
 - **2a-8 (MINOR), taken:** the timeout line is appended as the runner's next record in the artefact, after the call line; "directly below" is dropped, since a model may have written to the file in between.
 
+## Q-4 · Row 2a-9 — the timeout line is written after the recovery's safety check
+
+asked: 2026-12-10
+answer: "B"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: when the timeout line of an implement or repair call is written relative to the failed call's recovery check.
+  Intention: no record of the runner is written through a link the attempt planted outside the worktree.
+  Today: in `run_attempts` (`scripts/stage2.py`) a failed call's recovery first checks every destination, findings.md included (`preflight_recovery`); a `RestorationRefused` then stops with nothing written and nothing restored. Spec-review round 2, row 2a-9 (MAJOR): criterion 6 requires a timeout line for every covered timeout and names neither order. Input: a Codex implement or repair attempt replaces `plans/changes/<name>/` with a link to a directory outside the worktree, then reaches its limit. Offered: A — the line is appended as soon as the timeout is caught, before the check, and so writes through the link; B — the line is written after the check, through the attempt's record writer, so a refusal leaves no line (the orchestrator's recommendation). The maintainer answered "B".
+  Repository change: for implement and repair the timeout line is written after the recovery's safety check, through the attempt's record writer. When the check refuses, the run stops with the refusal as today and no timeout line is written; criterion 6 excepts that refusal in its refutation, as criterion 9 does.
+  Architecture change: none.
+
+In the context of a timed-out implement or repair call, facing a record that could be written through a planted link, we decided to write the timeout line only after the safety check, to keep every runner write inside the worktree, accepting that a refused recovery leaves no timeout line. — 2026-12-10
+
 ## Not measured
 
 - How long today's calls take per verb; the defaults are the maintainer's, not derived from run times.
