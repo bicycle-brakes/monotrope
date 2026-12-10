@@ -658,7 +658,10 @@ def released_problems(text: str) -> list[str]:
         if cells[9].strip().lower() in {"—", "no answer", ""}:
             problems.append(f"phase 6 has no answer for released loop row {loop_id}")
         elif cells[9].strip().lower().startswith("disagree"):
-            problems.append(f"phase 6 disagrees with released loop row {loop_id}: {cells[9][:80]}")
+            problems.append(
+                f"phase 6 disagrees that the recorded status of released loop row {loop_id} holds: "
+                f"status `{cells[7][:80]}`, mark `{cells[9][:80]}`"
+            )
         elif not agreed(cells[9]):
             problems.append(f"phase 6 has an unrecognised mark for released loop row {loop_id}: {cells[9][:80]}")
     return problems

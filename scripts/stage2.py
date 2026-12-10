@@ -424,7 +424,18 @@ GUARD_EVIDENCE_LINE = re.compile(
     rf" — catches without switch: (?P<catches>(?i:yes)(?:[.!]|{_GUARD_SEPARATOR}\S.*)?"
     rf"|(?i:no){_GUARD_SEPARATOR}(?=.*\w)\S.*)$"
 )
-MARK_FORMAT = "For each loop row answer one line and nothing else: `<ID>: agree` or `<ID>: disagree — <reason>`."
+MARK_FORMAT = (
+    "For each loop row answer one line and nothing else: `<ID>: agree` or `<ID>: disagree — <reason>`. "
+    "The mark judges the row's recorded disposition, its Status cell, alone: `agree` means the recorded "
+    "status holds and `disagree` means it does not. For a fixed row the status holds when no fault of the "
+    "finding remains; for a rejected row it holds when the finding needs no repair; for a released `taken` "
+    "row with a filled `Broke a test` cell, judge whether the recorded repair holds, as for a fixed row. "
+    "An incorrect recorded reason, or a named test that does not exercise the fault, changes no mark. "
+    "The `Broke a test` cell records the repair run's evidence and is no finding of its own: its value "
+    "alone, `yes` or `no`, changes no mark. "
+    "A row that still stands `taken` keeps the change out of the merge queue whatever its mark, and so "
+    "does a row without a mark or with a mark the queue does not recognise."
+)
 RAISING_FAULT_SENTENCE = (
     "When the fault itself raises an exception, catch that specific exception in the regression test body "
     "and fail with `assert` or `pytest.fail` so the baseline failure states the test's expectation."
@@ -6197,7 +6208,9 @@ def review(root: Path, change: str) -> None:
     released = release(root, change)
     if not released:
         return
-    listing = "\n".join(f"- {r[0]} [{r[1]}, {r[2]}] {r[4]}: {r[5]}" for r in released)
+    listing = "\n".join(
+        f"- {r[0]} [{r[1]}, {r[2]}] {r[4]}: {r[5]} | Status: {r[7]} | Broke a test: {r[8]}" for r in released
+    )
     marks_prompt = "\n\n".join(
         [MARK_FORMAT, "Your verdict stands and is not changed.", f"The loop rows:\n{listing}", READ_REQUEST]
     )
