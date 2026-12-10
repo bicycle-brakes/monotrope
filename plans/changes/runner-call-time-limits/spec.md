@@ -79,3 +79,13 @@ The existing spec-review and research-swarm limit policies remain unchanged. `mo
 [DETAIL] `run_work_model` receives a required verb from each caller; this makes the applicable limit explicit. Spec review retains its independent limit.
 
 [DETAIL] The fixed call-line grammar and `## Time used` grammar remain unchanged; failed calls receive no elapsed-time entry. The review audit reader accepts the new timeout line so a later review can run. Only draft has an attempt block for a failed call; implement and repair use the timeout line and raised diagnostic.
+
+[DETAIL] 2a-11: reading B. Criterion 7 applies to a draft attempt whose failed call takes the ordinary failed-call path. The two safety stops of a draft attempt — the credential refusal of a GLM attempt and the stop after a call that moved HEAD — keep today's path and text, as criterion 9 already excepts a safety refusal; neither writes an attempt block.
+
+[DETAIL] 2a-12: reading B. A timed-out language retry keeps today's path: the first verdict is recorded with its notice. The widened `review_audit_only` acceptance of the timeout line applies to the same run's tree check after the reviewer call as well as to a later review, so the run's own check does not end it.
+
+[DETAIL] 2a-13: reading A. The timeout line repeats the label of the call line above it — `review (language retry)`, `review (loop marks)` — while the limit, the effective minutes and the verb criterion 8 names are review's.
+
+[DETAIL] 2a-14: a configured value above 1440 minutes (one day) is refused by name like any other invalid value, before the call line is written. The limit stays far below the range in which the process wait raises an error of its own.
+
+[DETAIL] 2a-15: criterion 8 is also refuted by a raised text that names no verb or no limit at all, not only by one that names a different verb or limit.
