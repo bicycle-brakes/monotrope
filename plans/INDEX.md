@@ -929,6 +929,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/question-frontier/plan.md`](changes/question-frontier/plan.md) | draft | partial | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/research.md`](changes/question-frontier/research.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/spec.md`](changes/question-frontier/spec.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
+| [`changes/rerecheck-released-marks/research.md`](changes/rerecheck-released-marks/research.md) | draft | none | 2026-12-10 | coding-harness-s37r |
 | [`changes/research-currency/decisions.md`](changes/research-currency/decisions.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
 | [`changes/research-currency/findings.md`](changes/research-currency/findings.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
 | [`changes/research-currency/plan.md`](changes/research-currency/plan.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
