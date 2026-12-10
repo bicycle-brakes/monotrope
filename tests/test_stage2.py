@@ -39930,3 +39930,34 @@ def test_implement_moved_head_scrubs_credential_before_stopping(
     content = (world.root / "src/app.py").read_text(encoding="utf-8")
     assert KEY not in content and "[credential]" in content
     assert "refused:" in capsys.readouterr().err
+
+
+def test_unmeasured_stop_saves_new_ignored_file(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    (world.root / ".gitignore").write_text("cache/\n", encoding="utf-8")
+    git(world.root, "add", ".gitignore")
+    git(world.root, "commit", "--quiet", "-m", "ignore cache")
+
+    def unreadable(*_args, **_kwargs):
+        raise stage2.Refused("measurement unavailable")
+
+    monkeypatch.setattr(stage2, "attempt_has_work", unreadable)
+    script_work(world, "implement", [stop_step(plant={"cache/result": "saved\n"})], [GREEN] * 2)
+    assert world.run("implement") == stage2.STOP_CODE
+    (ref,) = attempt_refs(world)
+    try:
+        content = git(world.root, "show", f"{ref}:cache/result")
+    except subprocess.CalledProcessError:
+        pytest.fail("the saved attempt must contain the newly created ignored file")
+    assert content == "saved"
+
+
+def test_stop_after_ledger_only_retry_has_no_snapshot(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    seeded_pending_entry(world)
+    assert stage2.prepare_derived(world.root, os.environ.copy()) == []
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "--allow-empty", "-m", "seed derived index")
+    script_work(world, "implement", [idle_step(), stop_step()], [GREEN] * 2)
+    assert world.run("implement") == stage2.STOP_CODE
+    assert attempt_refs(world) == []
+    assert "refs/stage2/attempts/" not in capsys.readouterr().err
+    assert "refs/stage2/attempts/" not in world.text()

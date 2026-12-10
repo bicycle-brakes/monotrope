@@ -14560,7 +14560,18 @@ def run_attempts(
                 # before the baseline comes back; a save that fails ends the run with the tree as it is.
                 if work_unmeasured is not None or earlier_edits(root, baseline, ctx, run_clearings):
                     try:
-                        saved = save_attempt(root, baseline, ctx.change, f"{verb}-attempt-{attempt}")
+                        new_ignored = (
+                            ignored_snapshot(root).keys() - ignored_before.keys() if ignored_before is not None else ()
+                        )
+                        if ignored_before is None:
+                            raise OSError("ignored-file baseline is unavailable")
+                        saved = save_attempt(
+                            root,
+                            baseline,
+                            ctx.change,
+                            f"{verb}-attempt-{attempt}",
+                            stray=(path.as_posix() for path in new_ignored),
+                        )
                     except OSError as save_error:
                         saved = f"saving the attempt failed ({save_error})"
                     found_ref = re.match(r"the attempt is saved at (\S+) \(", saved)
@@ -14760,6 +14771,7 @@ def run_attempts(
                 for path, content in inputs_before.items():
                     restore_attempt_input(path, content)
                 stamp_updated(ctx.plan)
+                run_clearings.clear()
         except BaseException as error:
             # Include interrupts: an exceptional departure of a completed attempt logs first,
             # rejected, unless the verdict's own write already ran - and the original refusal
