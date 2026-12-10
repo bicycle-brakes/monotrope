@@ -311,3 +311,18 @@ context: |
   Architecture change: none beyond Q-8.
 
 In the context of several open lanes editing the same runner file, facing a choice between moving code now and fixing the boundaries first, we decided to write the boundaries tonight, cut one module per pull request after the named lanes merge, and weigh each boundary for Rust, to end the collisions without a second wave of merges, accepting that no code moves tonight. — 2026-12-10
+
+## Q-10 · The Rust column: what goes to Rust, over which scripts, at which seam
+
+asked: 2026-12-10
+answer: "Prozesse und Zuverlässigkeit (Empfohlen)"; "Spalte in der Modulkarte (Empfohlen)"; "Offen lassen"; "Erst verschieben, dann portieren (Empfohlen)"; "Alle Skripte unter scripts/"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how the Rust assessment of Q-9 is made (answers given in the maintainer's dialogue with the watch session on 2026-12-10 after 23:42Z, relayed by the watch session to the night session).
+  Intention: the maintainer decides per module, on evidence from the code, which parts later move to Rust; nothing is built tonight.
+  Today: Q-9 asks for a Rust assessment per module boundary of `scripts/stage2.py`; Q-8 keeps Rust out of this change. Offered for the criterion: processes and reliability (recommended); speed; everything. Offered for the result: a column in the module map (recommended). Offered for the seam: a separate program with schema-checked JSON; a Python extension through PyO3; leave it open. Offered for the order: move first, then port (recommended). Offered for the scope: `scripts/stage2.py` only; all scripts under `scripts/`.
+  Repository change: research and design.md carry a module map over all scripts under `scripts/`, one row per module: Python or Rust, with the reason and evidence from the code, and what the supervisor of bead coding-harness-a6ns.10 already takes over. The criterion for Rust is what runs long and must not fail — starting and ending processes, signals, time limits, locks, state on disk; prompts, review logic and text stay in Python. For each Rust candidate the research weighs both seams (a separate program exchanging schema-checked JSON; a Python extension through PyO3) and recommends one. The split first moves everything as Python modules without changed behaviour; each port is afterwards a bead of its own with its own review. The module boundaries of `scripts/stage2.py` stay the core of this change (Q-9); the map over `scripts/` is the Rust column beside them. The maintainer decides on reading the map; nothing is built.
+  Architecture change: none beyond Q-8.
+
+In the context of a Rust assessment asked for at every boundary, facing a choice between a narrow and a full map, we decided to map all scripts by the criterion of process reliability, leave the seam open per module and port only after the move, to give the maintainer one evidence-based map to decide from, accepting more research before the boundaries are final. — 2026-12-10
