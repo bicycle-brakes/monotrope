@@ -119,3 +119,11 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
             reporter.write_sep("=", "stand-in log access violations")
             for violation in recorded:
                 reporter.write_line(violation)
+
+
+@pytest.fixture(autouse=True)
+def _no_inherited_claude_profile(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No test writes into the profile of the session that runs the suite: `tools/claude-code/install.sh`
+    installs into `$CLAUDE_CONFIG_DIR`, and a test that builds its environment from `os.environ` would
+    otherwise inherit the real one."""
+    monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)

@@ -39,6 +39,7 @@ from pathlib import Path
 from uuid import uuid4
 
 import leakcheck
+import model_admission
 import stage2_go
 import stage2_research_map
 import stage2_swarm
@@ -257,33 +258,27 @@ def write_receipt(path: Path, receipt: dict) -> None:
 # ---------------------------------------------------------------------------
 
 
-def _model_listed(entry: dict, model: str) -> bool:
-    terms = entry.get("modelle_terms")
-    return model in (entry.get("modelle") or []) or (isinstance(terms, dict) and model in terms)
+def _research_decision(root: Path, endpoint: str, model: str, data_class: str, today=None) -> str | None:
+    """The shared decision for a research call: on Go a member of the `research` purpose."""
+    return model_admission.decide(
+        read_declaration(root),
+        endpoint,
+        model,
+        data_class=data_class,
+        purpose="research",
+        unlisted=f"the endpoint {endpoint} does not declare the model {model}",
+        terms=today is not None,
+        today=today,
+    )
 
 
 def research_declaration_problem(root: Path, endpoint: str, model: str, data_class: str = "framework") -> str | None:
     """Why the declaration does not clear this model for a research call, or None.
 
-    A model is listed in `modelle` or - for research only - by a `modelle_terms` record, so a record alone
-    admits it without touching the review ladder. Exclusions bind the requested data class; the endpoint
-    must name a residency.
+    On Go a `research` purpose in the central list admits it, without touching the review ladder.
+    Exclusions bind the requested data class; the endpoint must name a residency.
     """
-    data = read_declaration(root)
-    if isinstance(data, str):
-        return data
-    excluded = stage2_swarm.exclusion_problem(data, model, data_class)
-    if excluded:
-        return excluded  # No probe starts for a model excluded from the requested data class.
-    found = _endpoint(data, endpoint)
-    if found is None:
-        return f"model-endpoints.yaml declares no endpoint {endpoint}"
-    if not _model_listed(found, model):
-        return f"the endpoint {endpoint} does not declare the model {model}"
-    residency = found.get("residenz")
-    if not isinstance(residency, str) or not residency.strip() or residency == "nicht-erklaert":
-        return f"the endpoint {endpoint} states no data residency"
-    return None
+    return _research_decision(root, endpoint, model, data_class)
 
 
 def research_terms_problem(runner, root: Path, endpoint: str, model: str) -> str | None:
@@ -301,9 +296,7 @@ def research_terms_problem(runner, root: Path, endpoint: str, model: str) -> str
 
 def research_probe_problem(runner, root: Path, endpoint: str, model: str, data_class: str = "framework") -> str | None:
     """Keep research-only declarations and paid terms binding on each probe, including retries."""
-    return research_declaration_problem(root, endpoint, model, data_class) or research_terms_problem(
-        runner, root, endpoint, model
-    )
+    return _research_decision(root, endpoint, model, data_class, runner.terms_today)
 
 
 def _checked_probe(
@@ -599,7 +592,12 @@ def probe_go(
 
 
 def probe_claude(runner, root: Path, change: str, model: str, audit: list[str]) -> None:
-    """One tool-free probe through the official Claude Code client: no tools, restricted, no session."""
+    """One tool-free probe through the official Claude Code client: no tools, restricted, no session.
+
+    The probe rides the caller's selected profile (`subscription_claude_env`), so it measures
+    the account the research seats themselves use - never another one.
+    """
+    env = runner.subscription_claude_env()
     _checked_probe(runner, root, change, "claude-code-plan", model, audit)
     command = [
         "claude",
@@ -622,7 +620,7 @@ def probe_claude(runner, root: Path, change: str, model: str, audit: list[str]) 
         done = runner.launch(
             command,
             Path(tmp),
-            runner.foreign_env({}),
+            env,
             None,
             timeout=PROBE_SECONDS,
             limit=f"the probe limit of {PROBE_SECONDS} seconds",
@@ -697,15 +695,16 @@ def research_settings(root: Path, runner) -> tuple[dict, dict]:
     malformed = stage2_swarm.exclusion_problem(data, "")
     if malformed:
         problems.append(malformed)
-    block = data.get("research_swarm")
-    policy = block.get("online_free") if isinstance(block, dict) else None
+    tagged = model_admission.purpose_problem(data)
+    if tagged:
+        problems.append(tagged)
     try:
-        stage2_swarm.validate_research_free_policy(policy)
-    except stage2_swarm.ResearchCatalogError as error:
-        problems.append(f"online_free: {error}")
+        stage2_swarm.validate_research_free_policy(model_admission.research_free_policy(data))
+    except (model_admission.DeclarationError, stage2_swarm.ResearchCatalogError) as error:
+        problems.append(f"free_stage: {error}")
     if problems:
         raise runner.Refused("the research seat declaration is unusable: " + "; ".join(problems))
-    return data, block["availability_preflight"]
+    return data, data["research_swarm"]["availability_preflight"]
 
 
 def given_neighbours(root: Path, change: str, runner) -> list[str]:
@@ -732,13 +731,25 @@ def given_neighbours(root: Path, change: str, runner) -> list[str]:
         raise runner.Refused(str(error)) from error
 
 
-def research_binding(root: Path, change: str, klass: str, neighbours: list[str]) -> dict:
+# Version 2 added the required binding key `claude_profile`, so one version has one shape.
+RESEARCH_RECEIPT_VERSION = 2
+
+
+def research_binding(root: Path, change: str, klass: str, neighbours: list[str], runner) -> dict:
+    """The inputs an explore receipt is bound to, the selected Claude profile among them.
+
+    `claude_profile` is the resolved profile path, or None when the caller selected none; a
+    receipt prepared under one profile is refused under another, and an older receipt without
+    the key refuses too, before any research call starts (bead coding-harness-m77s).
+    """
+    profile = runner.caller_claude_profile()
     return {
         "root": str(root.resolve()),
         "change": change,
         "configuration": digest((root / "model-endpoints.yaml").read_text(encoding="utf-8")),
         "class": klass,
         "neighbours": list(neighbours),
+        "claude_profile": None if profile is None else str(profile),
     }
 
 
@@ -846,6 +857,8 @@ class _Selection:
         problem = self.runner.terms_problem(self.go, model)
         if problem:
             return {"state": "skipped", "reason": problem}
+        if model not in model_admission.members(self.go, "research"):
+            return {"state": "skipped", "reason": "not admitted for the research purpose"}
         if self.runner.request_value(self.go, model) is None:
             return {"state": "skipped", "reason": "no admitted cost value (anfragen_5h missing or not positive)"}
         found = self.catalog.get(model)
@@ -994,8 +1007,16 @@ def free_research_probe_text(root: Path) -> str:
 def probe_free_research(selection: _Selection, selected: list[str]) -> tuple[list[str], dict[str, str]]:
     """Probe each free member with the real-size request; return the reachable ones and each failure's reason."""
     runner, root = selection.runner, selection.root
-    data = read_declaration(root)
     text = free_research_probe_text(root)
+
+    def admission(current_root, ident):
+        data = read_declaration(current_root)
+        return (
+            data
+            if isinstance(data, str)
+            else stage2_swarm.invocation_problem(data, "online_free", GO, ident, selected_free=selected)
+        )
+
     if selection.key is None:
         selection.key = runner.reviewer_key()
     reachable: list[str] = []
@@ -1011,11 +1032,7 @@ def probe_free_research(selection: _Selection, selected: list[str]) -> tuple[lis
                     selection.key,
                     selection.audit,
                     selection.models_store,
-                    admission=lambda _root, ident: (
-                        data
-                        if isinstance(data, str)
-                        else stage2_swarm.invocation_problem(data, "online_free", GO, ident, selected_free=selected)
-                    ),
+                    admission=admission,
                     timeout_seconds=limit,
                     text=text,
                 )
@@ -1203,12 +1220,12 @@ def prepare_research(
     try:
         catalog = stage2_swarm.select_research_catalog(
             catalog_bridge(runner, root),
-            block["online_free"],
+            model_admission.research_free_policy(data),
             preferred,
             expected_version=runner.PI_VERSION,
             measured_wire_apis=rule["measured_wire_apis"],
             address=go_policy(runner, root),
-            paid=[str(model) for model in go_entry.get("modelle") or []],
+            paid=model_admission.declared_ids(go_entry),
             exclusion=lambda model: stage2_swarm.exclusion_problem(data, model, "public-web"),
         )
     except stage2_swarm.ResearchCatalogError as error:
@@ -1299,9 +1316,9 @@ def prepare_research(
             f"seat-unavailable: {names} has no reachable admitted candidate; no receipt, no research call."
         )
     receipt = {
-        "version": 1,
+        "version": RESEARCH_RECEIPT_VERSION,
         "nonce": uuid4().hex,
-        "binding": research_binding(root, change, klass, neighbours),
+        "binding": research_binding(root, change, klass, neighbours, runner),
         "state": state,
     }
     receipt["report_id"] = seal(receipt)
@@ -1326,9 +1343,9 @@ def consume_research(root: Path, change: str, token: str | None, runner, klass: 
         checked = dt.datetime.fromisoformat(state["checked_at"])
         age = (now() - checked).total_seconds()
         valid = (
-            receipt["version"] == 1
+            receipt["version"] == RESEARCH_RECEIPT_VERSION
             and verify(receipt, token)
-            and receipt["binding"] == research_binding(root, change, klass, neighbours)
+            and receipt["binding"] == research_binding(root, change, klass, neighbours, runner)
             and checked.tzinfo is not None
             and 0 <= age <= rule["max_age_seconds"]
         )
@@ -1398,15 +1415,30 @@ def receipt_path(root: Path, change: str, runner) -> Path:
     return runner.record_dir(change, root) / "availability.json"
 
 
-def report(state: dict) -> str:
+FOCUSED_REPORT_LINE = (
+    "Focused run: this report renews only the reachability its waiting seats and its free round draw from; "
+    "its snapshot, its answered seats and its stops stay unchanged. "
+    "It runs no free swarm, Flash swarm or paid ladder."
+)
+
+
+def report(state: dict, *, focused: bool = False) -> str:
+    """The selection the maintainer is shown; a focused run with history is shown what the report feeds."""
     available = state["availability"]
     lines = [
         f"Availability checked: {available['checked_at']}",
         f"Reachable: {', '.join(available['reachable']) or 'none'}",
-        f"Free swarm: {', '.join(state['free']['selected']) or 'none'}",
-        f"Flash swarm: {', '.join(state['paid']['flash']) or 'none'}",
-        f"Paid ladder: {', '.join(state['paid']['rungs']) or 'none'}",
     ]
+    if focused:
+        lines.append(FOCUSED_REPORT_LINE)
+    else:
+        lines.extend(
+            [
+                f"Free swarm: {', '.join(state['free']['selected']) or 'none'}",
+                f"Flash swarm: {', '.join(state['paid']['flash']) or 'none'}",
+                f"Paid ladder: {', '.join(state['paid']['rungs']) or 'none'}",
+            ]
+        )
     lines.extend(f"Unavailable: {model}: {reason}" for model, reason in available["failed"].items())
     lines.extend(f"Skipped: {model}: {reason}" for model, reason in available["skipped"].items())
     # A receipt of an older runner holds no warning list; its absence is no
@@ -1438,11 +1470,15 @@ def prepare(root: Path, change: str, runner) -> None:
         refusal = runner.lost_record_refusal(change, root, text)
         if refusal:
             raise runner.Refused(refusal)
-    # A maintainer's restart (ADR 0021, restart amendment) is the one way a run with history is prepared again.
-    if not runner.restarted_fresh(record, text) and (
-        runner.read_state(record, text) is not None or runner.rounds_run(record, text)
-    ):
-        raise runner.Refused("this review run already has history; preparation cannot reset its snapshot or stops.")
+    # A maintainer's restart (ADR 0021, restart amendment) is the one way a legacy run with history is
+    # prepared again. A focused run takes a fresh report for its free round and after its waiting stop
+    # (criteria 17 and 25): the report feeds only reachability, never its snapshot or stops.
+    history_refusal = runner.preparation_refusal(record, text)
+    if history_refusal is not None:
+        raise runner.Refused(history_refusal)
+    # A focused run with history is shown what this report feeds, never stages it does not run.
+    prior = None if runner.restarted_fresh(record, text) else runner.read_state(record, text)
+    focused = isinstance(prior, dict) and isinstance(prior.get("lenses_run"), dict)
     problem = runner.entry_problem(root, runner.OPENCODE)
     if problem:
         raise runner.Refused(problem)
@@ -1548,7 +1584,7 @@ def prepare(root: Path, change: str, runner) -> None:
         # here (bead coding-harness-abra). A warning grants no admission.
         **terms_evidence,
     }
-    print(report(state))
+    print(report(state, focused=focused))
     for reason in state["availability"]["terms_skipped"]:
         print(f"Paid admission skipped: {reason}")
     if not runner.stages_of(state):

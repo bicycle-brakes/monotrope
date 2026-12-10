@@ -897,10 +897,19 @@ def test_repair_index_failure_is_reported(
     assert [p for p in store_dir(sworld).iterdir() if p.name != ".lock"] == [], "the store was settled"
 
 
+def _archived_or_active_plan(change: str) -> Path:
+    """A change's plan: in its active folder, or in its one archived copy (closed changes are archived)."""
+    active = REPO_ROOT / "plans" / "changes" / change / "plan.md"
+    if active.is_file():
+        return active
+    (archived,) = sorted((REPO_ROOT / "plans" / "changes" / "archive").glob(f"*-{change}/plan.md"))
+    return archived
+
+
 def test_repair_plan_names_the_changed_tests() -> None:
     # L1-12. Planted fault: the plan's verification command names test files the change never touched and
     # omits the ones that exercise the evidence sidecar.
-    plan = (REPO_ROOT / "plans" / "changes" / "research-synthesis" / "plan.md").read_text(encoding="utf-8")
+    plan = _archived_or_active_plan("research-synthesis").read_text(encoding="utf-8")
     command = next(line for line in plan.splitlines() if "-m pytest" in line)
     named = set(re.findall(r"tests/test_[a-z0-9_]+\.py", command))
     marker = re.compile(r"research_records|research-evidence|evidence sidecar")

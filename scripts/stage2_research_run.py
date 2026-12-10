@@ -757,7 +757,7 @@ class Run:
             self.free = list(free) if isinstance(free, list) else []
             if not isinstance(free, list):
                 raise stage2_swarm.ResearchCatalogError("the consumed selection holds no free selection", 2)
-            stage2_swarm.role_launches(self.data, self.roles, self.free)
+            stage2_swarm.role_launches(self.data, self.roles, self.free, today=self.runner.terms_today)
             stage2_swarm.research_slot_plan(self.roles, self.free)
         except (KeyError, TypeError) as error:
             raise runner.Refused("the consumed selection does not hold the six seats") from error
@@ -1245,7 +1245,12 @@ class Run:
             data
             if isinstance(data, str)
             else stage2_swarm.invocation_problem(
-                data, entry["role"], entry["endpoint"], entry["model"], selected_free=self.free
+                data,
+                entry["role"],
+                entry["endpoint"],
+                entry["model"],
+                selected_free=self.free,
+                today=self.runner.terms_today,
             )
         )
         if problem is None and entry["role"] != "online_free":
@@ -1468,7 +1473,8 @@ class Run:
         judge's evidence packet with web excerpts) gets only the instructions as its system prompt; the data
         reaches it as part of the user turn, read from a scratch file on stdin (deep review RS-1-5), so text a
         model or a web page wrote never carries system-prompt authority. The leak check still runs over the
-        whole prompt, and the two parts together are exactly that prompt.
+        whole prompt, and the two parts together are exactly that prompt. Every Claude seat is a subscription
+        call: it runs on the caller's selected profile (`CLAUDE_CONFIG_DIR`), like every keyless work route.
         """
         prompt_file = scratch / "work-prompt.md"
         system = entry.get("system")
@@ -1512,7 +1518,7 @@ class Run:
         else:
             command += ["--output-format", "text"]
         cwd = self.root if entry["tools"] == "repository" else scratch
-        return command, cwd, self.runner.foreign_env({}), data
+        return command, cwd, self.runner.subscription_claude_env(), data
 
     def pi_command(self, entry: dict, prompt: str, scratch: Path) -> tuple[list[str], Path, dict]:
         system = entry.get("system")
@@ -1982,7 +1988,9 @@ class Run:
         data = stage2_availability.read_declaration(self.root)
         if isinstance(data, str):
             return data
-        problem = stage2_swarm.invocation_problem(data, TRIO_SEAT_ROLES[trio], GO, model, selected_free=self.free)
+        problem = stage2_swarm.invocation_problem(
+            data, TRIO_SEAT_ROLES[trio], GO, model, selected_free=self.free, today=self.runner.terms_today
+        )
         if problem is None:
             problem = stage2_availability.research_terms_problem(self.runner, self.root, GO, model)
         return problem
@@ -2248,7 +2256,14 @@ class Run:
         """Stop before any finder call when the installed Claude Code is below the declared minimum (L3-3)."""
         minimum = CLAUDE_FINDER_STRUCTURED_OUTPUT["minimum_claude_code_version"]
         try:
-            result = subprocess.run(["claude", "--version"], capture_output=True, text=True, timeout=10, check=False)
+            result = subprocess.run(
+                ["claude", "--version"],
+                capture_output=True,
+                text=True,
+                timeout=10,
+                check=False,
+                env=self.runner.subscription_claude_env(),
+            )
         except (OSError, subprocess.SubprocessError) as error:
             raise Stop(f"Claude Code version check failed before the finder calls: {error}", 1) from error
         match = re.match(r"^(\d+)\.(\d+)\.(\d+)", result.stdout.strip())

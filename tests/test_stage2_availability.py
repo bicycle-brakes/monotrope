@@ -16,7 +16,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import stage2  # noqa: E402
 import stage2_availability as availability  # noqa: E402
-from test_stage2 import REPO_ROOT, REQUIRED_PI_SETTINGS, TEST_FREE, TEST_LADDER, VERDICT, World  # noqa: E402
+from test_stage2 import (  # noqa: E402
+    REPO_ROOT,
+    REQUIRED_PI_SETTINGS,
+    TEST_FREE,
+    TEST_LADDER,
+    VERDICT,
+    World,
+    pin_review_policy,
+)
 from test_stage2 import world as stage2_world  # noqa: E402
 
 world = stage2_world
@@ -236,6 +244,36 @@ def test_a_maintainer_restart_lets_a_released_run_be_prepared_again(world: World
     world.script(pi=[{"stdout": "No finding."}] * 2)
     assert world.run("review-loop", "demo", "--availability-reported", prepared["report_id"]) == 0
     assert "## Round 2 — " in world.record().read_text(), "the restarted run did not continue the numbering"
+
+
+def test_prepare_loop_renews_a_focused_run_with_history(world: World, capsys) -> None:
+    """L4-6, criteria 6, 17 and 25: `prepare-loop` runs on a focused run with history and feeds its next round.
+
+    The report names what it feeds - the run's reachability - and no stage the
+    focused run never runs. Planted faults: preparation refuses the run as
+    history it cannot reset, so the free round and a stopped run have no way
+    back; or the report shows the maintainer a free swarm, Flash swarm and
+    ladder the run does not use.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    enable(world)
+    seats = [{"model": model, "stdout": "No finding."} for model in TEST_LADDER]
+    assert world.run("prepare-loop") == 0
+    world.script(pi=seats)
+    assert world.run("review-loop", "demo", "--availability-reported", receipt(world)["report_id"]) == 0
+    assert isinstance(stage2.read_state(world.record().read_text(), "").get("lenses_run"), dict)
+    capsys.readouterr()
+    world.script(pi=[{"stdout": "OK"}] * (len(TEST_FREE) + len(TEST_LADDER)))
+    assert world.run("prepare-loop") == 0, "a focused run with history was refused its fresh report"
+    shown = capsys.readouterr().out
+    assert "Focused run:" in shown, "the report does not say what it feeds"
+    assert "Flash swarm:" not in shown and "Paid ladder:" not in shown, "the report shows stages the run never runs"
+    again = receipt(world)
+    world.script(pi=seats)
+    assert world.run("review-loop", "demo", "--availability-reported", again["report_id"]) == 0
+    state = stage2.read_state(world.record().read_text(), "")
+    assert state["lenses_run"]["availability"]["checked_at"] == again["state"]["availability"]["checked_at"]
+    assert len(state["consumed"]) == 2, "the fresh report did not feed the run's next round"
 
 
 def test_paid_review_can_start_without_a_free_candidate(world: World) -> None:
@@ -536,7 +574,7 @@ def test_a_declared_paid_model_with_the_free_suffix_is_not_selected_free(world: 
     path = world.root / "model-endpoints.yaml"
     data = yaml.safe_load(path.read_text())
     entry = next(item for item in data["endpunkte"] if item["name"] == "opencode-go")
-    entry["modelle"] = [*entry["modelle"], "beam-free"]
+    entry["modelle_terms"]["beam-free"] = {"purposes": ["research", "review_ladder", "flash"]}
     path.write_text(yaml.safe_dump(data))
     world.script(
         pi_catalog="provider model context input output\n"
@@ -565,7 +603,7 @@ def test_review_report_names_paid_free_drop(world: World, capsys) -> None:
     path = world.root / "model-endpoints.yaml"
     data = yaml.safe_load(path.read_text())
     entry = next(item for item in data["endpunkte"] if item["name"] == "opencode-go")
-    entry["modelle"] = [*entry["modelle"], "beam-free"]
+    entry["modelle_terms"]["beam-free"] = {"purposes": ["research", "review_ladder", "flash"]}
     path.write_text(yaml.safe_dump(data))
     world.script(
         pi_catalog="provider model context input output\n"

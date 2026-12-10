@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -296,3 +296,18 @@ Eight rows (S-29 to S-36). This is the third round; the final draft carries thes
 - **S-34:** the corpus holds every distinct call the full existing suite makes to the boundary function, deduplicated. Criterion 6 is also refuted when a recount at the boundary commit finds a distinct input the corpus lacks.
 - **S-35:** the forbidden effects also name environment variables, randomness and mutable state of the module or the process; the architecture test fails a core that reads `os.environ`, imports `random` or `secrets`, or assigns a module-level name after import.
 - **S-36:** the instrument is a wall-clock timer (`time.perf_counter`) placed for the measurement around each candidate's pure part and summed over one run of `tests/test_stage2.py` at six workers; no function profiler, because its overhead per call would reorder the candidates. The measurement section names the instrument, and the timers are not committed.
+
+## Q-9 · Boundaries tonight, one module per pull request, and a Rust assessment per boundary
+
+asked: 2026-12-10
+answer: "Grenzen jetzt, Code später (Empfohlen)"; "Ein Modul je PR (Empfohlen)"; "Ich, bei reinem Verschieben"; "es soll beim umbau darauf geprüft werden, was besser in rust gebaut wird"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: when the split starts, how it is cut and queued, and whether each boundary is weighed for Rust (answers given in the maintainer's dialogue with the watch session on 2026-12-10 about 23:40Z, relayed by the watch session to the night session).
+  Intention: the open lanes that edit `scripts/stage2.py` stop colliding, and the maintainer reads the boundaries before any code moves.
+  Today: the final draft after spec-review round 3 stands (f23b9e1c7); Q-8 keeps Rust out of this change and leaves the measurement of Q-6. Offered for the start: boundaries now, code later (recommended); code now. Offered for the cut: one module per pull request (recommended). Offered for queueing: the watch session enqueues a pure move; the maintainer enqueues everything. The fourth answer was typed freely.
+  Repository change: tonight the boundaries are researched and written into spec and design; no code moves until the open `scripts/stage2.py` lanes the maintainer named (model-registry-routes, implement-stop-report, runner-call-time-limits, no-work-lost) have merged; the maintainer reads the boundaries on 2026-12-11. Each pull request moves exactly one responsibility and changes no behaviour. The watch session may enqueue a slice with a clean phase-6 review, green CI and a demonstrably pure move (no changed test, no changed behaviour); every other slice waits for the maintainer. design.md gives, for every module boundary, an assessment of whether that part would be better built in Rust (with the supervisor of bead coding-harness-a6ns.10 as the reference); the assessment decides nothing about building it, which stays with Q-8 and bead coding-harness-yv9i.5.
+  Architecture change: none beyond Q-8.
+
+In the context of several open lanes editing the same runner file, facing a choice between moving code now and fixing the boundaries first, we decided to write the boundaries tonight, cut one module per pull request after the named lanes merge, and weigh each boundary for Rust, to end the collisions without a second wave of merges, accepting that no code moves tonight. — 2026-12-10

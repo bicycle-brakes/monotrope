@@ -31,6 +31,8 @@ def admissible_terms(**overrides: object) -> dict:
     markers on one result never reach a later call's defaults.
     """
     record = {
+        # The Go purpose tags: every purpose, so a fixture model is a member wherever a test asks.
+        "purposes": ["research", "review_ladder", "flash", "spec_review_fallback"],
         "gelesen": "2026-10-07",
         "quelle": "privacy table of the Go page, https://opencode.ai/docs/go",
         "aufbewahrung": "0 days",

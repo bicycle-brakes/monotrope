@@ -200,12 +200,32 @@ OHNE_AUFRUFER: dict[str, str] = {
         "Helper of scripts/stage2.py session, never an entry point of its own — it opens a macOS Terminal "
         "window for an interactive model session; tests/test_stage2_session.py runs it against stand-ins"
     ),
+    "terminal_dispatch.py": (
+        "Library of scripts/stage2_session.py and scripts/night_session.py, never an entry point of its own: "
+        "the one macOS Terminal dispatch — the fixed AppleScript and the osascript call — both launch paths "
+        "share; tests/test_stage2_session.py runs it against stand-ins"
+    ),
+    "night_session.py": (
+        "Entry point of the installed /night command (tools/claude-code/commands/night.md), not a gate: it "
+        "checks the checkout's origin, opens the night launcher of the calling profile in a new terminal "
+        "through the shared dispatch and starts no foreign model; tests/test_stage2_session.py runs it "
+        "against stand-ins"
+    ),
     "stage2_availability.py": (
         "Helper of scripts/stage2.py (prepare-loop and review-loop; prepare-explore and explore "
         "--availability-reported), never an entry point of its own; it probes models through the runner's "
         "stand-in-testable launch path. tests/test_stage2_availability.py exercises the review loop's preparation "
         "and consumption against synthetic models, tests/test_stage2_research_availability.py the research "
         "swarm's against stand-ins and a fixture catalog"
+    ),
+    "model_admission.py": (
+        "Library of scripts/stage2.py, stage2_swarm.py, stage2_availability.py and stage2_session.py, never an "
+        "entry point of its own: the one fail-closed model admission decision and central endpoint list reader; "
+        "tests/test_model_registry_admission.py runs it"
+    ),
+    "model_registry.py": (
+        "Library - the validated reader of model-registry.yaml, never an entry point of its own; "
+        "tests/test_model_registry_admission.py runs it"
     ),
     "stage2_free.py": (
         "Helper imported by scripts/stage2.py and scripts/stage2_swarm.py for the shared free-model "
@@ -332,6 +352,27 @@ OHNE_AUFRUFER: dict[str, str] = {
         "Der lokale Lauf fuer Menschen — make verify ruft ihn. Die CI faehrt "
         "jedes Gate als eigenen Schritt; der Runner haelt selbst keine "
         "Kommandos, er fragt ci_gates.py"
+    ),
+    "stage2_review_policy.py": (
+        "Library and `--check` validator of the central `review_loop` declaration in "
+        "model-endpoints.yaml; scripts/stage2.py loads its policy through it and "
+        "tests/test_stage2_review_policy.py runs it; its registration as a blocking document "
+        "gate follows with the review-fewer-rounds orchestrator bootstrap"
+    ),
+    "stage2_review_lenses.py": (
+        "Library of scripts/stage2.py — run evidence, diagnostics, budgets and reports of the "
+        "focused review loop; tests/test_stage2_review_lenses.py runs it against plain dicts and "
+        "small files; the orchestrator calls its report, authorize, night and export verbs by hand"
+    ),
+    "stage2_review_start.py": (
+        "Library of scripts/stage2.py — the two checks every start of a review-loop run makes before "
+        "its first call (an uncleared endpoint refuses, a skipped paid model is named); "
+        "tests/test_stage2.py runs it through the review-loop verb"
+    ),
+    "check_review_formalities.py": (
+        "Changed-line formalities gate of review-fewer-rounds; its registration in "
+        "decisions/gates.yaml follows with that change's orchestrator bootstrap, until then it has "
+        "no gate step; tests/test_check_review_formalities.py runs its parser offline"
     ),
 }
 

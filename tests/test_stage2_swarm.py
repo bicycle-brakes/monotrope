@@ -622,6 +622,11 @@ def sworld(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SwarmWorld:
 
     home = tmp_path / "home"
     home.mkdir()
+    # The swarm world's synthetic Claude profile (decisions.md S-1): the runner passes a
+    # nonempty `CLAUDE_CONFIG_DIR` through to its subscription Claude seats, so the world
+    # selects one inside its temporary home and no test reads the session running the suite.
+    profile = home / ".claude"
+    profile.mkdir()
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name in ("claude", "pin-pi"):
@@ -655,6 +660,7 @@ def sworld(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SwarmWorld:
         "GIT_CONFIG_GLOBAL": "/dev/null",
         "GIT_CONFIG_NOSYSTEM": "1",
         "GIT_CEILING_DIRECTORIES": str(tmp_path),
+        "CLAUDE_CONFIG_DIR": str(profile),
     }.items():
         monkeypatch.setenv(name, value)
 
@@ -756,6 +762,41 @@ def test_research_pi_settings_disable_compaction(sworld: SwarmWorld) -> None:
     assert all(call["agent_settings"] is None for call in sworld.calls() if call["name"] == "claude"), (
         "a Claude role carried a Pi settings file"
     )
+
+
+def test_claude_swarm_uses_caller_profile(sworld: SwarmWorld) -> None:
+    """Criterion 2. Planted fault: a Claude research seat drops the caller's selected profile.
+
+    The repository trio's Claude finder seat and the Opus roles (finder merge, sentence author,
+    judge) all ride the subscription endpoint, so every Claude call of the run receives the
+    world's selected profile, resolved absolute - and no Pi seat receives one at all.
+    """
+    sworld.complete()
+    assert sworld.run() == 0
+    calls = [call for call in sworld.calls() if call["name"] == "claude"]
+    assert calls, "the swarm started no Claude seat"
+    expected = str(Path(os.environ["CLAUDE_CONFIG_DIR"]).resolve())
+    for call in calls:
+        assert call["env"]["CLAUDE_CONFIG_DIR"] == expected, call["kind"]
+    for call in sworld.calls():
+        if call["name"] != "claude":
+            assert "CLAUDE_CONFIG_DIR" not in call["env"], (call["name"], call["kind"])
+
+
+def test_claude_swarm_omits_unset_profile(sworld: SwarmWorld, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 5 for the seats. Planted fault: an empty or unset value reaches a seat."""
+    for value in (None, ""):
+        if value is None:
+            monkeypatch.delenv("CLAUDE_CONFIG_DIR", raising=False)
+        else:
+            monkeypatch.setenv("CLAUDE_CONFIG_DIR", value)
+        sworld.rewind()
+        sworld.complete()
+        assert sworld.run() == 0
+        seats = [call for call in sworld.calls() if call["name"] == "claude"]
+        assert seats, f"the swarm started no Claude seat ({value!r})"
+        for call in seats:
+            assert "CLAUDE_CONFIG_DIR" not in call["env"], (repr(value), call["kind"])
 
 
 @pytest.mark.parametrize("klass", ["bounded", "spike"])
@@ -3342,7 +3383,8 @@ def test_amended_doctrine_and_research_roles_agree() -> None:
     # After the main sync (#157, ADR 0021) `modelle` is a set the runner orders by `anfragen_5h`, no longer a
     # three-id list: the original three stay in it, and the swarm block adds nothing to it. `longcat-2.0` left the
     # set on the maintainer's word of 2026-11-13 (too slow, bead coding-harness-363r.2), not through the swarm block.
-    assert {"deepseek-v4.1-flash", "mimo-v2.6-pro"} <= set(go["modelle"]), (
+    ladder = {model for model, record in go["modelle_terms"].items() if "review_ladder" in record["purposes"]}
+    assert {"deepseek-v4.1-flash", "mimo-v2.6-pro"} <= ladder, (
         "the review ladder lost a member; the swarm block changes it in no way"
     )
     block = data["research_swarm"]
@@ -3350,7 +3392,7 @@ def test_amended_doctrine_and_research_roles_agree() -> None:
         assert removed not in block, f"{removed} belongs to the removed Zen transport"
     assert all(endpoint["name"] != "opencode-free" for endpoint in data["endpunkte"]), "the Zen endpoint is gone"
     assert all(endpoint.get("abrechnung") != "free" for endpoint in data["endpunkte"]), "no free billing category"
-    stage2_swarm.validate_research_free_policy(block["online_free"])
+    stage2_swarm.validate_research_free_policy(stage2_swarm.model_admission.research_free_policy(data))
     assert block["judge"] == block["topic_author"] == "claude-opus-5-5"
     agents = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
     assert "so does phase 1 now (ADR 0020)" in agents
@@ -3494,7 +3536,8 @@ def test_dynamic_free_permission_is_public_only(role: str) -> None:
     data = _declaration()
     endpoint = "claude-code-plan" if role in {"finder_merge", "topic_author", "judge"} else "opencode-go"
     # Even when the declaration were to list the free id as an ordinary model, no seat or private role takes it.
-    next(e for e in data["endpunkte"] if e["name"] == "opencode-go")["modelle"].append("alpha-free")
+    go = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")
+    go["modelle_terms"]["alpha-free"] = {"purposes": ["research"]}
     assert stage2_swarm.invocation_problem(data, role, endpoint, "alpha-free", selected_free=["alpha-free"])
     assert stage2_swarm.invocation_problem(data, role, "opencode-go", "alpha-free", selected_free=["alpha-free"])
 
@@ -3508,11 +3551,29 @@ def test_selected_free_models_ride_only_the_public_role_under_the_policy() -> No
     assert problem(data, "online_free", "opencode-go", "alpha", selected_free=["alpha"]), "no -free suffix"
     assert problem(data, "online_free", "opencode", "alpha-free", selected_free=["alpha-free"]), "another provider"
     assert problem(data, "online_free", "claude-code-plan", "alpha-free", selected_free=["alpha-free"])
-    data["research_swarm"]["online_free"]["exclude"] = ["alpha-free"]
+    rule = next(e for e in data["endpunkte"] if e["name"] == "opencode-go")["free_stage"]
+    rule["exclude"] = _free_records("alpha-free")
     assert problem(data, "online_free", "opencode-go", "alpha-free", selected_free=["alpha-free"]), "exclude wins"
-    data["research_swarm"]["online_free"].update(exclude=[], include=["beta-free"])
-    assert problem(data, "online_free", "opencode-go", "alpha-free", selected_free=["alpha-free"]), "include narrows"
-    assert problem(data, "online_free", "opencode-go", "beta-free", selected_free=["beta-free"]) is None
+    rule.update(exclude=[], include=_free_records("extra-model"))
+    assert problem(data, "online_free", "opencode-go", "extra-model", selected_free=["extra-model"]) is None
+    assert problem(data, "online_free", "opencode-go", "alpha-free", selected_free=["alpha-free"]) is None, (
+        "an include adds; it never narrows"
+    )
+
+
+def _free_records(*ids: str) -> list[dict]:
+    return [{"id": ident, "date": "2026-12-08", "reason": "planted"} for ident in ids]
+
+
+def _free_rule(**changes: object) -> dict:
+    return {
+        "provider": "opencode-go",
+        "id_suffix": "-free",
+        "include": [],
+        "exclude": [],
+        "input": "implementation-diff",
+        **changes,
+    }
 
 
 @pytest.mark.parametrize(
@@ -3520,18 +3581,18 @@ def test_selected_free_models_ride_only_the_public_role_under_the_policy() -> No
     [
         None,
         {},
-        {"provider": "opencode", "suffix": "-free", "include": [], "exclude": []},
-        {"provider": "opencode-go", "suffix": "", "include": [], "exclude": []},
-        {"provider": "opencode-go", "suffix": "-free", "include": ["paid-flash"], "exclude": []},
-        {"provider": "opencode-go", "suffix": "-free", "include": [], "exclude": "a-free"},
-        {"provider": "opencode-go", "suffix": "-free", "include": ["a-free", "a-free"], "exclude": []},
-        {"provider": "opencode-go", "suffix": "-free", "include": [], "exclude": [], "extra": 1},
+        _free_rule(provider="opencode"),
+        _free_rule(id_suffix=""),
+        _free_rule(include=["paid-flash"]),
+        _free_rule(exclude="a-free"),
+        _free_rule(include=[{"id": "a-free", "date": "2026-12-08", "reason": "planted"}] * 2),
+        _free_rule(input="repository"),
     ],
 )
 def test_malformed_online_free_policy_is_a_declaration_fault(policy: object) -> None:
     # Criterion 39. Planted fault: a malformed or non-free policy reaches a launch instead of exit 2.
     data = _declaration()
-    data["research_swarm"]["online_free"] = policy
+    next(e for e in data["endpunkte"] if e["name"] == "opencode-go")["free_stage"] = policy
     roles = stage2_availability.research_roles(_selection(), data)
     with pytest.raises(stage2_swarm.ResearchCatalogError) as caught:
         stage2_swarm.role_launches(data, roles, [])
@@ -3791,7 +3852,8 @@ fx = _prep_fx
 
 def _free_policy(**changes: object):
     def edit(data: dict) -> None:
-        data["research_swarm"]["online_free"].update(changes)
+        go = next(entry for entry in data["endpunkte"] if entry["name"] == "opencode-go")
+        go["free_stage"].update({kind: _free_records(*ids) for kind, ids in changes.items()})
 
     return edit
 
@@ -3861,9 +3923,10 @@ def test_go_free_policy_filters_and_freezes_each_run(fx: PrepFixture) -> None:
     second = fx.receipt()["state"]["free"]
     assert second["selected"] == ["beta-free"]
     assert second["policy"]["exclude"] == ["alpha-free"]
+    # The shared include adds and never narrows: the suffix's ids stay members.
     fx.edit_declaration(_free_policy(include=["beta-free"]))
     assert fx.prepare() == 0
-    assert fx.receipt()["state"]["free"]["selected"] == ["beta-free"]
+    assert fx.receipt()["state"]["free"]["selected"] == ["alpha-free", "beta-free"]
     chosen = {call["model"] for call in fx.w.calls()}
     # The selected free members are probed (bead k9rw); a model the policy left out never is.
     assert not chosen & {"delta-free", "gamma-paid"}, "a model outside the free selection was probed"
