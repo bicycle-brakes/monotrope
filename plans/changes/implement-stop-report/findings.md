@@ -2156,3 +2156,16 @@ Reviewer session: codex 01a25fbe-02e0-7473-b5f5-725fad6e5d9f — a fresh session
 Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1509 files, 7403 commits, 12 rules.
 
 Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/implement-stop-report/plan.md, plans/changes/implement-stop-report/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1509 files, 7417 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F6-1 | MAJOR | SPEC | base | tests/test_stage2.py::test_implement_attempt_saves_protected_answer | The completed-call evidence test reads the saved file only after the run. It would pass if the runner saved the answer after verification, or omitted middle lines while retaining the checked first line and final protected token. Criterion 1 requires the full protected answer before post-call checks. Mechanism: evidence-save-test-gap (criterion 1) | Codex | taken — a new mechanism (the stop-snapshot finding F-1 did not return); the test must observe the saved answer at the moment the post-call checks start, byte for byte against the model's whole answer | — |
+
+Reviewed commit: ffac69b2ebcb7b3e434b6c111c1ec03aebe7e2ea
+
+Phase 6 verdict: codex 01a25ffa-4abe-7523-8186-5cfc5a48f7f2, 2026-12-10
+Reviewer session: codex 01a25ffa-4abe-7523-8186-5cfc5a48f7f2 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
