@@ -39458,7 +39458,7 @@ SCOPED_DOCTRINE = {
         "unless every row of the preceding `## Phase 6` block has Severity exactly `MINOR`",
         "A fresh full `make verify` of the committed head precedes every review",
     ),
-    "plans/changes/ladder-next-step/spec.md": (
+    "plans/changes/archive/2026-12-07-ladder-next-step/spec.md": (
         "a later re-check follows that change's scope rule",
         "The full verification precedes every phase-6 call",
     ),
