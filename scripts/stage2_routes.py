@@ -50,6 +50,7 @@ class Route:
     on: tuple[str, ...]
     label: str
     legacy_when: bool = False
+    step: str = ""
 
     @property
     def triple(self) -> tuple[str, str, str | None]:
@@ -220,4 +221,5 @@ class RouteWalk:
             self.index = decision.index if decision.index is not None else self.index
             self.used = 0
             route = self.route
-            self.announce(f"stage2: route {route.label} runs because {describe(self.last_event)}.")
+            step = f" for step {route.step}" if route.step else ""
+            self.announce(f"stage2: route {route.label}{step} runs because {describe(self.last_event)}.")

@@ -241,6 +241,18 @@ def test_unknown_fallback_event_is_rejected(tmp_path: Path) -> None:
     assert read.on == stage2_routes.ORDINARY and read.legacy_when
 
 
+def test_advance_notice_identifies_step_with_reused_route_label(tmp_path: Path) -> None:
+    root = plant(tmp_path, lambda _data: None)
+    registry = model_registry.load(root)
+    notes: list[str] = []
+    for step in ("draft", "repair"):
+        routes = registry.routes(step)
+        walk = stage2_routes.RouteWalk(routes, announce=notes.append)
+        labels(walk, ["check_failed"] * routes[0].attempts)
+    assert any("draft" in note and "codex-repair" in note for note in notes), notes
+    assert any("repair" in note and "codex-repair" in note for note in notes), notes
+
+
 def test_fallback_notice_uses_event_description(monkeypatch: pytest.MonkeyPatch) -> None:
     assert set(stage2_routes.DESCRIPTIONS) == set(stage2_routes.EVENTS)
     monkeypatch.setitem(stage2_routes.DESCRIPTIONS, "call_failed", "PLANTED-VOCABULARY-PROSE")

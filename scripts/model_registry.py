@@ -339,6 +339,7 @@ class Registry:
                     on=events,
                     label=item.get("label", stage2_routes.default_label(number)),
                     legacy_when=legacy and number > 1,
+                    step=name,
                 )
             )
         return found
