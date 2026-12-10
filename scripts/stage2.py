@@ -8620,8 +8620,10 @@ def restore_baseline(
                 shutil.rmtree(path)
             else:
                 path.unlink()
-        except OSError:
-            continue
+        except OSError as error:
+            return (
+                f"restoring the worktree to {baseline[:12]} failed (removing {relative}: {error}); discard it by hand."
+            )
         removed.append(relative.as_posix())
         parent = path.parent
         while parent not in (root, parent.parent):
@@ -14484,6 +14486,11 @@ def run_attempts(
                         saved = save_attempt(root, baseline, ctx.change, f"{verb}-attempt-{attempt}")
                     except OSError as save_error:
                         saved = f"saving the attempt failed ({save_error})"
+                    if verb == "implement" and saved.startswith("saving the attempt failed"):
+                        failure_type = Refused if isinstance(evidence_error, Refused) else CallFailed
+                        raise failure_type(
+                            f"{evidence_error}; {saved}; unsaved edits were left in the worktree"
+                        ) from evidence_error
                     if protect_lifecycle:
                         try:
                             # Measure recovery before generic input restoration removes the edits.

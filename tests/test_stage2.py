@@ -41559,3 +41559,44 @@ def test_doctrine_missing_review_prompt_marker_is_named() -> None:
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         places["review prompt gate"] = "The anchor was silently replaced."
     assert further_round_text_problems(places) == ["review prompt gate anchor is missing."]
+
+
+def test_implement_evidence_and_snapshot_failure_preserves_work(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    def fail_evidence(*_args, **_kwargs):
+        raise stage2.CallFailed("evidence write failed")
+
+    monkeypatch.setattr(stage2, "save_answer_evidence", fail_evidence)
+    monkeypatch.setattr(stage2, "save_attempt", lambda *_a, **_kw: "saving the attempt failed (disk full)")
+    script_work(world, "implement", [STOP_EARLIER_WORK], [GREEN])
+    assert world.run("implement") == 1
+    error = capsys.readouterr().err
+    assert "evidence write failed" in error and "saving the attempt failed" in error
+    assert (world.root / "src/app.py").read_text() == "value = 2\n"
+    assert (world.root / "src/notes.txt").read_text() == "kept\n"
+
+
+def test_implement_stop_ignored_removal_failure_is_failure(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (world.root / ".gitignore").write_text("ignored.pyc\n", encoding="utf-8")
+    git(world.root, "add", ".gitignore")
+    git(world.root, "commit", "--quiet", "-m", "ignore attempt file")
+
+    def unreadable(*_args, **_kwargs):
+        raise stage2.Refused("measurement unavailable")
+
+    monkeypatch.setattr(stage2, "attempt_has_work", unreadable)
+    stop_alone(world, plant={"ignored.pyc": "attempt"})
+    real_unlink = Path.unlink
+
+    def fail_unlink(path, *args, **kwargs):
+        if path.name == "ignored.pyc":
+            raise PermissionError("planted removal failure")
+        return real_unlink(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "unlink", fail_unlink)
+    assert world.run("implement") == 1
+    assert (world.root / "ignored.pyc").exists()
+    assert "planted removal failure" in capsys.readouterr().err

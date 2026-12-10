@@ -2224,8 +2224,8 @@ Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| F6-1 | MAJOR | MAINT | base | scripts/stage2.py | If saving an implement answer fails and saving the recovery snapshot also fails, the runner still restores the baseline. Tracked edits and new files from the attempt can be deleted without a recovery ref. The failed snapshot must prevent destructive restoration. Mechanism: evidence-failure-unsaved-restore; Choke point: `run_attempts` evidence-save failure handler | Codex | taken — when the answer save and the recovery snapshot both fail, run_attempts must not restore the baseline: the attempt's edits stay in the tree and the stop names the failed saves (Q-10) | — |
-| F6-2 | MAJOR | SPEC | base | scripts/stage2.py | If removing a newly created ignored file fails during baseline restoration, `restore_baseline` ignores the error and reports success. A stop then exits 4 even though the attempt’s file remains in the worktree. Mechanism: ignored-cleanup-failure; Choke point: `restore_baseline` (criterion 12) | Codex | taken — restore_baseline reports a failed removal of a new ignored file as a failed restoration, so the stop does not exit 4 while the file remains (criterion 12, Q-10) | — |
+| F6-1 | MAJOR | MAINT | base | scripts/stage2.py | If saving an implement answer fails and saving the recovery snapshot also fails, the runner still restores the baseline. Tracked edits and new files from the attempt can be deleted without a recovery ref. The failed snapshot must prevent destructive restoration. Mechanism: evidence-failure-unsaved-restore; Choke point: `run_attempts` evidence-save failure handler | Codex | fixed — tests/test_stage2.py::test_implement_evidence_and_snapshot_failure_preserves_work | — |
+| F6-2 | MAJOR | SPEC | base | scripts/stage2.py | If removing a newly created ignored file fails during baseline restoration, `restore_baseline` ignores the error and reports success. A stop then exits 4 even though the attempt’s file remains in the worktree. Mechanism: ignored-cleanup-failure; Choke point: `restore_baseline` (criterion 12) | Codex | fixed — tests/test_stage2.py::test_implement_stop_ignored_removal_failure_is_failure | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -2235,3 +2235,7 @@ Reviewed commit: 514c6114b93c6c91002644f524388086d2b78cfc
 
 Phase 6 verdict: codex 01a260e8-9f84-75e0-a0fe-47b92e55d092, 2026-12-10
 Reviewer session: codex 01a260e8-9f84-75e0-a0fe-47b92e55d092 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1568 files, 7544 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/implement-stop-report/plan.md, plans/changes/implement-stop-report/spec.md — unchanged
