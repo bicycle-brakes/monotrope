@@ -1046,7 +1046,7 @@ Go (`opencode-go` in `model-endpoints.yaml`) through Pi — **since ADR 0019
 exact version `tools/pi/package.json` pins — calling OpenCode Go's
 chat-completions address, and which
 model answers a round follows the free swarm, the selected paid Flash swarm,
-then the `modelle` set ordered by `anfragen_5h` descending (ties by id;
+then the `review_ladder` subgroup ordered by `anfragen_5h` descending (ties by id;
 missing values last), the paid ladder. The maintainer put the ladder to the
 loop alone on 2026-10-08 — after
 Codex's phase 6 found two real BLOCKERs in a change the loop had passed, as on
@@ -1143,7 +1143,7 @@ admission and cost values live in `model-endpoints.yaml`.
 | 3 Plan | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 2b |
 | 2a Spec review | **Opus 5.5** | effort `xhigh`, through Claude Code and `spec-review`, read-only tools |
 | 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through Claude Code and the runner, for every change, with one fresh writable Codex session after a failed post-run check |
-| 4b Review loop | **the swarms, then the ladder** | round 1: every model the `free_stage` rule selects from a forced live Pi catalog refresh of the `opencode-go` provider, in parallel, on the implementation diff alone with no tools; round 2: up to three cheapest reachable admitted paid members in parallel for availability-enabled runs (legacy declarations use `flash_swarm`); then one eligible `modelle` id per round by `anfragen_5h` descending (ties by id, missing values last) — through Pi, effort `max` (Pi clamps it to `high` for a rung that takes no `max`) |
+| 4b Review loop | **the swarms, then the ladder** | round 1: every model the `free_stage` rule selects from a forced live Pi catalog refresh of the `opencode-go` provider, in parallel, on the implementation diff alone with no tools; round 2: up to three cheapest reachable admitted paid members of the `flash` subgroup in parallel for availability-enabled runs (without the preparation, the first three in cost order; the `flash_swarm` list is legacy configuration no code reads); then one eligible `review_ladder` model per round by `anfragen_5h` descending (ties by id, missing values last) — through Pi, effort `max` (Pi clamps it to `high` for a rung that takes no `max`) |
 | 4b Triage | none (a local command) | a local runner command for the orchestrator's already-made decision: it records one row's `Status` in this worktree's loop record and calls no model; a test-only `taken` is refused without `taken — not a test — <reason>`, and `Broke a test` stays the repair's proof mark |
 | Repair after 4b and 6 | **gpt-6.1-terra** | a Codex attempt in the configured `workspace-write` sandbox, effort [`CODEX_EFFORTS["repair"]`](../scripts/stage2.py); one fresh Codex attempt after a failed post-run check, and Sonnet 5.5 at effort `medium` after two failed ones; no GLM credential (`repair`, ADR 0017) |
 | 6 Review | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["review"]`](../scripts/stage2.py), through the Codex CLI and `review`, a fresh Codex session |
@@ -1433,8 +1433,8 @@ into a shell. Thirteen verbs exist:
   gets no retry. No repository content is supplied and no review round is counted.
 - `review-loop` — one round of phase 4b, started through Pi; round 1 the
   free swarm the `free_stage` rule selects live, round 2 the three cheapest
-  reachable admitted models for an availability-enabled run (a legacy
-  declaration uses `flash_swarm`), then one eligible ladder rung each, until a
+  reachable admitted models for an availability-enabled run (without the
+  preparation, the first three in cost order), then one eligible ladder rung each, until a
   round is clean or the ladder is consumed (ADR 0021). Exit 0 means a round
   was written, or that a consumed ladder named its next step without writing
   a round (see below); exit 2 a refusal and exit 3 a loop that finished with
@@ -1495,7 +1495,8 @@ into a shell. Thirteen verbs exist:
   in `findings.md` starts a fresh read-only Codex session. The first phase-6
   review resumes a recorded Codex phase-2a session with `codex exec resume`;
   otherwise it starts fresh. It then releases the loop rows and has Codex
-  mark each one.
+  mark each one. Whether a re-check reads the whole change or the repair only
+  is stated under "What a phase-6 re-check reads".
 - `probe` — one call per discovered free model and per eligible rung of the
   ladder through Pi, the pinned version checked once first, the declaration
   and the leak check in front of each call; measures the address, writes no
@@ -1990,9 +1991,10 @@ run drops the free stage and the Flash swarm takes the round in the same
 call, with a notice naming each member and its error (bead
 coding-harness-pj98); the Flash round then has its own deadline, so that call
 can take two round limits. Any other failure still writes nothing. Round 2
-is the **Flash swarm**: the three cheapest reachable admitted models in
-parallel — the entry's eligible `flash_swarm` members only for a legacy
-declaration — with the paid rounds' read-only tools. The Flash swarm and the ladder rounds receive
+is the **Flash swarm**: the three cheapest reachable admitted models of the
+`flash` subgroup in parallel — without the preparation, the first three in cost
+order; the `flash_swarm` list is legacy configuration no code reads — with the
+paid rounds' read-only tools. The Flash swarm and the ladder rounds receive
 the full change diff, subject to the same shared 4000-line bound, not the free
 stage's implementation-only diff.
 One deadline of `REVIEWER_MINUTES` covers the round's members and every
@@ -2008,7 +2010,7 @@ it as its own work. Enforcing means a member runs inside a copy that holds only
 what it may see, with the filesystem — not the prompt — as the boundary; the
 `red_first` worktree shows the pattern, and `tmux`, `herdr` and `orca` are to be
 read as possible carriers of that isolation (bead `coding-harness-8df`). Every later round calls one eligible rung of the
-`modelle` ladder by `anfragen_5h` descending (ties by id, missing values last).
+`review_ladder` subgroup by `anfragen_5h` descending (ties by id, missing values last).
 A member that fails is named beside its round's rows; a round completes when at least one member answered, and an
 attempt whose every member failed completes no round and consumes no stage.
 A member whose answer is malformed — no six-cell row and not exactly `No finding.` — is asked once more with the
@@ -2041,7 +2043,8 @@ a phase-6 row); `triage`, `release-loop` (also
 without a completed round whose stages are consumed still refuses with exit 2.
 After the last repair, phase 6 follows as ever: a fresh full `make verify` and
 the independent reviewer's read of the whole diff, also when the loop's diff was
-cut, come before the release. The rows
+cut, come before the release. A later re-check may read the repair only
+("What a phase-6 re-check reads"). The rows
 go into a **loop record** outside the worktree and outside the git directory
 (`${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/<change>@<digest>/loop.md`),
 not into the repository: the phase-6 reviewer writes its verdict before it
@@ -2489,6 +2492,54 @@ inherits the path before it, and tests, the change folder's plans, untracked
 paths and directory grants are no places. Rows without a mechanism name,
 `not a test` rows and hand repairs keep their own routes.
 
+### What a phase-6 re-check reads
+
+The first phase-6 review reads the whole change. A re-check reads the repair
+only when every row of the preceding phase-6 block has Severity exactly
+`MINOR`, whatever its Status, and the repair can be established. Every other
+re-check reads the whole change (bead coding-harness-har2). A fresh full
+`make verify` of the committed head precedes every phase-6 call, scoped or
+not, and the session rules stay as they are.
+
+**The repair** is the non-merge commits on HEAD's first-parent chain after the
+preceding block's `Reviewed commit:`. A merge that `scripts/enqueue_pr.py`
+accepts as a clean merge of main is left out, measured against
+`refs/remotes/origin/main` as it stands, without a fetch. The reviewer gets the
+commit range, the list of changed files and the preceding block's `fixed` or
+`taken` rows, and judges whether each row's class is closed; no diff is written
+into the prompt. The guard-test instruction stays whole-change.
+
+**The whole change is read** when the preceding block has no row, a row that is
+not exactly `MINOR`, or an ambiguity row (also by its Finding cell); when a row
+or the `Reviewed commit:` line cannot be read; when the newest line beginning
+`## Phase 6` is not a heading of the form `## Phase 6 — <who>, <date>`; when the
+preceding verdict marked `disagree` on a released loop row; when the reviewed
+commit is not on HEAD's first-parent chain, or a later merge is not a clean
+merge of main; and when the repair changes the change's `spec.md` or
+`design.md`. Nothing is refused. The call line of every re-check says which it
+was: the range and files of a scoped one, or why it could not be narrowed.
+
+**Side findings.** A row of a scoped re-check whose `Where` names no file of the
+repair's file list is out of repair. Rows of a first review or of a
+whole-change re-check never are. The orchestrator fixes an out-of-repair
+`MINOR` finding in the change when a few lines by hand do it, whether or not
+that fix needs another phase-6 re-check. Otherwise, and
+only when the accepted-minor-limit conditions hold (display, messages or rare
+edge cases, never correctness or security; the pull request names the limit and
+the bead), it records the finding in the change's one collecting bead and marks
+the row `rejected — moved to bead <id>`, optionally followed by `: <reason>`. For
+such a larger finding, a fix that would need another phase-6 re-check counts as
+voiding an expensive review pass. `MAJOR`, `BLOCKER` and ineligible findings stay in the change. The
+gate `finding-duplicates` refuses a moved row that is not exactly `MINOR`, an
+ambiguity row, and a
+second collecting bead in one change. The rule below on a returning mechanism
+stays authoritative: a second finding of one mechanism is never disposed of as a
+side finding.
+
+**By hand.** The same scope rule applies by hand, to the night run's read-only
+sub-agent and to a spike's review: the orchestrator states the scope in its
+request and in the block it records. No runner check covers these two paths.
+
 ### When the same mechanism returns
 
 On 2026-10-27 three runner pull requests (#228, #250, #258) took 14 phase-6
@@ -2528,6 +2579,8 @@ When the orchestrator repairs a row itself instead of through `repair`
 (a held path, a one-line fix, a re-check row), three follow-ups are owed,
 each learned on the night of 2026-10-29/30:
 
+- **The re-check after it** reads what "What a phase-6 re-check reads" says:
+  a hand repair's commits are part of the repair like the runner's.
 - **The loop record learns the repair.** The orchestrator sets the row's
   status cell to `fixed — tests/<path>::<function>` (or `fixed — guard
   test — tests/<path>::<function>` or `fixed — not a test — <reason>`) and its `Broke a test` cell from the evidence, after a
@@ -2638,7 +2691,8 @@ day session would ask:
    orchestrator records unchanged, in the runner's form: the block ends
    with `Reviewed commit: <full sha of the reviewed head>` and, when no row
    is found, the line `Sonnet reported no finding.`, so
-   `scripts/enqueue_pr.py` reads it like a runner verdict. The step carries a note with the reason,
+   `scripts/enqueue_pr.py` reads it like a runner verdict. A re-check on this path follows
+   "What a phase-6 re-check reads", and the request and the block state its scope. The step carries a note with the reason,
    and the run continues. The runner automates this once bead
    coding-harness-m98e lands.
 2. **A further case of the same mechanism at a phase-6 re-check:** record

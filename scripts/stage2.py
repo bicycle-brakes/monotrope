@@ -209,6 +209,7 @@ import findings_reader  # noqa: E402
 import jobs  # noqa: E402
 import leakcheck  # noqa: E402
 import merge_guard  # noqa: E402
+import model_admission  # noqa: E402
 import next_step  # noqa: E402
 import plans_registry  # noqa: E402
 import research_records  # noqa: E402
@@ -224,7 +225,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # (endpoint, model, effort) - what the declaration must clear and the call pins.
 # The reviews have no fixed tuple: their model is the round's rung of the
-# `opencode-go` entry's ordered `modelle` list (the ladder, see `ladder`).
+# `opencode-go` entry's admitted `review_ladder` subgroup (the ladder, see `ladder`).
 GLM_FLASH = ("glm-coding-plan", "glm-5.3-flash", "max")
 # GLM 5.4 (5.3 until 2026-11-23; Z.ai launched 5.4, maintainer), not Flash — no glm-5.4-flash exists: the draft's fallback routes here (the repair did until ADR 0017), shared with stage2_runs.py.
 GLM = ("glm-coding-plan", "glm-5.4", "max")
@@ -232,7 +233,9 @@ GLM = ("glm-coding-plan", "glm-5.4", "max")
 # needs a dated, sourced `modelle_terms` record with `valid_until`, and no call runs after that UTC
 # day (bead coding-harness-dcu3). `opencode-go` keeps its fuller paid-terms rule (`terms_problem`).
 # Each endpoint maps to the subscription's name its expiry notice and refusal give (phase 6, F6-4a).
-SUBSCRIPTION_TERMS_ENDPOINTS = {"glm-coding-plan": "Z.ai"}
+SUBSCRIPTION_TERMS_ENDPOINTS = model_admission.SUBSCRIPTION_TERMS_ENDPOINTS
+# The Flash swarm of a run without an availability preparation (model-registry-admission, criterion 16).
+FLASH_SIZE = model_admission.FLASH_SIZE
 HAIKU = ("claude-code-plan", "claude-haiku-5-5", None)
 SONNET = ("claude-code-plan", "claude-sonnet-5-5", "medium")
 # Codex's reasoning effort, one entry per runner verb (bead coding-harness-yzk): draft and
@@ -1513,7 +1516,7 @@ def mechanism_suffix(finding: str) -> tuple[str, str | None] | None:
     )
 
 
-def mechanism_exempt(cells: list[str]) -> bool:
+def mechanism_exempt(cells: list[str], header: tuple[str, ...] | None = None) -> bool:
     """Whether a row reports no failure mechanism and needs no name: an ambiguity finding.
 
     The Severity cell begins with the ambiguity mark or `AMBIGUITY`, or the Finding
@@ -1521,7 +1524,7 @@ def mechanism_exempt(cells: list[str]) -> bool:
     existing open-ambiguity detection, applied to the exemption.
     """
     severity = cells[1].strip().lower()
-    finding = cells[5].lstrip().lower()
+    finding = findings_reader.finding_cell(cells, header).lstrip().lower()
     return (
         severity.startswith("ambiguity")
         or severity.startswith(AMBIGUITY_MARK.lower())
@@ -2057,6 +2060,8 @@ class Context:
     bead: str
     models_store: dict | None = None
     go_admission: Callable[[Path, str], str | None] | None = None
+    # The Go purpose subgroup this context's calls are admitted for.
+    purpose: str = "review_ladder"
 
     @property
     def findings(self) -> Path:
@@ -2078,14 +2083,17 @@ def entry_problem(root: Path, endpoint: str) -> str | None:
     discovery starts: a broken declaration starts no foreign program, the
     catalog calls included.
     """
-    try:
-        data = yaml.safe_load((root / "model-endpoints.yaml").read_text(encoding="utf-8")) or {}
-    except (OSError, UnicodeDecodeError, yaml.YAMLError):
-        return "model-endpoints.yaml cannot be read"
-    found = next((e for e in data.get("endpunkte") or [] if isinstance(e, dict) and e.get("name") == endpoint), None)
+    data = model_admission.read(root)
+    if isinstance(data, str):
+        return data
+    found = model_admission.endpoint_of(data, endpoint)
     if found is None:
         return f"model-endpoints.yaml declares no endpoint {endpoint}"
-    if not isinstance(found.get("modelle"), list) or not found["modelle"]:
+    if endpoint == OPENCODE:
+        listed = found.get("modelle_terms")
+        if not isinstance(listed, dict) or not listed:
+            return f"the endpoint {endpoint} lists no model"
+    elif not isinstance(found.get("modelle"), list) or not found["modelle"]:
         return f"the endpoint {endpoint} lists no model"
     allowed = found.get("darf_sehen")
     if not isinstance(allowed, list) or "framework" not in allowed:
@@ -2103,16 +2111,13 @@ def excluded_problem(root: Path, model: str) -> str | None:
     without a decision. One predicate (`stage2_swarm.exclusion_problem`), read by the free class, the paid
     declaration and every research path, with each research role checking its own data class (PR #208).
     """
-    import stage2_swarm
-
-    try:
-        data = yaml.safe_load((root / "model-endpoints.yaml").read_text(encoding="utf-8")) or {}
-    except (OSError, UnicodeDecodeError, yaml.YAMLError):
-        return "model-endpoints.yaml cannot be read"
-    return stage2_swarm.exclusion_problem(data, model)
+    data = model_admission.read(root)
+    if isinstance(data, str):
+        return data
+    return model_admission.exclusion_problem(data, model)
 
 
-def declaration_problem(root: Path, endpoint: str, model: str) -> str | None:
+def declaration_problem(root: Path, endpoint: str, model: str, purpose: str = "review_ladder") -> str | None:
     """Why the declaration does not clear this endpoint and model for framework content, or None.
 
     For the `opencode-go` endpoint a model is also refused while its data terms
@@ -2120,60 +2125,23 @@ def declaration_problem(root: Path, endpoint: str, model: str) -> str | None:
     no paid or interactive call runs on unread terms. For a subscription
     endpoint (`SUBSCRIPTION_TERMS_ENDPOINTS`, the Z.ai plan) a model is refused
     without a dated, sourced record or after its `valid_until` day (bead
-    coding-harness-dcu3).
+    coding-harness-dcu3). The decision is `model_admission.decide`; on
+    `opencode-go` the model must be a member of the requested `purpose`.
     """
-    try:
-        data = yaml.safe_load((root / "model-endpoints.yaml").read_text(encoding="utf-8")) or {}
-    except (OSError, UnicodeDecodeError, yaml.YAMLError):
-        return "model-endpoints.yaml cannot be read"
-    found = next((e for e in data.get("endpunkte") or [] if isinstance(e, dict) and e.get("name") == endpoint), None)
-    if found is None:
-        return f"model-endpoints.yaml declares no endpoint {endpoint}"
-    excluded = excluded_problem(root, model)
-    if excluded:
-        return excluded
-    if model not in (found.get("modelle") or []):
-        return f"the endpoint {endpoint} does not list the model {model}"
-    if endpoint == OPENCODE:
-        problem = terms_problem(found, model)
-        if problem:
-            return problem
-    elif endpoint in SUBSCRIPTION_TERMS_ENDPOINTS:
-        problem = subscription_terms_problem(found, model)
-        if problem:
-            return problem
-    allowed = found.get("darf_sehen")
-    # A list, not a string: `"framework" in "not-framework"` would be true (phase 6 of stage2-session, F-4).
-    if not isinstance(allowed, list) or "framework" not in allowed:
-        return f"the endpoint {endpoint} may not see framework content"
-    residency = found.get("residenz")
-    if not isinstance(residency, str) or not residency.strip() or residency == "nicht-erklaert":
-        return f"the endpoint {endpoint} states no data residency"
-    return None
+    return model_admission.decide(
+        model_admission.read(root), endpoint, model, purpose=purpose, terms=True, today=terms_today
+    )
 
 
 def public_declaration_problem(root: Path, endpoint: str, model: str) -> str | None:
     """Why the declaration does not clear this endpoint and model for public-web data, or None.
 
-    The swarm's free researchers are the only role on the public class (ADR 0020
-    draft): the endpoint must be cleared for `public-web` and nothing else, and
-    the model must be listed. Unknown residency does not refuse here - it is
-    what the declaration honestly records - while the framework check above
-    still refuses every public-only endpoint and every residency it cannot
-    read (spec, criterion 11).
+    The endpoint must be cleared for `public-web` and nothing else, the model
+    must be listed and the residency stated, as for every data class.
     """
-    try:
-        data = yaml.safe_load((root / "model-endpoints.yaml").read_text(encoding="utf-8")) or {}
-    except (OSError, UnicodeDecodeError, yaml.YAMLError):
-        return "model-endpoints.yaml cannot be read"
-    found = next((e for e in data.get("endpunkte") or [] if isinstance(e, dict) and e.get("name") == endpoint), None)
-    if found is None:
-        return f"model-endpoints.yaml declares no endpoint {endpoint}"
-    if model not in (found.get("modelle") or []):
-        return f"the endpoint {endpoint} does not list the model {model}"
-    if found.get("darf_sehen") != ["public-web"]:
-        return f"the endpoint {endpoint} is not cleared for public-web data only"
-    return None
+    return model_admission.decide(
+        model_admission.read(root), endpoint, model, data_class="public-web", public_only=True
+    )
 
 
 def _artefact_bead(path: Path) -> str | None:
@@ -2214,6 +2182,7 @@ def preflight(
     bead_file: str = "spec.md",
     required: tuple[str, ...] = (),
     admission_problem: Callable[[Path, str], str | None] | None = None,
+    purpose: str = "review_ladder",
 ) -> Context:
     """The refusals that precede everything else: change, artefacts and declaration.
 
@@ -2234,11 +2203,11 @@ def preflight(
     problem = (
         admission_problem(root, endpoint[1])
         if admission_problem is not None
-        else declaration_problem(root, endpoint[0], endpoint[1])
+        else declaration_problem(root, endpoint[0], endpoint[1], purpose)
     )
     if problem:
         raise Refused(problem)
-    return Context(root, change, folder, bead, go_admission=admission_problem)
+    return Context(root, change, folder, bead, go_admission=admission_problem, purpose=purpose)
 
 
 def findings_header(ctx: Context, producer: str) -> str:
@@ -2296,7 +2265,7 @@ def checked_prompt(
     problem = (
         admission_problem(ctx.root, endpoint[1])
         if admission_problem is not None
-        else declaration_problem(ctx.root, endpoint[0], endpoint[1])
+        else declaration_problem(ctx.root, endpoint[0], endpoint[1], ctx.purpose)
     )
     if problem:
         raise AdmissionRefused(problem)
@@ -2309,17 +2278,18 @@ def checked_prompt(
     problem = (
         admission_problem(ctx.root, endpoint[1])
         if admission_problem is not None
-        else declaration_problem(ctx.root, endpoint[0], endpoint[1])
+        else declaration_problem(ctx.root, endpoint[0], endpoint[1], ctx.purpose)
     )
     if problem:
         raise Refused(problem)
     return result
 
 
-def call_line(verb: str, endpoint: tuple[str, str, str | None], result) -> str:
+def call_line(verb: str, endpoint: tuple[str, str, str | None], result, reason: str | None = None) -> str:
     """The one audit line of one checked call."""
+    why = f" · reason {reason}" if reason else ""
     return (
-        f"Stage-2 call, {today()}: {verb} · endpoint {endpoint[0]} · model {endpoint[1]} · "
+        f"Stage-2 call, {today()}: {verb} · endpoint {endpoint[0]} · model {endpoint[1]}{why} · "
         f"leak check clean over {result.files} files, {result.commits} commits, {result.rules} rules."
     )
 
@@ -2330,12 +2300,13 @@ def begin_call(
     endpoint: tuple[str, str, str | None],
     prompt: str,
     admission_problem: Callable[[Path, str], str | None] | None = None,
+    reason: str | None = None,
 ) -> None:
     """The admission, the leak check and the call line - for this one call, immediately before it."""
     result = checked_prompt(ctx, endpoint, prompt, admission_problem)
     if not ctx.findings.exists():
         ctx.findings.write_text(findings_header(ctx, producer_for(endpoint)), encoding="utf-8")
-    append(ctx.findings, call_line(verb, endpoint, result))
+    append(ctx.findings, call_line(verb, endpoint, result, reason))
 
 
 def begin_work_call(
@@ -2416,9 +2387,7 @@ def endpoint_entry(root: Path) -> dict:
 
 def _terms(entry: dict, model: str) -> dict:
     """The model's record in `modelle_terms`, or an empty dict without one."""
-    terms = entry.get("modelle_terms")
-    record = terms.get(model) if isinstance(terms, dict) else None
-    return record if isinstance(record, dict) else {}
+    return model_admission.terms_record(entry, model)
 
 
 def terms_today() -> dt.date:
@@ -2431,21 +2400,6 @@ def terms_today() -> dt.date:
     return clock_now().utc.date()
 
 
-def _valid_until(record: dict) -> tuple[dt.date | None, str]:
-    """The record's parsed `valid_until`, or why it is not a usable end date.
-
-    Only a quoted ISO calendar date counts (spec, terms): a missing value, a
-    YAML-native date, a timestamp and a malformed or impossible calendar date
-    are all refused, never repaired or inferred (fail closed).
-    """
-    value = record.get("valid_until")
-    if value is None:
-        return None, "valid_until is missing"
-    if not isinstance(value, str) or not DATE_ONLY.fullmatch(value) or not _valid_date(value):
-        return None, "valid_until is not a quoted ISO date YYYY-MM-DD"
-    return dt.date.fromisoformat(value), ""
-
-
 def terms_problem(entry: dict, model: str) -> str | None:
     """Why the paid model's data terms are unread or no longer valid, or None when it is admitted.
 
@@ -2455,16 +2409,7 @@ def terms_problem(entry: dict, model: str) -> str | None:
     model out and names its reason for the handover (ADR 0021, decision 5).
     The declared dates rule: the runner never infers, extends or renews one.
     """
-    record = _terms(entry, model)
-    problem = _reading_problem(record, model)
-    if problem:
-        return problem
-    retention = record.get("aufbewahrung")
-    if not isinstance(retention, str) or not retention.strip():
-        return f"the model {model} has no retention reading (aufbewahrung missing or unreadable)"
-    if record.get("training") != "Not used":
-        return f"the model {model} has disallowed or unread training terms (training must be Not used)"
-    return _expiry_problem(record, model)
+    return model_admission.terms_problem(entry, model, terms_today)
 
 
 def subscription_terms_problem(entry: dict, model: str) -> str | None:
@@ -2477,41 +2422,7 @@ def subscription_terms_problem(entry: dict, model: str) -> str | None:
     record refuses: the endpoint is in `SUBSCRIPTION_TERMS_ENDPOINTS`, so silence
     admits nothing.
     """
-    record = _terms(entry, model)
-    subscription = SUBSCRIPTION_TERMS_ENDPOINTS.get(str(entry.get("name")), str(entry.get("name")))
-    expired = f"the {subscription} subscription for {model} expired on {{expiry}}; no further call runs on it"
-    return _reading_problem(record, model) or _expiry_problem(record, model, expired)
-
-
-def _reading_problem(record: dict, model: str) -> str | None:
-    """Why the record is a dated skip or no dated, sourced reading, or None."""
-    if record.get("uebersprungen"):
-        reason = record.get("grund") or "reason not stated"
-        return f"the model {model} was skipped on {record.get('uebersprungen')}: {reason}"
-    # Fail closed: an empty skip marker counts as absent only beside a valid
-    # reading date, and `gelesen` must be an ISO date, not any truthy value.
-    gelesen = record.get("gelesen")
-    if not isinstance(gelesen, str) or not DATE_ONLY.fullmatch(gelesen) or not _valid_date(gelesen):
-        return f"the model {model} has no dated reading of its data terms (gelesen is not an ISO date YYYY-MM-DD)"
-    if not record.get("quelle"):
-        return f"the model {model} has no dated reading of its data terms (gelesen/quelle missing)"
-    return None
-
-
-def _expiry_problem(record: dict, model: str, expired: str | None = None) -> str | None:
-    """Why the record has no usable end date or is past it (UTC), or None.
-
-    `expired`, when given, is the refusal past the end date with an `{expiry}` field;
-    without it the paid-terms wording stands.
-    """
-    expiry, why = _valid_until(record)
-    if expiry is None:
-        return f"the model {model} has no usable terms expiry ({why}); the reading grants no admission"
-    if expiry < terms_today():
-        if expired is not None:
-            return expired.format(expiry=expiry.isoformat())
-        return f"the model {model}'s data terms expired on {expiry.isoformat()}; the reading admits no further call"
-    return None
+    return model_admission.subscription_terms_problem(entry, model, terms_today)
 
 
 def subscription_terms_warnings(root: Path, endpoint: str, model: str) -> list[str]:
@@ -2606,8 +2517,8 @@ def terms_warnings(entry: dict, notice: str | None = None) -> list[str]:
     """
     today = terms_today()
     warnings = []
-    for model in dict.fromkeys(str(model) for model in entry.get("modelle") or []):
-        expiry, _why = _valid_until(_terms(entry, model))
+    for model in dict.fromkeys(model_admission.declared_ids(entry)):
+        expiry, _why = model_admission.valid_until(_terms(entry, model))
         if expiry is None:
             continue
         days = (expiry - today).days
@@ -2651,9 +2562,10 @@ def dispatch_go(
     if verdict.problem:
         raise Refused(verdict.problem)
     entry = endpoint_entry(root)
-    paid = model in (entry.get("modelle") or []) or model in (entry.get("modelle_terms") or {})
+    paid = model in model_admission.declared_ids(entry)
     if paid or admission is None:
-        warnings = terms_warnings({**entry, "modelle": [model]})
+        # One model's notice: an unnamed entry reads exactly the `modelle` given here.
+        warnings = terms_warnings({"modelle": [model], "modelle_terms": entry.get("modelle_terms")})
         retain_terms_warnings(warnings)
         for warning in warnings:
             print(f"Terms warning: {warning}")
@@ -2688,21 +2600,15 @@ def dispatch_go(
 
 def request_value(entry: dict, model: str) -> float | None:
     """The model's declared cost value `anfragen_5h` (requests per 5 hours, more is cheaper), or None when absent or unusable."""
-    value = _terms(entry, model).get("anfragen_5h")
-    if isinstance(value, bool) or not isinstance(value, int | float) or value <= 0:
-        return None
-    return float(value)
+    return model_admission.request_value(entry, model)
 
 
 def ordered_models(entry: dict, models: list[str]) -> list[str]:
     """The models cheapest first: `anfragen_5h` descending, ties by id, a model without the value last (Q-13).
 
-    `modelle` is a set: its declared order does not count.
+    The declared order does not count.
     """
-    return sorted(
-        set(models),
-        key=lambda model: (request_value(entry, model) is None, -(request_value(entry, model) or 0.0), model),
-    )
+    return model_admission.ordered_models(entry, models)
 
 
 def unvalued_models(entry: dict, models: list[str]) -> list[str]:
@@ -2729,17 +2635,17 @@ def unread_catalog_ids(entry: dict, free_state: dict) -> list[str]:
 
 
 def cheapest_notice(entry: dict, ladder_ids: list[str], flash: list[str]) -> str | None:
-    """A notice when the hand-kept Flash swarm is not the three admitted models with the highest `anfragen_5h`, else None.
+    """A notice when a run's Flash swarm is not the three admitted models with the highest `anfragen_5h`, else None.
 
-    A notice, not a refusal: the maintainer keeps the list (Q-13), and the
-    runner never changes it.
+    A notice, not a refusal: a snapshot or a reachability result may differ, and
+    the runner never changes it.
     """
     cheapest = [model for model in ladder_ids if request_value(entry, model) is not None][:3]
     if set(flash) == set(cheapest):
         return None
     return (
-        f"flash_swarm [{', '.join(flash)}] differs from the three cheapest admitted models "
-        f"[{', '.join(cheapest)}] by anfragen_5h; the list stays as declared"
+        f"the Flash swarm [{', '.join(flash)}] differs from the three cheapest admitted models "
+        f"[{', '.join(cheapest)}] by anfragen_5h; the run's swarm stays"
     )
 
 
@@ -2754,76 +2660,51 @@ def ladder(root: Path) -> list[str]:
     named (ADR 0021, decision 5).
     """
     entry = endpoint_entry(root)
-    models = [str(model) for model in entry.get("modelle") or []]
-    eligible = [model for model in models if paid_problem(root, entry, model) is None]
+    eligible = [model for model in review_members(root, entry) if paid_problem(root, entry, model) is None]
     return ordered_models(entry, eligible)
 
 
+def review_members(root: Path, entry: dict) -> list[str]:
+    """The declared `review_ladder` members, skipped records included; unusable purpose tags refuse."""
+    data = model_admission.read(root)
+    problem = data if isinstance(data, str) else model_admission.purpose_problem(data)
+    if problem:
+        raise Refused(problem)
+    try:
+        return model_admission.members(entry, "review_ladder")
+    except model_admission.DeclarationError as error:
+        raise Refused(str(error)) from None
+
+
 def paid_problem(root: Path, entry: dict, model: str) -> str | None:
-    """Why a declared paid model is not eligible: its terms, or an `ausgeschlossen` entry naming it (DL-B-2)."""
-    return terms_problem(entry, model) or excluded_problem(root, model)
+    """Why a declared paid model is not eligible: an `ausgeschlossen` entry naming it (DL-B-2), or its terms."""
+    return model_admission.decide(
+        model_admission.read(root),
+        OPENCODE,
+        model,
+        entry=entry,
+        membership=None,
+        terms=True,
+        today=terms_today,
+        clearance=False,
+        residency=False,
+    )
 
 
 def skipped_models(root: Path) -> list[str]:
     """The declared paid models that are not eligible, each named with its reason (ADR 0021, decision 5)."""
     entry = endpoint_entry(root)
     named = []
-    declared = [str(model) for model in entry.get("modelle") or []]
-    for model in dict.fromkeys([*declared, *(entry.get("flash_swarm") or [])]):
-        problem = paid_problem(root, entry, model) if model in declared else "not a declared paid model"
+    for model in review_members(root, entry):
+        problem = paid_problem(root, entry, model)
         if problem is not None:
             named.append(f"{model} ({problem})")
     return named
 
 
-def flash_problem(entry: dict) -> str | None:
-    """Why the entry's `flash_swarm` cannot be the second round's membership, or None.
-
-    The swarm is a subset of the eligible paid models, each named once (spec,
-    criterion 8): a model that is skipped or undeclared cannot review in it.
-    """
-    flash = entry.get("flash_swarm")
-    if flash is None:
-        return "the endpoint declares no flash_swarm"
-    if not isinstance(flash, list) or not all(isinstance(model, str) and model for model in flash):
-        return "flash_swarm must be a list of model ids"
-    if len(set(flash)) != len(flash):
-        return "flash_swarm names a model twice"
-    return None
-
-
 # ---------------------------------------------------------------------------
 # The free stage: rule, admission, live discovery, the bounded diff
 # ---------------------------------------------------------------------------
-
-
-DATE_ONLY = re.compile(r"\d{4}-\d{2}-\d{2}")
-
-
-def _valid_date(text: str) -> bool:
-    try:
-        dt.date.fromisoformat(text)
-    except ValueError:
-        return False
-    return True
-
-
-def _exception_problem(kind: str, record) -> str | None:
-    """Why one include/exclude record of the free rule is not usable, or None.
-
-    An exception is a decision: it carries the id, the date it was made and the
-    reason. An entry without one of the three is not an intentional exclusion
-    or inclusion (spec, criterion 5).
-    """
-    if not isinstance(record, dict):
-        return f"an entry of the free rule's {kind} list must be a record with id, date and reason"
-    for name in ("id", "date", "reason"):
-        value = record.get(name)
-        if not isinstance(value, str) or not value.strip():
-            return f"an entry of the free rule's {kind} list has no {name}"
-    if not DATE_ONLY.fullmatch(record["date"]) or not _valid_date(record["date"]):
-        return f"the free rule's {kind} entry for {record['id']} has no ISO date (YYYY-MM-DD)"
-    return None
 
 
 def free_rule_problems(entry: dict) -> list[str]:
@@ -2834,35 +2715,7 @@ def free_rule_problems(entry: dict) -> list[str]:
     or an include list to select from, exceptions carry id, date and reason,
     and the input is the implementation diff and nothing else.
     """
-    rule = entry.get("free_stage")
-    if not isinstance(rule, dict):
-        return ["the endpoint declares no usable free_stage rule"]
-    problems = []
-    provider = rule.get("provider")
-    if not isinstance(provider, str) or not provider.strip():
-        problems.append("the free rule names no provider")
-    elif provider == ZEN:
-        problems.append("the free rule may not select the Zen provider")
-    elif provider != OPENCODE:
-        problems.append(f"the free rule provider must equal the launch provider {OPENCODE}")
-    suffix = rule.get("id_suffix", "")
-    if not isinstance(suffix, str):
-        problems.append("the free rule's id_suffix is no string")
-    includes = rule.get("include") or []
-    if not suffix and not includes:
-        problems.append("the free rule would select nothing: give an id_suffix or an include list")
-    for kind in ("include", "exclude"):
-        entries = rule.get(kind) or []
-        if not isinstance(entries, list):
-            problems.append(f"the free rule's {kind} list is no list")
-            continue
-        for record in entries:
-            problem = _exception_problem(kind, record)
-            if problem:
-                problems.append(problem)
-    if rule.get("input") != "implementation-diff":
-        problems.append("the free rule's input must be implementation-diff")
-    return problems
+    return model_admission.free_rule_problems(entry)
 
 
 def free_rule(root: Path) -> dict:
@@ -2887,25 +2740,13 @@ def free_admission_problem(root: Path, model: str, selected: list[str]) -> str |
     problems = free_rule_problems(entry)
     if problems:
         return "; ".join(problems)
-    allowed = entry.get("darf_sehen")
-    if not isinstance(allowed, list) or "framework" not in allowed:
-        return f"the endpoint {OPENCODE} may not see framework content"
-    residency = entry.get("residenz")
-    if not isinstance(residency, str) or not residency.strip() or residency == "nicht-erklaert":
-        return f"the endpoint {OPENCODE} states no data residency"
-    # The per-id vetoes (declaration exclusion, paid admission) are the shared component's, read from the
-    # declaration as it stands now, never from the frozen selection.
-    veto = stage2_free.model_veto(
-        model,
-        paid=[str(item) for item in entry.get("modelle") or []],
-        exclusion=lambda ident: excluded_problem(root, ident),
-        plain=False,
-    )
-    if veto:
-        return veto.reason if veto.kind == "excluded" else f"the model {model} is {veto.reason}"
+    if model in model_admission.free_policy(entry["free_stage"]).exclude:
+        return f"{model} is excluded by the free selection policy"
     if model not in selected:
         return f"the model {model} is not in this run's discovered free selection"
-    return None
+    # Exclusion, paid admission, clearance and residency are the shared decision's, read from the
+    # declaration as it stands now, never from the frozen selection.
+    return model_admission.decide(model_admission.read(root), OPENCODE, model, membership="free")
 
 
 def parse_catalog(output: str) -> list[dict]:
@@ -2938,13 +2779,7 @@ MODEL_ID = stage2_free.MODEL_ID
 
 def free_policy(rule: dict) -> stage2_free.Policy:
     """The review loop's `free_stage` rule as the shared free policy: its includes add to the suffix's ids."""
-    return stage2_free.Policy(
-        provider=rule["provider"],
-        suffix=rule.get("id_suffix", ""),
-        include=tuple(str(record["id"]) for record in rule.get("include") or []),
-        exclude=tuple(str(record["id"]) for record in rule.get("exclude") or []),
-        include_adds=True,
-    )
+    return model_admission.free_policy(rule)
 
 
 def free_selection(
@@ -2958,12 +2793,12 @@ def free_selection(
     """The free members and drops of the fresh catalog, decided by the shared selection (DL-B-2, DL-B-7).
 
     A candidate is an id of the rule's provider that its suffix or include would select. An id outside
-    `MODEL_ID` is dropped, and so is one an `ausgeschlossen` entry names or one the entry declares paid
-    in `modelle`: a shipped catalog id can carry the free suffix and still be a paid model, and the
+    `MODEL_ID` is dropped, and so is one an `ausgeschlossen` entry names or one the central list
+    holds: a shipped catalog id can carry the free suffix and still be a paid model, and the
     declaration leaves that id out, not the whole stage (bead coding-harness-vku6). The paid and
     exclusion check is the one research uses as well (bead coding-harness-wb40).
     """
-    paid = [str(item) for item in endpoint_entry(root).get("modelle") or []]
+    paid = model_admission.declared_ids(endpoint_entry(root))
     candidates = [
         stage2_free.Candidate(row["provider"], row["model"], (definitions or {}).get(row["model"])) for row in catalog
     ]
@@ -5244,9 +5079,10 @@ def run_fallback_review(
             f"the spec review's fallback endpoint must be {OPENCODE}, where the runner's Pi reviews; "
             f"{endpoint[0]} is not."
         )
-    problem = terms_problem(endpoint_entry(ctx.root), endpoint[1])
+    problem = declaration_problem(ctx.root, endpoint[0], endpoint[1], "spec_review_fallback")
     if problem is not None:
         raise CallFailed(f"the fallback review is not admitted on its declared terms: {problem}")
+    ctx.purpose = "spec_review_fallback"
     require_committed_review_spec(ctx.root, ctx.change)
     commit = _git_output(ctx.root, "rev-parse", "HEAD").strip()
     body = spec_body_bytes(ctx.folder / "spec.md")
@@ -6107,6 +5943,166 @@ def require_fresh_full_verification(root: Path, change: str) -> str:
     return head
 
 
+WHOLE_CHANGE_SCOPE = "Scope of this review: the whole change."
+
+
+@dataclass(frozen=True)
+class ReviewScope:
+    """What one phase-6 call reads: the instruction for the reviewer and the note for its call line."""
+
+    instruction: str = WHOLE_CHANGE_SCOPE
+    note: str | None = None  # None on a first review, which has no scope to explain
+
+
+class WholeChange(Exception):
+    """Why a re-check cannot be narrowed to its repair."""
+
+
+def _preceding_phase6_block(text: str) -> tuple[str, list[list[str]], int]:
+    """(reviewed commit, rows, heading line) of the newest phase-6 block, read by the strict grammar.
+
+    The heading grammar is the findings reader's. When the newest line that begins `## Phase 6` is
+    not that block's heading, or a row or the reviewed commit cannot be read, nothing is narrowed.
+    """
+    lines = list(findings_reader.scan(text))
+    headings = [
+        line.position
+        for line in lines
+        if line.kind == "heading" and not line.setext and findings_reader.heading_kind(line.heading) == "phase6"
+    ]
+    by_prefix = [
+        number
+        for number, raw in enumerate(findings_reader.physical_lines(text), start=1)
+        if raw.startswith("## Phase 6")
+    ]
+    if not headings or by_prefix[-1:] != headings[-1:]:
+        raise WholeChange("the newest `## Phase 6` line is not a heading of the form `## Phase 6 — <who>, <date>`")
+    start = headings[-1]
+    end = next(
+        (line.position for line in lines if line.position > start and line.kind in ("kept", "heading")), len(lines) + 1
+    )
+    section = "\n".join(findings_reader.physical_lines(text)[start - 1 : end - 1])
+    parsed = findings_reader.parse_findings(section, change="", path="findings.md")
+    if parsed.gaps:
+        raise WholeChange("a row of the preceding phase-6 block cannot be read")
+    records = parsed.blocks[0].rows
+    rows = [record.cells for record in records]
+    if not rows:
+        raise WholeChange("the preceding phase-6 block has no finding row")
+    serious = [
+        record.cells[0]
+        for record in records
+        if record.cells[1] != "MINOR" or mechanism_exempt(record.cells, record.header)
+    ]
+    if serious:
+        raise WholeChange(
+            f"the preceding round has a row that is not exactly MINOR or is an ambiguity: {', '.join(serious)}"
+        )
+    commit_line = re.compile(rf"{re.escape(REVIEWED_COMMIT_KEY)}([0-9a-f]{{40}})[ \t]*")
+    reviewed = [
+        match.group(1) for line in lines if start < line.position < end and (match := commit_line.fullmatch(line.raw))
+    ]
+    if len(reviewed) != 1:
+        raise WholeChange("the preceding phase-6 block has no single readable `Reviewed commit:` line")
+    return reviewed[0], rows, start
+
+
+def _disputed_loop_rows(text: str, after: int) -> list[str]:
+    """The released marks belonging to the preceding phase-6 verdict."""
+    lines = list(findings_reader.scan(text))
+    end = next(
+        (
+            line.position
+            for line in lines
+            if line.position > after and line.kind == "heading" and (line.heading or "").startswith("## Phase 6")
+        ),
+        len(findings_reader.physical_lines(text)) + 1,
+    )
+    section = "\n".join(findings_reader.physical_lines(text)[after : end - 1])
+    parsed = findings_reader.parse_findings(section, change="", path="findings.md")
+    if parsed.gaps:
+        raise WholeChange("released loop rows cannot be read completely")
+    latest: dict[str, str] = {}
+    for block in parsed.blocks:
+        if block.kind == "released":
+            for row in block.rows:
+                latest[row.cells[0]] = row.cells[-1]
+    return [row for row, mark in latest.items() if mark.strip().lower().startswith("disagree")]
+
+
+def _repair_files(root: Path, change: str, reviewed: str, head: str) -> list[str]:
+    """The files of the non-merge commits on HEAD's first-parent chain after the reviewed commit.
+
+    A merge stays out only when the admission command accepts it as a clean merge of main
+    (`enqueue_pr.commit_problems`), measured against `refs/remotes/origin/main` as it stands.
+    """
+    import enqueue_pr
+
+    chain = _git_output(root, "rev-list", "--first-parent", head).split()
+    if reviewed not in chain:
+        raise WholeChange(f"the reviewed commit {reviewed[:12]} is not on HEAD's first-parent chain")
+    files: set[str] = set()
+    for commit in chain[: chain.index(reviewed)]:
+        parents = _git_output(root, "rev-list", "--parents", "-n", "1", commit).split()[1:]
+        if len(parents) == 1:
+            options = ("-r", "--no-commit-id", "--no-renames", "--name-only", "-z")
+            raw = _git_bytes(root, "diff-tree", *options, parents[0], commit)
+            files.update(os.fsdecode(path) for path in raw.split(b"\0") if path)
+            continue
+        try:
+            main = _git_output(root, "rev-parse", "--verify", "refs/remotes/origin/main^{commit}").strip()
+            problems = enqueue_pr.commit_problems(root, commit, parents, change, main)
+        except enqueue_pr.Unreadable as error:
+            raise WholeChange(f"merge {commit[:12]} could not be judged ({one_line(error)})") from error
+        if problems:
+            raise WholeChange(problems[0])
+    return sorted(files)
+
+
+def review_scope(root: Path, change: str, text: str, head: str) -> ReviewScope:
+    """What this phase-6 call reads; `review` is the one caller (plans/changes/review-scoped-recheck).
+
+    A re-check narrows to the repair only when every row of the preceding block is exactly MINOR and
+    the repair can be established from the record and the history. Every doubt reads the whole change
+    and says why; nothing is refused.
+    """
+    if not any(line.startswith("## Phase 6") for line in text.splitlines()):
+        return ReviewScope()
+    try:
+        reviewed, rows, heading = _preceding_phase6_block(text)
+        disputed = _disputed_loop_rows(text, heading)
+        if disputed:
+            raise WholeChange(f"the preceding verdict disagrees with released loop rows: {', '.join(disputed)}")
+        files = _repair_files(root, change, reviewed, head)
+        yardstick = {f"plans/changes/{change}/{name}" for name in ("spec.md", "design.md")}
+        if changed := sorted(yardstick.intersection(files)):
+            raise WholeChange(f"the repair changes {', '.join(changed)}")
+    except (WholeChange, Refused, OSError) as error:
+        why = one_line(neutralize_findings_paths(str(error), root))
+        return ReviewScope(note=f"whole change, the re-check could not be narrowed: {why}")
+    span = f"{reviewed}..{head}"
+    listed = ", ".join(f"`{one_line(path)}`" for path in files) or "none"
+    addressed = []
+    for cells in rows:
+        status = findings_reader.normalized_status(findings_reader.status_cell(cells) or "")
+        if status.startswith(("fixed", "taken")):
+            addressed.append("| " + " | ".join(cells) + " |")
+    table = "\n".join(addressed) or "none"
+    instruction = "\n\n".join(
+        [
+            "Scope of this re-check: the repair only, not the whole change. This replaces the whole diff "
+            "named as input above.",
+            f"Commit range: `{span}`. Read the non-merge commits on its first-parent chain "
+            f"(`git log -p --first-parent --no-merges {span}`) and the tree as it stands.",
+            f"Files the repair changed: {listed}",
+            "The preceding round's rows that this repair addressed. For each, judge whether its class is "
+            f"closed: every place that shares its mechanism, not only the place named.\n{table}",
+            "One part stays whole-change: the guard-test instruction below covers every guard test of the change.",
+        ]
+    )
+    return ReviewScope(instruction, f"scoped re-check of {span}; files: {listed}")
+
+
 def review(root: Path, change: str) -> None:
     """Phase 6: a fresh full check first, then the verdict, then release and mark the loop rows.
 
@@ -6115,6 +6111,8 @@ def review(root: Path, change: str) -> None:
     `findings.md` starts a fresh read-only Codex session. The first phase-6 review resumes a recorded
     Codex phase-2a session, otherwise starts fresh; loop marks resume the verdict thread. A valid
     verdict detected as German gets one replacement on its thread (`language_replacement`).
+    What the call reads, the whole change or the repair only, is `review_scope`'s answer; its call
+    line records it for every re-check.
     """
     ctx = preflight(root, change, CODEX)
     record = read_record(change, root)
@@ -6132,15 +6130,18 @@ def review(root: Path, change: str) -> None:
         # An earlier phase-6 block makes this a fresh read-only session: no 2a thread, no earlier
         # verdict thread, never the repair's (ADR 0017). The first review keeps ADR 0016's rule.
         recorded = None
+    reviewed = require_fresh_full_verification(root, change)
+    scope = review_scope(root, change, text, reviewed)
     prompt = phase_prompt(
         root,
         "06-review.md",
         change,
-        "\n\n".join(["Write only your verdict now.", PHASE6_GUARD_INSTRUCTION]),
+        "\n\n".join(["Write only your verdict now.", scope.instruction, PHASE6_GUARD_INSTRUCTION]),
         answer_format=PHASE6_MECHANISM_ANSWER_FORMAT,
     )
-    reviewed = require_fresh_full_verification(root, change)
-    begin_call(ctx, "review", CODEX, prompt)
+    if scope.note:
+        print(f"review: {scope.note}")
+    begin_call(ctx, "review", CODEX, prompt, reason=scope.note)
     answer, thread = run_codex(ctx, prompt, resume=recorded, verb="review")
     # The verdict accepts only what a loop round's answer may say (the swarm's rule, at the verdict
     # boundary): six-cell findings, or exactly `No finding.`. Guard-evidence lines travel beside
@@ -6697,12 +6698,8 @@ def new_state(root: Path, free: dict) -> dict:
     exists only when it has eligible members - an empty one is skipped without
     a round (decision 5).
     """
-    entry = endpoint_entry(root)
     ladder_ids = ladder(root)
-    problem = flash_problem(entry)
-    if problem:
-        raise Refused(f"{problem}.")
-    flash = [model for model in entry.get("flash_swarm") or [] if model in ladder_ids]
+    flash = ladder_ids[:FLASH_SIZE]
     return {
         "free": free,
         "paid": {
@@ -6742,7 +6739,10 @@ def model_admission_problem(root: Path, entry: dict, model: str) -> str | None:
     One check for rungs and Flash members: a model the declaration no longer lists, expired, missing or
     malformed terms, a dated skip, an exclusion, or unread retention or training terms.
     """
-    declared = [str(item) for item in entry.get("modelle") or []]
+    try:
+        declared = model_admission.members(entry, "review_ladder")
+    except model_admission.DeclarationError as error:
+        return str(error)
     if model not in declared:
         return f"the model {model} is not in the current declaration"
     return paid_problem(root, entry, model)
@@ -16585,7 +16585,7 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
             except Refused:
                 entry = None
             if entry is not None:
-                declared = [str(model) for model in entry.get("modelle") or []]
+                declared = review_members(root, entry)
                 paid = state["paid"]
                 if declared and not (paid.get("ladder") or paid.get("flash") or paid.get("rungs")):
                     problems = "; ".join(
@@ -16649,7 +16649,7 @@ def _name_next_step(
     printed on standard output and the call fails with exit 1. No model starts and no history changes.
     """
     if entry is not None:
-        declared = [str(model) for model in entry.get("modelle") or []]
+        declared = review_members(root, entry)
         paid = state["paid"]
         if declared and not (paid.get("ladder") or paid.get("flash") or paid.get("rungs")):
             # The declaration names paid models while the snapshot holds no paid stage: the reasons come
