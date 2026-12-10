@@ -34,6 +34,73 @@ context: |
 
 In the context of moving the pinned Pi to 1.8.0, facing four declared ids that its catalog no longer lists, we decided to strike all four from the model list and keep their dated terms records, to have the declarations name only ids a catalog has, accepting that the earlier word to keep the two unreachable mimo entries (kimi-admission Q-3) is replaced for them. — 2026-12-10
 
+## Q-2 · Ambiguity O-1 — at least three literal ids per wire API
+
+asked: 2026-12-10
+answer: "O-1: Mindestens drei literale IDs je Wire-API. Bleiben alle drei alten im 1.8.0-Bundle, kommt mindestens eine neue 1.8.0-Completions-ID als vierte dazu (nichts wird getauscht); fehlt eine alte (z. B. step-5-preview), rückt die neue stattdessen nach (weiter mindestens drei)."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: how many model ids the shipped-catalog contract asserts, and what happens when all three old ids are still in the 1.8.0 bundle.
+  Intention: the contract proves the version move without swapping out an id the bundle still ships.
+  Today: `tests/test_pi_contract.py` asserts three named ids on `openai-completions` and three on `anthropic-messages`. Spec-review row O-1 (Opus, round 1): "three named literal ids" read as exactly three collides with "an id changes only if absent from the bundle" once a new id must also be asserted. Offered: at least three, a new id as a fourth (the orchestrator's recommendation); exactly three.
+  Repository change: three is a minimum per wire API. If all three old ids are in the 1.8.0 bundle, at least one completions id new in 1.8.0 is added as a fourth and nothing is swapped; if an old id is missing, the new id takes its place, still at least three.
+  Architecture change: none.
+
+In the context of the shipped-catalog contract after the move, facing two rules that cannot both hold under "exactly three", we decided that three literal ids per wire API is a minimum and a new 1.8.0 id is added or moves up, to keep every still-shipped id asserted, accepting a contract that may assert four. — 2026-12-10
+
+## Q-3 · Ambiguity O-2 — only a moved bundle path may be adjusted, in the tests' read paths
+
+asked: 2026-12-10
+answer: "O-2: Ein verschobener Paket-Dateipfad für die gebündelten Katalogdaten darf nur in den Test-Lesepfaden (tests/test_pi_contract.py, tests/test_stage2_go_access.py:1206) und nur bei unverändertem JSON-Schema angepasst werden. Alles andere (Schema-Wechsel, doppelte Wire-API, geänderter --list-models-Header oder betroffener Produktionscode) stoppt den Bau nach Kriterium 12."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: what happens when a Pi contract fails on 1.8.0 that is neither a runtime contract nor a roster, API or base fact.
+  Intention: a harmless move of the bundled data file does not stop the pin, and nothing else slips through as an "update".
+  Today: `provider_data` in `tests/test_pi_contract.py` reads `pi-ai/dist/providers/data/<provider>.json`, a layout recorded for Pi 1.2.0; `tests/test_stage2_go_access.py` (about line 1206) reads the bundle too. Spec-review row O-2 names three inputs: a moved path, one Go id filed under two wire APIs, a changed `--list-models` header. Offered: adjust only a moved path, stop on everything else (the orchestrator's recommendation); treat all as provider contracts that may be adjusted or reported.
+  Repository change: a moved package path for the bundled catalog data may be adjusted only in the tests' read paths (`tests/test_pi_contract.py`, `tests/test_stage2_go_access.py`) and only when the JSON schema is unchanged. A schema change, a doubled wire API, a changed `--list-models` header or any affected production code stops the build under criterion 12.
+  Architecture change: none.
+
+In the context of contracts that fail for a reason the spec did not name, facing a choice between adjusting them and stopping, we decided that only a moved bundle path with an unchanged schema is adjusted, and only in the tests' read paths, to keep the stop rule sharp, accepting that a small upstream change can halt the move. — 2026-12-10
+
+## Q-4 · Ambiguity O-3 — a stop ships nothing
+
+asked: 2026-12-10
+answer: "O-3: Bei einem Stopp nach Kriterium 12 wird nichts ausgeliefert (auch nicht AC5 oder AC10), kein Pull Request schließt coding-harness-r2cn, nur die Belege werden berichtet (wie decisions.md FS-4)."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the parts that work on Pi 1.5.0 may ship when the stop of criterion 12 applies.
+  Intention: the bead is not closed by a pull request in which the pin never moved.
+  Today: the spec's criterion 12 withholds the pin and the four removals; the re-based collision contract (criterion 5) and the offline witness for the two free ids (criterion 10) would also work on 1.5.0. Spec-review row O-3. Offered: nothing ships (the orchestrator's recommendation, FS-4); the working parts ship.
+  Repository change: on a stop under criterion 12 nothing ships, criteria 5 and 10 included; no pull request closes `coding-harness-r2cn`; only the evidence is reported.
+  Architecture change: none.
+
+In the context of a stopped pin move, facing a partial pull request that would close the bead, we decided that a stop ships nothing and only reports the evidence, to keep the bead's closure tied to the moved pin, accepting that finished test work waits. — 2026-12-10
+
+## Q-5 · Ambiguity O-5 — the comments above the two mimo terms records are not part of the evidence
+
+asked: 2026-12-10
+answer: "O-5: Die beiden Kommentarzeilen über den mimo-Terms-Einträgen (model-endpoints.yaml:299, 309) gehören nicht zum byte-gleichen Nachweis. Die YAML-Einträge selbst (:300–308, :310–318) bleiben byte-gleich; die Kommentare darüber behalten den historischen 2026-10-30-Vermerk und nennen Q-1 (2026-12-10) statt kept, marked (kimi-admission Q-3)."
+answered_by: maintainer
+status: answered
+context: |
+  Topic: whether the comment line above each of the two mimo terms records belongs to the record that must stay byte for byte.
+  Intention: the dated evidence stays untouched, and no comment goes on calling a struck id "kept".
+  Today: in `model-endpoints.yaml` each of the two records is preceded by "# Not reachable since 2026-10-30: prepare-loop got 410, deprecated; kept, marked (kimi-admission Q-3)." (line numbers as on origin/main e86b714f2, per the review row). Spec-review row O-5. Offered: the comment is outside the record and names Q-1 from now on (the orchestrator's recommendation); the comment is part of the citation and stays.
+  Repository change: the YAML entries themselves stay byte for byte. The two comment lines keep the historical 2026-10-30 note and name Q-1 (2026-12-10) in place of "kept, marked (kimi-admission Q-3)". This replaces FS-6's sentence on citations for these two comment lines.
+  Architecture change: none.
+
+In the context of retained terms evidence for struck ids, facing a comment that now says the wrong thing, we decided that the entries stay byte for byte and the comments above them name Q-1, to keep the history and drop the false "kept", accepting an edit next to the evidence. — 2026-12-10
+
+## Spec review round 1 — the two other rows (maintainer and orchestrator, 2026-12-10)
+
+The maintainer agreed to taking both ("Einverstanden mit allen vier Empfehlungen sowie der Übernahme von O-4 und O-6").
+
+- **O-4 (MAJOR), taken:** the rewrite of `test_marked_models_remain_declared` gets a criterion that can go red: after the change the guard still proves its date-shift case on a marked line that exists (a remaining marked id, or a planted declaration), and it keeps the model-list and terms-comment checks for `glm-5.2`. Dropping either refutes the criterion.
+- **O-6 (MINOR), taken, with the maintainer's addition:** "O-6: scripts/stage2.py (:580, 1.5.0 → 1.8.0) im Neuentwurf auch in der Definition of Done mit aufführen." The current-pin text in `scripts/stage2.py` moves with the pin, and the Definition of Done lists the file.
+
 ## Standing from the bead (maintainer, 2026-12-09)
 
 Not asked again; the bead's text carries it. Muse Ember 1.1 Free belongs in the free swarm. The Zen page's line ("Not used for model training. Data is retained for 30 days.", https://opencode.ai/docs/zen, read 2026-12-09) is accepted as the source of its terms although the Go page does not list the model yet. The free stage admits `-free` ids as a class, so no entry is needed, and the id must not go onto the exclusion list for "terms unknown". `subq-savant-1.4-free` arrives with the same move.
