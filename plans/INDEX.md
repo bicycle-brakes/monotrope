@@ -883,6 +883,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/flash-spec-round/plan.md`](changes/flash-spec-round/plan.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
 | [`changes/flash-spec-round/research.md`](changes/flash-spec-round/research.md) | draft | none | 2026-12-05 | coding-harness-1ajx |
 | [`changes/flash-spec-round/spec.md`](changes/flash-spec-round/spec.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
+| [`changes/go-terms-renewal/decisions.md`](changes/go-terms-renewal/decisions.md) | draft | none | 2026-12-10 | coding-harness-zl2l |
 | [`changes/go-terms-renewal/research.md`](changes/go-terms-renewal/research.md) | draft | none | 2026-12-10 | coding-harness-zl2l |
 | [`changes/handover-at-95/research.md`](changes/handover-at-95/research.md) | draft | none | 2026-10-14 | coding-harness-l9s |
 | [`changes/harness-decide-adr/decisions.md`](changes/harness-decide-adr/decisions.md) | accepted | none | 2026-09-30 | coding-harness-3ar |
