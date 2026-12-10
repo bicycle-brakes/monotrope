@@ -6281,6 +6281,12 @@ def lock_path(change: str, root: Path) -> Path:
     return record_base() / f"{record_key(change, root)}.lock"
 
 
+# The record keys this process holds the lock of: a checkpoint inside a run that already holds its
+# record (`repair`) appends to it without a second `flock`, which the same process's other
+# descriptor would be refused (no-work-lost, S-10).
+_HELD_KEYS: set[str] = set()
+
+
 @contextlib.contextmanager
 def holding_key(key: str) -> Iterator[None]:
     """One runner per loop record at a time (R-14 of the review-swarm review), by the record's key.
@@ -6298,9 +6304,11 @@ def holding_key(key: str) -> Iterator[None]:
             fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as error:
             raise Refused(f"another run holds the loop record `{key}`; one runner at a time") from error
+        _HELD_KEYS.add(key)
         try:
             yield
         finally:
+            _HELD_KEYS.discard(key)
             fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
 
 
@@ -11535,6 +11543,115 @@ def _commit_checkpoint(
         raise CallFailed("the runner checkpoint left a dirty worktree")
 
 
+PUSH_SECONDS = 60
+LANE_WORKTREES = Path(".claude") / "worktrees"
+
+
+def _owned_lane_branch(root: Path) -> tuple[str | None, str]:
+    """The branch a checkpoint may push, or None and the reason it may not (no-work-lost, F1-1).
+
+    Owned: the branch HEAD names in a linked worktree registered under `<main checkout>/.claude/worktrees/`,
+    when it is neither `main` nor `master`. The primary checkout, a worktree elsewhere and a detached
+    HEAD are not owned.
+    """
+    try:
+        branch = run_git(root, "symbolic-ref", "-q", "--short", "HEAD", text=True, allow={1: r""}).stdout.strip()
+        if not branch:
+            return None, "HEAD is detached"
+        if branch in {"main", "master"}:
+            return None, f"branch {branch} is not a lane branch"
+        git_dir = run_git(root, "rev-parse", "--path-format=absolute", "--git-dir", text=True).stdout.strip()
+        common = run_git(root, "rev-parse", "--path-format=absolute", "--git-common-dir", text=True).stdout.strip()
+    except (Refused, subprocess.TimeoutExpired, OSError) as error:
+        return None, f"the checkout's git state could not be read ({error})"
+    lanes = Path(common).resolve().parent / LANE_WORKTREES
+    if Path(git_dir).resolve() == Path(common).resolve() or lanes not in root.resolve().parents:
+        return None, f"{root} is not a linked worktree under {lanes}"
+    return branch, ""
+
+
+def push_error_line(stderr: str) -> str:
+    """The one line of a failed push worth reporting: git's per-ref rejection, else its last error line."""
+    lines = [line.rstrip() for line in stderr.splitlines() if line.strip() and not line.startswith("hint:")]
+    for line in lines:
+        if line.startswith(" ! "):
+            return line.strip()
+    for line in reversed(lines):
+        if line.startswith(("error:", "fatal:")):
+            return line.strip()
+    return lines[-1].strip() if lines else "git push ended without a message"
+
+
+def _checkpoint_push_failure(root: Path, branch: str) -> str | None:
+    """Push HEAD to the same branch name on origin, never through the upstream: None on success, else why not.
+
+    The hook path, the terminal prompt and the time limit are set here, never taken from the caller's
+    configuration (S-5).
+    """
+    env = {**os.environ, "GIT_TERMINAL_PROMPT": "0"}
+    try:
+        done = run_git(
+            root,
+            "-c",
+            "core.hooksPath=/dev/null",
+            "push",
+            "origin",
+            f"HEAD:refs/heads/{branch}",
+            env=env,
+            text=True,
+            errors="replace",
+            timeout=PUSH_SECONDS,
+            allow={1: r".*", 128: r".*", 255: r".*"},
+        )
+    except subprocess.TimeoutExpired:
+        return f"timed out after {PUSH_SECONDS} s"
+    except (Refused, OSError) as error:
+        return str(error)
+    if done.returncode == 0:
+        return None
+    return push_error_line(str(done.stderr))
+
+
+def _append_push_failure(root: Path, change: str, text: str) -> None:
+    """Append the failure to this worktree's loop record as its own paragraph, when a record exists (F1-5, S-10)."""
+    path = record_dir(change, root) / "loop.md"
+    paragraph = f"Checkpoint push failed ({utc_now().strftime('%Y-%m-%dT%H:%M:%SZ')}): {text}"
+
+    def write() -> None:
+        record = read_record(change, root)
+        if record is None:
+            return
+        replace_record(path, record + ("" if record.endswith("\n") else "\n") + "\n" + paragraph + "\n")
+
+    try:
+        if not path.exists():
+            return
+        if record_key(change, root) in _HELD_KEYS:
+            write()
+        else:
+            with holding_record(change, root):
+                write()
+    except (Refused, OSError) as error:
+        print(f"the push failure is not in the loop record: {error}", file=sys.stderr)
+
+
+def push_checkpoint(root: Path, change: str) -> None:
+    """After a successful checkpoint, push its commit to the owned lane branch and report what did not happen.
+
+    A skip and a failure are reported, never raised: the commit stands whatever the push does (no-work-lost).
+    """
+    branch, reason = _owned_lane_branch(root)
+    if branch is None:
+        print(f"checkpoint push skipped: {reason}", file=sys.stderr)
+        return
+    failure = _checkpoint_push_failure(root, branch)
+    if failure is None:
+        return
+    text = f"push of {branch} failed: {failure}"
+    print(text, file=sys.stderr)
+    _append_push_failure(root, change, text)
+
+
 def checkpoint(
     root: Path,
     change: str,
@@ -11586,6 +11703,7 @@ def checkpoint(
         )
     finally:
         _ATTEMPT_STAMPS.clear()
+    push_checkpoint(root, change)
 
 
 # ---------------------------------------------------------------------------

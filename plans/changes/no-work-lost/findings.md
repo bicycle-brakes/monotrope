@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-10
 created: 2026-12-10
 last_reviewed: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-fbv8
@@ -136,3 +136,194 @@ Spec review commit: 5bbfe02a369468622afc0f590458369b6792f45d
 | S-17 | MINOR | SPEC | base | spec.md AC 7 and its Refuted-by; Open decisions S-8 (fetch before the run-end inventory) | AC 7's refutation tests only independence from the upstream. Its "fresh `git ls-remote`" half has no refuting state. A build that reads the remote-tracking refs `refs/remotes/origin/*` instead of `ls-remote` also reports a local-only branch tracking `origin/main` as absent, so it passes the stated refutation. Input that would refute it: origin's `feat/x` is moved or deleted on the remote after the last fetch, and `refs/remotes/origin/feat/x` still shows the old hash. A fresh `ls-remote` reports the move or the absence; the stale read reports the old state. S-8's fetch hides the moved case at the run end. The session handover does not fetch, and there the two builds part without any criterion going red. | Opus | taken — answered by the orchestrator as [DETAIL] S-17 in spec.md, Open decisions | — |
 | S-18 | [AMBIGUITY] | SPEC | base | spec.md AC 13 and its Refuted-by; Open decisions S-7 ("at the run end and at a session handover only"), S-9, S-13; docs/WORKFLOW.md "Night runs" rule 5 (multi-day Antigravity runs open "handover pull requests daily at `09:00` local time and at the end of the run") | A multi-day Antigravity run writes a daily handover while the run goes on. That handover is not a run end and need not be a session end. It also does not go through the Claude Code `/handover` skill that S-9 extends. Reading A: the daily handover counts as a session handover, so its pull request carries an inventory output. If it is also treated as a run end, S-8's fetch and pushes and S-13's second run come before it. Reading B: it is neither, and a 72-hour run runs no inventory until it ends. Input: on day 2 at 09:00, a lane holds a hand commit whose push failed at 03:00. Under A the 09:00 pull request names the branch. Under B it is first named at the end of the run, two days later. AC 13's refutation names "either routine", and the daily handover belongs to neither, so it passes both readings. | Opus | taken — answered by the orchestrator as [DETAIL] S-18 in spec.md, Open decisions | — |
 | S-19 | MINOR | SPEC | base | spec.md Open decisions F1-6 (`git push origin HEAD:refs/heads/<branch>`), F1-1 (lane branch names are free), S-8, S-12; .claude/settings.json:43 (ask rule `Bash(git push *main*)`); docs/WORKFLOW.md "The night profile" (every sourced ask becomes a deny); tools/claude-code/night-settings.json (`Bash(git -c *)` denied) | At night, the push F1-6 prescribes is refused before git runs for any lane branch whose name contains `main`, for example `fix/maintainer-record`, `feat/merge-main-guard` or `feat/domain-x`. The ask rule matches anywhere in the command, and the night overlay turns it into a deny that overrides the `git push *` allow. The spec names no allowed route for such a push. It also does not say which of two rules governs the refusal. Reading A: a denied push is a failed push under F1-6, so it goes into the handover and the next wake retries it, and that retry is denied again. Reading B: it is a denied step under the night profile, so it is parked and recorded, and the lane may park with it. S-8's run-end push of the same branch meets the same deny. Input: a night lane on `fix/maintainer-record` with one orchestrator hand commit. | Opus | taken — answered by the orchestrator as [DETAIL] S-19 in spec.md, Open decisions | — |
+
+Stage-2 call, 2026-12-10: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1568 files, 7540 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/no-work-lost/plan.md` +11 -11
+> - `scripts/stage2.py` +118 -0
+> - `scripts/worktree_inventory.py` +262 -0
+> - `tests/test_stage2.py` +185 -0
+> - `tests/test_worktree_inventory.py` +270 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/worktree_inventory.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .......F...                                                              [100%]
+> =================================== FAILURES ===================================
+> ___________________ test_failed_checkpoint_push_is_reported ____________________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6751/popen-gw2/test_failed_checkpoint_push_is0')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x108d8ee70>
+> capsys = <_pytest.capture.CaptureFixture object at 0x108d8e3f0>
+>
+>     def test_failed_checkpoint_push_is_reported(
+>         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+>     ) -> None:
+>         """Criterion 4: stderr names the branch and git's rejection; an existing loop record gets it as a paragraph."""
+>         origin, _main, lane = _push_world(tmp_path, monkeypatch)
+>         _diverge_origin(tmp_path, origin)
+>         record = stage2.record_dir("demo", lane) / "loop.md"
+>     
+>         # No record: stderr only, and no record is created.
+>         _commit_file(lane, "one.txt")
+>         stage2.push_checkpoint(lane, "demo")
+>         err = capsys.readouterr().err
+> >       assert "push of feat/lane failed:" in err and "! [rejected]" in err and "non-fast-forward" in err, err
+> E       AssertionError: push of feat/lane failed: ! [rejected]        HEAD -> feat/lane (fetch first)
+> E         
+> E       assert ('push of feat/lane failed:' in 'push of feat/lane failed: ! [rejected]        HEAD -> feat/lane (fetch first)\n' and '! [rejected]' in 'push of feat/lane failed: ! [rejected]        HEAD -> feat/lane (fetch first)\n' and 'non-fast-forward' in 'push of feat/lane failed: ! [rejected]        HEAD -> feat/lane (fetch first)\n')
+>
+> tests/test_stage2.py:40942: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_failed_checkpoint_push_is_reported - Assert...
+> 1 failed, 10 passed in 9.08s
+>
+> Standard error, last lines:
+> Exception ignored in atexit callback: <function cleanup_numbered_dir at 0x10a19e660>
+> Traceback (most recent call last):
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 372, in cleanup_numbered_dir
+>     try_cleanup(path, consider_lock_dead_if_created_before)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 341, in try_cleanup
+>     maybe_delete_a_numbered_dir(path)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 293, in maybe_delete_a_numbered_dir
+>     rm_rf(garbage)
+>   File "<repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py", line 168, in rm_rf
+>     shutil.rmtree(str(path), onexc=onerror)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 759, in rmtree
+>     _rmtree_safe_fd(stack, onexc)
+>   File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/shutil.py", line 674, in _rmtree_safe_fd
+>     topfd = os.open(name, os.O_RDONLY | os.O_NONBLOCK, dir_fd=dirfd)
+>             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+>   File "<repo>/tests/stand_in_log_guard.py", line 134, in os_open
+>     check(path, "os.open")
+>   File "<repo>/tests/stand_in_log_guard.py", line 119, in check
+>     raise RawStandInLogAccess(message)
+> stand_in_log_guard.RawStandInLogAccess: raw os.open of the declared stand-in counter calls.jsonl.counts.json at <repo>/.venv/lib/python3.12/site-packages/_pytest/pathlib.py:168: use atomic_test_log.append_counted
+> ```
+
+Stage-2 call, 2026-12-10: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1570 files, 7545 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/no-work-lost/plan.md` +11 -11
+> - `tests/test_stage2.py` +1 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 126 lines of this gate left out …]
+> ........................................................................ [ 99%]
+> .............................................                            [100%]
+> =================================== FAILURES ===================================
+> _____________ test_every_script_has_a_caller_or_a_declared_reason ______________
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_every_script_has_a_caller_or_a_declared_reason() -> None:
+>         """A tool without a caller cannot be told apart from a forgotten one.
+>     
+>         On 2026-08-14, nine of twenty-one scripts had none — and nowhere did it say
+>         which of them were intentional. Since then the rule is: every script —
+>         `*.py` as well as `*.sh` — stands either in a `run:` step (`ci.yml`, both
+>         jobs) or in `ci_gates.OHNE_AUFRUFER` with a reason (RB-G3).
+>     
+>         `ci_gates.py` itself is the caller of the local runner; it counts as wired
+>         as soon as `verify_all.sh` starts it.
+>         """
+>         from ci_gates import OHNE_AUFRUFER
+>     
+>         ci = CI_FILE.read_text(encoding="utf-8")
+>         runner = RUNNER.read_text(encoding="utf-8")
+>     
+>         inventar = _scripts()
+>         assert inventar, "the script inventory is empty — this check ran over the empty set"
+>         heimatlos = _heimatlose_namen([p.name for p in inventar], ci, runner, OHNE_AUFRUFER)
+> >       assert not heimatlos, (
+>             "Without a caller and without a reason:\n  "
+>             + "\n  ".join(heimatlos)
+>             + "\n\nEither a step in ci.yml or a line in ci_gates.OHNE_AUFRUFER."
+>         )
+> E       AssertionError: Without a caller and without a reason:
+> E           worktree_inventory.py
+> E         
+> E         Either a step in ci.yml or a line in ci_gates.OHNE_AUFRUFER.
+> E       assert not ['worktree_inventory.py']
+>
+> tests/test_ci.py:3578: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=24779) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:29852: DeprecationWarning: This process (pid=24799) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_ci.py::test_every_script_has_a_caller_or_a_declared_reason
+> 1 failed, 8955 passed, 17 skipped, 6 warnings in 1269.46s (0:21:09)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 111989 earlier lines left out …]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 133]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:50:81 error MD013/line-length Line length [Expected: 80; Actual: 165]
+> tools/claude-code/README.md:73:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:123:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:127:81 error MD013/line-length Line length [Expected: 80; Actual: 107]
+> tools/claude-code/README.md:175:81 error MD013/line-length Line length [Expected: 80; Actual: 159]
+> tools/claude-code/README.md:196:81 error MD013/line-length Line length [Expected: 80; Actual: 118]
+> tools/claude-code/README.md:205:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:206:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:207:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:208:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> ```

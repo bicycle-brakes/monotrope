@@ -40827,3 +40827,188 @@ def test_doctrine_missing_review_prompt_marker_is_named() -> None:
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         places["review prompt gate"] = "The anchor was silently replaced."
     assert further_round_text_problems(places) == ["review prompt gate anchor is missing."]
+
+
+# ---------------------------------------------------------------------------
+# no-work-lost: the checkpoint pushes its commit to the owned lane branch
+# ---------------------------------------------------------------------------
+
+
+def _push_world(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path, Path]:
+    """A local bare origin, a primary checkout and a lane worktree under `.claude/worktrees/`.
+
+    The lane's upstream is `origin/main`, the shape that hid four local-only lane branches on 2026-12-10.
+    """
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "init", "--quiet", "--bare", "-b", "main", str(origin))
+    main = tmp_path / "main"
+    git(tmp_path, "init", "--quiet", "-b", "main", str(main))
+    (main / "a.txt").write_text("a\n", encoding="utf-8")
+    git(main, "add", "-A")
+    git(main, "commit", "--quiet", "-m", "init")
+    git(main, "remote", "add", "origin", str(origin))
+    git(main, "push", "--quiet", "origin", "main")
+    git(main, "branch", "--set-upstream-to=origin/main", "main")
+    (main / ".git" / "info" / "exclude").write_text(".claude/\n", encoding="utf-8")
+    lane = main / ".claude" / "worktrees" / "lane"
+    git(main, "worktree", "add", "--quiet", "-b", "feat/lane", str(lane), "main")
+    git(lane, "branch", "--set-upstream-to=origin/main")
+    return origin, main, lane
+
+
+def _commit_file(repo: Path, name: str) -> str:
+    (repo / name).write_text(name + "\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "--quiet", "-m", name)
+    return git(repo, "rev-parse", "HEAD")
+
+
+def _origin_heads(origin: Path) -> list[str]:
+    return git(origin, "for-each-ref", "--format=%(refname)", "refs/heads").splitlines()
+
+
+def _stub_checkpoint_commit(monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    """Replace the guarded commit with a plain one: these tests measure the push that follows it."""
+
+    def commit(root: Path, *_args: object, **_kwargs: object) -> None:
+        _commit_file(root, name)
+
+    monkeypatch.setattr(stage2, "_commit_checkpoint", commit)
+
+
+def test_checkpoint_pushes_owned_branch_without_upstream(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 1: the commit lands on the same branch name on origin, whatever the upstream says."""
+    origin, _main, lane = _push_world(tmp_path, monkeypatch)
+    main_head = git(origin, "rev-parse", "refs/heads/main")
+    baseline = git(lane, "rev-parse", "HEAD")
+    _stub_checkpoint_commit(monkeypatch, "checkpoint.txt")
+    stage2.checkpoint(lane, "demo", baseline, message="feat(demo): implement accepted plan")
+    assert git(origin, "rev-parse", "refs/heads/feat/lane") == git(lane, "rev-parse", "HEAD")
+    assert git(origin, "rev-parse", "refs/heads/main") == main_head, "the upstream's branch was not the target"
+    assert "push" not in capsys.readouterr().err
+
+
+def test_hand_step_checkpoint_pushes(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 2: the hand-step commit goes through the same `checkpoint`, so it pushes the same way."""
+    origin, _main, lane = _push_world(tmp_path, monkeypatch)
+    baseline = git(lane, "rev-parse", "HEAD")
+    _stub_checkpoint_commit(monkeypatch, "hand.txt")
+    stage2.checkpoint(
+        lane, "demo", baseline, None, {}, message="docs(demo): hand steps for the orchestrator R1", keep=set()
+    )
+    assert git(origin, "rev-parse", "refs/heads/feat/lane") == git(lane, "rev-parse", "HEAD")
+    assert "checkpoint(" in inspect.getsource(stage2.repair), "repair's hand step no longer commits through checkpoint"
+
+
+def _diverge_origin(tmp_path: Path, origin: Path) -> None:
+    """Put a different commit on origin's `feat/lane`, so the lane's push is not a fast-forward."""
+    other = tmp_path / "other"
+    git(tmp_path, "clone", "--quiet", str(origin), str(other))
+    git(other, "switch", "--quiet", "-c", "feat/lane")
+    _commit_file(other, "elsewhere.txt")
+    git(other, "push", "--quiet", "origin", "feat/lane")
+
+
+def test_failed_checkpoint_push_preserves_commit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 3: a rejected push neither fails the checkpoint nor rolls its commit back."""
+    origin, _main, lane = _push_world(tmp_path, monkeypatch)
+    _diverge_origin(tmp_path, origin)
+    baseline = git(lane, "rev-parse", "HEAD")
+    _stub_checkpoint_commit(monkeypatch, "checkpoint.txt")
+    try:
+        stage2.checkpoint(lane, "demo", baseline, message="feat(demo): implement accepted plan")
+    except Exception as error:
+        pytest.fail(f"a rejected push failed the checkpoint: {error!r}")
+    assert git(lane, "rev-list", "--count", f"{baseline}..HEAD") == "1"
+    assert git(lane, "log", "-1", "--format=%s") == "checkpoint.txt"
+    assert git(origin, "rev-parse", "refs/heads/feat/lane") != git(lane, "rev-parse", "HEAD")
+
+
+def test_failed_checkpoint_push_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 4: stderr names the branch and git's rejection; an existing loop record gets it as a paragraph."""
+    origin, _main, lane = _push_world(tmp_path, monkeypatch)
+    _diverge_origin(tmp_path, origin)
+    record = stage2.record_dir("demo", lane) / "loop.md"
+
+    # No record: stderr only, and no record is created.
+    _commit_file(lane, "one.txt")
+    stage2.push_checkpoint(lane, "demo")
+    err = capsys.readouterr().err
+    assert "push of feat/lane failed:" in err and "! [rejected]" in err and "(fetch first)" in err, err
+    assert not record.exists()
+
+    # A record without the lock held: the failure is appended as a paragraph, the rows stay as they were.
+    table = "## Round 1\n\n| ID | Severity |\n|---|---|\n| F1-1 | MINOR |\n"
+    stage2.replace_record(record, table)
+    _commit_file(lane, "two.txt")
+    stage2.push_checkpoint(lane, "demo")
+    capsys.readouterr()
+    text = record.read_text(encoding="utf-8")
+    assert text.startswith(table) and "\nCheckpoint push failed (" in text
+    assert "push of feat/lane failed:" in text and "! [rejected]" in text
+
+    # A caller that already holds the record lock (`repair`): the append uses it, never a second flock.
+    stage2.replace_record(record, table)
+    _commit_file(lane, "three.txt")
+    with stage2.holding_record("demo", lane):
+        stage2.push_checkpoint(lane, "demo")
+    capsys.readouterr()
+    assert record.read_text(encoding="utf-8").startswith(table + "\nCheckpoint push failed (")
+
+    # A lock another process holds: the append is skipped with its own stderr line, the checkpoint stands.
+    stage2.replace_record(record, table)
+    _commit_file(lane, "four.txt")
+    lock = stage2.lock_path("demo", lane)
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    with lock.open("a+") as handle:
+        fcntl.flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        stage2.push_checkpoint(lane, "demo")
+    err = capsys.readouterr().err
+    assert "push of feat/lane failed:" in err and "not in the loop record" in err
+    assert record.read_text(encoding="utf-8") == table
+
+    # A timeout is a failed push too.
+    real = stage2.run_git
+
+    def slow(root: Path, *args: str, **kwargs: Any) -> Any:
+        if "push" in args:
+            raise subprocess.TimeoutExpired(["git", "push"], 60)
+        return real(root, *args, **kwargs)
+
+    monkeypatch.setattr(stage2, "run_git", slow)
+    stage2.push_checkpoint(lane, "demo")
+    assert "push of feat/lane failed: timed out after 60 s" in capsys.readouterr().err
+
+
+def test_checkpoint_skips_unowned_main_and_detached(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 5: main, a detached HEAD, a foreign worktree and the primary checkout push nothing and say so."""
+    origin, main, lane = _push_world(tmp_path, monkeypatch)
+    elsewhere = tmp_path / "elsewhere"
+    git(main, "worktree", "add", "--quiet", "-b", "feat/elsewhere", str(elsewhere), "main")
+
+    _commit_file(main, "on-main.txt")
+    stage2.push_checkpoint(main, "demo")
+    assert "checkpoint push skipped: branch main is not a lane branch" in capsys.readouterr().err
+
+    _commit_file(elsewhere, "outside.txt")
+    stage2.push_checkpoint(elsewhere, "demo")
+    assert "checkpoint push skipped:" in capsys.readouterr().err
+
+    git(lane, "switch", "--quiet", "--detach")
+    _commit_file(lane, "detached.txt")
+    stage2.push_checkpoint(lane, "demo")
+    assert "checkpoint push skipped: HEAD is detached" in capsys.readouterr().err
+
+    git(main, "switch", "--quiet", "-c", "feat/primary")
+    _commit_file(main, "primary.txt")
+    stage2.push_checkpoint(main, "demo")
+    assert "checkpoint push skipped:" in capsys.readouterr().err
+
+    assert _origin_heads(origin) == ["refs/heads/main"], "a skipped checkout still pushed"

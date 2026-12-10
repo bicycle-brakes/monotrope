@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-10
 last_reviewed: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-fbv8
@@ -38,20 +38,22 @@ Explore route: Haiku 5.5 via `claude-code-plan`, as recorded in `research.md`; t
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_checkpoint_pushes_owned_branch_without_upstream — the push targets upstream or is omitted.
-- 2: not yet written tests/test_stage2.py::test_hand_step_checkpoint_pushes — the hand-step commit is not pushed.
-- 3: not yet written tests/test_stage2.py::test_failed_checkpoint_push_preserves_commit — a rejected push fails or rolls back the checkpoint.
-- 4: not yet written tests/test_stage2.py::test_failed_checkpoint_push_is_reported — stderr or the applicable loop record loses the failure.
-- 5: not yet written tests/test_stage2.py::test_checkpoint_skips_unowned_main_and_detached — a protected state pushes or skips silently.
+- 1: tests/test_stage2.py::test_checkpoint_pushes_owned_branch_without_upstream — the push targets upstream or is omitted.
+- 2: tests/test_stage2.py::test_hand_step_checkpoint_pushes — the hand-step commit is not pushed.
+- 3: tests/test_stage2.py::test_failed_checkpoint_push_preserves_commit — a rejected push fails or rolls back the checkpoint.
+- 4: tests/test_stage2.py::test_failed_checkpoint_push_is_reported — stderr or the applicable loop record loses the failure.
+- 5: tests/test_stage2.py::test_checkpoint_skips_unowned_main_and_detached — a protected state pushes or skips silently.
 - 6: not a test — phase-6 review checks both hand-repair and night-run instructions for the immediate push.
-- 7: not yet written tests/test_worktree_inventory.py::test_inventory_uses_live_origin_not_upstream — an origin/main upstream hides a local-only lane.
-- 8: not yet written tests/test_worktree_inventory.py::test_inventory_reports_missing_and_ahead_branches — a lane is omitted or its measurable count is wrong.
-- 9: not yet written tests/test_worktree_inventory.py::test_inventory_counts_tracked_and_untracked_work — either count is wrong or ignored files count.
-- 10: not yet written tests/test_worktree_inventory.py::test_inventory_reports_unmeasurable_state — failed reads or missing objects report clean.
-- 11: not yet written tests/test_worktree_inventory.py::test_inventory_exit_codes — clean or dirty results get the wrong exit.
-- 12: not yet written tests/test_worktree_inventory.py::test_inventory_is_read_only — refs, index, files or remote change.
+- 7: tests/test_worktree_inventory.py::test_inventory_uses_live_origin_not_upstream — an origin/main upstream hides a local-only lane.
+- 8: tests/test_worktree_inventory.py::test_inventory_reports_missing_and_ahead_branches — a lane is omitted or its measurable count is wrong.
+- 9: tests/test_worktree_inventory.py::test_inventory_counts_tracked_and_untracked_work — either count is wrong or ignored files count.
+- 10: tests/test_worktree_inventory.py::test_inventory_reports_unmeasurable_state — failed reads or missing objects report clean.
+- 11: tests/test_worktree_inventory.py::test_inventory_exit_codes — clean or dirty results get the wrong exit.
+- 12: tests/test_worktree_inventory.py::test_inventory_is_read_only — refs, index, files or remote change.
 - 13: not a test — phase-6 review checks both documented routines call the command and retain output or failure in the handover.
 
 ## Time used
 
 2026-12-10 15:40:46–15:43:45 UTC, 179 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-10 22:17:28–22:23:35 UTC, 367 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-10 22:24:16–22:49:47 UTC, 1531 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
