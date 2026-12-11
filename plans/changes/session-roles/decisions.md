@@ -93,3 +93,53 @@ context: |
   Architecture change: `/night` dispatches one window per role.
 
 In the context of a night run that needs a night role and a watch role, facing a `/night` contract of one launcher and one window, we decided that `/night` opens two windows, to start both roles from one command, accepting a change to the night launcher's contract and night-allow-list criterion 6. — 2026-12-11
+
+## Q-4 · Group F — where the session roles live in the registry
+
+asked: 2026-12-11
+answer: '"Neuer Abschnitt (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - bc86d589fa842599cc60582f9c45c6f5/H-1
+  - bc86d589fa842599cc60582f9c45c6f5/H-6
+  - bc86d589fa842599cc60582f9c45c6f5/H-19
+  - bc86d589fa842599cc60582f9c45c6f5/H-22
+  - bc86d589fa842599cc60582f9c45c6f5/H-26
+  - bc86d589fa842599cc60582f9c45c6f5/H-32
+  - bc86d589fa842599cc60582f9c45c6f5/H-41
+  - bc86d589fa842599cc60582f9c45c6f5/H-46
+  - bc86d589fa842599cc60582f9c45c6f5/H-50
+  - bc86d589fa842599cc60582f9c45c6f5/H-53
+  - bc86d589fa842599cc60582f9c45c6f5/H-63
+  - bc86d589fa842599cc60582f9c45c6f5/H-76
+  - bc86d589fa842599cc60582f9c45c6f5/H-80
+  - bc86d589fa842599cc60582f9c45c6f5/H-88
+  - bc86d589fa842599cc60582f9c45c6f5/H-90
+context: |
+  Topic: whether the night and watch roles enter `model-registry.yaml`, and where: a new section, `research_swarm.roles`, or entries beside `steps`.
+  Answer as relayed: a section of its own for session roles in `model-registry.yaml`, reached through a decision pull request with an addendum to the registry ADR; the reader (its closed `SECTIONS` and validator) is extended.
+  Architecture change: the registry gains a session-roles section; the registry ADR gets an addendum.
+
+In the context of two session roles that need a declared home, facing a registry whose top level is closed, we decided to add a section of its own for session roles through a decision pull request with an ADR addendum, to keep roles apart from steps and research seats, accepting a reader and validator change. — 2026-12-11
+
+## Q-5 · Group G — where the conversation between the sessions is recorded
+
+asked: 2026-12-11
+answer: '"Eigene Datei, verlinkt (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - bc86d589fa842599cc60582f9c45c6f5/H-7
+  - bc86d589fa842599cc60582f9c45c6f5/H-9
+  - bc86d589fa842599cc60582f9c45c6f5/H-20
+  - bc86d589fa842599cc60582f9c45c6f5/H-42
+  - bc86d589fa842599cc60582f9c45c6f5/H-81
+  - bc86d589fa842599cc60582f9c45c6f5/H-84
+context: |
+  Topic: whether the watch-to-night conversation is recorded in `decisions.md` Q records, in the answers schema, or in a file of its own.
+  Answer as relayed: a conversation file of its own in the run's state folder; the handover links to it and carries its summary; the Q records are not rebuilt.
+  Still open from this group: H-86 (whether answers relayed by the watch session stand as `answered_by: maintainer`), asked separately; not listed above.
+  Architecture change: none to the decision records; one new run artefact in the state folder.
+
+In the context of a deliberation between two sessions, facing a Q-record grammar built for maintainer answers, we decided to keep the conversation in a file of its own that the handover links and summarises, to leave the decision records unchanged, accepting that the conversation lives outside the repository until the handover summarises it. — 2026-12-11
