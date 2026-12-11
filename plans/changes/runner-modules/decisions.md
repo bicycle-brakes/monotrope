@@ -653,3 +653,18 @@ context: |
   Architecture change: none beyond Q-8 and Q-13.
 
 In the context of the open research items H-32, H-33, H-35, H-39, H-70, H-71, H-72, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
+
+## Q-27 · Fourth spec-review round
+
+asked: 2026-12-11
+answer: 'authorized — "ja" (maintainer, relayed verbatim by the watch session after he had seen its module map)'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: three spec-review rounds have run for runner-modules; the fourth runs only with the maintainer's grant (spec-review job 014dcb was refused on 2026-12-11 for that reason).
+  Intention: review the final draft 347cbba4b once more instead of re-slicing the change.
+  Today: the maintainer first wanted to see the module map ("Erst Modulkarte ansehen"); after seeing it he quoted the question "ja" zur vierten Spec-Review-Runde and answered "ja".
+  Repository change: none; this entry only grants the round.
+  Architecture change: none. The module boundaries themselves are NOT confirmed by this answer (criterion 8 stays open): the watch session's map follows the section headings and is wrong at the section headed "Triage" in scripts/stage2.py; it is re-measured function by function before he confirms the boundaries.
+
+In the context of a change whose three spec-review rounds have run, facing the rule that a fourth round needs the maintainer's grant, we decided to authorize round 4 (maintainer, relayed by the watch session), to review the draft once more, accepting that the module boundaries stay unconfirmed until the map is re-measured. — 2026-12-11
