@@ -298,7 +298,7 @@ endpunkte:
       glm-5.2:
         purposes: [research, review_ladder, flash, spec_review_fallback]
         uebersprungen: "2026-12-10"
-        grund: "struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-6, form Q-9): not reachable since 2026-10-30 (prepare-loop 403, access disabled)"
+        grund: "struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-6, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); not reachable since 2026-10-30 (prepare-loop 403, access disabled)"
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go"

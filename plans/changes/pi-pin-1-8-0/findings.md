@@ -824,3 +824,14 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-11: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1598 files, 7671 commits, 12 rules.
+
+## Orchestrator note — the fifth strike reason (2026-12-11, after phase 6 of job d9fe23)
+
+Hand step, beyond the wording of [DETAIL] O4-1 ("the four `grund` texts"): the
+`glm-5.2` reason in `model-endpoints.yaml` now also says that neither the Pi 1.8.0
+nor the Pi 1.9.0 bundle carries it. Measured fact: `glm-5.2` is absent from the
+installed 1.9.0 `opencode-go.json` (pi-ai 1.9.0, 34 ids, 2026-12-11), and Q-6
+records its absence from the 1.8.0 bundle. Phase 6 asked for it on L1-1 and L2-3
+("The `glm-5.2` reason still omits the bundle absence"). Agreed with the watch
+session; the maintainer is told, and the line is taken back if he objects. Listed
+among the decisions taken without the maintainer in the night-run handover.
