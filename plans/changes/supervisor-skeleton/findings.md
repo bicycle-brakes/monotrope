@@ -861,3 +861,13 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-11: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1606 files, 7737 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-11
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- P6-1 — `decisions/gates.yaml` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: P6-1 in findings.md.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
