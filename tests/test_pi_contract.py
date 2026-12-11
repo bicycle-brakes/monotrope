@@ -77,15 +77,15 @@ GO_MOVED = "https://opencode.ai/inference/go/v1"
 # The move notice names paths only, never the authority (criterion 11).
 GO_MOVED_PATH = "/inference/go/v1"
 ZEN_NATIVE = "https://opencode.ai/zen/v1"
-# Pi 1.8.0 ships Zen at this base (read from the installed catalog, 2026-12-10); the runner never
+# Pi 1.9.0 ships Zen at this base (read from the installed catalog, 2026-12-11); the runner never
 # selects Zen (scripts/stage2.py, the free rule), the synthetic ZEN_NATIVE stays the fixtures' start.
 ZEN_SHIPPED = "https://opencode.ai/inference/openai/v1"
-# The shipped 1.8.0 catalog addresses (spec criteria 2-3, decisions.md Q-1): the moved Go
+# The shipped 1.9.0 catalog addresses (spec criteria 2-3, decisions.md Q-1, Q-7): the moved Go
 # endpoints the installed package must carry by itself - no live store, no overlay supplies them.
 GO_SHIPPED = "https://opencode.ai/inference/go/openai/v1"
 GO_SHIPPED_MESSAGES = "https://opencode.ai/inference/go/anthropic"
-PI_MOVED_PIN = "1.8.0"
-# The bundled `-free` id of Pi 1.8.0 the offline contract plants as paid in its copied declaration
+PI_MOVED_PIN = "1.9.0"
+# The bundled `-free` id of Pi 1.9.0 the offline contract plants as paid in its copied declaration
 # (spec criterion 5, O2-2): the copy drops its exclusion entries, the repository's declaration keeps them.
 COLLISION_ID = "iceman-contributor-free"
 # Native Go offline contracts: Messages and Responses are measured live;
@@ -747,13 +747,13 @@ def native_contract_model(api: str, base_url: str) -> dict:
 
 
 # ---------------------------------------------------------------------------
-# The catalog move: the locked 1.8.0 install and its shipped Go addresses
+# The catalog move: the locked 1.9.0 install and its shipped Go addresses
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.usefixtures("installed_pi")
-def test_real_catalog_move_uses_locked_pi_1_8_0() -> None:
-    """Ledger 1: manifest, lock graph, lock entry and running wrapper agree on exactly Pi 1.8.0.
+def test_real_catalog_move_uses_locked_pi_1_9_0() -> None:
+    """Ledger 1: manifest, lock graph, lock entry and running wrapper agree on exactly Pi 1.9.0.
 
     Every point is anchored to the literal version, so a floating pin, a lock the manifest
     outgrew, a stale install or a wrapper reporting another version fails this contract
@@ -815,7 +815,7 @@ def test_real_catalog_move_uses_locked_pi_1_8_0() -> None:
 
 @pytest.mark.usefixtures("installed_pi")
 def test_real_catalog_move_contains_new_go_models() -> None:
-    """Ledger 2: the shipped opencode-go catalog carries the Pi 1.8.0 Go models on the moved base.
+    """Ledger 2: the shipped opencode-go catalog carries the Pi 1.9.0 Go models on the moved base.
 
     The evidence is the installed package's own data file - no live store, no overlay, no
     refresh; a catalog entry alone grants no permission to call its model (spec criterion 2).
@@ -825,8 +825,9 @@ def test_real_catalog_move_contains_new_go_models() -> None:
         for model in provider_data("opencode-go").get("openai-completions", {}).values()
         if isinstance(model, dict)
     }
-    # `step-5-preview` is absent from the 1.8.0 bundle (Q-1); `step-5` and `glm-5.4` replace it and
-    # the newly bundled completions ids join the three kept ones (read from the bundle, 2026-12-10).
+    # `step-5-preview` is absent from the 1.8.0 and 1.9.0 bundles (Q-1); `step-5` and `glm-5.4` replace it
+    # and the completions ids new since 1.5.0 join the kept ones. The 1.9.0 bundle holds all four of them,
+    # so it adds no completions id beyond these (read from the bundle, 2026-12-11).
     for model_id in ("kimi-k3.1-pro", "minimax-m3.1-flash", "step-5", "glm-5.4"):
         model = catalog.get(model_id)
         assert model is not None, (
@@ -1531,7 +1532,7 @@ def test_real_model_listing_is_a_provider_table(tmp_path: Path) -> None:
 def test_real_opencode_provider_contracts(tmp_path: Path) -> None:
     """Criterion 11: the native addresses hold in the installed sources, and each provider's request carries only the synthetic key."""
     # the chat-completions wire API is the one the runner's requests take (`/chat/completions`);
-    # the shipped 1.8.0 catalog carries its own Go base (GO_SHIPPED, spec criteria 2-3), while the
+    # the shipped 1.9.0 catalog carries its own Go base (GO_SHIPPED, spec criteria 2-3), while the
     # synthetic GO_NATIVE record above keeps its own starting point for the loopback fixtures
     assert native_base_urls("opencode-go", "openai-completions") == {GO_SHIPPED}, (
         f"the installed opencode-go catalog's native base is not the shipped {GO_SHIPPED}"
@@ -1800,7 +1801,7 @@ def test_real_truncated_pi_print_failure_is_refused(project: Path, transport) ->
     refuses it through the nonzero-exit path ("output token limit"). Pi 1.2.0
     instead returned zero with empty stdout, using the empty-answer guard.
     The version change is recorded in pi-no-compaction/research.md, under
-    "Repair measurement — 2026-11-07"; this contract pins the installed 1.8.0 path.
+    "Repair measurement — 2026-11-07"; this contract pins the installed 1.9.0 path.
     """
     standin = StandIn([{"content": "partial review", "finish_reason": "length"}])
     transport.providers["opencode-go"] = {"baseUrl": standin.url}
@@ -1809,7 +1810,7 @@ def test_real_truncated_pi_print_failure_is_refused(project: Path, transport) ->
             stage2.run_reviewer(contract_ctx(project), "contract-rung", "Review demo.", SYNTHETIC_KEY)
         assert len(standin.requests) == 1
         result = transport.calls[-1]["result"]
-        assert result.returncode == 1, "Pi 1.8.0 must refuse the length finish with exit 1"
+        assert result.returncode == 1, "Pi 1.9.0 must refuse the length finish with exit 1"
         assert "Response was truncated" in result.stderr, "Pi's measured length-finish diagnostic changed"
     finally:
         standin.close()

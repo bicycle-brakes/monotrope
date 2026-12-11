@@ -595,7 +595,7 @@ FREE_DIFF_MAX_TOTAL = 2000
 # marker and the round says so. The bound stays as a limit on cost and on how much one member can
 # attend to (R-15 of the review-swarm review), not as a guard against summaries: the runner's Pi
 # agent settings disable automatic compaction, so an oversized context now fails the member
-# (`CallFailed`) instead of ending in a summary it answers on. The pinned Pi 1.8.0 evidence is
+# (`CallFailed`) instead of ending in a summary it answers on. The pinned Pi 1.9.0 evidence is
 # `tests/test_pi_contract.py::test_real_context_overflow_fails_without_compaction`; the historical
 # `docs/research/2026-11-03-pi-context-overflow.md` measured Pi 1.2.0.
 REVIEW_DIFF_MAX_LINES = 4000

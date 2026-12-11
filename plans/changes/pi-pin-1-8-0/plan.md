@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-10
 last_reviewed: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-r2cn
@@ -95,3 +95,4 @@ Inspect the detached verification job's exit and output with `python3 scripts/jo
 2026-12-10 16:32:20–16:33:36 UTC, 76 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-10 22:27:46–22:28:59 UTC, 74 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-10 22:29:47–22:31:17 UTC, 90 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-10 23:38:17–2026-12-11 00:25:08 UTC, 2811 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
