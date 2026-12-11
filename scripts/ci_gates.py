@@ -88,6 +88,10 @@ COST_CLASSES: tuple[str, ...] = ("seconds", "minutes")
 # Wer hier einen Eintrag streicht, braucht einen Schritt in der Gate-Datei;
 # tests/test_ci.py haelt beide Seiten zusammen.
 OHNE_AUFRUFER: dict[str, str] = {
+    "lanes.py": (
+        "Operator and night-run lane driver (`python3 scripts/lanes.py advance`); "
+        "tested by tests/test_lanes.py, not run as a CI gate (bead coding-harness-z40g)."
+    ),
     "enqueue_pr.py": "Operator command for guarded queue admission; the orchestrator runs it, not CI.",
     "_verdict.py": ("Bibliothek — das gemeinsame Exit-Vokabular der Scripts, kein eigenstaendiges Werkzeug"),
     "adoption.py": (
@@ -218,6 +222,15 @@ OHNE_AUFRUFER: dict[str, str] = {
         "and consumption against synthetic models, tests/test_stage2_research_availability.py the research "
         "swarm's against stand-ins and a fixture catalog"
     ),
+    "model_admission.py": (
+        "Library of scripts/stage2.py, stage2_swarm.py, stage2_availability.py and stage2_session.py, never an "
+        "entry point of its own: the one fail-closed model admission decision and central endpoint list reader; "
+        "tests/test_model_registry_admission.py runs it"
+    ),
+    "model_registry.py": (
+        "Library - the validated reader of model-registry.yaml, never an entry point of its own; "
+        "tests/test_model_registry_admission.py runs it"
+    ),
     "stage2_free.py": (
         "Helper imported by scripts/stage2.py and scripts/stage2_swarm.py for the shared free-model "
         "selection of the review loop and the research swarm; never an entry point of its own. "
@@ -343,6 +356,27 @@ OHNE_AUFRUFER: dict[str, str] = {
         "Der lokale Lauf fuer Menschen — make verify ruft ihn. Die CI faehrt "
         "jedes Gate als eigenen Schritt; der Runner haelt selbst keine "
         "Kommandos, er fragt ci_gates.py"
+    ),
+    "stage2_review_policy.py": (
+        "Library and `--check` validator of the central `review_loop` declaration in "
+        "model-endpoints.yaml; scripts/stage2.py loads its policy through it and "
+        "tests/test_stage2_review_policy.py runs it; its registration as a blocking document "
+        "gate follows with the review-fewer-rounds orchestrator bootstrap"
+    ),
+    "stage2_review_lenses.py": (
+        "Library of scripts/stage2.py — run evidence, diagnostics, budgets and reports of the "
+        "focused review loop; tests/test_stage2_review_lenses.py runs it against plain dicts and "
+        "small files; the orchestrator calls its report, authorize, night and export verbs by hand"
+    ),
+    "stage2_review_start.py": (
+        "Library of scripts/stage2.py — the two checks every start of a review-loop run makes before "
+        "its first call (an uncleared endpoint refuses, a skipped paid model is named); "
+        "tests/test_stage2.py runs it through the review-loop verb"
+    ),
+    "check_review_formalities.py": (
+        "Changed-line formalities gate of review-fewer-rounds; its registration in "
+        "decisions/gates.yaml follows with that change's orchestrator bootstrap, until then it has "
+        "no gate step; tests/test_check_review_formalities.py runs its parser offline"
     ),
 }
 

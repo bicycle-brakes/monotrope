@@ -38,6 +38,10 @@ last 2a block), with
 revised after the 2a review, not the one written first. Read it again, and
 check first that each of the 2a rows arrived in it as `findings.md` says.
 
+**Limit.** A focused run (ADR 0030) allows the number of re-checks set in
+`model-endpoints.yaml`; after that the runner stops with the open rows, and the
+maintainer chooses a named limit, a mechanism repair or the end.
+
 **Base.** The orchestrator brings the branch current before the reviewer
 starts: `python3 scripts/pr_sync.py merge-main --root .` merges the fetched
 `origin/main` and regenerates `plans/INDEX.md` from the merged tree
@@ -46,7 +50,9 @@ read-only: the reviewer merges nothing and pushes nothing.
 
 **Verdict first.** Write your verdict — the table and, under it, the line
 `Phase 6 verdict: <reviewer> <session>, <date>` — before you read any loop
-row. The loop rows are the findings of the loop's rounds — it runs until a
+row. The loop rows are the findings of the loop's rounds. A fresh run is a
+focused run: one round of lens questions, then at most one free round (ADR
+0030). A run started before the focused loop runs until a
 round is clean or the ladder is consumed: a free-model swarm, a Flash swarm,
 then the paid ladder, one round at a time (ADR 0021). On a consumed ladder the
 loop names `next: repair <change>` while a taken row is unrepaired and

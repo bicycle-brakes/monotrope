@@ -86,7 +86,7 @@ handover to the next phase — not the chat history.**
 | 2b | Design *(by class)* | `plans/changes/<name>/design.md` | validator green; for an `architectural` change, an ADR draft in it | [`02b-design.md`](../prompts/02b-design.md) |
 | 3 | Plan | `plans/changes/<name>/plan.md` | validator green | [`03-plan.md`](../prompts/03-plan.md) |
 | 4 | Implement | code + tests | `make verify` green | [`04-implement.md`](../prompts/04-implement.md) |
-| 4b | Review loop *(stage 2)* | the loop rows — outside the repository until the phase-6 verdict, then in `findings.md` (`release-loop`) | rounds until a clean round or a consumed ladder — the free swarm, the Flash swarm, then the paid ladder (ADR 0021); a consumed ladder names `repair` for an open taken row and `review` once every one is repaired; a targeted check after each runner repair and each orchestrator hand repair, the full `make verify` before phase 6 | [`04b-review-loop.md`](../prompts/04b-review-loop.md) |
+| 4b | Review loop *(stage 2)* | the loop rows — outside the repository until the phase-6 verdict, then in `findings.md` (`release-loop`) | a fresh run: one focused round of lens questions, then at most one free round (ADR 0030); a run started before the focused loop: rounds until a clean round or a consumed ladder — the free swarm, the Flash swarm, then the paid ladder (ADR 0021); a consumed ladder names `repair` for an open taken row and `review` once every one is repaired; a targeted check after each runner repair and each orchestrator hand repair, the full `make verify` before phase 6 | [`04b-review-loop.md`](../prompts/04b-review-loop.md) |
 | 5 | Verify | test output as evidence | the stop hook blocks on a red tree | [`05-verify.md`](../prompts/05-verify.md) |
 | 6 | Review | `plans/changes/<name>/findings.md` | the branch has merged `main` before the review, and the verdict holds only for the commit it saw (§3, "Pull requests stay mergeable"); no open `[AMBIGUITY]`, no open BLOCKER — `[DIVERGENT]` counts as a BLOCKER | [`06-review.md`](../prompts/06-review.md) |
 | 7 | Commit | pull request | CI green | [`07-commit.md`](../prompts/07-commit.md) |
@@ -1046,8 +1046,10 @@ Go (`opencode-go` in `model-endpoints.yaml`) through Pi — **since ADR 0019
 exact version `tools/pi/package.json` pins — calling OpenCode Go's
 chat-completions address, and which
 model answers a round follows the free swarm, the selected paid Flash swarm,
-then the `modelle` set ordered by `anfragen_5h` descending (ties by id;
-missing values last), the paid ladder. The maintainer put the ladder to the
+then the `review_ladder` subgroup ordered by `anfragen_5h` descending (ties by id;
+missing values last), the paid ladder — for a run started before the
+focused loop; a fresh run reviews focused lenses with two seats each, then at
+most one free round (ADR 0030, "The review loop (phase 4b)" below). The maintainer put the ladder to the
 loop alone on 2026-10-08 — after
 Codex's phase 6 found two real BLOCKERs in a change the loop had passed, as on
 every change of the night run — so GLM has left the reviewer roles.
@@ -1143,7 +1145,7 @@ admission and cost values live in `model-endpoints.yaml`.
 | 3 Plan | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 2b |
 | 2a Spec review | **Opus 5.5** | effort `xhigh`, through Claude Code and `spec-review`, read-only tools |
 | 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through Claude Code and the runner, for every change, with one fresh writable Codex session after a failed post-run check |
-| 4b Review loop | **the swarms, then the ladder** | round 1: every model the `free_stage` rule selects from a forced live Pi catalog refresh of the `opencode-go` provider, in parallel, on the implementation diff alone with no tools; round 2: up to three cheapest reachable admitted paid members in parallel for availability-enabled runs (legacy declarations use `flash_swarm`); then one eligible `modelle` id per round by `anfragen_5h` descending (ties by id, missing values last) — through Pi, effort `max` (Pi clamps it to `high` for a rung that takes no `max`) |
+| 4b Review loop | **focused lenses, then at most one free round** | each reviewer call through Pi at effort `max` (Pi clamps it to `high` for a model that takes no `max`); fresh runs seat two independent reviewers per lens, then, when required, up to three distinct families review the whole diff; bounded changes skip the free round. Earlier snapshots retain their frozen stages and two-round cap: every model the `free_stage` rule selects, then up to three cheapest reachable admitted paid members of the `flash` subgroup (the `flash_swarm` list is legacy configuration no code reads), then one eligible `review_ladder` model per round by `anfragen_5h` descending (ties by id, missing values last). |
 | 4b Triage | none (a local command) | a local runner command for the orchestrator's already-made decision: it records one row's `Status` in this worktree's loop record and calls no model; a test-only `taken` is refused without `taken — not a test — <reason>`, and `Broke a test` stays the repair's proof mark |
 | Repair after 4b and 6 | **gpt-6.1-terra** | a Codex attempt in the configured `workspace-write` sandbox, effort [`CODEX_EFFORTS["repair"]`](../scripts/stage2.py); one fresh Codex attempt after a failed post-run check, and Sonnet 5.5 at effort `medium` after two failed ones; no GLM credential (`repair`, ADR 0017) |
 | 6 Review | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["review"]`](../scripts/stage2.py), through the Codex CLI and `review`, a fresh Codex session |
@@ -1431,14 +1433,15 @@ into a shell. Thirteen verbs exist:
   request, times out after 60 seconds and retries a timed-out probe once with
   a 180-second limit, preserving per-call leak/admission checks. A refusal
   gets no retry. No repository content is supplied and no review round is counted.
-- `review-loop` — one round of phase 4b, started through Pi; round 1 the
-  free swarm the `free_stage` rule selects live, round 2 the three cheapest
-  reachable admitted models for an availability-enabled run (a legacy
-  declaration uses `flash_swarm`), then one eligible ladder rung each, until a
-  round is clean or the ladder is consumed (ADR 0021). Exit 0 means a round
-  was written, or that a consumed ladder named its next step without writing
-  a round (see below); exit 2 a refusal and exit 3 a loop that finished with
-  a clean round (R-11 of the review-swarm review).
+- `review-loop` — one round of phase 4b through Pi. Fresh runs review each
+  focused lens with two independent seats, then run at most one free round
+  over the whole diff when the policy calls for it. Earlier snapshots retain
+  their frozen stages and two-round cap: the free swarm, the three cheapest
+  reachable admitted models for an availability-enabled run (without the
+  preparation, the first three in cost order), then one eligible ladder rung
+  each (ADR 0021). Exit 0 means a round was written, or
+  that a consumed ladder named its next step without writing a round; exit 2
+  means refusal and exit 3 a clean finish.
 - `release-loop` — the loop rows into `findings.md`, after the phase-6 verdict.
   With `--stage-failed <model> --reason <text>` it retires the stage that model
   belongs to instead: the stage is consumed, the reason and a `## Stage failed`
@@ -1447,8 +1450,9 @@ into a shell. Thirteen verbs exist:
   With `--restart --reason <text>`, and only on the maintainer's request, it
   restarts a completed loop (ADR 0021, restart amendment): one `Loop restarted:`
   line lands in `findings.md`, every earlier round stays, and the next
-  `review-loop` is a fresh run — availability preparation, free swarm, Flash
-  swarm, ladder — whose round numbers continue (bead coding-harness-0xjr).
+  `review-loop` is a fresh run — availability preparation, then the focused
+  lenses and at most one free round where the central `review_loop` section
+  stands, otherwise free swarm, Flash swarm, ladder — whose round numbers continue (bead coding-harness-0xjr).
   While another worktree of this repository holds an active record of the
   change, the plain restart refuses and names those keys: the maintainer
   supersedes them instead with `--restart --supersedes <key> --reason <text>`,
@@ -1944,10 +1948,10 @@ the report; the runner cannot inspect the conversation UI. The external
 receipt is bound to the worktree, configuration and diff and expires after
 900 seconds. Changed inputs or failed preparation invalidate it. Preparation
 adds one actual call per tested candidate and is no review-quality or billing
-measurement. Up to three cheapest reachable paid candidates dynamically fill
-the Flash swarm; the remaining reachable paid candidates form the ladder.
-Existing snapshots and legacy declarations without the rule retain the
-behavior below. A run with history cannot be reset by preparation.
+measurement. Fresh focused runs use reachable models for two seats per lens
+and, when required, a free second round over the whole diff. Earlier snapshots
+retain their frozen stages and two-round cap. A run with history cannot be
+reset by preparation.
 
 **Paid terms expire (ADR 0022, bead coding-harness-abra).** Every
 `modelle_terms` record of a paid model carries `valid_until`, a quoted ISO
@@ -1971,9 +1975,72 @@ recorded, and otherwise a record expires `gelesen` plus 30 calendar days.
 Migrated 2026-10-26 on that rule; both DeepSeek readings carry the
 documented 2026-10-25 source re-read and expire 2026-10-31.
 
-After implementation and before phase 6, `review-loop` runs one round per
-call, and the loop runs **until a round is clean — every row of a round
-decided and none accepted (ADR 0021) — or the ladder is consumed.** Round 1 is the **free swarm**: a
+**The focused loop is what a fresh run does when the central declaration
+stands** (bead coding-harness-3rtn, ADR 0030). The `review_loop` section of
+`model-endpoints.yaml` is the one authority for the lenses, the seat counts,
+the round count, the finding cap, the minor-only early end, the phase-6
+re-check budget and the shadow/live mode; the runner validates it before any
+call and refuses, naming the field, when a value is unknown, duplicated,
+out of range or contradictory. One round per call still holds. Round 1 seats
+each of the five approved lenses twice: the fixed DeepSeek Flash seat and one
+challenger drawn per lens with a recorded seed from the reachable challenger
+pool; each lens's prompt carries only that lens's check questions and the
+evidence self-check, and every seat is a separate read-only call through the
+same admission, leak and credential boundaries as any paid member. A seat-1
+model that admission no longer admits falls to the lens's first eligible
+substitute and is reported; a lens with no reachable candidate persists a
+waiting state, and every later call draws its missing seats (or a waiting
+free round's roster) again. A round that aborts after some seats answered
+keeps their answers with the run, so its resume calls only the missing seats
+on the same input. The run stops five hours after the waiting state was
+persisted; after that stop `python3 scripts/stage2.py prepare-loop <change>`,
+its report shown in the main conversation, and then `review-loop <change>
+--availability-reported <id>` prepare it anew. At most one reviewer of an
+implementer family sits on a lens, and a sole reviewer sits in none (the
+implementers are the models whose `implement` attempt in the plan's
+`## Time used` was accepted and so left edits in the reviewed diff; rejected
+attempts and repair models add none). A `bounded` change and a text-only
+change skip the free round entirely; a text-only change skips the loop and
+goes to phase 6. For a full change in shadow mode the runner schedules one
+free second round over the whole post-repair diff — up to three models of
+distinct families drawn at round start from a fresh availability report
+(`prepare-loop`, then `review-loop --availability-reported <id>`, where the
+central file declares the availability preparation), never the OpenAI
+family or the Codex endpoint, a family shortfall reported, never silently
+filled — unless
+the minor-only early end applies: round 1 brought at least one accepted
+finding, all of them MINOR, and every repair-requiring MINOR (logic, state,
+tests, security, false statements) is repaired; maintainability, clear style
+and taste MINORs defer to the weekly clean-up without blocking the early
+end. After the free round at most one final repair precedes phase 6. Phase 6
+bounds its re-checks to the configured ordinary budget (initially one); the
+budget is kept beside the loop record and survives the release of the first
+review. A re-check is booked before its call and released when no verdict
+follows; each re-check's verdict names the budget route it spent, so a lost
+budget counts the re-checks and the authorizations `findings.md` shows as spent.
+`review --night` spends the run's single night exception on one evidenced
+repaired mechanism linked to all unresolved rows, recorded first with
+`python3 scripts/stage2_review_lenses.py night --change <change> --mechanism
+<id> --repair-revision <commit> --rows <ids>`; `review --authorization <id>`
+spends a maintainer choice recorded with `python3
+scripts/stage2_review_lenses.py authorize --change <change> --id <id>
+--mechanism <id> --repair-revision <commit>`, single-use and valid only while
+the reviewed head is that repair revision. MINOR rows reported on the maintainability or clear-style nature
+are collected weekly by ISO merge week into one clean-up bead and its own
+pull request, with change-qualified source row ids; the orchestrator writes
+the bead, no reviewer or repair model does. A snapshot created before this
+policy keeps its frozen settings: the legacy route below runs at most two
+rounds before it completes or the maintainer restarts it. A fresh run starts
+only from the declared section: a central file without it, or with a
+malformed one, refuses before any model call and names the field (criterion
+5); no legacy ladder starts. Before its first call every start also refuses
+an endpoint the declaration does not clear and names each paid model it
+skips (`scripts/stage2_review_start.py`, decisions Q-47).
+
+After implementation and before phase 6, the legacy `review-loop` runs one round per
+call, and the loop runs until a round is clean — every row of a round
+decided and none accepted (ADR 0021) — or the ladder is consumed, with a
+maximum of two rounds for a legacy snapshot. Round 1 is the **free swarm**: a
 forced live catalog refresh (`pi update --models` before `pi --list-models`,
 no stale cache listed) discovers the models the `opencode-go` provider offers,
 and the `free_stage` rule in `model-endpoints.yaml` — provider, id suffix,
@@ -1991,9 +2058,10 @@ run drops the free stage and the Flash swarm takes the round in the same
 call, with a notice naming each member and its error (bead
 coding-harness-pj98); the Flash round then has its own deadline, so that call
 can take two round limits. Any other failure still writes nothing. Round 2
-is the **Flash swarm**: the three cheapest reachable admitted models in
-parallel — the entry's eligible `flash_swarm` members only for a legacy
-declaration — with the paid rounds' read-only tools. The Flash swarm and the ladder rounds receive
+is the **Flash swarm**: the three cheapest reachable admitted models of the
+`flash` subgroup in parallel — without the preparation, the first three in cost
+order; the `flash_swarm` list is legacy configuration no code reads — with the
+paid rounds' read-only tools. The Flash swarm and the ladder rounds receive
 the full change diff, subject to the same shared 4000-line bound, not the free
 stage's implementation-only diff.
 One deadline of `REVIEWER_MINUTES` covers the round's members and every
@@ -2009,7 +2077,7 @@ it as its own work. Enforcing means a member runs inside a copy that holds only
 what it may see, with the filesystem — not the prompt — as the boundary; the
 `red_first` worktree shows the pattern, and `tmux`, `herdr` and `orca` are to be
 read as possible carriers of that isolation (bead `coding-harness-8df`). Every later round calls one eligible rung of the
-`modelle` ladder by `anfragen_5h` descending (ties by id, missing values last).
+`review_ladder` subgroup by `anfragen_5h` descending (ties by id, missing values last).
 A member that fails is named beside its round's rows; a round completes when at least one member answered, and an
 attempt whose every member failed completes no round and consumes no stage.
 A member whose answer is malformed — no six-cell row and not exactly `No finding.` — is asked once more with the
@@ -2777,25 +2845,42 @@ and not on idle polling. A **wake** is a scheduled return of control to the
 orchestrating session; elapsed time or a printed message alone does not
 establish delivery. A **lane** is one worktree with the change it serves;
 the run's active lanes — those with authorised work still eligible to run —
-form the watch list. Before a run enters unattended operation, its session
+form the watch list. The lanes of every run on this machine live in the one
+machine-local lanes file
+`${XDG_STATE_HOME:-~/.local/state}/coding-harness/lanes.json`
+(bead coding-harness-z40g): concurrent runs share it under the lane
+driver's locks, and it is never edited by hand. The driver
+(`python3 scripts/lanes.py`) is the sole writer of lane state:
+`add <change> <worktree>` lists a lane when its work starts,
+`remove <change>` drops the entry before the worktree goes, and
+`hold <change> <reason>` and `clear <change>` keep a lane back and release
+it. Before a run enters unattended operation, its session
 creates a run-specific state directory under
 `${XDG_STATE_HOME:-~/.local/state}/coding-harness/night/<run-id>/` holding
-`lanes.txt`, a `busy/` directory and an append-only `lane-watch.log`, so a
-successor session can resume the run from the files without chat memory.
-Choose `<run-id>` as the UTC start date plus an unused letter, for example
-`2026-11-06-a`; concurrent runs on that date take different letters. Record
-the run id and state-directory path in the run's handover file under
-`docs/journal/handover/<date>-<name>.md`. This is the record for parked
-questions, completed-lane outcomes and the end reason throughout this
-routine, not a change's `handover.md` or the session-notes safety net.
-A successor finds the run id in that handover and reuses its directory,
-never creating a second directory for the resumed run. The state directory
-records the run's wake and keep-awake handles and busy-marker ownership;
-a successor taking over that run uses this record to manage its resources,
-including handles started by the preceding session. A lane entry names the
-lane id, its worktree, the current item and the next authorised action, and is updated whenever the work changes. These files
+its wake and keep-awake handle records and an append-only `lane-watch.log`,
+so a successor session can resume the run from the files without chat
+memory. Choose `<run-id>` as the UTC start date plus an unused letter, for
+example `2026-11-06-a`; concurrent runs on that date take different
+letters. Record the run id and state-directory path in the run's handover
+file under `docs/journal/handover/<date>-<name>.md`. This is the record for
+parked questions, completed-lane outcomes and the end reason throughout
+this routine, not a change's `handover.md` or the session-notes safety
+net. A successor finds the run id in that handover and reuses its
+directory, never creating a second directory for the resumed run. The
+state directory records the run's wake and keep-awake handles; a successor
+taking over that run uses this record to manage its resources, including
+handles started by the preceding session. At each wake the session starts
+lane work with `python3 scripts/lanes.py advance`: the driver reads the
+runner's recorded next-step instruction for each listed lane in file
+order, starts it in the lane's own worktree under the verb bounds of ADR
+0021's lane-driver amendment and the central limits of `lane-driver.yaml`,
+parks a lane on failure, a hand instruction or invalid input until `clear`
+lifts the mark; a runner refusal stops without a park mark. It reports every stop and skip with its reason on standard error. These files
 are session state: never a replacement tracker and never a committed task
-list.
+list. After a successful preparation the driver holds the lane and names the
+report id and receipt path. Read and report the selection and failures in the
+main conversation, then run `python3 scripts/lanes.py acknowledge <change> <id>`;
+the next `advance` starts the review loop with that acknowledgement.
 
 The same setup schedules the first return 30 minutes ahead and verifies
 delivery through an existing session scheduler wake, or a background tool
@@ -2816,47 +2901,50 @@ introduced for this. The wake is time-based: it returns even when every
 lane looks busy, and lane idleness alone triggers nothing.
 
 **Detached runner jobs (ADR 0026).** Every runner verb and every bare
-`make verify` of a night run starts through `python3 scripts/jobs.py start
--- <command>`, which runs it in its own window of the dedicated tmux server
-`coding-harness`, so the job outlives the orchestrating session. At each
-wake the session reads a job's completion with `python3 scripts/jobs.py
-list`: `running`, `finished` with its exit status or `signal N`, `lost`, or
-`failed to start`; the job's log lies beside its record in the jobs state
-directory, and `scripts/run_report.py` shows the same records. The launcher
-sends no completion notice of its own, so the 30-minute wake stays until
-`lanes.py advance` lands. Commands outside the runner keep the harness
-background mode.
+`make verify` in a night run begins through
+`python3 scripts/jobs.py start -- <command>`, which runs it in its own
+window of the dedicated tmux server `coding-harness`, so the job outlives
+the orchestrating session. At each wake the session reads a job's
+completion with `python3 scripts/jobs.py list`: `running`, `finished` with
+its exit status or `signal N`, `lost`, or `failed to start`; the job's log
+lies beside its record in the jobs state directory, and
+`scripts/run_report.py` shows the same records. The lane driver starts each
+watched lane's runner step through the same launcher in the lane's worktree, waits for the job to finish and uses its
+recorded exit status. The session never hand-starts a lane's runner step.
+Before starting a step, the driver checks the job records and skips a lane
+whose job is still starting or running, including after a driver interruption.
+Commands outside the runner keep the
+harness background mode.
 
 At each wake the session works one fixed order: rearm once for 30 minutes
-and retain the new handle before any lane work; read the lane file; check
-each lane's actual job completion and activity and each busy marker's
-ownership; serve an idle lane's next authorised step during that same wake
-when the step is eligible; park what needs a maintainer decision — its
-question into the run's handover record, the lane off the watch list —
-instead of starting it; take a lane whose authorised work is complete off
-the watch list likewise, its outcome into the handover record; and append
-exactly one UTC summary line to `lane-watch.log` covering every watched
-lane's observed state and action plus the next due time (or
-`run ended: <reason>` at teardown), logging a lane it could not check as
-`unknown` rather than healthy. A **busy marker** at
-`busy/<lane-id>` records actual orchestrator work outside a runner call;
-it names its owner and current activity and is cleared when that work
-finishes. An apparent leftover marker is checked against its owner's
-current activity before anything is dispatched: never launch a duplicate
-on a marker's strength, never treat a marker as permanent proof of work,
-and never kill by broad pattern.
+and retain the new handle before any lane work; call
+`python3 scripts/lanes.py advance` once and let it work the lanes file
+under its locks, sequentially and one lane at a time; read its standard
+error, where every stop and skip names its lane and reason; hold a lane
+whose work needs a maintainer decision (`python3 scripts/lanes.py hold`,
+its question into the run's handover record) instead of clearing it; take
+a lane whose authorised work is complete off the lanes file with
+`python3 scripts/lanes.py remove` before its worktree goes, its outcome
+into the handover record; and append exactly one UTC summary line to
+`lane-watch.log` covering every watched lane's observed state and action
+plus the next due time (or `run ended: <reason>` at teardown), logging a
+lane it could not check — for instance because another concurrent run held
+its lock, which advance reports on standard error and skips as nothing to
+do — as `unknown` rather than healthy. A park or hold mark is a record of a stop, not an obstacle: the
+session never clears one to get a lane running again; the mark names its
+reason until the orchestrator clears it.
 
 If a usage limit, a stopped session or a missed wake interrupts
 supervision, the resuming session first rearms for 30 minutes and retains
 the handle before any lane work, then refreshes the lane state from the
-files and actual job activity and records the unobserved interval since
-the last actual check as a gap in its first summary line; missed
+lanes file and actual job activity and records the unobserved interval
+since the last actual check as a gap in its first summary line; missed
 wakes are never backfilled as successful checks, and the gap is not
-claimed as service. When the run ends or all remaining work is parked, the
-session cancels the run's own wake and keep-awake handles, clears the
-run's own busy markers using its state-directory ownership record, records
-in the run's handover file why the run ended, and leaves another run's
-handles and markers untouched.
+claimed as service. Park and hold marks survive the interruption in the
+lanes file. When the run ends or all remaining work is parked or held, the
+session cancels the run's own wake and keep-awake handles, records in the
+run's handover file why the run ended, and leaves other runs' handles,
+lanes and marks untouched.
 
 ### Two columns for every stage-2 change
 

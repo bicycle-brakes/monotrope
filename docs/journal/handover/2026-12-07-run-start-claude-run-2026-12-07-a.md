@@ -2,7 +2,7 @@
 title: "Session handover — 2026-12-07 afternoon: night run 2026-12-07-a starts (24 h, until 2026-12-08 14:07 CET)"
 category: handover
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 direction: framework->framework
 provenance: ai-drafted-reviewed
 produced_by:

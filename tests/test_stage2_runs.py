@@ -403,7 +403,9 @@ def test_a_declaration_of_the_wrong_shape_is_reported_not_raised(tmp_path: Path,
     code, out, _ = run(tmp_path, "run", capsys=capsys)
     assert code == 0
     assert "0 of 3 foreign routes cleared" in out
-    assert "has a shape the declaration check cannot read" in out
+    # Since the tenth phase-6 verdict (F-1) the shared loader names a wrong `endpunkte` type itself; either way
+    # the counter reports the shape and raises nothing.
+    assert "has a shape the declaration check cannot read" in out or "endpunkte must be a list" in out
 
 
 def test_a_header_is_the_line_above_the_separator_and_ends_with_its_table() -> None:

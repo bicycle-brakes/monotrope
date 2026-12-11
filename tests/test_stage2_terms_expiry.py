@@ -488,7 +488,7 @@ def test_non_deepseek_records_receive_reading_plus_thirty_days() -> None:
     """
     entry = stage2.endpoint_entry(REPO_ROOT)
     terms = entry["modelle_terms"]
-    assert set(terms) >= set(entry["modelle"]), "a declared paid model has no terms record at all"
+    assert terms, "the endpoint declares no paid model"  # membership on Go is the records themselves
     deepseek = {"deepseek-v4.1-flash"}
     for model, record in terms.items():
         if model in deepseek:

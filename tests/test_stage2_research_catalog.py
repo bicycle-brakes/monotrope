@@ -533,7 +533,7 @@ def test_preflight_shared_deadline_has_asymmetric_failure_rules(tmp_path, source
     "policy",
     [
         {**POLICY, "provider": "opencode"},
-        {**POLICY, "include": ["paid"]},
+        {**POLICY, "include": ["paid", "paid"]},
         {**POLICY, "exclude": ["alpha-free", "alpha-free"]},
         {**POLICY, "suffix": ""},
         {**POLICY, "include": None},
@@ -607,11 +607,12 @@ def test_preflight_metadata_http_failure_keeps_fixed_slots(tmp_path, sources, st
 def test_preflight_include_is_checked_before_exclude_and_both_are_audited(tmp_path, sources):
     bridge = collect(tmp_path, sources)
     result = select(bridge, {**POLICY, "include": ["alpha-free"], "exclude": ["alpha-free"]})
-    assert result["selected"] == []
+    # The include adds to the suffix, so it never narrows: the other free id stays a member.
+    assert result["selected"] == ["beta-free"]
     assert result["capability_status"] == "available"
     reasons = {item["id"]: item["reason"] for item in result["candidates"]}
     assert reasons["alpha-free"] == "excluded"
-    assert reasons["beta-free"] == "not-included"
+    assert reasons["beta-free"] is None
     with pytest.raises(swarm.ResearchCatalogError, match="absent-free"):
         select(bridge, {**POLICY, "include": ["absent-free"], "exclude": ["absent-free"]})
 
@@ -1410,13 +1411,12 @@ def go_entry(loaded: dict) -> dict:
 
 
 def free_rule_admissions(loaded: dict, catalog_ids: list[str]) -> dict[str, list[str]]:
-    """Which of the fixture catalog ids each declared free rule would admit, at its own boundary.
+    """Which of the fixture catalog ids the one declared free rule admits, at each swarm's own boundary.
 
-    `free_stage` through the review loop's selection rule (`stage2.free_policy` into
-    `stage2_free.select`, the fixture catalog standing in for the forced refresh) and
-    `online_free` through the research launch boundary (`stage2_swarm.invocation_problem`,
-    the frozen selection being the fixture catalog). The declaration decides, never a fixture
-    policy; a missing or broken `online_free` block admits everything, never excludes.
+    `review` through the review loop's selection rule (`stage2.free_policy` into `stage2_free.select`, the
+    fixture catalog standing in for the forced refresh) and `research` through the research launch boundary
+    (`stage2_swarm.invocation_problem`, the frozen selection being the fixture catalog). Both read the Go
+    entry's `free_stage`; the declaration decides, never a fixture policy.
     """
     import stage2
     import stage2_free
@@ -1427,66 +1427,50 @@ def free_rule_admissions(loaded: dict, catalog_ids: list[str]) -> dict[str, list
         [stage2_free.Candidate(GO, ident) for ident in catalog_ids],
         policy,
         fresh=set(catalog_ids),
-        paid=[str(item) for item in entry.get("modelle") or []],
+        paid=[str(item) for item in entry.get("modelle_terms") or {}],
         exclusion=None,
     )
-    admissions = {"free_stage": list(result.selected)}
-    research = loaded.get("research_swarm") or {}
-    if not isinstance(research.get("online_free"), dict):
-        return {**admissions, "online_free": list(catalog_ids)}
     admitted = [
         ident
         for ident in catalog_ids
         if swarm.invocation_problem(loaded, "online_free", GO, ident, selected_free=list(catalog_ids)) is None
     ]
-    return {**admissions, "online_free": admitted}
+    return {"review": list(result.selected), "research": admitted}
 
 
-def without_exclusion(loaded: dict, place: str, ident: str) -> dict:
-    """A copy of the declaration in which one rule forgets one excluded id - the fault each row plants."""
+def without_exclusion(loaded: dict, ident: str) -> dict:
+    """A copy of the declaration in which the shared rule forgets one excluded id - the fault each row plants."""
     broken = copy.deepcopy(loaded)
-    if place == "free_stage":
-        entry = next(item for item in broken["endpunkte"] if isinstance(item, dict) and item.get("name") == GO)
-        entry["free_stage"]["exclude"] = [
-            record for record in entry["free_stage"]["exclude"] if record.get("id") != ident
-        ]
-    else:
-        rule = broken["research_swarm"]["online_free"]
-        rule["exclude"] = [item for item in rule["exclude"] if item != ident]
+    entry = next(item for item in broken["endpunkte"] if isinstance(item, dict) and item.get("name") == GO)
+    entry["free_stage"]["exclude"] = [record for record in entry["free_stage"]["exclude"] if record.get("id") != ident]
     return broken
 
 
+def excluded_ids(loaded: dict) -> set[str]:
+    return {str(record["id"]) for record in (go_entry(loaded).get("free_stage") or {}).get("exclude") or []}
+
+
 def test_known_longcat_exclusions():
-    """Criterion 7: both rules name and enforce both known longcat spellings, whatever the catalog holds."""
+    """Criterion 7: the shared rule names and enforces both known longcat spellings, whatever the catalog holds."""
     loaded = declaration()
-    entry = go_entry(loaded)
-    online = (loaded.get("research_swarm") or {}).get("online_free") or {}
-    excluded_free = {str(record["id"]) for record in (entry.get("free_stage") or {}).get("exclude") or []}
-    excluded_online = {str(item) for item in online.get("exclude") or []}
-    assert set(KNOWN_LONGCAT) <= excluded_free, "the free_stage rule does not name both known longcat spellings"
-    assert set(KNOWN_LONGCAT) <= excluded_online, "the online_free rule does not name both known longcat spellings"
+    assert set(KNOWN_LONGCAT) <= excluded_ids(loaded), "the free_stage rule does not name both longcat spellings"
     # Enforced, not only named: a fresh catalog that lists either spelling selects neither.
-    assert free_rule_admissions(loaded, list(KNOWN_LONGCAT)) == {"free_stage": [], "online_free": []}
-    # The teeth: a declaration that drops one spelling, in one rule at a time, admits it again there.
+    assert free_rule_admissions(loaded, list(KNOWN_LONGCAT)) == {"review": [], "research": []}
+    # The teeth: a declaration that drops one spelling admits it again at both boundaries.
     for missing in KNOWN_LONGCAT:
-        for place in ("free_stage", "online_free"):
-            admissions = free_rule_admissions(without_exclusion(loaded, place, missing), list(KNOWN_LONGCAT))
-            assert missing in admissions[place], f"{place}: dropping {missing} did not re-admit it"
+        admissions = free_rule_admissions(without_exclusion(loaded, missing), list(KNOWN_LONGCAT))
+        for place, admitted in admissions.items():
+            assert missing in admitted, f"{place}: dropping {missing} did not re-admit it"
 
 
 def test_hy4_flash_free_excluded():
-    """Criterion 11: from a fresh catalog, neither rule admits `hy4-flash-free` (400 not included, 2026-12-05)."""
+    """Criterion 11: from a fresh catalog, neither swarm admits `hy4-flash-free` (400 not included, 2026-12-05)."""
     loaded = declaration()
-    entry = go_entry(loaded)
-    online = (loaded.get("research_swarm") or {}).get("online_free") or {}
-    excluded_free = {str(record["id"]) for record in (entry.get("free_stage") or {}).get("exclude") or []}
-    excluded_online = {str(item) for item in online.get("exclude") or []}
-    assert HY4_FLASH_FREE in excluded_free, "the free_stage rule does not name hy4-flash-free"
-    assert HY4_FLASH_FREE in excluded_online, "the online_free rule does not name hy4-flash-free"
-    assert free_rule_admissions(loaded, [HY4_FLASH_FREE]) == {"free_stage": [], "online_free": []}
-    for place in ("free_stage", "online_free"):
-        admissions = free_rule_admissions(without_exclusion(loaded, place, HY4_FLASH_FREE), [HY4_FLASH_FREE])
-        assert HY4_FLASH_FREE in admissions[place], f"{place}: dropping the exclusion did not re-admit it"
+    assert HY4_FLASH_FREE in excluded_ids(loaded), "the free_stage rule does not name hy4-flash-free"
+    assert free_rule_admissions(loaded, [HY4_FLASH_FREE]) == {"review": [], "research": []}
+    admissions = free_rule_admissions(without_exclusion(loaded, HY4_FLASH_FREE), [HY4_FLASH_FREE])
+    for place, admitted in admissions.items():
+        assert HY4_FLASH_FREE in admitted, f"{place}: dropping the exclusion did not re-admit it"
 
 
 def test_longcat_exclusions_match_catalog_ids():
@@ -1498,7 +1482,7 @@ def test_longcat_exclusions_match_catalog_ids():
     """
     loaded = declaration()
     catalog = list(KNOWN_LONGCAT)
-    assert free_rule_admissions(loaded, catalog) == {"free_stage": [], "online_free": []}
-    for place in ("free_stage", "online_free"):
-        admissions = free_rule_admissions(without_exclusion(loaded, place, "longcat-2.5-free"), catalog)
-        assert "longcat-2.5-free" in admissions[place], f"{place}: a catalog id with the prefix was not held"
+    assert free_rule_admissions(loaded, catalog) == {"review": [], "research": []}
+    admissions = free_rule_admissions(without_exclusion(loaded, "longcat-2.5-free"), catalog)
+    for place, admitted in admissions.items():
+        assert "longcat-2.5-free" in admitted, f"{place}: a catalog id with the prefix was not held"

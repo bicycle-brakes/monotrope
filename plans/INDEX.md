@@ -9,6 +9,12 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 |---|---|---|---|---|
 | [`changes/adr-0021-free-round-record/decisions.md`](changes/adr-0021-free-round-record/decisions.md) | draft | none | 2026-12-10 | coding-harness-hf4f |
 | [`changes/adr-0021-free-round-record/spec.md`](changes/adr-0021-free-round-record/spec.md) | draft | none | 2026-12-10 | coding-harness-hf4f |
+| [`changes/advance-verb/decisions.md`](changes/advance-verb/decisions.md) | draft | none | 2026-11-24 | coding-harness-z40g |
+| [`changes/advance-verb/design.md`](changes/advance-verb/design.md) | draft | none | 2026-11-24 | coding-harness-z40g |
+| [`changes/advance-verb/findings.md`](changes/advance-verb/findings.md) | draft | none | 2026-11-24 | coding-harness-z40g |
+| [`changes/advance-verb/plan.md`](changes/advance-verb/plan.md) | draft | none | 2026-11-24 | coding-harness-z40g |
+| [`changes/advance-verb/research.md`](changes/advance-verb/research.md) | draft | none | 2026-11-23 | coding-harness-z40g |
+| [`changes/advance-verb/spec.md`](changes/advance-verb/spec.md) | draft | none | 2026-11-24 | coding-harness-z40g |
 | [`changes/architectural-interview-minimum/decisions.md`](changes/architectural-interview-minimum/decisions.md) | draft | none | 2026-12-05 | coding-harness-hg6w |
 | [`changes/architectural-interview-minimum/findings.md`](changes/architectural-interview-minimum/findings.md) | draft | none | 2026-12-05 | coding-harness-hg6w |
 | [`changes/architectural-interview-minimum/plan.md`](changes/architectural-interview-minimum/plan.md) | draft | none | 2026-12-05 | coding-harness-hg6w |
@@ -858,6 +864,18 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/archive/2026-12-07-worktree-setup-hook-race/plan.md`](changes/archive/2026-12-07-worktree-setup-hook-race/plan.md) | accepted | done | 2026-12-07 | coding-harness-1ba3 |
 | [`changes/archive/2026-12-07-worktree-setup-hook-race/research.md`](changes/archive/2026-12-07-worktree-setup-hook-race/research.md) | accepted | done | 2026-12-07 | coding-harness-1ba3 |
 | [`changes/archive/2026-12-07-worktree-setup-hook-race/spec.md`](changes/archive/2026-12-07-worktree-setup-hook-race/spec.md) | accepted | done | 2026-12-07 | coding-harness-1ba3 |
+| [`changes/archive/2026-12-08-model-registry-core/decisions.md`](changes/archive/2026-12-08-model-registry-core/decisions.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/archive/2026-12-08-model-registry-core/design.md`](changes/archive/2026-12-08-model-registry-core/design.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/archive/2026-12-08-model-registry-core/findings.md`](changes/archive/2026-12-08-model-registry-core/findings.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/archive/2026-12-08-model-registry-core/plan.md`](changes/archive/2026-12-08-model-registry-core/plan.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/archive/2026-12-08-model-registry-core/research.md`](changes/archive/2026-12-08-model-registry-core/research.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/archive/2026-12-08-model-registry-core/spec.md`](changes/archive/2026-12-08-model-registry-core/spec.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/archive/2026-12-08-one-model-registry/decisions.md`](changes/archive/2026-12-08-one-model-registry/decisions.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
+| [`changes/archive/2026-12-08-one-model-registry/design.md`](changes/archive/2026-12-08-one-model-registry/design.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
+| [`changes/archive/2026-12-08-one-model-registry/findings.md`](changes/archive/2026-12-08-one-model-registry/findings.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
+| [`changes/archive/2026-12-08-one-model-registry/plan.md`](changes/archive/2026-12-08-one-model-registry/plan.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
+| [`changes/archive/2026-12-08-one-model-registry/research.md`](changes/archive/2026-12-08-one-model-registry/research.md) | draft | none | 2026-12-02 | coding-harness-wq1m |
+| [`changes/archive/2026-12-08-one-model-registry/spec.md`](changes/archive/2026-12-08-one-model-registry/spec.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
 | [`changes/ci-bead-summary/research.md`](changes/ci-bead-summary/research.md) | draft | none | 2026-10-14 | coding-harness-1jg.4 |
 | [`changes/cloud-env-python-312/decisions.md`](changes/cloud-env-python-312/decisions.md) | draft | none | 2026-12-07 | coding-harness-uxx |
 | [`changes/cloud-env-python-312/findings.md`](changes/cloud-env-python-312/findings.md) | draft | none | 2026-12-07 | coding-harness-uxx |
@@ -885,6 +903,8 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/flash-spec-round/plan.md`](changes/flash-spec-round/plan.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
 | [`changes/flash-spec-round/research.md`](changes/flash-spec-round/research.md) | draft | none | 2026-12-05 | coding-harness-1ajx |
 | [`changes/flash-spec-round/spec.md`](changes/flash-spec-round/spec.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
+| [`changes/go-terms-renewal/decisions.md`](changes/go-terms-renewal/decisions.md) | draft | none | 2026-12-10 | coding-harness-zl2l |
+| [`changes/go-terms-renewal/research.md`](changes/go-terms-renewal/research.md) | draft | none | 2026-12-10 | coding-harness-zl2l |
 | [`changes/handover-at-95/research.md`](changes/handover-at-95/research.md) | draft | none | 2026-10-14 | coding-harness-l9s |
 | [`changes/harness-decide-adr/decisions.md`](changes/harness-decide-adr/decisions.md) | accepted | none | 2026-09-30 | coding-harness-3ar |
 | [`changes/harness-decide-adr/findings.md`](changes/harness-decide-adr/findings.md) | draft | partial | 2026-09-30 | coding-harness-3ar |
@@ -897,6 +917,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/hermes-runner/plan.md`](changes/hermes-runner/plan.md) | draft | partial | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/research.md`](changes/hermes-runner/research.md) | draft | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/spec.md`](changes/hermes-runner/spec.md) | draft | none | 2026-10-05 | coding-harness-i3y |
+| [`changes/identity-window-from-anchor-date/decisions.md`](changes/identity-window-from-anchor-date/decisions.md) | draft | none | 2026-12-08 | coding-harness-vxe6 |
+| [`changes/identity-window-from-anchor-date/findings.md`](changes/identity-window-from-anchor-date/findings.md) | draft | none | 2026-12-08 | coding-harness-vxe6 |
+| [`changes/identity-window-from-anchor-date/plan.md`](changes/identity-window-from-anchor-date/plan.md) | draft | none | 2026-12-08 | coding-harness-vxe6 |
+| [`changes/identity-window-from-anchor-date/research.md`](changes/identity-window-from-anchor-date/research.md) | draft | none | 2026-12-08 | coding-harness-vxe6 |
+| [`changes/identity-window-from-anchor-date/spec.md`](changes/identity-window-from-anchor-date/spec.md) | draft | none | 2026-12-08 | coding-harness-vxe6 |
 | [`changes/kit-probe-red-cases/decisions.md`](changes/kit-probe-red-cases/decisions.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/kit-probe-red-cases/findings.md`](changes/kit-probe-red-cases/findings.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/kit-probe-red-cases/plan.md`](changes/kit-probe-red-cases/plan.md) | draft | none | 2026-12-07 | coding-harness-f921 |
@@ -913,6 +938,12 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/model-catalog-catch-up/plan.md`](changes/model-catalog-catch-up/plan.md) | draft | none | 2026-12-06 | coding-harness-xzjs |
 | [`changes/model-catalog-catch-up/research.md`](changes/model-catalog-catch-up/research.md) | draft | none | 2026-12-05 | coding-harness-xzjs |
 | [`changes/model-catalog-catch-up/spec.md`](changes/model-catalog-catch-up/spec.md) | draft | none | 2026-12-06 | coding-harness-xzjs |
+| [`changes/model-registry-admission/decisions.md`](changes/model-registry-admission/decisions.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/model-registry-admission/design.md`](changes/model-registry-admission/design.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/model-registry-admission/findings.md`](changes/model-registry-admission/findings.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/model-registry-admission/plan.md`](changes/model-registry-admission/plan.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/model-registry-admission/research.md`](changes/model-registry-admission/research.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
+| [`changes/model-registry-admission/spec.md`](changes/model-registry-admission/spec.md) | draft | none | 2026-12-08 | coding-harness-wq1m |
 | [`changes/night-allow-list/decisions.md`](changes/night-allow-list/decisions.md) | draft | none | 2026-12-04 | coding-harness-oswk |
 | [`changes/night-allow-list/findings.md`](changes/night-allow-list/findings.md) | draft | none | 2026-12-04 | coding-harness-oswk |
 | [`changes/night-allow-list/plan.md`](changes/night-allow-list/plan.md) | draft | none | 2026-12-04 | coding-harness-oswk |
@@ -936,6 +967,12 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/research-currency/plan.md`](changes/research-currency/plan.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
 | [`changes/research-currency/research.md`](changes/research-currency/research.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
 | [`changes/research-currency/spec.md`](changes/research-currency/spec.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
+| [`changes/review-fewer-rounds/decisions.md`](changes/review-fewer-rounds/decisions.md) | draft | none | 2026-11-09 | coding-harness-3rtn |
+| [`changes/review-fewer-rounds/design.md`](changes/review-fewer-rounds/design.md) | draft | none | 2026-11-10 | coding-harness-3rtn |
+| [`changes/review-fewer-rounds/findings.md`](changes/review-fewer-rounds/findings.md) | draft | none | 2026-11-10 | coding-harness-3rtn |
+| [`changes/review-fewer-rounds/plan.md`](changes/review-fewer-rounds/plan.md) | draft | none | 2026-11-10 | coding-harness-3rtn |
+| [`changes/review-fewer-rounds/research.md`](changes/review-fewer-rounds/research.md) | draft | none | 2026-11-09 | coding-harness-3rtn |
+| [`changes/review-fewer-rounds/spec.md`](changes/review-fewer-rounds/spec.md) | draft | none | 2026-11-10 | coding-harness-3rtn |
 | [`changes/review-loop-deep-a/decisions.md`](changes/review-loop-deep-a/decisions.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/findings.md`](changes/review-loop-deep-a/findings.md) | draft | partial | 2026-10-25 | to be filed |
 | [`changes/review-loop-deep-a/plan.md`](changes/review-loop-deep-a/plan.md) | draft | partial | 2026-10-25 | to be filed |
