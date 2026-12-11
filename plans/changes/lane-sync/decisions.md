@@ -90,3 +90,28 @@ context: |
   Architecture change: none; the existing held-path rules bound the exception of Q-1.
 
 In the context of the narrow conflict-resolution exception of Q-1, facing conflicts in held paths, we decided that those stay a reported hand step, to keep the held paths with their owners, accepting that some merges still stop for a person. — 2026-12-11
+
+## Q-4 · Group F — what checks the resolved merge
+
+asked: 2026-12-11
+answer: '"Gezielte Prüfung plus Review (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 820f57c7d88eb750c80e86b4f1b318da/H-7
+  - 820f57c7d88eb750c80e86b4f1b318da/H-11
+  - 820f57c7d88eb750c80e86b4f1b318da/H-31
+  - 820f57c7d88eb750c80e86b4f1b318da/H-36
+  - 820f57c7d88eb750c80e86b4f1b318da/H-39
+  - 820f57c7d88eb750c80e86b4f1b318da/H-57
+  - 820f57c7d88eb750c80e86b4f1b318da/H-64
+  - 820f57c7d88eb750c80e86b4f1b318da/H-69
+  - 820f57c7d88eb750c80e86b4f1b318da/H-75
+context: |
+  Topic: which checks run after a model resolved a merge conflict.
+  Answer as relayed by the watch session: only the tests linked to the conflicted files run, then the phase-6 review checks the new state; CI runs everything before the merge.
+  Note: the watch session's sorting file had recommended "a full test run plus phase 6"; in the dialog it changed the recommendation because of the maintainer's principle of 2026-12-11 ("so wenig Testläufe wie möglich", bead coding-harness-2afq).
+  Repository change: this changes require_fresh_full_verification for this case, so it depends on ADR 0025 and on bead coding-harness-2afq (local verification follows the change class).
+  Architecture change: none beyond that dependency.
+
+In the context of a model-resolved merge with main, facing a full local run after every resolution, we decided on the targeted check plus the phase-6 review with CI as the full gate, to keep test runs few, accepting that it rests on the ADR 0025 amendment of bead coding-harness-2afq. — 2026-12-11
