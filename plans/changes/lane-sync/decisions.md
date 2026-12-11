@@ -70,3 +70,23 @@ context: |
   Architecture change: one entry point (merge-main with a switch) and one module for the resolution.
 
 In the context of a runner with a fixed set of verbs, facing a new capability to resolve merge conflicts, we decided on a declared parameter of merge-main with the resolution in its own module, to keep one entry point and a modular core, accepting a switch on an existing command. — 2026-12-11
+
+## Q-3 · Group D — conflicts in held paths
+
+asked: 2026-12-11
+answer: '"Bleibt Handarbeit (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 820f57c7d88eb750c80e86b4f1b318da/H-3
+  - 820f57c7d88eb750c80e86b4f1b318da/H-6
+  - 820f57c7d88eb750c80e86b4f1b318da/H-25
+  - 820f57c7d88eb750c80e86b4f1b318da/H-60
+  - 820f57c7d88eb750c80e86b4f1b318da/H-63
+  - 820f57c7d88eb750c80e86b4f1b318da/H-67
+context: |
+  Topic: what happens when a merge with main conflicts in a path the model may not write.
+  Answer as relayed by the watch session: the model resolves conflicts only in files that are not held; conflicts in paths the maintainer writes or the runner holds (AGENTS.md, prompts, templates, .github) stay a reported hand step, as today.
+  Architecture change: none; the existing held-path rules bound the exception of Q-1.
+
+In the context of the narrow conflict-resolution exception of Q-1, facing conflicts in held paths, we decided that those stay a reported hand step, to keep the held paths with their owners, accepting that some merges still stop for a person. — 2026-12-11
