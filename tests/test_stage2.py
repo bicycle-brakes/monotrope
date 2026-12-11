@@ -42372,6 +42372,21 @@ def test_work_call_timeout_restores_and_retries(
         assert pair[1].endswith(": review (loop marks) · route openai-codex · 30 minutes")
 
 
+@pytest.mark.parametrize("verb", ["implement", "repair"])
+def test_timeout_restores_model_findings_edits(world: World, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:
+    covered_world(world, verb)
+
+    def write_findings(_n: int) -> None:
+        with world.findings.open("a", encoding="utf-8") as findings:
+            findings.write("\nModel edit that must be discarded.\n")
+
+    LaunchSpy(monkeypatch, stop=lambda _n: True, before=write_findings)
+    assert world.run(verb, "demo") == 1
+    text = world.findings.read_text(encoding="utf-8")
+    assert "Model edit that must be discarded." not in text
+    assert len(TIMEOUT_PAIR.findall(text)) == 1
+
+
 @pytest.mark.parametrize("verb", ["review", "draft"])
 def test_work_call_timeout_is_per_call(world: World, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:
     """Criterion 10. Planted fault: a later call of one verb inherits the elapsed time of an earlier one."""
@@ -42588,7 +42603,7 @@ def test_draft_timeout_recovers_missing_findings(
 
 @pytest.mark.parametrize("verb", ["implement", "repair"])
 @pytest.mark.parametrize("model_text", ["Model text before timeout.", "A second model note before timeout."])
-def test_attempt_timeout_preserves_appended_model_text(
+def test_attempt_timeout_discards_appended_model_text(
     world: World, monkeypatch: pytest.MonkeyPatch, verb: str, model_text: str
 ) -> None:
     covered_world(world, verb)
@@ -42600,5 +42615,5 @@ def test_attempt_timeout_preserves_appended_model_text(
     LaunchSpy(monkeypatch, stop=lambda _n: True, before=append_text)
     assert world.run(verb) == 1
     text = world.text()
-    assert model_text in text
-    assert text.index(model_text) < text.index("Stage-2 timeout,")
+    assert model_text not in text
+    assert len(TIMEOUT_PAIR.findall(text)) == 1

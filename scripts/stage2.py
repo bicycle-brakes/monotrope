@@ -14878,7 +14878,6 @@ def run_attempts(
             timed=timed_out,
             route=route,
             write=write_runner_record,
-            findings_before=findings_before,
         ) -> None:
             """Put findings.md back, refusing first when its parent would carry the write outside."""
             # Even implement (without a findings snapshot) must validate the complete batch
@@ -14888,16 +14887,12 @@ def run_attempts(
             except RestorationRefused as safety_error:
                 preserve_attempt_failure(safety_error, original)
                 raise
-            if timed:
-                # The timed-out call's record, the first runner record after its call line, is
-                # written only once the recovery preflight above has passed. Preserve appended
-                # model text when the call-line prefix is intact, as for other covered calls.
-                restore_timeout_prefix(root, ctx.findings, findings_before)
-                write(timeout_line(verb, route, timed[0].minutes))
-            if kept is not None and not timed:
-                # The refusal above stands ahead of every write: after it nothing is written,
-                # so a record from before the refusal simply remains (criterion 4).
+            if kept is not None:
+                # Restore model edits on every failed call, preserving runner records.
                 restore_attempt_input(ctx.findings)
+            if timed:
+                # The timeout record follows the call line after the recovery preflight.
+                write(timeout_line(verb, route, timed[0].minutes))
 
         unmeasured: str | None = None
         # This call's own ledger-clearing evidence, fresh per attempt: what verification actually
