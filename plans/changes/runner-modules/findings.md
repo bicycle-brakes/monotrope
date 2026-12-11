@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -130,3 +130,41 @@ Spec review commit: a9cfd6dbfa2021547134f009232fbfc535551eac
 | S-36 | MINOR | SPEC | base | spec.md, AC9 ("cumulative wall time ... functions or line ranges ... excluding surrounding I/O") | The spec names no measuring instrument and does not say how a line range gets a cumulative time. A function profiler gives no time for a line range. A deterministic profiler such as cProfile inflates code with many calls, such as row parsing, against code with few calls. The instrument chosen can therefore reverse the order of the two candidates inside `scripts/stage2.py`, which picks the first core and the Rust target. The refutation cannot detect a ranking that depends on the instrument. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-09: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1486 files, 7142 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1602 files, 7638 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/runner-modules/spec.md` +35 -8
+>
+> Diagnostics:
+> ```text
+> - Runner verification scope: document checks only, no tests ran; result: red; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: ` [… 20 characters left out …]
+> - Runner targeted checks: gate `criterion-ledger` (block) exited 1
+> plans/changes/runner-modules/plan.md: criterion 14 has no entry in the ledger — hold it by a test, a not-yet-written or a not-a-test entry
+> plans/changes/runner-modules/plan.md: criterion 15 has no entry in the ledger — hold it by a test, a not-yet-written or a not-a-test entry
+> plans/changes/runner-modules/plan.md: criterion 16 has no entry in the ledger — hold it by a test, a not-yet-written or a not-a-test entry
+> plans/changes/runner-modules/plan.md: criterion 17 has no entry in the ledger — hold it by a test, a not-yet-written or a not-a-test entry
+> plans/changes/runner-modules/plan.md: criterion 18 has no entry in the ledger — hold it by a test, a not-yet-written or a not-a-test entry
+> plans/changes/runner-modules/plan.md: criterion 19 has no entry in the ledger — hold it by a test, a not-yet-written or a not-a-test entry
+>
+> Standard error, last lines:
+> criterion-ledger: 6 findings in 1 plan
+> ```
+
+Stage-2 call, 2026-12-11: draft · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason the first draft attempt failed · leak check clean over 1602 files, 7638 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/adr/0031-runner-module-boundaries.md` +50 -0
+> - `plans/changes/runner-modules/design.md` +9 -3
+> - `plans/changes/runner-modules/plan.md` +31 -26
+> - `plans/changes/runner-modules/spec.md` +2 -2
+>
+> Diagnostics:
+> ```text
+> - Runner verification scope: document checks only, no tests ran; result: not completed; gates none; not the full `make verify`; a fresh full `make verify` is still required before phase 6
+> - the attempt left more than one new ADR file: `docs/adr/0027-runner-module-boundaries.md`, `docs/adr/0031-runner-module-boundaries.md`
+> ```
