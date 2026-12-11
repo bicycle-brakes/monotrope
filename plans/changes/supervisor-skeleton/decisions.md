@@ -81,3 +81,15 @@ context: |
   Architecture change: the gate schema gains an operating-system axis.
 
 In the context of a gate list that cannot name an operating system, facing three platform legs that must gate CI here and stay inert in a kit, we decided on new gate fields with schema_version 4 and a presence guard on the crate, merged as soon as ready, to achieve one list for all CI, accepting a schema change before the kit proof of 2026-12-21. — 2026-12-10
+
+## Q-2 · Fourth spec-review round
+
+asked: 2026-12-11, night run 2026-12-10-a, morning list item 4, through the watch session
+answer: "authorized — Freigeben (Empfohlen): the fourth spec-review round is granted (maintainer, relayed by the watch session, 2026-12-11)"
+answered_by: maintainer
+status: answered
+context: |
+  Round 3 (2026-12-11, job 8c898f) gave two MAJOR rows (S3-1: a travelling CI test needs another step condition; S3-2: tools/supervisor/target/ is not ignored) and one MINOR (S3-3). The night session answered all three in spec.md and committed them. Options put: (a, recommended by both sessions) grant round 4, then implement; (b) re-slice the change; (c) the maintainer reads and decides himself. The exception "yes, with a note" did not apply because two MAJOR answers are content.
+
+In the context of three spec-review rounds already run and two MAJOR answers that change the spec's content, facing the three-round limit, we decided to grant a fourth round, to achieve a reviewed spec before implement, accepting one more Codex round. — 2026-12-11
+
