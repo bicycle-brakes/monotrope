@@ -6,7 +6,7 @@ status: draft
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-11
+updated: 2026-12-12
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -36,7 +36,7 @@ No persistent runner state is added by the split; shells supply plain inputs to 
 
 ## ADR draft
 
-`docs/adr/0031-runner-module-boundaries.md` is the proposed draft; the orchestrator checks the free number after both registry merges and renumbers this draft before the decision pull request.
+`docs/adr/0031-runner-module-boundaries.md` is the proposed draft; the orchestrator checks the free number when the decision pull request opens (`decisions.md#Q-23`) and renumbers this draft if needed. On `origin/main` at `caac1f7e5` the highest ADR file is 0030; 0031 is free there.
 
 ## Architecture delta
 
@@ -70,8 +70,88 @@ After this pull request, child beads of `coding-harness-vg9` with their own chan
 
 The existing mirrors in `scripts/findings_reader.py` and `scripts/enqueue_pr.py` remain pinned by their test; any consolidation belongs to later slices.
 
-## Boundary map and Rust assessment
+## Module map (confirmed 2026-12-11, decisions.md#Q-40)
 
-Before a move, prepare the map for maintainer confirmation: technical layers below workflow phases, with responsibility, measured line count at the named commit, dependency order, and Python or Rust assessment for each boundary. Inventory all scripts under `scripts/`, citing code evidence and the supervisor’s overlap; for each Rust candidate compare a schema-checked JSON program with a Python extension. The assessment recommends a seam without authorizing a port. Record the selected first module only after checking that no open lane touches it. This map and its evidence remain to be prepared; no boundary or line count is asserted here.
+Measured at commit `ba4612556` (`scripts/stage2.py`, 19,489 lines; 563 top-level functions, 30 classes, 263 module-level assignments) by static analysis of the syntax tree; no test was run. The maintainer confirmed the map on 2026-12-11 with one change: `stage2_base` is split into `stage2_errors` (exception classes, constants) and `stage2_git` (git calls); the clock stays in `scripts/stage2.py` for now. The measured module graph has no cycle and no module reaches 2,000 lines. The machine-readable form is `module-map.yaml` in this folder; the architecture test reads it (`decisions.md#Q-35`). Line counts are definition lines without the imports a new file needs. "Level" is the dependency order: a module depends only on lower levels.
 
-Stage 1 moves one responsibility per pull request with unchanged tests, the full fallback, and a function-body comparison. Stage 2 introduces data cores, separate tests and the fallback relaxation; the ADR 0025 and workflow amendments accompany that relaxation in its own decision pull request.
+| Level | Module | Lines | Definitions | Responsibility | Depends on | Language |
+|---|---|---|---|---|---|---|
+| 0 | `stage2_errors` | not measured | not measured | The refusal and failure exception classes and constants. | nothing | Python |
+| 0 | `stage2_git` | not measured | not measured | The git runner (`run_git`, `_git_output`, `_git_bytes`). | not measured | Python |
+| 0 | `stage2_findings` | 328 | 38 | Parse and render the finding tables and enforce the mechanism-column contract; no file or git access. | nothing | Python; Rust candidate, not assessed |
+| 1 | `stage2_diff` | 248 | 18 | Build the bounded review diffs (free and paid) and split them into chunks. | base | Python |
+| 1 | `stage2_models` | 331 | 38 | Model and endpoint constants, endpoint terms and warnings, the price ladder and `dispatch_go`. | base | Python |
+| 1 | `stage2_recovery` | 283 | 20 | Decide whether a restore is safe; restore work input and lifecycle front-matter fields after a failed attempt. | base | Python |
+| 1 | `stage2_secrets` | 273 | 24 | Read credentials, scrub them from text and files, build the filtered environments of a foreign call. | base | Python |
+| 2 | `stage2_preconditions` | 392 | 24 | What every call checks before it starts: `Context`, entry and declaration problems, `preflight`, the checked prompt, the call audit line, the declared class. | base, models | Python |
+| 2 | `stage2_attempt_state` | 1,153 | 50 | The state of one work attempt in the worktree: tool state, changed paths, inventory, save and restore of the baseline, attempt evidence. | base, recovery, secrets | Python |
+| 2 | `stage2_process` | 195 | 15 | Start and contain one child process group: `launch`, the live-group registry, signal deferral, kill. | base, secrets | Python |
+| 2 | `stage2_research_publish` | 320 | 15 | Read, check and publish a research record's header. | base, models | Python |
+| 2 | `stage2_timelog` | 155 | 8 | Write and correct the time entries of a change's time log. | base, recovery | Python |
+| 3 | `stage2_free_stage` | 411 | 16 | The free stage's rule, admission, catalog, overlay store and live discovery of free models. | preconditions, base, models, process, secrets | Python |
+| 3 | `stage2_loop_record` | 851 | 64 | Read and write the review-loop record: keys, locks, rows, rounds, run state, stage ladder, row resolution. | preconditions, base, findings, models | Python |
+| 3 | `stage2_verify` | 1,726 | 74 | Verification of an attempt: derived files, format step, cheap checks, test selection, gate runs, full verify. | attempt_state, base, process, secrets, timelog | Python; test selection is a Rust candidate, not assessed |
+| 4 | `stage2_checkpoint` | 452 | 15 | Commit an attempt as a checkpoint: runner-held paths, stamps, contributors. | attempt_state, base, recovery, verify | Python |
+| 4 | `stage2_calls` | 486 | 20 | The model launch paths and their time limits. | preconditions, base, findings, free_stage, models, process, recovery, secrets | Python |
+| 4 | `stage2_loop_release` | 859 | 44 | Release, retire, restart and supersede a loop record into `findings.md`. | preconditions, base, findings, loop_record | Python |
+| 4 | `stage2_red_first` | 814 | 25 | The red-first proof against a private repository copy of the attempt tree. | attempt_state, base, process, secrets, verify | Python |
+| 5 | `stage2_explore` | 94 | 4 | The verbs `explore` and `prepare-explore`. | preconditions, base, calls, models, research_publish, secrets | Python |
+| 5 | `stage2_review_focus` | 713 | 27 | The focused-review state of a loop run. | preconditions, base, diff, findings, calls, loop_record, loop_release, models | Python |
+| 5 | `stage2_repair_scope` | 381 | 26 | Parse a finding's Where cell, derive the repair scope, list hand steps. | attempt_state, base, checkpoint | Python |
+| 5 | `stage2_spec_review` | 1,574 | 76 | The mandatory spec review: blocks, staleness, admission, detail answers, the Flash round, the verb. | preconditions, attempt_state, base, findings, free_stage, calls, loop_record, models, secrets | Python |
+| 6 | `stage2_entry_gate` | 488 | 53 | The entry preflight of draft, implement and repair. | preconditions, attempt_state, base, checkpoint, repair_scope, secrets, verify | Python |
+| 6 | `stage2_review_phase6` | 844 | 42 | The phase-6 review: language check, scope, budget, the verb `review`, verdict and marks. | preconditions, attempt_state, base, findings, review_focus, calls, loop_record, loop_release, models, secrets, spec_review, verify | Python |
+| 6 | `stage2_repair_check` | 393 | 17 | Check a repair answer against the taken findings and mark repaired rows. | preconditions, attempt_state, base, findings, loop_record, red_first, repair_scope, secrets | Python |
+| 6 | `stage2_review_loop` | 1,355 | 21 | The verbs `review-loop`, `prepare-loop` and `probe`; `_review_round` (661 lines, one function). | preconditions, base, diff, findings, review_focus, free_stage, calls, loop_record, loop_release, models, process, secrets | Python |
+| 7 | `stage2_attempt_loop` | 1,057 | 8 | The attempt loop shared by implement and repair: `run_attempts` (994 lines, one function). | preconditions, attempt_state, base, checkpoint, entry_gate, calls, models, recovery, secrets, timelog, verify | Python |
+| 7 | `stage2_triage` | 95 | 3 | The verb `triage`. | preconditions, base, findings, loop_record, loop_release, repair_check, repair_scope | Python |
+| 8 | `stage2_draft` | 417 | 12 | The verb `draft`. | lower levels | Python |
+| 8 | `stage2_implement` | 143 | 3 | The verb `implement` and its prompt. | lower levels | Python |
+| 8 | `stage2_repair` | 399 | 8 | The verb `repair` and its prompt. | lower levels | Python |
+| 9 | `stage2` (facade, stays) | 297 | 8 | Entry point: `VERBS`, `main`, `_run`, `session`, the forwarded names. | all | Python |
+
+In the "Depends on" column, "base" means the measured `stage2_base` (312 lines, 40 definitions), which the confirmation splits. **Not measured:** the line and definition counts of `stage2_errors` and `stage2_git`, which of the two each dependant needs, and where the other definitions of the measured base go (`write_atomic`, `append`, the Pi pin, the path constants); the measured map puts them in the base, and the confirmation names only exception classes, constants and git calls. `module-map.yaml` assigns every definition before the first cut (criterion 17), and the decision pull request names where these went.
+
+```mermaid
+flowchart BT
+    l0["Level 0: errors, git, findings"] --> l1["Level 1: diff, models, recovery, secrets"]
+    l1 --> l2["Level 2: preconditions, attempt_state, process, research_publish, timelog"]
+    l2 --> l3["Level 3: free_stage, loop_record, verify"]
+    l3 --> l4["Level 4: checkpoint, calls, loop_release, red_first"]
+    l4 --> l5["Level 5: explore, review_focus, repair_scope, spec_review"]
+    l5 --> l6["Level 6: entry_gate, review_phase6, repair_check, review_loop"]
+    l6 --> l7["Level 7: attempt_loop, triage"]
+    l7 --> l8["Level 8: draft, implement, repair"]
+    l8 --> facade["Level 9: stage2 facade"]
+```
+
+An arrow reads "is imported by the level above"; a module imports only lower levels.
+
+### First cuts
+
+The confirmed order is `stage2_findings`, `stage2_errors`, `stage2_git`, `stage2_recovery`, then by level (`decisions.md#Q-40`). `stage2_findings` reads no other top-level name of the runner and has one test patch site on its names (`ROW_COLUMNS`); every later module needs the exception classes; `stage2_recovery` then depends on moved names only.
+
+### The constraint that decides stage 1
+
+630 test patch sites name 149 `stage2` names (measured at `ba4612556`). A moved function resolves its globals in its new module, so a patch on `stage2.X` no longer reaches a moved caller of `X`. Stage 1 therefore renames the module at the patch site mechanically (`decisions.md#Q-28`); under the static criterion 522 of 856 definitions (4,811 of 17,839 definition lines) could move with tests wholly unchanged, the rest needs the rename.
+
+### Constraints a cut must respect
+
+1. `RUNNER_HELD` stays a literal top-level tuple in `scripts/stage2.py`: `scripts/pr_sync.py` reads it by syntax tree from the committed file.
+2. Tests pin text of `scripts/stage2.py`: `def clock_now(` once at module level, exactly one module-level `run_git`, `run_attempts` as a top-level function with one nested `restore_attempt_input`, the text `RELEASE_HEADING = "..."`, `verify_mode="targeted"` exactly twice, the draft-verification comment wording.
+3. The clock guard `tests/runner_clock_guard.py` covers `scripts/stage2.py` only; moved code leaves it.
+4. `_git_bytes` is defined twice with different bodies (lines 4654 and 8864 at `ba4612556`); only the second is live. A cut moves the live one and names the dead one in its pull request.
+5. Seven definitions pass `sys.modules[__name__]` as the runner module to existing siblings (`prepare_explore`, `explore`, `prepare_loop`, `_fresh_run_state`, `review_loop`, `_review_round`, `session`); after a move the expression would name the sibling.
+6. Import-time evaluation (`PI_VERSION = _pi_pin()`, `SPEC_REVIEW_ANSWER_FORMAT`, `GIT = resolve_git()`) stays with its function.
+
+### Size limit
+
+No module of the confirmed map exceeds 2,000 lines (largest: `stage2_verify` 1,726, `stage2_spec_review` 1,574, `stage2_review_loop` 1,355, `stage2_attempt_state` 1,153). A blocking limit would therefore hold no cut today. It would bite only if a module grew, and two single functions set a floor a pure move cannot split: `run_attempts` (994 lines) and `_review_round` (661 lines) (`decisions.md#Q-31`).
+
+### Rust assessment
+
+Still owed (criterion 18, `decisions.md#Q-10`): the inventory of all scripts under `scripts/` with evidence, process reliability, the supervisor's overlap, and for each Rust candidate the comparison of a schema-checked JSON program with a Python extension plus a recommendation. The "Language" column above names candidates only; nothing is assessed yet.
+
+## Delivery
+
+Stage 1 moves one module per pull request: test files unchanged apart from the mechanical rename, one small import test per module, the full check, and a syntax-tree comparison of every moved module-level definition. Before the first cut two decision pull requests land: the ADR with the architecture test and the module map, and the relaxed check rule with the ADR 0025 amendment and the `docs/WORKFLOW.md` change (`decisions.md#Q-39`). Stage 2 starts after the last stage-1 move: data cores, tests rewritten per function, one end-to-end test per verb kept as a wiring check (`decisions.md#Q-38`).

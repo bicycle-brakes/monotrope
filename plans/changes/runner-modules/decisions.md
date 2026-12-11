@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-11
+updated: 2026-12-12
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -600,6 +600,8 @@ context: |
 
 In the context of the open research items H-27, H-28, H-31, H-46, H-54, H-56, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
 
+Superseded in part by Q-39 (2026-12-11): the relaxation comes before stage 1, as its own decision pull request.
+
 ## Q-25 · Guards, inventories and evidence for new modules
 
 asked: 2026-12-11
@@ -735,6 +737,8 @@ context: |
 
 In the context of a refactor of a very large module, facing an unclear scope for one change, we decided that this change ships the ADR, the check, the corrected map and the first module, with every further module as a child bead, to keep each pull request reviewable, accepting many follow-up beads. — 2026-12-11
 
+Superseded in part by Q-40 (2026-12-11): the first module is `stage2_findings`, not repair; the maintainer confirmed the map and its first cuts ("Bestätigt, aber base aufteilen").
+
 ## Q-33 · S-56: which open work counts against a module boundary
 
 asked: 2026-12-11
@@ -786,6 +790,8 @@ context: |
   Answer as relayed: the maintainer does not know yet; no decision. The watch session's recommendation stands (end-to-end cases stay in tests/test_stage2.py, only the patch site follows the move) and is explained to him again.
   Open: the decision; the draft must not assume it.
 
+Answered by Q-38 (2026-12-11).
+
 ## Q-37 · S-51 and S-52: the data contract between modules
 
 asked: 2026-12-11
@@ -798,3 +804,107 @@ context: |
   Architecture change: the data contract of the cores is fixed as above.
 
 In the context of side-effect-free cores behind a facade, facing an open data contract, we decided on JSON-shaped types without tuple or Any, immutable module tables and no caches, to keep the cores pure and their data portable, accepting that some current code must be reshaped when it moves. — 2026-12-11
+
+## Q-38 · S-46 and S-47 (Q-36): tests that drive the whole runner and swap one function
+
+asked: 2026-12-11
+answer: '"Umschreiben auf die einzelne Funktion"; "Ja, einer je Arbeitsschritt"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 rows S-46 (MAJOR) and S-47 ([AMBIGUITY], criteria 5 and 12), left open in Q-36 ("hier weiß ich nicht"): what happens to a test that runs the runner end to end and replaces one function, once that function has moved into a module. Asked again by session claude-mp in the interview of 2026-12-11 (questions 6 and 17 of 18); the offered option lists were not read by the night session.
+  Intention: no check is lost by the split, and the tests are built on the modules ("die Tests darauf basierend", bead note 2026-12-07).
+  Today: such tests patch a name on `stage2` and run a whole verb; Q-36 recorded no decision, and the watch session's earlier recommendation was the opposite (the case stays, only the patch site follows).
+  Repository change: in stage 2 a test that drives the whole runner and swaps one function is rewritten to test that one function in the test file of the function's module. Beside it, one end-to-end test per verb stays in `tests/test_stage2.py` as a wiring check. Stage 1 is not affected: there only the module name at a patch site changes (Q-28). This answers Q-36 and reading A of S-47; for S-46 it means that a case on a function moved to a shell, the effect module or the exception module goes to that module's own test file and may use git or processes there, while a core's test file imports only cores.
+  Architecture change: none; the test layout follows the module layout.
+
+In the context of tests that run a whole verb to check one swapped function, facing a choice between keeping them with a renamed patch site and rewriting them, we decided to rewrite each to test its one function in the module's own test file and to keep one end-to-end test per verb as a wiring check, to build the tests on the modules without losing the check that the verbs are wired, accepting that the end-to-end path of each rewritten case is covered only by that one wiring test. — 2026-12-11
+
+## Q-39 · The relaxed check comes before stage 1, as its own decision pull request
+
+asked: 2026-12-11
+answer: '"Früher, als eigener Entscheidungs-PR"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: when the rule "no full run when only a new module with its own test file changed" may apply (rows S-40 and S-55 of spec-review round 4 touch it; question 7 of the interview of 2026-12-11 in the window of claude-mp; the offered options, as recorded in the bead's open question of 2026-12-11: a) together with the first data module in the same decision pull request (recommended), b) earlier, as its own decision pull request).
+  Intention: fewer full runs without losing safety.
+  Today: every change to `scripts/stage2.py` falls back to the full run; Q-24 put the relaxation, the ADR 0025 amendment and the `docs/WORKFLOW.md` change into stage 2, and criterion 16 of the spec keeps the full check during stage 1.
+  Repository change: the rule comes before stage 1 as a decision pull request of its own (amendment to `docs/adr/0025-targeted-check-after-repair.md`, `docs/WORKFLOW.md`, the selection rule and its test). From then on a change that touches only a module this change created, and that module's own test file `tests/test_<module stem>.py`, takes the targeted check; a change to `scripts/stage2.py`, to `tests/test_stage2.py`, to the shared effect module or to the shared exception module keeps the full check. A stage-1 cut itself always changes `scripts/stage2.py` and therefore still takes the full check. Criterion 16 and the Definition of Done change accordingly. This supersedes Q-24 in that part and settles S-55 (the relaxation's pull request comes first and names the rule, not the modules) and S-40 for the relaxation (it is live while moves continue; stage 2's cores still start only after the last stage-1 move, Q-30).
+  Architecture change: none; a rule of the local check.
+
+In the context of a split whose every later change would otherwise force the full run, facing a choice between relaxing the check with the first data module and relaxing it earlier, we decided to bring the rule before stage 1 as its own decision pull request, to let changes to an already-moved module take the targeted check from the first cut on, accepting that the rule is in force while the behaviour tests of a moved module may still sit in `tests/test_stage2.py`. — 2026-12-11
+
+## Q-40 · The module boundaries are confirmed, with the base module split in two
+
+asked: 2026-12-11
+answer: '"Bestätigt, aber base aufteilen"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the maintainer's confirmation of the module boundaries that criterion 8, Q-12, Q-19 and Q-33 require as an entry of its own (questions 8 and 13 of the interview of 2026-12-11; the map was presented in the window of claude-mp; the other offered options were not read by the night session).
+  Intention: code may move only on boundaries he has read; the earlier map followed the section headings and was wrong at "Triage" (Q-27).
+  Today: the map was re-measured function by function at commit `ba4612556` (`scripts/stage2.py`, 19,489 lines) by static analysis of the syntax tree; nothing was run. It proposes 31 modules in five layers plus the facade, an acyclic module graph, no module of 2,000 lines or more. Files: `~/.local/state/coding-harness/night/2026-12-11-a/modulemap/map.md` and `inventory.json`.
+  Repository change: the map is confirmed with one change: `stage2_base` becomes `stage2_errors` (the exception classes and constants) and `stage2_git` (the git calls); the clock stays in `scripts/stage2.py` for now. The first cuts are `stage2_findings`, then `stage2_errors` and `stage2_git`, then `stage2_recovery`; this supersedes Q-32 where it named repair as the first module. A function that turns out to belong elsewhere is named in the pull request of its cut. `design.md` carries the map, and the machine-readable module map of Q-35 is built from it.
+  Architecture change: the module boundaries of the runner are those of the confirmed map.
+
+In the context of a module map measured function by function, facing the rule that no code moves before he has confirmed the boundaries, we decided to confirm the 31 modules in five layers plus the facade with the base module split into an exception module and a git module and the clock left in the facade, to let stage 1 start with findings, errors, git and recovery, accepting that the map is a static measurement and single functions may still be reassigned in the pull request of their cut. — 2026-12-11
+
+## Q-41 · Who enqueues: the two decision pull requests and the stage-1 cuts
+
+asked: 2026-12-11
+answer: '"Ausnahme: die Session darf diese zwei einreihen"; "Session reiht reine Verschiebungen ein"; "Kommentar am PR genügt"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: who puts the pull requests of this change into the merge queue (questions 9 and 10 of the interview of 2026-12-11 in the window of claude-mp, and answer (a) of about 23:00 UTC the same day; the other offered options were not read by the night session).
+  Intention: the split does not wait for him where a machine-checkable rule can stand in, and decision texts are not merged unread.
+  Today: decision pull requests are enqueued by the maintainer only (Q-18); Q-9 let the watch session enqueue demonstrably pure moves.
+  Repository change: (1) The two decision pull requests of this change — the ADR with the architecture test, and the relaxed check rule of Q-39 — may be enqueued by the session with `--maintainer` once he has seen their text and CI is green; this holds for these two only. Each carries a summary of at most ten lines at the top of its text, and his "ok" comment on the pull request is the sight of the text; until then the cuts stack on the pull request's branch. (2) A stage-1 cut is enqueued without him when all four hold: the existing tests are unchanged apart from the mechanical rename of Q-28, the comparison of Q-34 shows no difference, phase 6 reports no finding, CI is green. If one is missing, the pull request waits for him and the next cut stacks on it.
+  Architecture change: none.
+
+In the context of a split delivered as two decision pull requests and many pure moves, facing the rule that only he enqueues decisions, we decided that the session may enqueue these two after his "ok" comment and green CI and may enqueue a cut when the four conditions hold, to keep the split moving while he is away, accepting that cuts stack on an unmerged decision branch until he has commented. — 2026-12-11
+
+## Q-42 · Further spec-review round 5
+
+asked: 2026-12-11
+answer: 'authorized — "Runde 5 freigeben"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: four spec-review rounds have run for runner-modules (round 4: job 97da74, 23 rows S-37 to S-59); the spec then changes by the answers Q-28 to Q-41. A further round runs only with the maintainer's grant (question 11 of the interview of 2026-12-11 in the window of claude-mp).
+  Intention: review the spec once more after the changes from Q-38 (tests rewritten per function, one wiring test per verb) and Q-39 (relaxed check before stage 1), instead of re-slicing the change.
+  Today: the maintainer granted the round; the orchestrator answers `MINOR` and `[AMBIGUITY]` rows of round 5, `MAJOR` rows go to him.
+  Repository change: none; this entry only grants the round.
+  Architecture change: none.
+
+In the context of a change whose four spec-review rounds have run and whose spec changes by later answers, facing the rule that a further round needs the maintainer's grant, we decided to authorize round 5 (maintainer, interview in the window of claude-mp), to review the changed spec once more, accepting that its `MAJOR` rows wait for him. — 2026-12-11
+
+## Q-43 · Order against other work: the split first
+
+asked: 2026-12-11
+answer: '"Runner aufteilen"; "Erst leeren, dann nur Umbau"; "Die Nacht-Antwort gilt: Umbau zuerst"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the order of the split against the other lanes that change `scripts/stage2.py` (questions 1, 2 and 5b of the interview of 2026-12-11 in the window of claude-mp; the other offered options were not read by the night session).
+  Intention: no lane edits the runner file while it is being cut.
+  Today: #547 (runner-call-time-limits) merged on 2026-12-11; the Pi pin is pull request #552; the model registry's second slice (bead coding-harness-psfl, model-registry-routes) is parked. An older bead note said "implement waits on psfl".
+  Repository change: after #547 and the Pi pin, no new lane that changes `scripts/stage2.py` is opened until stage 1 has merged; lanes that do not touch the file run on. The registry's second slice stays parked until stage 1 has merged and is then set up on the new structure; the note "implement waits on psfl" is superseded. This also settles criterion 8's "untouched by open lanes" for the first cut together with Q-33.
+  Architecture change: none.
+
+In the context of several lanes that change the runner file, facing a choice between finishing them first and cutting first, we decided to empty the queue of #547 and the Pi pin and then to run only the split on that file, with the registry's second slice after stage 1, to cut the file without collisions, accepting that the kit proof of 2026-12-21 then depends on the split and the registry slice after it. — 2026-12-11
+
+## Q-44 · Open for the maintainer: provisional spec text for S-43, S-50 and the guard on the relaxed rule
+
+asked: 2026-12-11
+answer: 'open — provisional text by the night session, discussed with the watch session; not the maintainer''s answer'
+answered_by: orchestrator
+status: open
+context: |
+  Topic: three points of the spec before round 5 that the maintainer has not answered. (a) Row S-43 (MAJOR, criterion 1): what the compatibility test covers. (b) Row S-50 (MAJOR, criterion 3): what the architecture test rejects in a core. (c) The relaxed check rule of Q-39 and a module whose behaviour tests still sit in `tests/test_stage2.py` (row S-40, reading B).
+  Intention: round 5 reviews one complete text; no MAJOR row is decided by the orchestrator alone (Q-42), and no behaviour test is skipped by the relaxed rule.
+  Today: round-1 details S-2 and S-4 (settled by the orchestrator on 2026-12-08) had answered (a) and (b), but the spec did not carry them. For (c), under the rule as he chose it a later edit to a stage-1 module would take the targeted check and skip that module's real tests.
+  Repository change (provisional, undoable by a spec edit): (a) criterion 1's test scans every non-test file under `scripts/` and fails on a name the facade does not resolve. (b) criterion 3 lists the rejected imports and calls of round-1 S-4 and round-3 S-35 plus the names row S-50 lists. (c) criterion 12 applies the relaxed rule to a module only once the module map marks its tests as moved. This narrows his answer "Früher, als eigener Entscheidungs-PR": during stage 1 the tests stay in `tests/test_stage2.py`, so the rule would hardly apply before stage 2. The watch session's alternative: the targeted check also runs every test in `tests/test_stage2.py` that names a function of the touched module, instead of waiting for the tests to move. The decision pull request of the rule states the narrowing in its summary; he decides there.
+  Architecture change: none.
+  Conditions agreed with the watch session (2026-12-11, about 23:50 UTC): no stage-1 cut starts on criteria 1 or 3 before he has answered (a) and (b); the rule's decision pull request is not enqueued before his "ok" comment (Q-41).
