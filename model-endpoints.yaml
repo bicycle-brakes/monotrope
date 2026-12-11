@@ -297,6 +297,8 @@ endpunkte:
       # Not reachable since 2026-10-30: prepare-loop got 403, access disabled; kept, marked (kimi-admission Q-3).
       glm-5.2:
         purposes: [research, review_ladder, flash, spec_review_fallback]
+        uebersprungen: "2026-12-10"
+        grund: "struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-6, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); not reachable since 2026-10-30 (prepare-loop 403, access disabled)"
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
@@ -308,6 +310,8 @@ endpunkte:
       # Not reachable since 2026-10-30: prepare-loop got 410, deprecated; kept, marked (kimi-admission Q-3).
       mimo-v2.5:
         purposes: [research, review_ladder, flash, spec_review_fallback]
+        uebersprungen: "2026-12-10"
+        grund: "struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-1, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); not reachable since 2026-10-30 (prepare-loop 410, deprecated)"
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
@@ -319,6 +323,8 @@ endpunkte:
       # Not reachable since 2026-10-30: prepare-loop got 410, deprecated; kept, marked (kimi-admission Q-3).
       mimo-v2.5-pro:
         purposes: [research, review_ladder, flash, spec_review_fallback]
+        uebersprungen: "2026-12-10"
+        grund: "struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-1, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); not reachable since 2026-10-30 (prepare-loop 410, deprecated)"
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go"
@@ -395,6 +401,8 @@ endpunkte:
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-10; valid_until covers the terms reading only"
       step-5-preview:
         purposes: [research, review_ladder, flash, spec_review_fallback]
+        uebersprungen: "2026-12-10"
+        grund: "struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-1, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11)"
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go; re-read 2026-11-08: 'Step 5 Preview | Not used | 0 days'; listed in the live Go catalog 2026-11-08; endpoint OpenAI-compatible chat completions"
@@ -405,8 +413,8 @@ endpunkte:
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go"
       beam-free:
         purposes: [research, review_ladder, flash, spec_review_fallback]
-        uebersprungen: "2026-10-30"
-        grund: "not in the live Go catalog (2026-10-30)"
+        uebersprungen: "2026-12-10"
+        grund: "struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-1, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); earlier skipped since 2026-10-30, not in the live Go catalog"
         gelesen: "2026-11-14"
         valid_until: "2026-12-14"
         quelle: "privacy table of the Go page, https://opencode.ai/docs/go (https://opencode.ai/v2/docs/console/go/)"
