@@ -446,3 +446,9 @@ Kept from the loop record:
 > | NWL-2 | MINOR | SPEC | implementation | `scripts/worktree_inventory.py`, `worktree_section`; `tests/test_worktree_inventory.py`, `test_inventory_counts_tracked_and_untracked_work` | `status_counts` correctly returns `venv=True` when an untracked root `.venv` symlink is excluded, but `worktree_section` emits a worktree line only when `tracked` or `untracked` is nonzero. A worktree whose only entry is that symlink therefore produces no line at all, contradicting S-2’s explicit promise that “The worktree’s line says `.venv link not counted`.” The existing test does not catch this because its `.venv` worktree also contains tracked and untracked work. Mechanism: suppressed-venv-only-line |
 
 <!-- End of released loop record -->
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1599 files, 7632 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1599 files, 7633 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1599 files, 7650 commits, 12 rules.
