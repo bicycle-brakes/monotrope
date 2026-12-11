@@ -289,3 +289,218 @@ Full verifies tonight:
 - **CI:**
   - #547 green at 06:46 UTC;
   - #548 red (a missing source, fixed; the Pi contract waits for the pin).
+
+## Addendum — 2026-12-11, takeover by claude-bddh
+
+Written by the session `claude-bddh-coding-harness`, which holds the night role and the watch role from 13:44 UTC (the night session's state file `night-handoff-to-bddh.md` in the run's state folder). The sections above are the night session's and stay as they are. Times are UTC, read with `date -u`.
+
+**Who does what now.**
+- The watch session stopped at about 13:32 UTC: its model needed usage credits. Its record is in the watch handover (`docs/journal/handover/2026-12-11-watch-end-run-2026-12-10-a.md`, branch `docs/handover-2026-12-11-watch-end-run-2026-12-10-a`).
+- The night session deleted its wake cron and its waiter at 13:43 UTC and starts and writes nothing since 13:44 UTC. Its window was still open when this addendum was written.
+- #547 is enqueued by `claude-bddh` under the same conditions as above: phase 6 clean, every row `agree`, CI green, `scripts/enqueue_pr.py 547` without `--maintainer`; otherwise it is reported and not enqueued.
+
+**Hand steps by claude-bddh (a new count, not added to the night session's 24 and 59):**
+1. Hand repair 1 — `session-launch-length`: the local lane branch was set back from `18c633eee` to `3fdf43425` with `git reset --keep origin/fix/session-launch-length` (about 13:53 UTC). The tree was clean, no job ran in the lane, and attempt 3 stays on `origin/wip/session-launch-length-repair-attempt-3` (`18c633eee`).
+2. Records only (not hand repairs): the round-10 record of `pi-pin-1-8-0` lens 5 (job `69df13`, exit 0 at 13:45:52 UTC, "2 rows from 2 of 2 members") committed and pushed as `926e94107`. With it the focused round of the fresh loop is complete; the rows of rounds 6 to 10 wait for triage.
+
+**Jobs that ran past 14:00 UTC (state at 13:58 UTC):**
+- `runner-call-time-limits` phase 6, job `b7d079`: running (full verify admitted).
+- `supervisor-skeleton` lens 4, job `423005`: running.
+
+**Branches on origin, measured with `git ls-remote --heads origin` (13:55 UTC):** all 17 lane worktrees of this run equal their branch on origin. Uncommitted: `supervisor-skeleton/findings.md` (lens 4 running) and `minor-defect-category/plans/changes/minor-defect-category/research.md`. The second is the output of explore job `a9a9e9`, uncommitted since 2026-12-10 23:39 UTC; the lane is parked until after the module split, and the file was left as it is.
+
+**Validation of this addendum:** `tests/test_feedback_channel.py` with `HOME` set to an empty folder: 124 passed, 13 skipped (2026-12-11 about 14:00 UTC); `scripts/check_frontmatter_current.py --stamp` changed nothing.
+
+**Findings per model** (`AGENTS.md`, morning handover). Measured 2026-12-11 about 13:58 UTC with `scripts/findings_per_model.py --rev <rev>` from `origin/main` `79d769e4b`, after `git fetch origin`, for `main` and for each unmerged lane branch that gained loop or phase-6 rows tonight. Output unchanged, the list of unattributed findings left out:
+
+### `origin/main`
+
+Findings per model — cutoff commit 79d769e4b44639de95bb7347f3ae48540691732a
+
+| Model | Raised | Defects accepted | Questions settled | Rejected |
+|---|---:|---:|---:|---:|
+| cat-jam-free | 3 | 3 | 0 | 0 |
+| deepseek-v4-pro | 19 | 18 | 0 | 1 |
+| deepseek-v4.1-flash | 566 | 554 | 0 | 12 |
+| glm-5.2 | 8 | 8 | 0 | 0 |
+| glm-5.3 | 75 | 70 | 0 | 5 |
+| glm-5.3-flash | 270 | 263 | 0 | 7 |
+| gpt-6.1-sol | 384 | 364 | 0 | 7 |
+| gpt-6.1-terra | 203 | 171 | 0 | 29 |
+| hy3 | 81 | 70 | 0 | 11 |
+| hy4-flash-free | 32 | 28 | 0 | 4 |
+| hy4-preview | 86 | 81 | 0 | 5 |
+| kimi-k2.7-code | 20 | 19 | 0 | 1 |
+| kimi-k3 | 14 | 14 | 0 | 0 |
+| longcat-2.0 | 74 | 71 | 0 | 3 |
+| longcat-2.5-free | 13 | 11 | 0 | 2 |
+| longcat-2.5-preview-free | 1 | 1 | 0 | 0 |
+| mimo-v2.5 | 41 | 40 | 0 | 1 |
+| mimo-v2.6-flash | 342 | 333 | 0 | 9 |
+| mimo-v2.6-pro | 180 | 167 | 0 | 13 |
+| minimax-m3 | 32 | 32 | 0 | 0 |
+| minimax-m3.1-flash | 49 | 47 | 0 | 2 |
+| qwen3.7-plus | 37 | 28 | 0 | 9 |
+| qwen3.8-flash | 314 | 299 | 0 | 15 |
+| step-5-preview | 13 | 13 | 0 | 0 |
+| unattributed | 115 | 112 | 0 | 3 |
+
+### `origin/feat/runner-call-time-limits`
+
+Findings per model — cutoff commit 015046ce9cb09a6e20880d117c0ec11737b5bef9
+
+| Model | Raised | Defects accepted | Questions settled | Rejected |
+|---|---:|---:|---:|---:|
+| cat-jam-free | 3 | 3 | 0 | 0 |
+| deepseek-v4-pro | 19 | 18 | 0 | 1 |
+| deepseek-v4.1-flash | 567 | 555 | 0 | 12 |
+| glm-5.2 | 8 | 8 | 0 | 0 |
+| glm-5.3 | 75 | 70 | 0 | 5 |
+| glm-5.3-flash | 272 | 265 | 0 | 7 |
+| gpt-6.1-sol | 384 | 364 | 0 | 7 |
+| gpt-6.1-terra | 204 | 172 | 0 | 29 |
+| hy3 | 81 | 70 | 0 | 11 |
+| hy4-flash-free | 32 | 28 | 0 | 4 |
+| hy4-preview | 86 | 81 | 0 | 5 |
+| kimi-k2.7-code | 20 | 19 | 0 | 1 |
+| kimi-k3 | 14 | 14 | 0 | 0 |
+| longcat-2.0 | 74 | 71 | 0 | 3 |
+| longcat-2.5-free | 13 | 11 | 0 | 2 |
+| longcat-2.5-preview-free | 1 | 1 | 0 | 0 |
+| mimo-v2.5 | 41 | 40 | 0 | 1 |
+| mimo-v2.6-flash | 344 | 335 | 0 | 9 |
+| mimo-v2.6-pro | 180 | 167 | 0 | 13 |
+| minimax-m3 | 32 | 32 | 0 | 0 |
+| minimax-m3.1-flash | 53 | 50 | 0 | 3 |
+| qwen3.7-plus | 38 | 29 | 0 | 9 |
+| qwen3.8-flash | 319 | 304 | 0 | 15 |
+| step-5-preview | 13 | 13 | 0 | 0 |
+| unattributed | 115 | 112 | 0 | 3 |
+
+### `origin/feat/pi-pin-1-8-0`
+
+Findings per model — cutoff commit 926e941072d46908c1bc2fe2d5e10ad9c0550a55
+
+| Model | Raised | Defects accepted | Questions settled | Rejected |
+|---|---:|---:|---:|---:|
+| cat-jam-free | 3 | 3 | 0 | 0 |
+| deepseek-v4-pro | 19 | 18 | 0 | 1 |
+| deepseek-v4.1-flash | 572 | 558 | 0 | 14 |
+| glm-5.2 | 8 | 8 | 0 | 0 |
+| glm-5.3 | 75 | 70 | 0 | 5 |
+| glm-5.3-flash | 270 | 263 | 0 | 7 |
+| gpt-6.1-sol | 384 | 364 | 0 | 7 |
+| gpt-6.1-terra | 203 | 171 | 0 | 29 |
+| hy3 | 81 | 70 | 0 | 11 |
+| hy4-flash-free | 32 | 28 | 0 | 4 |
+| hy4-preview | 86 | 81 | 0 | 5 |
+| kimi-k2.7-code | 20 | 19 | 0 | 1 |
+| kimi-k3 | 14 | 14 | 0 | 0 |
+| longcat-2.0 | 74 | 71 | 0 | 3 |
+| longcat-2.5-free | 13 | 11 | 0 | 2 |
+| longcat-2.5-preview-free | 1 | 1 | 0 | 0 |
+| mimo-v2.5 | 41 | 40 | 0 | 1 |
+| mimo-v2.6-flash | 342 | 333 | 0 | 9 |
+| mimo-v2.6-pro | 181 | 167 | 0 | 14 |
+| minimax-m3 | 32 | 32 | 0 | 0 |
+| minimax-m3.1-flash | 49 | 47 | 0 | 2 |
+| qwen3.7-plus | 38 | 29 | 0 | 9 |
+| qwen3.8-flash | 314 | 299 | 0 | 15 |
+| step-5-preview | 13 | 13 | 0 | 0 |
+| unattributed | 115 | 112 | 0 | 3 |
+
+### `origin/feat/supervisor-skeleton`
+
+Findings per model — cutoff commit 6db89c438574cf7aaaaaab8a0ef36e690b13fe6f
+
+| Model | Raised | Defects accepted | Questions settled | Rejected |
+|---|---:|---:|---:|---:|
+| cat-jam-free | 3 | 3 | 0 | 0 |
+| deepseek-v4-pro | 19 | 18 | 0 | 1 |
+| deepseek-v4.1-flash | 566 | 554 | 0 | 12 |
+| glm-5.2 | 8 | 8 | 0 | 0 |
+| glm-5.3 | 75 | 70 | 0 | 5 |
+| glm-5.3-flash | 270 | 263 | 0 | 7 |
+| gpt-6.1-sol | 384 | 364 | 0 | 7 |
+| gpt-6.1-terra | 203 | 171 | 0 | 29 |
+| hy3 | 81 | 70 | 0 | 11 |
+| hy4-flash-free | 32 | 28 | 0 | 4 |
+| hy4-preview | 86 | 81 | 0 | 5 |
+| kimi-k2.7-code | 20 | 19 | 0 | 1 |
+| kimi-k3 | 14 | 14 | 0 | 0 |
+| longcat-2.0 | 74 | 71 | 0 | 3 |
+| longcat-2.5-free | 13 | 11 | 0 | 2 |
+| longcat-2.5-preview-free | 1 | 1 | 0 | 0 |
+| mimo-v2.5 | 41 | 40 | 0 | 1 |
+| mimo-v2.6-flash | 342 | 333 | 0 | 9 |
+| mimo-v2.6-pro | 180 | 167 | 0 | 13 |
+| minimax-m3 | 32 | 32 | 0 | 0 |
+| minimax-m3.1-flash | 49 | 47 | 0 | 2 |
+| qwen3.7-plus | 37 | 28 | 0 | 9 |
+| qwen3.8-flash | 314 | 299 | 0 | 15 |
+| step-5-preview | 13 | 13 | 0 | 0 |
+| unattributed | 115 | 112 | 0 | 3 |
+
+### `origin/fix/session-launch-length`
+
+Findings per model — cutoff commit 3fdf434253684aa40c15f75d56fe161542373fa0
+
+| Model | Raised | Defects accepted | Questions settled | Rejected |
+|---|---:|---:|---:|---:|
+| cat-jam-free | 3 | 3 | 0 | 0 |
+| deepseek-v4-pro | 19 | 18 | 0 | 1 |
+| deepseek-v4.1-flash | 566 | 554 | 0 | 12 |
+| glm-5.2 | 8 | 8 | 0 | 0 |
+| glm-5.3 | 75 | 70 | 0 | 5 |
+| glm-5.3-flash | 270 | 263 | 0 | 7 |
+| gpt-6.1-sol | 384 | 364 | 0 | 7 |
+| gpt-6.1-terra | 203 | 171 | 0 | 29 |
+| hy3 | 81 | 70 | 0 | 11 |
+| hy4-flash-free | 32 | 28 | 0 | 4 |
+| hy4-preview | 86 | 81 | 0 | 5 |
+| kimi-k2.7-code | 20 | 19 | 0 | 1 |
+| kimi-k3 | 14 | 14 | 0 | 0 |
+| longcat-2.0 | 74 | 71 | 0 | 3 |
+| longcat-2.5-free | 13 | 11 | 0 | 2 |
+| longcat-2.5-preview-free | 1 | 1 | 0 | 0 |
+| mimo-v2.5 | 41 | 40 | 0 | 1 |
+| mimo-v2.6-flash | 342 | 333 | 0 | 9 |
+| mimo-v2.6-pro | 180 | 167 | 0 | 13 |
+| minimax-m3 | 32 | 32 | 0 | 0 |
+| minimax-m3.1-flash | 49 | 47 | 0 | 2 |
+| qwen3.7-plus | 37 | 28 | 0 | 9 |
+| qwen3.8-flash | 314 | 299 | 0 | 15 |
+| step-5-preview | 13 | 13 | 0 | 0 |
+| unattributed | 115 | 112 | 0 | 3 |
+
+### `origin/feat/no-work-lost`
+
+Findings per model — cutoff commit 6cc2e6eae7614dbe2962e31268786eaddb179ebf
+
+| Model | Raised | Defects accepted | Questions settled | Rejected |
+|---|---:|---:|---:|---:|
+| cat-jam-free | 3 | 3 | 0 | 0 |
+| deepseek-v4-pro | 19 | 18 | 0 | 1 |
+| deepseek-v4.1-flash | 566 | 554 | 0 | 12 |
+| glm-5.2 | 8 | 8 | 0 | 0 |
+| glm-5.3 | 75 | 70 | 0 | 5 |
+| glm-5.3-flash | 270 | 263 | 0 | 7 |
+| gpt-6.1-sol | 384 | 364 | 0 | 7 |
+| gpt-6.1-terra | 206 | 174 | 0 | 29 |
+| hy3 | 81 | 70 | 0 | 11 |
+| hy4-flash-free | 32 | 28 | 0 | 4 |
+| hy4-preview | 86 | 81 | 0 | 5 |
+| kimi-k2.7-code | 20 | 19 | 0 | 1 |
+| kimi-k3 | 14 | 14 | 0 | 0 |
+| longcat-2.0 | 74 | 71 | 0 | 3 |
+| longcat-2.5-free | 13 | 11 | 0 | 2 |
+| longcat-2.5-preview-free | 1 | 1 | 0 | 0 |
+| mimo-v2.5 | 41 | 40 | 0 | 1 |
+| mimo-v2.6-flash | 342 | 333 | 0 | 9 |
+| mimo-v2.6-pro | 180 | 167 | 0 | 13 |
+| minimax-m3 | 32 | 32 | 0 | 0 |
+| minimax-m3.1-flash | 49 | 47 | 0 | 2 |
+| qwen3.7-plus | 37 | 28 | 0 | 9 |
+| qwen3.8-flash | 314 | 299 | 0 | 15 |
+| step-5-preview | 13 | 13 | 0 | 0 |
+| unattributed | 115 | 112 | 0 | 3 |
