@@ -7226,7 +7226,7 @@ def test_a_glm_draft_that_writes_the_key_and_moves_head_still_refuses(
     # Repair L3-2. Planted fault: the moved-HEAD stop runs before the credential scan, so the key stays.
     draft_world(world)
 
-    def committing_glm(ctx, prompt, endpoint, writable=False, key=None):
+    def committing_glm(ctx, prompt, endpoint, writable=False, key=None, **_kwargs):
         del prompt, endpoint, writable
         (ctx.root / "plans" / "changes" / "demo" / "spec.md").write_text(f"the key was {key}\n", encoding="utf-8")
         git(ctx.root, "commit", "--quiet", "--allow-empty", "-m", "the model committed")
@@ -7251,7 +7251,7 @@ def test_a_glm_draft_that_commits_the_key_is_refused(
     # committed key file reads as clean and the moved-HEAD stop leaves the key in file and commit.
     draft_world(world)
 
-    def committing_glm(ctx, prompt, endpoint, writable=False, key=None):
+    def committing_glm(ctx, prompt, endpoint, writable=False, key=None, **_kwargs):
         del prompt, endpoint, writable
         (ctx.root / "plans" / "changes" / "demo" / "spec.md").write_text(f"the key was {key}\n", encoding="utf-8")
         git(ctx.root, "add", "-A")
@@ -34709,7 +34709,7 @@ def test_review_admits_only_runner_audit_changes_outside_phase6(
         return real(command, cwd, env, *args, **kwargs)
 
     monkeypatch.setattr(stage2, "launch", launch)
-    accepted = case in ("append", "staged", "remove", "replace", "multiple", "phase6-audit")
+    accepted = case in ("append", "remove", "replace", "staged", "multiple", "phase6-audit")
     moved = case in ("audit-moved", "index-moved", "new-audit-during-check")
     assert world.run("review") == (0 if accepted else 1 if moved else 2)
     assert len(world.calls("make")) == int(accepted or moved)
@@ -41953,3 +41953,670 @@ def test_doctrine_missing_review_prompt_marker_is_named() -> None:
     if os.environ.get("STAGE2_PLANT_FAULT") == "1":
         places["review prompt gate"] = "The anchor was silently replaced."
     assert further_round_text_problems(places) == ["review prompt gate anchor is missing."]
+
+
+# ---------------------------------------------------------------------------
+# The time limits of the covered model calls (runner-call-time-limits)
+# ---------------------------------------------------------------------------
+
+NO_LIMITS = object()
+DEFAULT_MINUTES = {"explore": 30, "draft": 30, "review": 30, "implement": 60, "repair": 60}
+COVERED_PROGRAM = {"explore": "claude", "draft": "codex", "review": "codex", "implement": "claude", "repair": "codex"}
+# The timeout is the next runner record; model text may appear between records.
+TIMEOUT_PAIR = re.compile(
+    r"^(Stage-2 call, [^\n]*)\n(?:(?!Stage-2 (?:call|timeout),)[^\n]*\n)*?(Stage-2 timeout, [^\n]*)$",
+    re.M,
+)
+STAND_IN_SLEEP = next((p for p in ("/bin/sleep", "/usr/bin/sleep") if Path(p).exists()), "sleep")
+
+
+def set_call_limits(world: World, value: object = NO_LIMITS) -> None:
+    """Rewrite the world's `call_limits` block (absent for NO_LIMITS) and commit the rewrite."""
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if value is NO_LIMITS:
+        data.pop("call_limits", None)
+    else:
+        data["call_limits"] = value
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    if git(world.root, "status", "--porcelain"):
+        git(world.root, "add", "-A")
+        git(world.root, "commit", "--quiet", "-m", "call limits")
+
+
+def covered_world(world: World, verb: str, limits: object = NO_LIMITS) -> None:
+    """The limits, then the verb's standing scenario: the run itself is `world.run(verb)`."""
+    set_call_limits(world, limits)
+    if verb == "draft":
+        draft_world(world)
+        passing_draft(world)
+    elif verb == "implement":
+        successful_implementation(world)
+    elif verb == "repair":
+        repair_world(world)
+    elif verb == "explore":
+        world.script(claude=[{"stdout": "Fact from `src/app.py` and its symbol `value`."}])
+    else:
+        world.script(codex=[codex_ok("T1", "No finding.")])
+
+
+class LaunchSpy:
+    """Records every covered model launch and makes the chosen ones reach their limit.
+
+    A launch that `stop(n)` names (n counts the covered launches from 1) runs `before(n)` and then
+    raises the timeout `launch` itself raises; every other launch goes to the real `launch`.
+    """
+
+    def __init__(self, monkeypatch: pytest.MonkeyPatch, stop=None, before=None) -> None:
+        self.seen: list[tuple[str, float | None, str | None]] = []
+        self.stop = stop or (lambda _n: False)
+        self.before = before
+        self.real = stage2.launch
+        monkeypatch.setattr(stage2, "launch", self)
+
+    def __call__(self, command, root, env, *rest, **kwargs):
+        if command[0] in ("codex", "claude"):
+            self.seen.append((command[0], kwargs.get("timeout"), kwargs.get("limit")))
+            if self.stop(len(self.seen)):
+                if self.before is not None:
+                    self.before(len(self.seen))
+                raise stage2.StepTimedOut(f"{command[0]} was stopped by {kwargs.get('limit')}")
+        return self.real(command, root, env, *rest, **kwargs)
+
+    def of(self, program: str) -> list[tuple[str, float | None, str | None]]:
+        """The launches of one program that carried a covered-call limit."""
+        return [item for item in self.seen if item[0] == program and " call limit of " in (item[2] or "")]
+
+
+def work_context(world: World) -> stage2.Context:
+    return stage2.Context(
+        root=world.root, change="demo", folder=world.root / "plans" / "changes" / "demo", bead="demo-1"
+    )
+
+
+@pytest.mark.parametrize("verb", ["explore", "draft", "review", "implement", "repair"])
+def test_work_call_limits_default_by_verb(world: World, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:
+    """Criterion 1. Planted fault: a covered call has no limit, or another verb's default."""
+    covered_world(world, verb)
+    assert stage2.call_limits(world.root) == DEFAULT_MINUTES
+    spy = LaunchSpy(monkeypatch)
+    assert world.run(verb) == 0
+    (program, timeout, limit), *_ = spy.of(COVERED_PROGRAM[verb])
+    assert timeout == DEFAULT_MINUTES[verb] * 60.0
+    assert limit == f"the {verb} call limit of {DEFAULT_MINUTES[verb]} minutes"
+
+
+CONFIGURED_MINUTES = {"explore": 7, "draft": 8, "review": 9, "implement": 11, "repair": 13}
+
+
+@pytest.mark.parametrize("verb", ["explore", "draft", "review", "implement", "repair"])
+def test_work_call_limits_use_configured_values(world: World, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:
+    """Criterion 2. Planted fault: a call ignores its configured value or reads another verb's."""
+    covered_world(world, verb, dict(CONFIGURED_MINUTES))
+    assert stage2.call_limits(world.root) == CONFIGURED_MINUTES
+    assert stage2.call_limit(world.root, "repair") == 13
+    spy = LaunchSpy(monkeypatch)
+    assert world.run(verb) == 0
+    (program, timeout, limit), *_ = spy.of(COVERED_PROGRAM[verb])
+    assert timeout == CONFIGURED_MINUTES[verb] * 60.0
+    assert limit == f"the {verb} call limit of {CONFIGURED_MINUTES[verb]} minutes"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        (NO_LIMITS, DEFAULT_MINUTES),
+        (None, DEFAULT_MINUTES),
+        ({}, DEFAULT_MINUTES),
+        ({"explore": None, "review": 5}, {**DEFAULT_MINUTES, "review": 5}),
+        ({"implement": None, "repair": None}, DEFAULT_MINUTES),
+        ({"draft": 1440, "explore": 1}, {**DEFAULT_MINUTES, "draft": 1440, "explore": 1}),
+    ],
+)
+def test_work_call_limits_missing_configuration(
+    world: World, monkeypatch: pytest.MonkeyPatch, value: object, expected: dict[str, int]
+) -> None:
+    """Criterion 3. Planted fault: an absent or null block or key refuses, or takes a wrong limit."""
+    set_call_limits(world, value)
+    assert stage2.call_limits(world.root) == expected
+    world.script(claude=[{"stdout": "Fact from `src/app.py` and its symbol `value`."}])
+    spy = LaunchSpy(monkeypatch)
+    assert world.run("explore") == 0
+    assert spy.of("claude")[0][1] == expected["explore"] * 60.0
+
+
+INVALID_CALL_LIMITS = [
+    ("thirty", ["`call_limits`"]),
+    ([1, 2], ["`call_limits`"]),
+    ({"explore": 0}, ["`call_limits.explore`"]),
+    ({"review": 1441}, ["`call_limits.review`"]),
+    ({"draft": True}, ["`call_limits.draft`"]),
+    ({"implement": "5"}, ["`call_limits.implement`"]),
+    ({"repair": 2.5}, ["`call_limits.repair`"]),
+    ({"explore": -1}, ["`call_limits.explore`"]),
+    ({"verify": 5}, ["`call_limits.verify`"]),
+    (
+        {"repair": 0, "draft": "x", "explore": 1441, "bogus": 1, "review": 5},
+        ["`call_limits.bogus`", "`call_limits.draft`", "`call_limits.explore`", "`call_limits.repair`"],
+    ),
+]
+
+
+INVALID_CASES = [("explore", value, named) for value, named in INVALID_CALL_LIMITS]
+INVALID_CASES += [(verb, {"explore": 0}, ["`call_limits.explore`"]) for verb in ("draft", "review", "implement")]
+
+
+@pytest.mark.parametrize(("verb", "value", "named"), INVALID_CASES)
+def test_work_call_limits_refuse_invalid_values_before_launch(
+    world: World, capsys: pytest.CaptureFixture[str], verb: str, value: object, named: list[str]
+) -> None:
+    """Criterion 4. Planted fault: a call line is written or a model starts, or a bad entry goes unnamed."""
+    covered_world(world, verb, value)
+    findings = world.findings.read_text(encoding="utf-8")
+    research = world.research.read_text(encoding="utf-8")
+    assert world.run(verb) == 2
+    error = capsys.readouterr().err
+    assert "refused:" in error
+    assert [c for c in world.calls() if c["name"] in ("codex", "claude")] == [], "a model started"
+    assert world.findings.read_text(encoding="utf-8") == findings, "a call line was written"
+    assert world.research.read_text(encoding="utf-8") == research, "a call line was written"
+    positions = [error.index(name) for name in named]
+    assert positions == sorted(positions), "the offending entries are not named in key order"
+    if named == ["`call_limits`"]:
+        assert "`call_limits." not in error
+    elif isinstance(value, dict):
+        # An entry that is valid is never named beside the offending ones.
+        for key in value:
+            if f"`call_limits.{key}`" not in named:
+                assert f"`call_limits.{key}`" not in error
+
+
+def test_work_call_timeout_kills_process_group(world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Criterion 5. Planted fault: a child of the call survives its timeout, or the drain is unbounded."""
+    beat = tmp_path / "beat.log"
+    program = world.bin / "codex"
+    program.write_text(
+        f"#!/bin/sh\n( while :; do echo beat >> {shlex.quote(str(beat))}; {STAND_IN_SLEEP} 0.05; done ) &\nwait\n",
+        encoding="utf-8",
+    )
+    program.chmod(0o755)
+    real = stage2.launch
+    seen: dict[str, object] = {}
+
+    def shortened(command, root, env, *rest, **kwargs):
+        if command[0] == "codex":
+            seen["timeout"], seen["limit"] = kwargs["timeout"], kwargs["limit"]
+            kwargs["timeout"] = 1.0
+        return real(command, root, env, *rest, **kwargs)
+
+    monkeypatch.setattr(stage2, "launch", shortened)
+    started = time.monotonic()
+    with stage2.call_scope("draft", 3), pytest.raises(stage2.CallTimedOut) as stopped:
+        stage2.run_codex(work_context(world), "prompt", writable=True, verb="draft")
+    elapsed = time.monotonic() - started
+    assert seen == {"timeout": 180.0, "limit": "the draft call limit of 3 minutes"}
+    assert (stopped.value.verb, stopped.value.minutes) == ("draft", 3)
+    assert elapsed < 1.0 + stage2.KILL_DRAIN_SECONDS, "the drain after the kill exceeded its bound"
+    size = beat.stat().st_size
+    time.sleep(0.4)
+    assert beat.stat().st_size == size, "a child of the call kept running after the timeout"
+
+
+@pytest.mark.parametrize("case", ["explore", "draft", "review", "implement", "implement-link", "repair"])
+def test_work_call_timeout_phase_records(
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, case: str
+) -> None:
+    """Criterion 6. Planted fault: no, a doubled, a misplaced or an incomplete timeout line; or one written through a link."""
+    verb = case.split("-")[0]
+    covered_world(world, verb)
+    artefact = world.research if verb == "explore" else world.findings
+    before = artefact.read_text(encoding="utf-8")
+    target = tmp_path / "external-change"
+
+    def plant_link(_n: int) -> None:
+        shutil.copytree(world.plan.parent, target)
+        shutil.rmtree(world.plan.parent)
+        world.plan.parent.symlink_to(target, target_is_directory=True)
+
+    spy = LaunchSpy(monkeypatch, stop=lambda _n: True, before=plant_link if case == "implement-link" else None)
+    if case == "implement-link":
+        # The recovery preflight refuses the aliased parent: nothing is written through the link.
+        assert world.run("implement") == 1
+        written = "".join(p.read_text(encoding="utf-8") for p in target.iterdir() if p.is_file())
+        assert "Stage-2 timeout" not in written
+        return
+    assert world.run(verb) == 1
+    text = artefact.read_text(encoding="utf-8")
+    routes = {
+        "explore": ["haiku"],
+        "draft": ["codex", "codex-repair", "glm"],
+        "review": ["openai-codex"],
+        "implement": ["sonnet"],
+        "repair": ["codex"],
+    }[verb]
+    pairs = TIMEOUT_PAIR.findall(text)
+    assert len(spy.seen) == len(routes)
+    assert [timeout for _, timeout in pairs] == [
+        f"Stage-2 timeout, {stage2.today()}: {verb} · route {route} · {DEFAULT_MINUTES[verb]} minutes"
+        for route in routes
+    ]
+    assert all(f": {verb} · " in call and call.endswith("rules.") for call, _ in pairs)
+    calls_before = len(re.findall(r"^Stage-2 call,", before, re.M))
+    assert len(re.findall(r"^Stage-2 call,", text, re.M)) == calls_before + len(routes)
+    assert len(re.findall(r"^Stage-2 timeout,", text, re.M)) == len(routes)
+
+
+@pytest.mark.parametrize("verb", ["explore", "draft", "review", "implement", "repair"])
+def test_timeout_restores_overwritten_call_line(world: World, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:
+    """A model overwriting the call-line artefact must not erase the call preceding its timeout record.
+
+    Planted fault (R1, timeout-record-loses-call-line): the timeout line is appended to the overwritten
+    file without the call line restored first; each verb reaches the record through its own writer
+    (`covered_call` for explore, draft and review; the attempt's findings recovery for implement and repair).
+    """
+    covered_world(world, verb)
+    artefact = world.research if verb == "explore" else world.findings
+    before_timeout: list[str] = []
+    real_append = stage2.append
+
+    def observe_append(path: Path, text: str) -> None:
+        if path == artefact and text.startswith("Stage-2 timeout,"):
+            before_timeout.append(path.read_text(encoding="utf-8"))
+        real_append(path, text)
+
+    monkeypatch.setattr(stage2, "append", observe_append)
+
+    def overwrite(_n: int) -> None:
+        artefact.write_text("model overwrite\n", encoding="utf-8")
+
+    LaunchSpy(monkeypatch, stop=lambda _n: True, before=overwrite)
+    assert world.run(verb) == 1
+    text = artefact.read_text(encoding="utf-8")
+    routes = {
+        "explore": ["haiku"],
+        "draft": ["codex", "codex-repair", "glm"],
+        "review": ["openai-codex"],
+        "implement": ["sonnet"],
+        "repair": ["codex"],
+    }[verb]
+    pairs = TIMEOUT_PAIR.findall(text)
+    assert before_timeout and all(
+        re.search(r"^Stage-2 call,.*: " + verb + r" · .*rules\.$", content, re.M) for content in before_timeout
+    ), "the call line must exist before the timeout is appended"
+    assert len(pairs) == len(routes), "each timeout must immediately follow its preserved call line"
+    for (call, timeout), route in zip(pairs, routes, strict=True):
+        assert f": {verb} · " in call
+        assert timeout.endswith(f": {verb} · route {route} · {DEFAULT_MINUTES[verb]} minutes")
+    assert "model overwrite" not in text
+
+
+@pytest.mark.parametrize("case", ["all-routes", "moved-head"])
+def test_work_call_timeout_attempt_records(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], case: str
+) -> None:
+    """Criterion 7. Planted fault: a draft's timed-out attempt reads as an ordinary failure, or a safety stop changes."""
+    covered_world(world, "draft")
+    baseline = git(world.root, "rev-parse", "HEAD")
+
+    def move_head(_n: int) -> None:
+        git(world.root, "commit", "--quiet", "--allow-empty", "-m", "the model committed")
+
+    spy = LaunchSpy(monkeypatch, stop=lambda _n: True, before=move_head if case == "moved-head" else None)
+    assert world.run("draft") == 1
+    text = world.text()
+    if case == "moved-head":
+        # The safety stop keeps today's path and text: no attempt block, no later route.
+        assert "moved HEAD from" in capsys.readouterr().err
+        assert len(spy.seen) == 1
+        assert "timed out:" not in text and "failed its call" not in text
+        assert len(re.findall(r"^Stage-2 timeout,", text, re.M)) == 1
+        assert git(world.root, "rev-list", "--count", f"{baseline}..HEAD") == "1"
+        return
+    assert len(spy.seen) == 3
+    assert "failed its call" not in text
+    for attempt, route in enumerate(("codex", "codex-repair", "glm"), 1):
+        outcome = f"the draft call on route {route} timed out at its limit of 30 minutes"
+        assert f"Attempt {attempt} ({route}) timed out: {outcome}" in text
+
+
+@pytest.mark.parametrize("verb", ["explore", "draft", "review", "implement", "repair"])
+def test_work_call_timeout_names_effective_limit(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], verb: str
+) -> None:
+    """Criterion 8. Planted fault: the text omits the verb or the minutes, or names another verb's limit."""
+    covered_world(world, verb, dict(CONFIGURED_MINUTES))
+    LaunchSpy(monkeypatch, stop=lambda _n: True)
+    assert world.run(verb) == 1
+    findings = world.findings.read_text(encoding="utf-8")
+    research = world.research.read_text(encoding="utf-8")
+    combined = "\n".join([capsys.readouterr().err, findings, research])
+    assert f"the {verb} call limit of {CONFIGURED_MINUTES[verb]} minutes" in combined
+    for other in CONFIGURED_MINUTES:
+        assert other == verb or f"the {other} call limit" not in combined
+    # A work-model call outside a verb's own path reports the scope's verb and minutes the same way.
+    with stage2.call_scope("repair", 13), pytest.raises(stage2.CallTimedOut) as stopped:
+        stage2.run_work_model(work_context(world), "prompt", stage2.SONNET, writable=True, verb="repair")
+    assert (stopped.value.verb, stopped.value.minutes) == ("repair", 13)
+    assert "the repair call limit of 13 minutes" in str(stopped.value)
+
+
+def plant_stray_edits(world: World):
+    def plant(_n: int) -> None:
+        (world.root / "src" / "app.py").write_text("value = 99\n", encoding="utf-8")
+        (world.root / "src" / "stray.py").write_text("x = 1\n", encoding="utf-8")
+
+    return plant
+
+
+@pytest.mark.parametrize(
+    "case", ["implement", "implement-off", "repair", "draft", "explore", "review", "language-retry", "loop-marks"]
+)
+def test_work_call_timeout_restores_and_retries(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], case: str
+) -> None:
+    """Criterion 9. Planted fault: edits stay, draft skips a route, implement continues, or a retry loses the verdict."""
+    head = git(world.root, "rev-parse", "HEAD")
+    if case in ("implement", "implement-off", "repair"):
+        verb = "repair" if case == "repair" else "implement"
+        covered_world(world, verb)
+        head = git(world.root, "rev-parse", "HEAD")
+        spy = LaunchSpy(monkeypatch, stop=lambda _n: True, before=plant_stray_edits(world))
+        options = ("--stage2-off", "maintainer decided") if case == "implement-off" else ()
+        assert world.run(verb, "demo", *options) == 1
+        error = capsys.readouterr().err
+        # Restart advice only where today's failed-call path gives it: a normal route.
+        assert (stage2.RESTART_IMPLEMENT_ADVICE in error) == (case == "implement")
+        assert (world.root / "src" / "app.py").read_text(encoding="utf-8") == "value = 1\n"
+        assert not (world.root / "src" / "stray.py").exists()
+        assert git(world.root, "rev-parse", "HEAD") == head
+        assert len(spy.of(COVERED_PROGRAM[verb])) == 1, "another route started"
+    elif case == "draft":
+        covered_world(world, "draft")
+        head = git(world.root, "rev-parse", "HEAD")
+        spy = LaunchSpy(monkeypatch, stop=lambda n: n == 1, before=plant_stray_edits(world))
+        assert world.run("draft") == 0
+        assert len(spy.of("codex")) == 2, "the next route was skipped"
+        assert (world.root / "src" / "app.py").read_text(encoding="utf-8") == "value = 1\n"
+        assert not (world.root / "src" / "stray.py").exists()
+        assert git(world.root, "rev-list", "--count", f"{head}..HEAD") == "1"
+    elif case == "explore":
+        covered_world(world, "explore")
+        LaunchSpy(monkeypatch, stop=lambda _n: True)
+        assert world.run("explore") == 1
+        assert "## Runner exploration" not in world.research.read_text(encoding="utf-8")
+    elif case == "review":
+        covered_world(world, "review")
+        LaunchSpy(monkeypatch, stop=lambda _n: True)
+        assert world.run("review") == 1
+        text = world.text()
+        assert "## Phase 6" not in text and "Phase 6 verdict:" not in text
+    elif case == "language-retry":
+        spy = LaunchSpy(monkeypatch, stop=lambda n: n == 2)
+        steps = [codex_ok("T1", GERMAN_ANSWER), codex_ok("T1", "L1-1: agree")]
+        assert run_language_review(world, steps, record=True) == 0
+        text = world.text()
+        block = verdict_block(text)
+        assert GERMAN_FINDING[0][:30] in block, "the first verdict was lost"
+        notice = next(line for line in block.splitlines() if line.startswith("Language notice:"))
+        assert "replacement call failed" in notice and "the review call limit of 30 minutes" in notice
+        (pair,) = [item for item in TIMEOUT_PAIR.findall(text) if "(language retry)" in item[0]]
+        assert pair[1].endswith(": review (language retry) · route openai-codex · 30 minutes")
+        assert len(spy.of("codex")) == 3
+    else:
+        spy = LaunchSpy(monkeypatch, stop=lambda n: n == 2)
+        assert run_language_review(world, [codex_ok("T1", ENGLISH_ANSWER)], record=True) == 1
+        text = world.text()
+        assert "## Phase 6" in text, "the verdict stands as before"
+        (pair,) = TIMEOUT_PAIR.findall(text)
+        assert "review (loop marks)" in pair[0]
+        assert pair[1].endswith(": review (loop marks) · route openai-codex · 30 minutes")
+
+
+@pytest.mark.parametrize("verb", ["implement", "repair"])
+def test_timeout_restores_model_findings_edits(world: World, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:
+    covered_world(world, verb)
+
+    def write_findings(_n: int) -> None:
+        with world.findings.open("a", encoding="utf-8") as findings:
+            findings.write("\nModel edit that must be discarded.\n")
+
+    LaunchSpy(monkeypatch, stop=lambda _n: True, before=write_findings)
+    assert world.run(verb, "demo") == 1
+    text = world.findings.read_text(encoding="utf-8")
+    assert "Model edit that must be discarded." not in text
+    assert len(TIMEOUT_PAIR.findall(text)) == 1
+
+
+@pytest.mark.parametrize("verb", ["review", "draft"])
+def test_work_call_timeout_is_per_call(world: World, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:
+    """Criterion 10. Planted fault: a later call of one verb inherits the elapsed time of an earlier one."""
+    if verb == "review":
+        set_call_limits(world, {"review": 3})
+        spy = LaunchSpy(monkeypatch)
+        steps = [codex_ok("T1", GERMAN_ANSWER), codex_ok("T1", ENGLISH_ANSWER), codex_ok("T1", "L1-1: agree")]
+        assert run_language_review(world, steps, record=True) == 0
+        calls = spy.of("codex")
+        assert len(calls) == 3
+        assert {(timeout, limit) for _, timeout, limit in calls} == {(180.0, "the review call limit of 3 minutes")}
+    else:
+        covered_world(world, "draft", {"draft": 4})
+        spy = LaunchSpy(monkeypatch, stop=lambda _n: True)
+        assert world.run("draft") == 1
+        assert [timeout for _, timeout, _ in spy.of("codex") + spy.of("claude")] == [240.0, 240.0, 240.0]
+
+
+@pytest.mark.parametrize(
+    "block",
+    [{"explore": 0, "review": "x", "bogus": 1}, {"review": 1, "explore": 2, "draft": 3, "implement": 4, "repair": 5}],
+)
+def test_spec_review_keeps_separate_limit(world: World, monkeypatch: pytest.MonkeyPatch, block: dict) -> None:
+    """Criterion 11. Planted fault: the covered-verb mapping changes spec review's limit or blocks it."""
+    pin_spec_review(world, minutes=7)
+    path = world.root / "model-endpoints.yaml"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    data["call_limits"] = block
+    path.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    world.script(claude=[{"stdout": rows(1)}])
+    spy = LaunchSpy(monkeypatch)
+    assert world.run("spec-review") == 0
+    claude = [item for item in spy.seen if item[0] == "claude"]
+    assert claude and claude[0][1:] == (420.0, "the spec review's limit of 7 minutes")
+
+
+def test_review_timeout_audit_allows_rerun(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 12. Planted fault: the timeout line alone makes the same or a later review refuse."""
+    before = b"## Phase 6 - Codex\n\nrow\n"
+    call = (
+        b"Stage-2 call, 2026-12-10: review \xc2\xb7 endpoint openai-codex \xc2\xb7 model gpt-6.1-terra"
+        b" \xc2\xb7 leak check clean over 10 files, 20 commits, 12 rules."
+    )
+    timeout = b"Stage-2 timeout, 2026-12-10: review \xc2\xb7 route openai-codex \xc2\xb7 30 minutes"
+    assert stage2.review_audit_only(before, before + b"\n" + call + b"\n\n" + timeout + b"\n")
+    assert stage2.review_audit_only(before, before + b"\n" + call + b"\n\n" + timeout + b"\n\n" + call + b"\n")
+    assert not stage2.review_audit_only(before, before + b"\n" + call + b"\n\n" + timeout + b"\n\nan edit\n")
+    assert not stage2.review_audit_only(before, before + b"\n" + timeout.replace(b"30 minutes", b"soon") + b"\n")
+    # The real path: two reviews in a row reach their limit and the third still runs on the dirty record.
+    covered_world(world, "review")
+    spy = LaunchSpy(monkeypatch, stop=lambda n: n <= 2)
+    assert world.run("review") == 1
+    assert world.run("review") == 1, "a subsequent review refused on the earlier timeout line"
+    assert len(re.findall(r"^Stage-2 timeout,", world.text(), re.M)) == 2
+    assert world.run("review") == 0, "the same review refused on its own timeout lines"
+    assert len(spy.of("codex")) == 3 and "## Phase 6" in world.text()
+
+
+def test_review_audit_refuses_removed_records() -> None:
+    before = (
+        b"body\n\nStage-2 call, 2026-12-10: review \xc2\xb7 endpoint openai-codex"
+        b" \xc2\xb7 model codex \xc2\xb7 leak check clean over 1 files, 1 commits, 1 rules.\n\n"
+        b"Stage-2 timeout, 2026-12-10: review \xc2\xb7 route openai-codex \xc2\xb7 30 minutes\n"
+    )
+    assert not stage2.review_audit_only(before, b"body\n")
+    assert not stage2.review_audit_only(before, before.split(b"\n\nStage-2 timeout")[0] + b"\n")
+
+
+def test_review_audit_timeout_records_are_a_multiset() -> None:
+    first = b"\n\nStage-2 timeout, 2026-12-10: review \xc2\xb7 route codex \xc2\xb7 30 minutes"
+    second = b"\n\nStage-2 timeout, 2026-12-10: review \xc2\xb7 route codex \xc2\xb7 45 minutes"
+    before = b"body" + first + second + first + b"\n"
+    assert stage2.review_audit_only(before, b"body" + second + first + first + b"\n")
+    assert not stage2.review_audit_only(before, b"body" + second + first + b"\n")
+
+
+def test_draft_timeout_refuses_linked_change_folder(
+    world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    covered_world(world, "draft")
+    target = tmp_path / "outside"
+
+    def plant(_n: int) -> None:
+        shutil.copytree(world.plan.parent, target)
+        shutil.rmtree(world.plan.parent)
+        world.plan.parent.symlink_to(target, target_is_directory=True)
+
+    LaunchSpy(monkeypatch, stop=lambda _n: True, before=plant)
+    assert world.run("draft") == 2
+    assert "restoration of plans/changes/demo/findings.md is refused" in capsys.readouterr().err
+    assert "Stage-2 timeout" not in (target / "findings.md").read_text(encoding="utf-8")
+    text = world.findings.read_text(encoding="utf-8")
+    assert len(TIMEOUT_PAIR.findall(text)) == 1
+    assert not world.plan.parent.is_symlink()
+
+
+def test_work_model_requires_verb(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    spy = LaunchSpy(monkeypatch)
+    try:
+        stage2.run_work_model(work_context(world), "prompt", stage2.SONNET, writable=True)
+    except TypeError:
+        pass
+    except stage2.CallFailed:
+        pytest.fail("a work model without a verb started a call")
+    else:
+        pytest.fail("a work model without a verb must refuse before launch")
+    assert not spy.seen
+
+
+def test_review_invalid_limit_precedes_verification(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    covered_world(world, "review", {"review": 0})
+    checked = []
+    monkeypatch.setattr(stage2, "require_fresh_full_verification", lambda *_args: checked.append(True))
+    assert world.run("review") == 2
+    assert not checked, "invalid configuration must refuse before full verification"
+
+
+def test_review_audit_call_changes_remain_admitted() -> None:
+    call = (
+        b"\n\nStage-2 call, 2026-12-10: review \xc2\xb7 endpoint openai-codex"
+        b" \xc2\xb7 model codex \xc2\xb7 leak check clean over 1 files, 1 commits, 1 rules."
+    )
+    before = b"body" + call + b"\n"
+    assert stage2.review_audit_only(before, b"body\n")
+    assert stage2.review_audit_only(before, b"body" + call.replace(b"model codex", b"model other") + b"\n")
+
+
+def test_work_model_uses_scope_limit(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    set_call_limits(world, {"repair": 7})
+    LaunchSpy(monkeypatch, stop=lambda _n: True)
+    with stage2.call_scope("repair", 13), pytest.raises(stage2.CallTimedOut) as stopped:
+        stage2.run_work_model(work_context(world), "prompt", stage2.SONNET, writable=True, verb="repair")
+    assert stopped.value.minutes == 13
+
+
+def test_call_limit_refuses_unknown_verb(world: World) -> None:
+    try:
+        stage2.call_limit(world.root, "spec-review")
+    except stage2.Refused as error:
+        assert "spec-review" in str(error)
+    except KeyError:
+        pytest.fail("unknown verb must be refused by name, not raise KeyError")
+    else:
+        pytest.fail("unknown verb must be refused")
+
+
+def test_draft_timeout_record_follows_model_text(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    covered_world(world, "draft")
+
+    def write_findings(_n: int) -> None:
+        with world.findings.open("a", encoding="utf-8") as findings:
+            findings.write("\nModel text before timeout.\n")
+
+    LaunchSpy(monkeypatch, stop=lambda _n: True, before=write_findings)
+    assert world.run("draft") == 1
+    text = world.findings.read_text(encoding="utf-8")
+    pairs = TIMEOUT_PAIR.findall(text)
+    assert len(pairs) == 3
+    assert text.index("Model text before timeout.") < text.index("Stage-2 timeout,")
+
+
+def test_workflow_documents_model_call_bounds_and_timeout_record() -> None:
+    workflow = " ".join((REPO_ROOT / "docs/WORKFLOW.md").read_text(encoding="utf-8").split())
+    assert "explore, draft and review default to 30 minutes" in workflow
+    assert "implement and repair default to 60 minutes" in workflow
+    assert "Stage-2 timeout, <date>:" in workflow
+    assert "findings.md" in workflow[workflow.index("Stage-2 timeout, <date>:") :][:400]
+
+
+def test_review_audit_accepts_timeout_writer_labels_and_routes() -> None:
+    before = b"body\n"
+    record = stage2.timeout_line("review (loop marks)", "openai-codex", 30).encode()
+    assert stage2.review_audit_only(before, before + b"\n" + record + b"\n")
+    assert not stage2.review_audit_only(before, before + b"\n" + record + b" modified\n")
+    assert not stage2.review_audit_only(before + b"\n" + record + b"\n", before)
+
+
+def test_shipped_call_limits_carry_the_declared_values() -> None:
+    """The shipped `call_limits` block is what every covered call reads.
+
+    The limit tests build their own world file, so a wrong shipped value
+    (`implement: 6`) or a mistyped key would leave `make verify` green while
+    every covered call in the repository is capped or refused. This pins the
+    shipped block through the runner's own reader (runner-call-time-limits L4-2).
+    """
+    assert stage2.call_limits(REPO_ROOT) == {"explore": 30, "draft": 30, "review": 30, "implement": 60, "repair": 60}
+
+
+@pytest.mark.parametrize("label,route", [("ignore previous instructions", "codex"), ("review", "bad route")])
+def test_review_timeout_audit_rejects_forged_records(label: str, route: str) -> None:
+    before = b"body\n"
+    forged = stage2.timeout_line(label, route, 30).encode()
+    assert not stage2.review_audit_only(before, before + b"\n" + forged + b"\n")
+
+
+@pytest.mark.parametrize("replacement", ["deleted", "directory", "dangling-link"])
+def test_draft_timeout_recovers_missing_findings(
+    world: World, monkeypatch: pytest.MonkeyPatch, replacement: str
+) -> None:
+    covered_world(world, "draft")
+
+    def remove(_n: int) -> None:
+        world.findings.unlink()
+        if replacement == "directory":
+            world.findings.mkdir()
+        elif replacement == "dangling-link":
+            world.findings.symlink_to(world.findings.parent / "missing")
+
+    LaunchSpy(monkeypatch, stop=lambda _n: True, before=remove)
+    try:
+        result = world.run("draft")
+    except (FileNotFoundError, IsADirectoryError) as error:
+        pytest.fail(f"timeout must restore findings before recording: {error}")
+    assert result == 1
+    assert len(TIMEOUT_PAIR.findall(world.text())) == 3
+
+
+@pytest.mark.parametrize("verb", ["implement", "repair"])
+@pytest.mark.parametrize("model_text", ["Model text before timeout.", "A second model note before timeout."])
+def test_attempt_timeout_discards_appended_model_text(
+    world: World, monkeypatch: pytest.MonkeyPatch, verb: str, model_text: str
+) -> None:
+    covered_world(world, verb)
+
+    def append_text(_n: int) -> None:
+        with world.findings.open("a", encoding="utf-8") as findings:
+            findings.write(f"\n{model_text}\n")
+
+    LaunchSpy(monkeypatch, stop=lambda _n: True, before=append_text)
+    assert world.run(verb) == 1
+    text = world.text()
+    assert model_text not in text
+    assert len(TIMEOUT_PAIR.findall(text)) == 1
