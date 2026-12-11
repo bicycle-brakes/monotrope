@@ -13,6 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
+import model_admission  # noqa: E402
 import stage2_free  # noqa: E402
 from test_model_endpoints import ENDPUNKTE, _assessment_entry, _erklaerung  # noqa: E402,F401
 
@@ -26,6 +27,64 @@ STRUCK = {
 STRUCK_ON = "2026-12-10"
 NEW_FREE_IDS = ("muse-ember-1.1-free", "subq-savant-1.4-free")
 KEPT_EXCLUSIONS = ("hy4-flash-free", "longcat-2.5-free")
+
+# Retained readings from origin/main at 04dde2115; only the strike fields may change.
+RETAINED = {
+    "beam-free": {
+        "purposes": ["research", "review_ladder", "flash", "spec_review_fallback"],
+        "gelesen": "2026-11-14",
+        "valid_until": "2026-12-14",
+        "quelle": "privacy table of the Go page, https://opencode.ai/docs/go (https://opencode.ai/v2/docs/console/go/)",
+        "aufbewahrung": "30 days",
+        "training": "Not used",
+    },
+    "mimo-v2.5": {
+        "purposes": ["research", "review_ladder", "flash", "spec_review_fallback"],
+        "gelesen": "2026-11-14",
+        "valid_until": "2026-12-14",
+        "quelle": "privacy table of the Go page, https://opencode.ai/docs/go",
+        "aufbewahrung": "0 days",
+        "training": "Not used",
+        "anfragen_5h": 30100,
+        "anfragen_gelesen": "2026-11-14",
+        "anfragen_quelle": "estimated requests table of the Go page, https://opencode.ai/docs/go",
+    },
+    "mimo-v2.5-pro": {
+        "purposes": ["research", "review_ladder", "flash", "spec_review_fallback"],
+        "gelesen": "2026-11-14",
+        "valid_until": "2026-12-14",
+        "quelle": "privacy table of the Go page, https://opencode.ai/docs/go",
+        "aufbewahrung": "0 days",
+        "training": "Not used",
+        "anfragen_5h": 3250,
+        "anfragen_gelesen": "2026-11-14",
+        "anfragen_quelle": "estimated requests table of the Go page, https://opencode.ai/docs/go",
+    },
+    "step-5-preview": {
+        "purposes": ["research", "review_ladder", "flash", "spec_review_fallback"],
+        "gelesen": "2026-11-14",
+        "valid_until": "2026-12-14",
+        "quelle": "privacy table of the Go page, https://opencode.ai/docs/go; re-read "
+        "2026-11-08: 'Step 5 Preview | Not used | 0 days'; listed in the live Go "
+        "catalog 2026-11-08; endpoint OpenAI-compatible chat completions",
+        "aufbewahrung": "0 days",
+        "training": "Not used",
+        "anfragen_5h": 430,
+        "anfragen_gelesen": "2026-11-14",
+        "anfragen_quelle": "estimated requests table of the Go page, https://opencode.ai/docs/go",
+    },
+    "glm-5.2": {
+        "purposes": ["research", "review_ladder", "flash", "spec_review_fallback"],
+        "gelesen": "2026-11-14",
+        "valid_until": "2026-12-14",
+        "quelle": "privacy table of the Go page, https://opencode.ai/docs/go",
+        "aufbewahrung": "0 days",
+        "training": "Not used",
+        "anfragen_5h": 880,
+        "anfragen_gelesen": "2026-11-14",
+        "anfragen_quelle": "estimated requests table of the Go page, https://opencode.ai/docs/go",
+    },
+}
 
 
 def obsolete_model_problems(entry: dict) -> list[str]:
@@ -42,6 +101,9 @@ def obsolete_model_problems(entry: dict) -> list[str]:
         if not isinstance(record, dict) or not record.get("gelesen"):
             problems.append(f"{model}: its retained terms record is gone")
             continue
+        reading = {key: value for key, value in record.items() if key not in ("uebersprungen", "grund")}
+        if reading != RETAINED[model]:
+            problems.append(f"{model}: retained reading changed")
         if str(record.get("uebersprungen")) != STRUCK_ON:
             problems.append(f"{model}: not marked uebersprungen since {STRUCK_ON}")
         reason = str(record.get("grund") or "")
@@ -53,6 +115,11 @@ def obsolete_model_problems(entry: dict) -> list[str]:
 def test_pi_1_9_0_go_declarations_remove_obsolete_models() -> None:
     """Criteria 6, 7 and 14: the five struck ids keep their terms records and are marked never selected."""
     assert obsolete_model_problems(_assessment_entry()) == []
+    for model, record in RETAINED.items():
+        for field in record:
+            planted = _assessment_entry()
+            planted["modelle_terms"][model][field] = "planted"
+            assert obsolete_model_problems(planted), f"{model}: changed {field} passed"
     for model in STRUCK:
         entry = _assessment_entry()
         del entry["modelle_terms"][model]["uebersprungen"]
@@ -87,7 +154,7 @@ def _admitted_free(declaration: dict) -> list[str]:
         _free_policy(declaration),
         fresh=set(ids),
         paid=[str(item) for item in entry.get("modelle_terms") or {}],
-        exclusion=None,
+        exclusion=lambda model: model_admission.exclusion_problem(declaration, model),
     )
     return result.selected
 
@@ -103,6 +170,10 @@ def test_pi_1_9_0_new_free_models_follow_suffix_policy() -> None:
         {"id": NEW_FREE_IDS[0], "date": "2026-12-10", "reason": "planted"},
     ]
     assert _admitted_free(planted) != list(NEW_FREE_IDS), "a planted exclusion passed free_stage"
+    for model in NEW_FREE_IDS:
+        planted = copy.deepcopy(declaration)
+        planted.setdefault("ausgeschlossen", []).append({"was": "planted", "modelle": [model]})
+        assert model not in _admitted_free(planted), f"{model}: declaration-wide exclusion passed"
 
 
 def test_pi_1_9_0_keeps_free_exclusions() -> None:
@@ -119,3 +190,34 @@ def test_pi_1_9_0_keeps_free_exclusions() -> None:
         entry = next(item for item in planted["endpunkte"] if item.get("name") == "opencode-go")
         entry["free_stage"]["exclude"] = [item for item in entry["free_stage"]["exclude"] if item["id"] != model]
         assert missing(planted), f"{model}: a planted drop from free_stage passed"
+
+
+def comment_problems(text: str) -> list[str]:
+    """Compare all three retained comments with the 2026-10-30 observations on main."""
+    comments = {
+        "glm-5.2": "      # Not reachable since 2026-10-30: prepare-loop got 403, access disabled; kept, marked (kimi-admission Q-3).",
+        "mimo-v2.5": "      # Not reachable since 2026-10-30: prepare-loop got 410, deprecated; kept, marked (kimi-admission Q-3).",
+        "mimo-v2.5-pro": "      # Not reachable since 2026-10-30: prepare-loop got 410, deprecated; kept, marked (kimi-admission Q-3).",
+    }
+    lines = text.splitlines()
+    return [model for model, comment in comments.items() if f"{comment}\n      {model}:" not in "\n".join(lines)]
+
+
+def test_retained_comments_match_main() -> None:
+    text = (Path(__file__).resolve().parent.parent / "model-endpoints.yaml").read_text(encoding="utf-8")
+    assert comment_problems(text) == []
+    for model in ("glm-5.2", "mimo-v2.5", "mimo-v2.5-pro"):
+        marker = f"\n      {model}:"
+        preceding, following = text.split(marker, 1)
+        prefix, _, comment = preceding.rpartition("\n")
+        planted = prefix + "\n" + comment + " changed" + marker + following
+        assert model in comment_problems(planted), f"{model}: changed comment passed"
+
+
+def test_retained_evidence_coverage() -> None:
+    """The ledger names every preserved comment and the record guard rejects changed readings."""
+    plan = (Path(__file__).resolve().parent.parent / "plans/changes/pi-pin-1-8-0/plan.md").read_text(encoding="utf-8")
+    ledger = next(line for line in plan.splitlines() if line.startswith("- 14:"))
+    assert "all three preceding comments" in ledger, "criterion 14 must name all three retained comments"
+    test_retained_comments_match_main()
+    test_pi_1_9_0_go_declarations_remove_obsolete_models()

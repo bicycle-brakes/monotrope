@@ -629,3 +629,17 @@ Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model minimax-m
 Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1599 files, 7654 commits, 12 rules.
 
 Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1599 files, 7654 commits, 12 rules.
+
+## Hand steps for the orchestrator — 2026-12-11
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L1-1 — `model-endpoints.yaml` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L1-1 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/pi-pin-1-8-0@91008853/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-11: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1599 files, 7660 commits, 12 rules.
+
+Runner restoration, 2026-12-11: repair · attempt 1 · route codex — lifecycle fields: plans/changes/pi-pin-1-8-0/plan.md, plans/changes/pi-pin-1-8-0/spec.md — unchanged

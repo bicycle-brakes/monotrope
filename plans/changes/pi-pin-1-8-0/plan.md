@@ -77,7 +77,7 @@ Inspect the detached verification job's exit and output with `python3 scripts/jo
 - 12: not a test — the orchestrator checks the stopped build's evidence and that no part ships and the bead is not closed
 
 - 13: tests/test_model_endpoints.py::test_marked_models_remain_declared — a shifted date passes or the case is removed
-- 14: not a test — phase-6 review compares the YAML entries and verifies both preceding comments against Q-1
+- 14: not a test — phase-6 review compares all three preceding comments with main, including the comment above `glm-5.2`
 
 ## Time used
 
@@ -96,3 +96,4 @@ Inspect the detached verification job's exit and output with `python3 scripts/jo
 2026-12-10 22:27:46–22:28:59 UTC, 74 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-10 22:29:47–22:31:17 UTC, 90 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
 2026-12-10 23:38:17–2026-12-11 00:25:08 UTC, 2811 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
+2026-12-11 11:20:04–11:23:58 UTC, 234 s — repair · attempt 1 · route codex · model gpt-6.1-terra · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_pi_contract.py`, `tests/test_pi_pin_1_9_0.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner

@@ -1993,9 +1993,13 @@ def offline_world(
     # that id in the repository's declaration, so the copy drops that entry together with the plant;
     # `model-endpoints.yaml` itself is never changed by the test.
     planted = yaml.safe_load((REPO_ROOT / "model-endpoints.yaml").read_text(encoding="utf-8"))
-    planted_entry = next(item for item in planted["endpunkte"] if item["name"] == GO)
-    planted_terms = dict(planted_entry["modelle_terms"])
-    planted_terms[COLLISION_ID] = dict(planted_terms["glm-5.3-flash"])
+    planted_entry = next((item for item in planted["endpunkte"] if item.get("name") == GO), None)
+    if planted_entry is None:
+        pytest.fail(f"planted-fixture anchor endpoint {GO} is missing")
+    planted_terms = dict(planted_entry.get("modelle_terms") or {})
+    if "glm-5.3-flash" not in planted_terms:
+        pytest.fail("planted-fixture anchor glm-5.3-flash is missing from modelle_terms")
+    planted_terms[COLLISION_ID] = {"purposes": ["research"]}
     planted_entry["modelle_terms"] = planted_terms
     stage_rule = planted_entry["free_stage"]
     stage_rule["exclude"] = [item for item in stage_rule.get("exclude") or [] if item.get("id") != COLLISION_ID]
@@ -2007,7 +2011,9 @@ def offline_world(
     run_git(world.root, "add", "-A")
     run_git(world.root, "commit", "--quiet", "-m", "the repository's current declaration")
     declaration = yaml.safe_load((world.root / "model-endpoints.yaml").read_text(encoding="utf-8"))
-    entry = next(item for item in declaration["endpunkte"] if item["name"] == GO)
+    entry = next((item for item in declaration["endpunkte"] if item.get("name") == GO), None)
+    if entry is None:
+        pytest.fail(f"planted-fixture anchor endpoint {GO} is missing after reload")
 
     real_connect = socket.socket.connect
 
