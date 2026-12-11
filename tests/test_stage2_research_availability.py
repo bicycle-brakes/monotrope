@@ -779,7 +779,9 @@ def test_every_claude_call_carries_the_isolation_flags(tmp_path: Path, monkeypat
     monkeypatch.setattr(stage2, "launch", launch)
     monkeypatch.setattr(availability, "_checked_probe", lambda *_args: None)
     ctx = types.SimpleNamespace(change="demo", root=tmp_path)
-    stage2.run_work_model(ctx, "prompt", (CLAUDE, HAIKU, None), writable=False)
+    stage2.run_work_model(
+        ctx, "prompt", (CLAUDE, HAIKU, None), writable=False, verb="spec-review", timeout=60, limit="test limit"
+    )
     availability.probe_claude(stage2, tmp_path, "demo", HAIKU, [])
     seat = types.SimpleNamespace(change="demo", root=tmp_path, runner=stage2, locator_schema_text="{}")
     entry = {"model": HAIKU, "tools": "none", "stage": "finders"}

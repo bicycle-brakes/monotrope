@@ -7,6 +7,8 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 
 | Artefact | status | implementation_status | last reviewed | Bead |
 |---|---|---|---|---|
+| [`changes/adr-0021-free-round-record/decisions.md`](changes/adr-0021-free-round-record/decisions.md) | draft | none | 2026-12-10 | coding-harness-hf4f |
+| [`changes/adr-0021-free-round-record/spec.md`](changes/adr-0021-free-round-record/spec.md) | draft | none | 2026-12-10 | coding-harness-hf4f |
 | [`changes/advance-verb/decisions.md`](changes/advance-verb/decisions.md) | draft | none | 2026-11-24 | coding-harness-z40g |
 | [`changes/advance-verb/design.md`](changes/advance-verb/design.md) | draft | none | 2026-11-24 | coding-harness-z40g |
 | [`changes/advance-verb/findings.md`](changes/advance-verb/findings.md) | draft | none | 2026-11-24 | coding-harness-z40g |
@@ -982,6 +984,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/review-scoped-recheck/plan.md`](changes/review-scoped-recheck/plan.md) | draft | none | 2026-12-08 | coding-harness-har2 |
 | [`changes/review-scoped-recheck/research.md`](changes/review-scoped-recheck/research.md) | draft | none | 2026-12-07 | coding-harness-har2 |
 | [`changes/review-scoped-recheck/spec.md`](changes/review-scoped-recheck/spec.md) | draft | none | 2026-12-08 | coding-harness-har2 |
+| [`changes/runner-call-time-limits/decisions.md`](changes/runner-call-time-limits/decisions.md) | draft | none | 2026-12-10 | coding-harness-yv9i.7 |
+| [`changes/runner-call-time-limits/findings.md`](changes/runner-call-time-limits/findings.md) | draft | none | 2026-12-10 | coding-harness-yv9i.7 |
+| [`changes/runner-call-time-limits/plan.md`](changes/runner-call-time-limits/plan.md) | draft | none | 2026-12-10 | coding-harness-yv9i.7 |
+| [`changes/runner-call-time-limits/research.md`](changes/runner-call-time-limits/research.md) | draft | none | 2026-12-10 | coding-harness-yv9i.7 |
+| [`changes/runner-call-time-limits/spec.md`](changes/runner-call-time-limits/spec.md) | draft | none | 2026-12-10 | coding-harness-yv9i.7 |
 | [`changes/runner-caller-profile/decisions.md`](changes/runner-caller-profile/decisions.md) | draft | none | 2026-12-05 | coding-harness-m77s |
 | [`changes/runner-caller-profile/findings.md`](changes/runner-caller-profile/findings.md) | draft | none | 2026-12-05 | coding-harness-m77s |
 | [`changes/runner-caller-profile/plan.md`](changes/runner-caller-profile/plan.md) | draft | none | 2026-12-05 | coding-harness-m77s |
