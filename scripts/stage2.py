@@ -3574,7 +3574,18 @@ def covered_call(root: Path, destination: Path, label: str, route: str, verb: st
         with call_scope(verb, minutes):
             yield
     except CallTimedOut as error:
-        refuse_unsafe_recovery(root, destination)
+        try:
+            refuse_unsafe_recovery(root, destination)
+        except RestorationRefused:
+            # A draft can replace its change folder with a link. Detach that link
+            # without following it so the trusted call record still has a home.
+            if verb == "draft" and destination.parent.is_symlink():
+                refuse_unsafe_recovery(root, destination.parent)
+                destination.parent.unlink()
+                destination.parent.mkdir()
+                destination.write_bytes(before)
+                record_timeout(destination, label, route, error)
+            raise
         restore_timeout_prefix(root, destination, before)
         record_timeout(destination, label, route, error)
         raise

@@ -42478,6 +42478,9 @@ def test_draft_timeout_refuses_linked_change_folder(
     assert world.run("draft") == 2
     assert "restoration of plans/changes/demo/findings.md is refused" in capsys.readouterr().err
     assert "Stage-2 timeout" not in (target / "findings.md").read_text(encoding="utf-8")
+    text = world.findings.read_text(encoding="utf-8")
+    assert len(TIMEOUT_PAIR.findall(text)) == 1
+    assert not world.plan.parent.is_symlink()
 
 
 def test_work_model_requires_verb(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
