@@ -168,3 +168,5 @@ Stage-2 call, 2026-12-11: draft · attempt 2 · route codex-repair · endpoint o
 > - Runner verification scope: document checks only, no tests ran; result: not completed; gates none; not the full `make verify`; a fresh full `make verify` is still required before phase 6
 > - the attempt left more than one new ADR file: `docs/adr/0027-runner-module-boundaries.md`, `docs/adr/0031-runner-module-boundaries.md`
 > ```
+
+Stage-2 call, 2026-12-11: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1601 files, 7647 commits, 12 rules.
