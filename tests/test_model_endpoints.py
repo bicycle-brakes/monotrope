@@ -406,6 +406,20 @@ def _stage2():
     return stage2
 
 
+def test_shipped_call_limits_carry_the_declared_values() -> None:
+    """The shipped `call_limits` block is what every covered call reads.
+
+    The limit tests build their own world file, so a wrong shipped value
+    (`implement: 6`) or a mistyped key would leave `make verify` green while
+    every covered call in the repository is capped or refused. This pins the
+    shipped block through the runner's own reader (runner-call-time-limits L4-2).
+    """
+    runner = _stage2()
+    if runner is None:
+        pytest.fail("the kit does not carry scripts/stage2.py; the call-limit reader cannot run here")
+    assert runner.call_limits(REPO_ROOT) == {"explore": 30, "draft": 30, "review": 30, "implement": 60, "repair": 60}
+
+
 def test_free_selection_exceptions_require_dates_and_reasons() -> None:
     """Criterion 5: a free-rule exception without its date or reason does not pass validation.
 
