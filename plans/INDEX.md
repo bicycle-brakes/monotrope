@@ -7,6 +7,8 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 
 | Artefact | status | implementation_status | last reviewed | Bead |
 |---|---|---|---|---|
+| [`changes/adr-0021-free-round-record/decisions.md`](changes/adr-0021-free-round-record/decisions.md) | draft | none | 2026-12-10 | coding-harness-hf4f |
+| [`changes/adr-0021-free-round-record/spec.md`](changes/adr-0021-free-round-record/spec.md) | draft | none | 2026-12-10 | coding-harness-hf4f |
 | [`changes/advance-verb/decisions.md`](changes/advance-verb/decisions.md) | draft | none | 2026-11-24 | coding-harness-z40g |
 | [`changes/advance-verb/design.md`](changes/advance-verb/design.md) | draft | none | 2026-11-24 | coding-harness-z40g |
 | [`changes/advance-verb/findings.md`](changes/advance-verb/findings.md) | draft | none | 2026-11-24 | coding-harness-z40g |
