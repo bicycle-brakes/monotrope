@@ -7,6 +7,8 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 
 | Artefact | status | implementation_status | last reviewed | Bead |
 |---|---|---|---|---|
+| [`changes/admit-hy4-flash/decisions.md`](changes/admit-hy4-flash/decisions.md) | draft | none | 2026-12-11 | coding-harness-3q2e |
+| [`changes/admit-hy4-flash/research.md`](changes/admit-hy4-flash/research.md) | draft | none | 2026-12-11 | coding-harness-3q2e |
 | [`changes/advance-verb/decisions.md`](changes/advance-verb/decisions.md) | draft | none | 2026-11-24 | coding-harness-z40g |
 | [`changes/advance-verb/design.md`](changes/advance-verb/design.md) | draft | none | 2026-11-24 | coding-harness-z40g |
 | [`changes/advance-verb/findings.md`](changes/advance-verb/findings.md) | draft | none | 2026-11-24 | coding-harness-z40g |
