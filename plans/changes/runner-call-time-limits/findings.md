@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-10
 created: 2026-12-10
 last_reviewed: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-yv9i.7
@@ -629,3 +629,7 @@ Runner restoration, 2026-12-10: repair · attempt 2 · route codex-repair — li
 Stage-2 call, 2026-12-10: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1568 files, 7526 commits, 12 rules.
 
 Stage-2 call, 2026-12-10: review-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1568 files, 7533 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1584 files, 7561 commits, 12 rules.
+
+Runner restoration, 2026-12-11: repair · attempt 1 · route codex — lifecycle fields: plans/changes/runner-call-time-limits/plan.md, plans/changes/runner-call-time-limits/spec.md — unchanged

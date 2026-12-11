@@ -42377,6 +42377,14 @@ def test_review_audit_refuses_removed_records() -> None:
     assert not stage2.review_audit_only(before, before.split(b"\n\nStage-2 timeout")[0] + b"\n")
 
 
+def test_review_audit_timeout_records_are_a_multiset() -> None:
+    first = b"\n\nStage-2 timeout, 2026-12-10: review \xc2\xb7 route codex \xc2\xb7 30 minutes"
+    second = b"\n\nStage-2 timeout, 2026-12-10: review \xc2\xb7 route codex \xc2\xb7 45 minutes"
+    before = b"body" + first + second + first + b"\n"
+    assert stage2.review_audit_only(before, b"body" + second + first + first + b"\n")
+    assert not stage2.review_audit_only(before, b"body" + second + first + b"\n")
+
+
 def test_draft_timeout_refuses_linked_change_folder(
     world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

@@ -6097,9 +6097,9 @@ def review_audit_only(before: bytes, after: bytes) -> bool:
         rb"\n\nStage-2 timeout, \d{4}-\d{2}-\d{2}: [a-z][a-z0-9-]*(?: \((?:loop marks|language retry)\))?"
         rb" \xc2\xb7 route [a-z0-9-]+ \xc2\xb7 [1-9]\d* minutes(?=\n|$)"
     )
-    old_records = [match.group() for match in timeout.finditer(before)]
-    new_records = iter(match.group() for match in timeout.finditer(after))
-    if any(not any(candidate == old for candidate in new_records) for old in old_records):
+    old_records = Counter(match.group() for match in timeout.finditer(before))
+    new_records = Counter(match.group() for match in timeout.finditer(after))
+    if old_records - new_records:
         return False
     clean_before = timeout.sub(b"", call.sub(b"", before))
     clean_after = timeout.sub(b"", call.sub(b"", after))
