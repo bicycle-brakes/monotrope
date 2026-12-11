@@ -1,0 +1,238 @@
+diff --git a/plans/changes/runner-modules/design.md b/plans/changes/runner-modules/design.md
+index 96195d090..9f7999810 100644
+--- a/plans/changes/runner-modules/design.md
++++ b/plans/changes/runner-modules/design.md
+@@ -6,7 +6,7 @@ status: draft
+ implementation_status: none
+ date: 2026-12-08
+ last_reviewed: 2026-12-08
+-updated: 2026-12-09
++updated: 2026-12-11
+ supersedes: null
+ superseded_by: null
+ bead: coding-harness-vg9
+@@ -36,7 +36,7 @@ No persistent runner state is added by the split; shells supply plain inputs to
+ 
+ ## ADR draft
+ 
+-`docs/adr/0027-runner-module-boundaries.md` is the proposed draft; the orchestrator checks the free number after both registry merges and renumbers this draft before the decision pull request.
++`docs/adr/0031-runner-module-boundaries.md` is the proposed draft; the orchestrator checks the free number after both registry merges and renumbers this draft before the decision pull request.
+ 
+ ## Architecture delta
+ 
+@@ -62,10 +62,16 @@ flowchart LR
+ 
+ ## Measurement
+ 
+-Phase 4 records the head commit, date, candidate functions or line ranges and cumulative wall times for side-effect-free computation excluding I/O here after both registry slices merge. Time each pure part with `time.perf_counter`, summed over one `tests/test_stage2.py` run at six workers; do not commit timers. Measure the runner row logic, test selection and leak checker; choose the highest-cost candidate inside `scripts/stage2.py` for this slice, with lexical tie-break. Record the updated external-reader inventory here before extraction.
++Phase 4 records the head commit, date, candidate functions or line ranges and cumulative wall times for side-effect-free computation excluding I/O here before stage 2. Time each pure part with `time.perf_counter`, summed over one `tests/test_stage2.py` run at six workers; do not commit timers. Measure the runner row logic, test selection and leak checker; choose the highest-cost candidate inside `scripts/stage2.py` for this slice, with lexical tie-break. Record the updated external-reader inventory here before extraction.
+ 
+ ## Later slices
+ 
+ After this pull request, child beads of `coding-harness-vg9` with their own change folders carry the remaining core extractions, including the findings reader and test selection where not selected first, and eventually the existing runner-parameter modules. The parent bead closes only with the last slice; the thin facade is the target, not this pull request’s end state.
+ 
+ The existing mirrors in `scripts/findings_reader.py` and `scripts/enqueue_pr.py` remain pinned by their test; any consolidation belongs to later slices.
++
++## Boundary map and Rust assessment
++
++Before a move, prepare the map for maintainer confirmation: technical layers below workflow phases, with responsibility, measured line count at the named commit, dependency order, and Python or Rust assessment for each boundary. Inventory all scripts under `scripts/`, citing code evidence and the supervisor’s overlap; for each Rust candidate compare a schema-checked JSON program with a Python extension. The assessment recommends a seam without authorizing a port. Record the selected first module only after checking that no open lane touches it. This map and its evidence remain to be prepared; no boundary or line count is asserted here.
++
++Stage 1 moves one responsibility per pull request with unchanged tests, the full fallback, and a function-body comparison. Stage 2 introduces data cores, separate tests and the fallback relaxation; the ADR 0025 and workflow amendments accompany that relaxation in its own decision pull request.
+diff --git a/plans/changes/runner-modules/plan.md b/plans/changes/runner-modules/plan.md
+index f4f4fe030..9de976526 100644
+--- a/plans/changes/runner-modules/plan.md
++++ b/plans/changes/runner-modules/plan.md
+@@ -6,7 +6,7 @@ implementation_status: none
+ date: 2026-12-08
+ created: 2026-12-08
+ last_reviewed: 2026-12-08
+-updated: 2026-12-09
++updated: 2026-12-11
+ supersedes: null
+ superseded_by: null
+ bead: coding-harness-vg9
+@@ -20,34 +20,37 @@ tags: [plan, runner]
+ # Plan — runner-modules
+ 
+ ```text
+-For you: The first runner core is independently tested, and candidate costs are measured for a later Rust replacement.
+-Done when: The first core preserves command behavior, passes its checks, records verify timings and profiling, and the kit carries its files.
++For you: The runner is divided in safe, reviewable steps with a map of boundaries and potential Rust candidates.
++Done when: The map is confirmed, the architecture guard precedes moves, and each stage meets its compatibility and verification criteria.
+ Appetite: 40 hours for phase 4 including repairs; stop at the limit.
+-Not now: Other core slices, model policy, shared secrets, Rust code, its toolchain and delivery path.
+-Pre-mortem: suppose it failed: most likely because the extraction changes an admission or rollback path.
++Not now: Rust code, its toolchain and delivery path, model policy, and shared secrets.
++Pre-mortem: suppose it failed: most likely because a move changes a safety path.
+ Starts unless you say stop.
+ ```
+ 
+ ## Steps
+ 
+-1. Wait for both `model-registry-admission` and `model-registry-routes` to merge before any phase-4 work. Record the resulting commit and runner size. Time the pure parts using `time.perf_counter`, summed over one `tests/test_stage2.py` run at six workers; do not commit timers. Profile for leak checking, the runner’s own findings-row logic and test selection; identify each candidate’s side-effect-free functions or line ranges at that head and record cumulative time excluding surrounding I/O, date, commit and highest-cost candidate in `design.md`, breaking ties lexically. Select the highest-cost candidate inside `scripts/stage2.py` for this slice (the separate leak checker remains a candidate for the Rust follow-up) and record its contract and concrete file names before editing; stop if none can be measured.
+-2. Inventory all non-test readers at the new head, including AST readers and runner-object attributes, and record the inventory in `design.md`. First draw a pure JSON boundary inside the runner, run the existing suite and capture every distinct call and result from the full existing suite as a deduplicated corpus at that commit; independently recount distinct inputs. Only tests directly calling or patching a changed signature may be adapted in that commit; list them in the pull request and run the rest unmodified; then move the boundary into its core in a second commit. Add a structural test that fails before extraction; extract one `*_core.py`, its sibling shell when needed, and direct data tests, moving corresponding cases out of `tests/test_stage2.py`. Keep end-to-end coverage and translate refusal values into the shared exception family at the shell.
+-3. Guard every core's imports and calls against file, process, network, git, clock and facade access; guard core tests against git and processes; reject runner parameters and cycles in new modules. Compare the corpus against the extracted core and verify every corpus input and result survives a JSON round trip; retain end-to-end command cases in the existing suite. Check public core annotations use JSON types, forbid callable inputs and runner refusal exceptions, and reject environment reads, randomness and mutable module or process state, including `os.environ`, imports of `random` or `secrets`, and assignments to module-level names after import. Keep admission, leak checks, snapshots, rollback and checkpoints covered by the existing tests in the ledger.
+-4. Change targeted selection so a touched module created by this change with its own `tests/test_<module stem>.py` stops reverse traversal at the facade without collecting its linked tests or walking its importers; add the shared effect and exception modules to `SHARED_INFRASTRUCTURE` so changes to either take the full check; an extracted shell without its own test does not qualify and existing `stage2_free.py` and `stage2_go.py` retain their selection; a module without its own tests follows the existing rule, and changes to the facade or its original test still force the full fallback. The orchestrator amends ADR 0025 and the kit manifest after the accepted implementation attempt. Each new file gets the manifest role `mechanismus`.
+-5. Measure one full `make verify` before and after on the same machine without another verify, record commits and durations in the pull request; treat up to 5% as noise, report over 5% as MINOR and over 15% as MAJOR, holding the slice. Ship the first core, measurement, architecture test and proposed ADR together; the orchestrator checks numbering against merged main and renumbers the draft before the decision pull request. Later child beads carry other slices; the parent bead closes after the last.
++1. Prepare in `design.md` the boundary diagram and table with responsibilities, line counts at the measured head, dependency order, and evidence-based language assessment; inventory every script under `scripts/`, assess process reliability and supervisor overlap, and compare schema-checked JSON programs with Python extensions for each Rust candidate. Present the map for maintainer confirmation; check open lanes and choose a first untouched responsibility. Do not start a move before confirmation.
++2. The orchestrator prepares the decision pull request with the proposed runner ADR and `tests/test_runner_modules_contract.py`: guard new modules against runner dependencies, cycles and sizes over 2,000 lines. This decision and test ship together before any module move. Recheck ADR numbering on opening the pull request.
++3. Stage 1 moves one responsibility per pull request from `scripts/stage2.py` into `scripts/stage2_<responsibility>.py`, preserves facade names, and changes no existing tests. Create `tests/test_stage2_<responsibility>.py` to name and check the new module. Compare every moved function body before and after with a small comparison script, run the full check, and record unchanged existing tests and evidence at both commits. Keep full fallback for runner changes. The orchestrator updates the held kit manifest after the accepted attempt; move to the kit location is a separate later step.
++4. Stage 2 measures the three candidates with `time.perf_counter` around pure parts in one six-worker run of `tests/test_stage2.py`, without committing timers. Record date, head, functions or line ranges, cumulative times excluding I/O and the highest-cost candidate inside the runner in `design.md`; break ties lexically. Record the external-reader inventory at the new head. Draw a JSON boundary in the runner, capture and recount all distinct full-suite inputs and outputs, then move it in a second commit into `scripts/stage2_<selected>_core.py` with direct tests and a sibling shell if needed. Adapt only direct calls or patches to changed signatures in the boundary commit and list them in the pull request. Preserve end-to-end cases and safety checks. Shared effects and exceptions live in `scripts/stage2_effects.py` and `scripts/stage2_exceptions.py`; facade forwarders and shells call effects at runtime through the shared module. No new runner module imports or receives the runner. Extend the clock guard when its helper moves.
++5. In the stage-2 slice that relaxes fallback, keep the facade, original test file, effect module and exception module on the full fallback; stop traversal at the facade only for created modules with `tests/test_<module stem>.py`. Existing modules retain selection. The orchestrator amends `docs/adr/0025-targeted-check-after-repair.md`, `docs/WORKFLOW.md`, and `scripts/kit/manifest.yaml` after the accepted attempt, in that same decision pull request. Record before and after full verification durations and commits on the same machine, with the verify lock showing no concurrent check; over 5% slowdown is MINOR and over 15% MAJOR and holds the slice.
+ 
+ ## Files
+ 
+-- `scripts/stage2.py`: preserve the facade, move the selected logic and adjust targeted selection.
+-- `scripts/stage2_<selected>_core.py`, `scripts/stage2_<selected>_shell.py` if needed: the selected data core and effectful adapter; concrete names follow profiling before implementation.
+-- `scripts/stage2_effects.py`: only helpers needed by the first shell, called through the module at call time by facade and shells; the facade forwards existing names and tests patch this single point. List tests whose patches move in the pull request.
+-- `scripts/stage2_exceptions.py`: one shared refusal family, re-exported by the facade.
+-- `tests/test_stage2.py`: move core cases and retain facade and safety coverage.
+-- `tests/test_stage2_<selected>_core.py`, `tests/test_runner_modules_contract.py`, `tests/fixtures/runner_modules_<selected>.json`: direct tests, structural and compatibility tests, and base-commit data corpus; select concrete names after profiling.
+-- `scripts/kit/manifest.yaml`: orchestrator records the new files as `mechanismus`.
+-- `docs/adr/0025-targeted-check-after-repair.md`: orchestrator records the first fallback relaxation.
+-- `docs/adr/0027-runner-module-boundaries.md`: proposed architecture decision, renumbered if occupied at the decision pull request.
+-- `plans/changes/runner-modules/design.md`, `spec.md`, `plan.md`, `findings.md`: record profiling, final names and review evidence.
++- `scripts/stage2.py`: retain the entry point and compatibility names while moving one responsibility per stage-1 slice and later drawing the core boundary.
++- `scripts/stage2_<responsibility>.py`: stage-1 module, named after the confirmed boundary.
++- `scripts/stage2_<selected>_core.py` and, if needed, `scripts/stage2_<selected>_shell.py`: stage-2 data core and effectful adapter, named after measurement.
++- `scripts/stage2_effects.py`, `scripts/stage2_exceptions.py`: stage-2 shared effects and refusal vocabulary.
++- `tests/test_stage2.py`: unchanged in stage 1; stage 2 moves direct core cases and preserves end-to-end and safety cases.
++- `tests/test_stage2_<responsibility>.py`, `tests/test_stage2_<selected>_core.py`, `tests/test_runner_modules_contract.py`: module, core, architecture and compatibility checks.
++- `tests/runner_clock_guard.py`: extend the clock guard when the clock helper moves.
++- `tests/fixtures/runner_modules_<selected>.json`: stage-2 captured input/output corpus.
++- `scripts/kit/manifest.yaml`: orchestrator records created script modules as `mechanismus`.
++- `docs/adr/0031-runner-module-boundaries.md`: proposed decision; orchestrator checks its number on opening the decision pull request.
++- `docs/adr/0025-targeted-check-after-repair.md`, `docs/WORKFLOW.md`: orchestrator records stage-2 fallback relaxation.
++- `plans/changes/runner-modules/design.md`, `spec.md`, `plan.md`, `findings.md`: map, measurements, selected names and review evidence.
++- A comparison script under `scripts/`, named for its confirmed boundary before implementation: compare moved function bodies for stage 1.
+ 
+ ## Verification
+ 
+@@ -55,7 +58,7 @@ Starts unless you say stop.
+ python3 scripts/jobs.py start -- make verify
+ ```
+ 
+-Run the selected module test file, the five safety tests below and the corpus comparison after extraction; record commands, fixtures, output, exits and commits in the pull request. CI also checks kit delivery.
++Run targeted module and safety tests after each repair and record their commands and results; run the full check before phase 6 for each slice.
+ 
+ ## Criterion ledger
+ 
+@@ -76,14 +79,16 @@ Run the selected module test file, the five safety tests below and the corpus co
+ - 11: not yet written tests/test_runner_modules_contract.py::test_kit_delivery — a receiving instance lacks a required extracted module.
+ - 12: not yet written tests/test_runner_modules_contract.py::test_targeted_fallback_boundary — an extracted slice forces full verification or a remaining monolith edit skips it.
+ 
+-- 13: not a test — phase-6 review checks the ADR, architecture test, measurement and first core and tests are in the same pull request.
++- 13: not a test — review checks the decision pull request contains the ADR and architecture test and precedes every module move.
++- 14: not a test — review checks each stage-1 diff moves one responsibility under scripts and leaves existing test files unchanged.
++- 15: not a test — review checks unchanged tests, a green full check and function-body comparison evidence; a changed body or missing evidence fails.
++- 16: not yet written tests/test_runner_modules_contract.py::test_stage1_runner_changes_require_full_check — a runner change bypasses the full fallback.
++- 17: not a test — review checks the diagram and every boundary row for responsibility, lines, language assessment and order.
++- 18: not a test — review checks the inventory against every script and checks reliability, supervisor overlap and both interfaces for every Rust candidate.
++- 19: not yet written tests/test_runner_modules_contract.py::test_new_module_size_limit — a new module above 2,000 lines goes unreported.
+ 
+ ## What stays untouched
+ 
+ Shared-secrets design, unrelated model policy and other changes' specifications remain outside these slices. Existing modules that receive the runner are unchanged until their own slice.
+ 
+ ## Time used
+-
+-2026-12-08 21:56:09–21:58:13 UTC, 123 s — draft · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+-2026-12-08 23:26:49–23:33:15 UTC, 386 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+-2026-12-09 00:29:05–00:31:27 UTC, 142 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+diff --git a/plans/changes/runner-modules/spec.md b/plans/changes/runner-modules/spec.md
+index dea01fc2a..73abea2f6 100644
+--- a/plans/changes/runner-modules/spec.md
++++ b/plans/changes/runner-modules/spec.md
+@@ -4,7 +4,7 @@ status: draft
+ implementation_status: none
+ date: 2026-12-08
+ last_reviewed: 2026-12-08
+-updated: 2026-12-09
++updated: 2026-12-11
+ supersedes: null
+ superseded_by: null
+ bead: coding-harness-vg9
+@@ -14,7 +14,7 @@ produced_by: {kind: llm-session, name: codex, version: "2026-12-08"}
+ review: {status: pending, approved_by: null, approved_at: null}
+ tags: [spec, runner]
+ class: architectural
+-adr_files: [docs/adr/0025-targeted-check-after-repair.md, docs/adr/0027-runner-module-boundaries.md]
++adr_files: [docs/adr/0025-targeted-check-after-repair.md, docs/adr/0027-runner-module-boundaries.md, docs/adr/0031-runner-module-boundaries.md]
+ neighbours: [plans/changes/availability-scrub-import/spec.md, plans/changes/minor-rows-do-not-hold/spec.md, plans/changes/review-loop-deep-a/spec.md, plans/changes/runner-preflight-gates/spec.md, plans/changes/slow-test-fixes/spec.md, plans/changes/swarm-test-speed/spec.md, plans/changes/archive/2026-12-07-availability-scrub-import/spec.md, plans/changes/archive/2026-12-07-runner-preflight-gates/spec.md, plans/changes/archive/2026-12-07-slow-test-fixes/spec.md, plans/changes/stage2-session/spec.md, plans/changes/model-registry-admission/spec.md]
+ ---
+ 
+@@ -36,6 +36,8 @@ The runner is split into replaceable cores without changing its command behavior
+ 
+ ## Acceptance criteria
+ 
++Stage 1 moves responsibilities without changing behavior; stage 2 applies the data-core and test separation rules below. Criteria 3–7, 9–10 and 12 apply to stage 2; criteria 1–2 and 11 apply to both stages (`decisions.md#Q-13`, `decisions.md#Q-24`, `decisions.md#Q-25`).
++
+ 1. While the runner is split, its command path, flags, output, exit codes and non-test externally read names remain compatible.
+    *Refuted by:* The same invocation or external attribute or AST reader behaves differently after a slice, or a patch to the shared effect module fails to reach a facade forwarder or shell at call time.
+    *Basis:* `decisions.md#Q-2`.
+@@ -58,9 +60,9 @@ The runner is split into replaceable cores without changing its command behavior
+    *Refuted by:* A measurement, commit or comparable run condition is missing.
+    Up to 5% slowdown is noise; more than 5% is MINOR; more than 15% is MAJOR and holds the slice.
+    *Basis:* `decisions.md#Q-3`.
+-8. While either model-registry-admission or model-registry-routes is unmerged, no phase-4 work starts, including profiling and the architecture test.
+-   *Refuted by:* Profiling, the architecture test or any other phase-4 work starts while either registry slice remains unmerged.
+-   *Basis:* `decisions.md#Q-4`.
++8. When stage 1 starts moving code, the maintainer has confirmed the module boundaries and the first module is untouched by open lanes.
++   *Refuted by:* A move starts before confirmation or the first module overlaps an open lane.
++   *Basis:* `decisions.md#Q-12`, `decisions.md#Q-19`.
+ 9. The change records in `design.md` a profile of cumulative wall time in `tests/test_stage2.py` for the leak check, findings reader and test selection candidates, each with its head-commit functions or line ranges for side-effect-free computation, excluding surrounding I/O, date and most expensive candidate. Use `time.perf_counter` around each pure part, summed over one run of `tests/test_stage2.py` at six workers; do not commit the timers. The findings candidate is the runner’s own row logic. The first core is the highest-cost candidate inside `scripts/stage2.py`; the separate leak checker remains a candidate for the Rust follow-up only.
+    *Refuted by:* The measurement section, a candidate, function list, cost, date, commit, specified instrument and run conditions, or highest-cost candidate is missing.
+    *Basis:* `decisions.md#Q-6`, `decisions.md#Q-8`.
+@@ -74,9 +76,34 @@ The runner is split into replaceable cores without changing its command behavior
+     *Refuted by:* An extracted slice still forces the fallback, or an edit to the remaining runner, its original test file, the shared effect module or the shared exception module skips it. Existing `stage2_free.py` and `stage2_go.py` retain their current selection; a shell without its own test does not qualify.
+     *Basis:* `decisions.md#Q-1`.
+ 
+-13. The change delivers the runner-modules ADR, the architecture test, the measurement and one extracted core with its moved tests in one pull request.
+-    *Refuted by:* Any deliverable is absent from that pull request.
+-    *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-3`, `decisions.md#Q-6`, `decisions.md#Q-8`.
++13. When the split is delivered, the architecture decision and architecture test precede the module moves in their own decision pull request.
++    *Refuted by:* The decision and architecture test do not ship together before a move.
++    *Basis:* `decisions.md#Q-18`.
++
++14. When a stage-1 slice moves code, it moves one responsibility into a module under `scripts/` without changing the existing test files.
++    *Refuted by:* A slice moves multiple responsibilities, places the module elsewhere, or changes an existing test file.
++    *Basis:* `decisions.md#Q-9`, `decisions.md#Q-11`, `decisions.md#Q-14`.
++
++15. When a stage-1 slice is proposed as a pure move, unchanged tests, a green full check and a function-body comparison demonstrate the move.
++    *Refuted by:* Any of the three pieces of evidence is absent or the comparison finds a changed function body.
++    *Basis:* `decisions.md#Q-11`, `decisions.md#Q-25`.
++
++16. While stage 1 moves code, the full check remains the fallback for runner changes.
++    *Refuted by:* Targeted selection avoids the full fallback for a runner change during stage 1.
++    *Basis:* `decisions.md#Q-24`.
++
++17. When the module boundaries are presented, the design includes a diagram and table with each proposed runner boundary, responsibility, line count, language assessment and dependency order.
++    *Refuted by:* The diagram or any of those fields is missing for a boundary.
++    *Basis:* `decisions.md#Q-10`, `decisions.md#Q-11`, `decisions.md#Q-12`.
++
++18. When the Rust assessment is presented, it covers all scripts under `scripts/` with evidence, assesses process reliability and the supervisor's overlap, and compares a schema-checked JSON program with a Python extension for each Rust candidate.
++    *Refuted by:* A script or required assessment is missing.
++    *Basis:* `decisions.md#Q-10`.
++
++19. When the architecture guard checks new modules, it reports modules exceeding 2,000 lines.
++    *Refuted by:* A new module over 2,000 lines is not reported.
++    *Basis:* `decisions.md#Q-11`.
++
+ 
+ 
+ External readers at commit `013062059`: `scripts/pr_sync.py` reads `RUNNER_HELD` by AST; `scripts/run_report.py` reads `CARD_LABELS`, `Refused`, `VERBS`, `time_log`; `scripts/research_census.py` reads `producer_for`, `research_opening_notices`, `research_visible_text`; `scripts/research_capture.py` reads `PI_VERSION`, `PI_WRAPPER`; `scripts/stage2_runs.py` reads `CODEX`, `GLM`, `GLM_FLASH`, `LOOP_ID`, `RELEASED_COLUMNS`, `RELEASE_HEADING`, `ROW_COLUMNS`, `SEVERITIES`, `VERDICT_LINE`, `_furniture`, `declaration_problem`, `marks_a_test`, `render_table`, `split_row`. A head search updates this inventory before extraction. Tests are not external readers; patches move with their targets.
+@@ -104,7 +131,7 @@ Shared-secrets design and unrelated changes remain outside the slices; existing
+ ## Definition of Done
+ 
+ - `make verify` green, each slice's differential and timing evidence recorded at its commits.
+-- The runner-modules ADR and `docs/adr/0025-targeted-check-after-repair.md` move with the first slice that relaxes the fallback; renumber the draft after the registry merges before the decision pull request.
++- The runner-modules ADR and architecture test precede stage-1 slices; the amendment to `docs/adr/0025-targeted-check-after-repair.md` and the workflow change accompany the stage-2 fallback relaxation in a later decision pull request.
+ - Protected areas and non-goals checked against each pull request's file list.
+ - The parent bead `coding-harness-vg9` closes after the last later slice, not this first pull request.
+ 
+@@ -114,4 +141,4 @@ Shared-secrets design and unrelated changes remain outside the slices; existing
+ 
+ [DETAIL] Break a measurement tie by lexical core name so the result is reproducible.
+ 
+-[DETAIL] The existing draft uses 0027 at this branch head; the orchestrator checks the next free number and renumbers it after the registry merges before the decision pull request.
++[DETAIL] The draft uses 0031, the next number after the highest ADR at this branch head; the orchestrator checks availability when opening the decision pull request (decisions.md#Q-23).
