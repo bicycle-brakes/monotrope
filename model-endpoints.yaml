@@ -346,7 +346,7 @@ endpunkte:
         training: "Not used"
         anfragen_5h: 60700
         anfragen_gelesen: "2026-12-11"
-        anfragen_quelle: "estimated requests table in the same console script (hy4-flash requests 60700, Go column) and the landing table landing-go-allowance-C1ZiJMm6.js (go [60700, 100]), read by the watch session with curl 2026-12-11"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, which has moved to the console (see the 2026-12-06 notes above); read in the same console script (hy4-flash requests 60700, Go column) and the landing table landing-go-allowance-C1ZiJMm6.js (go [60700, 100]), read by the watch session with curl 2026-12-11"
       qwen3.7-plus:
         purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-12-10"
