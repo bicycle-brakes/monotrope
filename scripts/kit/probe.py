@@ -235,7 +235,6 @@ REIST_NICHT: dict[str, str] = {
     "tests.test_model_endpoints::test_the_opencode_go_entry_is_declared": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_the_opencode_go_remark_names_every_source": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_free_selection_exceptions_require_dates_and_reasons": "bestand-dieses-repos",
-    "tests.test_model_endpoints::test_shipped_call_limits_carry_the_declared_values": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_every_new_paid_model_carries_its_terms_reading": "bestand-dieses-repos",
     "tests.test_model_endpoints::test_unread_terms_reach_the_free_stage_alone": "bestand-dieses-repos",
     "tests.test_regelwerk::test_rules_at_level_three_or_higher_name_an_existing_enforcer[RB-G7]": "braucht-ein-gate-das-hier-lebt",

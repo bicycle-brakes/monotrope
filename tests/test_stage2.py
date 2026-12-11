@@ -42500,3 +42500,14 @@ def test_review_audit_accepts_timeout_writer_labels_and_routes() -> None:
     assert stage2.review_audit_only(before, before + b"\n" + record + b"\n")
     assert not stage2.review_audit_only(before, before + b"\n" + record + b" modified\n")
     assert not stage2.review_audit_only(before + b"\n" + record + b"\n", before)
+
+
+def test_shipped_call_limits_carry_the_declared_values() -> None:
+    """The shipped `call_limits` block is what every covered call reads.
+
+    The limit tests build their own world file, so a wrong shipped value
+    (`implement: 6`) or a mistyped key would leave `make verify` green while
+    every covered call in the repository is capped or refused. This pins the
+    shipped block through the runner's own reader (runner-call-time-limits L4-2).
+    """
+    assert stage2.call_limits(REPO_ROOT) == {"explore": 30, "draft": 30, "review": 30, "implement": 60, "repair": 60}
