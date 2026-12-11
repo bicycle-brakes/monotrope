@@ -747,3 +747,54 @@ context: |
   Architecture change: none.
 
 In the context of moving functions that other lanes may be changing, facing an unclear notion of open work, we decided that open pull requests and active worktrees with commits ahead of main count, and that the boundaries need their own confirmation entry, to avoid moving code from under running work, accepting a check over all worktrees before each move. — 2026-12-11
+
+## Q-34 · S-41: what the move comparison covers
+
+asked: 2026-12-11
+answer: '"Alles Verschobene vergleichen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 row S-41 (MAJOR, criterion 15): which moved code the behaviour-preserving comparison checks.
+  Answer as relayed by the watch session: every moved module-level definition is compared as a syntax tree — functions, constants, classes, decorators and default values included; what stays in the old module may contain only re-exports.
+  Architecture change: none beyond the comparison rule.
+
+In the context of moving definitions between modules, facing a comparison that covered functions only, we decided to compare every moved module-level definition as a syntax tree and to allow only re-exports in the old module, to prove the move changes nothing, accepting a stricter check. — 2026-12-11
+
+## Q-35 · S-48 (and S-42): the module map as a machine-readable file
+
+asked: 2026-12-11
+answer: '"Liste in der Modulkarte (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 row S-48 (MAJOR, criteria 4, 10–13, 19): where the list of new modules and their layers lives.
+  Answer as relayed: the module map becomes a machine-readable file (each new module with its layer and purpose); the architecture check reads it; a module missing from it fails.
+  S-42 (MAJOR, criteria 14 and 17): the watch session's reading, not asked separately — the same file answers it in substance: every definition is assigned to exactly one module, each move in a named commit.
+  Architecture change: the module map is a checked artefact.
+
+In the context of a refactor into many modules, facing module lists spread over prose, we decided that one machine-readable module map lists every module with layer and purpose and that the check fails a module missing from it, to keep the boundaries checkable, accepting a file that must be kept with each move. — 2026-12-11
+
+## Q-36 · S-46 and S-47: where the end-to-end tests live
+
+asked: 2026-12-11
+answer: '"hier weiß ich nicht" (typed)'
+answered_by: maintainer
+status: open
+context: |
+  Topic: spec-review round 4 rows S-46 (MAJOR) and S-47 ([AMBIGUITY], criteria 5 and 12): which tests move with a module and which stay.
+  Answer as relayed: the maintainer does not know yet; no decision. The watch session's recommendation stands (end-to-end cases stay in tests/test_stage2.py, only the patch site follows the move) and is explained to him again.
+  Open: the decision; the draft must not assume it.
+
+## Q-37 · S-51 and S-52: the data contract between modules
+
+asked: 2026-12-11
+answer: '"Praktisch streng (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 rows S-51 and S-52 ([AMBIGUITY], criterion 3): which types and state the side-effect-free cores may use.
+  Answer as relayed: allowed are composite types built from JSON types (list[...], dict[str, ...], "| None", TypedDict); tuple and Any are forbidden; module-level tables are immutable; caches, lru_cache included, are forbidden.
+  Architecture change: the data contract of the cores is fixed as above.
+
+In the context of side-effect-free cores behind a facade, facing an open data contract, we decided on JSON-shaped types without tuple or Any, immutable module tables and no caches, to keep the cores pure and their data portable, accepting that some current code must be reshaped when it moves. — 2026-12-11
