@@ -5723,6 +5723,10 @@ def spec_review(root: Path, change: str) -> None:
         heading = f"## Phase 2a — Opus 5.5 ({RECHECK_MARKER}), {today()}"
     write_review_block(ctx, OPUS, result, heading, fingerprint, commit, rows, answer, "Opus")
     print(f"spec-review: {len(rows)} rows appended to {ctx.findings.relative_to(root)}")
+    admission = review_admission(root, change)
+    if admission.class_problem is None and admission.review_problem is None:
+        publish_next_step(root, change, "implement", "spec-review")
+        print(f"next: implement {change}")
 
 
 def spec_review_inventory(root: Path) -> int:
@@ -15528,6 +15532,8 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         call_failure_advice=RESTART_IMPLEMENT_ADVICE if stage2_off is None else None,
         entry_reports=entry_reports,
     )
+    publish_next_step(root, change, "prepare-loop", "implement")
+    print(f"next: prepare-loop {change}")
 
 
 # ---------------------------------------------------------------------------
