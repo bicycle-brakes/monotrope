@@ -884,6 +884,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/commit-identity/plan.md`](changes/commit-identity/plan.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
 | [`changes/commit-identity/research.md`](changes/commit-identity/research.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
 | [`changes/commit-identity/spec.md`](changes/commit-identity/spec.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
+| [`changes/coverage-test-selection/decisions.md`](changes/coverage-test-selection/decisions.md) | draft | none | 2026-12-11 | coding-harness-s3kf |
 | [`changes/coverage-test-selection/research-evidence/0fdfe29ed28e00e536c7147ac62439fe.md`](changes/coverage-test-selection/research-evidence/0fdfe29ed28e00e536c7147ac62439fe.md) | draft | none | 2026-12-11 | coding-harness-s3kf |
 | [`changes/coverage-test-selection/research-evidence/38dfaf26b1607afd9db000f28d4504a8.md`](changes/coverage-test-selection/research-evidence/38dfaf26b1607afd9db000f28d4504a8.md) | draft | none | 2026-12-11 | coding-harness-s3kf |
 | [`changes/coverage-test-selection/research-evidence/f98150c5c230d940a014a481e5dfc5a1.md`](changes/coverage-test-selection/research-evidence/f98150c5c230d940a014a481e5dfc5a1.md) | draft | none | 2026-12-11 | coding-harness-s3kf |
