@@ -3550,12 +3550,15 @@ def call_scope(verb: str, minutes: int) -> Iterator[None]:
         _ACTIVE_CALL_LIMIT.reset(token)
 
 
+TIMEOUT_LINE_FORMAT = "Stage-2 timeout, {date}: {label} · route {route} · {minutes} minutes"
+
+
 def timeout_line(label: str, route: str, minutes: int) -> str:
     """The runner's record of a timed-out covered call, written as the record after its call line.
 
     It never begins `Stage-2 call`, so no reader of call lines counts it as another call.
     """
-    return f"Stage-2 timeout, {today()}: {label} · route {route} · {minutes} minutes"
+    return TIMEOUT_LINE_FORMAT.format(date=today(), label=label, route=route, minutes=minutes)
 
 
 def record_timeout(destination: Path, label: str, route: str, error: CallTimedOut) -> None:
@@ -6093,10 +6096,15 @@ def review_audit_only(before: bytes, after: bytes) -> bool:
         rb" \xc2\xb7 leak check clean over \d+ files, \d+ commits, \d+ rules\.(?=\n|$)"
     )
     # A timed-out covered call's own record, written right after its call line (`timeout_line`).
-    timeout = re.compile(
-        rb"\n\nStage-2 timeout, \d{4}-\d{2}-\d{2}: [a-z][a-z0-9-]*(?: \((?:loop marks|language retry)\))?"
-        rb" \xc2\xb7 route [a-z0-9-]+ \xc2\xb7 [1-9]\d* minutes(?=\n|$)"
-    )
+    timeout_shape = re.escape(TIMEOUT_LINE_FORMAT)
+    for placeholder, pattern in {
+        "date": r"\d{4}-\d{2}-\d{2}",
+        "label": r"[^\r\n]+?",
+        "route": r"[^\r\n]+?",
+        "minutes": r"[1-9]\d*",
+    }.items():
+        timeout_shape = timeout_shape.replace(re.escape("{" + placeholder + "}"), pattern)
+    timeout = re.compile(rb"\n\n" + timeout_shape.encode("utf-8") + rb"(?=\n|$)")
     old_records = Counter(match.group() for match in timeout.finditer(before))
     new_records = Counter(match.group() for match in timeout.finditer(after))
     if old_records - new_records:

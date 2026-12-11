@@ -42465,3 +42465,19 @@ def test_draft_timeout_record_follows_model_text(world: World, monkeypatch: pyte
     pairs = TIMEOUT_PAIR.findall(text)
     assert len(pairs) == 3
     assert text.index("Model text before timeout.") < text.index("Stage-2 timeout,")
+
+
+def test_workflow_documents_model_call_bounds_and_timeout_record() -> None:
+    workflow = " ".join((REPO_ROOT / "docs/WORKFLOW.md").read_text(encoding="utf-8").split())
+    assert "explore, draft and review default to 30 minutes" in workflow
+    assert "implement and repair default to 60 minutes" in workflow
+    assert "Stage-2 timeout, <date>:" in workflow
+    assert "findings.md" in workflow[workflow.index("Stage-2 timeout, <date>:") :][:400]
+
+
+def test_review_audit_accepts_timeout_writer_labels_and_routes() -> None:
+    before = b"body\n"
+    record = stage2.timeout_line("review (guard test)", "route_with_underscore", 30).encode()
+    assert stage2.review_audit_only(before, before + b"\n" + record + b"\n")
+    assert not stage2.review_audit_only(before, before + b"\n" + record + b" modified\n")
+    assert not stage2.review_audit_only(before + b"\n" + record + b"\n", before)

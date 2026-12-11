@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-09
+updated: 2026-12-11
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1590,7 +1590,13 @@ implementation answer the runner runs its post-run check (targeted, or the
 admitted full `make verify` on fallback); a failed post-check gets one fresh
 Codex attempt in its configured sandbox, and every attempt repeats the leak check. A failed model
 process stops instead of silently changing route, and a review-loop call (through Pi) that has
-not ended `REVIEWER_MINUTES` (45 minutes since 2026-10-24) after it started is stopped. For the other foreign CLIs,
+not ended `REVIEWER_MINUTES` (45 minutes since 2026-10-24) after it started is stopped.
+Covered Codex and work-model calls have separate per-call limits configured in
+`call_limits` in `model-endpoints.yaml`: explore, draft and review default to 30 minutes;
+implement and repair default to 60 minutes. Spec review keeps its separate limit.
+When a covered call times out, the phase artefact records `Stage-2 timeout, <date>:`
+with its label, route and effective minutes; review records can appear in `findings.md`.
+For the other foreign CLIs,
 isolation settings are configured on every call, not measured
 by these Pi contracts (the maintainer's decision of 2026-09-30, ADR 0007).
 The loop's Pi flags were first measured by hand on the pinned version;

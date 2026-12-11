@@ -693,3 +693,7 @@ Stage-2 call, 2026-12-11: repair · attempt 3 · route stage-1 · endpoint claud
 > - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/runner-call-time-limits/attempt-3-20261211T005731984684Z-0a1bf4be.md
 > ```
+
+Stage-2 call, 2026-12-11: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1586 files, 7619 commits, 12 rules.
+
+Runner restoration, 2026-12-11: repair · attempt 1 · route codex — lifecycle fields: plans/changes/runner-call-time-limits/plan.md, plans/changes/runner-call-time-limits/spec.md — unchanged
