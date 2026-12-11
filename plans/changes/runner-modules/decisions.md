@@ -300,7 +300,7 @@ Eight rows (S-29 to S-36). This is the third round; the final draft carries thes
 ## Q-9 · Boundaries tonight, one module per pull request, and a Rust assessment per boundary
 
 asked: 2026-12-10
-answer: "Grenzen jetzt, Code später (Empfohlen)"; "Ein Modul je PR (Empfohlen)"; "Ich, bei reinem Verschieben"; "es soll beim umbau darauf geprüft werden, was besser in rust gebaut wird"
+answer: '"Grenzen jetzt, Code später (Empfohlen)"; "Ein Modul je PR (Empfohlen)"; "Ich, bei reinem Verschieben"; "es soll beim umbau darauf geprüft werden, was besser in rust gebaut wird"'
 answered_by: maintainer
 status: answered
 context: |
@@ -315,7 +315,7 @@ In the context of several open lanes editing the same runner file, facing a choi
 ## Q-10 · The Rust column: what goes to Rust, over which scripts, at which seam
 
 asked: 2026-12-10
-answer: "Prozesse und Zuverlässigkeit (Empfohlen)"; "Spalte in der Modulkarte (Empfohlen)"; "Offen lassen"; "Erst verschieben, dann portieren (Empfohlen)"; "Alle Skripte unter scripts/"
+answer: '"Prozesse und Zuverlässigkeit (Empfohlen)"; "Spalte in der Modulkarte (Empfohlen)"; "Offen lassen"; "Erst verschieben, dann portieren (Empfohlen)"; "Alle Skripte unter scripts/"'
 answered_by: maintainer
 status: answered
 context: |
@@ -330,7 +330,7 @@ In the context of a Rust assessment asked for at every boundary, facing a choice
 ## Q-11 · How the boundaries are drawn: layers below, phases above; size, tests, order, place and proof
 
 asked: 2026-12-10
-answer: "Grenzen zuerst, Karte dazu (Empfohlen)"; "Gemischt: Schichten unten, Phasen oben (Empfohlen)"; "Richtwert 1.000, Grenze 2.000 Zeilen (Empfohlen)"; "Erst Code, Tests danach teilen (Empfohlen)"; "Die Recherche schlägt vor (Empfohlen)"; "Gleich an den Kit-Ort"; "Tests unverändert plus Namensvergleich (Empfohlen)"
+answer: '"Grenzen zuerst, Karte dazu (Empfohlen)"; "Gemischt: Schichten unten, Phasen oben (Empfohlen)"; "Richtwert 1.000, Grenze 2.000 Zeilen (Empfohlen)"; "Erst Code, Tests danach teilen (Empfohlen)"; "Die Recherche schlägt vor (Empfohlen)"; "Gleich an den Kit-Ort"; "Tests unverändert plus Namensvergleich (Empfohlen)"'
 answered_by: maintainer
 status: answered
 context: |
@@ -345,7 +345,7 @@ In the context of a runner file of 19,243 lines that lanes of every phase edit, 
 ## Q-12 · How the map is presented, and when code may move
 
 asked: 2026-12-10
-answer: "3 und 1"; "Sobald du die Grenzen bestätigt hast"
+answer: '"3 und 1"; "Sobald du die Grenzen bestätigt hast"'
 answered_by: maintainer
 status: answered
 context: |
