@@ -2,7 +2,7 @@
 title: "Decisions — pi-pin-1-8-0"
 class: bounded
 status: draft
-implementation_status: none
+implementation_status: partial
 date: 2026-12-10
 created: 2026-12-10
 last_reviewed: 2026-12-10

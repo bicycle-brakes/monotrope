@@ -1,7 +1,7 @@
 ---
 title: "Plan — pi-pin-1-8-0"
 status: draft
-implementation_status: none
+implementation_status: partial
 date: 2026-12-10
 last_reviewed: 2026-12-10
 updated: 2026-12-11

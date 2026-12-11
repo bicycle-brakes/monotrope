@@ -957,11 +957,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/phase6-mark-meaning/plan.md`](changes/phase6-mark-meaning/plan.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
 | [`changes/phase6-mark-meaning/research.md`](changes/phase6-mark-meaning/research.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
 | [`changes/phase6-mark-meaning/spec.md`](changes/phase6-mark-meaning/spec.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
-| [`changes/pi-pin-1-8-0/decisions.md`](changes/pi-pin-1-8-0/decisions.md) | draft | none | 2026-12-10 | coding-harness-r2cn |
+| [`changes/pi-pin-1-8-0/decisions.md`](changes/pi-pin-1-8-0/decisions.md) | draft | partial | 2026-12-10 | coding-harness-r2cn |
 | [`changes/pi-pin-1-8-0/findings.md`](changes/pi-pin-1-8-0/findings.md) | draft | none | 2026-12-10 | coding-harness-r2cn |
-| [`changes/pi-pin-1-8-0/plan.md`](changes/pi-pin-1-8-0/plan.md) | draft | none | 2026-12-10 | coding-harness-r2cn |
-| [`changes/pi-pin-1-8-0/research.md`](changes/pi-pin-1-8-0/research.md) | draft | none | 2026-12-10 | coding-harness-r2cn |
-| [`changes/pi-pin-1-8-0/spec.md`](changes/pi-pin-1-8-0/spec.md) | draft | none | 2026-12-10 | coding-harness-r2cn |
+| [`changes/pi-pin-1-8-0/plan.md`](changes/pi-pin-1-8-0/plan.md) | draft | partial | 2026-12-10 | coding-harness-r2cn |
+| [`changes/pi-pin-1-8-0/research.md`](changes/pi-pin-1-8-0/research.md) | draft | partial | 2026-12-10 | coding-harness-r2cn |
+| [`changes/pi-pin-1-8-0/spec.md`](changes/pi-pin-1-8-0/spec.md) | draft | partial | 2026-12-10 | coding-harness-r2cn |
 | [`changes/question-frontier/decisions.md`](changes/question-frontier/decisions.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/findings.md`](changes/question-frontier/findings.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/plan.md`](changes/question-frontier/plan.md) | draft | partial | 2026-12-05 | coding-harness-e4zd |
