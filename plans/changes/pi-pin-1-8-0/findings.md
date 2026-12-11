@@ -835,3 +835,5 @@ records its absence from the 1.8.0 bundle. Phase 6 asked for it on L1-1 and L2-3
 ("The `glm-5.2` reason still omits the bundle absence"). Agreed with the watch
 session; the maintainer is told, and the line is taken back if he objects. Listed
 among the decisions taken without the maintainer in the night-run handover.
+
+Loop restarted: 2026-12-11 after round 5 — maintainer, 2026-12-11 (Q-11): phase 6 (job d9fe23) disagrees with L1-1, L2-3, L4-2, L5-1, L5-2
