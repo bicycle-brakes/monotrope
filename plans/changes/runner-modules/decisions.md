@@ -668,3 +668,56 @@ context: |
   Architecture change: none. The module boundaries themselves are NOT confirmed by this answer (criterion 8 stays open): the watch session's map follows the section headings and is wrong at the section headed "Triage" in scripts/stage2.py; it is re-measured function by function before he confirms the boundaries.
 
 In the context of a change whose three spec-review rounds have run, facing the rule that a fourth round needs the maintainer's grant, we decided to authorize round 4 (maintainer, relayed by the watch session), to review the draft once more, accepting that the module boundaries stay unconfirmed until the map is re-measured. — 2026-12-11
+
+## Q-28 · S-37: the test patch sites in stage 1
+
+asked: 2026-12-11
+answer: '"Mechanisch nachziehen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 row S-37 (MAJOR): 496 test patch sites name scripts/stage2.py as the place a function is replaced; criteria 14 and 15 forbid test changes in stage 1.
+  Answer as relayed by the watch session: in stage 1 exactly one kind of test change is allowed — the module name at the patch site. A script makes it, and a check proves nothing else in the tests changed. Criteria 14 and 15 change accordingly.
+  Architecture change: none beyond the allowed mechanical rename.
+
+In the context of 496 test patch sites that name the old module, facing criteria that forbid test changes during the move, we decided to allow exactly one mechanical change, the module name at the patch site, made by a script and guarded by a check, to keep the tests as evidence of unchanged behaviour, accepting a generated diff across many test files. — 2026-12-11
+
+## Q-29 · S-38: the script inventory for new modules
+
+asked: 2026-12-11
+answer: '"Eigener kleiner Test je Modul (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 row S-38 (MAJOR): the guard test_every_script_has_a_caller_or_a_declared_reason refuses new scripts that nothing calls.
+  Answer as relayed: every new module gets a test file that imports it; a module counts as called when another script imports it, and the check is widened for that. No new exception.
+  Architecture change: the caller check accepts an import by another script as a caller.
+
+In the context of new modules that no command calls directly, facing a guard that wants a caller or a declared reason, we decided that a module counts as called when another script imports it and that each gets its own small test, to keep the guard without a new exception, accepting a widened check. — 2026-12-11
+
+## Q-30 · S-39 and S-40: no import back into stage2, stage 2 after stage 1
+
+asked: 2026-12-11
+answer: '"Kein Rückgriff, Stufe 2 nach Stufe 1 (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 rows S-39 and S-40 ([AMBIGUITY]): whether a new module may import from stage2, and whether stage 2 may start before stage 1 ends.
+  Answer as relayed: reading A for both — no new module imports stage2; the moves follow dependency order; stage 2 starts only after the last stage-1 move.
+  Architecture change: the dependency direction is one-way, from stage2 to the new modules.
+
+In the context of moving code out of scripts/stage2.py, facing two readings of the import direction and the stage order, we decided that no new module imports stage2, that moves follow dependency order and that stage 2 starts after the last stage-1 move, to avoid cycles, accepting a strict move order. — 2026-12-11
+
+## Q-31 · S-49: the 2,000-line limit
+
+asked: 2026-12-11
+answer: '"Nur Bericht" (typed: "2, und prüfen, was die alternative wäre")'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 row S-49 ([AMBIGUITY]): what happens when a module exceeds 2,000 lines.
+  Answer as relayed: option 2, report only — the check names the module and lets the pull request through. With it his request to examine the alternative; the watch session reads it as: the draft states what a block would mean (which sections would have to be split first).
+  Open: the alternative (a block) is to be examined in the draft; it is not decided and not a block.
+  Architecture change: none.
+
+In the context of a size limit for the new modules, facing a choice between blocking and reporting, we decided that the check reports only, to keep the move going, accepting that the draft still examines what a block would require. — 2026-12-11
