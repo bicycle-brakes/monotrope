@@ -58,9 +58,12 @@ def main(argv: list[str] | None = None) -> int:
         print(f"supervisor_leg: cannot start rustc: {exc}", file=sys.stderr)
         return 1
     print(seen.stdout.strip(), flush=True)
+    if seen.returncode < 0:
+        print(f"supervisor_leg: rustc terminated by signal {-seen.returncode}", file=sys.stderr)
+        return 1
     if seen.returncode != 0:
         return seen.returncode
-    if not seen.stdout.startswith(f"rustc {channel}"):
+    if seen.stdout.split()[:2] != ["rustc", channel]:
         print(f"supervisor_leg: expected rustc {channel}, got {seen.stdout.strip()!r}", file=sys.stderr)
         return 1
     for command in COMMANDS:

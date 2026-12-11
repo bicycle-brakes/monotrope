@@ -1159,6 +1159,17 @@ def test_supervisor_gate_is_hosted_only(monkeypatch: pytest.MonkeyPatch, tmp_pat
     assert _RUNNERS_ID not in {s.get("id") for s in doc["jobs"][ci_gates.MATRIX_JOB]["steps"]}
 
 
+def test_unfiltered_commands_shows_runners_and_workdir(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys) -> None:
+    path = _runners_gate_file(tmp_path)
+    gate = next(g for g in ci_gates.gates_at(path.parent.parent) if g["id"] == _RUNNERS_ID)
+    monkeypatch.setattr(ci_gates, "GATE_FILE", path)
+    monkeypatch.setattr(sys, "argv", ["ci_gates.py", "--commands"])
+    assert ci_gates.main() == 0
+    line = next(line for line in capsys.readouterr().out.splitlines() if gate["command"] in line)
+    assert gate["workdir"] in line
+    assert all(runner in line for runner in gate["runners"])
+
+
 def test_supervisor_matrix_absent_from_kit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Criterion 8: where `<workdir>/Cargo.toml` is absent, the one leg step is skipped and nothing else needs cargo.
 

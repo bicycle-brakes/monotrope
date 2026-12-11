@@ -650,6 +650,11 @@ def gates_at(root: Path | str) -> list[dict[str, Any]]:
     return _gates_aus(_gatedatei(root))
 
 
+def runs_in_own_job(gate: dict[str, Any]) -> bool:
+    """A gate with runners runs only in its own generated job."""
+    return bool(gate.get("runners"))
+
+
 def selection_at(root: Path | str, job: str, ci: bool = False) -> list[dict[str, Any]]:
     """Die Gate-Auswahl eines Laufs in einem Checkout — dieselbe Kette wie `--commands --tsv`.
 
@@ -667,7 +672,7 @@ def selection_at(root: Path | str, job: str, ci: bool = False) -> list[dict[str,
         if in_job(g, job)
         and g["local_runnable"]
         and misst_in(g, umfeld)
-        and not g.get("runners")  # a runners gate runs only in its own generated job
+        and not runs_in_own_job(g)
         and not (ci and g["via_local_equivalent"])
     ]
     return auswahl if ci else kostenordnung(auswahl)
@@ -721,8 +726,8 @@ def catalog_rows(alle: list[dict[str, Any]] | None = None) -> str:
     if alle is None:
         alle = gates()
     zeilen = [
-        "| id | title | command / action | job | enforcement | cost | admission | floor | placement | reason |",
-        "|---|---|---|---|---|---|---|---|---|---|",
+        "| id | title | command / action | job | enforcement | cost | admission | floor | placement | runners | reason |",
+        "|---|---|---|---|---|---|---|---|---|---|---|",
     ]
     for g in alle:
         if g["action"]:
@@ -736,7 +741,7 @@ def catalog_rows(alle: list[dict[str, Any]] | None = None) -> str:
         zeilen.append(
             f"| {_zelle(g['id'])} | {_zelle(g['name'])} | {_zelle(einsatz)} | {_zelle(g['job'])} | "
             f"{_zelle(g['enforcement'])} | {kosten_zelle}{admission_zelle} | {'yes' if g['floor'] else 'no'} | "
-            f"{_zelle(g['placement'])} | {_zelle(g['reason'])} |"
+            f"{_zelle(g['placement'])} | {_zelle(', '.join(g.get('runners', [])))} | {_zelle(g['reason'])} |"
         )
     return "\n".join(zeilen)
 
@@ -767,6 +772,11 @@ def report_at(root: Path | str, job: str) -> dict[str, Any]:
 def report(job: str) -> dict[str, Any]:
     """Bindet den Lauf an einen Weltzustand: Commit, Basis, Gate-Konfiguration."""
     return report_at(REPO_ROOT, job)
+
+
+def _enforcement_tail(g: dict[str, Any]) -> list[str]:
+    """Advisory and report steps do not block the job."""
+    return ["        continue-on-error: true"] if g["enforcement"] in ("advisory", "report") else []
 
 
 def _schritt(g: dict[str, Any]) -> list[str]:
@@ -802,8 +812,7 @@ def _schritt(g: dict[str, Any]) -> list[str]:
                         zeilen.append(f"            {extra}")
             else:
                 zeilen.append(f"          {schluessel}: {teil_zeilen[0]}")
-    if g["enforcement"] in ("advisory", "report"):
-        zeilen.append("        continue-on-error: true")
+    zeilen.extend(_enforcement_tail(g))
     return zeilen
 
 
@@ -931,8 +940,7 @@ def _runners_job(g: dict[str, Any], python_version: str) -> list[str]:
         f"        if: {runners_step_condition(g['workdir'])}",
         f"        run: {g['command']} {g['workdir']}",
     ]
-    if g["enforcement"] in ("advisory", "report"):
-        zeilen.append("        continue-on-error: true")
+    zeilen.extend(_enforcement_tail(g))
     return zeilen
 
 
@@ -982,8 +990,8 @@ def generate_ci() -> str:
     in_ci = [g for g in alle if g["job"] == "verify" and misst_in(g, "ci")]
     # Bead coding-harness-a6ns.10: a gate with `runners` is a job of its own, one
     # leg per declared runner; it leaves the matrix job.
-    runner_gates = [g for g in in_ci if g.get("runners")]
-    pruefe = [g for g in in_ci if not g.get("runners")]
+    runner_gates = [g for g in in_ci if runs_in_own_job(g)]
+    pruefe = [g for g in in_ci if not runs_in_own_job(g)]
     drift = [g for g in alle if g["job"] == "drift" and misst_in(g, "ci")]
     aktionen = [g for g in pruefe if g["action"]]
     kommandos = [g for g in pruefe if not g["action"]]
@@ -1107,21 +1115,26 @@ def main() -> int:
     )
     args = ap.parse_args()
 
-    try:
-        alle = gates()
-    except (FileNotFoundError, ValueError, yaml.YAMLError) as exc:
-        print(f"FEHLER: {exc}", file=sys.stderr)
-        return 2
-
     if args.check_schema:
-        fehler = validate_schema()
+        try:
+            doc = yaml.safe_load(GATE_FILE.read_text(encoding="utf-8"))
+            fehler = validate_schema(doc)
+        except (OSError, ValueError, yaml.YAMLError) as exc:
+            print(f"FEHLER: {exc}", file=sys.stderr)
+            return 2
         if fehler:
             print("Gate-Datei verletzt das Schema:")
             for f in fehler:
                 print(f"  - {f}")
             return 1
-        print(f"Gate-Datei ok: {len(alle)} Gates, Schema {SCHEMA_VERSION}.")
+        print(f"Gate-Datei ok: {len(doc['gates'])} Gates, Schema {doc['schema_version']}.")
         return 0
+
+    try:
+        alle = gates()
+    except (FileNotFoundError, ValueError, yaml.YAMLError) as exc:
+        print(f"FEHLER: {exc}", file=sys.stderr)
+        return 2
 
     if args.check_ci:
         return check_ci()
@@ -1152,7 +1165,7 @@ def main() -> int:
             and not (args.skip_equivalents and g["via_local_equivalent"])
             # A runners gate runs only in its own generated job; filtered and TSV
             # output drops it as `selection_at` does (bead coding-harness-a6ns.10).
-            and not (g.get("runners") and (args.placement or args.tsv))
+            and not (runs_in_own_job(g) and (args.placement or args.tsv))
         ]
         # Nur der lokale Lauf sortiert (bead coding-harness-bxxt.1): seconds
         # vor minutes, stabil — innerhalb einer Klasse bleibt die
@@ -1165,7 +1178,7 @@ def main() -> int:
             if args.tsv:
                 print(f"{g['id']}\t{g['enforcement']}\t{g['command']}")
             elif g["runners"]:
-                print(f"{g['command']} {g['workdir']}")
+                print(f"{g['command']} {g['workdir']} — runners: {', '.join(g['runners'])}")
             else:
                 print(g["command"])
         return 0

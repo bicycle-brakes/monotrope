@@ -212,6 +212,27 @@ def test_a_wrong_toolchain_ends_the_leg_before_any_cargo_command(tmp_path: Path)
 
 
 @posix_only
+@pytest.mark.parametrize("version", ["1.100.10", "1.100.1-nightly", "1.100.1-dev"])
+def test_near_miss_toolchain_is_refused_before_cargo(tmp_path: Path, version: str) -> None:
+    done, calls, _ = _leg(tmp_path, rustc=version)
+    assert done.returncode == 1
+    assert not any(" cargo " in call for call in calls)
+
+
+def test_killed_rustc_reports_signal_and_exits_one(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+    workdir = tmp_path / "crate"
+    workdir.mkdir()
+    (workdir / "Cargo.toml").write_text("", encoding="utf-8")
+    (workdir / "rust-toolchain.toml").write_text('[toolchain]\nchannel = "1.100.1"\n', encoding="utf-8")
+    monkeypatch.setattr(
+        supervisor_leg.subprocess, "run", lambda *a, **_kwargs: subprocess.CompletedProcess(a, -9, "", "")
+    )
+    assert supervisor_leg.main([str(workdir)]) == 1
+    err = capsys.readouterr().err
+    assert "signal" in err.lower() and "9" in err and err.count("\n") == 1
+
+
+@posix_only
 def test_supervisor_platforms_goes_red_when_a_platform_leg_fails(tmp_path: Path) -> None:
     """The planted fault: one of the two commands fails; the leg exits non-zero and stops at it.
 
