@@ -884,6 +884,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/commit-identity/plan.md`](changes/commit-identity/plan.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
 | [`changes/commit-identity/research.md`](changes/commit-identity/research.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
 | [`changes/commit-identity/spec.md`](changes/commit-identity/spec.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
+| [`changes/coverage-test-selection/research.md`](changes/coverage-test-selection/research.md) | draft | none | 2026-12-11 | coding-harness-s3kf |
 | [`changes/drift-lane-branches/decisions.md`](changes/drift-lane-branches/decisions.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/findings.md`](changes/drift-lane-branches/findings.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/plan.md`](changes/drift-lane-branches/plan.md) | draft | none | 2026-11-21 | coding-harness-l54q |
