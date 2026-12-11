@@ -2344,3 +2344,9 @@ public topic: Splitting a large agent runner script into replaceable side-effect
 run 2f033cde26f8ffe04e3a0991d2446988 status: complete.
 
 <!-- /research-swarm/v2 -->
+
+## For the draft (night session and watch session, 2026-12-11)
+
+- Presentation (decisions.md Q-12): `spec.md` carries the module map as a table with the columns module, content in one sentence, lines, Python or Rust with reason and evidence, and order; `design.md` carries the diagram of layers below and phases above. The Rust column over all scripts under `scripts/` may be coarser than the boundaries of `scripts/stage2.py` (Q-11).
+- Open for the maintainer, not to be decided by the draft: he chose to build the modules directly at the kit's place (Q-11) and that the watch session enqueues a slice that only moves (Q-9); the chosen option itself says its slices are then more than a pure move. The draft lists this as an open decision with three options: (a) move into `scripts/` first and make the move to the kit's place a later step of its own, so the queueing rule applies (the position of both sessions, in line with Q-10's "move first, then port"); (b) every slice goes to the kit's place and waits for the maintainer; (c) the queueing rule also covers slices that move to the kit's place, provided the name comparison is green.
+
