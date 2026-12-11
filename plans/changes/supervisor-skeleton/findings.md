@@ -871,3 +871,22 @@ The runner handed the taken rows below to the orchestrator before any model call
 Each row's Status and `Broke a test` cells live in: P6-1 in findings.md.
 
 Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-11: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: P6-1 · leak check clean over 1606 files, 7741 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-11
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_supervisor_skeleton.py::test_committed_gate_builds_on_three_platforms — fault: removes `windows-latest` from the gate and workflow, or replaces the leg command with a successful no-op — catches without switch: yes; the assertions also check the committed gate and workflow values.
+
+Reviewed commit: 5fb3a16c2096b49f164a65c8ec256bcf8ec274fd
+
+Phase 6 budget route: ordinary re-check
+
+Phase 6 verdict: codex 01a266e7-94bb-77f1-b3b2-9fd7fea2da21, 2026-12-11
+Reviewer session: codex 01a266e7-94bb-77f1-b3b2-9fd7fea2da21 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
