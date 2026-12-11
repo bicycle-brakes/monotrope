@@ -981,6 +981,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/runner-caller-profile/plan.md`](changes/runner-caller-profile/plan.md) | draft | none | 2026-12-05 | coding-harness-m77s |
 | [`changes/runner-caller-profile/research.md`](changes/runner-caller-profile/research.md) | draft | none | 2026-12-05 | coding-harness-m77s |
 | [`changes/runner-caller-profile/spec.md`](changes/runner-caller-profile/spec.md) | draft | none | 2026-12-05 | coding-harness-m77s |
+| [`changes/session-roles/decisions.md`](changes/session-roles/decisions.md) | draft | none | 2026-12-11 | coding-harness-bw73.5 |
 | [`changes/session-roles/research-evidence/bc86d589fa842599cc60582f9c45c6f5.md`](changes/session-roles/research-evidence/bc86d589fa842599cc60582f9c45c6f5.md) | draft | none | 2026-12-11 | coding-harness-bw73.5 |
 | [`changes/session-roles/research.md`](changes/session-roles/research.md) | draft | none | 2026-12-11 | coding-harness-bw73.5 |
 | [`changes/spec-review-further-rounds/decisions.md`](changes/spec-review-further-rounds/decisions.md) | draft | none | 2026-12-08 | coding-harness-yv9i.6 |
