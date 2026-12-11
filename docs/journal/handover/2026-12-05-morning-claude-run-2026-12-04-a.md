@@ -2,7 +2,7 @@
 title: "Session handover — 2026-12-05 morning: Claude Code night run 2026-12-04-a"
 category: handover
 created: 2026-12-05
-updated: 2026-12-07
+updated: 2026-12-08
 direction: framework->framework
 provenance: ai-drafted-reviewed
 produced_by:

@@ -40058,6 +40058,25 @@ def test_relative_state_root_does_not_replace_prose(world: World, monkeypatch: p
     )
 
 
+def test_f3_runner_publishes_admitted_next_steps(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    """An admitted spec review and an accepted implement each publish their named step."""
+    world.script(claude=[{"stdout": rows(1)}])
+    assert world.run("spec-review") == 0
+    path = ns_file(world)
+    assert path.exists(), "an admitted spec review must publish implement"
+    assert json.loads(path.read_text())["verb"] == "implement"
+    assert "next: implement demo" in capsys.readouterr().out
+
+
+def test_f3_implement_publishes_prepare_loop(world: World, capsys: pytest.CaptureFixture[str]) -> None:
+    path = ns_file(world)
+    successful_implementation(world)
+    assert world.run("implement") == 0
+    assert path.exists(), "an accepted implement must publish prepare-loop"
+    assert json.loads(path.read_text())["verb"] == "prepare-loop"
+    assert "next: prepare-loop demo" in capsys.readouterr().out
+
+
 def test_lost_phase6_verdict_spends_recheck(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
     _focused_phase6_world(world)
     world.script(

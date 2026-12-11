@@ -1,0 +1,13 @@
+# The central setting of the lane driver (`scripts/lanes.py`, change advance-verb, bead
+# coding-harness-z40g). The driver reads this file before any step starts and refuses the call when
+# a list is absent or malformed, names a verb the runner does not know, counts a verb the allow
+# list does not allow, or a limit is out of range: `per_lane_limit` must be an integer from 1
+# through 5 (it defaults to 2 when the key is absent) and `all_steps_limit` an integer from 1
+# through 20 (default 6). `allowed` names the verbs the driver may start while ADR 0021's
+# lane-driver amendment holds; `counted` names the verify-bearing verbs that count against
+# `per_lane_limit`. These initial values are decided (decisions.md Q-10, Q-22); changing them is
+# the maintainer's amendment, not a session's.
+allowed: [repair, review, review-loop, prepare-loop, implement]
+counted: [implement, repair, review]
+per_lane_limit: 2
+all_steps_limit: 6
