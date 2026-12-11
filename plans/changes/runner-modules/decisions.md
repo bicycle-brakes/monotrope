@@ -721,3 +721,29 @@ context: |
   Architecture change: none.
 
 In the context of a size limit for the new modules, facing a choice between blocking and reporting, we decided that the check reports only, to keep the move going, accepting that the draft still examines what a block would require. — 2026-12-11
+
+## Q-32 · S-53: what this change delivers
+
+asked: 2026-12-11
+answer: '"ADR, Prüfung, erstes Modul (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 row S-53 (MAJOR): the Definition of Done and the term "Slice" left open how much of the refactor this change ships.
+  Answer as relayed by the watch session: this change delivers the decision PR with the ADR, the architecture check, the corrected module map and the move of the first module (repair); every further module becomes a child bead with its own pull request.
+  Architecture change: the refactor ships module by module, one pull request each.
+
+In the context of a refactor of a very large module, facing an unclear scope for one change, we decided that this change ships the ADR, the check, the corrected map and the first module, with every further module as a child bead, to keep each pull request reviewable, accepting many follow-up beads. — 2026-12-11
+
+## Q-33 · S-56: which open work counts against a module boundary
+
+asked: 2026-12-11
+answer: '"Offene PRs und aktive Worktrees (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: spec-review round 4 row S-56 ([AMBIGUITY], criterion 8): which work in flight blocks a move.
+  Answer as relayed: open is what has an open pull request, or a worktree with commits ahead of main, and changes functions of the module. His confirmation of the module boundaries stands as its own Q entry in this file (not yet given; Q-27 did not confirm them).
+  Architecture change: none.
+
+In the context of moving functions that other lanes may be changing, facing an unclear notion of open work, we decided that open pull requests and active worktrees with commits ahead of main count, and that the boundaries need their own confirmation entry, to avoid moving code from under running work, accepting a check over all worktrees before each move. — 2026-12-11
