@@ -26,17 +26,23 @@ fn decide(args: &[OsString]) -> Outcome {
         // `{:?}` escapes newlines and non-UTF-8 bytes, so the refusal stays on one line.
         format!("{args:?}")
     };
-    Outcome::Refusal(format!("{NAME}: refused {what}; only --version is accepted\n"))
+    Outcome::Refusal(format!(
+        "{NAME}: refused {what}; only --version is accepted\n"
+    ))
 }
 
 fn main() -> ExitCode {
     let args: Vec<OsString> = std::env::args_os().skip(1).collect();
     match decide(&args) {
         Outcome::Version(text) => {
-            let _ = std::io::stdout().write_all(text.as_bytes());
-            ExitCode::SUCCESS
+            // Exit 0 promises that the version was printed: a failed write ends with exit 1.
+            match std::io::stdout().write_all(text.as_bytes()) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(_) => ExitCode::FAILURE,
+            }
         }
         Outcome::Refusal(text) => {
+            // The exit code is the refusal; it stays 2 even when standard error cannot be written.
             let _ = std::io::stderr().write_all(text.as_bytes());
             ExitCode::from(2)
         }
