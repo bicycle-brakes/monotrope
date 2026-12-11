@@ -437,3 +437,29 @@ Stage-2 call, 2026-12-11: implement · attempt 1 · route sonnet · endpoint cla
 > ```
 
 Stage-2 call, 2026-12-11: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1606 files, 7685 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1606 files, 7690 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model mimo-v2.5 · leak check clean over 1606 files, 7690 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1606 files, 7690 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1606 files, 7690 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1606 files, 7690 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1606 files, 7691 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1606 files, 7691 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model mimo-v2.5-pro · leak check clean over 1606 files, 7691 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1606 files, 7691 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1606 files, 7691 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model step-5-preview · leak check clean over 1606 files, 7691 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1606 files, 7691 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1606 files, 7691 commits, 12 rules.
