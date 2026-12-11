@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-11-21
 created: 2026-11-21
 last_reviewed: 2026-11-21
-updated: 2026-12-10
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-oag7
@@ -621,4 +621,314 @@ Stage-2 call, 2026-12-10: repair · attempt 3 · route stage-1 · endpoint claud
 > FAILED tests/test_stage2.py::test_a_signal_during_process_creation_leaves_no_child[True-SIGTERM]
 > 2 failed, 11 passed in 19.01s
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flaky-popen-signal/attempt-3-20261210T222055740670Z-c3067529.md
+> ```
+
+Stage-2 call, 2026-12-11: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1587 files, 7581 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flaky-popen-signal/plan.md, plans/changes/flaky-popen-signal/spec.md — unchanged
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>         try:
+>             if signum == "SIGINT":
+>                 with pytest.raises(KeyboardInterrupt):
+>                     instrument.run(world, monkeypatch, tmp_path, worker)
+>             else:
+> >               assert instrument.run(world, monkeypatch, tmp_path, worker) == 143
+>
+> tests/test_stage2.py:33292: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> tests/test_stage2.py:33197: in run
+>     return world.run("explore")
+> tests/test_stage2.py:471: in run
+>     return stage2.main([*argv, *options, "--root", str(self.root)])
+> scripts/stage2.py:19116: in main
+>     killed = kill_live()
+> tests/test_stage2.py:33163: in kill_live
+>     return real_kill_live()
+> scripts/stage2.py:1175: in kill_live
+>     raise denied
+> scripts/stage2.py:1170: in kill_live
+>     if verify_lock.signal_group(group, registered=_LIVE_GROUPS):
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> leader = 90360, signum = <Signals.SIGKILL: 9>, registered = set()
+>
+>     def signal_group(leader: int, signum: int = signal.SIGKILL, registered: Container[int] | None = None) -> bool:
+>         """Signal the process group `leader` leads; return whether a signal was sent.
+>     
+>         With `registered`, the group is signalled only while `leader` is still in it, so a group whose
+>         owner already reaped it and unregistered it is skipped (its id may have been reused). The caller
+>         holds the lock that guards `registered` across this call, which keeps the check and the signal
+>         one step for every other thread. A group that no longer exists (`ProcessLookupError`) is skipped;
+>         any other `OSError`, such as `PermissionError` for a group this process may not signal, is
+>         raised to the caller.
+>         """
+>         if registered is not None and leader not in registered:
+>             return False
+>         try:
+> >           os.killpg(leader, signum)
+> E           PermissionError: [Errno 1] Operation not permitted
+>
+> scripts/verify_lock.py:1292: PermissionError
+> =============================== warnings summary ===============================
+> tests/test_stage2.py::test_a_signal_during_process_creation_leaves_no_child[True-SIGTERM]
+>   <repo>/.venv/lib/python3.12/site-packages/_pytest/threadexception.py:82: PytestUnhandledThreadExceptionWarning: Exception in thread Thread-1 (timed_launch)
+>   
+>   Traceback (most recent call last):
+>     File "<repo>/scripts/stage2.py", line 1283, in launch
+>       raise NotStarted("the runner was interrupted during launch")
+>   stage2.NotStarted: the runner was interrupted during launch
+>   
+>   During handling of the above exception, another exception occurred:
+>   
+>   Traceback (most recent call last):
+>     File "<repo>/scripts/stage2.py", line 1295, in launch
+>       verify_lock.signal_group(process.pid, registered=_LIVE_GROUPS)
+>     File "<repo>/scripts/verify_lock.py", line 1292, in signal_group
+>       os.killpg(leader, signum)
+>   PermissionError: [Errno 1] Operation not permitted
+>   
+>   The above exception was the direct cause of the following exception:
+>   
+>   Traceback (most recent call last):
+>     File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+>       self.run()
+>     File "/opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/threading.py", line 1012, in run
+>       self._target(*self._args, **self._kwargs)
+>     File "<repo>/tests/test_stage2.py", line 33177, in timed_launch
+>       stage2.launch(self.SLEEP_ARGV, tmp_path, {"PATH": "/usr/bin:/bin"}, timeout=60)
+>     File "<repo>/scripts/stage2.py", line 1312, in launch
+>       raise CallFailed(f"{command[0]} could not be started: {scrub(str(error), secret)}") from error
+>   stage2.CallFailed: /bin/sleep could not be started: [Errno 1] Operation not permitted
+>   
+>     warnings.warn(pytest.PytestUnhandledThreadExceptionWarning(msg))
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_a_signal_during_process_creation_leaves_no_child[True-SIGINT]
+> FAILED tests/test_stage2.py::test_cancellation_during_timed_launch_stops_and_reaps_the_child[True-SIGTERM]
+> 2 failed, 9 passed, 1 warning in 6.38s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flaky-popen-signal/attempt-1-20261211T000037214655Z-a25dc7a4.md
+> ```
+
+Stage-2 call, 2026-12-11: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1587 files, 7581 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flaky-popen-signal/plan.md, plans/changes/flaky-popen-signal/spec.md — unchanged
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>         of the RLock class is used, which really unlocks it even when it has
+>         been recursively acquired several times. Another internal interface is
+>         then used to restore the recursion level when the lock is reacquired.
+>     
+>         """
+>         if not self._is_owned():
+>             raise RuntimeError("cannot wait on un-acquired lock")
+>         waiter = _allocate_lock()
+>         waiter.acquire()
+>         self._waiters.append(waiter)
+>         saved_state = self._release_save()
+>         gotit = False
+>         try:    # restore state no matter what (e.g., KeyboardInterrupt)
+>             if timeout is None:
+> >               waiter.acquire()
+> E               KeyboardInterrupt
+>
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/threading.py:355: KeyboardInterrupt
+>
+> During handling of the above exception, another exception occurred:
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6804/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x106748e30>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6804/popen-gw3/test_a_signal_during_process_c0')
+> signum = 'SIGINT', worker = True
+>
+>     @pytest.mark.parametrize("signum", ["SIGTERM", "SIGINT"])
+>     @pytest.mark.parametrize("worker", [False, True])
+>     def test_a_signal_during_process_creation_leaves_no_child(
+>         world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, signum: str, worker: bool
+>     ) -> None:
+>         """F6-8, controlled: the real signal lands between fork/exec and Popen's return - in a worker
+>         the launch is held until kill_live has begun. Whichever of kill_live and the launch's own
+>         recheck stops the child, the verdict is the child's own state, never a sleep, a retry or a
+>         wider watchdog."""
+>         instrument = SignalDuringCreation(monkeypatch, signum, worker)
+>         try:
+>             if signum == "SIGINT":
+>                 with pytest.raises(KeyboardInterrupt):
+> >                   instrument.run(world, monkeypatch, tmp_path, worker)
+>
+> tests/test_stage2.py:33229: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> tests/test_stage2.py:33197: in run
+>     return world.run("explore")
+> tests/test_stage2.py:471: in run
+>     return stage2.main([*argv, *options, "--root", str(self.root)])
+> scripts/stage2.py:19116: in main
+>     killed = kill_live()
+> tests/test_stage2.py:33163: in kill_live
+>     return real_kill_live()
+> scripts/stage2.py:1175: in kill_live
+>     raise denied
+> scripts/stage2.py:1170: in kill_live
+>     if verify_lock.signal_group(group, registered=_LIVE_GROUPS):
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> leader = 65033, signum = <Signals.SIGKILL: 9>, registered = set()
+>
+>     def signal_group(leader: int, signum: int = signal.SIGKILL, registered: Container[int] | None = None) -> bool:
+>         """Signal the process group `leader` leads; return whether a signal was sent.
+>     
+>         With `registered`, the group is signalled only while `leader` is still in it, so a group whose
+>         owner already reaped it and unregistered it is skipped (its id may have been reused). The caller
+>         holds the lock that guards `registered` across this call, which keeps the check and the signal
+>         one step for every other thread. A group that no longer exists (`ProcessLookupError`) is skipped;
+>         any other `OSError`, such as `PermissionError` for a group this process may not signal, is
+>         raised to the caller.
+>         """
+>         if registered is not None and leader not in registered:
+>             return False
+>         try:
+> >           os.killpg(leader, signum)
+> E           PermissionError: [Errno 1] Operation not permitted
+>
+> scripts/verify_lock.py:1292: PermissionError
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_a_signal_during_process_creation_leaves_no_child[True-SIGTERM]
+> FAILED tests/test_stage2.py::test_a_signal_during_process_creation_leaves_no_child[True-SIGINT]
+> 2 failed, 9 passed in 6.34s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flaky-popen-signal/attempt-2-20261211T000037214655Z-a25dc7a4.md
+> ```
+
+Stage-2 call, 2026-12-11: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1587 files, 7581 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +3 -9
+> - `scripts/verify_lock.py` +9 -3
+> - `tests/test_verify_lock.py` +3 -0
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/flaky-popen-signal/plan.md, plans/changes/flaky-popen-signal/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 135 lines of this gate left out …]
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10e7151c0>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-d3vsp8jt/pytest-of-mikypiky/pytest-1/popen-gw3/test_a_signal_during_process_c3')
+> signum = 'SIGINT', worker = True
+>
+>     @pytest.mark.parametrize("signum", ["SIGTERM", "SIGINT"])
+>     @pytest.mark.parametrize("worker", [False, True])
+>     def test_a_signal_during_process_creation_leaves_no_child(
+>         world: World, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, signum: str, worker: bool
+>     ) -> None:
+>         """F6-8, controlled: the real signal lands between fork/exec and Popen's return - in a worker
+>         the launch is held until kill_live has begun. Whichever of kill_live and the launch's own
+>         recheck stops the child, the verdict is the child's own state, never a sleep, a retry or a
+>         wider watchdog."""
+>         instrument = SignalDuringCreation(monkeypatch, signum, worker)
+>         try:
+>             if signum == "SIGINT":
+>                 with pytest.raises(KeyboardInterrupt):
+>                     instrument.run(world, monkeypatch, tmp_path, worker)
+>             else:
+>                 assert instrument.run(world, monkeypatch, tmp_path, worker) == 143
+> >           instrument.reaped_children()
+>
+> tests/test_stage2.py:33232: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> self = <test_stage2.SignalDuringCreation object at 0x10e38a570>
+>
+>     def reaped_children(self) -> None:
+>         """Every created child was reaped by its launch's cleanup, not left a zombie behind."""
+>         assert self.children, "the signal never landed during process creation"
+>         for pid in self.children:
+> >           with pytest.raises(ChildProcessError):
+> E           Failed: DID NOT RAISE <class 'ChildProcessError'>
+>
+> tests/test_stage2.py:33207: Failed
+> ----------------------------- Captured stderr call -----------------------------
+> interrupted: the run stopped; 1 running program group(s) killed.
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=97558) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:30408: DeprecationWarning: This process (pid=97558) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_a_signal_during_process_creation_leaves_no_child[True-SIGINT]
+> 1 failed, 9093 passed, 17 skipped, 6 warnings in 1343.48s (0:22:23)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 114328 earlier lines left out …]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 133]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:50:81 error MD013/line-length Line length [Expected: 80; Actual: 165]
+> tools/claude-code/README.md:73:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:123:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:127:81 error MD013/line-length Line length [Expected: 80; Actual: 107]
+> tools/claude-code/README.md:175:81 error MD013/line-length Line length [Expected: 80; Actual: 159]
+> tools/claude-code/README.md:196:81 error MD013/line-length Line length [Expected: 80; Actual: 118]
+> tools/claude-code/README.md:205:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:206:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:207:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:208:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/flaky-popen-signal/attempt-3-20261211T000037214655Z-a25dc7a4.md
 > ```
