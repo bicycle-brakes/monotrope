@@ -1,0 +1,1220 @@
+diff --git a/.gitignore b/.gitignore
+index d86c80ea9..7e59b229f 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -39,3 +39,7 @@ lychee/
+ # graph is rebuildable with `bash tools/pi/install.sh` and never tracked; the
+ # manifest and its lock file are.
+ tools/pi/node_modules/
++
++# Cargo's build output for the supervisor crate (bead coding-harness-a6ns.10): a local
++# `cargo build` leaves nothing to track; the manifest, its lock and the sources are.
++tools/supervisor/target/
+diff --git a/plans/changes/supervisor-skeleton/plan.md b/plans/changes/supervisor-skeleton/plan.md
+index 5bef39bf1..fedecefd0 100644
+--- a/plans/changes/supervisor-skeleton/plan.md
++++ b/plans/changes/supervisor-skeleton/plan.md
+@@ -4,7 +4,7 @@ status: draft
+ implementation_status: none
+ date: 2026-12-10
+ last_reviewed: 2026-12-10
+-updated: 2026-12-10
++updated: 2026-12-11
+ supersedes: null
+ superseded_by: null
+ bead: coding-harness-a6ns.10
+@@ -46,15 +46,17 @@ Do not change the Python policy, containment, runtime behavior or release distri
+ 
+ ## Criterion ledger
+ 
+-- 1: not yet written tests/test_supervisor_skeleton.py::test_toolchain_is_pinned — a changed version or missing component goes undetected.
+-- 2: not yet written tests/test_supervisor_skeleton.py::test_crate_manifest_and_lock — a dependency, additional binary or missing lock is accepted.
+-- 3: not yet written tests/test_supervisor_skeleton.py::test_version_contract_is_run_in_ci — the Rust version test or its hosted execution is missing; the Rust unit test fails on wrong output or status.
+-- 4: not yet written tests/test_supervisor_skeleton.py::test_refusal_contract_is_run_in_ci — the Rust refusal test or its hosted execution is missing; the Rust unit test fails on wrong status or output.
+-- 5: not yet written tests/test_ci.py::test_supervisor_matrix_covers_platforms_and_events — a platform, event or locked command is absent or skipped.
+-- 6: not yet written tests/test_ci.py::test_verify_requires_supervisor_matrix_success — a failed, cancelled or skipped matrix can produce a successful summary.
+-- 7: not yet written tests/test_ci.py::test_supervisor_gate_is_hosted_only — local verify selects the Rust commands.
+-- 8: not yet written tests/test_ci.py::test_supervisor_matrix_absent_from_kit — the generated kit workflow requires the absent crate.
++- 1: tests/test_supervisor_skeleton.py::test_toolchain_is_pinned — a changed version or missing component goes undetected.
++- 2: tests/test_supervisor_skeleton.py::test_crate_manifest_and_lock — a dependency, additional binary or missing lock is accepted.
++- 3: tests/test_supervisor_skeleton.py::test_version_contract_is_run_in_ci — the Rust version test or its hosted execution is missing; the Rust unit test fails on wrong output or status.
++- 4: tests/test_supervisor_skeleton.py::test_refusal_contract_is_run_in_ci — the Rust refusal test or its hosted execution is missing; the Rust unit test fails on wrong status or output.
++- 5: tests/test_ci.py::test_supervisor_matrix_covers_platforms_and_events — a platform, event or locked command is absent or skipped.
++- 6: tests/test_ci.py::test_verify_requires_supervisor_matrix_success — a failed, cancelled or skipped matrix can produce a successful summary.
++- 7: tests/test_ci.py::test_supervisor_gate_is_hosted_only — local verify selects the Rust commands.
++- 8: tests/test_ci.py::test_supervisor_matrix_absent_from_kit — the generated kit workflow requires the absent crate.
+ 
+ ## Time used
+ 
+ 2026-12-10 15:46:01–15:48:28 UTC, 147 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
++2026-12-11 10:40:42–10:47:48 UTC, 426 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
++2026-12-11 10:48:14–11:09:37 UTC, 1283 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+diff --git a/scripts/ci_gates.py b/scripts/ci_gates.py
+index 8ed6bdd35..7f7aa05ff 100644
+--- a/scripts/ci_gates.py
++++ b/scripts/ci_gates.py
+@@ -79,8 +79,24 @@ PLACEMENT: tuple[str, ...] = ("hosted", "writer", "both")
+ # Kostenklasse — das geschlossene Vokabular, aus dem der lokale Lauf seine
+ # billig-zuerst-Ordnung ableitet. SCHEMA_VERSION gehoert zur Gate-Datei: ein
+ # Schemawechsel ist sichtbar, kein stiller.
+-SCHEMA_VERSION = 3
++#
++# Schema 4 (bead coding-harness-a6ns.10) adds two optional fields to a hosted
++# command gate: `runners` (the operating systems it runs on, one job with one
++# leg per entry) and `workdir` (the directory its one command runs in).
++# A schema-3 file stays valid as long as it uses neither; a file that does is
++# a schema error under 3. SCHEMA_VERSION is the version the repository's own
++# file declares.
++SCHEMA_VERSION = 4
++SCHEMA_VERSIONS: tuple[int, ...] = (3, 4)
+ COST_CLASSES: tuple[str, ...] = ("seconds", "minutes")
++# The closed vocabulary of `runners`: the three hosted images the platform legs use.
++RUNNERS: tuple[str, ...] = ("ubuntu-latest", "macos-latest", "windows-latest")
++# The one command of a `runners` gate is a script from the standard library, so a
++# platform leg installs nothing but this interpreter (spec S2-9).
++RUNNERS_PYTHON = "3.12"
++# `workdir` is a relative path of plain segments: it is written into a `run:` line
++# and an `if:` expression of the generated workflow.
++_WORKDIR = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*")
+ 
+ # Scripts ohne Aufrufer in der erzeugten ci.yml — mit dem Grund, warum das
+ # richtig ist (RB-G3). Jedes Script unter `scripts/` steht entweder als Gate-
+@@ -438,6 +454,42 @@ def _tools_fehler(tools: Any) -> list[str]:
+     return fehler
+ 
+ 
++def _runners_fehler(gid: str, g: dict[str, Any], version: Any) -> list[str]:
++    """The schema-4 fields `runners` and `workdir` of one gate (bead coding-harness-a6ns.10).
++
++    `runners` is a non-empty list of distinct names from `RUNNERS`, allowed only on
++    a hosted command gate of the verify job, and `workdir` is required with it and
++    allowed nowhere else. Both are refused under schema 3.
++    """
++    if version != 4:
++        return [f"{gid}: runners and workdir need schema_version 4, the file declares {version!r}"]
++    fehler: list[str] = []
++    runners = g.get("runners")
++    workdir = g.get("workdir")
++    if "runners" in g:
++        if not isinstance(runners, list) or not runners:
++            fehler.append(f"{gid}: runners must be a non-empty list drawn from {RUNNERS}, is {runners!r}")
++        else:
++            for name in runners:
++                if name not in RUNNERS:
++                    fehler.append(f"{gid}: runners names {name!r}, which is not one of {RUNNERS}")
++            if len({str(n) for n in runners}) != len(runners):
++                fehler.append(f"{gid}: runners names one runner twice")
++        if g.get("action") or not g.get("command"):
++            fehler.append(f"{gid}: runners belong to command gates only")
++        if g.get("job") != "verify":
++            fehler.append(f"{gid}: runners belong to verify gates only, never to the drift job")
++        if g.get("placement") != "hosted":
++            fehler.append(f"{gid}: runners need placement: hosted (the local runner never measures a platform leg)")
++        if "workdir" not in g:
++            fehler.append(f"{gid}: runners need a workdir")
++    elif "workdir" in g:
++        fehler.append(f"{gid}: workdir is allowed only together with runners")
++    if "workdir" in g and not (isinstance(workdir, str) and _WORKDIR.fullmatch(workdir)):
++        fehler.append(f"{gid}: workdir must be a relative path of plain segments, is {workdir!r}")
++    return fehler
++
++
+ def validate_schema(doc: dict[str, Any] | None = None) -> list[str]:
+     """Prueft die Gate-Datei gegen ihr Schema. Liefert Fehler, leer = ok."""
+     if doc is None:
+@@ -448,8 +500,8 @@ def validate_schema(doc: dict[str, Any] | None = None) -> list[str]:
+     if not isinstance(doc, dict):
+         return ["die Gate-Datei ist kein Mapping"]
+     version = doc.get("schema_version")
+-    if type(version) is not int or version != SCHEMA_VERSION:
+-        fehler.append(f"schema_version muss {SCHEMA_VERSION} sein, ist {version!r}")
++    if type(version) is not int or version not in SCHEMA_VERSIONS:
++        fehler.append(f"schema_version muss eins von {SCHEMA_VERSIONS} sein, ist {version!r}")
+     fehler.extend(_tools_fehler(doc.get("tools")))
+     gate_liste = doc.get("gates")
+     if not isinstance(gate_liste, list) or not gate_liste:
+@@ -507,6 +559,8 @@ def validate_schema(doc: dict[str, Any] | None = None) -> list[str]:
+                 fehler.append(f"{gid}: subsets names one subset twice")
+             if g.get("job") != "verify":
+                 fehler.append(f"{gid}: subsets belong to verify gates only (a subset is a part of the verify job)")
++        if "runners" in g or "workdir" in g:
++            fehler.extend(_runners_fehler(gid, g, version))
+         if not g.get("reason"):
+             fehler.append(f"{gid}: ohne reason — ein Gate ohne Warum wird nicht gepflegt")
+         if g.get("action") and not isinstance(g.get("with"), dict | None):
+@@ -568,6 +622,8 @@ def _gates_aus(datei: Path) -> list[dict[str, Any]]:
+                 "needs_admission": bool(g.get("needs_admission")),
+                 "admission": not declared_cheap(g),
+                 "subsets": list(g.get("subsets") or []),
++                "runners": list(g.get("runners") or []),
++                "workdir": g.get("workdir"),
+                 "reason": g.get("reason", ""),
+                 "local_runnable": kommando is not None or ersatz is not None,
+                 "via_local_equivalent": ersatz is not None,
+@@ -609,10 +665,16 @@ def selection_at(root: Path | str, job: str, ci: bool = False) -> list[dict[str,
+     """
+     alle = gates_at(root)
+     umfeld = "ci" if ci else "lokal"
++    # A gate with `runners` runs only in its own generated job (bead coding-harness-a6ns.10):
++    # neither the local runner nor the ubuntu `gates` job selects it.
+     auswahl = [
+         g
+         for g in alle
+-        if in_job(g, job) and g["local_runnable"] and misst_in(g, umfeld) and not (ci and g["via_local_equivalent"])
++        if in_job(g, job)
++        and g["local_runnable"]
++        and not g["runners"]
++        and misst_in(g, umfeld)
++        and not (ci and g["via_local_equivalent"])
+     ]
+     return auswahl if ci else kostenordnung(auswahl)
+ 
+@@ -836,27 +898,65 @@ def _toolchain(python_version: str) -> list[str]:
+     ]
+ 
+ 
+-def _summary_job() -> list[str]:
+-    """The check `verify`: red unless every leg of the matrix job passed.
++def _runners_job(g: dict[str, Any]) -> list[str]:
++    """The job of one `runners` gate: one leg per declared operating system (bead coding-harness-a6ns.10).
++
++    Checkout and setup-python only — the leg's one command is a standard-library
++    script, so no lock, Node or Pi install runs here. The job copies the job-level
++    keys of the matrix job (the same event condition, no fail-fast). Its one gate
++    step is skipped where `<workdir>/Cargo.toml` is absent — a kit that carries
++    the workflow without the crate — and the job then succeeds without running a
++    command. `hashFiles` returns an empty string when no file matches.
++    """
++    systeme = ", ".join(g["runners"])
++    return [
++        f"  {g['id']}:",
++        "    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group'",
++        "    strategy:",
++        "      fail-fast: false",
++        "      matrix:",
++        f"        os: [{systeme}]",
++        "    runs-on: ${{ matrix.os }}",
++        "    steps:",
++        "      - uses: actions/checkout@v4",
++        "      - name: Set up the declared interpreter",
++        "        id: setup-python",
++        "        uses: actions/setup-python@v5",
++        "        with:",
++        f'          python-version: "{RUNNERS_PYTHON}"',
++        f"      - name: {g['name']}",
++        f"        id: {g['id']}",
++        f"        if: ${{{{ !cancelled() && hashFiles('{g['workdir']}/Cargo.toml') != '' }}}}",
++        f"        run: {g['command']} {g['workdir']}",
++    ]
++
++
++def _summary_job(runner_ids: list[str] | None = None) -> list[str]:
++    """The check `verify`: red unless every leg of every job it needs passed.
+ 
+     The ruleset on `main` requires one check, `verify`, and it counts a skipped job
+-    as passed. So the job needs the matrix job, runs under `always()` (without it a
+-    failed or skipped `needs` skips this job too, and a skipped job reports
+-    success), and fails unless the legs' aggregate result is exactly `success` —
+-    not merely "not failure": `cancelled` and `skipped` are red too (bead
+-    coding-harness-ei0). The event condition keeps it off the schedule runs, where
+-    the matrix job is skipped on purpose.
++    as passed. So the job needs the matrix job and the job of every `runners` gate,
++    runs under `always()` (without it a failed or skipped `needs` skips this job
++    too, and a skipped job reports success), and fails unless each needed job's
++    aggregate result is exactly `success` — not merely "not failure": `cancelled`
++    and `skipped` are red too (bead coding-harness-ei0). The event condition keeps
++    it off the schedule runs, where the matrix job is skipped on purpose.
+     """
++    ids = [MATRIX_JOB, *(runner_ids or [])]
++    needs = ids[0] if len(ids) == 1 else "[" + ", ".join(ids) + "]"
++    # One `test … && test …` line: the step's status is that of the whole chain, so a
++    # red job followed by a green one cannot turn the check green.
++    tests = " && ".join(f'test "${{{{ needs.{i}.result }}}}" = success' for i in ids)
+     return [
+         f"  {SUMMARY_JOB}:",
+-        f"    needs: {MATRIX_JOB}",
++        f"    needs: {needs}",
+         "    if: always() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group')",
+         "    runs-on: ubuntu-latest",
+         "    steps:",
+         "      - name: Every leg of the gates passed",
+         "        run: |",
+-        f'          echo "{MATRIX_JOB}: ${{{{ needs.{MATRIX_JOB}.result }}}}"',
+-        f'          test "${{{{ needs.{MATRIX_JOB}.result }}}}" = success',
++        *[f'          echo "{i}: ${{{{ needs.{i}.result }}}}"' for i in ids],
++        f"          {tests}",
+     ]
+ 
+ 
+@@ -871,7 +971,10 @@ def generate_ci() -> str:
+     # abgeleitete ci.yml haelt sie deklariert raus, statt sie dort unmoeglich
+     # laufen zu lassen. Ein writer-only Gate mit needs_tracker stoesst folglich
+     # auch keine Hydratation an.
+-    pruefe = [g for g in alle if g["job"] == "verify" and misst_in(g, "ci")]
++    # A `runners` gate (bead coding-harness-a6ns.10) runs in a job of its own, one leg
++    # per operating system, never as a step of the ubuntu matrix job.
++    plattformen = [g for g in alle if g["job"] == "verify" and g["runners"] and misst_in(g, "ci")]
++    pruefe = [g for g in alle if g["job"] == "verify" and not g["runners"] and misst_in(g, "ci")]
+     drift = [g for g in alle if g["job"] == "drift" and misst_in(g, "ci")]
+     aktionen = [g for g in pruefe if g["action"]]
+     kommandos = [g for g in pruefe if not g["action"]]
+@@ -919,7 +1022,9 @@ def generate_ci() -> str:
+         zeilen.extend(_schritt(g))
+     for g in kommandos:
+         zeilen.extend(_schritt(g))
+-    zeilen.extend(_summary_job())
++    for g in plattformen:
++        zeilen.extend(_runners_job(g))
++    zeilen.extend(_summary_job([g["id"] for g in plattformen]))
+     # The drift gates read the outside world, not the interpreter: one run, under
+     # the last declared interpreter.
+     zeilen.extend(
+@@ -1034,6 +1139,9 @@ def main() -> int:
+             for g in alle
+             if in_job(g, args.job)
+             and g["local_runnable"]
++            # A `runners` gate has its own job: the filtered and the TSV listing drop it exactly
++            # as `selection_at` does, only the unfiltered human listing shows it (S2-8).
++            and not (g["runners"] and (args.placement or args.tsv))
+             and (not args.placement or misst_in(g, args.placement))
+             and not (args.skip_equivalents and g["via_local_equivalent"])
+         ]
+@@ -1061,6 +1169,8 @@ def main() -> int:
+             zusatz = "  (lokales Aequivalent der Action)" if g["via_local_equivalent"] else ""
+             if g["placement"] == "writer":
+                 zusatz += " — laeuft nur lokal (make verify), nicht in der CI"
++            if g["runners"]:
++                zusatz += f" — runners: {', '.join(g['runners'])}; workdir: {g['workdir']}"
+             print(f"      {g['command']}{zusatz}")
+         else:
+             print(f"      (Marketplace-Action: {g['action']}) — laeuft nur in der CI")
+diff --git a/scripts/supervisor_leg.py b/scripts/supervisor_leg.py
+new file mode 100644
+index 000000000..2fb9c8523
+--- /dev/null
++++ b/scripts/supervisor_leg.py
+@@ -0,0 +1,86 @@
++#!/usr/bin/env python3
++"""supervisor_leg.py — one platform leg of the supervisor crate's CI job.
++
++Usage: `python3 scripts/supervisor_leg.py <workdir>`
++
++Runs, with `<workdir>` as the working directory (rustup reads
++`rust-toolchain.toml` there, so the pin only governs commands started there):
++
++1. `rustc --version` — it must start with `rustc <channel>`, the channel read
++   from `<workdir>/rust-toolchain.toml`; any other toolchain ends the leg
++   before a cargo command runs.
++2. `cargo build --release --locked`
++3. `cargo test --locked`
++
++The first non-zero exit ends the leg and is the script's own exit. The commands
++run as argument lists, never through a shell. Standard library only: the hosted
++platform legs install no packages.
++
++Exit 2 with a one-line refusal on standard error: the argument is missing,
++repeated, or names a directory without `Cargo.toml`.
++"""
++
++from __future__ import annotations
++
++import subprocess
++import sys
++import tomllib
++from pathlib import Path
++
++COMMANDS: tuple[tuple[str, ...], ...] = (
++    ("cargo", "build", "--release", "--locked"),
++    ("cargo", "test", "--locked"),
++)
++
++
++def _refuse(message: str) -> int:
++    print(f"supervisor_leg: refused: {message}", file=sys.stderr)
++    return 2
++
++
++def _exit_of(returncode: int) -> int:
++    """A failing command's status as ours; a signal (negative) still fails."""
++    return returncode if returncode > 0 else 1
++
++
++def main(argv: list[str]) -> int:
++    if len(argv) != 1:
++        return _refuse("exactly one argument is needed: the crate directory")
++    workdir = Path(argv[0])
++    if not (workdir / "Cargo.toml").is_file():
++        return _refuse(f"{argv[0]!r} holds no Cargo.toml")
++    try:
++        pin = tomllib.loads((workdir / "rust-toolchain.toml").read_text(encoding="utf-8"))
++        channel = str(pin["toolchain"]["channel"])
++    except (OSError, KeyError, tomllib.TOMLDecodeError) as exc:
++        print(f"supervisor_leg: no readable channel in rust-toolchain.toml: {exc}", file=sys.stderr)
++        return 1
++
++    try:
++        seen = subprocess.run(["rustc", "--version"], cwd=workdir, capture_output=True, text=True)
++    except OSError as exc:
++        print(f"supervisor_leg: rustc did not start: {exc}", file=sys.stderr)
++        return 1
++    print(seen.stdout.strip(), flush=True)
++    if seen.returncode != 0:
++        return _exit_of(seen.returncode)
++    words = seen.stdout.split()
++    if len(words) < 2 or words[0] != "rustc" or words[1] != channel:
++        reported = seen.stdout.strip()
++        print(f"supervisor_leg: pinned toolchain is {channel}, rustc reports {reported!r}", file=sys.stderr)
++        return 1
++
++    for command in COMMANDS:
++        print("+ " + " ".join(command), flush=True)
++        try:
++            done = subprocess.run(list(command), cwd=workdir)
++        except OSError as exc:
++            print(f"supervisor_leg: {command[0]} did not start: {exc}", file=sys.stderr)
++            return 1
++        if done.returncode != 0:
++            return _exit_of(done.returncode)
++    return 0
++
++
++if __name__ == "__main__":
++    sys.exit(main(sys.argv[1:]))
+diff --git a/tests/test_ci.py b/tests/test_ci.py
+index b4732a8ca..eade9c0c8 100644
+--- a/tests/test_ci.py
++++ b/tests/test_ci.py
+@@ -452,10 +452,21 @@ def test_every_gate_step_runs_even_after_a_failing_gate() -> None:
+     hosted run measures (rb-m6-one-account: the gate `ruleset`).
+     """
+     doc = yaml.safe_load(CI_FILE.read_text(encoding="utf-8"))
+-    gate_ids = {g["id"] for g in gates() if misst_in(g, "ci")}
++    # A gate with `runners` has a generated job of its own (bead coding-harness-a6ns.10), so the
++    # `gates` job counts every verify gate that measures in CI minus those; the runners jobs are
++    # checked below, generically, without naming a gate.
++    runner_gates = {g["id"]: g for g in gates() if g["runners"] and misst_in(g, "ci")}
++    gate_ids = {g["id"] for g in gates() if misst_in(g, "ci") and not g["runners"]}
+     fehlen: list[str] = []
+     geprueft = 0
+     for job_name, job in (doc.get("jobs") or {}).items():
++        if job_name in runner_gates:
++            workdir = runner_gates[job_name]["workdir"]
++            leg = [s for s in job.get("steps") or [] if s.get("id") == job_name]
++            assert len(leg) == 1, f"{job_name}: expected exactly one gate step, found {len(leg)}"
++            guard = "${{ !cancelled() && hashFiles('" + workdir + "/Cargo.toml') != '' }}"
++            assert leg[0].get("if") == guard, f"{job_name}: the gate step's `if` is {leg[0].get('if')!r}"
++            continue
+         im_job = [s for s in job.get("steps") or [] if s.get("id") in gate_ids]
+         if job_name == ci_gates.SUMMARY_JOB:
+             # The summary job sums up the legs of the matrix job and measures
+@@ -744,6 +755,18 @@ def _ci_doc(text: str | None = None) -> dict:
+ 
+ GATE_FILE_PATH = REPO_ROOT / "decisions" / "gates.yaml"
+ 
++_NEEDS_RESULT = re.compile(r"\$\{\{ needs\.([A-Za-z0-9_-]+)\.result \}\}")
++
++
++def _runner_job_ids() -> list[str]:
++    """The ids of the generated runners jobs, in gate-file order (bead coding-harness-a6ns.10)."""
++    return [g["id"] for g in gates() if g["job"] == "verify" and g["runners"] and misst_in(g, "ci")]
++
++
++def _fill_needs(run: str, results: dict[str, str], default: str = "success") -> str:
++    """The summary step with every `${{ needs.<id>.result }}` placeholder replaced — not only one."""
++    return _NEEDS_RESULT.sub(lambda m: results.get(m.group(1), default), run)
++
+ 
+ def _declared() -> list[str]:
+     """`tools.python`, read from the gate file here and not through `ci_gates.interpreters()`.
+@@ -799,10 +822,16 @@ def test_every_declared_interpreter_gets_a_leg(monkeypatch: pytest.MonkeyPatch)
+     assert _matrix(job) == declared, f"matrix {_matrix(job)} differs from tools.python {declared}"
+     assert job["strategy"].get("fail-fast") is False, "a red leg must not cancel the other"
+ 
+-    in_ci = [g["id"] for g in gates() if g["job"] == "verify" and ci_gates.misst_in(g, "ci")]
++    verify_in_ci = [g for g in gates() if g["job"] == "verify" and ci_gates.misst_in(g, "ci")]
++    in_ci = [g["id"] for g in verify_in_ci if not g["runners"]]
+     assert in_ci, "no verify gate measures in CI — this test ran over the empty set"
+     steps = {s.get("id") for s in job["steps"]}
+     assert not [i for i in in_ci if i not in steps], f"verify gates missing from the matrix job: {set(in_ci) - steps}"
++    # A gate with `runners` is a job of its own with its declared runner matrix, not a step here.
++    for g in verify_in_ci:
++        if g["runners"]:
++            assert g["id"] not in steps, f"{g['id']} runs on ubuntu inside the matrix job"
++            assert _ci_doc()["jobs"][g["id"]]["strategy"]["matrix"]["os"] == g["runners"]
+ 
+     monkeypatch.setattr(ci_gates, "interpreters", lambda: ["3.11", "3.12", "3.13"])
+     generated = _ci_doc(ci_gates.generate_ci())
+@@ -958,7 +987,8 @@ def test_the_summary_check_passes_only_when_every_leg_passed() -> None:
+     assert ci_gates.SUMMARY_JOB == "verify", "the ruleset on main requires the check `verify`"
+     job = doc["jobs"][ci_gates.SUMMARY_JOB]
+     needs = job.get("needs")
+-    assert (needs if isinstance(needs, list) else [needs]) == [ci_gates.MATRIX_JOB], f"needs: {needs!r}"
++    expected_needs = [ci_gates.MATRIX_JOB, *_runner_job_ids()]
++    assert (needs if isinstance(needs, list) else [needs]) == expected_needs, f"needs: {needs!r}"
+     condition = job["if"]
+     assert "always()" in condition, (
+         f"without always() a red leg skips this job, and a skipped job reports success: {condition}"
+@@ -994,7 +1024,8 @@ def test_the_summary_check_passes_only_when_every_leg_passed() -> None:
+         ("abandoned", 1),
+         ("", 1),
+     ):
+-        done = subprocess.run(["sh", "-c", run.replace(placeholder, result)], capture_output=True, text=True)
++        filled = _fill_needs(run, {ci_gates.MATRIX_JOB: result})
++        done = subprocess.run(["sh", "-c", filled], capture_output=True, text=True)
+         assert done.returncode == expected, (
+             f"result {result!r}: exit {done.returncode}, expected {expected}\n{done.stdout}"
+         )
+@@ -1139,7 +1170,8 @@ def _merge_group_summary_findings(doc: dict) -> list[str]:
+         findings.append("the summary step does not read the matrix job's result")
+         return findings
+     for result, code in (("success", 0), ("failure", 1), ("cancelled", 1), ("skipped", 1)):
+-        done = subprocess.run(["sh", "-c", run.replace(placeholder, result)], capture_output=True, text=True)
++        filled = _fill_needs(run, {ci_gates.MATRIX_JOB: result})
++        done = subprocess.run(["sh", "-c", filled], capture_output=True, text=True)
+         if done.returncode != code:
+             findings.append(f"the summary step ends {result!r} with exit {done.returncode}, expected {code}")
+     return findings
+@@ -1257,14 +1289,23 @@ def test_repository_gate_schema_is_v3() -> None:
+     obsolete claim that pytest must run first locally is gone — the declared
+     cost order replaced it. And once schema 3 is active, a version-2 list is
+     rejected, not accepted.
++
++    The name is kept because the archived verify-cheap-first ledger names it (bead
++    coding-harness-a6ns.10). The repository's file declares schema 4 once a gate uses
++    `runners`/`workdir` (the supervisor-platforms gate, a third gate allowed
++    `cost: minutes`), and schema 3 until then — the orchestrator's bootstrap edit of
++    `decisions/gates.yaml` moves both together; a schema-3 file using them is refused.
+     """
+     doc = yaml.safe_load(ci_gates.GATE_FILE.read_text(encoding="utf-8"))
+-    assert doc["schema_version"] == 3, doc.get("schema_version")
++    uses_runners = any("runners" in g or "workdir" in g for g in doc["gates"])
++    assert doc["schema_version"] == (4 if uses_runners else 3), doc.get("schema_version")
++    assert ci_gates.SCHEMA_VERSION == 4
+     kosten = {g["id"]: g.get("cost") for g in doc["gates"]}
+     assert set(kosten.values()) == {"seconds", "minutes"}, kosten
+     assert kosten["pytest"] == "minutes", "pytest is the minutes class of the duration baseline (2026-11-05)"
+     assert kosten["leerprobe"] == "minutes", "the kit probe is the minutes class"
+-    uebrig = {gid: cost for gid, cost in kosten.items() if gid not in ("pytest", "leerprobe")}
++    minutes_gates = ("pytest", "leerprobe", "supervisor-platforms")
++    uebrig = {gid: cost for gid, cost in kosten.items() if gid not in minutes_gates}
+     assert set(uebrig.values()) == {"seconds"}, uebrig
+     pytest_gate = next(g for g in doc["gates"] if g["id"] == "pytest")
+     assert "runs it first" not in pytest_gate["reason"], "the obsolete pytest-order claim must go with schema 3"
+@@ -1276,6 +1317,252 @@ def test_repository_gate_schema_is_v3() -> None:
+     assert ci_gates.validate_schema(v2), "with schema 3 active, a version-2 list must be rejected, not accepted"
+ 
+ 
++# --------------------------------------------------------------------------
++# 1d · The platform legs of a `runners` gate (bead coding-harness-a6ns.10)
++#
++# These tests build their gate file from the repository's own, plus one fixture
++# gate declaring `runners` and `workdir`, so they hold the generator whether or
++# not the repository's file already declares such a gate. None of them names a
++# file that does not travel: the supervisor crate and its leg script are checked
++# in tests/test_supervisor_skeleton.py.
++# --------------------------------------------------------------------------
++
++SUPERVISOR_GATE_ID = "supervisor-platforms"
++PLATFORM_RUNNERS = ["macos-latest", "ubuntu-latest", "windows-latest"]
++_CI_EVENTS = "github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group'"
++_PLATFORM_GATE: dict = {
++    "id": SUPERVISOR_GATE_ID,
++    "title": "The supervisor crate builds and tests on every platform",
++    "command": "python3 scripts/supervisor_leg.py",
++    "job": "verify",
++    "cost": "minutes",
++    "enforcement": "block",
++    "floor": False,
++    "placement": "hosted",
++    "runners": PLATFORM_RUNNERS,
++    "workdir": "tools/supervisor",
++    "reason": "A fixture gate for the generator tests.",
++}
++
++
++def _gate_doc_with_runners(**changes: object) -> dict:
++    """The repository's gate file with the one fixture runners gate, replaced if already declared."""
++    doc = yaml.safe_load(GATE_FILE_PATH.read_text(encoding="utf-8"))
++    doc["schema_version"] = 4
++    doc["gates"] = [g for g in doc["gates"] if g["id"] != SUPERVISOR_GATE_ID]
++    doc["gates"].append({**_PLATFORM_GATE, **changes})
++    return doc
++
++
++def _point_at_gate_doc(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, doc: dict) -> Path:
++    path = tmp_path / "gates.yaml"
++    path.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
++    monkeypatch.setattr(ci_gates, "GATE_FILE", path)
++    return path
++
++
++def _generate_with_runners(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, **changes: object) -> dict:
++    _point_at_gate_doc(tmp_path, monkeypatch, _gate_doc_with_runners(**changes))
++    return _ci_doc(ci_gates.generate_ci())
++
++
++def _leg_step(job: dict) -> dict:
++    legs = [s for s in job["steps"] if s.get("id") == SUPERVISOR_GATE_ID]
++    assert len(legs) == 1, f"expected exactly one gate step, found {len(legs)}"
++    return legs[0]
++
++
++def test_supervisor_matrix_covers_platforms_and_events(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
++    """Criterion 5: one leg per declared platform, on push, pull request and merge group.
++
++    The job copies the matrix job's job-level keys (same event condition, no
++    fail-fast, no schedule), runs the gate's one command with the workdir as its
++    argument and no `working-directory`, and installs nothing but Python 3.12.
++    """
++    doc = _generate_with_runners(tmp_path, monkeypatch)
++    job = doc["jobs"][SUPERVISOR_GATE_ID]
++    assert job["strategy"] == {"fail-fast": False, "matrix": {"os": PLATFORM_RUNNERS}}
++    assert job["runs-on"] == "${{ matrix.os }}"
++    assert job["if"] == _CI_EVENTS == doc["jobs"][ci_gates.MATRIX_JOB]["if"]
++    assert "schedule" not in job["if"] and "workflow_dispatch" not in job["if"]
++    trigger = _trigger_of(doc)
++    assert {"push", "pull_request", "merge_group"} <= set(trigger), sorted(trigger)
++
++    leg = _leg_step(job)
++    assert leg["run"] == "python3 scripts/supervisor_leg.py tools/supervisor"
++    assert "working-directory" not in leg and "continue-on-error" not in leg
++    assert leg["if"] == "${{ !cancelled() && hashFiles('tools/supervisor/Cargo.toml') != '' }}"
++    others = [s for s in job["steps"] if s is not leg]
++    assert [str(s.get("uses", "")).split("@")[0] for s in others] == ["actions/checkout", "actions/setup-python"]
++    assert others[1]["with"] == {"python-version": "3.12"}
++    installs = [s for s in job["steps"] if _PIP_INSTALL.search(str(s.get("run", "")))]
++    assert not installs, "a platform leg installs nothing"
++    assert not _merge_ref_findings(doc), _merge_ref_findings(doc)
++
++    # The gate's runner list is what the matrix says, not a copy: drop one and the leg goes with it.
++    fewer = _generate_with_runners(tmp_path, monkeypatch, runners=["ubuntu-latest", "windows-latest"])
++    assert fewer["jobs"][SUPERVISOR_GATE_ID]["strategy"]["matrix"] == {"os": ["ubuntu-latest", "windows-latest"]}
++
++
++def test_verify_requires_supervisor_matrix_success(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
++    """Criterion 6: a failed, cancelled, skipped or abandoned platform job cannot give a green `verify`.
++
++    The summary job needs the platform job, survives its failure (`always()`),
++    and passes only when every needed job's result is exactly `success` — run
++    here through `sh`, with the platform job the only one that is not green.
++    """
++    doc = _generate_with_runners(tmp_path, monkeypatch)
++    verify = doc["jobs"][ci_gates.SUMMARY_JOB]
++    assert verify["needs"] == [ci_gates.MATRIX_JOB, SUPERVISOR_GATE_ID]
++    assert "always()" in verify["if"]
++    assert "continue-on-error" not in verify and "continue-on-error" not in doc["jobs"][SUPERVISOR_GATE_ID]
++    run = verify["steps"][0]["run"]
++    for result in ("failure", "cancelled", "skipped", "abandoned", ""):
++        filled = _fill_needs(run, {SUPERVISOR_GATE_ID: result})
++        done = subprocess.run(["sh", "-c", filled], capture_output=True, text=True)
++        assert done.returncode != 0, f"a platform job in state {result!r} still gave a green summary"
++    green = subprocess.run(["sh", "-c", _fill_needs(run, {})], capture_output=True, text=True)
++    assert green.returncode == 0, green.stdout
++    # The other direction: a red ubuntu matrix with green platforms is red too.
++    red_gates = _fill_needs(run, {ci_gates.MATRIX_JOB: "failure"})
++    assert subprocess.run(["sh", "-c", red_gates], capture_output=True, text=True).returncode != 0
++
++
++def test_verify_summary_checks_every_needed_job(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
++    """The summary step tests `needs.<id>.result` for every id in `needs` — generic over the job ids.
++
++    For each needed id in turn that id is `failure` and every other one `success`,
++    and the step must exit non-zero; with all of them `success` it exits 0. It
++    runs over the committed workflow and over one generated with a platform job.
++    """
++    for source, doc in (
++        ("ci.yml", _ci_doc()),
++        ("generated with a runners gate", _generate_with_runners(tmp_path, monkeypatch)),
++    ):
++        job = doc["jobs"][ci_gates.SUMMARY_JOB]
++        needs = job["needs"] if isinstance(job["needs"], list) else [job["needs"]]
++        run = job["steps"][0]["run"]
++        assert needs, f"{source}: the summary job needs nothing"
++        for needed in needs:
++            assert "${{ needs." + needed + ".result }}" in run, f"{source}: the step never reads {needed}"
++        assert subprocess.run(["sh", "-c", _fill_needs(run, {})], capture_output=True).returncode == 0, source
++        for needed in needs:
++            filled = _fill_needs(run, {needed: "failure"})
++            done = subprocess.run(["sh", "-c", filled], capture_output=True, text=True)
++            assert done.returncode != 0, f"{source}: a failed {needed} still gave a green summary"
++
++
++def test_supervisor_gate_is_hosted_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
++    """Criterion 7: neither the local run nor the ubuntu job selects a gate with `runners`.
++
++    A local `make verify` without Rust must stay green, so the gate is declared
++    `placement: hosted`; the schema refuses `runners` on any other placement, and
++    the filtered and TSV listings drop it exactly as `selection_at` does.
++    """
++    root = tmp_path / "root"
++    (root / "decisions").mkdir(parents=True)
++    path = _point_at_gate_doc(tmp_path, monkeypatch, _gate_doc_with_runners())
++    (root / "decisions" / "gates.yaml").write_bytes(path.read_bytes())
++
++    gate = next(g for g in ci_gates.gates_at(root) if g["id"] == SUPERVISOR_GATE_ID)
++    assert gate["placement"] == "hosted" and gate["runners"] == PLATFORM_RUNNERS
++    assert not misst_in(gate, "lokal")
++    for ci in (False, True):
++        chosen = [g["id"] for g in ci_gates.selection_at(root, "verify", ci=ci)]
++        assert chosen and SUPERVISOR_GATE_ID not in chosen, f"ci={ci}: {chosen}"
++
++    filtered = (["--commands", "--placement", "lokal"], ["--commands", "--tsv"], ["--commands", "--placement", "ci"])
++    for argv in filtered:
++        monkeypatch.setattr(sys, "argv", ["ci_gates.py", *argv])
++        assert ci_gates.main() == 0
++        assert "supervisor_leg" not in capsys.readouterr().out, argv
++    monkeypatch.setattr(ci_gates, "REPO_ROOT", tmp_path)
++    monkeypatch.setattr(sys, "argv", ["ci_gates.py", "--list"])
++    assert ci_gates.main() == 0
++    listing = capsys.readouterr().out
++    assert "windows-latest" in listing and "tools/supervisor" in listing
++
++    doc = _gate_doc_with_runners(placement="both")
++    errors = ci_gates.validate_schema(doc)
++    assert any(SUPERVISOR_GATE_ID in e and "placement: hosted" in e for e in errors), errors
++
++
++def test_supervisor_matrix_absent_from_kit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
++    """Criterion 8: where the crate is absent, the one leg step is skipped and nothing else touches it.
++
++    The job is declared in every copy of the workflow and guards itself: its gate
++    step's `if:` is exactly the string below. GitHub documents that `hashFiles`
++    returns an empty string when no file matches the pattern
++    (docs.github.com, "Contexts" → "hashFiles"), so for a workdir without a
++    `Cargo.toml` the condition is false, the step is skipped, the job succeeds
++    and the `verify` summary accepts that success. That evaluation is GitHub's, shown
++    at run time; this test holds the exact string, no fixture tree and no
++    expression evaluator.
++    """
++    doc = _generate_with_runners(tmp_path, monkeypatch, workdir="tools/absent-crate")
++    job = doc["jobs"][SUPERVISOR_GATE_ID]
++    leg = _leg_step(job)
++    assert leg["if"] == "${{ !cancelled() && hashFiles('tools/absent-crate/Cargo.toml') != '' }}"
++    assert leg["run"] == "python3 scripts/supervisor_leg.py tools/absent-crate"
++    for step in job["steps"]:
++        if step is not leg:
++            assert "cargo" not in str(step).lower() and "supervisor_leg" not in str(step), step
++    for name, other in doc["jobs"].items():
++        if name != SUPERVISOR_GATE_ID:
++            assert "supervisor_leg" not in json.dumps(other) and "Cargo.toml" not in json.dumps(other), name
++    assert SUPERVISOR_GATE_ID in doc["jobs"][ci_gates.SUMMARY_JOB]["needs"], "the summary must still know the job"
++
++
++@pytest.mark.parametrize(
++    ("change", "words"),
++    [
++        (lambda g: g.update(runners=[]), "runners must be"),
++        (lambda g: g.update(runners="ubuntu-latest"), "runners must be"),
++        (lambda g: g.update(runners=["solaris"]), "not one of"),
++        (lambda g: g.update(runners=["ubuntu-latest", "ubuntu-latest"]), "twice"),
++        (lambda g: g.pop("workdir"), "need a workdir"),
++        (lambda g: g.pop("runners"), "only together with runners"),
++        (lambda g: g.update(workdir="../elsewhere"), "workdir must be"),
++        (lambda g: g.update(workdir="/abs/path"), "workdir must be"),
++        (lambda g: g.update(workdir="a b"), "workdir must be"),
++        (lambda g: g.update(placement="both"), "placement: hosted"),
++        (lambda g: g.update(job="drift"), "verify gates only"),
++        (lambda g: (g.pop("command"), g.update(action="acme/probe@v1")), "command gates only"),
++    ],
++)
++def test_the_schema_checks_runners_and_workdir(change: Callable[[dict], object], words: str) -> None:
++    """`runners` and `workdir` are a closed, paired vocabulary on hosted command gates of the verify job."""
++    control = _gate_doc_with_runners()
++    assert ci_gates.validate_schema(control) == [], "the control: the fixture gate passes"
++    doc = _gate_doc_with_runners()
++    change(next(g for g in doc["gates"] if g["id"] == SUPERVISOR_GATE_ID))
++    errors = ci_gates.validate_schema(doc)
++    assert any(SUPERVISOR_GATE_ID in e and words in e for e in errors), errors
++
++
++def test_schema_3_stays_valid_without_runners_and_refuses_them(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
++    """A schema-3 file is valid while it uses neither field; using one under 3 is a schema error."""
++    plain = yaml.safe_load(GATE_FILE_PATH.read_text(encoding="utf-8"))
++    plain["gates"] = [g for g in plain["gates"] if "runners" not in g and "workdir" not in g]
++    plain["schema_version"] = 3
++    assert ci_gates.validate_schema(plain) == []
++    plain["schema_version"] = 5
++    assert ci_gates.validate_schema(plain), "an unknown version is refused"
++
++    three = _gate_doc_with_runners()
++    three["schema_version"] = 3
++    assert any("need schema_version 4" in e for e in ci_gates.validate_schema(three))
++
++    # A runners gate without its workdir stops the generator before it emits anything.
++    broken = _gate_doc_with_runners()
++    next(g for g in broken["gates"] if g["id"] == SUPERVISOR_GATE_ID).pop("workdir")
++    _point_at_gate_doc(tmp_path, monkeypatch, broken)
++    with pytest.raises(ValueError, match="workdir"):
++        ci_gates.generate_ci()
++    monkeypatch.setattr(sys, "argv", ["ci_gates.py", "--check-schema"])
++    assert ci_gates.main() != 0
++
++
+ # --------------------------------------------------------------------------
+ # 2 · The local runner holds no list of its own
+ # --------------------------------------------------------------------------
+diff --git a/tests/test_supervisor_skeleton.py b/tests/test_supervisor_skeleton.py
+new file mode 100644
+index 000000000..c3fac0a57
+--- /dev/null
++++ b/tests/test_supervisor_skeleton.py
+@@ -0,0 +1,275 @@
++"""The supervisor skeleton: the pinned crate, its leg script and the hosted platform job (bead coding-harness-a6ns.10).
++
++Nothing here needs Rust: the crate's files are read as data, the Rust tests are
++read as source and run in CI by the platform legs, and the leg script is run
++against stand-in `rustc` and `cargo` programs. The file does not travel in the
++kit (its `tests/` prefix is `bestand`), which is why it may name the crate and
++the script.
++"""
++
++from __future__ import annotations
++
++import subprocess
++import sys
++import tomllib
++from pathlib import Path
++
++import pytest
++import yaml
++
++REPO_ROOT = Path(__file__).resolve().parent.parent
++CRATE = REPO_ROOT / "tools" / "supervisor"
++LEG = REPO_ROOT / "scripts" / "supervisor_leg.py"
++
++sys.path.insert(0, str(REPO_ROOT / "scripts"))
++import ci_gates  # noqa: E402
++import supervisor_leg  # noqa: E402
++
++pytestmark_posix = pytest.mark.skipif(sys.platform == "win32", reason="the stand-in programs are POSIX shell scripts")
++
++PIN = "1.100.1"
++
++
++def _toml(path: Path) -> dict:
++    return tomllib.loads(path.read_text(encoding="utf-8"))
++
++
++# --------------------------------------------------------------------------
++# Criteria 1 and 2 · the pinned toolchain, the manifest and the lock
++# --------------------------------------------------------------------------
++
++
++def test_toolchain_is_pinned() -> None:
++    """Criterion 1: exactly `1.100.1`, with `rustfmt` and `clippy`, in the crate's own pin file."""
++    pin = _toml(CRATE / "rust-toolchain.toml")
++    assert set(pin) == {"toolchain"}, sorted(pin)
++    toolchain = pin["toolchain"]
++    assert set(toolchain) == {"channel", "components"}, sorted(toolchain)
++    assert toolchain["channel"] == PIN, "the toolchain is a different or a moving version"
++    assert sorted(toolchain["components"]) == ["clippy", "rustfmt"], toolchain["components"]
++
++
++def test_crate_manifest_and_lock() -> None:
++    """Criterion 2: one binary `harness-supervisor`, no dependency table of any kind, and a lock of the package alone."""
++    manifest = _toml(CRATE / "Cargo.toml")
++    assert manifest["package"]["name"] == "harness-supervisor"
++    assert manifest["package"]["version"] == "0.1.0"
++    assert manifest["package"].get("autobins") is False, "an automatic binary under src/bin would be a second one"
++    assert [b["name"] for b in manifest["bin"]] == ["harness-supervisor"], manifest.get("bin")
++    assert not (CRATE / "src" / "bin").exists(), "src/bin would add binaries"
++    for table in ("dependencies", "dev-dependencies", "build-dependencies", "workspace", "lib"):
++        assert table not in manifest, f"the manifest declares [{table}]"
++    for target in manifest.get("target", {}).values():
++        assert not {"dependencies", "dev-dependencies", "build-dependencies"} & set(target), target
++    assert manifest["package"].get("autotests") is not False, "the integration test must run under `cargo test`"
++    assert (CRATE / "src" / "main.rs").is_file()
++
++    lock = _toml(CRATE / "Cargo.lock")
++    packages = lock["package"]
++    assert [p["name"] for p in packages] == ["harness-supervisor"], packages
++    assert "dependencies" not in packages[0], "the lock lists a dependency"
++    assert packages[0]["version"] == manifest["package"]["version"]
++
++
++# --------------------------------------------------------------------------
++# Criteria 3 and 4 · the contract is a Rust test, and CI runs it on every platform
++# --------------------------------------------------------------------------
++
++
++def _rust_cli_test() -> str:
++    return (CRATE / "tests" / "cli.rs").read_text(encoding="utf-8")
++
++
++def _hosted_run_line() -> str:
++    """The `run:` line of the platform leg a runners gate generates for the crate — what CI executes."""
++    gate = {
++        "id": "supervisor-platforms",
++        "name": "fixture",
++        "command": "python3 scripts/supervisor_leg.py",
++        "runners": ["macos-latest", "ubuntu-latest", "windows-latest"],
++        "workdir": "tools/supervisor",
++    }
++    job = yaml.safe_load("\n".join(ci_gates._runners_job(gate)))
++    assert list(job) == ["supervisor-platforms"]
++    return next(s for s in job["supervisor-platforms"]["steps"] if s.get("id") == "supervisor-platforms")["run"]
++
++
++def _assert_run_by_the_hosted_legs(test_name: str) -> None:
++    """The Rust test exists, and the hosted leg runs `cargo test --locked` where it lives."""
++    source = _rust_cli_test()
++    assert f"fn {test_name}()" in source, f"tools/supervisor/tests/cli.rs has no test {test_name}"
++    assert "CARGO_BIN_EXE_harness-supervisor" in source, "the test does not start the built binary"
++    assert ("cargo", "test", "--locked") in supervisor_leg.COMMANDS
++    assert _hosted_run_line() == "python3 scripts/supervisor_leg.py tools/supervisor"
++    assert (CRATE / "tests" / "cli.rs").is_file()
++
++
++def test_version_contract_is_run_in_ci() -> None:
++    """Criterion 3: `--version` prints `harness-supervisor 0.1.0` and exits 0 — a Rust test that CI runs.
++
++    The Rust test compares the exact bytes of both streams and the status of the
++    built binary; the hosted leg runs it through `cargo test --locked`.
++    """
++    _assert_run_by_the_hosted_legs("version_prints_name_and_version")
++    source = _rust_cli_test()
++    assert 'format!("harness-supervisor {}\\n", env!("CARGO_PKG_VERSION"))' in source
++    assert "Some(0)" in source and "out.stderr.is_empty()" in source
++    main = (CRATE / "src" / "main.rs").read_text(encoding="utf-8")
++    assert 'env!("CARGO_PKG_VERSION")' in main and "std::env::args_os()" in main
++
++
++def test_refusal_contract_is_run_in_ci() -> None:
++    """Criterion 4: any other argument list, none included, exits 2 with a one-line refusal — a Rust test CI runs.
++
++    The Rust tests cover no argument, an unknown one, `--version` with company, a
++    newline in an argument and, on Unix, a non-UTF-8 byte; each must leave
++    standard output empty and put exactly one newline on standard error.
++    """
++    for name in (
++        "no_argument_is_refused",
++        "an_unknown_argument_is_refused",
++        "version_with_company_is_refused",
++        "an_argument_with_a_newline_is_refused_on_one_line",
++        "a_non_utf8_argument_is_refused_on_one_line",
++    ):
++        _assert_run_by_the_hosted_legs(name)
++    source = _rust_cli_test()
++    assert "Some(2)" in source and "out.stdout.is_empty()" in source and "assert_eq!(newlines, 1" in source
++
++
++def test_the_hosted_legs_run_the_two_locked_commands() -> None:
++    """Criterion 5, the commands: `cargo build --release --locked` then `cargo test --locked`, in that order."""
++    assert supervisor_leg.COMMANDS == (
++        ("cargo", "build", "--release", "--locked"),
++        ("cargo", "test", "--locked"),
++    )
++
++
++# --------------------------------------------------------------------------
++# The leg script, against stand-in programs
++# --------------------------------------------------------------------------
++
++_RUSTC_STUB = """#!/bin/sh
++echo "rustc $*" >> "$STUB_LOG"
++echo "$STUB_RUSTC"
++"""
++
++_CARGO_STUB = """#!/bin/sh
++echo "cargo $* @ $(pwd)" >> "$STUB_LOG"
++if [ "$1" = "$STUB_FAIL" ]; then
++  exit 7
++fi
++"""
++
++
++def _crate(root: Path, channel: str = PIN) -> Path:
++    crate = root / "crate"
++    crate.mkdir()
++    (crate / "Cargo.toml").write_text('[package]\nname = "x"\n', encoding="utf-8")
++    (crate / "rust-toolchain.toml").write_text(f'[toolchain]\nchannel = "{channel}"\n', encoding="utf-8")
++    return crate
++
++
++def _env(root: Path, rustc: str = f"rustc {PIN} (stand-in)", fail: str = "") -> dict[str, str]:
++    bin_dir = root / "bin"
++    bin_dir.mkdir(exist_ok=True)
++    for name, body in (("rustc", _RUSTC_STUB), ("cargo", _CARGO_STUB)):
++        program = bin_dir / name
++        program.write_text(body, encoding="utf-8")
++        program.chmod(0o755)
++    return {"PATH": str(bin_dir), "STUB_LOG": str(root / "log"), "STUB_RUSTC": rustc, "STUB_FAIL": fail}
++
++
++def _log(root: Path) -> list[str]:
++    path = root / "log"
++    return path.read_text(encoding="utf-8").splitlines() if path.exists() else []
++
++
++@pytestmark_posix
++def test_the_leg_runs_the_version_check_then_build_then_test_in_the_crate(tmp_path: Path) -> None:
++    crate = _crate(tmp_path)
++    done = subprocess.run(
++        [sys.executable, str(LEG), str(crate)], env=_env(tmp_path), capture_output=True, text=True, check=False
++    )
++    assert done.returncode == 0, done.stderr
++    where = str(crate.resolve())
++    assert _log(tmp_path) == [
++        "rustc --version",
++        f"cargo build --release --locked @ {where}",
++        f"cargo test --locked @ {where}",
++    ]
++
++
++@pytestmark_posix
++def test_supervisor_platforms_goes_red_when_a_platform_leg_fails(tmp_path: Path) -> None:
++    """The gate's mutation test: a failing build, a failing test or another toolchain each turn the leg red.
++
++    A failing `cargo build` followed by a passing `cargo test` is red, and the
++    test is not run after it; the first failing command's status is the script's.
++    """
++    crate = _crate(tmp_path)
++    green = subprocess.run([sys.executable, str(LEG), str(crate)], env=_env(tmp_path), capture_output=True)
++    assert green.returncode == 0, "the control: the unplanted leg is green"
++
++    (tmp_path / "log").unlink()
++    build_fails = subprocess.run(
++        [sys.executable, str(LEG), str(crate)], env=_env(tmp_path, fail="build"), capture_output=True
++    )
++    assert build_fails.returncode == 7, "a failing build did not end the leg red"
++    assert not [line for line in _log(tmp_path) if line.startswith("cargo test")], "the test ran after a red build"
++
++    test_fails = subprocess.run(
++        [sys.executable, str(LEG), str(crate)], env=_env(tmp_path, fail="test"), capture_output=True
++    )
++    assert test_fails.returncode == 7, "a failing test did not end the leg red"
++
++    (tmp_path / "log").unlink()
++    other = _env(tmp_path, rustc="rustc 1.99.0 (stand-in)")
++    wrong_toolchain = subprocess.run([sys.executable, str(LEG), str(crate)], env=other, capture_output=True)
++    assert wrong_toolchain.returncode != 0, "another toolchain still gave a green leg"
++    assert not [line for line in _log(tmp_path) if line.startswith("cargo")], "cargo ran under another toolchain"
++
++
++@pytestmark_posix
++def test_the_leg_refuses_a_missing_or_repeated_or_empty_workdir(tmp_path: Path) -> None:
++    crate = _crate(tmp_path)
++    empty = tmp_path / "empty"
++    empty.mkdir()
++    for argv in ([], [str(crate), str(crate)], [str(empty)], [str(tmp_path / "nowhere")]):
++        done = subprocess.run(
++            [sys.executable, str(LEG), *argv], env=_env(tmp_path), capture_output=True, text=True, check=False
++        )
++        assert done.returncode == 2, (argv, done.returncode)
++        assert done.stdout == "" and len(done.stderr.splitlines()) == 1, (argv, done.stderr)
++    assert not [line for line in _log(tmp_path) if line.startswith("cargo")]
++
++
++# --------------------------------------------------------------------------
++# The repository around the crate
++# --------------------------------------------------------------------------
++
++
++def test_every_runners_gate_names_a_crate_that_exists_here() -> None:
++    """S1-4: the generator never looks at the file system, so a typo in a `workdir` is caught here, not by a green skip."""
++    for gate in ci_gates.gates():
++        if gate["runners"]:
++            assert (REPO_ROOT / gate["workdir"] / "Cargo.toml").is_file(), gate["workdir"]
++            assert (REPO_ROOT / gate["workdir"] / "rust-toolchain.toml").is_file(), gate["workdir"]
++
++
++def test_cargo_output_is_ignored() -> None:
++    """A local build leaves no untracked file behind."""
++    done = subprocess.run(
++        ["git", "check-ignore", "-q", "tools/supervisor/target/x"], cwd=REPO_ROOT, capture_output=True, check=False
++    )
++    assert done.returncode == 0, "tools/supervisor/target/ is not git-ignored"
++
++
++def test_the_crate_does_not_travel_in_the_kit() -> None:
++    """Non-goal: the crate stays out of the kit; only the catch-all `bestand` rules reach it."""
++    rules = yaml.safe_load((REPO_ROOT / "scripts" / "kit" / "manifest.yaml").read_text(encoding="utf-8"))["rules"]
++    prefixes = [r for r in rules if "prefix" in r]
++    assert not [r for r in prefixes if "supervisor" in r["prefix"]], "the manifest names the crate"
++    for path in ("tools/supervisor/Cargo.toml", "tools/supervisor/src/main.rs", "scripts/supervisor_leg.py"):
++        best = max((r for r in prefixes if path.startswith(r["prefix"])), key=lambda r: len(r["prefix"]))
++        assert best["rolle"] == "bestand", (path, best)
+diff --git a/tools/supervisor/Cargo.lock b/tools/supervisor/Cargo.lock
+new file mode 100644
+index 000000000..9236f56bf
+--- /dev/null
++++ b/tools/supervisor/Cargo.lock
+@@ -0,0 +1,7 @@
++# This file is automatically @generated by Cargo.
++# It is not intended for manual editing.
++version = 4
++
++[[package]]
++name = "harness-supervisor"
++version = "0.1.0"
+diff --git a/tools/supervisor/Cargo.toml b/tools/supervisor/Cargo.toml
+new file mode 100644
+index 000000000..0fecef288
+--- /dev/null
++++ b/tools/supervisor/Cargo.toml
+@@ -0,0 +1,10 @@
++[package]
++name = "harness-supervisor"
++version = "0.1.0"
++edition = "2021"
++autobins = false
++publish = false
++
++[[bin]]
++name = "harness-supervisor"
++path = "src/main.rs"
+diff --git a/tools/supervisor/rust-toolchain.toml b/tools/supervisor/rust-toolchain.toml
+new file mode 100644
+index 000000000..47b1dbc57
+--- /dev/null
++++ b/tools/supervisor/rust-toolchain.toml
+@@ -0,0 +1,3 @@
++[toolchain]
++channel = "1.100.1"
++components = ["rustfmt", "clippy"]
+diff --git a/tools/supervisor/src/main.rs b/tools/supervisor/src/main.rs
+new file mode 100644
+index 000000000..cfce7f6bb
+--- /dev/null
++++ b/tools/supervisor/src/main.rs
+@@ -0,0 +1,77 @@
++//! harness-supervisor — the skeleton of the supervisor binary.
++//!
++//! This slice accepts exactly one invocation, `--version`. Every other
++//! argument list, the empty one included, is refused, so the skeleton cannot
++//! be mistaken for an operating supervisor.
++
++use std::ffi::OsString;
++use std::io::Write;
++use std::process::ExitCode;
++
++const NAME: &str = "harness-supervisor";
++const VERSION: &str = env!("CARGO_PKG_VERSION");
++
++/// What one invocation produces: standard output, standard error, exit status.
++struct Outcome {
++    stdout: String,
++    stderr: String,
++    status: u8,
++}
++
++fn decide(args: &[OsString]) -> Outcome {
++    if args.len() == 1 && args[0] == "--version" {
++        return Outcome {
++            stdout: format!("{NAME} {VERSION}\n"),
++            stderr: String::new(),
++            status: 0,
++        };
++    }
++    // `{:?}` escapes a newline and a non-UTF-8 byte, so the refusal stays one line.
++    let what = if args.is_empty() {
++        "no arguments".to_string()
++    } else {
++        format!("arguments {args:?}")
++    };
++    Outcome {
++        stdout: String::new(),
++        stderr: format!("{NAME}: refused {what}; only --version is accepted\n"),
++        status: 2,
++    }
++}
++
++fn main() -> ExitCode {
++    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
++    let outcome = decide(&args);
++    let _ = std::io::stdout().write_all(outcome.stdout.as_bytes());
++    let _ = std::io::stderr().write_all(outcome.stderr.as_bytes());
++    ExitCode::from(outcome.status)
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    #[test]
++    fn version_prints_name_and_version() {
++        let out = decide(&[OsString::from("--version")]);
++        assert_eq!(out.stdout, format!("harness-supervisor {}\n", env!("CARGO_PKG_VERSION")));
++        assert_eq!(out.stderr, "");
++        assert_eq!(out.status, 0);
++    }
++
++    #[test]
++    fn anything_else_is_refused_on_one_line() {
++        for args in [
++            vec![],
++            vec![OsString::from("--bogus")],
++            vec![OsString::from("--version"), OsString::from("x")],
++            vec![OsString::from("a\nb")],
++        ] {
++            let out = decide(&args);
++            assert_eq!(out.status, 2);
++            assert_eq!(out.stdout, "");
++            assert!(out.stderr.ends_with('\n'));
++            assert_eq!(out.stderr.matches('\n').count(), 1, "{:?}", out.stderr);
++        }
++    }
++}
+diff --git a/tools/supervisor/tests/cli.rs b/tools/supervisor/tests/cli.rs
+new file mode 100644
+index 000000000..6d39f78d5
+--- /dev/null
++++ b/tools/supervisor/tests/cli.rs
+@@ -0,0 +1,57 @@
++//! The built binary, observed from outside: exact bytes on both streams and the exit status.
++
++use std::ffi::OsStr;
++use std::process::{Command, Output};
++
++fn run<S: AsRef<OsStr>>(args: &[S]) -> Output {
++    Command::new(env!("CARGO_BIN_EXE_harness-supervisor"))
++        .args(args)
++        .output()
++        .expect("the binary starts")
++}
++
++fn assert_one_line_refusal(out: &Output) {
++    assert_eq!(out.status.code(), Some(2));
++    assert!(out.stdout.is_empty(), "stdout: {:?}", out.stdout);
++    assert!(out.stderr.ends_with(b"\n"), "stderr: {:?}", out.stderr);
++    let newlines = out.stderr.iter().filter(|b| **b == b'\n').count();
++    assert_eq!(newlines, 1, "stderr: {:?}", out.stderr);
++}
++
++#[test]
++fn version_prints_name_and_version() {
++    let out = run(&["--version"]);
++    assert_eq!(out.status.code(), Some(0));
++    let expected = format!("harness-supervisor {}\n", env!("CARGO_PKG_VERSION"));
++    assert_eq!(out.stdout, expected.as_bytes());
++    assert!(out.stderr.is_empty());
++}
++
++#[test]
++fn no_argument_is_refused() {
++    let none: [&str; 0] = [];
++    assert_one_line_refusal(&run(&none));
++}
++
++#[test]
++fn an_unknown_argument_is_refused() {
++    assert_one_line_refusal(&run(&["--bogus"]));
++}
++
++#[test]
++fn version_with_company_is_refused() {
++    assert_one_line_refusal(&run(&["--version", "--bogus"]));
++}
++
++#[test]
++fn an_argument_with_a_newline_is_refused_on_one_line() {
++    assert_one_line_refusal(&run(&["a\nb"]));
++}
++
++#[cfg(unix)]
++#[test]
++fn a_non_utf8_argument_is_refused_on_one_line() {
++    use std::os::unix::ffi::OsStrExt;
++    let arg = OsStr::from_bytes(b"\xff");
++    assert_one_line_refusal(&run(&[arg]));
++}
