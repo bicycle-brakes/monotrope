@@ -36,5 +36,5 @@ file is empty until it has run.
 1. How does the targeted check select tests today (bead coding-harness-gxwg, file-name links), with source paths, and what did its nine review rounds of edge cases cost?
 2. Which coverage-based selectors exist (for example pytest-testmon), how do they work with `pytest -n auto`, and what does each need on disk and in CI?
 3. Would the change touch `scripts/stage2.py` (the runner's targeted check)? If so, which functions; code there waits for the stage2.py module split (bead coding-harness-vg9).
-4. Measured cost today: a full `make verify` took 63 minutes under the load of six jobs on 2026-12-11 (job 20261211T235030Z-2c5d81 of night run 2026-12-10-a, 6 failed / 9,134 passed); the bead names a median of 1,223 s on 2026-11-05.
+4. Measured cost today: a full `make verify` took 63 minutes (pytest 3,770 s) under the load of six jobs, from 2026-12-10 23:50Z to 2026-12-11 00:55Z (job 20261210T235030Z-2c5d81 of night run 2026-12-10-a, 6 failed / 9,134 passed); the bead names a median of 1,223 s on 2026-11-05.
 
