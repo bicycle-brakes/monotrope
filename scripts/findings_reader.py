@@ -637,6 +637,7 @@ class RowRecord:
 
     cells: list[str]
     line: int
+    header: tuple[str, ...] | None = None
 
 
 @dataclass
@@ -686,6 +687,12 @@ def parse_call_line(line: str, position: int) -> CallLine | None:
     verb = rest.split("·", 1)[0].strip()
     model_match = MODEL_FIELD.search(rest)
     return CallLine(matched.group("date"), verb, model_match.group(1) if model_match else None, position)
+
+
+def finding_cell(cells: list[str], header: tuple[str, ...] | None = None) -> str:
+    """Read the finding column, including the headerless historical CODE layout."""
+    legacy = len(cells) == 7 and cells[2] == "CODE" and header is None
+    return cells[4 if legacy else 5]
 
 
 def row_error(cells: list[str], kind: str, header: tuple[str, ...] | None = None) -> str | None:
@@ -840,7 +847,7 @@ def parse_findings(text: str, *, change: str, path: str) -> Parsed:
             if error is not None:
                 gap(cells[0] if ROW_ID.fullmatch(cells[0]) else None, position, error)
             else:
-                blocks[-1].rows.append(RowRecord(cells, position))
+                blocks[-1].rows.append(RowRecord(cells, position, section.header))
             continue
         if ROW_ID.fullmatch(cells[0]):
             outside(position)

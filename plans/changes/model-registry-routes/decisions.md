@@ -1008,3 +1008,18 @@ Five rows (S-27 to S-31), inside Q-46, Q-47 and Q-50. They go into the spec as d
 - **[DETAIL] S-29:** Reading B. A `--seats` list as long as the trio's open seats keeps its present meaning and the pinned seat stays; a list as long as the declared `count` replaces every seat in the registry's seat order, the pinned seat first; any other length is refused with both lengths named.
 - **[DETAIL] S-30:** A `--seats` item is `<model>` or `<endpoint>:<model>`. A bare model resolves to the one endpoint that declares it in the registry; a model declared on several endpoints is refused unless the item names the endpoint; an endpoint that does not declare the model is refused. A seat may so run on an endpoint other than `opencode-go`.
 - **[DETAIL] S-31:** Reading A. The heading id is the record: a new block is headed with the model id the registry declared for the step, and the check compares that id with the block's audit-line model. No further field is written; the refutation part "recorded model disagrees with heading id" does not apply.
+
+## Q-51 · The one line of AGENTS.md after the merge of main (#540)
+
+asked: 2026-12-10
+answer: "Die Lane darf die eine Zeile setzen"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the lane's sentence in AGENTS.md after main rewrote the Stage 2 paragraph (asked in the watch session's dialogue at 2026-12-10T23:54:31Z, per its log; relayed by the watch session to the night session).
+  Intention: the paragraph names where the routes live, and nothing else in the maintainer's file changes.
+  Today: the merge of origin/main conflicted in the Stage 2 paragraph of AGENTS.md; the night session took main's paragraph. The lane's version had said that Sonnet 5.5 implements and that the routes are declared in `model-registry.yaml`; main's says GLM 5.3 Flash explores and implements. Offered, verbatim from the watch session's dialogue log: "PR ohne die Zeile, Text an mich (Empfohlen)" — the lane goes to its pull request without a change to AGENTS.md, and the exact sentence is put to the maintainer to set himself; "Lane parkt, bis ich den Text setze" — the pull request waits until AGENTS.md and code agree; "Die Lane darf die eine Zeile setzen" — a one-time exception: the night session sets exactly the registry sentence, the implementing model stays as on main.
+  Repository change: one line set by the orchestrator on the maintainer's word of 2026-12-11, relayed by the watch session: "(the routes are declared in `model-registry.yaml`)" after main's "and implements"; which model implements stays as on main. Nothing else in AGENTS.md differs from main. The pull request quotes this diff and is read and enqueued by the maintainer himself.
+  Architecture change: none.
+
+In the context of a maintainer-written paragraph that main rewrote, facing a choice between dropping the lane's sentence and setting it, we decided to set exactly the registry sentence and keep main's model, to keep the pointer to the routes, accepting that the maintainer reads and enqueues this pull request himself. — 2026-12-10

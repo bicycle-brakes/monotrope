@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-10
 supersedes: null
 superseded_by: null
 bead: coding-harness-wq1m
@@ -1358,3 +1358,158 @@ Stage-2 call, 2026-12-09: repair · attempt 3 · route stage-1 · endpoint claud
 > - Runner targeted checks: gate `leerprobe` (block) did not run to the end: sh was stopped by the runner's tool limit after 5 minutes
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/model-registry-admission/attempt-3-20261209T215610128227Z-5a470a6b.md
 > ```
+
+Stage-2 call, 2026-12-09: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7320 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-09
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/model_registry.py:_steps | An `explore.by_class` target of `review_loop` is refused even though it names a declared step. The registry reader must accept declared steps as targets. Mechanism: restricted-class-targets; Choke point: model_registry._steps (criterion 2) | Codex | fixed — tests/test_model_registry_admission.py::test_class_target_accepts_every_declared_step | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s Flash swarm size from three to two — catches without switch: yes, the unconditional assertion checks the runner’s size against three.
+
+Reviewed commit: 19118701a44d3ebe73dc93c112233dc4a0dd39c4
+
+Phase 6 verdict: codex 01a25d05-0555-75f2-bec1-9cc3164ca14e, 2026-12-09
+Reviewer session: codex 01a25d05-0555-75f2-bec1-9cc3164ca14e — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7323 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7333 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | `scripts/model_registry.py::_steps` | If an `explore.by_class` target is a YAML list or mapping, loading the registry raises `TypeError: unhashable type` instead of a named `RegistryError`. The malformed target is refused without identifying its section or record. Mechanism: unvalidated-dispatch-target; Choke point: `scripts/model_registry.py::_steps` (criterion 2) | Codex | fixed — tests/test_model_registry_admission.py::test_class_target_refuses_non_string_with_named_error | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s Flash swarm size from three to two. — catches without switch: yes; a two-model runner constant fails the assertion that both constants equal three.
+
+Reviewed commit: ada057295525129cc716faaf9c7e1d4c1e55dcbc
+
+Phase 6 verdict: codex 01a25d82-9ac1-7f81-a820-d2f50c2ff5c5, 2026-12-10
+Reviewer session: codex 01a25d82-9ac1-7f81-a820-d2f50c2ff5c5 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7335 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7338 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | tests/test_model_registry_admission.py::parity_problems; scripts/stage2.py::draft | The parity test constructs the expected draft route list itself instead of reading the active route list. If the runner removes one of its two Codex attempts, the registry still declares two and the parity test passes. The required comparison therefore cannot detect that route divergence. Mechanism: hardcoded-route-parity (criterion 20) | Codex | fixed — guard test — tests/test_model_registry_admission.py::test_draft_parity_detects_removed_active_route | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s unprepared Flash selection size from three to two — catches without switch: yes, if the same faulty constant is present without the switch.
+
+Reviewed commit: 347a5e4ea68227662071fa48f26432246c1370bd
+
+Phase 6 verdict: codex 01a25db2-5943-79e2-b0bf-7eb4850371a3, 2026-12-10
+Reviewer session: codex 01a25db2-5943-79e2-b0bf-7eb4850371a3 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7339 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7346 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | tests/test_model_registry_admission.py:729 | The parity check constructs the expected implement and repair routes from constants instead of reading the routes those verbs execute. Removing the Codex fallback from `implement`, or removing one Codex attempt from `repair`, leaves the registry unchanged and the parity check green despite a route mismatch. Mechanism: hardcoded-route-parity; Choke point: parity_problems (criterion 20) | Codex | fixed — guard test — tests/test_model_registry_admission.py::test_draft_parity_detects_removed_active_route, tests/test_model_registry_admission.py::test_route_parity_detects_removed_active_route | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s Flash swarm size from three to two — catches without switch: yes; the assertion compares the actual runner value with three.
+> Guard evidence: tests/test_model_registry_admission.py::test_draft_parity_detects_removed_active_route — fault: removes the first Codex retry from the draft route source presented to the parity check — catches without switch: yes; the parity check reads the draft function’s source and compares its routes with the registry.
+
+returning mechanism: hardcoded-route-parity (first seen in F-1)
+
+Reviewed commit: b13cfcafc22814006bf24321a4d958dbc11c452b
+
+Phase 6 verdict: codex 01a25dec-3a59-73a1-a6fd-824249d7114d, 2026-12-10
+Reviewer session: codex 01a25dec-3a59-73a1-a6fd-824249d7114d — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7349 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7351 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/stage2_session.py | A plain Codex model ID is checked against every endpoint before the session selects `openai-codex`. If an unrelated `opencode-go` record has mismatched `flash` and `review_ladder` tags, `_members` raises and the Codex session is refused. Unrelated Codex calls must remain usable when Go purpose tags are malformed. Mechanism: unrelated-purpose-validation; Choke point: `resolve_endpoint` (criterion 15) | Codex | fixed — tests/test_stage2_session.py::test_codex_session_ignores_unrelated_go_purpose_mismatch | — |
+| F-2 | MAJOR | SPEC | base | tests/test_model_registry_admission.py | The parity check reads route-list assignments but does not check whether the runner actually executes each listed route. For example, adding `if attempt == 2: continue` inside the draft loop removes the second attempt while leaving the assignment unchanged, so the parity check still passes. This is new evidence beyond the earlier removed-route finding: it changes route execution without removing an assignment entry. Mechanism: route-execution-parity; Choke point: `parity_problems` (criterion 20) | Codex | rejected — criterion 20 asks for a comparison of every registry value with its runner counterpart, and the check now reads those counterparts from each verb's own code; that the runner executes each listed route is the subject of the verbs' own route tests, not of the parity check, which no static comparison could prove; the parity test is transitional and leaves with the runner constants in model-registry-routes | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s Flash swarm size from three to two — catches without switch: yes.
+> Guard evidence: tests/test_model_registry_admission.py::test_draft_parity_detects_removed_active_route — fault: removes the second Codex draft route from the source presented to the parity check — catches without switch: yes, if that route is removed from the runner source.
+> Guard evidence: tests/test_model_registry_admission.py::test_route_parity_detects_removed_active_route — fault: removes an active explore, spec-review, review, implement or repair route from the source presented to the parity check — catches without switch: yes, if the corresponding route is removed from the runner source.
+
+Reviewed commit: d6c2bdefc6144474f858ad027a1b4ce16447fc4f
+
+Phase 6 verdict: codex 01a25e1e-8a45-78e1-95d3-0f7f507c1dfd, 2026-12-10
+Reviewer session: codex 01a25e1e-8a45-78e1-95d3-0f7f507c1dfd — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7353 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7355 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| F-1 | MAJOR | SPEC | base | scripts/model_admission.py:60 | If `model-endpoints.yaml` contains `endpunkte: 5`, admission and registry loading raise an uncaught `TypeError` while iterating the endpoint declaration. They should refuse the malformed declaration with a named error before dispatch. Mechanism: malformed-endpoint-list (criteria 2, 6) | Codex | fixed — tests/test_model_registry_admission.py::test_malformed_endpoint_shapes_are_named_before_admission_and_registry | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: changes the runner’s Flash swarm size from three to two — catches without switch: yes.
+> Guard evidence: tests/test_model_registry_admission.py::test_draft_parity_detects_removed_active_route — fault: removes the Codex repair route from the source presented to the parity check — catches without switch: yes, when that route is removed from the runner source.
+> Guard evidence: tests/test_model_registry_admission.py::test_route_parity_detects_removed_active_route — fault: removes an active route from the source presented to the parity check for each of explore, spec review, review, implement and repair — catches without switch: yes, when the corresponding route is removed from the runner source.
+
+Reviewed commit: 9f23f02d7f3dc0d97367123b7a4cb0a2e30cdcb3
+
+Phase 6 verdict: codex 01a25e41-7739-7b31-885b-7641c725318b, 2026-12-10
+Reviewer session: codex 01a25e41-7739-7b31-885b-7641c725318b — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
+
+Stage-2 call, 2026-12-10: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7356 commits, 12 rules.
+
+Runner restoration, 2026-12-10: repair · attempt 1 · route codex — lifecycle fields: plans/changes/model-registry-admission/design.md, plans/changes/model-registry-admission/plan.md, plans/changes/model-registry-admission/spec.md — unchanged
+
+Stage-2 call, 2026-12-10: review · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1514 files, 7361 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-10
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_model_registry_admission.py::test_flash_selection_uses_reachability_and_cost_order — fault: sets the runner’s Flash swarm size to two instead of three — catches without switch: yes.
+> 
+> Guard evidence: tests/test_model_registry_admission.py::test_draft_parity_detects_removed_active_route — fault: presents the parity check with draft source missing its Codex repair route — catches without switch: yes, if that route is removed from the actual source.
+> 
+> Guard evidence: tests/test_model_registry_admission.py::test_route_parity_detects_removed_active_route — fault: presents the parity check with a removed active route in each parametrized verb: explore, spec review, review, implement and repair — catches without switch: yes, if the corresponding route is removed from the actual source.
+
+Reviewed commit: 2cf65c8530e80b760aa3a66c9cdbac09d17039ca
+
+Phase 6 verdict: codex 01a25e77-0b8e-79e1-a15d-fb753765285b, 2026-12-10
+Reviewer session: codex 01a25e77-0b8e-79e1-a15d-fb753765285b — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check

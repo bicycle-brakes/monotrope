@@ -620,7 +620,12 @@ def probe_go(
 
 
 def probe_claude(runner, root: Path, change: str, model: str, audit: list[str]) -> None:
-    """One tool-free probe through the official Claude Code client: no tools, restricted, no session."""
+    """One tool-free probe through the official Claude Code client: no tools, restricted, no session.
+
+    The probe rides the caller's selected profile (`subscription_claude_env`), so it measures
+    the account the research seats themselves use - never another one.
+    """
+    env = runner.subscription_claude_env()
     _checked_probe(runner, root, change, "claude-code-plan", model, audit)
     probe_seconds = probe_limits(runner, root)[0]
     command = [
@@ -644,7 +649,7 @@ def probe_claude(runner, root: Path, change: str, model: str, audit: list[str]) 
         done = runner.launch(
             command,
             Path(tmp),
-            runner.foreign_env({}),
+            env,
             None,
             timeout=probe_seconds,
             limit=f"the probe limit of {probe_seconds} seconds",
@@ -765,13 +770,25 @@ def given_neighbours(root: Path, change: str, runner) -> list[str]:
         raise runner.Refused(str(error)) from error
 
 
-def research_binding(root: Path, change: str, klass: str, neighbours: list[str]) -> dict:
+# Version 2 added the required binding key `claude_profile`, so one version has one shape.
+RESEARCH_RECEIPT_VERSION = 2
+
+
+def research_binding(root: Path, change: str, klass: str, neighbours: list[str], runner) -> dict:
+    """The inputs an explore receipt is bound to, the selected Claude profile among them.
+
+    `claude_profile` is the resolved profile path, or None when the caller selected none; a
+    receipt prepared under one profile is refused under another, and an older receipt without
+    the key refuses too, before any research call starts (bead coding-harness-m77s).
+    """
+    profile = runner.caller_claude_profile()
     return {
         "root": str(root.resolve()),
         "change": change,
         "configuration": digest((root / "model-endpoints.yaml").read_text(encoding="utf-8")),
         "class": klass,
         "neighbours": list(neighbours),
+        "claude_profile": None if profile is None else str(profile),
     }
 
 
@@ -1447,9 +1464,9 @@ def prepare_research(
             f"seat-unavailable: {names} has no reachable admitted candidate; no receipt, no research call."
         )
     receipt = {
-        "version": 1,
+        "version": RESEARCH_RECEIPT_VERSION,
         "nonce": uuid4().hex,
-        "binding": research_binding(root, change, klass, neighbours),
+        "binding": research_binding(root, change, klass, neighbours, runner),
         "state": state,
     }
     receipt["report_id"] = seal(receipt)
@@ -1474,9 +1491,9 @@ def consume_research(root: Path, change: str, token: str | None, runner, klass: 
         checked = dt.datetime.fromisoformat(state["checked_at"])
         age = (now() - checked).total_seconds()
         valid = (
-            receipt["version"] == 1
+            receipt["version"] == RESEARCH_RECEIPT_VERSION
             and verify(receipt, token)
-            and receipt["binding"] == research_binding(root, change, klass, neighbours)
+            and receipt["binding"] == research_binding(root, change, klass, neighbours, runner)
             and checked.tzinfo is not None
             and 0 <= age <= rule["max_age_seconds"]
         )
@@ -1561,15 +1578,30 @@ def receipt_path(root: Path, change: str, runner) -> Path:
     return runner.record_dir(change, root) / "availability.json"
 
 
-def report(state: dict) -> str:
+FOCUSED_REPORT_LINE = (
+    "Focused run: this report renews only the reachability its waiting seats and its free round draw from; "
+    "its snapshot, its answered seats and its stops stay unchanged. "
+    "It runs no free swarm, Flash swarm or paid ladder."
+)
+
+
+def report(state: dict, *, focused: bool = False) -> str:
+    """The selection the maintainer is shown; a focused run with history is shown what the report feeds."""
     available = state["availability"]
     lines = [
         f"Availability checked: {available['checked_at']}",
         f"Reachable: {', '.join(available['reachable']) or 'none'}",
-        f"Free swarm: {', '.join(state['free']['selected']) or 'none'}",
-        f"Flash swarm: {', '.join(state['paid']['flash']) or 'none'}",
-        f"Paid ladder: {', '.join(state['paid']['rungs']) or 'none'}",
     ]
+    if focused:
+        lines.append(FOCUSED_REPORT_LINE)
+    else:
+        lines.extend(
+            [
+                f"Free swarm: {', '.join(state['free']['selected']) or 'none'}",
+                f"Flash swarm: {', '.join(state['paid']['flash']) or 'none'}",
+                f"Paid ladder: {', '.join(state['paid']['rungs']) or 'none'}",
+            ]
+        )
     lines.extend(f"Unavailable: {model}: {reason}" for model, reason in available["failed"].items())
     lines.extend(f"Skipped: {model}: {reason}" for model, reason in available["skipped"].items())
     # A receipt of an older runner holds no warning list; its absence is no
@@ -1602,11 +1634,16 @@ def prepare(root: Path, change: str, runner) -> None:
         refusal = runner.lost_record_refusal(change, root, text)
         if refusal:
             raise runner.Refused(refusal)
-    # A maintainer's restart (ADR 0021, restart amendment) is the one way a run with history is prepared again.
-    if not runner.restarted_fresh(record, text) and (
-        runner.read_state(record, text) is not None or runner.rounds_run(record, text)
-    ):
-        raise runner.Refused("this review run already has history; preparation cannot reset its snapshot or stops.")
+    # A maintainer's restart (ADR 0021, restart amendment) is the one way a legacy run with history is
+    # prepared again. A focused run takes a fresh report for its free round and after its waiting stop
+    # (criteria 17 and 25): the report feeds only reachability, never its snapshot or stops.
+    history_refusal = runner.preparation_refusal(record, text)
+    if history_refusal is not None:
+        raise runner.Refused(history_refusal)
+    # A focused run with history is shown what this report feeds, never stages it does not run.
+    prior = None if runner.restarted_fresh(record, text) else runner.read_state(record, text)
+    focused = isinstance(prior, dict) and isinstance(prior.get("lenses_run"), dict)
+    # The loop's endpoint comes from the route registry (model-registry-routes).
     problem = runner.entry_problem(root, endpoint_name)
     if problem:
         raise runner.Refused(problem)
@@ -1712,7 +1749,7 @@ def prepare(root: Path, change: str, runner) -> None:
         # here (bead coding-harness-abra). A warning grants no admission.
         **terms_evidence,
     }
-    print(report(state))
+    print(report(state, focused=focused))
     for reason in state["availability"]["terms_skipped"]:
         print(f"Paid admission skipped: {reason}")
     if not runner.stages_of(state):

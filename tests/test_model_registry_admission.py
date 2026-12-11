@@ -241,12 +241,32 @@ def test_evidence_time_requires_nonempty_text(tmp_path: Path, value: object) -> 
         model_registry.load(registry_root(tmp_path, data))
 
 
-@pytest.mark.parametrize("target", ["explore", "review_loop", "nowhere"])
-def test_class_target_requires_route_step_or_research(tmp_path: Path, target: str) -> None:
+@pytest.mark.parametrize("target", [*model_registry.STEPS, "research_swarm"])
+def test_class_target_accepts_every_declared_step(tmp_path: Path, target: str) -> None:
     data = registry_data()
     data["steps"]["explore"]["by_class"]["bounded"] = target
-    with pytest.raises(model_registry.RegistryError, match=r"by_class.bounded.*route"):
+    try:
         model_registry.load(registry_root(tmp_path, data))
+    except model_registry.RegistryError as error:
+        pytest.fail(f"declared target {target!r} must load: {error}")
+
+
+def test_class_target_refuses_unknown_step(tmp_path: Path) -> None:
+    data = registry_data()
+    data["steps"]["explore"]["by_class"]["bounded"] = "nowhere"
+    with pytest.raises(model_registry.RegistryError, match=r"by_class.bounded"):
+        model_registry.load(registry_root(tmp_path, data))
+
+
+@pytest.mark.parametrize("target", [[], {"step": "review"}, 1, None])
+def test_class_target_refuses_non_string_with_named_error(tmp_path: Path, target: object) -> None:
+    data = registry_data()
+    data["steps"]["explore"]["by_class"]["bounded"] = target
+    try:
+        with pytest.raises(model_registry.RegistryError, match=r"steps\.explore\.by_class\.bounded"):
+            model_registry.load(registry_root(tmp_path, data))
+    except TypeError as error:
+        pytest.fail(f"non-string class target must raise a named RegistryError: {error}")
 
 
 def test_registry_resolution_returns_declared_records_without_dispatch(
@@ -827,3 +847,39 @@ def test_research_declaration_enforces_subscription_terms(tmp_path: Path) -> Non
     assert availability.research_declaration_problem(root, "glm-coding-plan", "glm-model"), (
         "research admitted an expired subscription"
     )
+
+
+@pytest.mark.parametrize(
+    ("path", "bad"),
+    [
+        (("endpunkte",), 5),
+        (("endpunkte", 0), 5),
+        (("endpunkte", 0, "modelle_terms"), []),
+        (("endpunkte", 0, "modelle_terms", "alpha"), 5),
+        (("endpunkte", 1, "modelle"), 5),
+        (("datenklassen",), []),
+    ],
+)
+def test_malformed_endpoint_shapes_are_named_before_admission_and_registry(tmp_path, path, bad):
+    data = declaration()
+    parent = data
+    for key in path[:-1]:
+        parent = parent[key]
+    parent[path[-1]] = bad
+    (tmp_path / "model-endpoints.yaml").write_text(yaml.safe_dump(data))
+    shutil.copy(REPO_ROOT / "model-registry.yaml", tmp_path / "model-registry.yaml")
+    name = str(path[0] if len(path) == 1 else path[-1])
+    try:
+        read = model_admission.read(tmp_path)
+        problem = model_admission.decide(read, GO, "alpha")
+    except (TypeError, AttributeError, KeyError) as error:
+        pytest.fail(f"malformed {name} must be refused by name, not raise {type(error).__name__}")
+    assert isinstance(problem, str) and name in problem
+    try:
+        model_registry.load(tmp_path)
+    except model_registry.RegistryError as error:
+        assert name in str(error)
+    except (TypeError, AttributeError, KeyError) as error:
+        pytest.fail(f"malformed {name} must be refused by name, not raise {type(error).__name__}")
+    else:
+        pytest.fail(f"malformed {name} must be refused")
