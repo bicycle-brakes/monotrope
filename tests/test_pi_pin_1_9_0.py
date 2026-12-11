@@ -53,7 +53,28 @@ def retained_records() -> dict:
     }
 
 
-def obsolete_model_problems(entry: dict) -> list[str]:
+def retained_record_lines(text: str) -> dict[str, list[str]]:
+    """Keep the literal record lines, excluding only the two permitted strike lines."""
+    root = yaml.compose(text)
+
+    def member(node: yaml.MappingNode, key: str) -> yaml.Node:
+        return next(value for name, value in node.value if name.value == key)
+
+    endpoints = member(root, "endpunkte")
+    entry = next(node for node in endpoints.value if member(node, "name").value == "opencode-go")
+    terms = member(entry, "modelle_terms")
+    lines = text.splitlines(keepends=True)
+    records = {}
+    for key, value in terms.value:
+        if key.value in STRUCK:
+            record = lines[key.start_mark.line : value.end_mark.line]
+            records[key.value] = [
+                line for line in record if not line.startswith(("        uebersprungen:", "        grund:"))
+            ]
+    return records
+
+
+def obsolete_model_problems(entry: dict, text: str | None = None) -> list[str]:
     """Criteria 6, 7, 14 as the problems found (form Q-9): a struck id lost its record, or its mark or reason.
 
     Since the one central list (model-registry-core Q-40) a record cannot leave its subgroups and stay;
@@ -63,13 +84,15 @@ def obsolete_model_problems(entry: dict) -> list[str]:
     terms = entry.get("modelle_terms") or {}
     problems = []
     retained = retained_records()
+    original_lines = retained_record_lines(base_text())
+    current_lines = retained_record_lines(text if text is not None else (ROOT / "model-endpoints.yaml").read_text())
     for model, question in STRUCK.items():
         record = terms.get(model)
         if not isinstance(record, dict) or not record.get("gelesen"):
             problems.append(f"{model}: its retained terms record is gone")
             continue
         reading = {key: value for key, value in record.items() if key not in ("uebersprungen", "grund")}
-        if reading != retained[model]:
+        if reading != retained[model] or current_lines.get(model) != original_lines.get(model):
             problems.append(f"{model}: retained reading changed")
         if str(record.get("uebersprungen")) != STRUCK_ON:
             problems.append(f"{model}: not marked uebersprungen since {STRUCK_ON}")
@@ -211,3 +234,18 @@ def test_shared_free_policy_guard(monkeypatch: pytest.MonkeyPatch, fault: str) -
         else:
             base = "https://untrusted.invalid/v1"
     assert _admitted_free(_erklaerung(), base=base) == list(NEW_FREE_IDS)
+
+
+@pytest.mark.parametrize("model", STRUCK)
+@pytest.mark.parametrize("fault", ["quoting", "spacing"])
+def test_retained_record_text_guard(model: str, fault: str) -> None:
+    text = (ROOT / "model-endpoints.yaml").read_text(encoding="utf-8")
+    if os.getenv("STAGE2_PLANT_FAULT") == "1":
+        marker = f"      {model}:\n"
+        before, after = text.split(marker, 1)
+        if fault == "quoting":
+            after = after.replace('gelesen: "2026-11-14"', "gelesen: '2026-11-14'", 1)
+        else:
+            after = after.replace("purposes: [", "purposes:  [", 1)
+        text = before + marker + after
+    assert obsolete_model_problems(_assessment_entry(), text) == []

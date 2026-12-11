@@ -1052,7 +1052,7 @@ Stage-2 call, 2026-12-11: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MINOR | SPEC | base | tests/test_pi_pin_1_9_0.py::retained_records, tests/test_pi_pin_1_9_0.py::obsolete_model_problems | The retained-record check compares parsed YAML values, so changing a protected line’s quoting or spacing passes even though the criterion permits changes only to the skip date and reason lines. Mechanism: parsed-record-comparison; Choke point: obsolete_model_problems (criterion 7) | Codex | taken — guard test — criterion 7 permits changes only to the skip date and reason lines of a retained record; the check compares the text lines of each retained record with the record on main at the merge base, not parsed YAML values, so a changed quoting or spacing of a protected line is red | no |
+| P6-1 | MINOR | SPEC | base | tests/test_pi_pin_1_9_0.py::retained_records, tests/test_pi_pin_1_9_0.py::obsolete_model_problems | The retained-record check compares parsed YAML values, so changing a protected line’s quoting or spacing passes even though the criterion permits changes only to the skip date and reason lines. Mechanism: parsed-record-comparison; Choke point: obsolete_model_problems (criterion 7) | Codex | fixed — guard test — tests/test_pi_pin_1_9_0.py::test_retained_record_text_guard | no |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
@@ -1208,3 +1208,7 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-11: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1600 files, 7729 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1600 files, 7732 commits, 12 rules.
+
+Runner restoration, 2026-12-11: repair · attempt 1 · route codex — lifecycle fields: plans/changes/pi-pin-1-8-0/plan.md, plans/changes/pi-pin-1-8-0/spec.md — unchanged
