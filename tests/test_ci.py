@@ -1375,10 +1375,26 @@ def _merge_group_summary_findings(doc: dict) -> list[str]:
     if run is None or placeholder not in run:
         findings.append("the summary step does not read the matrix job's result")
         return findings
-    for result, code in (("success", 0), ("failure", 1), ("cancelled", 1), ("skipped", 1)):
-        done = subprocess.run(["sh", "-c", run.replace(placeholder, result)], capture_output=True, text=True)
+    # Every job the summary needs has its own placeholder ([DETAIL] S4-1 of
+    # supervisor-skeleton): the green case sets all of them to `success`, and a
+    # bad result is tried on one job at a time while the others stay green.
+    needs = job.get("needs") or []
+    ids = [needs] if isinstance(needs, str) else [str(n) for n in needs]
+
+    def filled(results: dict[str, str]) -> str:
+        text = run
+        for job_id, result in results.items():
+            text = text.replace("${{ needs." + job_id + ".result }}", result)
+        return text
+
+    cases = [("success", None, 0)]
+    cases += [(result, job_id, 1) for job_id in ids for result in ("failure", "cancelled", "skipped")]
+    for result, bad_id, code in cases:
+        results = {job_id: (result if job_id == bad_id else "success") for job_id in ids}
+        done = subprocess.run(["sh", "-c", filled(results)], capture_output=True, text=True)
         if done.returncode != code:
-            findings.append(f"the summary step ends {result!r} with exit {done.returncode}, expected {code}")
+            where = f" on `{bad_id}`" if bad_id else ""
+            findings.append(f"the summary step ends {result!r}{where} with exit {done.returncode}, expected {code}")
     return findings
 
 
@@ -1489,19 +1505,24 @@ def test_the_schema_rejects_a_malformed_interpreter_list(
 def test_repository_gate_schema_is_v3() -> None:
     """Final activation test of verify-cheap-first (criteria 1 and 10 of its spec).
 
-    The real gate list declares schema 3 with a cost on every gate: pytest and
-    the kit probe are the minutes class, every other current gate seconds. The
-    obsolete claim that pytest must run first locally is gone — the declared
-    cost order replaced it. And once schema 3 is active, a version-2 list is
-    rejected, not accepted.
+    The real gate list declares a cost on every gate: pytest, the kit probe and
+    the supervisor's platform legs are the minutes class, every other current
+    gate seconds. The obsolete claim that pytest must run first locally is gone
+    — the declared cost order replaced it. And once schema 3 is active, a
+    version-2 list is rejected, not accepted.
+
+    The name is kept because the archived verify-cheap-first ledger names it.
+    Since the supervisor-skeleton change (bead coding-harness-a6ns.10, [DETAIL]
+    S1-2) the list is at schema 4, which adds `runners` and `workdir`.
     """
     doc = yaml.safe_load(ci_gates.GATE_FILE.read_text(encoding="utf-8"))
-    assert doc["schema_version"] == 3, doc.get("schema_version")
+    assert doc["schema_version"] == 4, doc.get("schema_version")
     kosten = {g["id"]: g.get("cost") for g in doc["gates"]}
     assert set(kosten.values()) == {"seconds", "minutes"}, kosten
     assert kosten["pytest"] == "minutes", "pytest is the minutes class of the duration baseline (2026-11-05)"
     assert kosten["leerprobe"] == "minutes", "the kit probe is the minutes class"
-    uebrig = {gid: cost for gid, cost in kosten.items() if gid not in ("pytest", "leerprobe")}
+    assert kosten["supervisor-platforms"] == "minutes", "three hosted cargo builds are the minutes class"
+    uebrig = {gid: cost for gid, cost in kosten.items() if gid not in ("pytest", "leerprobe", "supervisor-platforms")}
     assert set(uebrig.values()) == {"seconds"}, uebrig
     pytest_gate = next(g for g in doc["gates"] if g["id"] == "pytest")
     assert "runs it first" not in pytest_gate["reason"], "the obsolete pytest-order claim must go with schema 3"

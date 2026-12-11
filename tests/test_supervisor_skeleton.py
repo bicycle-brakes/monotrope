@@ -81,6 +81,8 @@ def test_cargo_output_is_ignored() -> None:
 def test_every_runners_gate_names_an_existing_crate() -> None:
     """A typo in a runners gate's workdir is red here, never a silently skipped (green) leg."""
     assert (CRATE / "Cargo.toml").is_file()
+    # The committed gate list declares the platform gate: without it the loop below checks nothing.
+    assert [gate["id"] for gate in ci_gates.gates() if gate["runners"]] == ["supervisor-platforms"]
     for gate in ci_gates.gates():
         if gate["runners"]:
             assert (REPO_ROOT / gate["workdir"] / "Cargo.toml").is_file(), gate["workdir"]

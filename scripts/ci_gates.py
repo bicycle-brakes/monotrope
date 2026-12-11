@@ -380,12 +380,6 @@ OHNE_AUFRUFER: dict[str, str] = {
         "its first call (an uncleared endpoint refuses, a skipped paid model is named); "
         "tests/test_stage2.py runs it through the review-loop verb"
     ),
-    "supervisor_leg.py": (
-        "Interim entry (bead coding-harness-a6ns.10): the generated runners job of the gate "
-        "`supervisor-platforms` calls it; until the orchestrator declares that gate and regenerates "
-        "ci.yml it has no caller. Strike this entry in that same bootstrap commit; "
-        "tests/test_supervisor_skeleton.py runs the script"
-    ),
     "check_review_formalities.py": (
         "Changed-line formalities gate of review-fewer-rounds; its registration in "
         "decisions/gates.yaml follows with that change's orchestrator bootstrap, until then it has "
