@@ -1167,3 +1167,24 @@ Notice: the data terms of beam-free expire on 2026-12-14 (3 days left).
 Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
 
 Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1599 files, 7660 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1599 files, 7668 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `scripts/stage2.py` +22 -8
+> - `tests/test_stage2.py` +47 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/runner-call-time-limits/plan.md, plans/changes/runner-call-time-limits/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure
+> - L5-3: the anchors' runs show 2 distinct failing case(s), but the Where cell lists 3 places; every place needs its own failing case on the baseline or planted run
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/runner-call-time-limits/attempt-1-20261211T113403773560Z-09f5286b.md
+> ```
+
+Stage-2 call, 2026-12-11: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1599 files, 7675 commits, 12 rules.
+
+Runner restoration, 2026-12-11: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/runner-call-time-limits/plan.md, plans/changes/runner-call-time-limits/spec.md — unchanged

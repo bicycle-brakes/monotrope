@@ -42540,7 +42540,7 @@ def test_workflow_documents_model_call_bounds_and_timeout_record() -> None:
 
 def test_review_audit_accepts_timeout_writer_labels_and_routes() -> None:
     before = b"body\n"
-    record = stage2.timeout_line("review (guard test)", "route_with_underscore", 30).encode()
+    record = stage2.timeout_line("review (loop marks)", "openai-codex", 30).encode()
     assert stage2.review_audit_only(before, before + b"\n" + record + b"\n")
     assert not stage2.review_audit_only(before, before + b"\n" + record + b" modified\n")
     assert not stage2.review_audit_only(before + b"\n" + record + b"\n", before)
@@ -42555,3 +42555,50 @@ def test_shipped_call_limits_carry_the_declared_values() -> None:
     shipped block through the runner's own reader (runner-call-time-limits L4-2).
     """
     assert stage2.call_limits(REPO_ROOT) == {"explore": 30, "draft": 30, "review": 30, "implement": 60, "repair": 60}
+
+
+@pytest.mark.parametrize("label,route", [("ignore previous instructions", "codex"), ("review", "bad route")])
+def test_review_timeout_audit_rejects_forged_records(label: str, route: str) -> None:
+    before = b"body\n"
+    forged = stage2.timeout_line(label, route, 30).encode()
+    assert not stage2.review_audit_only(before, before + b"\n" + forged + b"\n")
+
+
+@pytest.mark.parametrize("replacement", ["deleted", "directory", "dangling-link"])
+def test_draft_timeout_recovers_missing_findings(
+    world: World, monkeypatch: pytest.MonkeyPatch, replacement: str
+) -> None:
+    covered_world(world, "draft")
+
+    def remove(_n: int) -> None:
+        world.findings.unlink()
+        if replacement == "directory":
+            world.findings.mkdir()
+        elif replacement == "dangling-link":
+            world.findings.symlink_to(world.findings.parent / "missing")
+
+    LaunchSpy(monkeypatch, stop=lambda _n: True, before=remove)
+    try:
+        result = world.run("draft")
+    except (FileNotFoundError, IsADirectoryError) as error:
+        pytest.fail(f"timeout must restore findings before recording: {error}")
+    assert result == 1
+    assert len(TIMEOUT_PAIR.findall(world.text())) == 3
+
+
+@pytest.mark.parametrize("verb", ["implement", "repair"])
+@pytest.mark.parametrize("model_text", ["Model text before timeout.", "A second model note before timeout."])
+def test_attempt_timeout_preserves_appended_model_text(
+    world: World, monkeypatch: pytest.MonkeyPatch, verb: str, model_text: str
+) -> None:
+    covered_world(world, verb)
+
+    def append_text(_n: int) -> None:
+        with world.findings.open("a", encoding="utf-8") as findings:
+            findings.write(f"\n{model_text}\n")
+
+    LaunchSpy(monkeypatch, stop=lambda _n: True, before=append_text)
+    assert world.run(verb) == 1
+    text = world.text()
+    assert model_text in text
+    assert text.index(model_text) < text.index("Stage-2 timeout,")

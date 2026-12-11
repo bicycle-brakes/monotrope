@@ -3575,10 +3575,24 @@ def covered_call(root: Path, destination: Path, label: str, route: str, verb: st
             yield
     except CallTimedOut as error:
         refuse_unsafe_recovery(root, destination)
-        if not destination.read_bytes().startswith(before):
-            restore_work_input(root, destination, before)
+        restore_timeout_prefix(root, destination, before)
         record_timeout(destination, label, route, error)
         raise
+
+
+def restore_timeout_prefix(root: Path, destination: Path, before: bytes) -> None:
+    """Keep appended text only when the trusted prefix and a safe leaf remain intact."""
+    try:
+        intact = (
+            not destination.is_symlink()
+            and destination.is_file()
+            and destination.stat().st_nlink == 1
+            and destination.read_bytes().startswith(before)
+        )
+    except OSError:
+        intact = False
+    if not intact:
+        restore_work_input(root, destination, before)
 
 
 def timed_launch(
@@ -6106,8 +6120,8 @@ def review_audit_only(before: bytes, after: bytes) -> bool:
     timeout_shape = re.escape(TIMEOUT_LINE_FORMAT)
     for placeholder, pattern in {
         "date": r"\d{4}-\d{2}-\d{2}",
-        "label": r"[^\r\n]+?",
-        "route": r"[^\r\n]+?",
+        "label": r"(?:explore|draft|implement|repair|review(?: \((?:loop marks|language retry)\))?)",
+        "route": r"[a-z0-9-]+",
         "minutes": r"[1-9]\d*",
     }.items():
         timeout_shape = timeout_shape.replace(re.escape("{" + placeholder + "}"), pattern)
@@ -14876,11 +14890,11 @@ def run_attempts(
                 raise
             if timed:
                 # The timed-out call's record, the first runner record after its call line, is
-                # written only once the recovery preflight above has passed; the restore below
-                # puts it back on top of the snapshot like every runner record of the attempt.
-                restore_attempt_input(ctx.findings, findings_before)
+                # written only once the recovery preflight above has passed. Preserve appended
+                # model text when the call-line prefix is intact, as for other covered calls.
+                restore_timeout_prefix(root, ctx.findings, findings_before)
                 write(timeout_line(verb, route, timed[0].minutes))
-            if kept is not None:
+            if kept is not None and not timed:
                 # The refusal above stands ahead of every write: after it nothing is written,
                 # so a record from before the refusal simply remains (criterion 4).
                 restore_attempt_input(ctx.findings)
