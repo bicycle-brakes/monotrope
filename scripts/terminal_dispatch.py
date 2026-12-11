@@ -17,6 +17,10 @@ from pathlib import Path
 
 SCRIPT_NAME = "terminal-session.applescript"
 OSASCRIPT_TIMEOUT = 30.0
+# Terminal's input line takes 1,024 bytes including the terminating newline, so a typed command takes 1,023.
+# The one owner of this bound: both launch paths inherit it, and tests read it from here.
+TERMINAL_LINE_BYTES = 1024
+TYPED_COMMAND_LIMIT = TERMINAL_LINE_BYTES - 1
 
 # The fixed AppleScript source. The shell command arrives as argv data and is
 # never spliced into this text, so prompt content cannot become AppleScript.
@@ -24,7 +28,17 @@ APPLESCRIPT = 'on run argv\ntell application "Terminal"\nactivate\ndo script (it
 
 
 def dispatch(terminal: str, script: Path, command: str, timeout: float = OSASCRIPT_TIMEOUT) -> tuple[bool, str]:
-    """Hand the one command line to Terminal as argv data. Returns (accepted, why-not)."""
+    """Hand the one command line to Terminal as argv data. Returns (accepted, why-not).
+
+    A command over `TYPED_COMMAND_LIMIT` UTF-8 bytes is refused here, before `osascript` starts: Terminal would
+    drop the excess and the shell would run a truncated line while the dispatch still read as accepted.
+    """
+    size = len(command.encode("utf-8", errors="surrogatepass"))
+    if size > TYPED_COMMAND_LIMIT:
+        return False, (
+            f"the command is {size} UTF-8 bytes; Terminal takes at most {TYPED_COMMAND_LIMIT} per line "
+            f"({TERMINAL_LINE_BYTES} with the newline), so nothing was dispatched"
+        )
     try:
         done = subprocess.run(
             [terminal, str(script), command],

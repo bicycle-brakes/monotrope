@@ -24,27 +24,28 @@ as the working one), a model the declaration does not clear for a session
 transport, a handover that is missing, empty, unreadable, oversized, NUL-bound
 or resolving outside the worktree, a missing CLI or `osascript`, a Pi that is not
 the pinned version, a policy extension that did not load, an initial Go model
-whose checked binding the record and the pinned catalog cannot establish, and a leak check that cannot measure or is not
-clean - scanned once after the handover is read and a second time immediately
-before the window opens.
+whose checked binding the record and the pinned catalog cannot establish, a prompt over 32 KiB, a launch file whose
+content passes 64 KiB once quoted, a typed command over 1,023 UTF-8 bytes, a launch path with a control byte or
+bytes that are not valid UTF-8, a launch-line tool (`/bin/sh`, `/bin/cat`, `/bin/rm`, `shasum`, `cut`) that is
+missing, and a leak check that cannot measure or is not clean - scanned once after the handover is read and a
+second time immediately before the window opens.
 
 **What acceptance means.** Exit 0 says Terminal took the command, nothing
 more: whether the CLI started, signed in or answered shows in the new window.
 A dispatch that Terminal refuses exits 1 and says so in the audit.
 
-**How the prompt travels.** Terminal is told one short command, at most 1,023
-UTF-8 bytes (its input line takes 1,024 including the newline), with no prompt
-text or environment in it: `/bin/sh -c` verifies the SHA-256 digest of the
-local launch file, a literal of that line, then runs the launch file. The
-launch file `terminal-session.sh`, mode 0700 in the attempt's owner-only
-private directory under the gitignored `.stage2-sessions/`, holds the whole
-quoted command, so the checked first prompt (at most 32 KiB) arrives as one
-CLI argument; its content is bounded at 64 KiB. It holds the prompt but no
-copied credential. A refused or failed attempt removes the directory, an
-accepted one keeps it for the session to load. The policy extension bounds Pi's file tools and asks before a
-few shell commands; it is a configuration, not confinement at the operating-system
-level, and a Pi session signs in with the maintainer's own Pi agent directory, which
-the runner neither reads nor writes.
+**How the prompt travels.** Terminal is told one short command and the CLI
+starts from a prompt-bearing launch file, `terminal-session.sh`, mode 0700 in
+the attempt's owner-only private directory under `.stage2-sessions/`. The
+launch file removes itself when the window runs it, so it cannot be replayed
+without the runner. The limits, the digest check, the lifecycle and what the
+audit line records are stated once, in `docs/WORKFLOW.md` ("The interactive
+session"); this file's constants (`PROMPT_LIMIT`, `LAUNCH_FILE_LIMIT`,
+`terminal_dispatch.TYPED_COMMAND_LIMIT`, `DIGEST_BITS`) own the numbers. The policy
+extension bounds Pi's file tools and asks before a few shell commands; it is a
+configuration, not confinement at the operating-system level, and a Pi session
+signs in with the maintainer's own Pi agent directory, which the runner neither
+reads nor writes.
 """
 
 from __future__ import annotations
@@ -71,11 +72,19 @@ SESSION_ROOT = ".stage2-sessions"
 PROMPT_LIMIT = 32 * 1024
 # The launch file holds the whole quoted command, prompt included; its exact content is bounded here.
 LAUNCH_FILE_LIMIT = 64 * 1024
-# Terminal's input line takes 1,024 bytes including the terminating newline, so the typed command takes 1,023.
-TYPED_COMMAND_LIMIT = 1023
+# Terminal's typed-line ceiling has one owner, the shared dispatch, which also refuses an over-long command.
+TYPED_COMMAND_LIMIT = terminal_dispatch.TYPED_COMMAND_LIMIT
 LAUNCHER_NAME = "terminal-session.sh"
+# The tools the typed line and the launch file run, all absolute; `executables` refuses before dispatch
+# when one is missing, so a window never opens on a line that cannot work.
+SH = "/bin/sh"
+CAT = "/bin/cat"
+RM = "/bin/rm"
 SHASUM = "/usr/bin/shasum"
 CUT = "/usr/bin/cut"
+# The one owner of the digest algorithm and width: the runner hashes with it and the typed line compares with it.
+DIGEST_BITS = 256
+DIGEST_HEX = DIGEST_BITS // 4
 CLI_TIMEOUT = 30.0
 
 # The one Terminal dispatch, shared with `/night` through
@@ -271,6 +280,9 @@ def handover_prompt(ctx, handover: str | None, runner) -> tuple[str, str]:
 def executables(transport: str, runner) -> tuple[str, str]:
     """The resolved CLI and osascript. A missing executable refuses before any dispatch (exit 2).
 
+    The same holds for every tool the launch line runs (`/bin/sh`, `/bin/cat`, `/bin/rm`, `shasum`, `cut`):
+    a window never opens on a line that could not work.
+
     Pi comes only from the repository wrapper (ADR 0019): the runner's own
     pinned install, checked against the manifest - never the `pi` on PATH.
     Codex stays a PATH lookup, and osascript is the only way a window opens.
@@ -289,6 +301,9 @@ def executables(transport: str, runner) -> tuple[str, str]:
     terminal = shutil.which("osascript")
     if terminal is None:
         raise runner.Refused("osascript is not on PATH; session dispatch needs macOS Terminal.")
+    for tool in (SH, CAT, RM, SHASUM, CUT):
+        if not (Path(tool).is_file() and os.access(tool, os.X_OK)):
+            raise runner.Refused(f"{tool} is missing or not executable; the launch line needs it; no session starts.")
     return cli, terminal
 
 
@@ -465,9 +480,12 @@ def confirm_binding(root: Path, cli: str, extension: Path, bare: str, runner) ->
 
 
 def prepare(root: Path, transport: str, cli: str, runner) -> Path:
-    """A fresh private directory under `.stage2-sessions/`: the fixed AppleScript and, for Pi, the policy extension.
+    """A fresh owner-only (mode 0700) directory `<transport>-<attempt id>` under `.stage2-sessions/`.
 
-    Nothing user-owned is written or replaced; a preparation failure removes only what this call created.
+    The mode is forced before any content is written, whatever the umask says. The directory then gets the fixed
+    AppleScript and, for Pi, the policy extension; the launch file follows in `run`. The attempt id in the name is
+    the one the audit line carries. Nothing user-owned is written or replaced: a preparation failure removes only
+    what this call created, and an attempt path that already exists is refused, never deleted.
     """
     base = root / SESSION_ROOT
     if base.is_symlink() or (base.exists() and not base.is_dir()):
@@ -477,6 +495,12 @@ def prepare(root: Path, transport: str, cli: str, runner) -> Path:
     private = base / f"{transport}-{uuid.uuid4().hex[:12]}"
     try:
         private.mkdir(parents=True)
+    except FileExistsError as error:
+        # Not created by this call: it may be the user's own, so it stays untouched.
+        raise runner.Refused(f"the session directory {private} already exists; it is left as it is.") from error
+    except OSError as error:
+        raise runner.Refused(f"the session directory {private} could not be created: {error}") from error
+    try:
         # Owner-only before any content is written, whatever the umask says.
         private.chmod(0o700)
     except OSError as error:
@@ -540,25 +564,35 @@ def cli_argv(transport: str, root: Path, cli: str, model: str, prompt: str, exte
     ]
 
 
-def terminal_command(root: Path, env: dict[str, str], argv: list[str]) -> str:
-    """One shell line. `cd`, the `/usr/bin/env -i` assignments and every argument are quoted separately, so
-    paths and prompt text stay data: quotes, substitutions and newlines in them execute nothing extra. The
-    absolute `env` does not depend on the PATH it is about to replace; `argv` already starts with the CLI.
+def launch_file_content(root: Path, env: dict[str, str], argv: list[str]) -> str:
+    """The launch file's content: a line that removes the file, then the one command that starts the CLI.
+
+    The first line deletes the file as the shell begins reading it (`$0` is its path; the open file stays
+    readable), so a launch file that has run cannot be replayed without the runner. `cd`, the `/usr/bin/env -i`
+    assignments and every argument are quoted separately, so paths and prompt text stay data: quotes,
+    substitutions and newlines in them execute nothing extra. The absolute `env` does not depend on the PATH it
+    is about to replace; `argv` already starts with the CLI.
     """
     assignments = [f"{shlex.quote(key)}={shlex.quote(value)}" for key, value in sorted(env.items())]
-    return " ".join(
+    command = " ".join(
         ["cd", shlex.quote(str(root)), "&&", "exec", "/usr/bin/env", "-i", *assignments]
         + [shlex.quote(argument) for argument in argv]
     )
+    return f'{RM} -f -- "$0"\n{command}'
 
 
 def write_launcher(private: Path, content: str, runner) -> tuple[Path, str]:
-    """Write the exact launch-file content, mode 0700, and return it with its SHA-256 digest.
+    """Write the exact launch-file content, mode 0700, and return it with its digest (`DIGEST_BITS`).
 
-    The content is the whole quoted command, prompt included, with no wrapper bytes; its UTF-8 size is bounded
-    by `LAUNCH_FILE_LIMIT` and anything longer refuses before the file exists.
+    The content is the whole launch file, prompt included, with no wrapper bytes; its UTF-8 size is bounded
+    by `LAUNCH_FILE_LIMIT` and anything longer, or not encodable as UTF-8, refuses before the file exists.
     """
-    data = content.encode("utf-8")
+    try:
+        data = content.encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise runner.Refused(
+            f"the launch file content is not valid UTF-8 ({error.reason}); no session starts."
+        ) from error
     if len(data) > LAUNCH_FILE_LIMIT:
         raise runner.Refused(
             f"the launch file content is {len(data)} UTF-8 bytes; the launch transport takes at most {LAUNCH_FILE_LIMIT}."
@@ -575,25 +609,30 @@ def write_launcher(private: Path, content: str, runner) -> tuple[Path, str]:
             os.close(fd)
     except OSError as error:
         raise runner.Refused(f"the launch file {launcher} could not be written: {error}") from error
-    return launcher, hashlib.sha256(data).hexdigest()
+    return launcher, hashlib.new(f"sha{DIGEST_BITS}", data).hexdigest()
 
 
-def typed_command(launcher: Path, digest: str, runner) -> str:
-    """The one short line Terminal is told to type: verify the recorded digest, then run the launcher.
+def terminal_command(launcher: Path, digest: str, runner) -> str:
+    """The one short line Terminal is told to type: verify the recorded digest, then run the launch file.
 
     The body is single-quoted POSIX sh grammar, so zsh, bash and fish pass it to `/bin/sh` unchanged. The digest
-    is a literal of this line, which no process can rewrite from the launcher's side; the path is data after the
-    body, so quotes in it execute nothing. An unreadable, missing or changed launcher fails the comparison and
-    nothing starts. A change between this check and the execution is not excluded.
+    is a literal of this line, which no process can rewrite from the launch file's side; the path is data after
+    the body, so quotes in it execute nothing. The check first requires a regular file, so a FIFO or a device put
+    in its place cannot block the read; a missing, unreadable, non-regular or changed launch file fails the
+    comparison and nothing starts. A change between this check and the execution is not excluded.
     """
     text = str(launcher)
+    try:
+        text.encode("utf-8")
+    except UnicodeEncodeError as error:
+        raise runner.Refused(f"the launch file path is not valid UTF-8 ({error.reason}); no session starts.") from error
     if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in text):
         raise runner.Refused("the launch file path contains a control byte; the terminal line editor would act on it.")
     body = (
-        f'[ "$(/bin/cat "$1" | {SHASUM} -a 256 | {CUT} -c1-64)" = {digest} ] '
-        '|| { echo "launcher digest check failed" >&2; exit 1; }; exec /bin/sh "$1"'
+        f'[ -f "$1" ] && [ "$({CAT} "$1" | {SHASUM} -a {DIGEST_BITS} | {CUT} -c1-{DIGEST_HEX})" = {digest} ] '
+        f'|| {{ echo "launcher digest check failed" >&2; exit 1; }}; exec {SH} "$1"'
     )
-    command = f"/bin/sh -c {shlex.quote(body)} sh {shlex.quote(text)}"
+    command = f"{SH} -c {shlex.quote(body)} sh {shlex.quote(text)}"
     size = len(command.encode("utf-8"))
     if size > TYPED_COMMAND_LIMIT or "\n" in command:
         raise runner.Refused(
@@ -612,12 +651,27 @@ def dispatch(terminal: str, script: Path, command: str) -> tuple[bool, str]:
 # ---------------------------------------------------------------------------
 
 
-def audit_line(runner, attempt: str, selection: str, endpoint: tuple[str, str, None], source: str, result) -> str:
-    """One line with the date, the launch facts and the counts the scan measured - pending until dispatch."""
+def audit_line(
+    runner,
+    attempt: str,
+    selection: str,
+    endpoint: tuple[str, str, None],
+    source: str,
+    result,
+    launcher: Path,
+    digest: str,
+) -> str:
+    """One line with the date, the launch facts and the counts the scan measured - pending until dispatch.
+
+    It names the launch file and its expected digest, and says the window reads the file once and removes it:
+    an accepted dispatch is not a started session while that file is still needed, so it must not be cleaned
+    away (`.stage2-sessions/`) before the window has run it.
+    """
     return (
         f"Stage-2 session, {runner.today()}: attempt {attempt} · model {selection} · endpoint {endpoint[0]} · "
         f"handover {source} · leak check clean over {result.files} files, {result.commits} commits, "
-        f"{result.rules} rules · dispatch pending."
+        f"{result.rules} rules · launch file {launcher} (sha{DIGEST_BITS} {digest}), needed until the window "
+        "has run and removed it · dispatch pending."
     )
 
 
@@ -628,7 +682,9 @@ def write_pending(ctx, runner, line: str, producer: str) -> None:
             ctx.findings.write_text(runner.findings_header(ctx, producer), encoding="utf-8")
         runner.append(ctx.findings, line)
     except OSError as error:
-        raise runner.CallFailed(f"the pending audit could not be written: {error}; no session starts.") from error
+        raise runner.CallFailed(
+            f"the pending audit could not be written: {error}; no session starts and its launch file is removed."
+        ) from error
 
 
 def finalize(ctx, runner, attempt: str, status: str) -> None:
@@ -684,6 +740,11 @@ def run(root: Path, change: str, model: str, handover: str | None, runner) -> No
             f"the prompt is {len(prompt.encode('utf-8'))} UTF-8 bytes; a session takes at most {PROMPT_LIMIT}."
         )
     cli, terminal = executables(transport, runner)
+    for label, value in (("worktree path", str(root)), ("CLI path", cli)):
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            raise runner.Refused(f"the {label} is not valid UTF-8; the launch file cannot carry it.") from None
     if transport == "pi":
         if prompt.startswith("@"):
             raise runner.Refused(
@@ -719,19 +780,20 @@ def run(root: Path, change: str, model: str, handover: str | None, runner) -> No
         # The launch file is prepared before the second scan, which stays immediately before audit and dispatch.
         launcher, digest = write_launcher(
             private,
-            terminal_command(
+            launch_file_content(
                 root,
                 runner.foreign_env({}),
                 cli_argv(transport, root, cli, selection, prompt, private / POLICY_FILE),
             ),
             runner,
         )
-        command = typed_command(launcher, digest, runner)
+        command = terminal_command(launcher, digest, runner)
         result = runner.checked_prompt(ctx, endpoint, prompt)
-        attempt = uuid.uuid4().hex[:12]
+        # One id for the directory name and the audit line: a reader finds the file from the line.
+        attempt = private.name.removeprefix(f"{transport}-")
 
         def send():
-            line = audit_line(runner, attempt, selection, endpoint, source, result)
+            line = audit_line(runner, attempt, selection, endpoint, source, result, launcher, digest)
             if address_notice:
                 line = f"Address notice: {address_notice}\n\n{line}"
             write_pending(ctx, runner, line, producer)
@@ -753,5 +815,7 @@ def run(root: Path, change: str, model: str, handover: str | None, runner) -> No
     finalize(ctx, runner, attempt, "accepted")
     print(
         f"session: Terminal accepted the launch of {selection} in {root} (attempt {attempt}); acceptance is "
-        "not a statement about the CLI, the login or the model - what follows shows in the new window."
+        "not a statement about the CLI, the login or the model - what follows shows in the new window. "
+        f"The launch file {launcher} stays until that window has run and removed it; do not clean "
+        f"{SESSION_ROOT}/ before."
     )

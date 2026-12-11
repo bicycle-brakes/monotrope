@@ -35,7 +35,8 @@ was recorded. The interview's answered skip permits this transport repair.
 
 1. **Implementer: `scripts/stage2_session.py`.** Add a fixed launcher name
    `terminal-session.sh` and a 1,024-byte typed-line budget including the
-   terminating newline. Keep `cli_argv` and the quoting in `terminal_command`:
+   terminating newline. Keep `cli_argv` and the quoting in `launch_file_content`
+   (the launch file's content; `terminal_command` names the short typed line):
    write its existing
    `cd ... && exec /usr/bin/env -i ... <argv>` body into the launcher instead
    of sending it through Terminal. Use `/bin/sh <quoted absolute launcher>`
@@ -142,9 +143,16 @@ unchanged; existing Go/Pi/audit tests verify the shared route without edits.
 No new production script or CI caller is introduced: the launcher is per-attempt
 runtime data invoked through the already-covered session entry point.
 
+## Runner route — 2026-12-11
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-11-22 03:25:20–03:27:49 UTC, 149 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-11-22 03:34:25–03:36:10 UTC, 105 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-10 22:47:41–22:52:48 UTC, 307 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
 2026-12-10 22:53:15–22:59:50 UTC, 395 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-11 13:07:33–13:08:45 UTC, 72 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-11 13:09:10–13:10:20 UTC, 70 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-11 13:10:46–13:38:00 UTC, 1634 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner

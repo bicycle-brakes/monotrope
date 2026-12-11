@@ -1879,9 +1879,8 @@ the pin check and the confirm-load, like the dispatch itself, go through the
 wrapper (ADR 0019), never a global `pi`. `--handover <path>` names another
 handover inside the worktree; without it the change's own `handover.md` under
 `plans/changes/<change>/` is the first prompt. The file must be a readable,
-nonempty UTF-8 regular file inside the dedicated worktree; the prompt is bounded
-at 32 KiB, the launch file's content at 64 KiB and the command typed into
-Terminal at 1,023 UTF-8 bytes (see the launch files below).
+nonempty UTF-8 regular file inside the dedicated worktree; the transport's
+byte limits are stated once, in the launch-files paragraph below.
 
 A session runs only in the change's own dedicated worktree
 (`<main checkout>/.claude/worktrees/<change>`, attached branch, that directory
@@ -1924,19 +1923,34 @@ One audit line goes into the change's `findings.md` per attempt, first with
 (the file's `updated:` date follows the write; no other line changes) Accepted means Terminal took the command, nothing
 more: whether the CLI started, authenticated or answered shows in the new
 window, and a missing CLI or `osascript` is refused beforehand as a
-prerequisite. Terminal is told one short command, at most 1,023 UTF-8 bytes
-(its input line takes 1,024 including the newline), with no prompt text and no
-environment values in it: it verifies the SHA-256 digest of the local launch
-file, which the typed line itself carries, and only then runs that file. The
-runner's launch files live in a fresh owner-only private directory under the
-gitignored `.stage2-sessions/` in the worktree; they carry the AppleScript, the
-prompt-bearing launch file `terminal-session.sh` (mode 0700, the whole quoted
-command, its content at most 64 KiB, so the first prompt of at most 32 KiB
-arrives as one CLI argument) and, for Pi, the policy extension; they hold the
-prompt but no copied credential. A change to the launch file between the digest
-check and its execution is not excluded. A refused or failed attempt, or one
-stopped before the dispatch, removes its directory, an accepted one keeps it for the session to load, and
-nothing user-owned there is ever written or deleted. The runner reads no
+prerequisite, as is a missing tool of the launch line (`/bin/sh`, `/bin/cat`,
+`/bin/rm`, `shasum`, `cut`). Terminal is told one short command, at most 1,023
+UTF-8 bytes (its input line takes 1,024 including the newline), with no prompt
+text and no environment values in it: it first requires the launch file to be a
+regular file, verifies its SHA-256 digest, which the typed line itself carries,
+and only then runs that file. The limits are refusal bounds, checked before
+anything is dispatched: a prompt over 32 KiB, a launch file whose content passes
+64 KiB once quoted, a typed command over 1,023 bytes and a launch path with a
+control byte or bytes that are not valid UTF-8 are each refused with exit 2 and
+a reason; within them the first prompt arrives as one CLI argument. The shared
+Terminal dispatch applies the 1,023-byte bound to `/night` too. The runner's
+launch files live in a fresh owner-only private directory
+`<transport>-<attempt id>` under the gitignored `.stage2-sessions/` in the
+worktree; the directory holds the AppleScript, the prompt-bearing launch file
+`terminal-session.sh` (mode 0700, the whole quoted command, which removes
+itself as the window starts to run it, so it cannot be replayed without the
+runner) and, for Pi, the policy extension and the checked-model file. The
+launch file holds the prompt but no copied credential; the directory is not
+prompt-free scratch, so it is neither copied nor shared. The audit line names
+the launch file's path (its directory carries the attempt id) and its expected
+digest. An accepted dispatch is not a started session: until the window has run
+the launch file, that file must stay, so `.stage2-sessions/` is not cleaned
+(`git clean -xfd` included) while a dispatched window has not run it. A change
+to the launch file between the digest check and its execution is not excluded.
+A refused or failed attempt, or one stopped before the dispatch, removes its
+directory; an accepted one keeps it, because a Pi session loads its policy
+extension from it, and nothing user-owned there is ever written or deleted (an
+attempt path that already exists is refused, not removed). The runner reads no
 credential file, copies no caller token, hands Pi no key and sets no Pi agent
 directory, and starts no headless verb — no `codex exec`, no Pi print or RPC
 mode, and no call to the OpenCode CLI. The verb neither runs the review loop nor

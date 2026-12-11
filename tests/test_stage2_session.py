@@ -32,6 +32,7 @@ import shutil
 import stat
 import subprocess
 import sys
+import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import SimpleNamespace
@@ -62,10 +63,12 @@ HANDOVER = "Hand over: continue the session work where the last one stopped.\n"
 # A stand-in for all three programs: it records its call, may plant or delete
 # files, may sleep, and - as osascript only, when told - runs the command it
 # was handed through /bin/sh, the way a Terminal would.
-LAUNCH_STAND_IN = """#!@PYTHON@
+LAUNCH_STAND_IN_SOURCE = """#!@PYTHON@
 # stage2-session stand-in: records its call, prints canned output, contacts nothing.
 import json
 import os
+import shlex
+import shutil
 import subprocess
 import sys
 import time
@@ -102,10 +105,16 @@ record = {"name": name, "path": sys.argv[0], "argv": argv, "env": dict(os.enviro
 append_record(log, record)
 
 if step.get("exec_command") and len(argv) >= 2:
-    # Terminal's input line takes 1,024 bytes including the newline; the excess is dropped before any shell runs it.
-    if len(argv[1].encode("utf-8")) + 1 > 1024:
+    # Terminal's input line ceiling, including the newline, is the production constant (rendered in below);
+    # the excess is dropped before any shell runs it.
+    if len(argv[1].encode("utf-8")) + 1 > @TERMINAL_LINE_BYTES@:
         append_record(log, {"name": "sh", "stdout": "", "returncode": None, "dropped": True})
     else:
+        # Keep a copy of the launch file the typed line is about to run (and which removes itself), for the test.
+        try:
+            shutil.copyfile(shlex.split(argv[1])[-1], here / "launch-copy.sh")
+        except (OSError, ValueError):
+            pass
         done = subprocess.run(["/bin/sh", "-c", argv[1]], capture_output=True, text=True)
         append_record(log, {"name": "sh", "stdout": done.stdout, "returncode": done.returncode})
 
@@ -113,6 +122,8 @@ sys.stdout.write(step.get("stdout", ""))
 sys.stderr.write(step.get("stderr", ""))
 raise SystemExit(step.get("exit", 0))
 """
+# The stand-in reads the production ceiling instead of spelling it out (session-launch-length, L5-8).
+LAUNCH_STAND_IN = LAUNCH_STAND_IN_SOURCE.replace("@TERMINAL_LINE_BYTES@", str(terminal_dispatch.TERMINAL_LINE_BYTES))
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -197,8 +208,12 @@ class World:
         return policy / stage2_session.LAUNCHER_NAME
 
     def launcher_text(self) -> str:
-        """The prompt-bearing launch file's content: the command Terminal's shell finally runs."""
-        return self.launcher_file().read_text(encoding="utf-8")
+        """The prompt-bearing launch file's content: the command Terminal's shell finally runs.
+
+        A launch file the stand-in's shell already ran removed itself; the stand-in kept a copy first.
+        """
+        path = self.launcher_file()
+        return (path if path.exists() else self.bin / "launch-copy.sh").read_text(encoding="utf-8")
 
     def command(self) -> str:
         (call,) = self.calls("osascript")
@@ -386,7 +401,7 @@ def test_only_stand_ins_answer_the_session() -> None:
 def test_a_session_dispatches_from_the_dedicated_worktree(world: World) -> None:
     assert world.run() == 0
     assert world.calls("codex") == [], "the runner locates the CLI; Terminal, not the runner, starts it"
-    assert world.launcher_text().startswith(f"cd {shlex.quote(str(world.tree))} ")
+    assert f"\ncd {shlex.quote(str(world.tree))} " in world.launcher_text()
 
 
 @pytest.mark.parametrize(
@@ -500,7 +515,7 @@ def test_go_session_rechecks_terms_after_command_construction(
     path.write_text(yaml.safe_dump(data), encoding="utf-8")
     day = dt.date(2026, 10, 31)
     monkeypatch.setattr(stage2, "terms_today", lambda: day)
-    original = stage2_session.terminal_command
+    original = stage2_session.launch_file_content
 
     def cross_midnight(*args, **kwargs):
         nonlocal day
@@ -508,7 +523,7 @@ def test_go_session_rechecks_terms_after_command_construction(
         day = dt.date(2026, 11, 1)
         return command
 
-    monkeypatch.setattr(stage2_session, "terminal_command", cross_midnight)
+    monkeypatch.setattr(stage2_session, "launch_file_content", cross_midnight)
     assert world.run(model=GO_MODEL) == 2
     assert not world.calls("osascript"), "expired terms reached the terminal"
     assert not world.findings.exists(), "the refusal fabricated a pending launch"
@@ -728,13 +743,18 @@ def test_the_audit_names_the_attempt_and_keeps_prior_findings(world: World) -> N
     matches = re.findall(
         r"^Stage-2 session, \d{4}-\d{2}-\d{2}: attempt ([0-9a-f]+) · model gpt-6\.1-terra · endpoint openai-codex · "
         r"handover plans/changes/demo/handover\.md · leak check clean over (\d+) files, (\d+) commits, "
-        r"(\d+) rules · dispatch accepted\.$",
+        r"(\d+) rules · launch file (\S.*) \(sha256 ([0-9a-f]{64})\), needed until the window has run and "
+        r"removed it · dispatch accepted\.$",
         world.text(),
         re.M,
     )
     assert len(matches) == 1
-    attempt, files, commits, rules = matches[0]
+    attempt, files, commits, rules, launch_path, digest = matches[0]
     assert len(attempt) == 12 and int(files) >= 2 and int(commits) >= 1 and rules == "1"
+    # L3-3: the line names the launch file, whose directory carries the same attempt id, and its digest.
+    launcher = world.launcher_file()
+    assert Path(launch_path) == launcher and launcher.parent.name == f"codex-{attempt}"
+    assert digest == hashlib.sha256(launcher.read_bytes()).hexdigest(), "the audited digest is not the file's"
     assert "Earlier rows stand." in world.text(), "the update replaces only its own line"
     assert "dispatch pending" not in world.text()
 
@@ -788,8 +808,12 @@ def test_a_terminal_that_never_answers_is_a_failed_dispatch(
 def test_an_unwritable_audit_starts_no_session(world: World, capsys: pytest.CaptureFixture[str]) -> None:
     world.findings.mkdir(parents=True)
     assert world.run() == 1
-    assert "pending audit could not be written" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "pending audit could not be written" in err
+    assert "its launch file is removed" in err
     assert world.calls() == []
+    # L4-3: the launch file is written before the audit, so the failure must take the attempt directory with it.
+    assert world.policies() == [], "an unwritable audit left the attempt directory and its prompt-bearing file"
 
 
 def test_a_failed_audit_update_leaves_the_pending_line(
@@ -883,7 +907,9 @@ def test_codex_is_dispatched_interactively_with_its_exact_safety_flags(world: Wo
     assert world.calls("codex")[0]["cwd"] == str(world.tree)
     (sh_record,) = [call for call in world.calls() if call["name"] == "sh"]
     assert sh_record["returncode"] == 0
-    words = shlex.split(world.launcher_text())
+    removal, command = world.launcher_text().split("\n", 1)
+    assert removal == f'{stage2_session.RM} -f -- "$0"', "the launch file does not remove itself first"
+    words = shlex.split(command)
     assert words[:5] == ["cd", str(world.tree), "&&", "exec", "/usr/bin/env"], "env is absolute, not looked up"
     assert words.count(str(world.bin / "codex")) == 1, "the CLI is named once"
     assert words[words.index(str(world.bin / "codex")) + 1 :] == argv, "Terminal runs the CLI with exactly this argv"
@@ -924,9 +950,9 @@ def test_pi_is_dispatched_interactively_with_the_policy_extension(world: World) 
     assert launch["cwd"] == str(world.tree)
     assert extension.parent.parent == world.tree / stage2_session.SESSION_ROOT
     assert extension.read_bytes() == stage2_session.POLICY_SOURCE.read_bytes(), "the copy is the tested source"
+    # The launch file removed itself when the stand-in's shell ran it (L3-1); the rest stays for the session.
     assert {p.name for p in extension.parent.iterdir()} == {
         stage2_session.SCRIPT_NAME,
-        stage2_session.LAUNCHER_NAME,
         stage2_session.POLICY_FILE,
         stage2_session.MODEL_SIDECAR,
     }
@@ -1054,10 +1080,15 @@ def start_one(world: World, transport: str, *, exec_command: bool) -> int:
     return world.run(model=GO_MODEL)
 
 
-def retype(world: World, shell: str = "sh") -> subprocess.CompletedProcess:
+ZSH = "/bin/zsh"  # absolute: the fixture's PATH holds only the stand-ins, so `which zsh` would never find it
+
+
+def retype(world: World, shell: str = "sh", timeout: float = 60) -> subprocess.CompletedProcess:
     """Run the dispatched line the way a Terminal shell would: through /bin/sh or an interactive zsh."""
     command = world.command()
-    argv = ["/bin/sh", "-c", command] if shell == "sh" else [shutil.which("zsh"), "-i", "-c", command]
+    if shell == "zsh" and not os.access(ZSH, os.X_OK):
+        pytest.fail(f"{ZSH} is missing: the dispatched line is not checked the way Terminal's login shell parses it")
+    argv = ["/bin/sh", "-c", command] if shell == "sh" else [ZSH, "-i", "-c", command]
     env = {**os.environ, "ZDOTDIR": str(world.bin.parent)}
     return subprocess.run(
         argv,
@@ -1066,7 +1097,7 @@ def retype(world: World, shell: str = "sh") -> subprocess.CompletedProcess:
         text=True,
         cwd=world.tree,
         env=env,
-        timeout=60,
+        timeout=timeout,
         check=False,
     )
 
@@ -1086,7 +1117,7 @@ def test_long_prompts_use_a_bounded_terminal_command(world: World, transport: st
     commands = [call["argv"][1] for call in world.calls("osascript")]
     assert len(commands) == 2
     for command, text in zip(commands, (HANDOVER, long_text), strict=True):
-        assert len(command.encode("utf-8")) <= 1023, "the typed line exceeds Terminal's input line"
+        assert len(command.encode("utf-8")) <= stage2_session.TYPED_COMMAND_LIMIT, "the typed line exceeds Terminal's"
         assert "\n" not in command and "\r" not in command
         for leak in (text.strip()[:40], TAIL, "HOME=", "--model", "env -i"):
             assert leak not in command, f"{leak!r} travelled through the terminal line"
@@ -1113,7 +1144,7 @@ def test_boundary_prompts_reach_both_interactive_clis_intact(
     assert TAIL in argv[-1], "the handover tail sentinel was lost"
     (record,) = [call for call in world.calls() if call["name"] == "sh"]
     assert record["returncode"] == 0 and not record.get("dropped"), record
-    assert len(world.command().encode("utf-8")) <= 1023
+    assert len(world.command().encode("utf-8")) <= stage2_session.TYPED_COMMAND_LIMIT
 
 
 def test_invalid_prompt_or_launch_line_refuses_before_dispatch(
@@ -1143,18 +1174,19 @@ def test_invalid_prompt_or_launch_line_refuses_before_dispatch(
 
     # The inclusive byte boundary of the typed line, with the digest at its real width.
     digest = "0" * 64
-    base = len(stage2_session.typed_command(Path("/a"), digest, stage2).encode("utf-8"))
-    pad = stage2_session.TYPED_COMMAND_LIMIT - base
-    fits = stage2_session.typed_command(Path("/" + "a" * (1 + pad)), digest, stage2)
-    assert len(fits.encode("utf-8")) == 1023
-    with pytest.raises(stage2.Refused, match="1024"):
-        stage2_session.typed_command(Path("/" + "a" * (2 + pad)), digest, stage2)
-    # Bytes, not characters: fewer than 1,023 characters but more than 1,023 bytes.
+    limit = stage2_session.TYPED_COMMAND_LIMIT
+    base = len(stage2_session.terminal_command(Path("/a"), digest, stage2).encode("utf-8"))
+    pad = limit - base
+    fits = stage2_session.terminal_command(Path("/" + "a" * (1 + pad)), digest, stage2)
+    assert len(fits.encode("utf-8")) == limit
+    with pytest.raises(stage2.Refused, match=str(limit + 1)):
+        stage2_session.terminal_command(Path("/" + "a" * (2 + pad)), digest, stage2)
+    # Bytes, not characters: fewer than the limit in characters but more in bytes.
     with pytest.raises(stage2.Refused):
-        stage2_session.typed_command(Path("/" + "é" * 600), digest, stage2)
+        stage2_session.terminal_command(Path("/" + "é" * 600), digest, stage2)
     for char in ("\x01", "\x1f", "\x7f", "\n"):
         with pytest.raises(stage2.Refused, match="control byte"):
-            stage2_session.typed_command(Path(f"/tmp/a{char}b"), digest, stage2)
+            stage2_session.terminal_command(Path(f"/tmp/a{char}b"), digest, stage2)
 
 
 def test_launch_file_content_limit_counts_quoted_utf8_bytes(
@@ -1256,50 +1288,179 @@ def test_launcher_digest_is_checked_before_execution(world: World) -> None:
     launcher = world.launcher_file()
     original = launcher.read_bytes()
     assert hashlib.sha256(original).hexdigest() in world.command(), "the digest is not a literal of the typed line"
-    for shell in ["sh", *(["zsh"] if shutil.which("zsh") else [])]:
+    for shell in ["sh", "zsh"]:  # zsh resolved absolutely in `retype`: it fails visibly where it is missing
+        launcher.write_bytes(original)
+        launcher.chmod(0o700)
         launches = len(world.calls("codex"))
         done = retype(world, shell)
         assert done.returncode == 0, f"{shell}: an unchanged launcher was refused: {done.stderr}"
         launches += 1
         assert len(world.calls("codex")) == launches
+        assert not launcher.exists(), f"{shell}: the launch file stayed replayable after it ran"
 
         def refused(why: str, launches: int = launches, shell: str = shell) -> None:
-            done = retype(world, shell)
+            try:
+                done = retype(world, shell, timeout=15)
+            except subprocess.TimeoutExpired:
+                pytest.fail(f"{shell}: {why} blocked the digest check")
             assert done.returncode != 0, f"{shell}: {why} ran"
             assert len(world.calls("codex")) == launches, f"{shell}: {why} started the CLI"
             assert not (world.tree / "PWNED-digest").exists(), f"{shell}: {why} ran its injected command"
 
         launcher.write_bytes(original + b"\ntouch PWNED-digest\n")
         refused("a modified launcher")
-        launcher.write_bytes(original)
         launcher.unlink()
         refused("a missing launcher")
+        # Not-a-readable-file cases that hold for root as well (chmod 0 does not stop root): a directory and a FIFO.
+        launcher.mkdir()
+        refused("a directory in the launcher's place")
+        launcher.rmdir()
+        os.mkfifo(launcher)
+        refused("a FIFO in the launcher's place")
+        launcher.unlink()
         launcher.write_bytes(original)
-        launcher.chmod(0o700)
         if os.geteuid() != 0:
             launcher.chmod(0)
             refused("an unreadable launcher")
             launcher.chmod(0o700)
 
 
+def test_a_launcher_that_is_not_a_regular_file_cannot_block_the_check(world: World) -> None:
+    """L2-2: a FIFO or an endless device in the launcher's place is refused before any read, never waited on."""
+    world.script(osascript=[{}])
+    assert world.run() == 0
+    launcher = world.launcher_file()
+    for kind in ("fifo", "device"):
+        launcher.unlink(missing_ok=True)
+        if kind == "fifo":
+            os.mkfifo(launcher)
+        else:
+            launcher.symlink_to("/dev/zero")
+        try:
+            done = retype(world, "sh", timeout=15)
+        except subprocess.TimeoutExpired:
+            pytest.fail(f"a {kind} in the launcher's place blocked the digest check")
+        assert done.returncode != 0 and "digest check failed" in done.stderr, kind
+        assert world.calls("codex") == [], f"a {kind} started the CLI"
+
+
+def test_the_launch_file_removes_itself_once_run(world: World) -> None:
+    """L3-1: the file that carries the prompt cannot be replayed after its window has run it."""
+    world.script(osascript=[{"exec_command": True}])
+    assert world.run() == 0
+    assert len(world.calls("codex")) == 1, "the first run did not start the CLI"
+    assert not world.launcher_file().exists(), "the prompt-bearing launch file stayed runnable"
+    done = subprocess.run(["/bin/sh", str(world.launcher_file())], capture_output=True, text=True, check=False)
+    assert done.returncode != 0 and len(world.calls("codex")) == 1, "a replay started a model without the runner"
+
+
+def test_an_existing_attempt_path_is_refused_and_left_alone(
+    world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """L1-2: a directory at the attempt's own path may be the user's; the refusal deletes nothing."""
+    monkeypatch.setattr(stage2_session, "uuid", SimpleNamespace(uuid4=lambda: uuid.UUID(int=7)))
+    taken = world.tree / stage2_session.SESSION_ROOT / "codex-000000000000"
+    taken.mkdir(parents=True)
+    (taken / "user.txt").write_text("mine\n", encoding="utf-8")
+    assert world.run() == 2
+    assert "already exists" in capsys.readouterr().err
+    assert (taken / "user.txt").exists(), "the refusal deleted a directory the run did not create"
+    assert world.calls("osascript") == []
+
+
+def test_a_launch_path_that_is_not_utf8_is_refused_not_crashed(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """L2-1: a path the runner cannot encode refuses with its reason, like the other malformed launch paths."""
+    bad = "\udcff"
+    private = tmp_path / "p"
+    private.mkdir()
+    for build in (
+        lambda: stage2_session.write_launcher(private, f"echo {bad}\n", stage2),
+        lambda: stage2_session.terminal_command(Path(f"/tmp/a{bad}b"), "0" * 64, stage2),
+    ):
+        try:
+            build()
+        except stage2.Refused as error:
+            assert "UTF-8" in str(error)
+        except UnicodeEncodeError:
+            pytest.fail("a launch path that is not valid UTF-8 crashed instead of being refused")
+        else:
+            pytest.fail("a launch path that is not valid UTF-8 was accepted")
+    assert list(private.iterdir()) == []
+    monkeypatch.setattr(stage2_session, "executables", lambda _transport, _runner: (f"/x/{bad}", "/usr/bin/osascript"))
+    assert world.run() == 2
+    assert "UTF-8" in capsys.readouterr().err
+    assert world.calls("osascript") == [] and world.policies() == [], "the refusal came after a write"
+
+
+@pytest.mark.parametrize("tool", ["SH", "CAT", "RM", "SHASUM", "CUT"])
+def test_a_missing_launch_line_tool_refuses_before_dispatch(
+    world: World, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tool: str
+) -> None:
+    """L2-3: every tool the typed line and the launch file run is checked like the CLI and osascript."""
+    absent = str(tmp_path / "absent-tool")
+    monkeypatch.setattr(stage2_session, tool, absent, raising=False)
+    assert world.run() == 2
+    assert absent in capsys.readouterr().err
+    assert world.calls("osascript") == [] and world.policies() == []
+
+
+def test_acceptance_says_dispatch_only_and_names_the_launch_file_it_still_needs(
+    world: World, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """L4-2, L3-2: the accepted message is no claim about the CLI and says the launch file must stay until run."""
+    assert world.run() == 0
+    out = " ".join(capsys.readouterr().out.split())
+    assert "Terminal accepted the launch" in out
+    assert "not a statement about the CLI, the login or the model" in out
+    assert str(world.launcher_file()) in out and "stays until that window has run and removed it" in out
+
+
+def test_the_shared_dispatch_refuses_an_overlong_command_before_osascript() -> None:
+    """L5-1: the typed-line bound is the shared dispatch's, so every caller inherits it."""
+    limit = terminal_dispatch.TYPED_COMMAND_LIMIT
+    nowhere = "/nonexistent/osascript"
+    accepted, why = terminal_dispatch.dispatch(nowhere, Path("x"), "a" * (limit + 1))
+    assert not accepted and str(limit + 1) in why and "could not be started" not in why, why
+    _, within = terminal_dispatch.dispatch(nowhere, Path("x"), "a" * limit)
+    assert "could not be started" in within, "a command at the bound was refused"
+
+
 def transport_doc_problems(workflow: str, module: str) -> list[str]:
     """What the two descriptions of the launch transport lack or claim wrongly."""
     found = []
+    typed = f"{stage2_session.TYPED_COMMAND_LIMIT:,} UTF-8 bytes"
+    prompt = f"{stage2_session.PROMPT_LIMIT // 1024} KiB"
+    launch = f"{stage2_session.LAUNCH_FILE_LIMIT // 1024} KiB"
     one = flat(section(workflow, "### The interactive session"))
+    # The workflow section is the one owner of the transport facts (L5-10); the module names the file, points
+    # there, and lists the refusal bounds with the numbers the constants own.
     for where, text, phrases in (
         (
             "workflow",
             one,
             (
-                "1,023 UTF-8 bytes",
+                typed,
                 "SHA-256",
                 "terminal-session.sh",
                 "mode 0700",
-                "32 KiB",
-                "64 KiB",
-                "no copied credential",
+                f"a prompt over {prompt}",
+                launch,
+                "prompt-bearing launch file",
+                "holds the prompt but no copied credential",
+                "not prompt-free scratch",
+                "each refused with exit 2",
+                "removes itself",
+                "attempt id",
+                "is not cleaned",
+                "regular file",
+                "/bin/sh",
+                "/bin/cat",
+                "/bin/rm",
+                "shasum",
                 "removes its directory",
-                "keeps it for the session to load",
+                "a Pi session loads its policy extension from it",
                 "Accepted means Terminal took the command",
             ),
         ),
@@ -1307,44 +1468,87 @@ def transport_doc_problems(workflow: str, module: str) -> list[str]:
             "module",
             flat(module),
             (
-                "1,023",
-                "SHA-256",
+                "docs/WORKFLOW.md",
                 "terminal-session.sh",
-                "0700",
-                "32 KiB",
-                "64 KiB",
-                "no copied credential",
-                "removes the directory",
-                "keeps it for the session to load",
+                "prompt-bearing",
+                "removes itself",
+                typed,
+                prompt,
+                launch,
+                "bytes that are not valid UTF-8",
+                "control byte",
                 "Terminal took the command",
             ),
         ),
     ):
         found += [f"the {where} lacks: {phrase}" for phrase in phrases if phrase not in text]
-        for claim in ("no prompt and no credential", "holds no prompt", "starts the CLI", "proves the CLI"):
+        for claim in (
+            "no prompt and no credential",
+            "holds no prompt",
+            "starts the CLI",
+            "proves the CLI",
+            "keeps it for the session to load",
+            f"so the first prompt of at most {prompt} arrives",
+        ):
             if claim in text:
                 found.append(f"the {where} claims: {claim}")
     return found
 
 
 def test_session_transport_documentation_matches_private_launcher() -> None:
-    """Criterion 8: both descriptions state the transport facts and neither promises CLI startup."""
+    """Criterion 8: the workflow states the transport facts once, the module points there; neither promises startup."""
     workflow = WORKFLOW.read_text(encoding="utf-8")
     module = stage2_session.__doc__ or ""
     assert transport_doc_problems(workflow, module) == []
-    assert stage2_session.TYPED_COMMAND_LIMIT == 1023 and stage2_session.LAUNCH_FILE_LIMIT == 64 * 1024
-    assert stage2_session.PROMPT_LIMIT == 32 * 1024
+    assert stage2_session.LAUNCH_FILE_LIMIT == 64 * 1024 and stage2_session.PROMPT_LIMIT == 32 * 1024
+    assert stage2_session.TYPED_COMMAND_LIMIT == terminal_dispatch.TERMINAL_LINE_BYTES - 1
     for old, new in (
         ("1,023 UTF-8 bytes", "63,999 UTF-8 bytes"),
         ("mode 0700", "mode 0755"),
-        ("no copied credential", "no prompt and no credential"),
-        ("keeps it for the session to load", "deletes it at once"),
+        ("holds the prompt but no copied credential", "holds no copied credential"),
+        ("a Pi session loads its policy extension from it", "deletes it at once"),
+        ("each refused with exit 2", "so the first prompt of at most 32 KiB arrives as one CLI argument"),
+        ("is not cleaned", "may be cleaned"),
     ):
         spaced = r"\s+".join(re.escape(word) for word in old.split())
         changed, count = re.subn(spaced, new, workflow)
         assert count >= 1, old
         assert transport_doc_problems(changed, module), old
     assert transport_doc_problems(workflow, module.replace("terminal-session.sh", "a file")), "module fault"
+    assert transport_doc_problems(workflow, module.replace("docs/WORKFLOW.md", "the docs")), "module owns the facts"
+    # L5-3: the moved documentation names the owner-only mode and every pre-dispatch refusal the code enforces.
+    assert "owner-only" in (stage2_session.prepare.__doc__ or "") and "0700" in (stage2_session.prepare.__doc__ or "")
+    for refusal in ("32 KiB", "64 KiB", "1,023 UTF-8 bytes", "control byte", "not valid UTF-8", "/bin/cat"):
+        assert refusal in flat(module), f"the module's refusal list lacks: {refusal}"
+    # L3-4: the retained directory holds the prompt, and the ignore comment must not say it does not.
+    ignore = flat((REPO_ROOT / ".gitignore").read_text(encoding="utf-8"))
+    assert "hold no prompt" not in ignore and "hold the prompt and the launch command" in ignore
+
+
+def test_one_name_per_launch_artefact_and_one_owner_per_constant() -> None:
+    """L5-2, L5-7, L5-8: the content builder and the typed line have distinct names; the limits have one owner."""
+    assert hasattr(stage2_session, "launch_file_content"), "the launch file's content builder is not named for it"
+    assert not hasattr(stage2_session, "typed_command"), "the typed line has two names"
+    assert stage2_session.TYPED_COMMAND_LIMIT is terminal_dispatch.TYPED_COMMAND_LIMIT
+    assert "1024" not in LAUNCH_STAND_IN_SOURCE and "1023" not in LAUNCH_STAND_IN_SOURCE, "the stand-in spells it out"
+    assert "@TERMINAL_LINE_BYTES@" in LAUNCH_STAND_IN_SOURCE
+    assert hasattr(stage2_session, "DIGEST_BITS"), "the digest width has no single owner"
+
+
+def test_the_digest_algorithm_and_width_have_one_owner(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """L5-7: changing the constant moves the runner's hash and the typed check's algorithm and width together."""
+    if not hasattr(stage2_session, "DIGEST_BITS"):
+        pytest.fail("the digest algorithm is spelled twice: no DIGEST_BITS constant owns it")
+    monkeypatch.setattr(stage2_session, "DIGEST_BITS", 512)
+    monkeypatch.setattr(stage2_session, "DIGEST_HEX", 128)
+    private = tmp_path / "p"
+    private.mkdir()
+    launcher, digest = stage2_session.write_launcher(private, "echo hi\n", stage2)
+    assert len(digest) == 128 and digest == hashlib.sha512(launcher.read_bytes()).hexdigest()
+    command = stage2_session.terminal_command(launcher, digest, stage2)
+    assert "-a 512" in command and "-c1-128" in command
+    done = subprocess.run(["/bin/sh", "-c", command], capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
 
 
 # The Pi policy extension: copied in, confirmed loaded (spec 11)
@@ -1838,3 +2042,13 @@ def test_night_stdin_preserves_message(night_world: SimpleNamespace, monkeypatch
     monkeypatch.setattr(sys, "stdin", io.StringIO(message + "\n"))
     assert night_session.main(["--stdin"]) == 0
     assert shlex.split(night_terminal_command(night_world))[-1] == message
+
+
+def test_night_refuses_a_message_that_overflows_the_typed_line(
+    night_world: SimpleNamespace, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """L5-1: /night's inline message is bounded by the shared dispatch; the window never opens on a cut line."""
+    assert night_session.main(["--", "x" * terminal_dispatch.TYPED_COMMAND_LIMIT]) == 1
+    err = capsys.readouterr().err
+    assert "Terminal dispatch failed" in err and "nothing was dispatched" in err
+    assert night_osascript_calls(night_world) == []
