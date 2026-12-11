@@ -704,7 +704,7 @@ Stage-2 call, 2026-12-11: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| R1 | MAJOR | SPEC | review | scripts/stage2.py:3563, scripts/stage2.py:14857, scripts/stage2.py:16538 | If a draft or implement model overwrites `findings.md` before timing out, the runner appends the timeout record to the overwritten file without first restoring the call line. The call line is therefore lost, and the required timeout record no longer follows it. Mechanism: timeout-record-loses-call-line (criterion 6) | Codex | taken — criterion 6 requires the timeout record to follow the call line; when a model overwrites findings.md before its timeout, the runner must restore the call line before appending the record | no |
+| R1 | MAJOR | SPEC | base | scripts/stage2.py:3563, scripts/stage2.py:14857, scripts/stage2.py:16538 | If a draft or implement model overwrites `findings.md` before timing out, the runner appends the timeout record to the overwritten file without first restoring the call line. The call line is therefore lost, and the required timeout record no longer follows it. Mechanism: timeout-record-loses-call-line (criterion 6) | Codex | taken — criterion 6 requires the timeout record to follow the call line; when a model overwrites findings.md before its timeout, the runner must restore the call line before appending the record | no |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
 
