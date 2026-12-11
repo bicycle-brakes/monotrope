@@ -356,3 +356,34 @@ context: |
   Architecture change: none beyond Q-8.
 
 In the context of a module map the maintainer reads in the morning, facing a choice of presentation and start signal, we decided on a diagram with the table below and a start as soon as he confirms the boundaries, beginning with a module no open lane touches, to start the split early without new collisions, accepting more coordination with the lanes still open. — 2026-12-10
+
+## Q-13 · How the night's answers (Q-9 to Q-12) relate to the spec of 2026-12-08 (Q-1 to Q-8)
+
+asked: 2026-12-11
+answer: '"Zwei Stufen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the frame for every other open point of this change (morning list item 2 of night run 2026-12-10-a; asked by the watch session in its window on 2026-12-11 and relayed to the night session).
+  Intention: the two sets of answers do not contradict each other; each governs its own stage.
+  Today: Q-1 to Q-8 (2026-12-08) ask for cores with a data contract and tests of their own; Q-9 to Q-12 (night of 2026-12-10) ask for module boundaries and pure moves. The watch session had asked the night's questions without having read the spec of 2026-12-08 (its own finding). Offered: (a) two stages: first pure moves into modules, then cores with a data contract and their own tests; (b) the night replaces the spec; (c) the spec stands and the night only adds. Both sessions recommended (a).
+  Repository change: stage 1 moves code into modules under Q-9 to Q-12 and changes no behaviour; stage 2 builds the cores with a data contract and tests of their own under Q-1 to Q-8. Both sets of answers stand, each for its stage.
+  Architecture change: none beyond Q-8.
+
+In the context of two sets of answers given two days apart, facing a seeming conflict between pure moves and new cores, we decided on two stages, first pure moves, then cores with a data contract, to keep both sets of answers valid, accepting a longer path to the cores. — 2026-12-11
+
+## Q-14 · Kit place against the enqueue rule for pure moves
+
+asked: 2026-12-11
+answer: '"Erst nach scripts/ (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: Q-11 chose "Gleich an den Kit-Ort" and Q-9 lets the watch session enqueue split pull requests that only move code; by its own option text the first makes a slice more than a pure move (morning list item 3 of night run 2026-12-10-a; asked by the watch session on 2026-12-11 and relayed to the night session).
+  Intention: the watch session's enqueue rule stays applicable to every split pull request.
+  Today: offered: (a) the split moves into `scripts/` first and the move to the kit place is a separate, later step, so the enqueue rule applies; (b) every split pull request goes to the kit place and waits for the maintainer; (c) the enqueue rule also covers pull requests that move and pick the kit place, as long as the name comparison is green. Both sessions recommended (a).
+  Repository change: the modules are built under `scripts/` first; the move to the kit place is its own later step. This replaces the place answer of Q-11 ("Gleich an den Kit-Ort") for stage 1.
+  Architecture change: none beyond Q-8.
+
+In the context of a place answer that made split slices more than pure moves, facing a conflict with the enqueue rule, we decided to build under scripts/ first and move to the kit place later, to keep every split slice a checkable pure move, accepting one more move later. — 2026-12-11
+
