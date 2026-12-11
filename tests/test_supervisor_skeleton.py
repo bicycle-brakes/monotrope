@@ -88,6 +88,41 @@ def test_every_runners_gate_names_an_existing_crate() -> None:
             assert (REPO_ROOT / gate["workdir"] / "Cargo.toml").is_file(), gate["workdir"]
 
 
+@pytest.mark.parametrize("fault", ["dropped-platform", "no-op-command"])
+def test_committed_gate_builds_on_three_platforms(fault: str) -> None:
+    """Criterion 5 on the committed files, not on a fixture (phase-6 row P6-1).
+
+    The committed gate list declares `supervisor-platforms` with all three
+    hosted systems, the leg script and the crate directory, as a blocking
+    gate, and the committed workflow carries its job with that matrix and
+    that run line. Fault planted under STAGE2_PLANT_FAULT: the gate loses
+    `windows-latest`, or its command becomes a successful no-op.
+    """
+    import yaml
+
+    gate_doc = yaml.safe_load((REPO_ROOT / "decisions" / "gates.yaml").read_text(encoding="utf-8"))
+    ci_doc = yaml.safe_load((REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+    gate = next(g for g in gate_doc["gates"] if g["id"] == "supervisor-platforms")
+    job = ci_doc["jobs"]["supervisor-platforms"]
+    leg_step = next(step for step in job["steps"] if step.get("id") == "supervisor-platforms")
+    if os.getenv("STAGE2_PLANT_FAULT") == "1":
+        if fault == "dropped-platform":
+            gate["runners"] = [r for r in gate["runners"] if r != "windows-latest"]
+            job["strategy"]["matrix"]["os"] = list(gate["runners"])
+        else:
+            gate["command"] = "true"
+            leg_step["run"] = "true tools/supervisor"
+
+    assert sorted(gate["runners"]) == ["macos-latest", "ubuntu-latest", "windows-latest"]
+    assert gate["command"] == "python3 scripts/supervisor_leg.py"
+    assert gate["workdir"] == "tools/supervisor"
+    assert gate["enforcement"] == "block"
+    assert sorted(job["strategy"]["matrix"]["os"]) == ["macos-latest", "ubuntu-latest", "windows-latest"]
+    assert leg_step["run"] == "python3 scripts/supervisor_leg.py tools/supervisor"
+    assert "continue-on-error" not in leg_step
+    assert "supervisor-platforms" in ci_doc["jobs"][ci_gates.SUMMARY_JOB]["needs"]
+
+
 # --------------------------------------------------------------------------
 # The binary's contract is executed in CI (criteria 3 and 4)
 # --------------------------------------------------------------------------
