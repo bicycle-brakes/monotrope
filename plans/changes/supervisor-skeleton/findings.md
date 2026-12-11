@@ -139,3 +139,237 @@ Spec review commit: 131d5cc9982b4feca7deb99e8af1dffe8a255eb4
 | S4-3 | [AMBIGUITY] | SPEC | base | spec.md [DETAIL] S2-6 ("runs the step with `supervisor-platforms` set to `failure` and every other job `success`" against "the test is generic over job ids, so it travels without naming the supervisor") | S2-6 says two things about the new test that cannot both hold. Reading A: the test sets the literal id `supervisor-platforms` to `failure`. A travelling file then names the supervisor, and the failure path is run for that one job only. Reading B: the test is generic. For each id in `needs`, it sets that id to `failure` and every other id to `success`, and expects a non-zero exit each time. Input: a gate file with a second `runners` gate whose generated summary line reads `test "${{ needs.<id>.result }}" != cancelled`. The placeholder-presence assertion and reading A stay green; reading B is red. | Opus | taken — answered by the orchestrator as [DETAIL] S4-3 in spec.md, Open decisions | — |
 | S4-4 | [AMBIGUITY] | SPEC | base | spec.md [DETAIL] S2-5 ("AC8's crate-absent branch is covered by a generator test on a fixture gate whose workdir has no `Cargo.toml`, run with the hashFiles semantics stated in that test's docstring"), S2-1 (`generate_ci` is a pure function of `decisions/gates.yaml`); AC8 | The spec does not say what this test actually runs, and the two readings give different tests. Reading A: the test only compares the generated `if` string, and the docstring states in prose that `hashFiles` returns `''` when nothing matches. By S2-1 the generator never looks at the file system, so its output is identical whether or not the fixture's `Cargo.toml` exists. The crate-absent fixture then decides nothing, and the test repeats the exact-string assertion of S2-5 and S3-1. Reading B: the test evaluates the generated expression against a fixture tree. That needs an evaluator for `${{ }}`, `!cancelled()`, `&&`, `!=` and `hashFiles`, and the spec states neither its scope nor its fidelity. Input: run the test once with the fixture's `Cargo.toml` absent and once with it present. Under reading A the result is the same both times; under reading B it flips. | Opus | taken — answered by the orchestrator as [DETAIL] S4-4 in spec.md, Open decisions | — |
 | S4-5 | MINOR | SPEC | base | spec.md [DETAIL] F2-3 ("an optional `workdir`"), S1-7 ("`workdir` is allowed only together with `runners`"), S2-3 (the generator appends the gate's `workdir` as the script's one argument), S2-5 (the guard is built from `<workdir>/Cargo.toml`) | The spec does not say whether a `runners` gate may omit `workdir`, and the generator's output for such a gate is undefined. S1-7 constrains `workdir` in one direction only. If `workdir` is optional, the builder has to invent both the `run:` line and the guard. One choice leaves the argument out, and S2-3's script then refuses with exit 2 on every leg. Another defaults to `.` and guards on `./Cargo.toml` at the root. A third builds `hashFiles('/Cargo.toml')` literally. Input: a gate with `runners: [ubuntu-latest]`, `placement: hosted` and no `workdir`. The spec settles neither whether `--check-schema` is green or red nor what `--generate-ci` emits. | Opus | taken — answered by the orchestrator as [DETAIL] S4-5 in spec.md, Open decisions | — |
+
+Stage-2 call, 2026-12-11: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1597 files, 7644 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `.gitignore` +4 -0
+> - `plans/changes/supervisor-skeleton/plan.md` +8 -8
+> - `scripts/ci_gates.py` +127 -17
+> - `scripts/supervisor_leg.py` +86 -0
+> - `tests/test_ci.py` +293 -7
+> - `tests/test_supervisor_skeleton.py` +275 -0
+> - `tools/supervisor/Cargo.lock` +7 -0
+> - `tools/supervisor/Cargo.toml` +10 -0
+> - `tools/supervisor/rust-toolchain.toml` +3 -0
+> - `tools/supervisor/src/main.rs` +77 -0
+> - `tools/supervisor/tests/cli.rs` +57 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ......................F..........                                        [100%]
+> =================================== FAILURES ===================================
+> _____________________ test_supervisor_gate_is_hosted_only ______________________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6847/popen-gw2/test_supervisor_gate_is_hosted0')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x1087abc80>
+> capsys = <_pytest.capture.CaptureFixture object at 0x1087ab0b0>
+>
+>     def test_supervisor_gate_is_hosted_only(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys) -> None:
+>         """Criterion 7: neither the local run nor the ubuntu job selects a gate with `runners`.
+>     
+>         A local `make verify` without Rust must stay green, so the gate is declared
+>         `placement: hosted`; the schema refuses `runners` on any other placement, and
+>         the filtered and TSV listings drop it exactly as `selection_at` does.
+>         """
+>         root = tmp_path / "root"
+>         (root / "decisions").mkdir(parents=True)
+>         path = _point_at_gate_doc(tmp_path, monkeypatch, _gate_doc_with_runners())
+>         (root / "decisions" / "gates.yaml").write_bytes(path.read_bytes())
+>     
+>         gate = next(g for g in ci_gates.gates_at(root) if g["id"] == SUPERVISOR_GATE_ID)
+>         assert gate["placement"] == "hosted" and gate["runners"] == PLATFORM_RUNNERS
+>         assert not misst_in(gate, "lokal")
+>         for ci in (False, True):
+>             chosen = [g["id"] for g in ci_gates.selection_at(root, "verify", ci=ci)]
+>             assert chosen and SUPERVISOR_GATE_ID not in chosen, f"ci={ci}: {chosen}"
+>     
+>         filtered = (["--commands", "--placement", "lokal"], ["--commands", "--tsv"], ["--commands", "--placement", "ci"])
+>         for argv in filtered:
+>             monkeypatch.setattr(sys, "argv", ["ci_gates.py", *argv])
+>             assert ci_gates.main() == 0
+>             assert "supervisor_leg" not in capsys.readouterr().out, argv
+>         monkeypatch.setattr(sys, "argv", ["ci_gates.py", "--list"])
+> >       assert ci_gates.main() == 0
+>
+> tests/test_ci.py:1480: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> scripts/ci_gates.py:1163: in main
+>     print(f"{len(alle)} Gates in {GATE_FILE.relative_to(REPO_ROOT)} — {len(lokal)} lokal ausfuehrbar\n")
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> self = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6847/popen-gw2/test_supervisor_gate_is_hosted0/gates.yaml')
+> other = PosixPath('<repo>')
+> walk_up = False, _deprecated = (), step = 0
+>
+>     def relative_to(self, other, /, *_deprecated, walk_up=False):
+>         """Return the relative path to another path identified by the passed
+>         arguments.  If the operation is not possible (because this is not
+>         related to the other path), raise ValueError.
+>     
+>         The *walk_up* parameter controls whether `..` may be used to resolve
+>         the path.
+>         """
+>         if _deprecated:
+>             msg = ("support for supplying more than one positional argument "
+>                    "to pathlib.PurePath.relative_to() is deprecated and "
+>                    "scheduled for removal in Python {remove}")
+>             warnings._deprecated("pathlib.PurePath.relative_to(*args)", msg,
+>                                  remove=(3, 14))
+>         other = self.with_segments(other, *_deprecated)
+>         for step, path in enumerate([other] + list(other.parents)):
+>             if self.is_relative_to(path):
+>                 break
+>             elif not walk_up:
+> >               raise ValueError(f"{str(self)!r} is not in the subpath of {str(other)!r}")
+> E               ValueError: '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6847/popen-gw2/test_supervisor_gate_is_hosted0/gates.yaml' is not in the subpath of '<repo>'
+>
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py:682: ValueError
+> =========================== short test summary info ============================
+> FAILED tests/test_ci.py::test_supervisor_gate_is_hosted_only - ValueError: '/...
+> 1 failed, 32 passed in 1.36s
+> ```
+
+Stage-2 call, 2026-12-11: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1604 files, 7646 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/supervisor-skeleton/plan.md` +8 -8
+> - `tests/test_ci.py` +1 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `.gitignore` is an input kind the targeted selector does not cover
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 167 lines of this gate left out …]
+> _______ test_schema_success_reports_validated_version_without_rereading ________
+> [gw4] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-fy9j76gc/pytest-of-mikypiky/pytest-1/popen-gw4/test_schema_success_reports_va0')
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10c53ee40>
+> capsys = <_pytest.capture.CaptureFixture object at 0x10c53f890>
+>
+>     def test_schema_success_reports_validated_version_without_rereading(
+>         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+>     ) -> None:
+>         """A file disappearing after validation cannot change the reported schema."""
+>         tree = _tree_files(tmp_path / "schema")
+>         _write_gate_file(tree, [_gate(tree, "seed", "seconds")])
+>         gate_file = tree / "decisions" / "gates.yaml"
+>         monkeypatch.setattr(ci_gates, "GATE_FILE", gate_file)
+>         validated_gates = ci_gates.gates()
+>         validate = ci_gates.validate_schema
+>     
+>         def validate_then_remove():
+>             errors = validate()
+>             assert not errors
+>             gate_file.unlink()
+>             return errors
+>     
+>         monkeypatch.setattr(ci_gates, "gates", lambda: validated_gates)
+>         monkeypatch.setattr(ci_gates, "validate_schema", validate_then_remove)
+>         monkeypatch.setattr(sys, "argv", ["ci_gates.py", "--check-schema"])
+>         assert ci_gates.main() == 0
+> >       assert "Schema 3." in capsys.readouterr().out, "success must report the validated schema version"
+> E       AssertionError: success must report the validated schema version
+> E       assert 'Schema 3.' in 'Gate-Datei ok: 1 Gates, Schema 4.\n'
+> E        +  where 'Gate-Datei ok: 1 Gates, Schema 4.\n' = CaptureResult(out='Gate-Datei ok: 1 Gates, Schema 4.\n', err='').out
+> E        +    where CaptureResult(out='Gate-Datei ok: 1 Gates, Schema 4.\n', err='') = readouterr()
+> E        +      where readouterr = <_pytest.capture.CaptureFixture object at 0x10c53f890>.readouterr
+>
+> tests/test_verify_cheap_first.py:290: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=60775) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:30386: DeprecationWarning: This process (pid=60781) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_ci.py::test_every_script_has_a_caller_or_a_declared_reason
+> FAILED tests/test_verify_cheap_first.py::test_schema_success_reports_validated_version_without_rereading
+> 2 failed, 9208 passed, 17 skipped, 6 warnings in 1047.68s (0:17:27)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 120785 earlier lines left out …]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 133]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:50:81 error MD013/line-length Line length [Expected: 80; Actual: 165]
+> tools/claude-code/README.md:73:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:123:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:127:81 error MD013/line-length Line length [Expected: 80; Actual: 107]
+> tools/claude-code/README.md:175:81 error MD013/line-length Line length [Expected: 80; Actual: 159]
+> tools/claude-code/README.md:196:81 error MD013/line-length Line length [Expected: 80; Actual: 118]
+> tools/claude-code/README.md:205:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:206:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:207:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:208:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> ```
+
+## Orchestrator note — implement job 71afc6, before the next attempt (2026-12-11)
+
+Attempt 2 is kept as a patch on branch `wip/supervisor-skeleton-implement-attempt-2`
+(commit e47ddb8d2, `plans/changes/supervisor-skeleton/implement-attempt-2.patch`,
+byte-identical to the lane's diff before the reset). It failed `make verify` on two
+tests only (2 failed, 9208 passed); the next attempt must close both:
+
+1. `tests/test_verify_cheap_first.py::test_schema_success_reports_validated_version_without_rereading`
+   asserts `"Schema 3." in` the success line, and the implementation printed
+   `Gate-Datei ok: 1 Gates, Schema 4.` The spec decides for 4: `decisions/gates.yaml`
+   moves to `schema_version: 4` ([DETAIL] F2-3, F3-3) and existing tests assert 4
+   ([DETAIL] S1-2; S4-1: every placeholder replaced). The test's expectation moves
+   with the schema, not the implementation back to 3.
+2. `tests/test_ci.py::test_every_script_has_a_caller_or_a_declared_reason` fails for
+   the new `scripts/supervisor_leg.py`: it needs a caller or a declared reason, in the
+   form that test reads.
