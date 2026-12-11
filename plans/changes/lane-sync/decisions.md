@@ -49,3 +49,24 @@ context: |
   Architecture change: one narrow exception to "repair only for a finding row".
 
 In the context of lanes that fall behind main and conflict, facing a rule that lets a model repair only what a review found, we decided on a narrow exception for the merge with main, limited to the conflicted files and followed by a test run and a review, to keep lanes current without hand merges, accepting an ADR 0017 amendment. — 2026-12-11
+
+## Q-2 · Group B — own command or a parameter
+
+asked: 2026-12-11
+answer: '"ja" (to the watch session: "Soll ich ‚Parameter von merge-main, Auflösung als eigenes Modul' als deine Antwort weitergeben?")'
+answered_by: maintainer
+status: answered
+research_items:
+  - 820f57c7d88eb750c80e86b4f1b318da/H-4
+  - 820f57c7d88eb750c80e86b4f1b318da/H-17
+  - 820f57c7d88eb750c80e86b4f1b318da/H-23
+  - 820f57c7d88eb750c80e86b4f1b318da/H-32
+  - 820f57c7d88eb750c80e86b4f1b318da/H-50
+  - 820f57c7d88eb750c80e86b4f1b318da/H-56
+context: |
+  Topic: whether the conflict resolution becomes an own runner command or a parameter of the existing merge. The maintainer asked "was passt besser zum priinzip modularität und zentralität"; the watch session answered "ein Einstieg (merge-main mit Schalter), dahinter ein eigenes Modul für die Konflikt-Auflösung, das Modell startet wie immer der Runner", and he confirmed that wording with "ja".
+  Answer: the conflict resolution is a declared parameter of the existing `scripts/pr_sync.py merge-main` — no fourteenth verb, house rule 9 untouched, "Thirteen verbs exist" stays; its code lives in a module of its own.
+  The watch session's explanation, not yet asked as group C (H-30, H-41): the model is started, as always, by the runner. Group C is recorded only once it has been put to the maintainer explicitly.
+  Architecture change: one entry point (merge-main with a switch) and one module for the resolution.
+
+In the context of a runner with a fixed set of verbs, facing a new capability to resolve merge conflicts, we decided on a declared parameter of merge-main with the resolution in its own module, to keep one entry point and a modular core, accepting a switch on an existing command. — 2026-12-11
