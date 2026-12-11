@@ -8,6 +8,8 @@ updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-6swr
+class: feature
+neighbours: []
 owner: Data Architect
 provenance: human-written
 tags: [research]
