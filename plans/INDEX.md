@@ -919,6 +919,10 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/kit-probe-red-cases/plan.md`](changes/kit-probe-red-cases/plan.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/kit-probe-red-cases/research.md`](changes/kit-probe-red-cases/research.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/kit-probe-red-cases/spec.md`](changes/kit-probe-red-cases/spec.md) | draft | none | 2026-12-07 | coding-harness-f921 |
+| [`changes/lane-sync/research-evidence/820f57c7d88eb750c80e86b4f1b318da.md`](changes/lane-sync/research-evidence/820f57c7d88eb750c80e86b4f1b318da.md) | draft | none | 2026-12-11 | coding-harness-xq5p |
+| [`changes/lane-sync/research-evidence/95448641c7525c157f1bd7395da7c154.md`](changes/lane-sync/research-evidence/95448641c7525c157f1bd7395da7c154.md) | draft | none | 2026-12-11 | coding-harness-xq5p |
+| [`changes/lane-sync/research-evidence/a8623455f5d305dfdf0d764f7488e0ce.md`](changes/lane-sync/research-evidence/a8623455f5d305dfdf0d764f7488e0ce.md) | draft | none | 2026-12-11 | coding-harness-xq5p |
+| [`changes/lane-sync/research-evidence/f1a6a95eec6e8775f086a24b0d6c5a9c.md`](changes/lane-sync/research-evidence/f1a6a95eec6e8775f086a24b0d6c5a9c.md) | draft | none | 2026-12-11 | coding-harness-xq5p |
 | [`changes/lane-sync/research.md`](changes/lane-sync/research.md) | draft | none | 2026-12-11 | coding-harness-xq5p |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
 | [`changes/minor-rows-do-not-hold/decisions.md`](changes/minor-rows-do-not-hold/decisions.md) | draft | none | 2026-12-05 | coding-harness-fyf8 |
