@@ -1165,3 +1165,5 @@ Notice: the data terms of step-5-preview expire on 2026-12-14 (3 days left).
 Notice: the data terms of beam-free expire on 2026-12-14 (3 days left).
 
 Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1599 files, 7660 commits, 12 rules.
