@@ -304,8 +304,8 @@ Written by the session `claude-bddh-coding-harness`, which holds the night role 
 2. Records only (not hand repairs): the round-10 record of `pi-pin-1-8-0` lens 5 (job `69df13`, exit 0 at 13:45:52 UTC, "2 rows from 2 of 2 members") committed and pushed as `926e94107`. With it the focused round of the fresh loop is complete; the rows of rounds 6 to 10 wait for triage.
 
 **Jobs that ran past 14:00 UTC (state at 13:58 UTC):**
-- `runner-call-time-limits` phase 6, job `b7d079`: running (full verify admitted).
-- `supervisor-skeleton` lens 4, job `423005`: running.
+- `runner-call-time-limits` phase 6, job `b7d079`: exit 0 at 14:04:20 UTC. The full `make verify` was green on `015046ce9`, but the verdict is **not clean**: a new MAJOR row P6-1 (status open: after a timeout, recovery keeps model-written text in `findings.md`, while ordinary failed-call recovery restores the snapshot) and `disagree` on loop row L5-3; L5-2 `agree`. Record committed as `166d0b31b`. **#547 was not enqueued.** Next: triage P6-1 and L5-3, repair, phase 6 again.
+- `supervisor-skeleton` lens 4, job `423005`: exit 0 at 13:58:12 UTC, round 4 with 4 rows from 2 of 3 members; record committed as `8ec5e5110`. Lens 5 was not started (the maintainer asked for nothing new); the rows of rounds 1 to 4 wait for triage.
 
 **Branches on origin, measured with `git ls-remote --heads origin` (13:55 UTC):** all 17 lane worktrees of this run equal their branch on origin. Uncommitted: `supervisor-skeleton/findings.md` (lens 4 running) and `minor-defect-category/plans/changes/minor-defect-category/research.md`. The second is the output of explore job `a9a9e9`, uncommitted since 2026-12-10 23:39 UTC; the lane is parked until after the module split, and the file was left as it is.
 
