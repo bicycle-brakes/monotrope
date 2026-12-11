@@ -951,3 +951,28 @@ Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model deepseek-
 Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1598 files, 7702 commits, 12 rules.
 
 Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1598 files, 7702 commits, 12 rules.
+
+## Orchestrator note — step-0 bundle comparison for all five struck ids (2026-12-11)
+
+Hand step by the orchestrator (claude-bddh), the receipt plan step 0 owes and
+loop rows L6-1, L8-4 and L9-2 ask for. Measured 2026-12-11 about 15:05 UTC in this
+worktree, with `tools/pi/pi --version` reporting `1.9.0` and
+`@earendil-works/pi-ai` at version `1.9.0`, by an exact quoted-id search of the two
+installed provider files:
+
+| id | `opencode-go.json` | `opencode.json` |
+| --- | --- | --- |
+| `mimo-v2.5` | absent | absent |
+| `mimo-v2.5-pro` | absent | absent |
+| `beam-free` | absent | absent |
+| `step-5-preview` | absent | absent |
+| `glm-5.2` | absent | absent |
+| `muse-ember-1.1-free` | present | present |
+| `hy4-flash` | present | absent |
+
+File digests: `opencode-go.json` sha256
+`a35d7a3e1798f81db2fc175c52343bc364588285f482726253d812486746b923`,
+`opencode.json` sha256
+`777dd8c2344c93e4f1591544d3e6c0dd460321b4f5c2814ebf3f91d6a3fcbcae`. No struck id
+is in the installed 1.9.0 bundle, so the stop rule of step 0 does not apply, and
+each `grund` claim "(1.9.0 measured 2026-12-11)" holds for all five ids.
