@@ -8,6 +8,8 @@ updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-xq5p
+class: feature
+neighbours: []
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by: {kind: llm-session, name: claude-code, version: "2026-12-11", model: "claude-haiku-5-5"}
@@ -31,6 +33,9 @@ tags: [research]
 
 
 Stage-2 call, 2026-12-11: explore · attempt 1 · route haiku · endpoint claude-code-plan · model claude-haiku-5-5 · leak check clean over 1582 files, 7589 commits, 12 rules.
+
+4. Class raised from `bounded` to `feature` on 2026-12-11 (agreed between the night and the watch session): the Haiku exploration below found that a model-repaired merge touches `AGENTS.md` house rule 9, the repair rule (ADR 0017, `docs/WORKFLOW.md` §4) and the phase-6 gate. Can the whole change live in `scripts/pr_sync.py` (`merge-main`) as a declared parameter of that existing path, without changing `scripts/stage2.py`? If not, what is the smallest `scripts/stage2.py` change?
+5. Give two or three options, each with what it changes, for this rule question the maintainer will decide: may the runner, after a merge with main, let a model repair a red or conflicted tree without a finding row from a review? Affected: house rule 9, ADR 0017, `docs/WORKFLOW.md` §4.
 
 ## Runner exploration — 2026-12-11
 
