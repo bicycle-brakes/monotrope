@@ -9,6 +9,8 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 |---|---|---|---|---|
 | [`changes/admit-hy4-flash/decisions.md`](changes/admit-hy4-flash/decisions.md) | draft | none | 2026-12-11 | coding-harness-3q2e |
 | [`changes/admit-hy4-flash/research.md`](changes/admit-hy4-flash/research.md) | draft | none | 2026-12-11 | coding-harness-3q2e |
+| [`changes/adr-0021-free-round-record/decisions.md`](changes/adr-0021-free-round-record/decisions.md) | draft | none | 2026-12-10 | coding-harness-hf4f |
+| [`changes/adr-0021-free-round-record/spec.md`](changes/adr-0021-free-round-record/spec.md) | draft | none | 2026-12-10 | coding-harness-hf4f |
 | [`changes/advance-verb/decisions.md`](changes/advance-verb/decisions.md) | draft | none | 2026-11-24 | coding-harness-z40g |
 | [`changes/advance-verb/design.md`](changes/advance-verb/design.md) | draft | none | 2026-11-24 | coding-harness-z40g |
 | [`changes/advance-verb/findings.md`](changes/advance-verb/findings.md) | draft | none | 2026-11-24 | coding-harness-z40g |
