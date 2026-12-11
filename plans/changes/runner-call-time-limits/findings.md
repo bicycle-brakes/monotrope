@@ -1413,3 +1413,20 @@ Reviewer session: codex 01a265d7-a8fc-7872-9679-f55cfb32cd0c — a fresh session
 Stage-2 call, 2026-12-11: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1599 files, 7722 commits, 12 rules.
 
 Runner restoration, 2026-12-11: repair · attempt 1 · route codex — lifecycle fields: plans/changes/runner-call-time-limits/plan.md, plans/changes/runner-call-time-limits/spec.md — unchanged
+
+Stage-2 call, 2026-12-11: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: P6-1 · leak check clean over 1599 files, 7732 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-11
+
+Codex reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+> 
+> Guard evidence: tests/test_stage2_research_availability.py::test_every_claude_call_carries_the_isolation_flags — fault: removes `--safe-mode` from Claude commands — catches without switch: yes.
+
+Reviewed commit: 9ae789e5faa0f8d49c4f94350a597e6a41cd4766
+
+Phase 6 verdict: codex 01a2663c-e2d9-7302-ac33-23597469960f, 2026-12-11
+Reviewer session: codex 01a2663c-e2d9-7302-ac33-23597469960f — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
