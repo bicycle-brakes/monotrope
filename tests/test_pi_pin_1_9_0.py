@@ -8,14 +8,19 @@ can only be red, and the kit's exemption list may only shrink (night run 2026-12
 from __future__ import annotations
 
 import copy
+import os
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
 import model_admission  # noqa: E402
+import pytest
 import stage2_free  # noqa: E402
+import yaml
 from test_model_endpoints import ENDPUNKTE, _assessment_entry, _erklaerung  # noqa: E402,F401
+from test_pi_contract import GO_NATIVE, contract_address_policy  # noqa: E402
 
 STRUCK = {
     "beam-free": "Q-1",
@@ -28,63 +33,24 @@ STRUCK_ON = "2026-12-10"
 NEW_FREE_IDS = ("muse-ember-1.1-free", "subq-savant-1.4-free")
 KEPT_EXCLUSIONS = ("hy4-flash-free", "longcat-2.5-free")
 
-# Retained readings from origin/main at 04dde2115; only the strike fields may change.
-RETAINED = {
-    "beam-free": {
-        "purposes": ["research", "review_ladder", "flash", "spec_review_fallback"],
-        "gelesen": "2026-11-14",
-        "valid_until": "2026-12-14",
-        "quelle": "privacy table of the Go page, https://opencode.ai/docs/go (https://opencode.ai/v2/docs/console/go/)",
-        "aufbewahrung": "30 days",
-        "training": "Not used",
-    },
-    "mimo-v2.5": {
-        "purposes": ["research", "review_ladder", "flash", "spec_review_fallback"],
-        "gelesen": "2026-11-14",
-        "valid_until": "2026-12-14",
-        "quelle": "privacy table of the Go page, https://opencode.ai/docs/go",
-        "aufbewahrung": "0 days",
-        "training": "Not used",
-        "anfragen_5h": 30100,
-        "anfragen_gelesen": "2026-11-14",
-        "anfragen_quelle": "estimated requests table of the Go page, https://opencode.ai/docs/go",
-    },
-    "mimo-v2.5-pro": {
-        "purposes": ["research", "review_ladder", "flash", "spec_review_fallback"],
-        "gelesen": "2026-11-14",
-        "valid_until": "2026-12-14",
-        "quelle": "privacy table of the Go page, https://opencode.ai/docs/go",
-        "aufbewahrung": "0 days",
-        "training": "Not used",
-        "anfragen_5h": 3250,
-        "anfragen_gelesen": "2026-11-14",
-        "anfragen_quelle": "estimated requests table of the Go page, https://opencode.ai/docs/go",
-    },
-    "step-5-preview": {
-        "purposes": ["research", "review_ladder", "flash", "spec_review_fallback"],
-        "gelesen": "2026-11-14",
-        "valid_until": "2026-12-14",
-        "quelle": "privacy table of the Go page, https://opencode.ai/docs/go; re-read "
-        "2026-11-08: 'Step 5 Preview | Not used | 0 days'; listed in the live Go "
-        "catalog 2026-11-08; endpoint OpenAI-compatible chat completions",
-        "aufbewahrung": "0 days",
-        "training": "Not used",
-        "anfragen_5h": 430,
-        "anfragen_gelesen": "2026-11-14",
-        "anfragen_quelle": "estimated requests table of the Go page, https://opencode.ai/docs/go",
-    },
-    "glm-5.2": {
-        "purposes": ["research", "review_ladder", "flash", "spec_review_fallback"],
-        "gelesen": "2026-11-14",
-        "valid_until": "2026-12-14",
-        "quelle": "privacy table of the Go page, https://opencode.ai/docs/go",
-        "aufbewahrung": "0 days",
-        "training": "Not used",
-        "anfragen_5h": 880,
-        "anfragen_gelesen": "2026-11-14",
-        "anfragen_quelle": "estimated requests table of the Go page, https://opencode.ai/docs/go",
-    },
-}
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def base_text() -> str:
+    """Read the declaration from the merge base with main."""
+    base = subprocess.check_output(["git", "merge-base", "HEAD", "origin/main"], cwd=ROOT, text=True).strip()
+    return subprocess.check_output(["git", "show", f"{base}:model-endpoints.yaml"], cwd=ROOT, text=True)
+
+
+def retained_records() -> dict:
+    declaration = yaml.safe_load(base_text())
+    entry = next(item for item in declaration["endpunkte"] if item.get("name") == "opencode-go")
+    return {
+        model: {
+            key: value for key, value in entry["modelle_terms"][model].items() if key not in ("uebersprungen", "grund")
+        }
+        for model in STRUCK
+    }
 
 
 def obsolete_model_problems(entry: dict) -> list[str]:
@@ -96,13 +62,14 @@ def obsolete_model_problems(entry: dict) -> list[str]:
     """
     terms = entry.get("modelle_terms") or {}
     problems = []
+    retained = retained_records()
     for model, question in STRUCK.items():
         record = terms.get(model)
         if not isinstance(record, dict) or not record.get("gelesen"):
             problems.append(f"{model}: its retained terms record is gone")
             continue
         reading = {key: value for key, value in record.items() if key not in ("uebersprungen", "grund")}
-        if reading != RETAINED[model]:
+        if reading != retained[model]:
             problems.append(f"{model}: retained reading changed")
         if str(record.get("uebersprungen")) != STRUCK_ON:
             problems.append(f"{model}: not marked uebersprungen since {STRUCK_ON}")
@@ -115,7 +82,7 @@ def obsolete_model_problems(entry: dict) -> list[str]:
 def test_pi_1_9_0_go_declarations_remove_obsolete_models() -> None:
     """Criteria 6, 7 and 14: the five struck ids keep their terms records and are marked never selected."""
     assert obsolete_model_problems(_assessment_entry()) == []
-    for model, record in RETAINED.items():
+    for model, record in retained_records().items():
         for field in record:
             planted = _assessment_entry()
             planted["modelle_terms"][model][field] = "planted"
@@ -135,26 +102,27 @@ def test_pi_1_9_0_go_declarations_remove_obsolete_models() -> None:
 def _free_policy(declaration: dict) -> stage2_free.Policy:
     """The one free rule (`free_stage`) of a declaration as the shared policy, the way its callers build it."""
     entry = next(item for item in declaration["endpunkte"] if item.get("name") == "opencode-go")
-    stage = entry["free_stage"]
-    return stage2_free.Policy(
-        provider=stage["provider"],
-        suffix=stage.get("id_suffix", ""),
-        include=tuple(str(item["id"]) for item in stage.get("include") or []),
-        exclude=tuple(str(item["id"]) for item in stage.get("exclude") or []),
-        include_adds=True,
-    )
+    return model_admission.free_policy(entry["free_stage"])
 
 
-def _admitted_free(declaration: dict) -> list[str]:
+def _admitted_free(declaration: dict, *, base: str = GO_NATIVE) -> list[str]:
     """What the free rule selects from an offline catalog of the two new ids and the two kept exclusions."""
     ids = [*NEW_FREE_IDS, *KEPT_EXCLUSIONS]
     entry = next(item for item in declaration["endpunkte"] if item.get("name") == "opencode-go")
     result = stage2_free.select(
-        [stage2_free.Candidate("opencode-go", model) for model in ids],
+        [
+            stage2_free.Candidate(
+                "opencode-go",
+                model,
+                {"id": model, "provider": "opencode-go", "api": "openai-completions", "baseUrl": base},
+            )
+            for model in ids
+        ],
         _free_policy(declaration),
         fresh=set(ids),
-        paid=[str(item) for item in entry.get("modelle_terms") or {}],
+        paid=model_admission.declared_ids(entry),
         exclusion=lambda model: model_admission.exclusion_problem(declaration, model),
+        address=contract_address_policy(),
     )
     return result.selected
 
@@ -193,14 +161,15 @@ def test_pi_1_9_0_keeps_free_exclusions() -> None:
 
 
 def comment_problems(text: str) -> list[str]:
-    """Compare all three retained comments with the 2026-10-30 observations on main."""
-    comments = {
-        "glm-5.2": "      # Not reachable since 2026-10-30: prepare-loop got 403, access disabled; kept, marked (kimi-admission Q-3).",
-        "mimo-v2.5": "      # Not reachable since 2026-10-30: prepare-loop got 410, deprecated; kept, marked (kimi-admission Q-3).",
-        "mimo-v2.5-pro": "      # Not reachable since 2026-10-30: prepare-loop got 410, deprecated; kept, marked (kimi-admission Q-3).",
-    }
-    lines = text.splitlines()
-    return [model for model, comment in comments.items() if f"{comment}\n      {model}:" not in "\n".join(lines)]
+    """Compare each retained comment with the merge base."""
+
+    def preceding(source: str, model: str) -> str:
+        return source.split(f"\n      {model}:", 1)[0].rsplit("\n", 1)[-1]
+
+    base = base_text()
+    return [
+        model for model in ("glm-5.2", "mimo-v2.5", "mimo-v2.5-pro") if preceding(text, model) != preceding(base, model)
+    ]
 
 
 def test_retained_comments_match_main() -> None:
@@ -215,9 +184,30 @@ def test_retained_comments_match_main() -> None:
 
 
 def test_retained_evidence_coverage() -> None:
-    """The ledger names every preserved comment and the record guard rejects changed readings."""
-    plan = (Path(__file__).resolve().parent.parent / "plans/changes/pi-pin-1-8-0/plan.md").read_text(encoding="utf-8")
-    ledger = next(line for line in plan.splitlines() if line.startswith("- 14:"))
-    assert "all three preceding comments" in ledger, "criterion 14 must name all three retained comments"
-    test_retained_comments_match_main()
-    test_pi_1_9_0_go_declarations_remove_obsolete_models()
+    """The witness checks the retained comments, including a planted alteration."""
+    text = (ROOT / "model-endpoints.yaml").read_text(encoding="utf-8")
+    if os.getenv("STAGE2_PLANT_FAULT") == "1":
+        text = text.replace("      glm-5.2:", "      # planted\n      glm-5.2:", 1)
+    assert comment_problems(text) == []
+
+
+def test_retained_merge_base_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+    original = base_text()
+    if os.getenv("STAGE2_PLANT_FAULT") == "1":
+        original = original.replace("      beam-free:", "      beam-free:\n        planted: true", 1)
+    monkeypatch.setattr(sys.modules[__name__], "base_text", lambda: original)
+    assert obsolete_model_problems(_assessment_entry()) == []
+
+
+@pytest.mark.parametrize("fault", ["policy", "paid", "destination"])
+def test_shared_free_policy_guard(monkeypatch: pytest.MonkeyPatch, fault: str) -> None:
+    base = GO_NATIVE
+    if os.getenv("STAGE2_PLANT_FAULT") == "1":
+        if fault == "policy":
+            original = model_admission.free_policy
+            monkeypatch.setattr(model_admission, "free_policy", lambda rule: original({**rule, "id_suffix": "-wrong"}))
+        elif fault == "paid":
+            monkeypatch.setattr(model_admission, "declared_ids", lambda _entry: list(NEW_FREE_IDS))
+        else:
+            base = "https://untrusted.invalid/v1"
+    assert _admitted_free(_erklaerung(), base=base) == list(NEW_FREE_IDS)

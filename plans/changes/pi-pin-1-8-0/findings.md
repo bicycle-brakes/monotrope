@@ -1041,3 +1041,7 @@ Stage-2 call, 2026-12-11: repair · attempt 3 · route stage-1 · endpoint claud
 > - L10-1: no fixed line
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/pi-pin-1-8-0/attempt-3-20261211T152526222981Z-71b1ba02.md
 > ```
+
+Stage-2 call, 2026-12-11: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1600 files, 7719 commits, 12 rules.
+
+Runner restoration, 2026-12-11: repair · attempt 1 · route codex — lifecycle fields: plans/changes/pi-pin-1-8-0/plan.md, plans/changes/pi-pin-1-8-0/spec.md — unchanged
