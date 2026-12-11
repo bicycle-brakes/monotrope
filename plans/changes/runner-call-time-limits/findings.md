@@ -1392,3 +1392,20 @@ Stage-2 call, 2026-12-11: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-12-11: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1599 files, 7713 commits, 12 rules.
 
 Runner restoration, 2026-12-11: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/runner-call-time-limits/plan.md, plans/changes/runner-call-time-limits/spec.md — unchanged
+
+Stage-2 call, 2026-12-11: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: P6-1 · leak check clean over 1599 files, 7719 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-11
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | Spec criterion 6 | scripts/stage2.py:3564; tests/test_stage2.py:42470 | If a draft model replaces the change directory with a symlink and then times out, recovery refuses before writing the timeout line. The spec permits that omission only for implement or repair safety-preflight refusals, so the draft call has no required timeout record. Mechanism: draft-timeout-record-omitted; Choke point: covered_call (criterion 6) | Codex | open | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_stage2_research_availability.py::test_every_claude_call_carries_the_isolation_flags — fault: removes `--safe-mode` from the constructed Claude commands — catches without switch: yes; the assertions check that flag on each command.
+
+Reviewed commit: 7cbc783a817c87a95585b45334f3bd415187bbfb
+
+Phase 6 verdict: codex 01a265d7-a8fc-7872-9679-f55cfb32cd0c, 2026-12-11
+Reviewer session: codex 01a265d7-a8fc-7872-9679-f55cfb32cd0c — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
