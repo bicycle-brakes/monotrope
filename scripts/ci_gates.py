@@ -88,6 +88,10 @@ COST_CLASSES: tuple[str, ...] = ("seconds", "minutes")
 # Wer hier einen Eintrag streicht, braucht einen Schritt in der Gate-Datei;
 # tests/test_ci.py haelt beide Seiten zusammen.
 OHNE_AUFRUFER: dict[str, str] = {
+    "lanes.py": (
+        "Operator and night-run lane driver (`python3 scripts/lanes.py advance`); "
+        "tested by tests/test_lanes.py, not run as a CI gate (bead coding-harness-z40g)."
+    ),
     "enqueue_pr.py": "Operator command for guarded queue admission; the orchestrator runs it, not CI.",
     "worktree_inventory.py": (
         "Operator command for the lane ledger at a session handover and a night-run end; the orchestrator "

@@ -119,9 +119,21 @@ def _check(value: object, schema: dict, path: str) -> list[str]:
     return problems
 
 
+def problems_against(record: object, schema: dict) -> list[str]:
+    """Every violation of the declared `schema` by `record`, each naming its place.
+
+    The generic half of `problems_of`: a caller with its own declaration (the lane driver validates
+    `lanes.json` against `lanes_schema.json`, change advance-verb, its decisions.md Q-20) reads the
+    same keyword subset and the same refusals here, so the repository holds one schema engine and
+    not one per declaration. Keep the keyword set closed: a declaration that uses another keyword is
+    refused, never ignored.
+    """
+    return _check(record, schema, "$")
+
+
 def problems_of(record: object) -> list[str]:
     """Why `record` is no valid next-step instruction, or an empty list."""
-    problems = _check(record, load_schema(), "$")
+    problems = problems_against(record, load_schema())
     written = record.get("written_at") if isinstance(record, dict) else None
     if isinstance(written, str) and not problems:
         try:
