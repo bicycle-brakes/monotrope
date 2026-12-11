@@ -42,6 +42,8 @@ Local Rust verification: `cd tools/supervisor && cargo build --release --locked 
 
 Full verification: `python3 scripts/jobs.py start -- make verify`
 
+Local cargo record ([DETAIL] F3-4): commit `291a8e8c5`, 2026-12-11, in `tools/supervisor/` with rustc 1.100.1 on macOS (aarch64): `cargo build --release --locked` exit 0, `cargo test --locked` exit 0 (2 unit tests, 6 integration tests). The tree of `tools/supervisor/` at the reviewed head must equal its tree at this commit ([DETAIL] S1-8).
+
 Do not change the Python policy, containment, runtime behavior or release distribution. Hosted CI must also demonstrate all three platform legs on the final commit.
 
 ## Criterion ledger
