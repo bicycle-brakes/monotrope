@@ -837,3 +837,27 @@ session; the maintainer is told, and the line is taken back if he objects. Liste
 among the decisions taken without the maintainer in the night-run handover.
 
 Loop restarted: 2026-12-11 after round 5 — maintainer, 2026-12-11 (Q-11): phase 6 (job d9fe23) disagrees with L1-1, L2-3, L4-2, L5-1, L5-2
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1598 files, 7680 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1598 files, 7680 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1598 files, 7680 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1598 files, 7680 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1598 files, 7680 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1598 files, 7680 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1598 files, 7680 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1598 files, 7680 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1598 files, 7680 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1598 files, 7680 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1598 files, 7681 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1598 files, 7681 commits, 12 rules.
