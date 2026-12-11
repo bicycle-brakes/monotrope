@@ -2854,25 +2854,42 @@ and not on idle polling. A **wake** is a scheduled return of control to the
 orchestrating session; elapsed time or a printed message alone does not
 establish delivery. A **lane** is one worktree with the change it serves;
 the run's active lanes — those with authorised work still eligible to run —
-form the watch list. Before a run enters unattended operation, its session
+form the watch list. The lanes of every run on this machine live in the one
+machine-local lanes file
+`${XDG_STATE_HOME:-~/.local/state}/coding-harness/lanes.json`
+(bead coding-harness-z40g): concurrent runs share it under the lane
+driver's locks, and it is never edited by hand. The driver
+(`python3 scripts/lanes.py`) is the sole writer of lane state:
+`add <change> <worktree>` lists a lane when its work starts,
+`remove <change>` drops the entry before the worktree goes, and
+`hold <change> <reason>` and `clear <change>` keep a lane back and release
+it. Before a run enters unattended operation, its session
 creates a run-specific state directory under
 `${XDG_STATE_HOME:-~/.local/state}/coding-harness/night/<run-id>/` holding
-`lanes.txt`, a `busy/` directory and an append-only `lane-watch.log`, so a
-successor session can resume the run from the files without chat memory.
-Choose `<run-id>` as the UTC start date plus an unused letter, for example
-`2026-11-06-a`; concurrent runs on that date take different letters. Record
-the run id and state-directory path in the run's handover file under
-`docs/journal/handover/<date>-<name>.md`. This is the record for parked
-questions, completed-lane outcomes and the end reason throughout this
-routine, not a change's `handover.md` or the session-notes safety net.
-A successor finds the run id in that handover and reuses its directory,
-never creating a second directory for the resumed run. The state directory
-records the run's wake and keep-awake handles and busy-marker ownership;
-a successor taking over that run uses this record to manage its resources,
-including handles started by the preceding session. A lane entry names the
-lane id, its worktree, the current item and the next authorised action, and is updated whenever the work changes. These files
+its wake and keep-awake handle records and an append-only `lane-watch.log`,
+so a successor session can resume the run from the files without chat
+memory. Choose `<run-id>` as the UTC start date plus an unused letter, for
+example `2026-11-06-a`; concurrent runs on that date take different
+letters. Record the run id and state-directory path in the run's handover
+file under `docs/journal/handover/<date>-<name>.md`. This is the record for
+parked questions, completed-lane outcomes and the end reason throughout
+this routine, not a change's `handover.md` or the session-notes safety
+net. A successor finds the run id in that handover and reuses its
+directory, never creating a second directory for the resumed run. The
+state directory records the run's wake and keep-awake handles; a successor
+taking over that run uses this record to manage its resources, including
+handles started by the preceding session. At each wake the session starts
+lane work with `python3 scripts/lanes.py advance`: the driver reads the
+runner's recorded next-step instruction for each listed lane in file
+order, starts it in the lane's own worktree under the verb bounds of ADR
+0021's lane-driver amendment and the central limits of `lane-driver.yaml`,
+parks a lane on failure, a hand instruction or invalid input until `clear`
+lifts the mark; a runner refusal stops without a park mark. It reports every stop and skip with its reason on standard error. These files
 are session state: never a replacement tracker and never a committed task
-list.
+list. After a successful preparation the driver holds the lane and names the
+report id and receipt path. Read and report the selection and failures in the
+main conversation, then run `python3 scripts/lanes.py acknowledge <change> <id>`;
+the next `advance` starts the review loop with that acknowledgement.
 
 The same setup schedules the first return 30 minutes ahead and verifies
 delivery through an existing session scheduler wake, or a background tool
@@ -2893,47 +2910,50 @@ introduced for this. The wake is time-based: it returns even when every
 lane looks busy, and lane idleness alone triggers nothing.
 
 **Detached runner jobs (ADR 0026).** Every runner verb and every bare
-`make verify` of a night run starts through `python3 scripts/jobs.py start
--- <command>`, which runs it in its own window of the dedicated tmux server
-`coding-harness`, so the job outlives the orchestrating session. At each
-wake the session reads a job's completion with `python3 scripts/jobs.py
-list`: `running`, `finished` with its exit status or `signal N`, `lost`, or
-`failed to start`; the job's log lies beside its record in the jobs state
-directory, and `scripts/run_report.py` shows the same records. The launcher
-sends no completion notice of its own, so the 30-minute wake stays until
-`lanes.py advance` lands. Commands outside the runner keep the harness
-background mode.
+`make verify` in a night run begins through
+`python3 scripts/jobs.py start -- <command>`, which runs it in its own
+window of the dedicated tmux server `coding-harness`, so the job outlives
+the orchestrating session. At each wake the session reads a job's
+completion with `python3 scripts/jobs.py list`: `running`, `finished` with
+its exit status or `signal N`, `lost`, or `failed to start`; the job's log
+lies beside its record in the jobs state directory, and
+`scripts/run_report.py` shows the same records. The lane driver starts each
+watched lane's runner step through the same launcher in the lane's worktree, waits for the job to finish and uses its
+recorded exit status. The session never hand-starts a lane's runner step.
+Before starting a step, the driver checks the job records and skips a lane
+whose job is still starting or running, including after a driver interruption.
+Commands outside the runner keep the
+harness background mode.
 
 At each wake the session works one fixed order: rearm once for 30 minutes
-and retain the new handle before any lane work; read the lane file; check
-each lane's actual job completion and activity and each busy marker's
-ownership; serve an idle lane's next authorised step during that same wake
-when the step is eligible; park what needs a maintainer decision — its
-question into the run's handover record, the lane off the watch list —
-instead of starting it; take a lane whose authorised work is complete off
-the watch list likewise, its outcome into the handover record; and append
-exactly one UTC summary line to `lane-watch.log` covering every watched
-lane's observed state and action plus the next due time (or
-`run ended: <reason>` at teardown), logging a lane it could not check as
-`unknown` rather than healthy. A **busy marker** at
-`busy/<lane-id>` records actual orchestrator work outside a runner call;
-it names its owner and current activity and is cleared when that work
-finishes. An apparent leftover marker is checked against its owner's
-current activity before anything is dispatched: never launch a duplicate
-on a marker's strength, never treat a marker as permanent proof of work,
-and never kill by broad pattern.
+and retain the new handle before any lane work; call
+`python3 scripts/lanes.py advance` once and let it work the lanes file
+under its locks, sequentially and one lane at a time; read its standard
+error, where every stop and skip names its lane and reason; hold a lane
+whose work needs a maintainer decision (`python3 scripts/lanes.py hold`,
+its question into the run's handover record) instead of clearing it; take
+a lane whose authorised work is complete off the lanes file with
+`python3 scripts/lanes.py remove` before its worktree goes, its outcome
+into the handover record; and append exactly one UTC summary line to
+`lane-watch.log` covering every watched lane's observed state and action
+plus the next due time (or `run ended: <reason>` at teardown), logging a
+lane it could not check — for instance because another concurrent run held
+its lock, which advance reports on standard error and skips as nothing to
+do — as `unknown` rather than healthy. A park or hold mark is a record of a stop, not an obstacle: the
+session never clears one to get a lane running again; the mark names its
+reason until the orchestrator clears it.
 
 If a usage limit, a stopped session or a missed wake interrupts
 supervision, the resuming session first rearms for 30 minutes and retains
 the handle before any lane work, then refreshes the lane state from the
-files and actual job activity and records the unobserved interval since
-the last actual check as a gap in its first summary line; missed
+lanes file and actual job activity and records the unobserved interval
+since the last actual check as a gap in its first summary line; missed
 wakes are never backfilled as successful checks, and the gap is not
-claimed as service. When the run ends or all remaining work is parked, the
-session cancels the run's own wake and keep-awake handles, clears the
-run's own busy markers using its state-directory ownership record, records
-in the run's handover file why the run ended, and leaves another run's
-handles and markers untouched.
+claimed as service. Park and hold marks survive the interruption in the
+lanes file. When the run ends or all remaining work is parked or held, the
+session cancels the run's own wake and keep-awake handles, records in the
+run's handover file why the run ended, and leaves other runs' handles,
+lanes and marks untouched.
 
 ### Two columns for every stage-2 change
 
