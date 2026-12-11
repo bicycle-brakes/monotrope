@@ -3569,11 +3569,14 @@ def record_timeout(destination: Path, label: str, route: str, error: CallTimedOu
 @contextlib.contextmanager
 def covered_call(root: Path, destination: Path, label: str, route: str, verb: str, minutes: int) -> Iterator[None]:
     """One covered call under its limit; a timeout leaves its line in `destination` and then propagates."""
+    before = destination.read_bytes()
     try:
         with call_scope(verb, minutes):
             yield
     except CallTimedOut as error:
         refuse_unsafe_recovery(root, destination)
+        if not destination.read_bytes().startswith(before):
+            restore_work_input(root, destination, before)
         record_timeout(destination, label, route, error)
         raise
 
@@ -14861,6 +14864,7 @@ def run_attempts(
             timed=timed_out,
             route=route,
             write=write_runner_record,
+            findings_before=findings_before,
         ) -> None:
             """Put findings.md back, refusing first when its parent would carry the write outside."""
             # Even implement (without a findings snapshot) must validate the complete batch
@@ -14874,6 +14878,7 @@ def run_attempts(
                 # The timed-out call's record, the first runner record after its call line, is
                 # written only once the recovery preflight above has passed; the restore below
                 # puts it back on top of the snapshot like every runner record of the attempt.
+                restore_attempt_input(ctx.findings, findings_before)
                 write(timeout_line(verb, route, timed[0].minutes))
             if kept is not None:
                 # The refusal above stands ahead of every write: after it nothing is written,

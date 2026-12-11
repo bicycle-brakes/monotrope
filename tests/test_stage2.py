@@ -42206,6 +42206,50 @@ def test_work_call_timeout_phase_records(
     assert len(re.findall(r"^Stage-2 timeout,", text, re.M)) == len(routes)
 
 
+@pytest.mark.parametrize("verb", ["explore", "draft", "review", "implement", "repair"])
+def test_timeout_restores_overwritten_call_line(world: World, monkeypatch: pytest.MonkeyPatch, verb: str) -> None:
+    """A model overwriting the call-line artefact must not erase the call preceding its timeout record.
+
+    Planted fault (R1, timeout-record-loses-call-line): the timeout line is appended to the overwritten
+    file without the call line restored first; each verb reaches the record through its own writer
+    (`covered_call` for explore, draft and review; the attempt's findings recovery for implement and repair).
+    """
+    covered_world(world, verb)
+    artefact = world.research if verb == "explore" else world.findings
+    before_timeout: list[str] = []
+    real_append = stage2.append
+
+    def observe_append(path: Path, text: str) -> None:
+        if path == artefact and text.startswith("Stage-2 timeout,"):
+            before_timeout.append(path.read_text(encoding="utf-8"))
+        real_append(path, text)
+
+    monkeypatch.setattr(stage2, "append", observe_append)
+
+    def overwrite(_n: int) -> None:
+        artefact.write_text("model overwrite\n", encoding="utf-8")
+
+    LaunchSpy(monkeypatch, stop=lambda _n: True, before=overwrite)
+    assert world.run(verb) == 1
+    text = artefact.read_text(encoding="utf-8")
+    routes = {
+        "explore": ["haiku"],
+        "draft": ["codex", "codex-repair", "glm"],
+        "review": ["openai-codex"],
+        "implement": ["sonnet"],
+        "repair": ["codex"],
+    }[verb]
+    pairs = TIMEOUT_PAIR.findall(text)
+    assert before_timeout and all(
+        re.search(r"^Stage-2 call,.*: " + verb + r" · .*rules\.$", content, re.M) for content in before_timeout
+    ), "the call line must exist before the timeout is appended"
+    assert len(pairs) == len(routes), "each timeout must immediately follow its preserved call line"
+    for (call, timeout), route in zip(pairs, routes, strict=True):
+        assert f": {verb} · " in call
+        assert timeout.endswith(f": {verb} · route {route} · {DEFAULT_MINUTES[verb]} minutes")
+    assert "model overwrite" not in text
+
+
 @pytest.mark.parametrize("case", ["all-routes", "moved-head"])
 def test_work_call_timeout_attempt_records(
     world: World, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], case: str
