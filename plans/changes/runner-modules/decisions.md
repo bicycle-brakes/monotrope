@@ -378,12 +378,278 @@ asked: 2026-12-11
 answer: '"Erst nach scripts/ (Empfohlen)"'
 answered_by: maintainer
 status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-13
+  - 2f033cde26f8ffe04e3a0991d2446988/H-15
+  - 2f033cde26f8ffe04e3a0991d2446988/H-29
+  - 2f033cde26f8ffe04e3a0991d2446988/H-51
 context: |
   Topic: Q-11 chose "Gleich an den Kit-Ort" and Q-9 lets the watch session enqueue split pull requests that only move code; by its own option text the first makes a slice more than a pure move (morning list item 3 of night run 2026-12-10-a; asked by the watch session on 2026-12-11 and relayed to the night session).
   Intention: the watch session's enqueue rule stays applicable to every split pull request.
   Today: offered: (a) the split moves into `scripts/` first and the move to the kit place is a separate, later step, so the enqueue rule applies; (b) every split pull request goes to the kit place and waits for the maintainer; (c) the enqueue rule also covers pull requests that move and pick the kit place, as long as the name comparison is green. Both sessions recommended (a).
   Repository change: the modules are built under `scripts/` first; the move to the kit place is its own later step. This replaces the place answer of Q-11 ("Gleich an den Kit-Ort") for stage 1.
+  Research items H-13, H-15, H-29 and H-51 of run 2f033cde (group 6 of the sorting, the kit role) are answered by this choice: in stage 1 new modules are listed as `mechanismus` (criterion 11), `scripts/stage2.py` stays what it is today, and the facade's kit role is decided by the later kit step, not by vg9 (watch session, 2026-12-11).
   Architecture change: none beyond Q-8.
 
 In the context of a place answer that made split slices more than pure moves, facing a conflict with the enqueue rule, we decided to build under scripts/ first and move to the kit place later, to keep every split slice a checkable pure move, accepting one more move later. — 2026-12-11
 
+## Q-15 · Research items that would change behaviour or widen the scope stay out of this change
+
+asked: 2026-12-11
+answer: '"Gesammelt bestätigen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-1
+  - 2f033cde26f8ffe04e3a0991d2446988/H-5
+  - 2f033cde26f8ffe04e3a0991d2446988/H-6
+  - 2f033cde26f8ffe04e3a0991d2446988/H-16
+  - 2f033cde26f8ffe04e3a0991d2446988/H-34
+  - 2f033cde26f8ffe04e3a0991d2446988/H-38
+context: |
+  Topic: research items H-1, H-5, H-6, H-16, H-34, H-38 of run 2f033cde; asked by the watch session on 2026-12-11 in its window from the sorting file vg9-sortierung-72-punkte.md of night run 2026-12-10-a (state folder), relayed to the night session.
+  Intention: the research-handoff gate sees every item answered before the draft.
+  Today: the watch session's recommendation, which the answer confirms: Not in vg9: the bead asks for a split without behaviour change. The four `Refused` classes are not unified (H-1); `stage2_review_lenses` stays untouched (H-5); the clock seams outside the runner keep their boundaries (H-6); the verb lists stay as they are (H-16); the decision on shared secrets belongs to a bead of its own (H-34, H-38). Each item wanted later gets its own bead after the split.
+  Repository change: as the recommendation says; nothing beyond it.
+  Architecture change: none beyond Q-8 and Q-13.
+
+In the context of the open research items H-1, H-5, H-6, H-16, H-34, H-38, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
+
+## Q-16 · Confirmations that nothing changes in stage 1
+
+asked: 2026-12-11
+answer: '"Gesammelt bestätigen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-2
+  - 2f033cde26f8ffe04e3a0991d2446988/H-3
+  - 2f033cde26f8ffe04e3a0991d2446988/H-4
+  - 2f033cde26f8ffe04e3a0991d2446988/H-9
+  - 2f033cde26f8ffe04e3a0991d2446988/H-10
+  - 2f033cde26f8ffe04e3a0991d2446988/H-12
+  - 2f033cde26f8ffe04e3a0991d2446988/H-14
+  - 2f033cde26f8ffe04e3a0991d2446988/H-62
+context: |
+  Topic: research items H-2, H-3, H-4, H-9, H-10, H-12, H-14, H-62 of run 2f033cde; asked by the watch session on 2026-12-11 in its window from the sorting file vg9-sortierung-72-punkte.md of night run 2026-12-10-a (state folder), relayed to the night session.
+  Intention: the research-handoff gate sees every item answered before the draft.
+  Today: the watch session's recommendation, which the answer confirms: Everything stays as it is today: receivers keep the `runner` parameter until their own slice (H-2); callables in existing interfaces stay until a module is to be called a core in stage 2 (H-3); `RUNNER_HELD` stays defined in `scripts/stage2.py` alone (H-4); module-level effects move unchanged with the moved code in stage 1, and import safety of new modules belongs to stage 2 (H-9); the entry point keeps its `__main__` guard (H-10) and its start-up effects (H-62); `stage2_review_lenses` and the test modules that import the runner keep resolving their names through `scripts/stage2.py` (H-12, H-14).
+  Repository change: as the recommendation says; nothing beyond it.
+  Architecture change: none beyond Q-8 and Q-13.
+
+In the context of the open research items H-2, H-3, H-4, H-9, H-10, H-12, H-14, H-62, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
+
+## Q-17 · Disagreements between research models that the evidence already settles
+
+asked: 2026-12-11
+answer: '"Gesammelt bestätigen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-63
+  - 2f033cde26f8ffe04e3a0991d2446988/H-64
+  - 2f033cde26f8ffe04e3a0991d2446988/H-65
+  - 2f033cde26f8ffe04e3a0991d2446988/H-66
+context: |
+  Topic: research items H-63, H-64, H-65, H-66 of run 2f033cde; asked by the watch session on 2026-12-11 in its window from the sorting file vg9-sortierung-72-punkte.md of night run 2026-12-10-a (state folder), relayed to the night session.
+  Intention: the research-handoff gate sees every item answered before the draft.
+  Today: the watch session's recommendation, which the answer confirms: Take the resolution each item names: H-63, H-65 and H-66 name the evidence that decides them; H-64 (682 against 3,682 patch sites) is a missing measurement, and the plan measures the number once with a named pattern.
+  Repository change: as the recommendation says; nothing beyond it.
+  Architecture change: none beyond Q-8 and Q-13.
+
+In the context of the open research items H-63, H-64, H-65, H-66, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
+
+## Q-18 · How the split is delivered
+
+asked: 2026-12-11
+answer: '"ADR getrennt, dann Module (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-19
+  - 2f033cde26f8ffe04e3a0991d2446988/H-20
+  - 2f033cde26f8ffe04e3a0991d2446988/H-23
+  - 2f033cde26f8ffe04e3a0991d2446988/H-57
+context: |
+  Topic: research items H-19, H-20, H-23, H-57 of run 2f033cde; asked by the watch session on 2026-12-11 in its window from the sorting file vg9-sortierung-72-punkte.md of night run 2026-12-10-a (state folder), relayed to the night session.
+  Intention: the research-handoff gate sees every item answered before the draft.
+  Today: the watch session's recommendation, which the answer confirms: The ADR and the architecture test come as a decision pull request of their own that the maintainer reads and enqueues. Then one pure-move pull request per module without a changed test, which the watch session enqueues. Stage-2 pull requests that rewrite tests wait for the maintainer (H-20). Criterion 13 (everything in one pull request) is split accordingly.
+  Repository change: as the recommendation says; nothing beyond it.
+  Architecture change: none beyond Q-8 and Q-13.
+
+In the context of the open research items H-19, H-20, H-23, H-57, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
+
+## Q-19 · When stage 1 starts
+
+asked: 2026-12-11
+answer: '"Nach deiner Bestätigung der Grenzen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-24
+  - 2f033cde26f8ffe04e3a0991d2446988/H-37
+  - 2f033cde26f8ffe04e3a0991d2446988/H-40
+context: |
+  Topic: research items H-24, H-37, H-40 of run 2f033cde; asked by the watch session on 2026-12-11 in its window from the sorting file vg9-sortierung-72-punkte.md of night run 2026-12-10-a (state folder), relayed to the night session.
+  Intention: the research-handoff gate sees every item answered before the draft.
+  Today: the watch session's recommendation, which the answer confirms: Stage 1 starts as soon as the maintainer has confirmed the module boundaries (Q-12), with a module that no open lane changes. Criterion 8 (no start before both registry slices) falls away, because the registry routes park until after the split; the four lanes of Q-9 are overtaken by the night's course. The neighbours minor-rows-do-not-hold, review-loop-deep-a and swarm-test-speed are not in the waiting set (H-37).
+  Repository change: as the recommendation says; nothing beyond it.
+  Architecture change: none beyond Q-8 and Q-13.
+
+In the context of the open research items H-24, H-37, H-40, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
+
+## Q-20 · The class of the change
+
+asked: 2026-12-11
+answer: '"Gesammelt bestätigen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-17
+  - 2f033cde26f8ffe04e3a0991d2446988/H-67
+context: |
+  Topic: research items H-17, H-67 of run 2f033cde; asked by the watch session on 2026-12-11 in its window from the sorting file vg9-sortierung-72-punkte.md of night run 2026-12-10-a (state folder), relayed to the night session.
+  Intention: the research-handoff gate sees every item answered before the draft.
+  Today: the watch session's recommendation, which the answer confirms: Architectural stands, as the maintainer answered in Q-1; the research models call it borderline but do not contradict it.
+  Repository change: as the recommendation says; nothing beyond it.
+  Architecture change: none beyond Q-8 and Q-13.
+
+In the context of the open research items H-17, H-67, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
+
+## Q-21 · Which model implements
+
+asked: 2026-12-11
+answer: '"Gesammelt bestätigen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-21
+context: |
+  Topic: research items H-21 of run 2f033cde; asked by the watch session on 2026-12-11 in its window from the sorting file vg9-sortierung-72-punkte.md of night run 2026-12-10-a (state folder), relayed to the night session.
+  Intention: the research-handoff gate sees every item answered before the draft.
+  Today: the watch session's recommendation, which the answer confirms: The model registry decides, following the maintainer's answers of 2026-12-11 ("Das Register gilt", "Nur Verweis aufs Register"); Q-4 names no models any more.
+  Repository change: as the recommendation says; nothing beyond it.
+  Architecture change: none beyond Q-8 and Q-13.
+
+In the context of the open research items H-21, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
+
+## Q-22 · Superseded answers are marked
+
+asked: 2026-12-11
+answer: '"Gesammelt bestätigen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-41
+  - 2f033cde26f8ffe04e3a0991d2446988/H-44
+context: |
+  Topic: research items H-41, H-44 of run 2f033cde; asked by the watch session on 2026-12-11 in its window from the sorting file vg9-sortierung-72-punkte.md of night run 2026-12-10-a (state folder), relayed to the night session.
+  Intention: the research-handoff gate sees every item answered before the draft.
+  Today: the watch session's recommendation, which the answer confirms: Yes. Q-5 and Q-6 each get a line "superseded in part by Q-8"; Q-3, Q-4 and criterion 13 get a reference to Q-9 to Q-12 and Q-13 naming the stage for which they still hold.
+  Repository change: as the recommendation says; nothing beyond it.
+  Architecture change: none beyond Q-8 and Q-13.
+
+In the context of the open research items H-41, H-44, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
+
+## Q-23 · The ADR's number and status
+
+asked: 2026-12-11
+answer: '"Gesammelt bestätigen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-18
+  - 2f033cde26f8ffe04e3a0991d2446988/H-22
+  - 2f033cde26f8ffe04e3a0991d2446988/H-25
+  - 2f033cde26f8ffe04e3a0991d2446988/H-26
+  - 2f033cde26f8ffe04e3a0991d2446988/H-30
+  - 2f033cde26f8ffe04e3a0991d2446988/H-36
+  - 2f033cde26f8ffe04e3a0991d2446988/H-42
+  - 2f033cde26f8ffe04e3a0991d2446988/H-43
+  - 2f033cde26f8ffe04e3a0991d2446988/H-45
+  - 2f033cde26f8ffe04e3a0991d2446988/H-68
+  - 2f033cde26f8ffe04e3a0991d2446988/H-69
+context: |
+  Topic: research items H-18, H-22, H-25, H-26, H-30, H-36, H-42, H-43, H-45, H-68, H-69 of run 2f033cde; asked by the watch session on 2026-12-11 in its window from the sorting file vg9-sortierung-72-punkte.md of night run 2026-12-10-a (state folder), relayed to the night session.
+  Intention: the research-handoff gate sees every item answered before the draft.
+  Today: the watch session's recommendation, which the answer confirms: The ADR takes the next free number on the day its decision pull request opens; until then the draft carries no number another file already has and does not lie under a duplicate number in `docs/adr/`. Its front matter says `proposed` until the pull request is merged; for an unmerged ADR the status in the text governs (H-45).
+  Repository change: as the recommendation says; nothing beyond it.
+  Architecture change: none beyond Q-8 and Q-13.
+
+In the context of the open research items H-18, H-22, H-25, H-26, H-30, H-36, H-42, H-43, H-45, H-68, H-69, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
+
+## Q-24 · Targeted test selection and ADR 0025
+
+asked: 2026-12-11
+answer: '"Gesammelt bestätigen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-27
+  - 2f033cde26f8ffe04e3a0991d2446988/H-28
+  - 2f033cde26f8ffe04e3a0991d2446988/H-31
+  - 2f033cde26f8ffe04e3a0991d2446988/H-46
+  - 2f033cde26f8ffe04e3a0991d2446988/H-54
+  - 2f033cde26f8ffe04e3a0991d2446988/H-56
+context: |
+  Topic: research items H-27, H-28, H-31, H-46, H-54, H-56 of run 2f033cde; asked by the watch session on 2026-12-11 in its window from the sorting file vg9-sortierung-72-punkte.md of night run 2026-12-10-a (state folder), relayed to the night session.
+  Intention: the research-handoff gate sees every item answered before the draft.
+  Today: the watch session's recommendation, which the answer confirms: Stage 1 changes nothing here: while the tests stay unchanged in `tests/test_stage2.py`, the full check remains the fallback for every runner change. The relaxation (criterion 12), the ADR 0025 amendment and the `docs/WORKFLOW.md` change belong to stage 2, when a module has its own test file, and come there together in one decision pull request.
+  Repository change: as the recommendation says; nothing beyond it.
+  Architecture change: none beyond Q-8 and Q-13.
+
+In the context of the open research items H-27, H-28, H-31, H-46, H-54, H-56, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
+
+## Q-25 · Guards, inventories and evidence for new modules
+
+asked: 2026-12-11
+answer: '"Gesammelt bestätigen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-7
+  - 2f033cde26f8ffe04e3a0991d2446988/H-8
+  - 2f033cde26f8ffe04e3a0991d2446988/H-11
+  - 2f033cde26f8ffe04e3a0991d2446988/H-47
+  - 2f033cde26f8ffe04e3a0991d2446988/H-48
+  - 2f033cde26f8ffe04e3a0991d2446988/H-49
+  - 2f033cde26f8ffe04e3a0991d2446988/H-50
+  - 2f033cde26f8ffe04e3a0991d2446988/H-52
+  - 2f033cde26f8ffe04e3a0991d2446988/H-53
+  - 2f033cde26f8ffe04e3a0991d2446988/H-55
+  - 2f033cde26f8ffe04e3a0991d2446988/H-58
+  - 2f033cde26f8ffe04e3a0991d2446988/H-59
+  - 2f033cde26f8ffe04e3a0991d2446988/H-60
+  - 2f033cde26f8ffe04e3a0991d2446988/H-61
+context: |
+  Topic: research items H-7, H-8, H-11, H-47, H-48, H-49, H-50, H-52, H-53, H-55, H-58, H-59, H-60, H-61 of run 2f033cde; asked by the watch session on 2026-12-11 in its window from the sorting file vg9-sortierung-72-punkte.md of night run 2026-12-10-a (state folder), relayed to the night session.
+  Intention: the research-handoff gate sees every item answered before the draft.
+  Today: the watch session's recommendation, which the answer confirms: H-7: no package entry points, ordinary imports. H-8: no new dependency-boundary tool; the repository's architecture test checks the boundaries. H-11, H-61: the one tertiary source and the general pattern catalogue get no weight. H-47, H-55: the clock guard is widened in the slice that moves the clock helper. H-48, H-49: for stage 1 the evidence of Q-11 carries (tests unchanged, full check green, name comparison per function); criteria 7 and 9 belong to stage 2. H-50: no new exemptions in `OHNE_AUFRUFER` and `OHNE_TEST`; every new module is named by a test file. H-52: no red test in a pull request; the red state stays local. H-53: new modules do not enter `RUNNER_HELD`. H-58: the condition "no other check run" is shown by the verify lock, not by a session. H-59: no comparison of recorded output; the chosen evidence is the name comparison. H-60: layers below, phases above; the split into pure logic and effect is stage 2.
+  Repository change: as the recommendation says; nothing beyond it.
+  Architecture change: none beyond Q-8 and Q-13.
+
+In the context of the open research items H-7, H-8, H-11, H-47, H-48, H-49, H-50, H-52, H-53, H-55, H-58, H-59, H-60, H-61, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11
+
+## Q-26 · The neighbours of the change
+
+asked: 2026-12-11
+answer: '"Gesammelt bestätigen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 2f033cde26f8ffe04e3a0991d2446988/H-32
+  - 2f033cde26f8ffe04e3a0991d2446988/H-33
+  - 2f033cde26f8ffe04e3a0991d2446988/H-35
+  - 2f033cde26f8ffe04e3a0991d2446988/H-39
+  - 2f033cde26f8ffe04e3a0991d2446988/H-70
+  - 2f033cde26f8ffe04e3a0991d2446988/H-71
+  - 2f033cde26f8ffe04e3a0991d2446988/H-72
+research_neighbours: {keep: [plans/changes/archive/2026-12-07-availability-scrub-import/spec.md, plans/changes/model-registry-admission/spec.md]}
+context: |
+  Topic: research items H-32, H-33, H-35, H-39, H-70, H-71, H-72 of run 2f033cde; asked by the watch session on 2026-12-11 in its window from the sorting file vg9-sortierung-72-punkte.md of night run 2026-12-10-a (state folder), relayed to the night session.
+  Intention: the research-handoff gate sees every item answered before the draft.
+  Today: the watch session's recommendation, which the answer confirms: The spec's neighbours header is corrected to the paths the gate names (availability-scrub-import, runner-preflight-gates and slow-test-fixes in the archive; model-registry-admission and stage2-session are added). Both reported neighbours stay (H-71, H-72: keep). The inner contradiction of slow-test-fixes stays with its own collecting bead and is not solved in vg9 (H-33, H-35, H-39); vg9 uses its measuring method only in stage 2. H-70: model-registry-admission is merged (PR #537); model-registry-routes parks.
+  Repository change: as the recommendation says; nothing beyond it.
+  Architecture change: none beyond Q-8 and Q-13.
+
+In the context of the open research items H-32, H-33, H-35, H-39, H-70, H-71, H-72, facing the gate that holds the draft, we decided on the recommendation above (maintainer, relayed by the watch session), to let the draft start, accepting that the wording of each answer is the watch session's recommendation the maintainer confirmed. — 2026-12-11

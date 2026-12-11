@@ -15,7 +15,7 @@ review: {status: pending, approved_by: null, approved_at: null}
 tags: [spec, runner]
 class: architectural
 adr_files: [docs/adr/0025-targeted-check-after-repair.md, docs/adr/0027-runner-module-boundaries.md]
-neighbours: [plans/changes/availability-scrub-import/spec.md, plans/changes/minor-rows-do-not-hold/spec.md, plans/changes/review-loop-deep-a/spec.md, plans/changes/runner-preflight-gates/spec.md, plans/changes/slow-test-fixes/spec.md, plans/changes/swarm-test-speed/spec.md]
+neighbours: [plans/changes/availability-scrub-import/spec.md, plans/changes/minor-rows-do-not-hold/spec.md, plans/changes/review-loop-deep-a/spec.md, plans/changes/runner-preflight-gates/spec.md, plans/changes/slow-test-fixes/spec.md, plans/changes/swarm-test-speed/spec.md, plans/changes/archive/2026-12-07-availability-scrub-import/spec.md, plans/changes/archive/2026-12-07-runner-preflight-gates/spec.md, plans/changes/archive/2026-12-07-slow-test-fixes/spec.md, plans/changes/stage2-session/spec.md, plans/changes/model-registry-admission/spec.md]
 ---
 
 # Spec — runner-modules
