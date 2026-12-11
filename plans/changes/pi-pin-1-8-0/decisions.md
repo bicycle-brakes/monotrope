@@ -169,6 +169,21 @@ context: |
 
 In the context of comments above kept terms records, facing a spec criterion and an earlier answer that disagree, we decided to keep the comments as on main under criterion 14, to leave the evidence and its surroundings untouched, accepting that Q-5's literal wording no longer applies to this point. — 2026-12-11
 
+## Q-11 · Restart the review loop after phase 6 disagreed
+
+asked: 2026-12-11
+answer: '"jetzt starten" (to "Pi-Pin: Schleife jetzt neu starten (meine Empfehlung), oder dem nächsten Lauf überlassen?")'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: phase 6 (job d9fe23, 2026-12-11, make verify green, no new finding) disagrees with the released rows L1-1 and L2-3 (the glm-5.2 strike reason) and L4-2, L5-1, L5-2 (the free-rule witness rebuilds the policy instead of using the production constructor). The loop had stopped as clean after round 5, because the night session had rejected L4-2, L5-1 and L5-2 as duplicates of L2-1 although L2-1's repair had not removed the defect.
+  Intention: a disagree mark keeps the pull request out of the queue and is never rewritten (docs/WORKFLOW.md, phase-6 marks); only a fresh loop with a new release settles it.
+  Today: relayed verbatim by the watch session; the maintainer quoted its question and answered "jetzt starten".
+  Repository change: one `Loop restarted:` line in findings.md (ADR 0021, restart amendment); the fresh run's lenses run in night run 2026-12-10-a as far as they get before 2026-12-11 14:00 UTC.
+  Architecture change: none.
+
+In the context of a phase-6 verdict that disagrees with five released loop rows of a loop that stopped as clean, facing the rule that disagree marks are never rewritten, we decided to restart the review loop now (maintainer, relayed by the watch session), to settle the rows by a fresh run, accepting that the lane does not reach the queue in this night run. — 2026-12-11
+
 ## Spec review round 1 — the two other rows (maintainer and orchestrator, 2026-12-10)
 
 The maintainer agreed to taking both ("Einverstanden mit allen vier Empfehlungen sowie der Übernahme von O-4 und O-6").
