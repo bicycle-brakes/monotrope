@@ -1188,3 +1188,25 @@ Stage-2 call, 2026-12-11: repair · attempt 1 · route codex · endpoint openai-
 Stage-2 call, 2026-12-11: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1599 files, 7675 commits, 12 rules.
 
 Runner restoration, 2026-12-11: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/runner-call-time-limits/plan.md, plans/changes/runner-call-time-limits/spec.md — unchanged
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1599 files, 7683 commits, 12 rules.
+
+Loop attempt: 2026-12-11 — no round was written; the review-loop calls above consumed no stage; audit calls: 1
+
+Notice: the data terms of longcat-2.0 expire on 2026-12-14 (3 days left).
+
+Notice: the data terms of glm-5.2 expire on 2026-12-14 (3 days left).
+
+Notice: the data terms of mimo-v2.5 expire on 2026-12-14 (3 days left).
+
+Notice: the data terms of mimo-v2.5-pro expire on 2026-12-14 (3 days left).
+
+Notice: the data terms of gemini-4-argon expire on 2026-12-14 (3 days left).
+
+Notice: the data terms of step-5-preview expire on 2026-12-14 (3 days left).
+
+Notice: the data terms of beam-free expire on 2026-12-14 (3 days left).
+
+Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1599 files, 7690 commits, 12 rules.
