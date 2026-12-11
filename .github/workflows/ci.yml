@@ -161,15 +161,34 @@ jobs:
         id: ramp-valves
         if: ${{ !cancelled() }}
         run: python3 scripts/ramp_valves.py
+  supervisor-platforms:
+    if: github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up the declared interpreter
+        id: setup-python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The supervisor crate builds and passes its tests on macOS, Linux and Windows
+        id: supervisor-platforms
+        if: ${{ !cancelled() && hashFiles('tools/supervisor/Cargo.toml') != '' }}
+        run: python3 scripts/supervisor_leg.py tools/supervisor
   verify:
-    needs: gates
+    needs: [gates, supervisor-platforms]
     if: always() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group')
     runs-on: ubuntu-latest
     steps:
       - name: Every leg of the gates passed
         run: |
           echo "gates: ${{ needs.gates.result }}"
-          test "${{ needs.gates.result }}" = success
+          echo "supervisor-platforms: ${{ needs.supervisor-platforms.result }}"
+          test "${{ needs.gates.result }}" = success && test "${{ needs.supervisor-platforms.result }}" = success
   drift:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest

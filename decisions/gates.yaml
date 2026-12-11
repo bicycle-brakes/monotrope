@@ -65,9 +65,22 @@
 #               (plans/changes/verify-cheap-before-admission/
 #               seconds-gate-audit.md: what each gate writes, how it was
 #               measured, and its limits).
+#   runners     optional list, schema 4 (bead coding-harness-a6ns.10): the
+#               hosted runners this gate measures on, from the closed
+#               vocabulary macos-latest / ubuntu-latest / windows-latest,
+#               non-empty and without repeats. Only on a command gate of the
+#               verify job with `placement: hosted`. Such a gate leaves the
+#               matrix job and the local runner: the derived CI gives it a
+#               job of its own, one leg per runner, and the `verify` summary
+#               needs that job.
+#   workdir     required with runners and allowed only with it: the
+#               directory the gate's command gets as its one argument. The
+#               job's one leg step is skipped where `<workdir>/Cargo.toml`
+#               is absent, so a repository without that directory keeps a
+#               green job (decision Q-1 of the supervisor-skeleton change).
 #   reason      why this gate exists, in one sentence.
 
-schema_version: 3
+schema_version: 4
 
 # The interpreters this repository is checked under, oldest first (bead
 # coding-harness-ei0). The verify job runs once per entry, as one leg each; the
@@ -338,6 +351,18 @@ gates:
     floor: false
     placement: hosted
     reason: Foreign servers; a red run here says something about the network, not the candidate.
+
+  - id: supervisor-platforms
+    title: The supervisor crate builds and passes its tests on macOS, Linux and Windows
+    command: python3 scripts/supervisor_leg.py
+    job: verify
+    cost: minutes
+    enforcement: block
+    floor: false
+    placement: hosted
+    runners: [macos-latest, ubuntu-latest, windows-latest]
+    workdir: tools/supervisor
+    reason: The headless supervisor ships as one binary for three operating systems, so each leg checks the pinned toolchain, then runs the locked release build and the locked tests there (bead coding-harness-a6ns.10).
 
   - id: plans-registry-strict
     title: Plans hygiene holds strictly against the outside world
