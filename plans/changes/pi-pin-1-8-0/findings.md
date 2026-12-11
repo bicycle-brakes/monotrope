@@ -869,3 +869,79 @@ Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model qwen3.8-f
 Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1598 files, 7686 commits, 12 rules.
 
 Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1598 files, 7686 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1598 files, 7687 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1598 files, 7687 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1598 files, 7691 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1598 files, 7694 commits, 12 rules.
+
+Stage-2 call, 2026-12-11: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1598 files, 7699 commits, 12 rules.
+
+Loop attempt: 2026-12-11 — no round was written; the review-loop calls above consumed no stage; audit calls: 5
+
+Notice: the data terms of longcat-2.0 expire on 2026-12-14 (3 days left).
+
+Notice: the data terms of glm-5.2 expire on 2026-12-14 (3 days left).
+
+Notice: the data terms of mimo-v2.5 expire on 2026-12-14 (3 days left).
+
+Notice: the data terms of mimo-v2.5-pro expire on 2026-12-14 (3 days left).
+
+Notice: the data terms of gemini-4-argon expire on 2026-12-14 (3 days left).
+
+Notice: the data terms of step-5-preview expire on 2026-12-14 (3 days left).
+
+Notice: the data terms of beam-free expire on 2026-12-14 (3 days left).
+
+deepseek-v4.1-flash was asked again with the format reminder: the first answer was malformed
+
+mimo-v2.6-flash was asked again with the format reminder: the first answer was malformed
+
+substitute glm-5.3-flash for deepseek-v4.1-flash failed: /Users/mikypiky/coding-harness/.claude/worktrees/pi-pin-1-8-0/tools/pi/pi was stopped by the round time limit of 45 minutes (28 seconds were left for this call)
+
+deepseek-v4.1-flash failed: malformed finding output: expected six-cell findings or exactly 'No finding.'; the round time limit expired; no substitute starts
+
+deepseek-v4.1-flash failed: malformed finding output: expected six-cell findings or exactly 'No finding.'; no eligible substitute answered
+
+Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gemini-decision-1: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gpt-6-luna-decision: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/jev-1.14: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+The answers of mimo-v2.6-flash are saved with the run; the next call resumes this round on the same input without calling them again.
+
+From deepseek-v4.1-flash:
+
+deepseek-v4.1-flash's first answer, which was not in the required format:
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> | R9-TE-1 | MAJOR | SPEC | base | `tests/test_pi_pin_1_9_0.py:148-176` (`_admitted_free`, `test_pi_1_9_0_new_free_models_follow_suffix_policy`) and `:90-112` (`obsolete_model_problems`); `plans/changes/pi-pin-1-8-0/plan.md:35` (step 0); `tests/test_pi_contract.py:1950-1982` | The two installed-bundle membership facts the pin move rests on are never read from the bundle itself. Criterion 10's only witness builds its own candidate list from the two free-id literals, so a pinned bundle that shipped neither id leaves every test green while the change's stated purpose is unmet; the five strikes are proven only by reading the declaration's skip mark and reason text, so a bundle that still carried one of the struck ids also leaves the witness green. Plan step 0 owes both measurements and no automated artifact records them, although the neighbouring offline fixture shows the guard was available: `offline_world` does `pytest.fail` when the bundled collision id is absent. Mechanism: bundle-membership-unasserted; Choke point: tests/test_pi_pin_1_9_0.py (assert both free ids present and all five struck ids absent in `shipped_go_models()` before the synthetic admission check) |
+> | R9-TE-2 | MAJOR | SPEC | base | `tests/test_pi_contract.py:831-841` (`test_real_catalog_move_contains_new_go_models`); `plans/changes/pi-pin-1-8-0/plan.md:67` (ledger row 3) | Criterion 3 asserts that the completions contract names at least one id absent from the 1.5.0 bundle, but the test only asserts four id literals exist in the installed 1.9.0 data file; nothing compares the installed bundle with the 1.5.0 bundle, and the change kept no copy of the 1.5.0 provider data (the plan saves the terms records only), so the ledger's "compare the saved 1.5.0 and installed 1.9.0 bundles" refers to an artifact nobody holds. If none of the four literals were new since the prior pin, or if the genuinely new one were removed, every test stays green and the criterion's own refutation ("a new bundled ID exists but none is asserted") never fires. Mechanism: new-id-delta-unasserted; Choke point: tests/test_pi_contract.py::test_real_catalog_move_contains_new_go_models (compare against a committed copy of the 1.5.0 provider data) |
+> | R9-TE-3 | MAJOR | MAINT | base | `tests/test_pi_pin_1_9_0.py:135-160` (`_free_policy`, `_admitted_free`); `scripts/model_admission.py:353-361` (`free_policy`); `scripts/stage2.py:2811-2822` (`free_selection`) | Criteria 9 and 10 have one witness each, and both run on a `stage2_free.Policy` rebuilt by hand, while every production caller goes through the shared adapter `model_admission.free_policy` inside `stage2.free_selection`. The witness also re-derives the paid set inline from the `modelle_terms` keys instead of `model_admission.declared_ids`. A change to either shared reader (new rule key, changed include semantics, an added default) leaves both witnesses green and certifies a rule no caller follows; the repair that supplied the exclusion predicate did not remove the mirror. Mechanism: policy-mirror; Choke point: scripts/model_admission.py::free_policy (route the witnesses through `stage2.free_selection`) |
+
+From deepseek-v4.1-flash:
+
+deepseek-v4.1-flash's second answer, which was not in the required format:
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> | ID | Severity | Dimension | Origin | Where | Finding |
+> |---|---|---|---|---|---|
+> | TE-1 | MAJOR | SPEC | base | `tests/test_pi_pin_1_9_0.py::_free_policy` and `::_admitted_free`; `scripts/stage2.py::free_selection`, `::excluded_problem`; `scripts/model_admission.py::free_policy`, `::declared_ids` | Criterion 10's witnesses (and criterion 9's policy read) rebuild the production free rule by hand and stop one layer short of the seam both swarms call. `_free_policy` copies `model_admission.free_policy`'s mapping (provider, `id_suffix`, include/exclude, `include_adds=True`) instead of calling it; `paid` is re-derived inline from the `modelle_terms` keys instead of `model_admission.declared_ids`; `exclusion` calls `model_admission.exclusion_problem` on the in-memory mapping instead of `stage2.excluded_problem`, which reads the declaration from disk first; and `stage2_free.select` is called with `address=None` and candidates carrying no definition, whereas `stage2.free_selection` passes the destination policy and the overlay's definitions. A changed `include_adds`/default in the shared constructor, a change to the paid derivation, or a destination assessment that turns a new id away leaves both criteria green while production refuses the ids. Mechanism: policy-mirror; Choke point: `scripts/stage2.py::free_selection` (feed it the synthetic catalog so the real constructor, paid set, exclusion read and address policy run) (criterion 10) |
+> | TE-2 | MINOR | MAINT | base | `tests/test_pi_contract.py::offline_world` (the `glm-5.3-flash` anchor check, about line 2000) | The rewritten collision fixture still aborts the whole Pi contract suite when `glm-5.3-flash` is absent from `modelle_terms`, yet it no longer reads that record: the planted paid entry is now the literal `{"purposes": ["research"]}`. The check is a leftover of the removed clone-based plant, so a future strike or rename of `glm-5.3-flash` (exactly the operation this change performs on other ids) fails `test_shipped_catalog_prepares_both_swarms_offline` with "planted-fixture anchor glm-5.3-flash is missing from modelle_terms", a stop for a prerequisite the contract does not use. Mechanism: dead-fixture-anchor (criterion 5) |
+> | TE-3 | MINOR | MAINT | base | `tests/test_pi_pin_1_9_0.py::comment_problems`; `tests/test_model_endpoints.py::marked_model_problems` and `MARKED_KEPT` | The same three byte-identical comment expectations now live in two test modules with two different matching techniques: the carried module matches them by regex over the raw file for its `MARKED_KEPT` ids, while the new module repeats them as literal six-space strings for its own hardcoded id tuple and additionally pins the comment-to-key adjacency. A change to the citation wording, to the id set, or to the indentation must be made in both places; a partial edit leaves one module red and the other green, so criterion 14 gets two contradicting verdicts from evidence that is meant to be one guard. Mechanism: duplicated-comment-expectation; Choke point: one shared table of the three retained comments (criterion 14) |
+
+From mimo-v2.6-flash:
+
+mimo-v2.6-flash's first answer, which was not in the required format:
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> | L9-1 | MAJOR | SPEC | base | tests/test_pi_pin_1_9_0.py `_free_policy` (about line 135) and `_admitted_free` (about line 146), feeding `test_pi_1_9_0_new_free_models_follow_suffix_policy` and `test_pi_1_9_0_keeps_free_exclusions`; choke point outside these places: scripts/model_admission.py `free_policy`, re-exported as scripts/stage2.py `free_policy` and called by `stage2.free_selection` and `stage2.free_admission_problem` | The free-admission witness never calls the constructor production uses: `_free_policy` re-builds the policy object by hand from the declaration's `free_stage` block — a local copy of the four-field translation in `model_admission.free_policy` — and `_admitted_free` invokes `stage2_free.select` directly with a `paid` list derived inline, so the only production function the witness calls is the exclusion predicate; both witnesses in this file therefore certify a rebuild, not the shipped rule. A change to the shared constructor (a new declaration field it reads, a changed default, prefix-style exclude matching) that makes the selection refuse `muse-ember-1.1-free` or `subq-savant-1.4-free` leaves every test in the diff green while `stage2.free_selection` and `stage2.free_admission_problem` reject the ids, so the criterion's stated fault — the rule rejecting either id — cannot turn this evidence red. Mechanism: witness-rebuilds-policy-constructor; Choke point: model_admission.free_policy (criterion 10)
