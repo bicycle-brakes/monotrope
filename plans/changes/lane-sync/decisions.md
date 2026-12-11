@@ -1,6 +1,6 @@
 ---
 title: "Decisions — lane-sync"
-class: feature
+class: architectural
 status: draft
 implementation_status: none
 date: 2026-12-11
@@ -115,3 +115,24 @@ context: |
   Architecture change: none beyond that dependency.
 
 In the context of a model-resolved merge with main, facing a full local run after every resolution, we decided on the targeted check plus the phase-6 review with CI as the full gate, to keep test runs few, accepting that it rests on the ADR 0025 amendment of bead coding-harness-2afq. — 2026-12-11
+
+## Q-5 · Group E — the class of the change
+
+asked: 2026-12-11
+answer: '"architectural"'
+answered_by: maintainer
+status: answered
+research_items:
+  - 820f57c7d88eb750c80e86b4f1b318da/H-1
+  - 820f57c7d88eb750c80e86b4f1b318da/H-16
+  - 820f57c7d88eb750c80e86b4f1b318da/H-21
+  - 820f57c7d88eb750c80e86b4f1b318da/H-24
+  - 820f57c7d88eb750c80e86b4f1b318da/H-45
+  - 820f57c7d88eb750c80e86b4f1b318da/H-77
+context: |
+  Topic: the class of this change. The lane was opened as bounded and raised to feature by the night session on 2026-12-11 (research ran as feature).
+  Answer as relayed by the watch session, with the option's text: because a basic rule of the workflow changes (Q-1), the strictest review level and more review rounds. The watch session had recommended feature; the maintainer chose architectural.
+  Repository change: the `class:` header of research.md and of this file is set to architectural on 2026-12-11 with a reference to this entry; the raise from bounded to feature during the night is superseded.
+  Architecture change: none by itself.
+
+In the context of a change that amends ADR 0017 and a basic workflow rule, facing a choice between feature and architectural, we decided on architectural (maintainer, against the watch session's recommendation), to give the rule change the strictest review, accepting more review rounds. — 2026-12-11

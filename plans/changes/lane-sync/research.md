@@ -8,7 +8,7 @@ updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-xq5p
-class: feature
+class: architectural
 neighbours: []
 owner: Data Architect
 provenance: ai-drafted-reviewed
