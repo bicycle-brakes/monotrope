@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-10
 created: 2026-12-10
 last_reviewed: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-r2cn
@@ -153,6 +153,21 @@ context: |
   Architecture change: none.
 
 In the context of a registry without a separate member list, facing five Go ids the maintainer struck while keeping their dated records, we decided to mark them uebersprungen with the Q-1/Q-6 reason, to achieve never-selected ids whose evidence stays, accepting that they remain formal members. — 2026-12-10
+
+## Q-10 · The comments above the three kept records stay as on main
+
+asked: 2026-12-11
+answer: "Wie auf main (Empfohlen)"
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the comment lines above the three kept terms records, where spec criterion 14 and the literal wording of Q-5 disagree (night run 2026-12-10-a, morning list item 7).
+  Intention: one rule for those comments, so the lane does not edit next to dated evidence on two contradicting grounds.
+  Today: the lane runs with criterion 14; the question was relayed by the watch session and answered in its dialog on 2026-12-11 (relayed, not seen in the orchestrator's window).
+  Repository change: none. Criterion 14 holds and the comments stay as they stand on main. For this point the answer replaces the literal wording of Q-5 (the watch session's reading of the maintainer's choice).
+  Architecture change: none.
+
+In the context of comments above kept terms records, facing a spec criterion and an earlier answer that disagree, we decided to keep the comments as on main under criterion 14, to leave the evidence and its surroundings untouched, accepting that Q-5's literal wording no longer applies to this point. — 2026-12-11
 
 ## Spec review round 1 — the two other rows (maintainer and orchestrator, 2026-12-10)
 
