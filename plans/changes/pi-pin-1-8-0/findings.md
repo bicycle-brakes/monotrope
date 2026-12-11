@@ -976,3 +976,68 @@ File digests: `opencode-go.json` sha256
 `777dd8c2344c93e4f1591544d3e6c0dd460321b4f5c2814ebf3f91d6a3fcbcae`. No struck id
 is in the installed 1.9.0 bundle, so the stop rule of step 0 does not apply, and
 each `grund` claim "(1.9.0 measured 2026-12-11)" holds for all five ids.
+
+## Hand steps for the orchestrator — 2026-12-11
+
+The runner handed the taken rows below to the orchestrator before any model call: each row's `Where` names a path the runner does not commit. The runner left every Status and `Broke a test` cell of these rows unchanged.
+
+- L6-4 — `model-endpoints.yaml` — runner-held path
+
+Each row's Status and `Broke a test` cells live in: L6-4 in the loop record `${XDG_STATE_HOME:-~/.local/state}/coding-harness/stage2/pi-pin-1-8-0@91008853/loop.md`.
+
+Book each row from your own evidence as `fixed — tests/<path>::<function>`, setting its `Broke a test` mark. Book `fixed — guard test — tests/<path>::<function>` only for a row taken as `taken — guard test — <reason>` with a nonempty unquoted reason. When no test fits, retake the row as `taken — not a test — <reason>` by editing its Status in the file named above by hand (correct its `Where` cell there first when `triage` refuses it); only then book it as `fixed — not a test — orchestrator hand edit <sha>`.
+
+Stage-2 call, 2026-12-11: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1600 files, 7717 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/pi-pin-1-8-0/plan.md` +5 -5
+> - `tests/test_pi_pin_1_9_0.py` +52 -75
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/pi-pin-1-8-0/plan.md, plans/changes/pi-pin-1-8-0/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_pi_pin_1_9_0.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L8-1: no fixed line
+> - L9-1: no fixed line
+> - L10-1: no fixed line
+> - L10-2: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/pi-pin-1-8-0/attempt-1-20261211T152526222981Z-71b1ba02.md
+> ```
+
+Stage-2 call, 2026-12-11: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1600 files, 7717 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/pi-pin-1-8-0/plan.md` +5 -5
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/pi-pin-1-8-0/plan.md, plans/changes/pi-pin-1-8-0/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_pi_pin_1_9_0.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L8-1: no fixed line
+> - L10-1: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/pi-pin-1-8-0/attempt-2-20261211T152526222981Z-71b1ba02.md
+> ```
+
+Stage-2 call, 2026-12-11: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1600 files, 7717 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/pi-pin-1-8-0/plan.md` +5 -5
+> - `tests/test_pi_pin_1_9_0.py` +32 -11
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/pi-pin-1-8-0/plan.md, plans/changes/pi-pin-1-8-0/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_pi_pin_1_9_0.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L8-1: no fixed line
+> - L10-1: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/pi-pin-1-8-0/attempt-3-20261211T152526222981Z-71b1ba02.md
+> ```
