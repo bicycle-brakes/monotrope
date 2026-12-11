@@ -62,3 +62,26 @@ context: |
   Architecture change: the full local run before phase 6 depends on the change's class.
 
 In the context of a full local `make verify` before every phase-6 review, facing the goal of as few full test runs per lane as possible, we decided that bounded changes run only the targeted check before phase 6 while larger changes keep the full run, to save the full run where the change is small, accepting an ADR 0025 amendment by decision PR. — 2026-12-11
+
+## Q-3 · Group A — replace the link selection or add to it
+
+asked: 2026-12-11
+answer: '"ergänzen, aber grundsätzlich soll die testzeit sinken" (typed; the option "Ergänzen")'
+answered_by: maintainer
+status: answered
+research_items:
+  - f98150c5c230d940a014a481e5dfc5a1/H-1
+  - f98150c5c230d940a014a481e5dfc5a1/H-3
+  - f98150c5c230d940a014a481e5dfc5a1/H-5
+  - f98150c5c230d940a014a481e5dfc5a1/H-15
+  - f98150c5c230d940a014a481e5dfc5a1/H-29
+  - f98150c5c230d940a014a481e5dfc5a1/H-33
+  - f98150c5c230d940a014a481e5dfc5a1/H-54
+  - f98150c5c230d940a014a481e5dfc5a1/H-59
+context: |
+  Topic: house rule 9 allows no second path beside the existing test selection; whether coverage replaces the links or adds to them.
+  Answer as relayed by the watch session: the option "Ergänzen" — coverage becomes a declared parameter of the one existing selection; both signals count and the larger test set wins; replacing the links only once measurements carry it. The maintainer added, verbatim: "aber grundsätzlich soll die testzeit sinken".
+  For the spec: a measurable criterion — the change must show that the test time per lane falls (fewer fallbacks to the full run), not only that the selection hits better.
+  Architecture change: none beyond a parameter of the existing selection.
+
+In the context of a test selection that today follows links between code and tests, facing a choice between replacing and adding coverage, we decided to add coverage as a parameter of the one selection while requiring the test time per lane to fall, to keep one path and serve the goal of fewer test runs, accepting that a larger union set must still be shown to save time. — 2026-12-11
