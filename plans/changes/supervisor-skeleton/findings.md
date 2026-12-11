@@ -373,3 +373,67 @@ tests only (2 failed, 9208 passed); the next attempt must close both:
 2. `tests/test_ci.py::test_every_script_has_a_caller_or_a_declared_reason` fails for
    the new `scripts/supervisor_leg.py`: it needs a caller or a declared reason, in the
    form that test reads.
+
+Stage-2 call, 2026-12-11: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1599 files, 7684 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `.gitignore` +3 -0
+> - `plans/changes/supervisor-skeleton/plan.md` +8 -8
+> - `scripts/ci_gates.py` +138 -11
+> - `scripts/supervisor_leg.py` +78 -0
+> - `tests/test_ci.py` +242 -3
+> - `tests/test_supervisor_skeleton.py` +242 -0
+> - `tools/supervisor/Cargo.lock` +7 -0
+> - `tools/supervisor/Cargo.toml` +10 -0
+> - `tools/supervisor/rust-toolchain.toml` +3 -0
+> - `tools/supervisor/src/main.rs` +69 -0
+> - `tools/supervisor/tests/cli.rs` +57 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/ci_gates.py`, `tests/test_ci.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ...................F............                                         [100%]
+> =================================== FAILURES ===================================
+> _________ test_supervisor_platforms_goes_red_when_a_platform_leg_fails _________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6876/popen-gw0/test_supervisor_platforms_goes0')
+>
+>     @posix_only
+>     def test_supervisor_platforms_goes_red_when_a_platform_leg_fails(tmp_path: Path) -> None:
+>         """The planted fault: one of the two commands fails; the leg exits non-zero and stops at it.
+>     
+>         A failing build followed by a passing test must still be red, and a failing test must be red.
+>         """
+> >       done, calls, _ = _leg(tmp_path / "build", fail="build")
+>
+> tests/test_supervisor_skeleton.py:218: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> tests/test_supervisor_skeleton.py:164: in _leg
+>     stubs.mkdir(exist_ok=True)
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> self = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6876/popen-gw0/test_supervisor_platforms_goes0/build/bin')
+> mode = 511, parents = False, exist_ok = True
+>
+>     def mkdir(self, mode=0o777, parents=False, exist_ok=False):
+>         """
+>         Create a new directory at this given path.
+>         """
+>         try:
+> >           os.mkdir(self, mode)
+> E           FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6876/popen-gw0/test_supervisor_platforms_goes0/build/bin'
+>
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/pathlib.py:1311: FileNotFoundError
+> =========================== short test summary info ============================
+> FAILED tests/test_supervisor_skeleton.py::test_supervisor_platforms_goes_red_when_a_platform_leg_fails
+> 1 failed, 31 passed in 1.11s
+> ```
+
+Stage-2 call, 2026-12-11: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1606 files, 7685 commits, 12 rules.

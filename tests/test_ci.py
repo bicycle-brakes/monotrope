@@ -453,9 +453,20 @@ def test_every_gate_step_runs_even_after_a_failing_gate() -> None:
     """
     doc = yaml.safe_load(CI_FILE.read_text(encoding="utf-8"))
     gate_ids = {g["id"] for g in gates() if misst_in(g, "ci")}
+    # A gate with `runners` is a job of its own (bead coding-harness-a6ns.10): its one leg step
+    # carries the crate-presence condition next to `!cancelled()`, checked below.
+    runner_gates = {g["id"]: g for g in gates() if misst_in(g, "ci") and g.get("runners")}
     fehlen: list[str] = []
     geprueft = 0
     for job_name, job in (doc.get("jobs") or {}).items():
+        if job_name in runner_gates:
+            legs = [s for s in job.get("steps") or [] if s.get("id") == job_name]
+            assert len(legs) == 1, f"{job_name}: expected exactly one leg step, found {len(legs)}"
+            geprueft += 1
+            expected_if = ci_gates.runners_step_condition(runner_gates[job_name]["workdir"])
+            if legs[0].get("if") != expected_if:
+                fehlen.append(f"{job_name}.{job_name}")
+            continue
         im_job = [s for s in job.get("steps") or [] if s.get("id") in gate_ids]
         if job_name == ci_gates.SUMMARY_JOB:
             # The summary job sums up the legs of the matrix job and measures
@@ -799,10 +810,16 @@ def test_every_declared_interpreter_gets_a_leg(monkeypatch: pytest.MonkeyPatch) 
     assert _matrix(job) == declared, f"matrix {_matrix(job)} differs from tools.python {declared}"
     assert job["strategy"].get("fail-fast") is False, "a red leg must not cancel the other"
 
-    in_ci = [g["id"] for g in gates() if g["job"] == "verify" and ci_gates.misst_in(g, "ci")]
+    in_ci = [g["id"] for g in gates() if g["job"] == "verify" and ci_gates.misst_in(g, "ci") and not g.get("runners")]
     assert in_ci, "no verify gate measures in CI — this test ran over the empty set"
     steps = {s.get("id") for s in job["steps"]}
     assert not [i for i in in_ci if i not in steps], f"verify gates missing from the matrix job: {set(in_ci) - steps}"
+    # A gate with runners is a job of its own, with exactly its declared runner matrix.
+    for g in gates():
+        if g["job"] == "verify" and ci_gates.misst_in(g, "ci") and g.get("runners"):
+            own = _ci_doc()["jobs"][g["id"]]
+            assert own["strategy"]["matrix"] == {"os": g["runners"]}, own["strategy"]
+            assert g["id"] not in steps, f"{g['id']} runs in the matrix job as well as in its own job"
 
     monkeypatch.setattr(ci_gates, "interpreters", lambda: ["3.11", "3.12", "3.13"])
     generated = _ci_doc(ci_gates.generate_ci())
@@ -958,7 +975,8 @@ def test_the_summary_check_passes_only_when_every_leg_passed() -> None:
     assert ci_gates.SUMMARY_JOB == "verify", "the ruleset on main requires the check `verify`"
     job = doc["jobs"][ci_gates.SUMMARY_JOB]
     needs = job.get("needs")
-    assert (needs if isinstance(needs, list) else [needs]) == [ci_gates.MATRIX_JOB], f"needs: {needs!r}"
+    runner_ids = [g["id"] for g in gates() if g["job"] == "verify" and misst_in(g, "ci") and g.get("runners")]
+    assert (needs if isinstance(needs, list) else [needs]) == [ci_gates.MATRIX_JOB, *runner_ids], f"needs: {needs!r}"
     condition = job["if"]
     assert "always()" in condition, (
         f"without always() a red leg skips this job, and a skipped job reports success: {condition}"
@@ -994,10 +1012,229 @@ def test_the_summary_check_passes_only_when_every_leg_passed() -> None:
         ("abandoned", 1),
         ("", 1),
     ):
-        done = subprocess.run(["sh", "-c", run.replace(placeholder, result)], capture_output=True, text=True)
+        filled = run.replace(placeholder, result)
+        for other in runner_ids:  # every other needed job succeeded; only the matrix job's result varies
+            filled = filled.replace("${{ needs." + other + ".result }}", "success")
+        done = subprocess.run(["sh", "-c", filled], capture_output=True, text=True)
         assert done.returncode == expected, (
             f"result {result!r}: exit {done.returncode}, expected {expected}\n{done.stdout}"
         )
+
+
+# --------------------------------------------------------------------------
+# 1b-2 · A gate with `runners` is a job of its own, one leg per platform
+#        (bead coding-harness-a6ns.10, the supervisor crate's three systems)
+#
+# The tests build the gate as a fixture on top of the real gate list, so they
+# hold whether or not the repository's own list already declares it, and they
+# name no script outside the generator.
+# --------------------------------------------------------------------------
+
+_RUNNERS_ID = "supervisor-platforms"
+_RUNNERS_GATE = {
+    "id": _RUNNERS_ID,
+    "title": "The supervisor crate builds and tests on three systems",
+    "command": "python3 scripts/supervisor_leg.py",
+    "job": "verify",
+    "cost": "minutes",
+    "enforcement": "block",
+    "floor": False,
+    "placement": "hosted",
+    "runners": ["macos-latest", "ubuntu-latest", "windows-latest"],
+    "workdir": "tools/supervisor",
+    "reason": "The skeleton must build and test on every supported system before later slices rely on it.",
+}
+_EVENTS = "github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group'"
+
+
+def _runners_gate_file(tmp_path: Path, **override: object) -> Path:
+    """A schema-4 gate file: the real list, with the runners gate declared once, as given."""
+    doc = yaml.safe_load(GATE_FILE_PATH.read_text(encoding="utf-8"))
+    doc["schema_version"] = 4
+    doc["gates"] = [g for g in doc["gates"] if g["id"] != _RUNNERS_ID]
+    doc["gates"].append({**_RUNNERS_GATE, **override})
+    path = tmp_path / "decisions" / "gates.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(doc, sort_keys=False), encoding="utf-8")
+    return path
+
+
+def _generated_with_runners(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, **override: object) -> dict:
+    monkeypatch.setattr(ci_gates, "GATE_FILE", _runners_gate_file(tmp_path, **override))
+    return yaml.safe_load(ci_gates.generate_ci())
+
+
+def _summary_exit(run: str, results: dict[str, str]) -> int:
+    """Run a summary step through `sh` with each `${{ needs.<id>.result }}` replaced by its result."""
+    filled = run
+    for job_id, result in results.items():
+        filled = filled.replace("${{ needs." + job_id + ".result }}", result)
+    assert "${{" not in filled, f"a needed job's result is left unfilled: {filled!r}"
+    return subprocess.run(["sh", "-c", filled], capture_output=True, text=True).returncode
+
+
+def test_supervisor_matrix_covers_platforms_and_events(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Criterion 5: three platforms, the three events, and exactly one leg step that runs the leg script in the crate.
+
+    The leg script's two locked commands are held by `tests/test_supervisor_skeleton.py`; here
+    the generated job must start it once, in the declared workdir, on every platform and event.
+    """
+    doc = _generated_with_runners(monkeypatch, tmp_path)
+    job = doc["jobs"][_RUNNERS_ID]
+    platforms = ["macos-latest", "ubuntu-latest", "windows-latest"]
+    assert job["strategy"] == {"fail-fast": False, "matrix": {"os": platforms}}
+    assert job["runs-on"] == "${{ matrix.os }}"
+    assert job["if"] == _EVENTS, job["if"]
+    assert "schedule" not in job["if"] and "workflow_dispatch" not in job["if"]
+    trigger = _trigger_of(doc)
+    assert trigger["push"] == {"branches": ["main"]} and "pull_request" in trigger and "merge_group" in trigger
+
+    steps = job["steps"]
+    assert [s.get("uses") for s in steps[:2]] == ["actions/checkout@v4", "actions/setup-python@v5"]
+    assert steps[1]["with"]["python-version"] == _declared()[-1]
+    legs = [s for s in steps if s.get("id") == _RUNNERS_ID]
+    assert len(legs) == 1, "exactly one leg step"
+    assert legs[0]["run"] == "python3 scripts/supervisor_leg.py tools/supervisor", legs[0]["run"]
+    assert "working-directory" not in legs[0], "the script takes the workdir as its argument"
+    assert "continue-on-error" not in legs[0], "a blocking gate's leg must be able to turn the check red"
+    others = [s for s in steps if s is not legs[0]]
+    assert not [s for s in others if "cargo" in json.dumps(s)], "cargo runs only inside the leg script"
+    assert _RUNNERS_ID in doc["jobs"][ci_gates.SUMMARY_JOB]["needs"]
+
+
+def test_verify_requires_supervisor_matrix_success(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Criterion 6: a failed, cancelled, skipped or missing platform job cannot give a green `verify`."""
+    doc = _generated_with_runners(monkeypatch, tmp_path)
+    summary = doc["jobs"][ci_gates.SUMMARY_JOB]
+    assert summary["needs"] == [ci_gates.MATRIX_JOB, _RUNNERS_ID], summary["needs"]
+    assert "always()" in summary["if"], "without always() a red platform job skips the summary, which reports success"
+    run = summary["steps"][0]["run"]
+    every_success = {ci_gates.MATRIX_JOB: "success", _RUNNERS_ID: "success"}
+    assert _summary_exit(run, every_success) == 0
+    for bad in ("failure", "cancelled", "skipped", "abandoned", ""):
+        assert _summary_exit(run, {**every_success, _RUNNERS_ID: bad}) != 0, f"platform result {bad!r} passed"
+        assert _summary_exit(run, {**every_success, ci_gates.MATRIX_JOB: bad}) != 0, f"matrix result {bad!r} passed"
+
+
+def test_verify_summary_checks_every_needed_job(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Generic over job ids: each needed job set to `failure`, all others `success`, must be red.
+
+    Run against the committed workflow and a generated one with a runners gate; it names no job id.
+    """
+    generated = _generated_with_runners(monkeypatch, tmp_path)
+    for doc in (_ci_doc(), generated):
+        summary = doc["jobs"][ci_gates.SUMMARY_JOB]
+        needs = summary["needs"] if isinstance(summary["needs"], list) else [summary["needs"]]
+        run = summary["steps"][0]["run"]
+        assert _summary_exit(run, dict.fromkeys(needs, "success")) == 0
+        for job_id in needs:
+            results = {**dict.fromkeys(needs, "success"), job_id: "failure"}
+            assert _summary_exit(run, results) != 0, f"{job_id} failed and the summary passed"
+
+
+def test_supervisor_gate_is_hosted_only(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Criterion 7: local `make verify` and the matrix job never select the runners gate.
+
+    `selection_at` (local and ci), `--commands --placement lokal` and `--commands --tsv` all drop it,
+    so no local run needs cargo; the generated matrix job holds no step of it either.
+    """
+    path = _runners_gate_file(tmp_path)
+    root = path.parent.parent
+    for ci in (True, False):
+        selected = {g["id"] for g in ci_gates.selection_at(root, "verify", ci=ci)}
+        assert selected, "the selection is empty — this test ran over the empty set"
+        assert _RUNNERS_ID not in selected, f"selection_at(ci={ci}) selects the runners gate"
+    gate = next(g for g in ci_gates.gates_at(root) if g["id"] == _RUNNERS_ID)
+    assert gate["placement"] == "hosted" and not misst_in(gate, "lokal")
+
+    monkeypatch.setattr(ci_gates, "GATE_FILE", path)
+    for flags in (["--placement", "lokal"], ["--placement", "ci"], ["--tsv"]):
+        out = io.StringIO()
+        monkeypatch.setattr(sys, "argv", ["ci_gates.py", "--commands", *flags])
+        with contextlib.redirect_stdout(out):
+            assert ci_gates.main() == 0
+        assert out.getvalue().strip(), f"{flags}: no commands listed"
+        assert "supervisor_leg" not in out.getvalue(), f"{flags} lists the runners gate"
+    doc = yaml.safe_load(ci_gates.generate_ci())
+    assert _RUNNERS_ID not in {s.get("id") for s in doc["jobs"][ci_gates.MATRIX_JOB]["steps"]}
+
+
+def test_supervisor_matrix_absent_from_kit(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Criterion 8: where `<workdir>/Cargo.toml` is absent, the one leg step is skipped and nothing else needs cargo.
+
+    The job is declared in every copy and guards itself with the step condition, so a kit's
+    ci-drift gate stays green. GitHub's `hashFiles(...)` returns the empty string when no file
+    matches (documentation: "Contexts and expression syntax", function `hashFiles`), so for an
+    absent crate the condition is false, the job succeeds, and the summary accepts it. This test
+    compares the exact generated string for the real workdir and for one that does not exist; the
+    crate-absent branch itself is evaluated by GitHub at run time.
+    """
+    for workdir in ("tools/supervisor", "tools/absent-crate"):
+        doc = _generated_with_runners(monkeypatch, tmp_path, workdir=workdir)
+        job = doc["jobs"][_RUNNERS_ID]
+        leg = next(s for s in job["steps"] if s.get("id") == _RUNNERS_ID)
+        assert leg["if"] == "${{ !cancelled() && hashFiles('" + workdir + "/Cargo.toml') != '' }}", leg["if"]
+        assert leg["run"].endswith(f" {workdir}")
+        others = [s for s in job["steps"] if s is not leg]
+        assert not [s for s in others if "cargo" in json.dumps(s) or workdir in json.dumps(s)], (
+            "a step besides the guarded leg touches the crate"
+        )
+        assert _RUNNERS_ID in doc["jobs"], "the job is declared in every copy"
+    # The job reports success when its only step is skipped: the summary needs success, and gets it.
+    run = doc["jobs"][ci_gates.SUMMARY_JOB]["steps"][0]["run"]
+    assert _summary_exit(run, {ci_gates.MATRIX_JOB: "success", _RUNNERS_ID: "success"}) == 0
+
+
+def test_the_job_of_a_runners_gate_is_generated_beside_the_matrix(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Without a runners gate the workflow is unchanged; with one, the matrix job and drift job stay intact."""
+    plain = ci_gates.generate_ci()
+    assert _RUNNERS_ID not in yaml.safe_load(plain)["jobs"] or any(g["id"] == _RUNNERS_ID for g in gates())
+    doc = _generated_with_runners(monkeypatch, tmp_path)
+    assert set(doc["jobs"]) >= {ci_gates.MATRIX_JOB, _RUNNERS_ID, ci_gates.SUMMARY_JOB, "drift"}
+    assert doc["jobs"]["drift"]["if"] == "github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'"
+
+
+@pytest.mark.parametrize(
+    ("override", "words"),
+    [
+        ({"runners": []}, "non-empty list"),
+        ({"runners": ["macos-latest", "macos-latest"]}, "twice"),
+        ({"runners": ["solaris-latest"]}, "drawn from"),
+        ({"workdir": None}, "need a workdir"),
+        ({"workdir": "/abs/path"}, "need a workdir"),
+        ({"workdir": "tools/../etc"}, "need a workdir"),
+        ({"workdir": "tools/it's"}, "need a workdir"),
+        ({"placement": "both"}, "placement must be hosted"),
+        ({"job": "drift"}, "never to the drift job"),
+    ],
+)
+def test_the_schema_rejects_a_malformed_runners_gate(tmp_path: Path, override: dict, words: str) -> None:
+    """Closed runner vocabulary, required plain workdir, hosted placement, verify job only."""
+    doc = yaml.safe_load(_runners_gate_file(tmp_path).read_text(encoding="utf-8"))
+    assert ci_gates.validate_schema(doc) == [], "the control: the fixture gate file passes"
+    gate = next(g for g in doc["gates"] if g["id"] == _RUNNERS_ID)
+    gate.update(override)
+    fehler = ci_gates.validate_schema(doc)
+    assert any(_RUNNERS_ID in f and words in f for f in fehler), fehler
+
+
+def test_the_schema_ties_runners_to_schema_4_and_to_workdir(tmp_path: Path) -> None:
+    """Schema 3 may not use the fields; `workdir` needs `runners` and `runners` needs `workdir`."""
+    doc = yaml.safe_load(_runners_gate_file(tmp_path).read_text(encoding="utf-8"))
+    v3 = copy.deepcopy(doc)
+    v3["schema_version"] = 3
+    assert any("schema_version 4" in f for f in ci_gates.validate_schema(v3)), "schema 3 accepted runners"
+    no_workdir = copy.deepcopy(doc)
+    next(g for g in no_workdir["gates"] if g["id"] == _RUNNERS_ID).pop("workdir")
+    assert any("need a workdir" in f for f in ci_gates.validate_schema(no_workdir))
+    stray = copy.deepcopy(doc)
+    next(g for g in stray["gates"] if g["id"] == _RUNNERS_ID).pop("runners")
+    assert any("only together with runners" in f for f in ci_gates.validate_schema(stray))
+    v5 = copy.deepcopy(doc)
+    v5["schema_version"] = 5
+    assert ci_gates.validate_schema(v5), "an unknown schema version is rejected"
 
 
 # --------------------------------------------------------------------------

@@ -80,6 +80,13 @@ PLACEMENT: tuple[str, ...] = ("hosted", "writer", "both")
 # billig-zuerst-Ordnung ableitet. SCHEMA_VERSION gehoert zur Gate-Datei: ein
 # Schemawechsel ist sichtbar, kein stiller.
 SCHEMA_VERSION = 3
+# Schema 4 (bead coding-harness-a6ns.10) adds the optional `runners` and `workdir`
+# fields: a command gate with `runners` runs as a job of its own, one leg per
+# listed hosted runner. Schema 3 files stay valid; they just may not use them.
+RUNNERS_SCHEMA_VERSION = 4
+SCHEMA_VERSIONS: tuple[int, ...] = (SCHEMA_VERSION, RUNNERS_SCHEMA_VERSION)
+RUNNER_VOCABULARY: tuple[str, ...] = ("macos-latest", "ubuntu-latest", "windows-latest")
+_WORKDIR = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*")
 COST_CLASSES: tuple[str, ...] = ("seconds", "minutes")
 
 # Scripts ohne Aufrufer in der erzeugten ci.yml — mit dem Grund, warum das
@@ -373,6 +380,12 @@ OHNE_AUFRUFER: dict[str, str] = {
         "its first call (an uncleared endpoint refuses, a skipped paid model is named); "
         "tests/test_stage2.py runs it through the review-loop verb"
     ),
+    "supervisor_leg.py": (
+        "Interim entry (bead coding-harness-a6ns.10): the generated runners job of the gate "
+        "`supervisor-platforms` calls it; until the orchestrator declares that gate and regenerates "
+        "ci.yml it has no caller. Strike this entry in that same bootstrap commit; "
+        "tests/test_supervisor_skeleton.py runs the script"
+    ),
     "check_review_formalities.py": (
         "Changed-line formalities gate of review-fewer-rounds; its registration in "
         "decisions/gates.yaml follows with that change's orchestrator bootstrap, until then it has "
@@ -438,6 +451,47 @@ def _tools_fehler(tools: Any) -> list[str]:
     return fehler
 
 
+def _runners_fehler(gid: str, g: dict[str, Any], version: Any) -> list[str]:
+    """The schema-4 fields `runners` and `workdir` of one gate (bead coding-harness-a6ns.10).
+
+    `runners` is a non-empty list without repeats from RUNNER_VOCABULARY, only on
+    a command gate of the verify job with `placement: hosted`; `workdir` is
+    required with it and allowed only with it, a relative path of plain
+    segments. Neither is allowed under schema 3. The checks are pure: no file
+    system is read here (a missing workdir is a repository test's finding).
+    """
+    fehler: list[str] = []
+    hat_runners = "runners" in g
+    hat_workdir = "workdir" in g
+    if not (hat_runners or hat_workdir):
+        return fehler
+    if version != RUNNERS_SCHEMA_VERSION:
+        fehler.append(
+            f"{gid}: runners and workdir need schema_version {RUNNERS_SCHEMA_VERSION}, the file has {version!r}"
+        )
+    if hat_workdir and not hat_runners:
+        fehler.append(f"{gid}: workdir is allowed only together with runners")
+    if hat_runners:
+        runners = g.get("runners")
+        if not isinstance(runners, list) or not runners:
+            fehler.append(f"{gid}: runners must be a non-empty list drawn from {RUNNER_VOCABULARY}, is {runners!r}")
+        else:
+            if any(r not in RUNNER_VOCABULARY for r in runners):
+                fehler.append(f"{gid}: runners must be drawn from {RUNNER_VOCABULARY}, is {runners!r}")
+            if len({str(r) for r in runners}) != len(runners):
+                fehler.append(f"{gid}: runners names one runner twice")
+        if g.get("action") or not g.get("command"):
+            fehler.append(f"{gid}: runners belong to command gates only")
+        if g.get("job") != "verify":
+            fehler.append(f"{gid}: runners belong to verify gates only, never to the drift job")
+        if g.get("placement") != "hosted":
+            fehler.append(f"{gid}: a gate with runners measures only in hosted CI — placement must be hosted")
+        workdir = g.get("workdir")
+        if not isinstance(workdir, str) or not _WORKDIR.fullmatch(workdir) or ".." in workdir.split("/"):
+            fehler.append(f"{gid}: runners need a workdir, a relative path of plain segments; is {workdir!r}")
+    return fehler
+
+
 def validate_schema(doc: dict[str, Any] | None = None) -> list[str]:
     """Prueft die Gate-Datei gegen ihr Schema. Liefert Fehler, leer = ok."""
     if doc is None:
@@ -448,8 +502,9 @@ def validate_schema(doc: dict[str, Any] | None = None) -> list[str]:
     if not isinstance(doc, dict):
         return ["die Gate-Datei ist kein Mapping"]
     version = doc.get("schema_version")
-    if type(version) is not int or version != SCHEMA_VERSION:
-        fehler.append(f"schema_version muss {SCHEMA_VERSION} sein, ist {version!r}")
+    if type(version) is not int or version not in SCHEMA_VERSIONS:
+        erlaubt = " oder ".join(str(v) for v in SCHEMA_VERSIONS)
+        fehler.append(f"schema_version muss {erlaubt} sein, ist {version!r}")
     fehler.extend(_tools_fehler(doc.get("tools")))
     gate_liste = doc.get("gates")
     if not isinstance(gate_liste, list) or not gate_liste:
@@ -507,6 +562,7 @@ def validate_schema(doc: dict[str, Any] | None = None) -> list[str]:
                 fehler.append(f"{gid}: subsets names one subset twice")
             if g.get("job") != "verify":
                 fehler.append(f"{gid}: subsets belong to verify gates only (a subset is a part of the verify job)")
+        fehler.extend(_runners_fehler(gid, g, version))
         if not g.get("reason"):
             fehler.append(f"{gid}: ohne reason — ein Gate ohne Warum wird nicht gepflegt")
         if g.get("action") and not isinstance(g.get("with"), dict | None):
@@ -568,6 +624,8 @@ def _gates_aus(datei: Path) -> list[dict[str, Any]]:
                 "needs_admission": bool(g.get("needs_admission")),
                 "admission": not declared_cheap(g),
                 "subsets": list(g.get("subsets") or []),
+                "runners": list(g.get("runners") or []),
+                "workdir": g.get("workdir"),
                 "reason": g.get("reason", ""),
                 "local_runnable": kommando is not None or ersatz is not None,
                 "via_local_equivalent": ersatz is not None,
@@ -612,7 +670,11 @@ def selection_at(root: Path | str, job: str, ci: bool = False) -> list[dict[str,
     auswahl = [
         g
         for g in alle
-        if in_job(g, job) and g["local_runnable"] and misst_in(g, umfeld) and not (ci and g["via_local_equivalent"])
+        if in_job(g, job)
+        and g["local_runnable"]
+        and misst_in(g, umfeld)
+        and not g.get("runners")  # a runners gate runs only in its own generated job
+        and not (ci and g["via_local_equivalent"])
     ]
     return auswahl if ci else kostenordnung(auswahl)
 
@@ -836,8 +898,55 @@ def _toolchain(python_version: str) -> list[str]:
     ]
 
 
-def _summary_job() -> list[str]:
+_EVENTS_IF = "github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group'"
+
+
+def runners_step_condition(workdir: str) -> str:
+    """The `if:` of a runners job's one leg step — skipped where `<workdir>/Cargo.toml` is absent.
+
+    GitHub's `hashFiles(...)` returns the empty string when no file matches
+    (docs: "Functions", `hashFiles`), so in a repository without the crate the
+    step is skipped, the job succeeds and the summary accepts it.
+    """
+    return f"${{{{ !cancelled() && hashFiles('{workdir}/Cargo.toml') != '' }}}}"
+
+
+def _runners_job(g: dict[str, Any], python_version: str) -> list[str]:
+    """The job of a gate with `runners`: one leg per runner, checkout, Python, and one leg step.
+
+    Same event admission and `fail-fast: false` as the matrix job. No toolchain
+    install (the leg script uses the standard library only) and no `_toolchain`.
+    """
+    zeilen = [
+        f"  {g['id']}:",
+        f"    if: {_EVENTS_IF}",
+        "    strategy:",
+        "      fail-fast: false",
+        "      matrix:",
+        f"        os: [{', '.join(g['runners'])}]",
+        "    runs-on: ${{ matrix.os }}",
+        "    steps:",
+        "      - uses: actions/checkout@v4",
+        "      - name: Set up the declared interpreter",
+        "        id: setup-python",
+        "        uses: actions/setup-python@v5",
+        "        with:",
+        f"          python-version: {python_version}",
+        f"      - name: {g['name']}",
+        f"        id: {g['id']}",
+        f"        if: {runners_step_condition(g['workdir'])}",
+        f"        run: {g['command']} {g['workdir']}",
+    ]
+    if g["enforcement"] in ("advisory", "report"):
+        zeilen.append("        continue-on-error: true")
+    return zeilen
+
+
+def _summary_job(extra_jobs: list[str] | None = None) -> list[str]:
     """The check `verify`: red unless every leg of the matrix job passed.
+
+    `extra_jobs` are the ids of the generated runners jobs; the summary needs
+    them next to the matrix job and tests each result for exactly `success`.
 
     The ruleset on `main` requires one check, `verify`, and it counts a skipped job
     as passed. So the job needs the matrix job, runs under `always()` (without it a
@@ -847,16 +956,21 @@ def _summary_job() -> list[str]:
     coding-harness-ei0). The event condition keeps it off the schedule runs, where
     the matrix job is skipped on purpose.
     """
+    ids = [MATRIX_JOB, *(extra_jobs or [])]
+    needs = ids[0] if len(ids) == 1 else "[" + ", ".join(ids) + "]"
+    # One `test … && test …` line: a shell without `-e` must not let a later
+    # success hide an earlier failure.
+    tests = " && ".join(f'test "${{{{ needs.{i}.result }}}}" = success' for i in ids)
     return [
         f"  {SUMMARY_JOB}:",
-        f"    needs: {MATRIX_JOB}",
-        "    if: always() && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group')",
+        f"    needs: {needs}",
+        f"    if: always() && ({_EVENTS_IF})",
         "    runs-on: ubuntu-latest",
         "    steps:",
         "      - name: Every leg of the gates passed",
         "        run: |",
-        f'          echo "{MATRIX_JOB}: ${{{{ needs.{MATRIX_JOB}.result }}}}"',
-        f'          test "${{{{ needs.{MATRIX_JOB}.result }}}}" = success',
+        *(f'          echo "{i}: ${{{{ needs.{i}.result }}}}"' for i in ids),
+        f"          {tests}",
     ]
 
 
@@ -871,7 +985,11 @@ def generate_ci() -> str:
     # abgeleitete ci.yml haelt sie deklariert raus, statt sie dort unmoeglich
     # laufen zu lassen. Ein writer-only Gate mit needs_tracker stoesst folglich
     # auch keine Hydratation an.
-    pruefe = [g for g in alle if g["job"] == "verify" and misst_in(g, "ci")]
+    in_ci = [g for g in alle if g["job"] == "verify" and misst_in(g, "ci")]
+    # Bead coding-harness-a6ns.10: a gate with `runners` is a job of its own, one
+    # leg per declared runner; it leaves the matrix job.
+    runner_gates = [g for g in in_ci if g.get("runners")]
+    pruefe = [g for g in in_ci if not g.get("runners")]
     drift = [g for g in alle if g["job"] == "drift" and misst_in(g, "ci")]
     aktionen = [g for g in pruefe if g["action"]]
     kommandos = [g for g in pruefe if not g["action"]]
@@ -919,7 +1037,9 @@ def generate_ci() -> str:
         zeilen.extend(_schritt(g))
     for g in kommandos:
         zeilen.extend(_schritt(g))
-    zeilen.extend(_summary_job())
+    for g in runner_gates:
+        zeilen.extend(_runners_job(g, '"' + versionen[-1] + '"'))
+    zeilen.extend(_summary_job([g["id"] for g in runner_gates]))
     # The drift gates read the outside world, not the interpreter: one run, under
     # the last declared interpreter.
     zeilen.extend(
@@ -1036,6 +1156,9 @@ def main() -> int:
             and g["local_runnable"]
             and (not args.placement or misst_in(g, args.placement))
             and not (args.skip_equivalents and g["via_local_equivalent"])
+            # A runners gate runs only in its own generated job; filtered and TSV
+            # output drops it as `selection_at` does (bead coding-harness-a6ns.10).
+            and not (g.get("runners") and (args.placement or args.tsv))
         ]
         # Nur der lokale Lauf sortiert (bead coding-harness-bxxt.1): seconds
         # vor minutes, stabil — innerhalb einer Klasse bleibt die
@@ -1047,6 +1170,8 @@ def main() -> int:
         for g in auswahl:
             if args.tsv:
                 print(f"{g['id']}\t{g['enforcement']}\t{g['command']}")
+            elif g["runners"]:
+                print(f"{g['command']} {g['workdir']}")
             else:
                 print(g["command"])
         return 0
@@ -1061,6 +1186,8 @@ def main() -> int:
             zusatz = "  (lokales Aequivalent der Action)" if g["via_local_equivalent"] else ""
             if g["placement"] == "writer":
                 zusatz += " — laeuft nur lokal (make verify), nicht in der CI"
+            if g["runners"]:
+                zusatz += f" — runners: {', '.join(g['runners'])}; workdir: {g['workdir']}"
             print(f"      {g['command']}{zusatz}")
         else:
             print(f"      (Marketplace-Action: {g['action']}) — laeuft nur in der CI")

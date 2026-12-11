@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-10
 last_reviewed: 2026-12-10
-updated: 2026-12-10
+updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-a6ns.10
@@ -46,15 +46,17 @@ Do not change the Python policy, containment, runtime behavior or release distri
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_supervisor_skeleton.py::test_toolchain_is_pinned — a changed version or missing component goes undetected.
-- 2: not yet written tests/test_supervisor_skeleton.py::test_crate_manifest_and_lock — a dependency, additional binary or missing lock is accepted.
-- 3: not yet written tests/test_supervisor_skeleton.py::test_version_contract_is_run_in_ci — the Rust version test or its hosted execution is missing; the Rust unit test fails on wrong output or status.
-- 4: not yet written tests/test_supervisor_skeleton.py::test_refusal_contract_is_run_in_ci — the Rust refusal test or its hosted execution is missing; the Rust unit test fails on wrong status or output.
-- 5: not yet written tests/test_ci.py::test_supervisor_matrix_covers_platforms_and_events — a platform, event or locked command is absent or skipped.
-- 6: not yet written tests/test_ci.py::test_verify_requires_supervisor_matrix_success — a failed, cancelled or skipped matrix can produce a successful summary.
-- 7: not yet written tests/test_ci.py::test_supervisor_gate_is_hosted_only — local verify selects the Rust commands.
-- 8: not yet written tests/test_ci.py::test_supervisor_matrix_absent_from_kit — the generated kit workflow requires the absent crate.
+- 1: tests/test_supervisor_skeleton.py::test_toolchain_is_pinned — a changed version or missing component goes undetected.
+- 2: tests/test_supervisor_skeleton.py::test_crate_manifest_and_lock — a dependency, additional binary or missing lock is accepted.
+- 3: tests/test_supervisor_skeleton.py::test_version_contract_is_run_in_ci — the Rust version test or its hosted execution is missing; the Rust unit test fails on wrong output or status.
+- 4: tests/test_supervisor_skeleton.py::test_refusal_contract_is_run_in_ci — the Rust refusal test or its hosted execution is missing; the Rust unit test fails on wrong status or output.
+- 5: tests/test_ci.py::test_supervisor_matrix_covers_platforms_and_events — a platform, event or locked command is absent or skipped.
+- 6: tests/test_ci.py::test_verify_requires_supervisor_matrix_success — a failed, cancelled or skipped matrix can produce a successful summary.
+- 7: tests/test_ci.py::test_supervisor_gate_is_hosted_only — local verify selects the Rust commands.
+- 8: tests/test_ci.py::test_supervisor_matrix_absent_from_kit — the generated kit workflow requires the absent crate.
 
 ## Time used
 
 2026-12-10 15:46:01–15:48:28 UTC, 147 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-11 12:34:51–12:40:18 UTC, 326 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-11 12:40:42–13:05:08 UTC, 1466 s — implement · attempt 2 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `.gitignore` is an input kind the targeted selector does not cover · measured by the runner

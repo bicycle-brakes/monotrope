@@ -1,0 +1,10 @@
+[package]
+name = "harness-supervisor"
+version = "0.1.0"
+edition = "2021"
+publish = false
+autobins = false
+
+[[bin]]
+name = "harness-supervisor"
+path = "src/main.rs"
