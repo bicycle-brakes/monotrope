@@ -919,6 +919,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/kit-probe-red-cases/plan.md`](changes/kit-probe-red-cases/plan.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/kit-probe-red-cases/research.md`](changes/kit-probe-red-cases/research.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/kit-probe-red-cases/spec.md`](changes/kit-probe-red-cases/spec.md) | draft | none | 2026-12-07 | coding-harness-f921 |
+| [`changes/lane-sync/decisions.md`](changes/lane-sync/decisions.md) | draft | none | 2026-12-11 | coding-harness-xq5p |
 | [`changes/lane-sync/research-evidence/820f57c7d88eb750c80e86b4f1b318da.md`](changes/lane-sync/research-evidence/820f57c7d88eb750c80e86b4f1b318da.md) | draft | none | 2026-12-11 | coding-harness-xq5p |
 | [`changes/lane-sync/research-evidence/95448641c7525c157f1bd7395da7c154.md`](changes/lane-sync/research-evidence/95448641c7525c157f1bd7395da7c154.md) | draft | none | 2026-12-11 | coding-harness-xq5p |
 | [`changes/lane-sync/research-evidence/a8623455f5d305dfdf0d764f7488e0ce.md`](changes/lane-sync/research-evidence/a8623455f5d305dfdf0d764f7488e0ce.md) | draft | none | 2026-12-11 | coding-harness-xq5p |
