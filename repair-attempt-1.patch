@@ -1,0 +1,121 @@
+diff --git a/docs/WORKFLOW.md b/docs/WORKFLOW.md
+index a3a6808e6..4ed1fd2d6 100644
+--- a/docs/WORKFLOW.md
++++ b/docs/WORKFLOW.md
+@@ -4,7 +4,7 @@ category: governance
+ status: current
+ created: 2026-09-05
+ last_reviewed: 2026-09-29
+-updated: 2026-12-09
++updated: 2026-12-11
+ owner: Data Architect
+ provenance: ai-drafted-reviewed
+ produced_by:
+@@ -1590,7 +1590,13 @@ implementation answer the runner runs its post-run check (targeted, or the
+ admitted full `make verify` on fallback); a failed post-check gets one fresh
+ Codex attempt in its configured sandbox, and every attempt repeats the leak check. A failed model
+ process stops instead of silently changing route, and a review-loop call (through Pi) that has
+-not ended `REVIEWER_MINUTES` (45 minutes since 2026-10-24) after it started is stopped. For the other foreign CLIs,
++not ended `REVIEWER_MINUTES` (45 minutes since 2026-10-24) after it started is stopped.
++Covered Codex and work-model calls have per-call limits configured in `call_limits`:
++explore, draft and review: 30 minutes; implement and repair: 60 minutes by default.
++A timed-out call adds a separate `Stage-2 timeout, <date>:` line with its label,
++route and effective minutes to its phase artifact; review records can appear in
++`findings.md` and are accepted as audit records on a later review. Spec review
++retains its separate limit. For the other foreign CLIs,
+ isolation settings are configured on every call, not measured
+ by these Pi contracts (the maintainer's decision of 2026-09-30, ADR 0007).
+ The loop's Pi flags were first measured by hand on the pinned version;
+diff --git a/plans/changes/runner-call-time-limits/plan.md b/plans/changes/runner-call-time-limits/plan.md
+index 0c936d9cb..cf6234205 100644
+--- a/plans/changes/runner-call-time-limits/plan.md
++++ b/plans/changes/runner-call-time-limits/plan.md
+@@ -55,6 +55,10 @@ Explore fallback: Stage 1, Claude Code plan endpoint, `claude-haiku-5-5`; Stage
+ 
+ `scripts/time_records.py` and its accepted/rejected grammar, research-swarm and supervisor limits, and route-limit implementation remain outside this change.
+ 
++## Runner route — 2026-12-11
++
++Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
++
+ ## Time used
+ 
+ 2026-12-10 11:29:46–11:32:10 UTC, 144 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+@@ -69,3 +73,6 @@ Explore fallback: Stage 1, Claude Code plan endpoint, `claude-haiku-5-5`; Stage
+ 2026-12-10 21:12:49–21:31:27 UTC, 1118 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+ 2026-12-10 21:31:49–21:56:10 UTC, 1461 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
+ 2026-12-10 23:15:54–2026-12-11 00:25:17 UTC, 4163 s — repair · attempt 1 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner
++2026-12-11 00:58:01–01:41:10 UTC, 2589 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
++2026-12-11 01:41:37–02:04:19 UTC, 1362 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
++2026-12-11 02:04:41–02:27:28 UTC, 1366 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · rejected · measured by the runner
+diff --git a/scripts/stage2.py b/scripts/stage2.py
+index 4536985df..4b47748d7 100644
+--- a/scripts/stage2.py
++++ b/scripts/stage2.py
+@@ -3550,12 +3550,15 @@ def call_scope(verb: str, minutes: int) -> Iterator[None]:
+         _ACTIVE_CALL_LIMIT.reset(token)
+ 
+ 
++_TIMEOUT_LINE = "Stage-2 timeout, {date}: {label} · route {route} · {minutes} minutes"
++
++
+ def timeout_line(label: str, route: str, minutes: int) -> str:
+     """The runner's record of a timed-out covered call, written as the record after its call line.
+ 
+     It never begins `Stage-2 call`, so no reader of call lines counts it as another call.
+     """
+-    return f"Stage-2 timeout, {today()}: {label} · route {route} · {minutes} minutes"
++    return _TIMEOUT_LINE.format(date=today(), label=label, route=route, minutes=minutes)
+ 
+ 
+ def record_timeout(destination: Path, label: str, route: str, error: CallTimedOut) -> None:
+@@ -6092,11 +6095,16 @@ def review_audit_only(before: bytes, after: bytes) -> bool:
+         rb" \xc2\xb7 endpoint [a-z0-9-]+ \xc2\xb7 model [A-Za-z0-9_./:+-]+(?: \xc2\xb7 reason [^\r\n]+)?"
+         rb" \xc2\xb7 leak check clean over \d+ files, \d+ commits, \d+ rules\.(?=\n|$)"
+     )
+-    # A timed-out covered call's own record, written right after its call line (`timeout_line`).
+-    timeout = re.compile(
+-        rb"\n\nStage-2 timeout, \d{4}-\d{2}-\d{2}: [a-z][a-z0-9-]*(?: \((?:loop marks|language retry)\))?"
+-        rb" \xc2\xb7 route [a-z0-9-]+ \xc2\xb7 [1-9]\d* minutes(?=\n|$)"
+-    )
++    # Build the reader from the writer's template; fields cannot span records.
++    pattern = re.escape(_TIMEOUT_LINE)
++    for placeholder, expression in {
++        "date": r"\d{4}-\d{2}-\d{2}",
++        "label": r"[^\r\n]+?",
++        "route": r"[^\r\n]+?",
++        "minutes": r"[1-9]\d*",
++    }.items():
++        pattern = pattern.replace(re.escape("{" + placeholder + "}"), expression)
++    timeout = re.compile(rb"\n\n" + pattern.encode("utf-8") + rb"(?=\n|$)")
+     old_records = Counter(match.group() for match in timeout.finditer(before))
+     new_records = Counter(match.group() for match in timeout.finditer(after))
+     if old_records - new_records:
+diff --git a/tests/test_stage2.py b/tests/test_stage2.py
+index 9a4de5a9d..21ea59733 100644
+--- a/tests/test_stage2.py
++++ b/tests/test_stage2.py
+@@ -42465,3 +42465,23 @@ def test_draft_timeout_record_follows_model_text(world: World, monkeypatch: pyte
+     pairs = TIMEOUT_PAIR.findall(text)
+     assert len(pairs) == 3
+     assert text.index("Model text before timeout.") < text.index("Stage-2 timeout,")
++
++
++def test_workflow_documents_model_call_bounds() -> None:
++    text = (REPO_ROOT / "docs/WORKFLOW.md").read_text(encoding="utf-8")
++    text = " ".join(text.split())
++    paragraph = text[text.index("A failed model process stops") : text.index("The loop's Pi flags")]
++    assert "call_limits" in paragraph
++    assert "explore, draft and review: 30 minutes" in paragraph
++    assert "implement and repair: 60 minutes" in paragraph
++    assert "Stage-2 timeout, <date>:" in paragraph
++    assert "findings.md" in paragraph
++    assert stage2.call_limits(REPO_ROOT) == {"explore": 30, "draft": 30, "review": 30, "implement": 60, "repair": 60}
++    assert stage2.timeout_line("review", "codex", 30).startswith("Stage-2 timeout, ")
++
++
++def test_review_audit_accepts_timeout_writer_labels_and_routes() -> None:
++    before = b"body\n"
++    record = stage2.timeout_line("review (guard test)", "route_with_underscore", 30).encode()
++    assert stage2.review_audit_only(before, before + b"\n" + record + b"\n")
++    assert not stage2.review_audit_only(before, before + b"\n" + record + b"\n\nsubstantive edit\n")
