@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-12
+updated: 2026-12-13
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -100,3 +100,5 @@ Shared-secrets design, unrelated model policy and other changes' specifications 
 2026-12-08 23:26:49–23:33:15 UTC, 386 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-09 00:29:05–00:31:27 UTC, 142 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-11 10:49:37–10:52:31 UTC, 174 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-12 23:25:27–23:26:46 UTC, 79 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-12 23:27:23–23:28:04 UTC, 41 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner

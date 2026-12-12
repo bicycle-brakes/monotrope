@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-12
+updated: 2026-12-13
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -309,3 +309,41 @@ Spec review commit: 6c669225f4b93e4c2a189c6041a95fad38122dca
 | S-113 | [AMBIGUITY] | SPEC | base | spec.md criterion 12 ("names one of the definitions …, itself or through a helper or fixture it uses"); tests/test_stage2.py:428-471, 834-835, 1178-1185 | The spec does not say how deep "through a helper or fixture" goes, or whether methods of an object a fixture returns count. Most tests take the `world` fixture, which returns a `World`. Its methods name runner definitions: `route_calls` reads `stage2.STAGE2_ENTRY_PREFLIGHT` (line 459) and `run` calls `stage2.main` (line 471). The helper `_attempt_writing` names no runner definition in its own body, but it calls `world.script` and `world.run`. Reading A: one level, meaning the test body plus the bodies of the helpers and fixture functions it calls directly. Reading B: the transitive closure, including nested helpers, fixtures that request fixtures, and methods of the returned `World`. When the module that holds `STAGE2_ENTRY_PREFLIGHT` changes, B selects every test that reaches `route_calls`, and is likely to pass the half limit and take the full check. A selects only tests that name the constant themselves. | Opus | taken — detail answer in spec.md | — |
 | S-114 | [AMBIGUITY] | SPEC | base | spec.md Terms "Effect module" ("which it has when it performs effects for others"), criterion 12 ("the fallback is skipped for a change to … an effect module"); design.md lines 86, 92, 94-96 | Reading A: "for others" means a module that provides effect primitives the other modules build on, such as git, the clock, the atomic write and process launch. Then `stage2_recovery` (restores the work tree), `stage2_timelog` (writes time entries), `stage2_loop_record` (writes records and takes locks), `stage2_verify` (runs gates and the full verify) and `stage2_checkpoint` (commits) get `effects: false`, and an edit to them takes the targeted check. Reading B: any module that performs a file, process or git effect when another module calls it. Then all five get `effects: true` and force the full check, and most of the lower layers lose the relaxed route. The flag is set by hand in the map, and the spec offers no test for "performs effects for others". So if the flag is set by the narrower reading, criterion 12's refutation cannot go red. | Opus | taken — detail answer in spec.md | — |
 | S-115 | [AMBIGUITY] | SPEC | base | spec.md Definition of Done ("Phase 6 of this change checks criteria 1, 2, 4, 8, 11 to 17 and 19"), criteria 12, 13; decisions.md#Q-41 | The change ships as three pull requests. Q-41 lets the session enqueue each decision pull request after the maintainer's "ok" and green CI, with no phase-6 step. It ties phase 6 only to the cut. Reading A: one phase 6, on the `stage2_findings` cut. If the decision pull requests have merged by then, the cut's diff holds only the move. The selection rule, the architecture test, the rename and comparison scripts with their planted-fault proofs, the `pr_sync.py` change and the compatibility test are then on `main` without any review against criteria 12 and 13. Reading B: phase 6 runs on each pull request before it is enqueued, or over the whole change since its base. That adds a step Q-41 does not list for the decision pull requests. The spec does not say which pull request's phase 6 checks criteria 12 and 13, or which diff it reads. | Opus | taken — detail answer in spec.md | — |
+
+Stage-2 call, 2026-12-12: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1609 files, 7896 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1609 files, 7900 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_runner_modules_contract.py::test_facade_compatibility` (not yet written)
+> `tests/test_runner_modules_contract.py::test_facade_forwards_moved_names` (not yet written)
+> `tests/test_runner_modules_contract.py::test_kit_role_matches_facade` (not yet written)
+> `tests/test_runner_modules_contract.py::test_module_graph_is_acyclic` (not yet written)
+> `tests/test_runner_modules_contract.py::test_module_size_is_reported` (not yet written)
+> `tests/test_runner_modules_contract.py::test_stage1_runner_changes_require_full_check` (not yet written)
+> `tests/test_runner_modules_contract.py::test_targeted_selection_of_a_moved_module` (not yet written)
+> ```
+
+Stage-2 call, 2026-12-13: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1609 files, 7900 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: the criterion ledger names tests that do not stand, and this attempt owes them: `tests/test_runner_modules_contract.py::test_facade_compatibility` (not yet written)
+> `tests/test_runner_modules_contract.py::test_facade_forwards_moved_names` (not yet written)
+> `tests/test_runner_modules_contract.py::test_kit_role_matches_facade` (not yet written)
+> `tests/test_runner_modules_contract.py::test_module_graph_is_acyclic` (not yet written)
+> `tests/test_runner_modules_contract.py::test_module_size_is_reported` (not yet written)
+> `tests/test_runner_modules_contract.py::test_stage1_runner_changes_require_full_check` (not yet written)
+> `tests/test_runner_modules_contract.py::test_targeted_selection_of_a_moved_module` (not yet written)
+> ```

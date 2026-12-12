@@ -17,7 +17,7 @@ tags: [adr, runner]
 * Status: proposed until the pull request merges. Amends no decision and supersedes no accepted ADR.
 * Review: the maintainer chose the direction on 2026-12-08 and confirmed the module map on 2026-12-11; Decider: maintainer; first draft by Codex, redrafted by the night session of run 2026-12-11-a. Acceptance is the merge.
 * Date: 2026-12-08, redrafted 2026-12-12; takes effect on merge.
-* **Draft state on 2026-12-12:** six points of this text wait for the maintainer's answers to spec-review round 5 (`plans/changes/runner-modules/decisions.md#Q-45`). Each is marked "Open" below with the recommendation it would follow.
+* State of 2026-12-13: the maintainer's answers up to spec-review round 8 are worked in (`plans/changes/runner-modules/decisions.md#Q-45`, `#Q-55`); no point of this text is open. The architecture test and the module map this decision names are not yet in the pull request.
 
 ## Context
 
