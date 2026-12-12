@@ -28,30 +28,36 @@ On 2026-12-12 the reported merge-queue failure recorded an admission wait of app
 
 ## Acceptance criteria
 
-1. When cheap verification gates consume controlled execution time, the budget test detects a reset of the shared execution allowance between gates.
-   *Refuted by:* the test passes when each gate receives a fresh allowance after earlier work consumes time.
-2. When admission consumes controlled waiting time, the budget test detects charging that wait against the execution allowance.
-   *Refuted by:* the test passes when the protected gate's allowance is reduced by the simulated admission wait.
-3. When the test exercises the budget, its verdict uses controlled time and wait outcomes rather than real sleeps, a real admission holder, polling or small wall-clock margins.
-   *Refuted by:* the test's result depends on a real delay, holder release, polling schedule or elapsed-time tolerance.
-4. When the budget test runs, it exercises the verification scheduler's cheap and protected gate path.
-   *Refuted by:* it passes without executing a cheap gate, entering admission exactly once, or executing a protected gate.
+The budget test means `tests/test_stage2.py::test_before_admission_execution_budget_is_shared_and_wait_free`, rewritten in place. It drives the real verification scheduler in the test process; a gate is dispatched when its own selected command is handed to the scripted launch double, not when a child process runs.
+
+1. When cheap gates consume controlled execution time, the budget test checks the exact remaining allowance for each dispatched gate.
+   *Refuted by:* a reset to a fresh allowance after cheap work passes the check.
+2. When admission consumes controlled waiting time, the budget test checks that the protected gate's exact allowance excludes that wait.
+   *Refuted by:* an allowance reduced by the simulated wait passes the check.
+3. While the budget test runs, attempts to sleep for real, start a real admission holder or start a real child raise an error.
+   *Refuted by:* any of those operations succeeds during the test.
+4. When the budget test runs, it checks the selected cheap and protected commands in order with exactly one admission between them.
+   *Refuted by:* a wrong, omitted, repeated or reordered command, or an omitted or repeated admission, passes the check.
+5. When a protected gate exceeds the remaining shared execution allowance, the budget test checks that verification fails.
+   *Refuted by:* an over-budget protected gate succeeds.
+6. When test-local doubles separately plant a reset allowance and a charged admission wait, persistent fault checks each expect the budget check to fail.
+   *Refuted by:* either fault passes its budget check, or its fault check is absent from the delivered suite.
 
 ## Non-goals
 
-Establishing the cause or frequency of the reported CI failure, changing production behavior, and rewriting other timing tests are outside this change. If a deterministic test requires changing production code, stop and return the constraint for a separate decision.
+Establishing the cause or frequency of the reported CI failure is separate follow-up work (bead `coding-harness-fcnc` — investigate the near-zero admission wait); the pull request names it. Real admission behavior is not covered by the rewritten test. `test_verification_admission_is_outside_execution_timeout` and other existing tests stay unchanged. If a deterministic test requires a production-file edit, stop and return the constraint for a separate decision.
 
 ## Protected areas
 
-Production files, including `scripts/stage2.py` and `scripts/verify_run.py`, stay untouched: the recorded interview skip confines the fix to tests while the runner split is open.
+Production files, including `scripts/stage2.py` and `scripts/verify_run.py`, stay untouched, even temporarily: the recorded interview skip confines the fix to tests while the runner split is open. Test-local substitutions of clock, launch and admission functions are allowed at run time.
 
 ## Definition of Done
 
-- `make verify` green; the targeted test and the fault checks in the plan pass.
+- `make verify` and the targeted budget and persistent fault checks are green.
 - Documents changed with the test: this spec and `plan.md`; no ADR.
 - Protected areas and non-goals remain untouched, shown by the pull request's file list.
 - The pull request closes bead `coding-harness-q0l5` — flaky budget test — and its last commit carries `Closes-Bead: coding-harness-q0l5`.
-- Special runs: the targeted test and fault checks in the plan, with their commit in the pull request body.
+- Special runs: targeted budget and fault checks, with the tested commit named in the pull request body.
 
 ## Open decisions
 
