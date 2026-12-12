@@ -30,3 +30,8 @@ Fifteen rows of the cheap first round (deepseek-v4.1-flash, five passes), all ta
 - **FS-2 · the existing triggers stay (F1-4, F3-1):** publication evidence and `provenance: ai-drafted-reviewed` keep triggering the checks as today. A file is outside publication metadata validation only when it has none of the three: no publication evidence, no attributing record, no `provenance: ai-drafted-reviewed`. Nothing reported today stops being reported.
 - **FS-3 · the opening-notice finding (F1-3, F2-2, F3-2, F4-2, F5-2):** a record with a `model` key is attribution like `kind: llm-session` today, so it reaches the same checks, including "opening skeleton notice over published research". A defective `kind` must not change what the census reports.
 - **FS-4 · missing publication (F2-3):** "publication program/date" is demanded only when the body holds publication evidence, as today. A `model` key alone never produces `produced_by: missing publication program/date`.
+
+## Opus round 1 — settled by the orchestrator (2026-12-12)
+
+The three small rows S-1 to S-3 are taken together: the trigger reads the loaded value of `produced_by`, and the regression cases use the one combination that escapes today, as the three detail answers in the spec say.
+
