@@ -96,3 +96,172 @@ The answer was not only six-cell rows; what is not one is kept below as it came.
 > No finding.
 
 Stage-2 call, 2026-12-12: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1610 files, 7777 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1610 files, 7778 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1610 files, 7779 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1610 files, 7779 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1610 files, 7779 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1610 files, 7779 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1610 files, 7779 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1610 files, 7780 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1610 files, 7780 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1610 files, 7781 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1610 files, 7781 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1610 files, 7781 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1610 files, 7781 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1610 files, 7784 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1610 files, 7784 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1610 files, 7784 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1610 files, 7784 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1610 files, 7784 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1610 files, 7785 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1610 files, 7786 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: review-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: review-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1610 files, 7787 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1610 files, 7788 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1610 files, 7791 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_jobs.py` +9 -2
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/jobs-marker-race/plan.md, plans/changes/jobs-marker-race/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_jobs.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L1-1: no fixed line
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/jobs-marker-race/attempt-1-20261212T113539522217Z-0c84c153.md
+> ```
+
+Stage-2 call, 2026-12-12: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1610 files, 7791 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/jobs-marker-race/plan.md, plans/changes/jobs-marker-race/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_jobs.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/jobs-marker-race/attempt-2-20261212T113539522217Z-0c84c153.md
+> ```
+
+Stage-2 call, 2026-12-12: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1610 files, 7791 commits, 12 rules.
+
+> Attempt 3 (stage-1) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_jobs.py` +4 -1
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/jobs-marker-race/plan.md, plans/changes/jobs-marker-race/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_jobs.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L1-1: tests/test_jobs.py::test_pid_marker_cleanup_skips_invalid_content: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/jobs-marker-race/attempt-3-20261212T113539522217Z-0c84c153.md
+> ```
