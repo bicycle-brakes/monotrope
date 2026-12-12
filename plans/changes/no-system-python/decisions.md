@@ -48,3 +48,35 @@ Questions, each with the orchestrator's recommendation:
 2. **What is a framework checkout for the hook (S-3, S-4).** The guard's two-file test also matches the instance `lakeswitch-ai`, as this repository's documents describe it; the hook would refuse commits there and name `make venv`, although the Makefile does not travel. Recommended: the hook fails closed only where the Makefile with a `venv` target stands in the worktree root; elsewhere it keeps today's block.
 3. **The other hooks (S-9).** The PreToolUse policy hook, the session-start hook and the `tools/bd` call start repository scripts with the `python3` on PATH. Recommended: in scope of the first slice, since the maintainer's goal names "hooks and skills".
 4. **The docstring of `stamp_staged.py` (S-11).** Recommended: it moves with the behaviour, in the first slice.
+
+## Q-1 · The size of this change after spec-review round 1
+
+asked: 2026-12-12
+answer: '"Verkleinern (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the first Opus round showed that the change is larger than the class `bounded` (question 1 of the parked list above).
+  Intention: fix the two places that failed on 2026-12-10 without pulling CI, the Make recipes and the travelling kit texts into one change.
+  Today: the spec covered the commit hook, `/workflow-start`, every documented command and eight Make targets.
+  Repository change: this change keeps the commit hook and the `/workflow-start` command; the documented commands, the Make recipes and the other callers become a second change (bead coding-harness-ug8r).
+  Architecture change: none.
+
+Answered on 2026-12-12 in the window of the watch session claude-mp and relayed by it; the night session did not hear it itself. The three further questions he left to the session, large points excepted; they are answered below.
+
+In the context of a change that had grown past its class, facing a choice between redoing it as a larger change and cutting it down, we decided to keep only the commit hook and `/workflow-start` (maintainer, relayed by the watch session), to fix what failed, accepting that documented commands keep the system interpreter until the second change. — 2026-12-12
+
+## Q-2 · The three further questions of the parked list
+
+asked: 2026-12-12
+answer: 'answered by the night session, as the maintainer left them to the session'
+answered_by: orchestrator
+status: answered
+context: |
+  Topic: questions 2 to 4 of the parked list: the framework test of the hook, the other callers of `python3`, the docstring of `stamp_staged.py`.
+  Intention: keep the narrowed change narrow and never block a commit in an instance that has no Makefile.
+  Today: each question carried a recommendation; the one on the other callers said they belong to the first change.
+  Repository change: (2) the hook fails closed only where a Makefile with a `venv` target stands in the worktree root, elsewhere it keeps today's block; (3) the PreToolUse policy hook, the session-start hook and the `tools/bd` call go to the second change, against the earlier recommendation, because the maintainer's answer to Q-1 names only the commit hook and `/workflow-start` and the policy hook is configured in `.claude/settings.json`; (4) the docstring of `stamp_staged.py` moves with the behaviour, in this change.
+  Architecture change: none.
+
+In the context of three questions left to the session, facing an earlier recommendation that would widen what the maintainer had just cut, we decided to keep the other callers out and to take the other two recommendations, to stay within his answer, accepting that three callers still start the system interpreter until the second change. — 2026-12-12
