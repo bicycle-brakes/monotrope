@@ -109,3 +109,118 @@ Spec review commit: 21b5426040d95071a6fb4e14a8ebd2564bb8e721
 | S-19 | MINOR | SPEC | base | `spec.md`, criteria 2 and 9; `AGENTS.md:156`; `docs/WORKFLOW.md:862` | Criterion 2 makes `.venv` a precondition for every commit in a framework worktree, including text-only ones. Lane setup still skips it for a commit that is not on `origin/main` and under `HARNESS_NO_LANE_SETUP=1`, which handover lanes used on 2026-12-09. `AGENTS.md:156` asks for `make venv` only "before `make verify`", and `docs/WORKFLOW.md:862` names the opt-out without a consequence. Criterion 9 covers only the description of the hook's warning behaviour, and the non-goals do not name these two passages. Whether they move with this change would have to be decided while building. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-12: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1604 files, 7825 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1604 files, 7829 commits, 12 rules.
+## Phase 2a — Opus 5.5, 2026-12-12
+
+Spec fingerprint: sha256:c3e44d9d67ec82e08482344e49f072e84257c411062852a170f5914ed55faaaa
+
+Spec review commit: 6894b619eea7ee8047d3e0a02789fd8042589b68
+
+Opus reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+
+Stage-2 call, 2026-12-12: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1604 files, 7830 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +15 -4
+> - `scripts/hooks/install_stamp_hook.py` +22 -1
+> - `scripts/hooks/stamp_staged.py` +8 -4
+> - `tests/test_commit_hook_stamp.py` +292 -6
+> - `tests/test_workflow_entry.py` +55 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .............F..F.......                                                 [100%]
+> =================================== FAILURES ===================================
+> ___________________ test_workflow_start_uses_worktree_python ___________________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6995/popen-gw2/test_workflow_start_uses_workt0')
+>
+>     @COMMAND_SKIP
+>     def test_workflow_start_uses_worktree_python(tmp_path: Path) -> None:
+>         """The documented command opens a change with the worktree's interpreter, not PATH's."""
+>         text = COMMAND.read_text(encoding="utf-8")
+> >       assert "\n.venv/bin/python scripts/new_change.py '<name>' --bead '<id>'\n" in text
+> E       assert "\n.venv/bin/python scripts/new_change.py '<name>' --bead '<id>'\n" in '---\ndescription: Open a change folder for one bead through scripts/new_change.py\nargument-hint: <name> --bead <id>\...he folder. Phase 1 (explore) is a separate step that\nthe maintainer or the orchestrating session starts afterwards.\n'
+>
+> tests/test_workflow_entry.py:468: AssertionError
+> __________ test_workflow_start_missing_python_fails_without_fallback ___________
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6995/popen-gw3/test_workflow_start_missing_py0')
+>
+>     @COMMAND_SKIP
+>     def test_workflow_start_missing_python_fails_without_fallback(tmp_path: Path) -> None:
+>         """Without the worktree interpreter the command fails, and its file says what to run."""
+>         text = COMMAND.read_text(encoding="utf-8")
+> >       assert "make venv" in text, "the command does not direct the user to make venv"
+> E       AssertionError: the command does not direct the user to make venv
+> E       assert 'make venv' in '---\ndescription: Open a change folder for one bead through scripts/new_change.py\nargument-hint: <name> --bead <id>\...he folder. Phase 1 (explore) is a separate step that\nthe maintainer or the orchestrating session starts afterwards.\n'
+>
+> tests/test_workflow_entry.py:489: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_workflow_entry.py::test_workflow_start_uses_worktree_python
+> FAILED tests/test_workflow_entry.py::test_workflow_start_missing_python_fails_without_fallback
+> 2 failed, 22 passed in 3.92s
+> ```
+
+Stage-2 call, 2026-12-12: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1604 files, 7831 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> .............F...F......                                                 [100%]
+> =================================== FAILURES ===================================
+> ___________________ test_workflow_start_uses_worktree_python ___________________
+> [gw2] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6996/popen-gw2/test_workflow_start_uses_workt0')
+>
+>     @COMMAND_SKIP
+>     def test_workflow_start_uses_worktree_python(tmp_path: Path) -> None:
+>         """The documented command opens a change with the worktree's interpreter, not PATH's."""
+>         text = COMMAND.read_text(encoding="utf-8")
+> >       assert "\n.venv/bin/python scripts/new_change.py '<name>' --bead '<id>'\n" in text
+> E       assert "\n.venv/bin/python scripts/new_change.py '<name>' --bead '<id>'\n" in '---\ndescription: Open a change folder for one bead through scripts/new_change.py\nargument-hint: <name> --bead <id>\...he folder. Phase 1 (explore) is a separate step that\nthe maintainer or the orchestrating session starts afterwards.\n'
+>
+> tests/test_workflow_entry.py:468: AssertionError
+> __________ test_workflow_start_missing_python_fails_without_fallback ___________
+> [gw5] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-6996/popen-gw5/test_workflow_start_missing_py0')
+>
+>     @COMMAND_SKIP
+>     def test_workflow_start_missing_python_fails_without_fallback(tmp_path: Path) -> None:
+>         """Without the worktree interpreter the command fails, and its file says what to run."""
+>         text = COMMAND.read_text(encoding="utf-8")
+> >       assert "make venv" in text, "the command does not direct the user to make venv"
+> E       AssertionError: the command does not direct the user to make venv
+> E       assert 'make venv' in '---\ndescription: Open a change folder for one bead through scripts/new_change.py\nargument-hint: <name> --bead <id>\...he folder. Phase 1 (explore) is a separate step that\nthe maintainer or the orchestrating session starts afterwards.\n'
+>
+> tests/test_workflow_entry.py:489: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_workflow_entry.py::test_workflow_start_uses_worktree_python
+> FAILED tests/test_workflow_entry.py::test_workflow_start_missing_python_fails_without_fallback
+> 2 failed, 22 passed in 5.13s
+> ```

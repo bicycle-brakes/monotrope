@@ -81,6 +81,20 @@ context: |
 
 In the context of three questions left to the session, facing an earlier recommendation that would widen what the maintainer had just cut, we decided to keep the other callers out and to take the other two recommendations, to stay within his answer, accepting that three callers still start the system interpreter until the second change. — 2026-12-12
 
+## Q-3 · Open for the maintainer: the edit of the `/workflow-start` command file
+
+asked: 2026-12-12
+answer: 'open — the night session''s recommendation; not the maintainer''s answer'
+answered_by: orchestrator
+status: open
+context: |
+  Topic: the plan gives the orchestrator the edit of `.claude/commands/workflow-start.md`. The night session's permission mode refused that edit on 2026-12-12, so the edit was not made and no other way was tried. The implementation (job fe6e54) had failed before, both attempts, because its two new tests for the command require that edit.
+  Intention: finish the change; the spec (criteria 4 and 10) is reviewed with no open row.
+  Today: the command file runs `python3 scripts/new_change.py`.
+  Recommendation: the maintainer, or a session allowed to edit commands, makes this edit — the command line becomes `.venv/bin/python scripts/new_change.py '<name>' --bead '<id>'`, followed by the paragraph "The interpreter is the worktree's own environment, with no fallback: never run the script with any other interpreter. If `.venv/bin/python` is missing or cannot be executed, report that failure, say to run `make venv` in this worktree, and stop." Then the implementation is started again. A patch with this text lies beside the night run's log as `nysb-workflow-start.patch`; whether it applies was not checked.
+  Repository change: one held command file.
+  Architecture change: none.
+
 ## Opus round 2 — settled by the orchestrator (2026-12-12)
 
 Five rows, all taken; nothing here was run.
