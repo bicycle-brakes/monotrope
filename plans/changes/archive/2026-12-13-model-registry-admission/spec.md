@@ -5,7 +5,7 @@ implementation_status: done
 date: 2026-12-08
 last_reviewed: 2026-12-13
 updated: 2026-12-13
-supersedes: null
+supersedes: plans/changes/archive/2026-12-08-model-registry-core/spec.md
 superseded_by: null
 bead: coding-harness-wq1m
 owner: Data Architect
