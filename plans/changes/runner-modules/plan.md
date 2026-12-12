@@ -80,7 +80,7 @@ Run targeted module and safety tests after each repair and record their commands
 - 9: not a test — passes to the child bead that builds the first core; this change's phase 6 does not check it.
 - 10: not a test — passes to the child bead that builds the first core; this change's phase 6 does not check it.
 - 11: not yet written tests/test_runner_modules_contract.py::test_kit_role_matches_facade — a module's kit role differs from the facade's.
-- 12: not yet written tests/test_runner_modules_contract.py::test_targeted_selection_of_a_moved_module — a moved module's change forces the full check or skips a test that names its definition.
+- 12: not a test — the second decision pull request (step 3) writes `test_targeted_selection_of_a_moved_module` with the selection rule and turns this entry back into a test entry; the current run does not build criterion 12.
 - 13: not a test — review checks both decision pull requests precede the first move and carry their parts.
 - 14: not a test — review checks the diff moves one module's definitions and changes tests only by the rename script, listed text pins and listed hand rewrites.
 - 15: not a test — review checks the whole-file syntax-tree comparison, the unchanged tests and a green full check.

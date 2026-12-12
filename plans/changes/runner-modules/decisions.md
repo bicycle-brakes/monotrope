@@ -1145,3 +1145,17 @@ In the context of a spec that changes by the accepted rows of round 8, facing th
 
 No MAJOR row. Five [AMBIGUITY] rows, settled together (lever one of bead coding-harness-4fvl), each in the reading that runs more checks: S-111 to S-115 as the detail lines of the spec say. One consequence the maintainer should know: with S-111, S-113 and S-114 read this way, a change to a low module of the map will often take the full check, so the relaxed rule relaxes less than the word suggests.
 
+## Q-57 · Open for the maintainer: whether he confirms Q-47
+
+asked: 2026-12-12
+answer: 'open — the night session''s recommendation; not the maintainer''s answer'
+answered_by: orchestrator
+status: open
+context: |
+  Topic: criteria 1, 3, 5, 12, 15 and 19 of the spec name Q-47 as their basis; Q-47 holds the orchestrator's answers to the small rows of round 5. The gate `research-handoff` admits only maintainer-answered records as a basis and is red (6 findings), so no implementation attempt can be accepted. The night session added the references by hand in round 6 without running that gate.
+  Intention: a criterion rests on what the maintainer answered.
+  Today: two implementation runs changed no file (job f989e5 and before it d540ed, which failed on the model call); why the models did nothing was not established.
+  Recommendation: he confirms Q-47 — he confirmed its three open points in Q-51 — and it is recorded as answered by him; no further spec round is needed. Alternative: change the basis lines and grant round 10.
+  Repository change: none until he answers.
+  Architecture change: none.
+
