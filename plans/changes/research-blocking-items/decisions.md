@@ -257,3 +257,17 @@ Six rows, two of them MAJOR, all taken; nothing here was run. FS-15 decides what
 - **FS-15 · what makes an item blocking (SR-17, MAJOR):** the judge prompt states it. An item is blocking when its answer changes what the change delivers, a rule or gate, data or money that cannot be taken back, or when no option is clearly better; in doubt it is blocking. It is recommended only when one option is clearly better and a wrong choice is cheap to undo inside the change. A criterion requires this rule in the judge prompt.
 - **FS-16 · what silence means, where the amendment stands, the disagreement form, the handover clause (SR-18 to SR-21):** the spec author follows a recommendation or names the departure and its reason under the spec's open decisions, with no new citation form; the dated amendment stands as an indented note under decisions 7 and 8 of ADR 0020, their sentences unchanged; disagreements over the same claims stay one item that lists each different summary once; the handover list is an instruction covered by the documents criterion, and the criterion on presentation speaks of the report only.
 
+## Q-8 · Open for the maintainer: a fourth spec-review round
+
+asked: 2026-12-12
+answer: 'open — the night session''s recommendation; not the maintainer''s answer'
+answered_by: orchestrator
+status: open
+context: |
+  Topic: three spec-review rounds have run (the last, job 0af79c, found 2 MAJOR, 3 [AMBIGUITY], 1 MINOR; settled as FS-14 to FS-16). The implementation was refused: the final draft after the third round also added `[DETAIL]` lines, which the runner does not admit.
+  Intention: implement only a reviewed spec.
+  Today: the redrafted spec is committed and unreviewed; rows of the rounds before are all marked.
+  Recommendation: authorize round 4. Alternative: cut the change smaller (classification without raising and without folding). FS-15, the orchestrator's wording of what makes an item blocking, is worth a look: an item blocks when its answer changes what the change delivers, a rule or gate, data or money that cannot be taken back, or when no option is clearly better; in doubt it blocks.
+  Repository change: none until he answers.
+  Architecture change: none.
+
