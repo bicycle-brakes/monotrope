@@ -42,15 +42,16 @@ python3 scripts/jobs.py start -- make verify
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_explore_provenance.py::test_census_model_field_triggers_validation — a single or list mapping with a model key and defective kind or provenance escapes validation
-- 2: not yet written tests/test_explore_provenance.py::test_census_model_field_reports_all_metadata_defects — an applicable kind, provenance, review, model or date finding is absent
-- 3: not yet written tests/test_explore_provenance.py::test_census_nonattributing_sources_stay_exempt — a human producer, top-level model, name, version or body audit line triggers validation alone
-- 4: not yet written tests/test_explore_provenance.py::test_census_existing_triggers_retained — publication evidence, llm-session kind or ai-drafted-reviewed provenance alone loses an existing finding
-- 5: not yet written tests/test_explore_provenance.py::test_census_model_field_checks_opening_notice — a newly attributed file with a skeleton notice loses its notice finding
-- 6: not yet written tests/test_explore_provenance.py::test_census_model_field_without_publication — a model key alone causes a missing publication program/date finding
-- 7: not yet written tests/test_explore_provenance.py::test_census_model_field_obeys_adoption — stock findings are reported or modified, untracked, post-adoption or unreadable-history files are exempted
+- 1: tests/test_explore_provenance.py::test_census_model_field_triggers_validation — a single or list mapping with a model key and defective kind or provenance escapes validation
+- 2: tests/test_explore_provenance.py::test_census_model_field_reports_all_metadata_defects — an applicable kind, provenance, review, model or date finding is absent
+- 3: tests/test_explore_provenance.py::test_census_nonattributing_sources_stay_exempt — a human producer, top-level model, name, version or body audit line triggers validation alone
+- 4: tests/test_explore_provenance.py::test_census_existing_triggers_retained — publication evidence, llm-session kind or ai-drafted-reviewed provenance alone loses an existing finding
+- 5: tests/test_explore_provenance.py::test_census_model_field_checks_opening_notice — a newly attributed file with a skeleton notice loses its notice finding
+- 6: tests/test_explore_provenance.py::test_census_model_field_without_publication — a model key alone causes a missing publication program/date finding
+- 7: tests/test_explore_provenance.py::test_census_model_field_obeys_adoption — stock findings are reported or modified, untracked, post-adoption or unreadable-history files are exempted
 
 ## Time used
 
 2026-12-12 12:07:49–12:10:07 UTC, 138 s — draft · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-12 12:30:55–12:33:42 UTC, 167 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-12 13:06:26–13:10:40 UTC, 254 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_explore_provenance.py`, `tests/test_research_synthesis.py`, `tests/test_stage2_research_deep_review.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner

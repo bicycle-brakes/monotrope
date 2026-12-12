@@ -595,3 +595,141 @@ def test_census_reports_recursive_yaml_and_continues(tmp_path, apply_adoption):
     assert "unreadable.md: unreadable file (not UTF-8)" in findings
     assert "later.md: unreadable header (no frontmatter)" in findings
     assert not any(line.startswith("good.md:") for line in findings)
+
+
+# A record that only a model key attributes: no llm-session kind, and by default human provenance.
+MODEL_ONLY = {"name": "claude-code", "version": "2026-11-05", "model": "claude-x"}
+
+
+def write_research(path: Path, producer, *, body: str = "# Research\n", **fields) -> Path:
+    """Write otherwise valid research metadata; a field passed as ``...`` is left out."""
+    header = {
+        "provenance": "human-written",
+        "produced_by": producer,
+        "review": {"status": "pending", "approved_by": None, "approved_at": None},
+        "date": "2026-11-04",
+        "last_reviewed": "2026-11-04",
+        "updated": "2026-11-05",
+    } | fields
+    header = {key: value for key, value in header.items() if value is not ...}
+    path.write_text("---\n" + yaml.safe_dump(header, sort_keys=False) + "---\n" + body, encoding="utf-8")
+    return path
+
+
+def research_findings(root: Path, producer, **fields) -> set[str]:
+    import research_census as census
+
+    path = write_research(root / "research.md", producer, **fields)
+    return {line.removeprefix("research.md: ") for line in census.census_findings([path], root)}
+
+
+@pytest.mark.parametrize("shape", ["single", "list"])
+@pytest.mark.parametrize("model", ["claude-x", "", "  ", None, 7, [], {}])
+@pytest.mark.parametrize("kind", [..., "human", 7])
+@pytest.mark.parametrize("provenance", ["human-written", 5, ...])
+def test_census_model_field_triggers_validation(tmp_path, shape, model, kind, provenance):
+    record = {"name": "claude-code", "version": "2026-11-05", "model": model}
+    if kind is not ...:
+        record["kind"] = kind
+    producer = record if shape == "single" else [{"kind": "human", "name": "M"}, record]
+    findings = research_findings(tmp_path, producer, provenance=provenance)
+    assert "provenance: expected ai-drafted-reviewed" in findings
+    assert "produced_by.kind: expected llm-session" in findings
+    invalid = not isinstance(model, str) or not model.strip()
+    assert ("produced_by.model: expected known model identity" in findings) == invalid
+
+
+def test_census_model_field_reports_all_metadata_defects(tmp_path):
+    record = {"name": "unknown", "version": "GLM, 2026-11-05", "model": ""}
+    approved = {"status": "approved", "approved_by": "M", "approved_at": "2026-11-05"}
+    findings = research_findings(
+        tmp_path, record, provenance=..., review=approved, date="2026-02-30", last_reviewed=...
+    )
+    assert findings == {
+        "provenance: expected exactly one field",
+        "provenance: expected ai-drafted-reviewed",
+        "produced_by.kind: expected llm-session",
+        "produced_by.name: expected producing program",
+        "produced_by.version: expected one publication date",
+        "produced_by.model: expected known model identity",
+        "review: expected pending without approval",
+        "date: expected calendar date",
+        "last_reviewed: expected exactly one field",
+        "last_reviewed: expected calendar date",
+    }
+    ordered = research_findings(tmp_path, MODEL_ONLY, date="2026-11-06")
+    assert "dates: expected date <= last_reviewed <= updated" in ordered
+    assert "dates: publication outside date..updated" in ordered
+
+
+@pytest.mark.parametrize(
+    ("producer", "fields", "body"),
+    [
+        ({"kind": "human", "name": "M"}, {}, "# Research\n"),
+        ([{"kind": "human", "name": "M"}], {}, "# Research\n"),
+        (..., {"model": "claude-x"}, "# Research\n"),
+        ({"name": "claude-x"}, {}, "# Research\n"),
+        ({"name": "M", "version": "GLM 5.3 Flash, 2026-11-05"}, {}, "# Research\n"),
+        (
+            {"kind": "human", "name": "M"},
+            {},
+            "# Research\nStage-2 call, 2026-11-05: explore · model claude-x · endpoint glm-coding-plan\n",
+        ),
+    ],
+    ids=["human", "human-list", "top-level-model", "name", "version", "audit-line"],
+)
+def test_census_nonattributing_sources_stay_exempt(tmp_path, producer, fields, body):
+    assert research_findings(tmp_path, producer, body=body, **fields) == set()
+
+
+def test_census_existing_triggers_retained(tmp_path):
+    published = (
+        "# Research\nStage-2 call, 2026-11-05: explore · endpoint glm-coding-plan\n"
+        "## Runner exploration — 2026-11-05\n\nAccepted research.\n"
+    )
+    human = {"kind": "human", "name": "M"}
+    session = {"kind": "llm-session", "name": "claude-code", "version": "2026-11-05"}
+    by_publication = research_findings(tmp_path, human, body=published)
+    assert "provenance: expected ai-drafted-reviewed" in by_publication
+    assert "produced_by: missing publication program/date" in by_publication
+    assert "provenance: expected ai-drafted-reviewed" in research_findings(tmp_path, session)
+    by_provenance = research_findings(tmp_path, human, provenance="ai-drafted-reviewed")
+    assert "produced_by.kind: expected llm-session" in by_provenance
+    for valid in (session, session | {"model": "claude-x"}):
+        assert research_findings(tmp_path, valid, provenance="ai-drafted-reviewed", body=published) == set()
+
+
+@pytest.mark.parametrize("notice", stage2.skeleton_notices())
+def test_census_model_field_checks_opening_notice(tmp_path, notice):
+    findings = research_findings(tmp_path, MODEL_ONLY, body=f"# Research\n\n{notice}\n\n")
+    assert "opening skeleton notice over published research" in findings
+
+
+def test_census_model_field_without_publication(tmp_path):
+    findings = research_findings(tmp_path, MODEL_ONLY)
+    assert findings == {"provenance: expected ai-drafted-reviewed", "produced_by.kind: expected llm-session"}
+    assert "produced_by: missing publication program/date" not in findings
+
+
+@pytest.mark.parametrize("case", ["before", "adoption-day", "later", "modified", "untracked", "no-repo"])
+def test_census_model_field_obeys_adoption(tmp_path, case):
+    import research_census as census
+
+    root = tmp_path / "repo"
+    if case == "no-repo":
+        (root / "decisions").mkdir(parents=True)
+        record = "schema_version: 1\nadopted:\n  research-census: 2026-11-10\n"
+        (root / "decisions" / "adoption.yaml").write_text(record)
+    else:
+        make_repo(root)
+    body = f"# Research\n\n{stage2.skeleton_notices()[0]}\n\n"
+    path = write_research(root / "research.md", MODEL_ONLY, body=body)
+    days = {"before": "2026-11-09", "adoption-day": "2026-11-10", "later": "2026-11-11", "modified": "2026-11-09"}
+    if case in days:
+        commit(root, path, days[case])
+    if case == "modified":
+        path.write_text(path.read_text(encoding="utf-8") + "More.\n", encoding="utf-8")
+    raw = census.census_findings([path], root)
+    assert "research.md: opening skeleton notice over published research" in raw
+    assert "research.md: produced_by.kind: expected llm-session" in raw
+    assert census.census_findings([path], root, apply_adoption=True) == ([] if case == "before" else raw)

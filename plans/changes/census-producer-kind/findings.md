@@ -93,3 +93,18 @@ Spec review commit: 06debe17bd932f7d08bbf12a14913e6ad8403c65
 | S-1 | [AMBIGUITY] | SPEC | base | Terms; criterion 1; criterion 3 | The header may carry `produced_by` twice, for example first `{name: claude-code, model: "x"}` and then `{kind: human, name: M}`, with `provenance: human-written` and no publication evidence. Reading A: "a mapping in the frontmatter `produced_by` field" means the effective value after YAML loading, where the last field wins. The model record is then invisible, criterion 3 applies, and the file yields no finding. Reading B: it means any `produced_by` mapping written in the frontmatter. Criterion 1 then applies, and the file yields the existing findings, including `produced_by: expected exactly one field`. The existing duplicate-field check runs only after the trigger, so reading A leaves this defect silent in the way the bead describes. FS-1 settles "single or in a list" but not a repeated field. | Opus | taken — the detail answer for S-1 in the spec | — |
 | S-2 | MINOR | SPEC | base | Criterion 1 and criterion 5, *Refuted by* | The refuting states do not isolate the new trigger. Criterion 1 says "defective kind or provenance", but a file with only one of the two defective is already checked at `14f597257`: `ai-drafted-reviewed` triggers it when the kind is defective, and `kind: llm-session` triggers it when the provenance is defective. Only a `model` key with both defective and no publication evidence escapes today, and neither criterion names that conjunction. Criterion 5 asks for a defective kind and no publication evidence but leaves provenance open, so a file with `ai-drafted-reviewed` already gets the opening-notice finding today. Tests built on these permitted states are green without the fix. | Opus | taken — the detail answer for S-2 in the spec | — |
 | S-3 | MINOR | SPEC | base | Criterion 6, *Refuted by* | The refuting state lies outside the criterion's own condition. An "otherwise valid model-attributed file" has `kind: llm-session` and `ai-drafted-reviewed`, so the existing triggers start the checks, not the `model` key. Where the `model` key is the only trigger, the kind and the provenance are both defective, so the file is not otherwise valid. The state that would refute the criterion is a record with a `model` key, no `kind: llm-session`, provenance other than `ai-drafted-reviewed` and no publication evidence that receives `produced_by: missing publication program/date`. The spec does not name it, so a test of the named state never exercises the new path. | Opus | taken — the detail answer for S-3 in the spec | — |
+
+Stage-2 call, 2026-12-12: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1626 files, 7819 commits, 12 rules.
+## Phase 2a — Opus 5.5, 2026-12-12
+
+Spec fingerprint: sha256:2830efa120a389cae2d8f9aa8449f32e3f83d463032a901be99696801e98e7c7
+
+Spec review commit: 1dcab471ca676f52b6bc2e466afbd9e697763f50
+
+Opus reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+
+Stage-2 call, 2026-12-12: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1626 files, 7820 commits, 12 rules.
