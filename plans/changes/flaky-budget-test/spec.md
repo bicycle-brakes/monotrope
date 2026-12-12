@@ -62,3 +62,7 @@ Production files, including `scripts/stage2.py` and `scripts/verify_run.py`, sta
 ## Open decisions
 
 [DETAIL] The implementation appetite is two hours, including repairs: this bounds a test-only fix and is reversible.
+
+[DETAIL] O3-1: the protected gate's allowance is compared in two one-sided assertions with their own messages, not more than the allowance left after the cheap work and not less than it, so a reset fails only the first and a charged admission wait only the second.
+
+[DETAIL] O3-2: the holder helpers that only the old form of this test called are removed with the rewrite.
