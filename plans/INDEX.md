@@ -887,6 +887,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/codeowners-coverage/plan.md`](changes/codeowners-coverage/plan.md) | draft | none | 2026-12-07 | coding-harness-5ane.25 |
 | [`changes/codeowners-coverage/research.md`](changes/codeowners-coverage/research.md) | draft | none | 2026-11-29 | coding-harness-5ane.25 |
 | [`changes/codeowners-coverage/spec.md`](changes/codeowners-coverage/spec.md) | draft | none | 2026-12-07 | coding-harness-5ane.25 |
+| [`changes/commit-hook-test-locale/decisions.md`](changes/commit-hook-test-locale/decisions.md) | draft | none | 2026-12-12 | coding-harness-2mou |
 | [`changes/commit-hook-test-locale/research.md`](changes/commit-hook-test-locale/research.md) | draft | none | 2026-12-12 | coding-harness-2mou |
 | [`changes/commit-identity/decisions.md`](changes/commit-identity/decisions.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
 | [`changes/commit-identity/findings.md`](changes/commit-identity/findings.md) | draft | none | 2026-11-30 | coding-harness-5ane.21 |
