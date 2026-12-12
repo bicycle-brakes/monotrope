@@ -28,7 +28,7 @@ On 2026-12-12 the reported merge-queue failure recorded an admission wait of app
 
 ## Acceptance criteria
 
-The budget test means `tests/test_stage2.py::test_before_admission_execution_budget_is_shared_and_wait_free`, rewritten in place. It drives the real verification scheduler in the test process; a gate is dispatched when its own selected command is handed to the scripted launch double, not when a child process runs.
+The budget test means `tests/test_stage2.py::test_before_admission_execution_budget_is_shared_and_wait_free`, rewritten in place. The budget exercise drives the verification scheduler's own `_scheduled_verify` entry in the test process, outside the implement route, starting-tree preflight and model stand-ins. A gate is dispatched when its own selected command is handed to the scripted launch double, not when a child process runs.
 
 1. When cheap gates consume controlled execution time, the budget test checks the exact remaining allowance for each dispatched gate.
    *Refuted by:* a reset to a fresh allowance after cheap work passes the check.
@@ -38,10 +38,10 @@ The budget test means `tests/test_stage2.py::test_before_admission_execution_bud
    *Refuted by:* any forbidden operation succeeds during the exercise.
 4. When the budget test runs, it checks the selected cheap and protected commands in order with exactly one admission between them.
    *Refuted by:* a wrong, omitted, repeated or reordered command, or an omitted or repeated admission, passes the check.
-5. When a protected gate's scripted duration exceeds its correct remaining allowance but fits a fresh allowance, the launch double compares that duration with the allowance handed to it and the budget test checks that verification times out.
+5. When a protected gate's scripted duration exceeds its correct remaining allowance but fits a fresh allowance, the launch double compares that duration with the allowance handed to it and the budget test checks that the scheduler raises its `StepTimedOut` exception.
    *Refuted by:* the gate succeeds with the correct remaining allowance, or a fixed timeout outcome hides a reset allowance.
-6. When test-local doubles separately plant a reset allowance and a charged admission wait before the real scheduler hands the allowance to the launch double, persistent fault checks each expect the whole budget exercise to fail.
-   *Refuted by:* either fault passes the exercise, the fault only changes recorded values after dispatch, or its fault check is absent from the delivered suite.
+6. When test-local doubles separately plant a reset allowance and a charged admission wait before the real scheduler hands the allowance to the launch double, persistent fault checks each expect the whole budget exercise to fail specifically at the corresponding allowance comparison, identified by its assertion message.
+   *Refuted by:* either fault passes the exercise, an unrelated failure satisfies a fault check, the fault only changes recorded values after dispatch, or its fault check is absent from the delivered suite.
 
 ## Non-goals
 
