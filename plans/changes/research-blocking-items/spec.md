@@ -144,3 +144,11 @@ Published research evidence and its checksums remain untouched; unrelated model 
 [DETAIL] SR-28: the first member of a folded item is the one with the smallest question id, as item order is decided today.
 
 [DETAIL] SR-29: the orchestrator removes the draft numbered 0031 and its header entry before the final review.
+
+[DETAIL] SR-30: the `Blocking rule:` sentence restates the rule itself, with the blocking conditions, the block-in-doubt instruction and the two conditions for `recommended`; a pointer to the judge prompt does not satisfy it.
+
+[DETAIL] SR-31: the four labelled sentences stand together in the indented note under decision 7; the note under decision 8 and the header bullet point to it.
+
+[DETAIL] SR-32: the open-items section and the gate's message show the summary line of a folded item and, under it, every other member question.
+
+[DETAIL] SR-33: an empty or question-equal recommendation on a blocking item counts as none: the run is accepted and nothing is shown; only for a recommended item is it malformed.
