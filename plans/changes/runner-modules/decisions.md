@@ -969,3 +969,23 @@ context: |
   Two readings of the night session inside an accepted row, not named in his answer: (1) the path and Pi constants that S-62 leaves without a home go with the module of the atomic write and append; (2) both leaf modules are cut before `stage2_recovery`. One gap found while writing: a module outside the map that reads a moved name through the runner object is not reached by a patch of the name's home module (S-60 covers the facade and the modules only); the findings names that `scripts/stage2_runs.py` reads are the first case. It is not decided here.
 
 In the context of twelve rows that do not need the maintainer, facing a further round that needs one complete text, we decided to answer each by its stricter or already confirmed reading, to leave round 6 only what is still open, accepting that two readings and one gap inside the accepted rows are stated openly and not decided. — 2026-12-12
+
+## Q-48 · Open for the maintainer: the five MAJOR rows of spec-review round 6
+
+asked: 2026-12-12
+answer: 'open — recommendations of the night session; not the maintainer''s answer'
+answered_by: orchestrator
+status: open
+context: |
+  Topic: spec-review round 6 (job da259b, on commit 8d4eea232, 2026-12-12): 12 rows S-83 to S-94, of which 5 MAJOR, 3 [AMBIGUITY], 4 MINOR. MAJOR rows go to the maintainer (Q-42). The spec is not edited after this round until he has answered and granted a further round: an edit to a criterion makes the review stale.
+  Intention: the first cut must be mechanically possible and its evidence must not pass while a test is dead.
+  Today: checked by the night session on 2026-12-12: the caller check in `tests/test_ci.py` accepts only `ci.yml`, `verify_all.sh` or `OHNE_AUFRUFER`, so criterion 14's "counts a module as called when another script imports it" is not true at this head; `scripts/pr_sync.py` reads `RUNNER_HELD` from the syntax tree of `scripts/stage2.py`, and `_held_prefixes` is called at four places of three mapped modules. The other claims of the rows were not re-checked.
+  Recommendations, one per row (each is a proposal, none is applied):
+  S-83 (readers outside the map read a moved name through the facade): the facade does not copy moved names; it resolves them through a module `__getattr__` at each access, so `stage2.X` and `runner.X` always show the home module's current value. Criterion 15 counts that function among the allowed additions. Alternative: change the outside readers too.
+  S-84 (`RUNNER_HELD` must stay, but its reader moves): the tuple moves with `_held_prefixes`, and the one place in `scripts/pr_sync.py` that names the file is changed in the same cut, listed as a third allowed change. Alternative: the three calling groups stay in the facade through stage 1.
+  S-85 (patch sites that take the name from a loop, and missed sites that stay green): the facade refuses a patch of a moved name (its module class raises on assignment), so every missed site is red; a loop site that becomes red is rewritten to name the home module and listed in the pull request.
+  S-86 (the comparison is red for every cut because a new module needs imports): the comparison leaves out the new module's docstring and import statements, and separately requires that each import statement there also stands in the base file or imports a module of the map, and binds no name the moved code defines.
+  S-87 (the rename script, the comparison and the caller check have no delivery): all three land in the first decision pull request; the two tools get `OHNE_AUFRUFER` entries with a reason (the ban on new entries covers modules only), and the caller check learns to count a script that another script imports.
+  The 7 MINOR and [AMBIGUITY] rows are the orchestrator's (Q-42); intended answers, written into the criteria with his: S-88 both points of Q-44 block until answered; S-89 every definition of the module counts, also through helpers and fixtures; S-90 each module has its own manifest entry; S-91 the map entry carries an `effects` field; S-92 a patch that replaces an import names the module that makes the call under test; S-93 the pull request records the open pull requests and branches at the base commit; S-94 the reader inventory is corrected.
+  Repository change: none until he answers; then criteria 1, 8, 11, 12, 13, 14, 15 and the reader inventory change, and a further spec-review round needs his grant.
+  Architecture change: possibly how the facade provides moved names (S-83, S-85) and where `RUNNER_HELD` lives (S-84).
