@@ -387,6 +387,9 @@ rules:
   - prefix: model-endpoints.yaml
     rolle: bestand
     reason: "RB-A6 verlangt sie im Ziel; der Export-Manifest traegt dort weiter den Rumpf — im Kit war sie das letzte getrackte Mitglied der aufgeloesten geruest-Rolle (bead 1jg.3, AK-6)"
+  - prefix: lane-driver.yaml
+    rolle: bestand
+    reason: "local machine lane-driver settings read by scripts/lanes.py (change advance-verb, bead coding-harness-z40g)"
   - prefix: model-registry.yaml
     rolle: bestand
     reason: "This repository's model routes and agent choices; a kit registry skeleton belongs to the follow-up change (bead coding-harness-1nuy)"

@@ -25,7 +25,7 @@ def valid(verb: str = "review") -> dict:
     return next_step.build("demo", verb, "review-loop", NOW, rows)
 
 
-@pytest.mark.parametrize("verb", ["review", "repair", "hand", "review-loop"])
+@pytest.mark.parametrize("verb", ["review", "repair", "hand", "review-loop", "prepare-loop", "implement"])
 def test_every_declared_verb_validates(verb: str) -> None:
     assert next_step.problems_of(valid(verb)) == []
 
@@ -35,7 +35,14 @@ def test_schema_validates_next_instruction() -> None:
     schema = next_step.load_schema()
     assert schema["additionalProperties"] is False
     assert set(schema["required"]) == {"schema_version", "change", "verb", "row_ids", "producer", "written_at"}
-    assert schema["properties"]["verb"]["enum"] == ["review", "repair", "hand", "review-loop"]
+    assert schema["properties"]["verb"]["enum"] == [
+        "review",
+        "repair",
+        "hand",
+        "review-loop",
+        "prepare-loop",
+        "implement",
+    ]
     for field in schema["required"]:
         broken = valid()
         del broken[field]
