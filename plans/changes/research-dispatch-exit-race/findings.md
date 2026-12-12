@@ -489,3 +489,23 @@ Stage-2 call, 2026-12-12: implement · attempt 1 · route sonnet · endpoint cla
 > ```
 
 Stage-2 call, 2026-12-12: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1622 files, 7823 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1622 files, 7829 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1622 files, 7829 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1622 files, 7829 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1622 files, 7829 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1622 files, 7829 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1622 files, 7829 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1622 files, 7829 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1622 files, 7829 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1622 files, 7829 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1622 files, 7829 commits, 12 rules.
