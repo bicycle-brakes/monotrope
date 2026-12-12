@@ -962,8 +962,13 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/question-frontier/plan.md`](changes/question-frontier/plan.md) | draft | partial | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/research.md`](changes/question-frontier/research.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/spec.md`](changes/question-frontier/spec.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
+| [`changes/research-blocking-items/decisions.md`](changes/research-blocking-items/decisions.md) | draft | none | 2026-12-12 | coding-harness-6swr |
+| [`changes/research-blocking-items/design.md`](changes/research-blocking-items/design.md) | draft | none | 2026-12-12 | coding-harness-6swr |
+| [`changes/research-blocking-items/findings.md`](changes/research-blocking-items/findings.md) | draft | none | 2026-12-12 | coding-harness-6swr |
+| [`changes/research-blocking-items/plan.md`](changes/research-blocking-items/plan.md) | draft | none | 2026-12-12 | coding-harness-6swr |
 | [`changes/research-blocking-items/research-evidence/bc7098fb5b147d7fc9c729076df8b4ad.md`](changes/research-blocking-items/research-evidence/bc7098fb5b147d7fc9c729076df8b4ad.md) | draft | none | 2026-12-11 | coding-harness-6swr |
 | [`changes/research-blocking-items/research.md`](changes/research-blocking-items/research.md) | draft | none | 2026-12-11 | coding-harness-6swr |
+| [`changes/research-blocking-items/spec.md`](changes/research-blocking-items/spec.md) | draft | none | 2026-12-12 | coding-harness-6swr |
 | [`changes/research-currency/decisions.md`](changes/research-currency/decisions.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
 | [`changes/research-currency/findings.md`](changes/research-currency/findings.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
 | [`changes/research-currency/plan.md`](changes/research-currency/plan.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
