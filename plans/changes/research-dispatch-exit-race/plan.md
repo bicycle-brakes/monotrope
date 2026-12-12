@@ -29,17 +29,20 @@ Starts unless you say stop.
 
 ## Steps
 
-1. In `tests/test_stage2_research_dispatch.py`, change `test_security_exit_overrides_incomplete_exit`: signal a threading event from `on_terminal` for `fails`; have the `bad` gate wait for that event with a bounded timeout before returning the refusal. Record the wait result and assert it after dispatch returns, since a gate exception is converted into a refusal. Retain the `failed` outcome and exit-code-2 assertions; remove the fixed sleep. Ensure a missing signal fails without hanging.
-2. Run `python3 -m pytest tests/test_stage2_research_dispatch.py -q` and `python3 scripts/jobs.py start -- make verify`; inspect the detached job's result. The pull request must state that the failure rate under load was not measured and carry the unresolved production-classification question to the orchestrator for the bead and handover.
+1. In `tests/test_stage2_research_dispatch.py`, change `test_security_exit_overrides_incomplete_exit`: create a `threading.Event`; signal it in `on_terminal(slot, result)` only for `fails`, whose outcome the dispatcher has already recorded. In the `bad` gate, record the result of waiting at most 30 seconds for the event and return the existing blocked verdict whether the wait succeeds or expires. Immediately after `dispatch()` returns, assert the recorded wait result with a timeout message, before the existing assertions. Remove the fixed sleep; keep both slots on the same provider, their concurrent eligibility, the existing dispatch arguments and both outcome and exit assertions.
+2. Run `python3 -m pytest tests/test_stage2_research_dispatch.py -q` and `python3 scripts/jobs.py start -- make verify`; inspect the detached job's result. The pull request states that the failure rate under load was not measured. The orchestrator carries the question about a child already exited at stop to the bead and handover.
 
 The change artifacts `spec.md`, `plan.md` and `findings.md` record the specification, plan and review; no design is due for a bounded change. The orchestrator owns any later handover or tracker edits; the implementation attempt does not edit held paths.
 
 ## Criterion ledger
 
-- 1: tests/test_stage2_research_dispatch.py::test_security_exit_overrides_incomplete_exit — the refusal precedes the terminal signal or the bounded wait expires.
-- 2: tests/test_stage2_research_dispatch.py::test_security_exit_overrides_incomplete_exit — the failing slot has an outcome other than `failed`.
-- 3: tests/test_stage2_research_dispatch.py::test_security_exit_overrides_incomplete_exit — the dispatch exit code differs from 2.
-- 4: tests/test_stage2_research_dispatch.py::test_security_exit_overrides_incomplete_exit — a missing signal leaves the wait unbounded or its timeout is not asserted.
+- 1: not a test — review the diff for the callback signal and gate wait; a signal before recording or another release path refutes the criterion.
+- 2: not a test — review the diff for the 30-second bound, blocked verdict and first assertion; an unbounded wait or unasserted expiry refutes it.
+- 3: not a test — review the diff for the same provider and unchanged dispatch arguments; a changed provider or argument refutes it.
+- 4: not a test — review the diff for concurrent eligibility; serialization refutes it.
+- 5: not a test — review the diff; retaining the fixed sleep refutes it.
+- 6: not a test — review the diff; removing or weakening the failed-outcome assertion refutes it.
+- 7: not a test — review the diff; removing or weakening the exit-code assertion refutes it.
 
 ## Not touched
 
@@ -52,3 +55,4 @@ Stage 1: Claude Code plan endpoint, `claude-haiku-5-5` (2026-12-12); the reason 
 ## Time used
 
 2026-12-12 01:11:11–01:13:10 UTC, 119 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-12 01:38:18–01:40:20 UTC, 122 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
