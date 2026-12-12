@@ -38,15 +38,9 @@ At research baseline `835074edf603` on 2026-12-07 the runner combined dispatch, 
 
 Chosen option: a facade over modules that never import it.
 
-1. **The map.** The runner is split on the module map the maintainer confirmed on 2026-12-11 (`decisions.md#Q-40`): 31 modules plus the facade, with the base module split into `stage2_errors` and `stage2_git`. The map is a machine-readable file that assigns every top-level definition of `scripts/stage2.py` to one module or to the facade; the architecture test reads it. A change to the map other than a reassignment named in a cut's pull request needs a new confirmation.
-   *Open (S-68):* where the file lives; recommended `scripts/stage2_module_map.yaml`, because the change folder is archived when this change closes.
-2. **The direction of imports.** No module of the map imports `scripts/stage2.py` or receives the runner as an object, and the import graph is acyclic (`decisions.md#Q-30`). `scripts/stage2.py` stays the one entry point and re-exports every moved name, so commands, flags, output, exit codes and the names other scripts read stay as they are.
-   *Open (S-71):* whether levels are declared or derived; recommended derived from the imports, so that `stage2_git`, which raises `Refused`, stands one level above `stage2_errors` without a new confirmation.
-3. **Stage 1: pure moves.** One pull request moves the definitions of one module. Existing test files change only mechanically, by a committed script (`decisions.md#Q-28`); a syntax-tree comparison shows every moved definition equal before and after (`decisions.md#Q-34`); the full check is green. The order is `stage2_findings`, `stage2_errors`, `stage2_git`, `stage2_recovery`, then by level.
-   *Open (S-60):* which module a renamed patch names when several modules read one name; recommended import-module style — every read of a moved name is written `<module>.<name>`, the patch names that one place, and the comparison treats the added qualifier as equal.
-   *Open (S-65):* what the comparison covers; recommended both files whole, so that an edit to a definition that stays, or a new definition in the module, also fails.
-   *Open (S-62):* the clock and the file helpers; the confirmation leaves the clock in the facade, but 20 modules read it and may not import the facade. Recommended: a leaf module for the clock as the fourth cut. Without an answer, stage 1 covers the first three cuts only.
-   *Open (S-63):* the seven definitions that pass the runner module itself to existing siblings; recommended: they stay in the facade through stage 1.
+1. **The map.** The runner is split on the module map the maintainer confirmed on 2026-12-11 (`decisions.md#Q-40`), with the base module split into `stage2_errors` and `stage2_git`, extended on 2026-12-12 by a leaf module for the clock and one for the atomic write and append (`decisions.md#Q-45`). The map is `scripts/stage2_module_map.yaml`: it assigns every top-level definition of `scripts/stage2.py` to one module or to the facade, the architecture test reads it, and every cut edits it in its own pull request. A change of the map beyond what follows from the confirmed boundaries needs a new confirmation.
+2. **The direction of imports.** No module of the map imports `scripts/stage2.py` or receives the runner as an object, and the import graph is acyclic (`decisions.md#Q-30`). Levels are derived from the imports, not declared. `scripts/stage2.py` stays the one entry point and re-exports every moved name, so commands, flags, output, exit codes and the names other scripts read stay as they are.
+3. **Stage 1: pure moves.** One pull request moves the definitions of one module. Every read of a moved name in the facade and in the modules is written `<module>.<name>`, so each name has one place a test patches. Existing test files change only mechanically: the module name at a patch site, by a committed script (`decisions.md#Q-28`), and a test that pins text of the runner file follows the definition to its module. A syntax-tree comparison over both files whole shows every definition unchanged and none added (`decisions.md#Q-34`, `#Q-45`); the full check is green. The definitions that pass the running module as the runner to existing siblings stay in the facade through stage 1. The order is `stage2_findings`, `stage2_errors`, `stage2_git`, the clock module, the module of the atomic write and append, `stage2_recovery`, then by level.
 4. **Stage 2: data cores.** After the last stage-1 move, computation is drawn into cores that exchange JSON-representable values, take no callables and have no effects; effects stay in shells (`decisions.md#Q-2`, `#Q-37`). Tests that drove a whole verb to check one function are rewritten to test that function; one end-to-end test per verb stays as a wiring check (`decisions.md#Q-38`). Each core has one implementation; a Rust replacement follows only after its delivery path exists (`decisions.md#Q-8`).
 5. **Who enqueues.** A stage-1 cut is enqueued without the maintainer when the test files changed only mechanically, the comparison shows no difference, phase 6 reports no finding and CI is green; otherwise it waits for him (`decisions.md#Q-41`).
 6. **Existing siblings.** The `scripts/stage2_*.py` files that existed before the split keep their runner parameter until their own later slice.
@@ -55,7 +49,7 @@ The relaxed local check for a change to an already-moved module is a separate de
 
 ## Consequences
 
-* About thirty pull requests follow, one per module, each a child bead of `coding-harness-vg9`.
+* About thirty-four pull requests follow, one per module, each a child bead of `coding-harness-vg9`.
 * Until stage 1 has merged, no other lane changes `scripts/stage2.py` (`decisions.md#Q-43`).
 * Test files receive a generated diff at each cut; the script that makes it is part of the repository.
 * The size of a module is reported from 2,000 lines on and blocks nothing (`decisions.md#Q-31`); two functions (`run_attempts`, `_review_round`) cannot be split by a pure move.
@@ -64,4 +58,5 @@ The relaxed local check for a change to an already-moved module is a separate de
 
 * The architecture test fails on an import of the facade from a module, on a cycle, and on a file under `scripts/` that the split adds and the map does not list.
 * Each cut carries the three pieces of evidence of point 3; phase 6 checks them.
+* The guards that scan only `scripts/stage2.py` cover every module of the map.
 * The compatibility test resolves every name another script reads from the runner on the facade.

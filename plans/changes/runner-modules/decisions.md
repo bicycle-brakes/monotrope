@@ -953,3 +953,19 @@ context: |
   Architecture change: none.
 
 In the context of a spec that changes by the accepted rows of round 5, facing the rule that a further round needs the maintainer's grant, we decided to authorize round 6 (maintainer, relayed by the watch session), to review the changed spec once more, accepting that its `MAJOR` rows wait for him. — 2026-12-12
+
+## Q-47 · The orchestrator's answers to the MINOR and [AMBIGUITY] rows of round 5
+
+asked: 2026-12-12
+answer: 'answered by the night session, as Q-42 leaves these rows to the orchestrator'
+answered_by: orchestrator
+status: answered
+context: |
+  Topic: the 12 rows S-69, S-70, S-72 to S-74 and S-76 to S-82 of round 5.
+  Intention: round 6 reviews one complete text; each answer keeps the stricter or the already confirmed reading.
+  Today: S-69: "the split" includes the child beads; a `scripts/stage2_*.py` file outside the map and outside the list of criterion 4 fails the architecture test, which reads the tree, not the history. S-70: there is no single effect module; `stage2_git` and the two leaf modules of S-62 are effect modules, and a change to one of them takes the full check. S-72: only cases that call or patch a moved function leave; the others stay until their function moves. S-73: every verb the runner accepts counts, `session` and `prepare-explore` included. S-74: the pass list is closed and names functions, classes, `bytes`, `None` and compiled patterns; a mutable value inside a tuple or proxy fails. S-76: the facade stop applies to each touched module; other paths follow today's rules. S-77: a read that is not a facade read is exempt only by a named entry in the test; a name read from the facade's syntax tree stays in the facade through stage 1. S-78: the evidence is the duration history of two one-slot runs, because the verify lock keeps no record after release. S-79: a name is compared with its last definition; a shadowed earlier one may be removed and is named; unnamed statements are compared by count. S-80: the guard is the pytest architecture test and reports by a pytest warning. S-81: criterion 8 carries the Q-44 condition. S-82: the four classes are those of `scripts/stage2.py` ending in `Refused`.
+  Repository change: criteria 1, 3, 5, 7, 8, 12, 15, 19, 20 and the Terms of `spec.md`.
+  Architecture change: none beyond Q-45.
+  Two readings of the night session inside an accepted row, not named in his answer: (1) the path and Pi constants that S-62 leaves without a home go with the module of the atomic write and append; (2) both leaf modules are cut before `stage2_recovery`. One gap found while writing: a module outside the map that reads a moved name through the runner object is not reached by a patch of the name's home module (S-60 covers the facade and the modules only); the findings names that `scripts/stage2_runs.py` reads are the first case. It is not decided here.
+
+In the context of twelve rows that do not need the maintainer, facing a further round that needs one complete text, we decided to answer each by its stricter or already confirmed reading, to leave round 6 only what is still open, accepting that two readings and one gap inside the accepted rows are stated openly and not decided. — 2026-12-12

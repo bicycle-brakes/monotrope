@@ -32,7 +32,7 @@ The command user and existing readers retain `scripts/stage2.py` and its names. 
 
 ## Data model
 
-No persistent runner state is added by the split; shells supply plain inputs to cores and retain ownership of existing records. The kit carries extracted Python modules as mechanism. A shared effect-helper module owns only helpers needed by the first shell; the facade and shells call it at call time, the facade forwards existing names, and tests patch this single module. No shell receives the runner object.
+No persistent runner state is added by the split; shells supply plain inputs to cores and retain ownership of existing records. The kit lists each extracted module with the facade's role. Every moved name has one home module; the facade and the modules read it as `<module>.<name>` at call time, the facade re-exports existing names, and tests patch the home module. No shell receives the runner object.
 
 ## ADR draft
 
@@ -54,7 +54,7 @@ flowchart LR
 **Changed**
 
 - The facade delegates extracted computations while retaining command and external-reader compatibility.
-- The kit carries the extracted modules as mechanism.
+- The kit carries the extracted modules together with the facade.
 
 **Removed**
 
@@ -72,12 +72,14 @@ The existing mirrors in `scripts/findings_reader.py` and `scripts/enqueue_pr.py`
 
 ## Module map (confirmed 2026-12-11, decisions.md#Q-40)
 
-Measured at commit `ba4612556` (`scripts/stage2.py`, 19,489 lines; 563 top-level functions, 30 classes, 263 module-level assignments) by static analysis of the syntax tree; no test was run. The maintainer confirmed the map on 2026-12-11 with one change: `stage2_base` is split into `stage2_errors` (exception classes, constants) and `stage2_git` (git calls); the clock stays in `scripts/stage2.py` for now. The measured module graph has no cycle and no module reaches 2,000 lines. The machine-readable form is `module-map.yaml` in this folder; the architecture test reads it (`decisions.md#Q-35`). Line counts are definition lines without the imports a new file needs. "Level" is the dependency order: a module depends only on lower levels.
+Measured at commit `ba4612556` (`scripts/stage2.py`, 19,489 lines; 563 top-level functions, 30 classes, 263 module-level assignments) by static analysis of the syntax tree; no test was run. The maintainer confirmed the map on 2026-12-11 with one change: `stage2_base` is split into `stage2_errors` (exception classes, constants) and `stage2_git` (git calls); the clock stays in `scripts/stage2.py` for now. The measured module graph has no cycle and no module reaches 2,000 lines. The machine-readable form is `scripts/stage2_module_map.yaml`; the architecture test reads it (`decisions.md#Q-35`, `#Q-45`). Line counts are definition lines without the imports a new file needs. "Level" is the dependency order: a module depends only on lower levels.
 
 | Level | Module | Lines | Definitions | Responsibility | Depends on | Language |
 |---|---|---|---|---|---|---|
 | 0 | `stage2_errors` | not measured | not measured | The refusal and failure exception classes and constants. | nothing | Python |
 | 0 | `stage2_git` | not measured | not measured | The git runner (`run_git`, `_git_output`, `_git_bytes`). | not measured | Python |
+| 0 | `stage2_clock` | 52 | 6 | The clock readings and the date stamp. | nothing | Python |
+| 1 | `stage2_files` | 81 | 14 | The atomic write and append, the path and Pi constants. | clock | Python |
 | 0 | `stage2_findings` | 328 | 38 | Parse and render the finding tables and enforce the mechanism-column contract; no file or git access. | nothing | Python; Rust candidate, not assessed |
 | 1 | `stage2_diff` | 248 | 18 | Build the bounded review diffs (free and paid) and split them into chunks. | base | Python |
 | 1 | `stage2_models` | 331 | 38 | Model and endpoint constants, endpoint terms and warnings, the price ladder and `dispatch_go`. | base | Python |
@@ -110,7 +112,7 @@ Measured at commit `ba4612556` (`scripts/stage2.py`, 19,489 lines; 563 top-level
 | 8 | `stage2_repair` | 399 | 8 | The verb `repair` and its prompt. | lower levels | Python |
 | 9 | `stage2` (facade, stays) | 297 | 8 | Entry point: `VERBS`, `main`, `_run`, `session`, the forwarded names. | all | Python |
 
-In the "Depends on" column, "base" means the measured `stage2_base` (312 lines, 40 definitions), which the confirmation splits. Measured on 2026-12-12 from the same static inventory (nothing run): the ten exception classes are 65 lines and read nothing else; the git definitions are 10 definitions and 114 lines (both copies of `_git_bytes` included) and read `Refused`, so `stage2_git` depends on `stage2_errors`; the clock (`ClockReading`, `clock_now`, `today`, `stamp_updated`, `utc_now`, `monotonic_now`) is 6 definitions and 52 lines; a rest of 14 definitions and 81 lines has no home in the confirmation (`write_atomic`, `append`, which reads `clock_now`, the Pi constants, `REPO_ROOT`, `FINDINGS_STATE_FORM`). The clock is read by 20 other modules of the map, `stage2_recovery` among them. Where the clock and the rest go, and that `stage2_git` therefore stands one level above `stage2_errors`, is open for the maintainer (`decisions.md#Q-45`, rows S-62 and S-71); the table cells stay "not measured" until then. Which module of the table needs which part of the base was measured under the inventory's own module names and is not carried into the table.
+In the "Depends on" column, "base" means the measured `stage2_base` (312 lines, 40 definitions), which the confirmation splits. Measured on 2026-12-12 from the same static inventory (nothing run): the ten exception classes are 65 lines and read nothing else; the git definitions are 10 definitions and 114 lines (both copies of `_git_bytes` included) and read `Refused`; the clock (`ClockReading`, `clock_now`, `today`, `stamp_updated`, `utc_now`, `monotonic_now`) is 6 definitions and 52 lines; the rest is 14 definitions and 81 lines (`write_atomic`, `append`, which reads `clock_now`, the Pi constants, `REPO_ROOT`, `FINDINGS_STATE_FORM`). The clock is read by 20 other modules of the map, `stage2_recovery` among them. On 2026-12-12 the maintainer accepted a leaf module for the clock and one for the atomic write and append (`decisions.md#Q-45`); the path and Pi constants go with the second (`decisions.md#Q-47`, the night session's reading). Levels are derived from the imports, so the level column and the diagram are a measurement, not a rule: `stage2_git` stands one level above `stage2_errors`, and modules that use the git calls, the clock or the file helpers can shift up. The seven definitions of constraint 5 stay in the facade through stage 1; the line counts of `stage2_explore`, `stage2_review_loop` and the facade above still count them in their former place and were not remeasured.
 
 ```mermaid
 flowchart BT
@@ -129,7 +131,7 @@ An arrow reads "is imported by the level above"; a module imports only lower lev
 
 ### First cuts
 
-The confirmed order is `stage2_findings`, `stage2_errors`, `stage2_git`, `stage2_recovery`, then by level (`decisions.md#Q-40`). `stage2_findings` reads no other top-level name of the runner and has one test patch site on its names (`ROW_COLUMNS`); every later module needs the exception classes; `stage2_recovery` then depends on moved names only.
+The order is `stage2_findings`, `stage2_errors`, `stage2_git`, the clock module, the module of the atomic write and append, `stage2_recovery`, then by level (`decisions.md#Q-40`, `#Q-45`). `stage2_findings` reads no other top-level name of the runner and has one test patch site on its names (`ROW_COLUMNS`); every later module needs the exception classes; `stage2_recovery` then depends on moved names only.
 
 ### The constraint that decides stage 1
 
