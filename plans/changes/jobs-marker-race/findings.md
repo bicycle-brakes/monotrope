@@ -293,7 +293,7 @@ Stage-2 call, 2026-12-12: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | BLOCKER | MAINT | fix-r1 | tests/test_jobs.py::plant_unreadable_marker, tests/test_jobs.py::test_pid_marker_reader_rejects_invalid_content, tests/test_jobs.py::test_pid_marker_cleanup_skips_invalid_content | With the switch set, the mock returns `4321` from a readable file instead of simulating a permission error. The tests fail because their invalid-marker setup has become a valid marker, not because a fault was planted in the reader or cleanup behavior. They therefore cannot demonstrate that either guard catches the claimed fault. Mechanism: invalid-guard-plant; Choke point: plant_unreadable_marker | Codex | taken — guard test — under the switch the reader must lose its handling of the unreadable marker and the test must then fail by its own assertion, instead of the marker turning into a readable PID | — |
+| P6-1 | BLOCKER | MAINT | fix-r1 | tests/test_jobs.py::plant_unreadable_marker, tests/test_jobs.py::test_pid_marker_reader_rejects_invalid_content, tests/test_jobs.py::test_pid_marker_cleanup_skips_invalid_content | With the switch set, the mock returns `4321` from a readable file instead of simulating a permission error. The tests fail because their invalid-marker setup has become a valid marker, not because a fault was planted in the reader or cleanup behavior. They therefore cannot demonstrate that either guard catches the claimed fault. Mechanism: invalid-guard-plant; Choke point: plant_unreadable_marker | Codex | fixed — guard test — tests/test_jobs.py::test_pid_marker_reader_rejects_invalid_content, tests/test_jobs.py::test_pid_marker_cleanup_skips_invalid_content | — |
 | P6-2 | MAJOR | SPEC | base | tests/test_jobs.py::read_pid_marker | A marker containing 4,301 ASCII digits representing a value greater than 1 returns no PID under Python’s default integer conversion limit, although the specification requires the integer. Mechanism: integer-conversion-limit (criterion 3) | Codex | rejected — no operating system hands out a process id with thousands of digits; text the interpreter refuses to convert is no PID and returning none sends no signal, which is the safe side; returning such a number would make the cleanup's kill call raise | — |
 
 The answer was not only six-cell rows; what is not one is kept below as it came.
@@ -439,3 +439,7 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-12: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1610 files, 7807 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1610 files, 7814 commits, 12 rules.
+
+Runner restoration, 2026-12-12: repair · attempt 1 · route codex — lifecycle fields: plans/changes/jobs-marker-race/plan.md, plans/changes/jobs-marker-race/spec.md — unchanged

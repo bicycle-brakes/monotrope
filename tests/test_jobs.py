@@ -821,12 +821,21 @@ def plant_unreadable_marker(marker: Path, monkeypatch, plant_fault: bool) -> Non
 
     def read_text(path: Path, *args, **kwargs):
         if path == marker:
-            if plant_fault:
-                return "4321"  # Fault: treat a permission-denied marker as a readable PID.
             raise PermissionError("marker is unreadable")
         return original_read_text(path, *args, **kwargs)
 
     monkeypatch.setattr(Path, "read_text", read_text)
+    if plant_fault:
+        original_reader = read_pid_marker
+
+        def faulty_reader(path: Path) -> int | None:
+            try:
+                path.read_text(encoding="utf-8")
+            except PermissionError:
+                return 4321  # Fault: the reader yields a PID for an unreadable marker.
+            return original_reader(path)
+
+        monkeypatch.setitem(globals(), "read_pid_marker", faulty_reader)
 
 
 @pytest.mark.parametrize(
