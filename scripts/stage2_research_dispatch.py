@@ -261,26 +261,39 @@ def dispatch(
             return slot, proc, allowance, verdict.record
 
     def supervise(slot, proc, allowance, record):
+        def finish_exited(out, err):
+            rc = proc.returncode
+            finish(
+                slot,
+                "ok" if rc == 0 else "failed",
+                started=True,
+                rc=rc,
+                out=_text(out),
+                err=_text(err),
+                record=record,
+                allowance=allowance,
+            )
+
         began = clock()
         while True:
             try:
                 out, err = proc.communicate(timeout=TICK)
-                rc = proc.returncode
-                finish(
-                    slot,
-                    "ok" if rc == 0 else "failed",
-                    started=True,
-                    rc=rc,
-                    out=_text(out),
-                    err=_text(err),
-                    record=record,
-                    allowance=allowance,
-                )
+                finish_exited(out, err)
                 return
             except subprocess.TimeoutExpired:
                 pass
             cancelled = stop.is_set()
             if cancelled or clock() - began >= allowance:
+                # A child that had already exited when the stop is observed keeps its own outcome,
+                # provided its output closes within one more tick; nothing is signalled then.
+                if cancelled and proc.poll() is not None:
+                    try:
+                        out, err = proc.communicate(timeout=TICK)
+                    except subprocess.TimeoutExpired:
+                        pass
+                    else:
+                        finish_exited(out, err)
+                        return
                 out, err = _stop_and_reap(proc, grace)
                 finish(
                     slot,
