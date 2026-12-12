@@ -20,25 +20,28 @@ adr_files: []
 
 # Spec — commit-hook-test-locale
 
-The commit-hook tests run Git with a stable C locale regardless of the inherited locale (bead `coding-harness-2mou`). Research: `research.md`. Decisions: `decisions.md`.
+The commit-hook test helper supplies a stable C locale unless a caller explicitly overrides it (bead `coding-harness-2mou`). Research: `research.md`. Decisions: `decisions.md`.
 
 ## Problem
 
-On 2026-12-12, research found that the test environment inherits locale settings while two tests assert Git's English `Aborting` diagnostic. The recorded night run of 2026-12-09 reported German output and failures; its log was not available to the researcher. The cause of the separately reported failure in `test_commit_stamps_staged_held_documents` was not established.
+Research on 2026-12-12 found three assertions in two tests that depend on Git's English `Aborting` diagnostic, while `_env` inherits locale settings. The recorded night run of 2026-12-09 reported German output and failures; its log was not available to the researcher. The cause of the separately reported failure in `test_commit_stamps_staged_held_documents` was not established.
 
 ## Acceptance criteria
 
-1. When the test helper prepares a Git subprocess environment with inherited locale variables, it sets `LC_ALL` to `C`.
-   *Refuted by:* An inherited non-C `LC_ALL` reaches Git through the helper.
-2. When Git aborts a commit with an empty message through the test helper under conflicting inherited locale settings, its diagnostic contains `Aborting`.
-   *Refuted by:* The abort diagnostic lacks `Aborting` under those settings.
-3. When the commit-hook test file runs with conflicting inherited locale settings, its existing tests pass.
-   *Refuted by:* A test in that file fails under those settings.
+1. When `_env` inherits `LC_ALL=de_DE.UTF-8`, `LANG=de_DE.UTF-8`, `LC_MESSAGES=de_DE.UTF-8` and `LANGUAGE=de`, its returned environment has `LC_ALL=C`.
+   *Refuted by:* The returned `LC_ALL` is not `C`.
+2. When `_env` inherits those four values, its returned environment has no `LANGUAGE` entry.
+   *Refuted by:* The returned environment contains `LANGUAGE`.
+3. When a caller explicitly passes `LC_ALL=de_DE.UTF-8` to `_env`, the returned environment retains that value.
+   *Refuted by:* The returned `LC_ALL` differs from the explicit value.
+4. When a regression test supplies the four inherited values, it checks the returned environment and the explicit `LC_ALL` override without relying on an installed locale or Git message catalogue.
+   *Refuted by:* The test needs an installed locale or catalogue, or fails to check any of those results.
 
 ## Non-goals
 
 - Changing the commit hook, installer, production Git behavior, or launcher locale.
-- Diagnosing unrelated failures, including the unestablished cause of the reported held-documents failure.
+- Changing launches that do not pass `_env`; they continue to inherit their environment.
+- Diagnosing unrelated failures, including the unestablished cause of the reported held-documents failure. If the full check fails for another reason, stop and report it.
 
 ## Protected areas
 
@@ -50,8 +53,8 @@ Production hook and installer files remain untouched: the defect addressed is in
 - Documents, models and ADRs moved with the code: none beyond this change's artifacts.
 - The protected areas untouched and the non-goals unbuilt, shown by the pull request's file list.
 - The pull request closes `coding-harness-2mou` and its last commit carries `Closes-Bead: coding-harness-2mou`.
-- Special runs: the commit-hook test file under conflicting inherited locale settings, with the tested commit recorded in the pull request.
+- Special runs: none.
 
 ## Open decisions
 
-[DETAIL] Use `LC_ALL=C` for the helper: the recorded scope names it and the repository already uses it to stabilize Git diagnostics. The one-hour phase-4 appetite is a reversible stop for this bounded test fix.
+[DETAIL] Set `LC_ALL=C` and remove inherited `LANGUAGE` before applying explicit caller overrides; this preserves the helper’s existing override convention. Leave `LANG` and other `LC_*` variables inherited. The one-hour phase-4 appetite is a reversible stop for this bounded test fix.

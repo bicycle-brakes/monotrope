@@ -67,3 +67,5 @@ The answer was not only six-cell rows; what is not one is kept below as it came.
 From pass 1 (ambiguity):
 
 > I've read the spec, research, decisions and the test file it names. Findings:
+
+Stage-2 call, 2026-12-12: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1604 files, 7762 commits, 12 rules.

@@ -18,31 +18,33 @@ tags: [plan, tests]
 # Plan — commit-hook-test-locale
 
 ```text
-For you:     Commit-hook tests use a stable locale, even when your session uses another language.
-Done when:   The helper and Git abort diagnostic are tested, and the test file passes with conflicting locale settings.
+For you:     Commit-hook tests receive a stable default locale even when your session uses another language.
+Done when:   A regression test checks the inherited settings and explicit override, and the full verification passes.
 Appetite:    1 hour for phase 4, including repairs; stop at the limit.
 Not now:     Production hook behavior and unrelated test failures.
-Pre-mortem:  suppose it failed: most likely because an inherited language setting still changes Git's diagnostic.
+Pre-mortem:  suppose it failed: most likely because an inherited language setting still reaches the helper's environment.
 Starts unless you say stop.
 ```
 
 ## Steps and files
 
-1. `tests/test_commit_hook_stamp.py`: set `LC_ALL=C` in `_env`; add a test with inherited conflicting `LC_ALL`, `LANG` and `LANGUAGE` that checks the helper's environment and a real empty-message Git abort. Preserve the existing tests and environment settings.
-2. `plans/changes/commit-hook-test-locale/plan.md`: record phase-4 time and replace the ledger placeholders with the actual test names. `plans/changes/commit-hook-test-locale/findings.md` and `spec.md`: retain settled review rows and the resulting yardstick.
+1. `tests/test_commit_hook_stamp.py`: in `_env`, set `LC_ALL=C` and remove inherited `LANGUAGE` before `env.update(extra)`; leave `LANG` and other `LC_*` settings inherited. Add one test using `monkeypatch` for inherited `LC_ALL=de_DE.UTF-8`, `LANG=de_DE.UTF-8`, `LC_MESSAGES=de_DE.UTF-8`, `LANGUAGE=de`; assert `LC_ALL` is `C`, `LANGUAGE` is absent, and `_env(LC_ALL="de_DE.UTF-8")` retains the explicit value.
+2. `plans/changes/commit-hook-test-locale/plan.md`: record phase-4 time and replace the ledger placeholders with the actual test name.
 
-Targeted verification: `env LC_ALL=de_DE.UTF-8 LANG=de_DE.UTF-8 LANGUAGE=de .venv/bin/python -m pytest tests/test_commit_hook_stamp.py -q`
+Targeted verification: `.venv/bin/python -m pytest tests/test_commit_hook_stamp.py -q`
 
 Full verification: `python3 scripts/jobs.py start -- make verify`
 
-Do not change the production hook or installer. This bounded change has no design phase. Exploration ran on 2026-12-12 on the Haiku route, model `claude-haiku-5-5`; its fallback reason was not recorded in `research.md`.
+Do not change the production hook or installer, or launches that omit `_env`. If full verification fails for an unrelated reason, stop and report it. This bounded change has no design phase. Exploration ran on 2026-12-12 on the Haiku route, model `claude-haiku-5-5`; its fallback reason was not recorded in `research.md`.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — inherited non-C `LC_ALL` survives in the helper environment.
-- 2: not yet written tests/test_commit_hook_stamp.py::test_git_abort_uses_c_locale — the empty-message abort lacks the English diagnostic under conflicting inherited locale settings.
-- 3: not a test — run the targeted command above; any failing test in the file refutes it.
+- 1: not yet written tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — inherited `LC_ALL` survives.
+- 2: not yet written tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — inherited `LANGUAGE` survives.
+- 3: not yet written tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — the explicit override is lost.
+- 4: not yet written tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — the regression test omits a required assertion or depends on a locale installation.
 
 ## Time used
 
 2026-12-12 00:04:03–00:06:03 UTC, 120 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-12 00:19:17–00:21:06 UTC, 109 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
