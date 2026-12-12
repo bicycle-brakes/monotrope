@@ -80,3 +80,11 @@ context: |
   Architecture change: none.
 
 In the context of three questions left to the session, facing an earlier recommendation that would widen what the maintainer had just cut, we decided to keep the other callers out and to take the other two recommendations, to stay within his answer, accepting that three callers still start the system interpreter until the second change. — 2026-12-12
+
+## Opus round 2 — settled by the orchestrator (2026-12-12)
+
+Five rows, all taken; nothing here was run.
+
+- **FS-9 · `/workflow-start` without an environment (S-15, MAJOR):** the command is `.venv/bin/python scripts/new_change.py` with no fallback of any kind; where the interpreter is missing it fails, and the command file says to run `make venv`. This follows the goal the maintainer stated for this bead: hooks and skills fail loudly.
+- **FS-10 · the four small rows together (S-16 to S-19):** the framework test is a rule line beginning `venv:` in the file named `Makefile` in the worktree root; "cannot be imported" means an `ImportError`, as the script treats it today; a repair replaces the block an earlier installer wrote; the workflow's description of the hook names the environment as a precondition of a commit, and the `AGENTS.md` sentence waits for bead coding-harness-ug8r.
+
