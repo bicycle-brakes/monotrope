@@ -134,3 +134,18 @@ Review missing, unreadable, stale or ambiguous:
 - `scripts/check_question_context.py` in `runner-modules`: 741 answered records, ok (2026-12-11, before commit `031ebdaf3`).
 - CI: #548 green; #555 and #556 red (not read in detail).
 - On this handover: see the pull request text.
+
+## Addendum — 2026-12-12, watch session claude-mp
+
+Written by the watch session `claude-mp` (transcript `1aeed087-2229-428c-8829-14ee951c1296`), which looked at the night session's Terminal screen, the runner jobs, the merge queue and `origin/main` every 20 minutes from 23:21 UTC on 2026-12-11. The night session's sections above stay as written.
+
+**Why the night stopped (mistake 1 above, now measured).** The night session did not lose its wake; it hit the usage limit of its model. Its screen read, from the first look after its last job (02:04 UTC) to the look at 10:04 UTC, unchanged: "You've hit your Fable limit · resets 12am (Europe/Berlin)" and "Usage limit reached · set to continue automatically at 12am". The last runner job before the stop ended at 01:52 UTC; no job ran between 01:52 and 10:24 UTC. The maintainer's answer of 2026-12-11 for this case (switch the night session to Sonnet at 80 % of the window) was not carried out before the limit, and no session can switch the model of another; the run resumed only after the maintainer acted in the night window at about 10:20 UTC. The watch session sent him one push notice at 02:04 UTC and repeated the three steps (Esc, `/model sonnet`, `weiter`) in every look.
+
+**What the watch saw during the stop (UTC).** The merge queue worked on without the night session: #552 merged at 23:54 UTC on 12-11, #553 at 00:48, #549 at 01:35, #550 at 02:09, #551 at 02:48 and #554 at 03:41 (`mergedAt` read with `gh pr view` at 10:30 UTC). `origin/main` stood at `3f44560a8` from then on. The merge-queue run of #553 took about 60 minutes (`gates` alone, against 33 minutes on the pull request); not investigated. The keep-awake of the night session (`caffeinate -i -t 139000`) was running at 08:44 UTC; the watch session's ended at about 08:36 UTC as planned. The old night session started in the worktree `supervisor-skeleton` (process 74388) stood down at 23:38 UTC on 12-11 and stayed idle; its process was still alive at 10:04 UTC.
+
+**Watch-side mistakes.**
+
+1. The first `/night` start was made from this session's working folder, the worktree `supervisor-skeleton`; the night profile confines a session to its start folder, so the first night session could reach no lane. Fixed by a second start from the main checkout at 23:37 UTC.
+2. The bead note on `coding-harness-vg9` with the five answers of 12-12 carried "about 08:30–09:00 UTC" for answers given at about 23:00 UTC on 12-11; corrected there by the night session.
+3. In one look the watch session counted 12 MAJOR rows for spec-review round 5; the night session's count (11 MAJOR, S-60 to S-82) is right.
+4. The watch session did not ask the night session to arm the model switch before the limit; it read no usage meter at any point (not read).
