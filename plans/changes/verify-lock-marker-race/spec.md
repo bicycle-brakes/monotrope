@@ -28,27 +28,31 @@ On 2026-12-12 a continuous integration run failed when a test read an empty star
 
 ## Acceptance criteria
 
-1. When the shared probe publishes its start marker, every observation of the marker at its destination contains the complete decimal process ID of that probe.
-   *Refuted by:* An observer sees an empty, partial, malformed, or different process ID at the destination.
-2. When a probe has published its start marker, the existing admission and signal tests can use that process ID and retain their existing behavioral assertions.
-   *Refuted by:* A marker consumer cannot identify its child or an existing assertion is removed or weakened.
-3. When the pull request describes this change, it states that the twenty runs under load requested in the original work item were not made in this change.
-   *Refuted by:* The pull request omits that limitation or claims those runs were performed as part of this change.
+1. When `RECORD_BODY` in `tests/test_verify_lock.py` publishes `PROBE_STARTED`, the destination appears in one step containing exactly the decimal process ID of that probe, staged beside the destination under a name unique to that probe.
+   *Refuted by:* The destination is observable empty, partial, with extra characters, or with another process ID; or concurrent probes use the same staging path.
+2. When this change is applied, no existing test function, wait, or assertion in `tests/test_verify_lock.py` is edited.
+   *Refuted by:* The diff edits any existing test function, wait, or assertion.
+3. When the regression runs the real `RECORD_BODY` with test-supplied instrumentation around publication, it observes the destination at each publication step as absent or containing exactly the probe's decimal process ID.
+   *Refuted by:* The regression passes with the current direct write, sees an incomplete destination, or finishes without the correct process ID at the destination.
+4. When the pull request describes this change, it states that the twenty requested load runs were not made in this change and that the cause of the 2026-10-31 failure is not established.
+   *Refuted by:* Either limitation is missing or contradicted in the pull request body.
 
 ## Non-goals
 
-- Establishing the cause of the 2026-10-31 failure or measuring the failure rate before and after under load; the interview skip explicitly excludes the twenty-run measurement from this change.
-- Changing production admission, lock ownership, signal behavior, timeouts, or the probe's output-interval format.
+- Establishing the cause of the 2026-10-31 failure or measuring the failure rate before and after under load; the interview skip excludes the twenty-run measurement from this change.
+- Changing any waits or timeouts, including test helpers, or inline marker writers that publish flags.
+- Changing production admission, lock ownership, signal behavior, or the probe's output-interval format.
 
 ## Protected areas
 
-Production verification code remains untouched: the measured defect is in the shared test probe's publication of its start marker.
+Production verification code remains untouched: the measured defect is in the shared test probe's start marker publication. Existing test functions, waits and assertions remain untouched.
 
 ## Definition of Done
 
-- `make verify` green.
+- The deterministic regression fails against the current direct write and passes after the fix; `make verify` is green.
 - Documents, models and ADRs moved with code: none beyond the change artifacts.
 - Protected areas untouched and non-goals unbuilt, shown by the pull request's file list.
+- The orchestrator checks that the pull request body records both limitations in criterion 4.
 - The pull request closes `coding-harness-tw6g`; its last commit carries `Closes-Bead: coding-harness-tw6g`.
 - Special runs: none.
 
