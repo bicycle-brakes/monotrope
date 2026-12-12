@@ -127,3 +127,17 @@ Published research evidence and its checksums remain untouched; unrelated model 
 [DETAIL] SR-14: criterion 9 is shown by the refusal of a fold that names a source unknown to the run, under criterion 11; no test widens the derivation to more than one run.
 
 [DETAIL] SR-15: a recommendation on a blocking item is shown on that item's line in the open-items section.
+
+[DETAIL] SR-22: the derivation forms equal-text units before the judge's folds; an answer that rates or folds members of one unit apart is malformed and the run is published incomplete.
+
+[DETAIL] SR-24: the judge prompt must ask that a recommendation names one option; a prompt that does not is the refuting state, and the recommendation's quality is the final review's.
+
+[DETAIL] SR-25: in criterion 18 the word recommendation means the rating `recommended`; a blocking item may still carry recommendation text.
+
+[DETAIL] SR-26: criterion 19 is shown by the instruction in the spec prompt, the spec template and the workflow text, which the documents criterion covers.
+
+[DETAIL] SR-27: `split` and `unrelated-given` neighbour items are neighbour items and always block.
+
+[DETAIL] SR-28: the first member of a folded item is the one with the smallest question id, as item order is decided today.
+
+[DETAIL] SR-29: the orchestrator removes the draft numbered 0031 and its header entry before the final review.
