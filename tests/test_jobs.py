@@ -764,10 +764,38 @@ def test_start_deadline_includes_hung_tmux(state, tmp_path, monkeypatch, capsys)
     capsys.readouterr()
 
 
+def read_pid_marker(marker: Path) -> int | None:
+    """The PID in the marker, or None when it is absent, unreadable or not a PID greater than 1."""
+    try:
+        text = marker.read_text(encoding="utf-8").strip()
+    except (OSError, UnicodeDecodeError):
+        return None
+    if not (text.isascii() and text.isdigit()):
+        return None
+    try:
+        pid = int(text)
+    except ValueError:
+        return None
+    return pid if pid > 1 else None
+
+
+def cleanup_pid_marker(marker: Path) -> None:
+    """Kill the process the marker names, if the reader returns a PID; never raise for a gone or foreign one."""
+    pid = read_pid_marker(marker)
+    if pid is None:
+        return
+    with contextlib.suppress(ProcessLookupError, PermissionError):
+        os.kill(pid, signal.SIGKILL)
+
+
 @pytest.mark.usefixtures("detached")
 def test_stop_reparented_session_descendant(tmp_path, capsys) -> None:
     marker = tmp_path / "pid"
-    grandchild = "import os,time; open(os.environ['PID_FILE'],'w').write(str(os.getpid())); time.sleep(120)"
+    grandchild = (
+        "import os,time; target=os.environ['PID_FILE']; temp=target+'.tmp'; "
+        "handle=open(temp,'w'); handle.write(str(os.getpid())); handle.close(); "
+        "os.replace(temp,target); time.sleep(120)"
+    )
     middle = f"import subprocess,sys; subprocess.Popen([sys.executable,'-c',{grandchild!r}],start_new_session=True)"
     parent = f"import subprocess,sys,time; subprocess.run([sys.executable,'-c',{middle!r}],start_new_session=True); time.sleep(120)"
     os.environ["PID_FILE"] = str(marker)
@@ -775,16 +803,67 @@ def test_stop_reparented_session_descendant(tmp_path, capsys) -> None:
         code, out = start_job(capsys, sys.executable, "-c", parent)
         assert code == 0
         job_id = started_id(out)
-        wait_for(marker.exists)
-        pid = int(marker.read_text())
+        wait_for(lambda: read_pid_marker(marker) is not None)
+        pid = read_pid_marker(marker)
+        assert pid is not None
         assert running(pid)
         assert jobs.main(["stop", job_id]) == 0
         wait_for(lambda: not running(pid))
     finally:
         os.environ.pop("PID_FILE", None)
-        if marker.exists():
-            with contextlib.suppress(ProcessLookupError):
-                os.kill(int(marker.read_text()), signal.SIGKILL)
+        cleanup_pid_marker(marker)
+
+
+@pytest.mark.parametrize(
+    "content",
+    [None, "dir", "", "  \n", "abc", "0", "1", " 1\n", "-1", "+5", "12a", "٣٤٥", "²³", b"\xff\xfe"],
+)
+def test_pid_marker_reader_rejects_invalid_content(tmp_path: Path, content) -> None:
+    marker = tmp_path / "pid"
+    if content == "dir":
+        marker.mkdir()
+    elif isinstance(content, bytes):
+        marker.write_bytes(content)
+    elif content is not None:
+        marker.write_text(content, encoding="utf-8")
+    assert read_pid_marker(marker) is None
+
+
+@pytest.mark.parametrize("content", ["4321", "4321\n", " 4321 ", "2"])
+def test_pid_marker_reader_accepts_valid_content(tmp_path: Path, content: str) -> None:
+    marker = tmp_path / "pid"
+    marker.write_text(content, encoding="utf-8")
+    assert read_pid_marker(marker) == int(content)
+
+
+@pytest.mark.parametrize("content", [None, "", "abc", "0", "1", "-1"])
+def test_pid_marker_cleanup_skips_invalid_content(tmp_path: Path, monkeypatch, content) -> None:
+    marker = tmp_path / "pid"
+    if content is not None:
+        marker.write_text(content, encoding="utf-8")
+    sent: list[tuple[int, int]] = []
+    monkeypatch.setattr(os, "kill", lambda pid, sig: sent.append((pid, sig)))
+    cleanup_pid_marker(marker)
+    assert sent == []
+
+
+@pytest.mark.parametrize("error", [None, ProcessLookupError, PermissionError])
+def test_pid_marker_cleanup_handles_signal_errors(tmp_path: Path, monkeypatch, error) -> None:
+    marker = tmp_path / "pid"
+    marker.write_text("4321\n", encoding="utf-8")
+    sent: list[tuple[int, int]] = []
+
+    def record(pid: int, sig: int) -> None:
+        sent.append((pid, sig))
+        if error is not None:
+            raise error
+
+    monkeypatch.setattr(os, "kill", record)
+    try:
+        cleanup_pid_marker(marker)
+    except (ProcessLookupError, PermissionError):
+        pytest.fail("cleanup let a signal error escape")
+    assert sent == [(4321, signal.SIGKILL)]
 
 
 @pytest.mark.usefixtures("detached")
