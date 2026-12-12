@@ -902,7 +902,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/drift-lane-branches/plan.md`](changes/drift-lane-branches/plan.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/research.md`](changes/drift-lane-branches/research.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/spec.md`](changes/drift-lane-branches/spec.md) | draft | none | 2026-11-21 | coding-harness-l54q |
+| [`changes/flaky-budget-test/decisions.md`](changes/flaky-budget-test/decisions.md) | draft | none | 2026-12-12 | coding-harness-q0l5 |
+| [`changes/flaky-budget-test/findings.md`](changes/flaky-budget-test/findings.md) | draft | none | 2026-12-12 | coding-harness-q0l5 |
+| [`changes/flaky-budget-test/plan.md`](changes/flaky-budget-test/plan.md) | draft | none | 2026-12-12 | coding-harness-q0l5 |
 | [`changes/flaky-budget-test/research.md`](changes/flaky-budget-test/research.md) | draft | none | 2026-12-12 | coding-harness-q0l5 |
+| [`changes/flaky-budget-test/spec.md`](changes/flaky-budget-test/spec.md) | draft | none | 2026-12-12 | coding-harness-q0l5 |
 | [`changes/flash-spec-round/decisions.md`](changes/flash-spec-round/decisions.md) | draft | none | 2026-12-06 | coding-harness-1ajx |
 | [`changes/flash-spec-round/design.md`](changes/flash-spec-round/design.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
 | [`changes/flash-spec-round/findings.md`](changes/flash-spec-round/findings.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
