@@ -59,3 +59,7 @@ Production verification code remains untouched: the measured defect is in the sh
 ## Open decisions
 
 [DETAIL] Use one hour as the phase-4 appetite: this is a bounded change to one shared test probe and its regression test; the limit is a stop, not an estimate.
+
+[DETAIL] S-4: criterion 3 holds for every run of the regression, the one against the current direct write included: the instrumentation splits that write's open from its write, so the red against today's probe is an observed empty destination and not only a creation step that was never seen.
+
+[DETAIL] S-5: the staging name contains the probe's own process ID; the orchestrator reads the diff for this, because no run here makes two probes collide on a fixed name reliably.
