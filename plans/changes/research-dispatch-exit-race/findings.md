@@ -60,3 +60,16 @@ Flash round record: {"fingerprint": "sha256:3b1d320fb7c43b14412a113b8db0e72fb273
 | F5-3 | MAJOR | SPEC | review | `spec.md` header `adr_files: []` and Non-goals ("The production classification is an unsettled question") | ADR 0020 decision 9 (accepted) is the decision for exactly this path: a security refusal "cancels queued work and stops/reaps active children, retaining available partial evidence as cancelled; exit 2 takes precedence". The spec lists no ADR while calling the classification of a child that exits near a stop unsettled, so the parked question travels to the handover as open over terrain the ADR already covers: a child that has already exited is not an *active* child, so `supervise()` recording it `cancelled` is at least in tension with decision 9. Phase 2b, phase 4 and the maintainer answering the parked question all work without having read it, and a later production change could be made against an accepted ADR rather than under it. (pass: role-free) | deepseek-v4.1-flash | taken — settled in decisions.md, section "Flash spec round — settled by the orchestrator"; the redraft works the settlement into the spec | — |
 
 Stage-2 call, 2026-12-12: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1622 files, 7779 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1622 files, 7781 commits, 12 rules.
+## Phase 2a — Opus 5.5, 2026-12-12
+
+Spec fingerprint: sha256:3bdda66bb304058f5d2e30971c3992e33ab5d268aa11b131aaead51b4a58590a
+
+Spec review commit: 97d0a576e964bef2c6eda4af037e190125837f26
+
+Opus reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
