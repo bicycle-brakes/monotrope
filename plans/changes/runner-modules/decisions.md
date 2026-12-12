@@ -898,17 +898,19 @@ In the context of several lanes that change the runner file, facing a choice bet
 ## Q-44 · Open for the maintainer: provisional spec text for S-43, S-50 and the guard on the relaxed rule
 
 asked: 2026-12-11
-answer: 'open — provisional text by the night session, discussed with the watch session; not the maintainer''s answer'
-answered_by: orchestrator
-status: open
+answer: 'answered in parts: point (c) in Q-45, point (a) in Q-50, point (b) in Q-52'
+answered_by: maintainer
+status: answered
 context: |
   Topic: three points of the spec before round 5 that the maintainer has not answered. (a) Row S-43 (MAJOR, criterion 1): what the compatibility test covers. (b) Row S-50 (MAJOR, criterion 3): what the architecture test rejects in a core. (c) The relaxed check rule of Q-39 and a module whose behaviour tests still sit in `tests/test_stage2.py` (row S-40, reading B).
   Intention: round 5 reviews one complete text; no MAJOR row is decided by the orchestrator alone (Q-42), and no behaviour test is skipped by the relaxed rule.
   Today: round-1 details S-2 and S-4 (settled by the orchestrator on 2026-12-08) had answered (a) and (b), but the spec did not carry them. For (c), under the rule as he chose it a later edit to a stage-1 module would take the targeted check and skip that module's real tests.
   Repository change (provisional, undoable by a spec edit): (a) criterion 1's test scans every non-test file under `scripts/` and fails on a name the facade does not resolve. (b) criterion 3 lists the rejected imports and calls of round-1 S-4 and round-3 S-35 plus the names row S-50 lists. (c) criterion 12 applies the relaxed rule to a module only once the module map marks its tests as moved. This narrows his answer "Früher, als eigener Entscheidungs-PR": during stage 1 the tests stay in `tests/test_stage2.py`, so the rule would hardly apply before stage 2. The watch session's alternative: the targeted check also runs every test in `tests/test_stage2.py` that names a function of the touched module, instead of waiting for the tests to move. The decision pull request of the rule states the narrowing in its summary; he decides there.
   Architecture change: none.
-  Later: point (c) is answered in Q-45 and point (a) in Q-50; point (b) is still open.
+  Later: point (c) is answered in Q-45, point (a) in Q-50 and point (b) in Q-52.
   Conditions agreed with the watch session (2026-12-11, between 23:39 and 23:44 UTC by `date -u`; an earlier version of this record said "about 23:50 UTC", which was an estimate): no stage-1 cut starts on criteria 1 or 3 before he has answered (a) and (b); the rule's decision pull request is not enqueued before his "ok" comment (Q-41).
+
+In the context of three points the maintainer had not answered, facing a further review round that needed one text, we decided to carry provisional wording marked as open and to take each point to him, to decide none of them for him, accepting that no cut could start on criteria 1 or 3 until he had answered (all three answered: Q-45, Q-50, Q-52). — 2026-12-12
 
 ## Q-45 · The eleven MAJOR rows of spec-review round 5
 
@@ -1043,3 +1045,38 @@ context: |
 Answered on 2026-12-12 after about 12:35 UTC in the window of the watch session claude-mp (the time is the watch session's statement). The night session did not hear the answer itself: the watch session relayed it verbatim.
 
 In the context of two unconfirmed readings and one gap, facing a first cut that depends on them, we decided to confirm both readings and to close the gap with a test (maintainer, relayed by the watch session), so that the forwarding is proven and not assumed, accepting one more test in the first cut. — 2026-12-12
+
+## Q-52 · What the architecture test rejects in a core (point (b) of Q-44)
+
+asked: 2026-12-11
+answer: '"So annehmen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: point (b) of Q-44, row S-50 (MAJOR): what the architecture test rejects in a `*_core.py` module.
+  Intention: a core has no effects and no mutable state the test can see.
+  Today: criterion 3 carries an allow-list of effect-free standard-library modules and other cores, the rejected calls and the rules on module-level objects.
+  Repository change: criterion 3 stands as written; only its sentence that point (b) is open goes at the next edit of the spec.
+  Architecture change: none.
+
+Answered on 2026-12-12 between 12:48 and 12:52 UTC in the window of the watch session claude-mp (times as the watch session gave them) and relayed by it; the night session did not hear the answer itself.
+
+In the context of a core rule that no cut may start without, facing the written criterion or a different list, we decided to accept criterion 3 as written (maintainer, relayed by the watch session), so that no point of Q-44 blocks a cut, accepting that the test sees only the listed forms of state. — 2026-12-12
+
+## Q-53 · Open for the maintainer: the three MAJOR rows of spec-review round 7
+
+asked: 2026-12-12
+answer: 'open — recommendations of the night session; not the maintainer''s answer'
+answered_by: orchestrator
+status: open
+context: |
+  Topic: spec-review round 7 (job a9a490, Opus, 2026-12-12): 10 rows S-95 to S-104, of which 3 MAJOR, 2 [AMBIGUITY], 5 MINOR. The MAJOR rows of the rounds before were 11 (round 5), 5 (round 6) and 3 now. The spec is not edited until he has answered and granted a further round.
+  Intention: every cut must be possible as described, and a session may enqueue a cut only on evidence that sees every change.
+  Today: not re-checked by the night session; the claims are the reviewer's with file and line.
+  Recommendations, one per row (each is a proposal, none is applied):
+  S-95 (tests that search the runner's source for a bare name): the first decision pull request makes those tests accept `name` and `<module>.name` and read every module of the map, before any move, each shown to fail on a planted fault; a cut then needs no further kind of test change. Alternative: a fourth allowed kind of change, listed per cut.
+  S-96 (`scripts/pr_sync.py` reads `RUNNER_HELD` from two commits): in the first decision pull request the helper learns to look for the tuple in the facade and in every module of the map, so the cut needs no change to it; a worktree older than that pull request must merge main once. Alternative: the tuple and its reader stay in the facade through stage 1.
+  S-97 (the pure-move evidence does not see other production files): a cut may change only the facade, the new module, the module map, the kit manifest, test files in the allowed ways, the new test file and the change's documents; any other file means it is not a pure move and it waits for him.
+  The 7 MINOR and [AMBIGUITY] rows are the orchestrator's, settled together (maintainer, 2026-12-12, lever one of bead coding-harness-4fvl): each takes the stricter reading (imports stay whole, `effects` follows its definition, the module-class statement counts as forwarding, the architecture test compares the map with the tree, a selection over the targeted budget takes the full check, criterion 3 stays as he accepted it, document links follow a moved constant).
+  Repository change: none until he answers; then criteria 3, 12, 13, 14, 15 and the Terms change, and a further spec-review round needs his grant.
+  Architecture change: possibly where `RUNNER_HELD` is read from (S-96).
