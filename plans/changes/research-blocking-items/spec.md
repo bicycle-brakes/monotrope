@@ -112,3 +112,11 @@ Published research evidence and its checksums remain untouched; unrelated model 
 [DETAIL] Recommendation shape is checked without semantic grading; phase 6 reviews its quality. A raise adds an obligation and cannot lower a blocking item. Handover content is checked by phase 6 because no gate reads it.
 
 [DETAIL] A blocking item may carry a recommendation, which is shown but never required; an unknown raise or one targeting an unmarked run makes the gate exit 3, while raising an already blocking item changes nothing. These rules preserve evidence and fail closed.
+
+[DETAIL] SR-12: the missing change-log line of criterion 17 is the ADR 0020 header bullet naming the 2026-12-01/02 amendment of point 9, which H-53 asked about; this change's own amendment gets its own bullet besides it.
+
+[DETAIL] SR-13: a folded item keeps the first member's question as its summary and carries every member's source, claim identifiers and summary in a member list of the item.
+
+[DETAIL] SR-14: criterion 9 is shown by the refusal of a fold that names a source unknown to the run, under criterion 11; no test widens the derivation to more than one run.
+
+[DETAIL] SR-15: a recommendation on a blocking item is shown on that item's line in the open-items section.
