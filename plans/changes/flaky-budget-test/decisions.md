@@ -33,3 +33,9 @@ reason: bounded test bug with one measured failure (merge-queue run 48974889392,
 - **FS-3 · the fault checks stay in the tree:** the two faults, a reset allowance and a charged admission wait, are planted by test-local doubles in tests that expect the budget check to fail; no production switch is added.
 - **FS-4 · the reading that failed (F4-2, MAJOR):** why a real admission returned after 0.0015 s stays outside this change and moves to bead coding-harness-fcnc, which the pull request names; `test_verification_admission_is_outside_execution_timeout` keeps its real holder, unchanged.
 
+## Opus round 1 — settled by the orchestrator (2026-12-12)
+
+Four rows, all taken in the stricter reading; nothing here was run.
+
+- **FS-5 (O-1 to O-4 together):** the test's guard refuses gate and holder processes and real sleeps, while the scheduler's own git and tool calls run; the real admission lock is not entered. A fault check changes what the real scheduler hands to the launch double, not the values the check reads, and the whole budget exercise goes red under it; the test may substitute further functions of the scheduler's module inside the test where that needs it. The launch double decides an overrun by comparing the gate's scripted duration with the allowance the scheduler handed it and fails the way the real launch does. The orchestrator reads the diff to see that no other existing test changed, because the file list cannot show it.
+
