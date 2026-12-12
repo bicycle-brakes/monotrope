@@ -156,3 +156,13 @@ Shared-secrets design and unrelated changes remain outside the slices; existing 
 [DETAIL] Break a measurement tie by lexical core name so the result is reproducible.
 
 [DETAIL] The draft uses 0031, the next number after the highest ADR at this branch head; the orchestrator checks availability when opening the decision pull request (decisions.md#Q-23).
+
+[DETAIL] S-111: the name selection uses the definitions of every module of the map on the reverse chain up to the facade, not only those of the touched module.
+
+[DETAIL] S-112: the half is counted in test functions of `tests/test_stage2.py`, not in parametrised items.
+
+[DETAIL] S-113: a helper or fixture counts transitively, nested helpers, requested fixtures and the methods of the object a fixture returns included.
+
+[DETAIL] S-114: a module that itself performs a file, process or git effect has `effects: true`; phase 6 of the first decision pull request reads each flag against the module's code.
+
+[DETAIL] S-115: phase 6 runs on each pull request of this change before it is enqueued, against the criteria that pull request delivers.

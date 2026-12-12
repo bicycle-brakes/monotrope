@@ -1141,3 +1141,7 @@ context: |
 
 In the context of a spec that changes by the accepted rows of round 8, facing the rule that a further round needs the maintainer's grant, we decided to authorize round 9 (maintainer, relayed by the watch session), to review the changed spec once more, accepting that its `MAJOR` rows wait for him. — 2026-12-12
 
+## Opus round 9 — settled by the orchestrator (2026-12-12)
+
+No MAJOR row. Five [AMBIGUITY] rows, settled together (lever one of bead coding-harness-4fvl), each in the reading that runs more checks: S-111 to S-115 as the detail lines of the spec say. One consequence the maintainer should know: with S-111, S-113 and S-114 read this way, a change to a low module of the map will often take the full check, so the relaxed rule relaxes less than the word suggests.
+
