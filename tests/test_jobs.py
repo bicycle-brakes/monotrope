@@ -814,14 +814,31 @@ def test_stop_reparented_session_descendant(tmp_path, capsys) -> None:
         cleanup_pid_marker(marker)
 
 
+def plant_unreadable_marker(marker: Path, monkeypatch, plant_fault: bool) -> None:
+    """Simulate a permission-denied regular marker, even when tests run as root."""
+    marker.write_text("4321", encoding="utf-8")
+    original_read_text = Path.read_text
+
+    def read_text(path: Path, *args, **kwargs):
+        if path == marker:
+            if plant_fault:
+                return "4321"  # Fault: treat a permission-denied marker as a readable PID.
+            raise PermissionError("marker is unreadable")
+        return original_read_text(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+
+
 @pytest.mark.parametrize(
     "content",
-    [None, "dir", "", "  \n", "abc", "0", "1", " 1\n", "-1", "+5", "12a", "٣٤٥", "²³", b"\xff\xfe"],
+    [None, "dir", "unreadable", "", "  \n", "abc", "0", "1", " 1\n", "-1", "+5", "12a", "٣٤٥", "²³", b"\xff\xfe"],
 )
-def test_pid_marker_reader_rejects_invalid_content(tmp_path: Path, content) -> None:
+def test_pid_marker_reader_rejects_invalid_content(tmp_path: Path, monkeypatch, content) -> None:
     marker = tmp_path / "pid"
     if content == "dir":
         marker.mkdir()
+    elif content == "unreadable":
+        plant_unreadable_marker(marker, monkeypatch, bool(os.environ.get("STAGE2_PLANT_FAULT")))
     elif isinstance(content, bytes):
         marker.write_bytes(content)
     elif content is not None:
@@ -836,10 +853,12 @@ def test_pid_marker_reader_accepts_valid_content(tmp_path: Path, content: str) -
     assert read_pid_marker(marker) == int(content)
 
 
-@pytest.mark.parametrize("content", [None, "", "abc", "0", "1", "-1"])
+@pytest.mark.parametrize("content", [None, "unreadable", "", "abc", "0", "1", "-1"])
 def test_pid_marker_cleanup_skips_invalid_content(tmp_path: Path, monkeypatch, content) -> None:
     marker = tmp_path / "pid"
-    if content is not None:
+    if content == "unreadable":
+        plant_unreadable_marker(marker, monkeypatch, bool(os.environ.get("STAGE2_PLANT_FAULT")))
+    elif content is not None:
         marker.write_text(content, encoding="utf-8")
     sent: list[tuple[int, int]] = []
     monkeypatch.setattr(os, "kill", lambda pid, sig: sent.append((pid, sig)))

@@ -265,3 +265,24 @@ Stage-2 call, 2026-12-12: repair · attempt 3 · route stage-1 · endpoint claud
 > - L1-1: tests/test_jobs.py::test_pid_marker_cleanup_skips_invalid_content: pytest ended 0 on the baseline's code; red first needs exit 1 with an assertion failure or pytest's own failed outcome; the recorded outcome: the named test passed; no selected call failed
 > - the attempt's protected answer is saved at <git-dir>/stage2/attempts/jobs-marker-race/attempt-3-20261212T113539522217Z-0c84c153.md
 > ```
+
+Stage-2 call, 2026-12-12: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1610 files, 7798 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/test_jobs.py` +23 -4
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/jobs-marker-race/plan.md, plans/changes/jobs-marker-race/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: green; test files `tests/test_jobs.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6
+> - L1-1: tests/test_jobs.py::test_pid_marker_reader_rejects_invalid_content: planted guard proof: tests/test_jobs.py::test_pid_marker_reader_rejects_invalid_content names STAGE2_PLANT_FAULT nowhere in `test_pid_marker_reader_rejects_invalid_content`; a guard proof plants nothing there
+> - L1-1: tests/test_jobs.py::test_pid_marker_cleanup_skips_invalid_content: planted guard proof: tests/test_jobs.py::test_pid_marker_cleanup_skips_invalid_content names STAGE2_PLANT_FAULT nowhere in `test_pid_marker_cleanup_skips_invalid_content`; a guard proof plants nothing there
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/jobs-marker-race/attempt-1-20261212T120508255994Z-9ac0aa61.md
+> ```
+
+Stage-2 call, 2026-12-12: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1610 files, 7798 commits, 12 rules.
+
+Runner restoration, 2026-12-12: repair · attempt 2 · route codex-repair — lifecycle fields: plans/changes/jobs-marker-race/plan.md, plans/changes/jobs-marker-race/spec.md — unchanged
