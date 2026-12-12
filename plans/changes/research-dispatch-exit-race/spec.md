@@ -29,10 +29,10 @@ On 2026-11-25 the precedence test failed once during a loaded `make verify` and 
 
 ## Acceptance criteria
 
-1. When a stop is observed after a child has already exited on its own, the dispatcher records `ok` for exit code zero and `failed` for a nonzero exit code, retaining its return code and output.
-   *Refuted by:* An already exited child is recorded as cancelled, or its exit code or output is lost.
-2. When a stop is observed while a child is still running, the dispatcher stops and reaps it and records it as `cancelled`, retaining its output.
-   *Refuted by:* A running child is left alive, recorded as an ordinary exit, or its output is lost.
+1. When a stop is observed after the launched process has exited on its own and its output closes within one further dispatcher wait tick, the dispatcher records `ok` for exit code zero and `failed` for a nonzero exit code, retaining its return code and output without signalling it.
+   *Refuted by:* Such a process is signalled or recorded as cancelled, or its exit code or output is lost.
+2. When a stop is observed while the launched process is still running, or its output does not close within one further dispatcher wait tick after it has exited, the dispatcher uses the existing stop, reap and output collection path and records `cancelled`.
+   *Refuted by:* Such a process or group bypasses that cleanup path or is recorded as an ordinary exit.
 3. When a security refusal stops a stage, the dispatch exit code remains 2 even if another required slot failed.
    *Refuted by:* The stage returns another exit code for that combination.
 4. When the precedence test's `bad` gate returns a blocked verdict after a successful wait, the dispatcher has already recorded the outcome of `fails`.
@@ -49,6 +49,9 @@ On 2026-11-25 the precedence test failed once during a loaded `make verify` and 
    *Refuted by:* The assertion is removed or weakened.
 10. The precedence test keeps its assertion that the dispatch exit code is 2.
     *Refuted by:* The assertion is removed or weakened.
+
+11. When a controlled process double times out on its first wait after exiting with a stop set, a test checks both exit outcomes, return codes and output, and a counterpart with output still open checks cancellation.
+    *Refuted by:* The tests pass when the exited process is cancelled or when output still open is treated as an ordinary exit.
 
 ## Non-goals
 
@@ -67,5 +70,7 @@ None beyond the non-goals.
 - The pull request states that the failure rate under load was not measured; no special runs are required.
 
 ## Open decisions
+
+[DETAIL] One further dispatcher wait tick bounds the output-close check; an open pipe remains on the existing cancellation path, including its existing output-collection limits (decisions.md, FS-6 and FS-7).
 
 [DETAIL] The precedence test waits up to 30 seconds for the recorded-outcome callback: this preserves the settled bound and fails instead of hanging if the signal is missing. The wait and its expiry are reviewed in the diff.
