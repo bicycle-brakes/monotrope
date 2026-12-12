@@ -8,8 +8,8 @@ updated: 2026-12-11
 supersedes: null
 superseded_by: null
 bead: coding-harness-6swr
-class: feature
-neighbours: []
+class: architectural
+neighbours: [plans/changes/archive/2026-11-06-research-swarm/spec.md]
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by: {kind: llm-session, name: stage2-research-swarm, version: "2026-12-11"}

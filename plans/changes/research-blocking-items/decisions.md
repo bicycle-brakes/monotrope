@@ -1,0 +1,227 @@
+---
+title: "Decisions — research-blocking-items"
+category: decisions
+status: draft
+implementation_status: none
+date: 2026-12-12
+created: 2026-12-12
+last_reviewed: 2026-12-12
+updated: 2026-12-12
+supersedes: null
+superseded_by: null
+bead: coding-harness-6swr
+owner: Data Architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: claude-code, version: "2026-12-12"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [decisions, research]
+---
+
+# research-blocking-items — Decisions
+
+Basis: research run bc7098fb, 88 open handoff items. The interview ran on 2026-12-12 about 18:00 UTC (the watch session's statement) in the window of the watch session claude-mp, one question at a time, from the night session's grouping of the items. The night session did not hear the answers itself: the watch session handed them over in a file. These 88 items are answered under the rule that holds today (Q-5).
+
+## Q-1 · Who classifies an item
+
+asked: 2026-12-12
+answer: '"Das Richter-Modell (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-1
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-2
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-5
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-15
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-18
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-21
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-22
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-26
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-29
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-35
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-39
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-40
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-41
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-48
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-51
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-57
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-58
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-64
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-68
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-71
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-73
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-76
+context: |
+  Topic: who decides whether an open item blocks, and whether a model may.
+  Intention: only items that block reach the maintainer (bead coding-harness-6swr).
+  Today: every item blocks until the maintainer answers; ADR 0020 decision 7 lets no agent waive one.
+  Repository change: the judge model rates each item `blocks` or `with recommendation` through the shared derivation, so runner and gate see the same; the maintainer can raise an item to `blocks` in the review.
+  Architecture change: who may release an item from an answer.
+
+In the context of an interview flooded with items, facing a choice between a judge model, a fixed rule and the maintainer, we decided that the judge model rates each item (maintainer, relayed by the watch session), to ask him only what blocks, accepting that a model decides what he need not answer. — 2026-12-12
+
+## Q-2 · What happens to an item with a recommendation
+
+asked: 2026-12-12
+answer: '"Gate bleibt grün, Punkt in Durchsichtsliste (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-7
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-16
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-19
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-31
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-38
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-60
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-65
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-70
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-72
+context: |
+  Topic: what an item rated `with recommendation` does to the gate.
+  Intention: only items that block reach the maintainer (bead coding-harness-6swr).
+  Today: without a linked answer the gate turns red once a spec exists.
+  Repository change: the gate stays green for it; it stands with its recommendation in the report and in the handoff's review list, not among the open asks; a no from the maintainer closes it as today.
+  Architecture change: none.
+
+In the context of items that need no decision, facing a list he reads or a collective answer that still blocks, we decided that the gate stays green and the item stands in the review list (maintainer, relayed by the watch session), to stop blocking on them, accepting that he sees them only if he reads the list. — 2026-12-12
+
+## Q-3 · Where the changed rule is recorded
+
+asked: 2026-12-12
+answer: '"Nachtrag in ADR 0020 (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-4
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-17
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-20
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-23
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-24
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-25
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-28
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-32
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-33
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-36
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-37
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-42
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-43
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-46
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-50
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-52
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-55
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-61
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-62
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-79
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-80
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-81
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-82
+context: |
+  Topic: how the change of the rule is recorded; he asked first which change this is.
+  Intention: only items that block reach the maintainer (bead coding-harness-6swr).
+  Today: ADR 0020 decisions 7 and 8, the gate entry `research-handoff` and the prompts all say every item needs his answer.
+  Repository change: one decision pull request with a dated amendment in ADR 0020, the gate entry, the regenerated gate catalogue and the prompts; the archived criteria 31 and 32 stay as old text with a pointer.
+  Architecture change: ADR 0020 is amended; no new ADR number.
+
+In the context of a rule written in an accepted ADR, facing an amendment or a new ADR, we decided to amend ADR 0020 in one decision pull request (maintainer, relayed by the watch session), to keep the rule in one place, accepting one larger pull request for him to merge. — 2026-12-12
+
+## Q-4 · The class of the change
+
+asked: 2026-12-12
+answer: '"architectural"'
+answered_by: maintainer
+status: answered
+research_items:
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-27
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-30
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-34
+context: |
+  Topic: whether the change stays `feature` or becomes `architectural`.
+  Intention: only items that block reach the maintainer (bead coding-harness-6swr).
+  Today: declared `feature`; it changes the rule of a gate and an accepted ADR.
+  Repository change: the change becomes class `architectural`, against the night session's recommendation to stay `feature`.
+  Architecture change: the change carries the obligations of the architectural class.
+
+In the context of a change to a gate rule and an accepted ADR, facing the declared class or the higher one, we decided on `architectural` (maintainer, relayed by the watch session), against the recommendation, accepting more required parts for the same content. — 2026-12-12
+
+## Q-5 · Old research runs
+
+asked: 2026-12-12
+answer: '"Stichtag, keine Migration (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-3
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-47
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-49
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-66
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-67
+context: |
+  Topic: what happens to runs published before the change.
+  Intention: only items that block reach the maintainer (bead coding-harness-6swr).
+  Today: the gate compares each stored item list exactly with a new derivation.
+  Repository change: a cut-off day: earlier runs stay unrated and block as today, with no migration; this change's own run is answered under the old rule.
+  Architecture change: none.
+
+In the context of published evidence bound to its checksum, facing a cut-off day or a later rating of old runs, we decided on a cut-off day with no migration (maintainer, relayed by the watch session), to leave old evidence untouched, accepting that open old runs gain nothing. — 2026-12-12
+
+## Q-6 · Folding duplicate items
+
+asked: 2026-12-12
+answer: '"Innerhalb eines Laufs (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-6
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-59
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-69
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-74
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-75
+context: |
+  Topic: how far duplicate items are folded together.
+  Intention: only items that block reach the maintainer (bead coding-harness-6swr).
+  Today: only word-equal decision questions are folded; answers point at item numbers.
+  Repository change: the judge folds only within one run; the folded item names its sources; a disagreement between models is never folded silently; existing numbers stay valid.
+  Architecture change: none.
+
+In the context of one question asked many times over, facing folding within a run or across runs, we decided on within one run (maintainer, relayed by the watch session), to keep every number an answer points at, accepting duplicates across runs. — 2026-12-12
+
+## Q-7 · The remaining 21 items, confirmed together
+
+asked: 2026-12-12
+answer: '"Gesammelt bestätigen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+research_items:
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-56
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-63
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-44
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-45
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-84
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-87
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-88
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-8
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-9
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-10
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-11
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-12
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-13
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-14
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-54
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-77
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-53
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-78
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-83
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-85
+  - bc7098fb5b147d7fc9c729076df8b4ad/H-86
+research_neighbours:
+  keep:
+    - plans/changes/archive/2026-11-06-research-swarm/spec.md
+  drop:
+    - plans/changes/advance-verb/spec.md
+context: |
+  Topic: tests, neighbours, what is not part of the change and the disagreements the report itself settles.
+  Intention: only items that block reach the maintainer (bead coding-harness-6swr).
+  Today: each group carried one reading in the night session's paper.
+  Repository change: (G) existing red tests stay and their examples count as blocking, new tests cover the other rating; (H) the spec of advance-verb is dropped as a neighbour and the spec of the research swarm is kept; (I) web research, error formats, libraries and outside comparisons are not built here, and the missing change-log line of ADR 0020 is corrected in the same decision pull request; (J) H-78 is measured once by the plan, H-83 is refuted, H-85 counted 36 links and not 90, H-86 is moot.
+  Architecture change: none beyond Q-3.
+
+In the context of 21 items with one proposed reading each, facing single questions or one collective confirmation, we decided to confirm them together (maintainer, relayed by the watch session), to spend his time on the six real questions, accepting that each was not put to him on its own. — 2026-12-12
