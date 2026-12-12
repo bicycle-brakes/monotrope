@@ -39,12 +39,13 @@ Do not change the production hook or installer, or launches that omit `_env`. If
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — inherited `LC_ALL` survives.
-- 2: not yet written tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — inherited `LANGUAGE` survives.
-- 3: not yet written tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — the explicit override is lost.
-- 4: not yet written tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — the regression test omits a required assertion or depends on a locale installation.
+- 1: tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — inherited `LC_ALL` survives.
+- 2: tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — inherited `LANGUAGE` survives.
+- 3: tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — the explicit override is lost.
+- 4: tests/test_commit_hook_stamp.py::test_git_environment_forces_c_locale — the regression test omits a required assertion or depends on a locale installation.
 
 ## Time used
 
 2026-12-12 00:04:03–00:06:03 UTC, 120 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-12 00:19:17–00:21:06 UTC, 109 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-12 00:44:24–00:45:18 UTC, 54 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_commit_hook_stamp.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner
