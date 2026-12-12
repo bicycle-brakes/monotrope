@@ -257,12 +257,12 @@ Six rows, two of them MAJOR, all taken; nothing here was run. FS-15 decides what
 - **FS-15 · what makes an item blocking (SR-17, MAJOR):** the judge prompt states it. An item is blocking when its answer changes what the change delivers, a rule or gate, data or money that cannot be taken back, or when no option is clearly better; in doubt it is blocking. It is recommended only when one option is clearly better and a wrong choice is cheap to undo inside the change. A criterion requires this rule in the judge prompt.
 - **FS-16 · what silence means, where the amendment stands, the disagreement form, the handover clause (SR-18 to SR-21):** the spec author follows a recommendation or names the departure and its reason under the spec's open decisions, with no new citation form; the dated amendment stands as an indented note under decisions 7 and 8 of ADR 0020, their sentences unchanged; disagreements over the same claims stay one item that lists each different summary once; the handover list is an instruction covered by the documents criterion, and the criterion on presentation speaks of the report only.
 
-## Q-8 · Open for the maintainer: a fourth spec-review round
+## Q-8 · Whether a fourth spec-review round runs
 
 asked: 2026-12-12
-answer: 'open — the night session''s recommendation; not the maintainer''s answer'
-answered_by: orchestrator
-status: open
+answer: '"Runde 4 freigeben (Empfohlen)"'
+answered_by: maintainer
+status: answered
 context: |
   Topic: three spec-review rounds have run (the last, job 0af79c, found 2 MAJOR, 3 [AMBIGUITY], 1 MINOR; settled as FS-14 to FS-16). The implementation was refused: the final draft after the third round also added `[DETAIL]` lines, which the runner does not admit.
   Intention: implement only a reviewed spec.
@@ -270,4 +270,23 @@ context: |
   Recommendation: authorize round 4. Alternative: cut the change smaller (classification without raising and without folding). FS-15, the orchestrator's wording of what makes an item blocking, is worth a look: an item blocks when its answer changes what the change delivers, a rule or gate, data or money that cannot be taken back, or when no option is clearly better; in doubt it blocks.
   Repository change: none until he answers.
   Architecture change: none.
+
+Answered on 2026-12-12 about 22:30 UTC in the window of the watch session claude-mp (the time is the watch session's statement) and relayed by it; the night session did not hear the answer itself.
+
+In the context of a redrafted spec that three rounds left unreviewed, facing a fourth round or a smaller change, we decided to grant the round (maintainer, relayed by the watch session), to implement only a reviewed spec, accepting one more round. — 2026-12-12
+
+## Q-9 · Further spec-review round 4
+
+asked: 2026-12-12
+answer: 'authorized — "Runde 4 freigeben (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the runner admits a fourth round only with the maintainer's recorded grant.
+  Intention: review the final draft of this change.
+  Today: the grant was given in the window of the watch session claude-mp on 2026-12-12 and relayed by it; the night session did not hear it itself. MAJOR rows of round 4 go to him.
+  Repository change: none; this entry only grants the round.
+  Architecture change: none.
+
+In the context of a runner that stops after three rounds, facing the need for one more review of the final draft, we decided to authorize round 4 (maintainer, relayed by the watch session), to review the changed spec, accepting that its MAJOR rows wait for him. — 2026-12-12
 
