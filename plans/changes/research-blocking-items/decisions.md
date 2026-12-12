@@ -225,3 +225,17 @@ context: |
   Architecture change: none beyond Q-3.
 
 In the context of 21 items with one proposed reading each, facing single questions or one collective confirmation, we decided to confirm them together (maintainer, relayed by the watch session), to spend his time on the six real questions, accepting that each was not put to him on its own. — 2026-12-12
+
+## Flash spec round — settled by the orchestrator (2026-12-12)
+
+46 rows, all taken; nothing here was run. Where two readings stood, the stricter one was taken. FS-1 narrows which items a rating can release, and the maintainer sees it in the ADR amendment.
+
+- **FS-1 · which items may be released:** only items of reason `decision` may be rated `recommended`. Class mismatches, neighbour contradictions, judge disagreements and the gate's cross-run items always block, as ADR 0020 decision 7 keeps them human decisions.
+- **FS-2 · who writes rating and recommendation:** the judge, inside its one existing reconciliation answer, with no further model call. A recommendation is non-empty text that names one option and differs from the item's question; the check is of presence and shape, its quality is the final review's.
+- **FS-3 · malformed or missing:** the runner publishes no run with a missing or malformed rating, recommendation or fold; a stored record that has one anyway makes the gate unable to measure (exit 3), as for other unreadable evidence.
+- **FS-4 · derivation and folding:** the shared derivation takes the judge's ratings and fold groups as inputs, so runner and gate derive alike and the exact comparison stays. A folded item keeps every member's sources, claim identifiers and summaries; disagreement, class and neighbour items are never folded into a decision item; nothing is folded across runs.
+- **FS-5 · which run is old:** no date is compared. A run started by the runner that carries the rule records that fact in its own evidence; a run without the record keeps the old contract, which is the stricter side.
+- **FS-6 · raising an item:** a decision record may name items under `research_raise`; a raised item blocks until a maintainer-answered record links it.
+- **FS-7 · where recommended items are shown:** the report is the runner-rendered open-items section of the research file, which lists blocking items and, apart from them, recommended ones with their recommendation; the handover's review list is copied from it, and no gate reads a handover. Before a spec exists only blocking items are asks.
+- **FS-8 · documents and tests:** ADR 0020 gets a dated amendment with the pointer to the archived criteria, which stay untouched, as do decisions 7 and 8 as text; the draft file numbered 0031 is removed before merge. The gate catalogue, the interview, spec, explore and judge prompts, the spec template, the workflow text and the handover skill state the same obligations. The existing red examples carry no rating, so they stay under the old contract and stay red.
+
