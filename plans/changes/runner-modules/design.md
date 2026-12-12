@@ -139,7 +139,7 @@ The order is `stage2_findings`, `stage2_errors`, `stage2_git`, the clock module,
 
 ### Constraints a cut must respect
 
-1. `scripts/pr_sync.py` reads `RUNNER_HELD` by syntax tree from the committed runner file. The tuple moves with `_held_prefixes`, and the same cut changes the file `scripts/pr_sync.py` names (`decisions.md#Q-48`).
+1. `scripts/pr_sync.py` reads `RUNNER_HELD` by syntax tree from the committed runner file. The tuple moves with `_held_prefixes`; before any move, in the first decision pull request, `scripts/pr_sync.py` learns to look for it in the facade and in every module of the map, so no cut changes the helper (`decisions.md#Q-48`, `decisions.md#Q-53`).
 2. Tests pin text of `scripts/stage2.py`: `def clock_now(` once at module level, exactly one module-level `run_git`, `run_attempts` as a top-level function with one nested `restore_attempt_input`, the text `RELEASE_HEADING = "..."`, `verify_mode="targeted"` exactly twice, the draft-verification comment wording.
 3. The clock guard `tests/runner_clock_guard.py` covers `scripts/stage2.py` only; moved code leaves it.
 4. `_git_bytes` is defined twice with different bodies (lines 4654 and 8864 at `ba4612556`); only the second is live. A cut moves the live one and names the dead one in its pull request.

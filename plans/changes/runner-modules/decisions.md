@@ -1063,12 +1063,12 @@ Answered on 2026-12-12 between 12:48 and 12:52 UTC in the window of the watch se
 
 In the context of a core rule that no cut may start without, facing the written criterion or a different list, we decided to accept criterion 3 as written (maintainer, relayed by the watch session), so that no point of Q-44 blocks a cut, accepting that the test sees only the listed forms of state. — 2026-12-12
 
-## Q-53 · Open for the maintainer: the three MAJOR rows of spec-review round 7
+## Q-53 · The three MAJOR rows of spec-review round 7
 
 asked: 2026-12-12
-answer: 'open — recommendations of the night session; not the maintainer''s answer'
-answered_by: orchestrator
-status: open
+answer: '"Alle 3 annehmen, Runde 8 frei (Empfohlen)"'
+answered_by: maintainer
+status: answered
 context: |
   Topic: spec-review round 7 (job a9a490, Opus, 2026-12-12): 10 rows S-95 to S-104, of which 3 MAJOR, 2 [AMBIGUITY], 5 MINOR. The MAJOR rows of the rounds before were 11 (round 5), 5 (round 6) and 3 now. The spec is not edited until he has answered and granted a further round.
   Intention: every cut must be possible as described, and a session may enqueue a cut only on evidence that sees every change.
@@ -1080,3 +1080,27 @@ context: |
   The 7 MINOR and [AMBIGUITY] rows are the orchestrator's, settled together (maintainer, 2026-12-12, lever one of bead coding-harness-4fvl): each takes the stricter reading (imports stay whole, `effects` follows its definition, the module-class statement counts as forwarding, the architecture test compares the map with the tree, a selection over the targeted budget takes the full check, criterion 3 stays as he accepted it, document links follow a moved constant).
   Repository change: none until he answers; then criteria 3, 12, 13, 14, 15 and the Terms change, and a further spec-review round needs his grant.
   Architecture change: possibly where `RUNNER_HELD` is read from (S-96).
+
+Answered on 2026-12-12 about 16:45 UTC in the window of the watch session claude-mp (the time is the watch session's statement), in a file the watch session wrote for the night session; the night session did not hear the answer itself.
+
+In the context of three cuts that could not be made or proven as written, facing a proposal per row and its alternative, we decided to take the three proposals (maintainer, relayed by the watch session), so that the first decision pull request prepares the source-reading tests and the held-path reader before any move and a pure move changes a named set of files, accepting a larger first decision pull request. — 2026-12-12
+
+## Q-54 · Further spec-review round 8
+
+asked: 2026-12-12
+answer: 'authorized — "Alle 3 annehmen, Runde 8 frei (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: seven spec-review rounds have run for runner-modules (round 7: job a9a490, Opus, 10 rows S-95 to S-104); the spec changes by the answer to Q-53. A further round runs only with the maintainer's grant.
+  Intention: review the spec once more after the three accepted rows and the orchestrator's answers to the 7 MINOR and [AMBIGUITY] rows are written into the criteria.
+  Today: the grant was given in the window of the watch session claude-mp on 2026-12-12 and handed over in the watch session's file; the night session did not hear it itself. MAJOR rows of round 8 go to him.
+  Repository change: none; this entry only grants the round.
+  Architecture change: none.
+
+In the context of a spec that changes by the accepted rows of round 7, facing the rule that a further round needs the maintainer's grant, we decided to authorize round 8 (maintainer, relayed by the watch session), to review the changed spec once more, accepting that its `MAJOR` rows wait for him. — 2026-12-12
+
+## Opus round 7 — the seven small rows as written into the spec (orchestrator, 2026-12-12)
+
+S-98: import statements are carried whole and the facade keeps the base file's imports. S-99: `effects` follows its definition, not the list of three modules. S-100: the statement that installs the facade's module class counts as forwarding. S-101: the architecture test compares the map with the tree. S-102: a selection that does not fit the targeted budget takes the full check. S-103: criterion 3 stays as the maintainer accepted it; the three forms of state it does not see are a limit of the test. S-104: a document link follows a moved constant, and such a slice changes further files, so it is no pure move and waits for the maintainer. One reading of the orchestrator's own under S-97: the generated plans index belongs to the change's documents.
+
