@@ -18,7 +18,7 @@ tags: [plan, tests]
 # Plan — commit-hook-test-locale
 
 ```text
-For you:     Commit-hook tests receive a stable default locale even when your session uses another language.
+For you:     Commit-hook test launches using _env receive a stable default locale even when your session uses another language.
 Done when:   A regression test checks the inherited settings and explicit override, and the full verification passes.
 Appetite:    1 hour for phase 4, including repairs; stop at the limit.
 Not now:     Production hook behavior and unrelated test failures.
@@ -35,7 +35,7 @@ Targeted verification: `.venv/bin/python -m pytest tests/test_commit_hook_stamp.
 
 Full verification: `python3 scripts/jobs.py start -- make verify`
 
-Do not change the production hook or installer, or launches that omit `_env`. If full verification fails for an unrelated reason, stop and report it. This bounded change has no design phase. Exploration ran on 2026-12-12 on the Haiku route, model `claude-haiku-5-5`; its fallback reason was not recorded in `research.md`.
+Do not change the production hook or installer, or launches that omit `_env`: the installer runs in `_install_hook` and the tests at lines 591, 806 and 1013 continue to inherit the session environment. If full verification fails for an unrelated reason, stop and report it. This bounded change has no design phase. Exploration ran on 2026-12-12 on the Haiku route, model `claude-haiku-5-5`; its fallback reason was not recorded in `research.md`.
 
 ## Criterion ledger
 
@@ -49,3 +49,4 @@ Do not change the production hook or installer, or launches that omit `_env`. If
 2026-12-12 00:04:03–00:06:03 UTC, 120 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-12 00:19:17–00:21:06 UTC, 109 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-12 00:44:24–00:45:18 UTC, 54 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_commit_hook_stamp.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner
+2026-12-12 11:19:25–11:20:38 UTC, 72 s — repair · attempt 1 · route codex · model gpt-6.1-terra · accepted · targeted verification, not the full `make verify`; result: green; test files none; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner
