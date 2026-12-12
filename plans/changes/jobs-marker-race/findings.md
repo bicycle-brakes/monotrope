@@ -443,3 +443,23 @@ Stage-2 call, 2026-12-12: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-12-12: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1610 files, 7814 commits, 12 rules.
 
 Runner restoration, 2026-12-12: repair · attempt 1 · route codex — lifecycle fields: plans/changes/jobs-marker-race/plan.md, plans/changes/jobs-marker-race/spec.md — unchanged
+
+Stage-2 call, 2026-12-12: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: P6-1, P6-2 · leak check clean over 1610 files, 7826 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-12
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MINOR | SPEC | base | tests/test_jobs.py::read_pid_marker | A marker containing 4,301 ASCII digits of `2` represents an integer greater than 1, but Python’s default integer conversion limit raises `ValueError` and the reader returns no PID. The reader must return the integer for valid ASCII decimal digits. Mechanism: decimal-conversion-limit; Choke point: read_pid_marker (criterion 3) | Codex | rejected — no operating system hands out a process id with thousands of digits; returning no PID sends no signal, which is the safe side | — |
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> Guard evidence: tests/test_jobs.py::test_pid_marker_reader_rejects_invalid_content — fault: an unreadable marker makes the reader return PID 4321 — catches without switch: yes, if that fault is present independently, the unreadable-marker assertion fails.
+> Guard evidence: tests/test_jobs.py::test_pid_marker_cleanup_skips_invalid_content — fault: an unreadable marker makes the reader return PID 4321, causing cleanup to signal it — catches without switch: yes, if that fault is present independently, the signal recorder is nonempty.
+
+Reviewed commit: f682d942d584ae5014f9e34bf19ecfccb03963e0
+
+Phase 6 budget route: ordinary re-check
+
+Phase 6 verdict: codex 01a26a6e-4759-7030-b5f4-f3340e45c36a, 2026-12-12
+Reviewer session: codex 01a26a6e-4759-7030-b5f4-f3340e45c36a — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
