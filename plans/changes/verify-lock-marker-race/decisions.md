@@ -21,3 +21,12 @@ tags: [decisions]
 
 status: skipped
 reason: bounded test bug with a measured cause the exploration did not see — on 2026-12-12 the CI job of pull request 557 (run 48963253362, a documents-only change) failed in this test with `ValueError` at `tests/test_verify_lock.py:432`, `int(started.read_text())` reading an empty file, after a wait that only asks whether the file exists (bead notes, 2026-12-12 11:07 UTC; 1 failed, 9318 passed). The probe that writes the marker is shared by the tests of the file, so the fix is in how it publishes; the failure seen on 2026-10-31 recorded no assertion, and whether it had the same cause is not known. The maintainer said on 2026-12-12 to fix it now ("Ja, jetzt reparieren", relayed by the watch session), lifting the 2026-11-07 hold for this fix; no choice is left for an interview. The twenty runs under load that the bead asks for are not made in this change, and the pull request says so.
+
+## Flash spec round — settled by the orchestrator (2026-12-12)
+
+19 rows, all taken; nothing here was run. The rows name three choices.
+
+- **FS-1 · where the repair is (the ambiguity and minor rows together):** only the shared probe `RECORD_BODY` in `tests/test_verify_lock.py` changes its `PROBE_STARTED` publication: it writes exactly the decimal process ID, nothing else, to a staging file beside the destination whose name is unique to that probe, and moves it onto the destination in one step. Inline bodies that publish a flag stay as they are; no wait or timeout changes anywhere, the test helpers' included; the pull request says that the twenty load runs were not made and that the cause of the 2026-10-31 failure is not established, and the orchestrator checks that text.
+- **FS-2 · the test that can fail (F1-5, F2-2, F3-2, F4-3, F5-1, MAJOR):** the change adds a regression test in the same file that runs the real probe body and makes the publication observable between its steps, by code the test itself puts in front of the body, without any switch in production code. It asserts that the destination is absent or complete at every such step and holds the probe's process ID at the end, and it fails against the present direct write.
+- **FS-3 · what "retain" means (F2-3, MAJOR):** no existing test function, wait or assertion in the file is edited; criterion 2 is refuted by a diff that does.
+
