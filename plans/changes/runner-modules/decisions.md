@@ -1104,3 +1104,21 @@ In the context of a spec that changes by the accepted rows of round 7, facing th
 
 S-98: import statements are carried whole and the facade keeps the base file's imports. S-99: `effects` follows its definition, not the list of three modules. S-100: the statement that installs the facade's module class counts as forwarding. S-101: the architecture test compares the map with the tree. S-102: a selection that does not fit the targeted budget takes the full check. S-103: criterion 3 stays as the maintainer accepted it; the three forms of state it does not see are a limit of the test. S-104: a document link follows a moved constant, and such a slice changes further files, so it is no pure move and waits for the maintainer. One reading of the orchestrator's own under S-97: the generated plans index belongs to the change's documents.
 
+## Q-55 · Open for the maintainer: spec-review round 8
+
+asked: 2026-12-12
+answer: 'open — recommendations of the night session; not the maintainer''s answer'
+answered_by: orchestrator
+status: open
+context: |
+  Topic: spec-review round 8 (job 4ad448, Opus, 2026-12-12): 6 rows S-105 to S-110, of which 2 MAJOR, 3 [AMBIGUITY], 1 MINOR. MAJOR rows of the rounds before: 11 (round 5), 5 (round 6), 3 (round 7), 2 now. The spec is not edited until he has answered and granted a further round.
+  Intention: no behaviour test is skipped by the relaxed check, and a cut is enqueued without him only on evidence that can go red.
+  Today: not re-checked by the night session; the claims are the reviewer's with file and line.
+  Recommendations (each is a proposal, none is applied):
+  S-105 (the relaxed check runs no test outside tests/test_stage2.py that reaches a moved name through the facade): the selection by name covers every test file that imports stage2, not only tests/test_stage2.py. Alternative: such a change takes the full check whenever another test file reads one of the module's names.
+  S-106 (nothing shows that the rename script and the comparison script can fail): the first decision pull request proves both on planted faults, for the comparison one per kind of difference criterion 15 names, for the rename script a place it must leave alone.
+  S-108 ([AMBIGUITY], how often he is asked about the map): only a boundary change needs his confirmation (a module added, removed or merged); a new, renamed or reassigned definition is named in the pull request.
+  The orchestrator's own, settled with the other small rows once he has answered: S-107 a selection of more than half of the tests of tests/test_stage2.py takes the full check; S-109 a string that equals a definition name counts as naming it, a mention inside a longer text does not; S-110 the compatibility test lands with the first decision pull request.
+  Repository change: none until he answers; then criteria 4, 8, 12, 13 and 15 change, and a further spec-review round needs his grant.
+  Architecture change: none.
+
