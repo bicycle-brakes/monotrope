@@ -20,24 +20,32 @@ adr_files: []
 
 # Spec — census-producer-kind
 
-Explicit model attribution in research metadata triggers the existing publication metadata checks even when the producer kind or provenance is defective (bead `coding-harness-4bhp`). Research: `research.md`. Decisions: `decisions.md`.
+A model key in a frontmatter producer record triggers the existing publication metadata checks even when the producer kind or provenance is defective (bead `coding-harness-4bhp`). Research: `research.md`. Decisions: `decisions.md`.
 
 ## Problem
 
 At commit `14f597257`, the research census only recognises producer attribution by `kind: llm-session`; a research header naming a model without that kind and claiming human provenance can escape validation, including missing review and dates (`research.md`, Runner exploration, 2026-12-12).
 
+## Terms
+
+**Model attribution** means a mapping in the frontmatter `produced_by` field, whether a single mapping or an item in a list, that has a `model` key of any value or has `kind: llm-session`. A human producer record has neither. A top-level `model`, a body audit line, or a model name in `name` or `version` is not model attribution.
+
 ## Acceptance criteria
 
-1. When any producer record explicitly contains a `model` field, the census checks the research file against the existing publication metadata contract even if the record's kind is missing or invalid and provenance is missing or invalid.
-   *Refuted by:* A single producer or a producer in a list has a model field and defective kind or provenance, yet its metadata defects are not reported in the raw census.
-2. When that check runs, the census reports each applicable existing metadata defect, including defective producer kind, provenance, review and dates.
-   *Refuted by:* A model-attributed file with those defects omits any corresponding diagnostic from the raw census.
-3. When a human-written research file has no model attribution or publication evidence, the census leaves it outside publication metadata validation.
-   *Refuted by:* Such a file receives publication metadata findings solely because it has a human producer record.
-4. When adoption exemptions are requested, model-attributed metadata findings follow the existing adoption rule.
-   *Refuted by:* An unchanged file last committed before adoption is reported for metadata defects, or a changed or post-adoption file is exempted.
-5. When a file has existing valid model attribution or visible publication evidence, its census results retain the existing contract.
-   *Refuted by:* A valid publication gains findings, or a defective one loses an existing diagnostic.
+1. When a frontmatter `produced_by` mapping contains a `model` key, the census runs the existing metadata checks even if its kind or the file's provenance is missing or invalid.
+   *Refuted by:* A single mapping or list item with a malformed model value and defective kind or provenance escapes the raw checks.
+2. When those checks run, the census reports each applicable existing metadata defect, including producer kind, provenance, review and dates.
+   *Refuted by:* An applicable defect has no corresponding raw finding.
+3. When a file has no publication evidence, no model attribution and no `ai-drafted-reviewed` provenance, the census leaves it outside publication metadata validation.
+   *Refuted by:* Such a file with a human producer record, a top-level model key, a model name in `name` or `version`, or a model in a body audit line receives a publication metadata finding solely on that account.
+4. When a file has publication evidence, model attribution via `kind: llm-session`, or `ai-drafted-reviewed` provenance, the census retains the existing checks and findings.
+   *Refuted by:* An existing trigger alone no longer reports a defect it reported before this change, or a valid publication gains a finding.
+5. When a `model` key triggers the checks and the opening skeleton notice remains, the raw census reports the existing opening-notice finding.
+   *Refuted by:* A model-attributed file with defective kind, no publication evidence and the opening notice lacks that finding.
+6. When a `model` key triggers the checks without publication evidence, the census does not report missing publication program/date on that account alone.
+   *Refuted by:* An otherwise valid model-attributed file without publication evidence receives that finding.
+7. When adoption exemptions are requested, findings triggered by a `model` key follow the existing adoption rule, including the opening-notice finding.
+   *Refuted by:* An unchanged file last committed before adoption is reported for such findings, or a modified, untracked, post-adoption or unreadable-history file is exempted.
 
 ## Non-goals
 
@@ -57,4 +65,4 @@ None beyond the non-goals.
 
 ## Open decisions
 
-[DETAIL] Treat presence of the `model` field as explicit attribution even when its value is malformed: otherwise the invalid value could suppress the existing model-value diagnostic. This reversible interpretation keeps human records without a model field exempt.
+[DETAIL] The criteria use the record boundaries and trigger semantics settled in `decisions.md` (Flash spec round); naming them explicitly makes the regression cases reproducible without changing that settlement.
