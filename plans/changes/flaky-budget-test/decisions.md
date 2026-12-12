@@ -39,3 +39,10 @@ Four rows, all taken in the stricter reading; nothing here was run.
 
 - **FS-5 (O-1 to O-4 together):** the test's guard refuses gate and holder processes and real sleeps, while the scheduler's own git and tool calls run; the real admission lock is not entered. A fault check changes what the real scheduler hands to the launch double, not the values the check reads, and the whole budget exercise goes red under it; the test may substitute further functions of the scheduler's module inside the test where that needs it. The launch double decides an overrun by comparing the gate's scripted duration with the allowance the scheduler handed it and fails the way the real launch does. The orchestrator reads the diff to see that no other existing test changed, because the file list cannot show it.
 
+## Spec-review round 2 (fallback model) — settled by the orchestrator (2026-12-12)
+
+The Opus call failed twice and `deepseek-v4.1-flash` reviewed in its place. Three rows, all taken; nothing here was run.
+
+- **FS-6 · the exercise and where a timeout is seen (O2-1, O2-2):** the test drives the verification scheduler's own entry, not the implement route, so the starting-tree preflight and the model stand-ins are no part of it; a timeout is observed as the scheduler's own timeout exception.
+- **FS-7 · a fault check must fail for its reason (O2-3, MAJOR):** each of the two fault checks expects exactly the failure of the allowance comparison it plants, recognised by that assertion's message; any other failure, the guard's included, fails the check.
+
