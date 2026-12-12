@@ -909,12 +909,12 @@ context: |
   Architecture change: none.
   Conditions agreed with the watch session (2026-12-11, between 23:39 and 23:44 UTC by `date -u`; an earlier version of this record said "about 23:50 UTC", which was an estimate): no stage-1 cut starts on criteria 1 or 3 before he has answered (a) and (b); the rule's decision pull request is not enqueued before his "ok" comment (Q-41).
 
-## Q-45 · Open for the maintainer: the eleven MAJOR rows of spec-review round 5
+## Q-45 · The eleven MAJOR rows of spec-review round 5
 
 asked: 2026-12-12
-answer: 'open — recommendations of the night session; not the maintainer''s answer'
-answered_by: orchestrator
-status: open
+answer: '"Alle 11 annehmen, Runde 6 frei (Empfohlen)"; before it, on S-60 alone: "A, Ziel ist es, die Restzeit zu verkürzen" (option A: import-module style)'
+answered_by: maintainer
+status: answered
 context: |
   Topic: spec-review round 5 (job efe3ec, Opus, on commit 031ebdaf3, 2026-12-12): 23 rows S-60 to S-82, of which 11 MAJOR, 5 [AMBIGUITY], 7 MINOR. MAJOR rows go to the maintainer (Q-42). The spec is not edited after this round until he has answered and granted a further round: an edit to a criterion makes the review stale.
   Intention: stage 1 must be mechanically possible on the confirmed map before the first cut; several rows show it is not yet.
@@ -934,3 +934,22 @@ context: |
   The 12 MINOR and [AMBIGUITY] rows (S-69, S-70, S-72 to S-74, S-76 to S-82) are the orchestrator's to answer (Q-42); they are answered in the criteria together with his answers above, before the next round, not as detail lines now.
   Repository change: none until he answers; then criteria 1, 3, 4, 5, 8, 11, 12, 14, 15, the Terms and the Definition of Done change, and a further spec-review round needs his grant.
   Architecture change: possibly the home of the clock and of the file helpers (S-62), and the kit role of the modules (S-64).
+
+Answered on 2026-12-12 at about 11:20 UTC in the window of the watch session claude-mp, after the watch session had sorted the eleven rows by their effect on test time. The night session did not hear the answer itself: the watch session relayed it verbatim, and the night session could not read the other session's transcript (denied by its permission profile). All eleven recommendations above are accepted as written. S-62 replaces "the clock stays in `stage2.py` for now" (Q-40). S-64 gives the new modules the facade's kit role. S-66 also answers point (c) of Q-44: the guard on the relaxed rule is the targeted check running every test in `tests/test_stage2.py` that names a function of the touched module; no "tests moved" mark. His stated aim for the choices: a shorter remaining time and faster tests. Points (a) and (b) of Q-44 stay open until he answers them by name.
+
+In the context of eleven MAJOR rows that show stage 1 is not yet mechanically possible on the confirmed map, facing the rule that only he decides them, we decided to accept the eleven recommendations (maintainer, relayed by the watch session), to make the cuts possible and the tests faster, accepting that the clock and the file helpers each get a module of their own. — 2026-12-12
+
+## Q-46 · Further spec-review round 6
+
+asked: 2026-12-12
+answer: 'authorized — "Alle 11 annehmen, Runde 6 frei (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: five spec-review rounds have run for runner-modules (round 5: job efe3ec, Opus, 23 rows S-60 to S-82); the spec changes by the answer to Q-45. A further round runs only with the maintainer's grant.
+  Intention: review the spec once more after the eleven accepted rows and the orchestrator's answers to the 12 MINOR and [AMBIGUITY] rows are written into the criteria.
+  Today: the grant was given in the window of the watch session claude-mp on 2026-12-12 at about 11:20 UTC and relayed verbatim; the night session did not hear it itself. MAJOR rows of round 6 go to him.
+  Repository change: none; this entry only grants the round.
+  Architecture change: none.
+
+In the context of a spec that changes by the accepted rows of round 5, facing the rule that a further round needs the maintainer's grant, we decided to authorize round 6 (maintainer, relayed by the watch session), to review the changed spec once more, accepting that its `MAJOR` rows wait for him. — 2026-12-12
