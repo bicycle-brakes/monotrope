@@ -33,7 +33,7 @@ On the baseline 02ce5ab325f4, the shared inventory and gate require an answer to
 
 ## Acceptance criteria
 
-1. When a new research run is subject to the changed rule, the judge rates every normalized equal-text group of `[DECISION]` question IDs as `blocking` or `recommended` in its existing reconciliation answer; every such source ID occurs exactly once.
+1. When a new research run is subject to the changed rule, the judge first folds normalized equal-text groups of `[DECISION]` question IDs, then gives each resulting item exactly one `blocking` or `recommended` rating and at most one recommendation in its existing reconciliation answer; every source ID occurs exactly once.
    *Refuted by:* An item is missing a classification or has an unrecognised classification and the run is accepted.
    *Basis:* `decisions.md#Q-1`
 2. When a recommended item is published, the judge supplies a nonempty recommendation that differs from every member question after the derivation’s normalization.
@@ -45,17 +45,17 @@ On the baseline 02ce5ab325f4, the shared inventory and gate require an answer to
 4. When a recommended item lacks a linked maintainer answer, that absence alone does not block the spec.
    *Refuted by:* An otherwise valid spec fails solely for an unanswered recommended item.
    *Basis:* `decisions.md#Q-2`
-5. When a recommended item is published, the runner-rendered open-items section in `research.md` shows it separately from blocking items with its recommendation, and the handover review list copies it.
-   *Refuted by:* Either presentation omits the item or its recommendation.
+5. When a recommended item is published, the runner-rendered open-items section in `research.md` shows it separately from blocking items with its recommendation.
+   *Refuted by:* The report omits the item or its recommendation.
    *Basis:* `decisions.md#Q-2`
 6. When the maintainer raises a recommended item through `research_raise` in a maintainer-answered decision record, the item requires a linked maintainer answer before the spec proceeds; that record may also provide the link.
    *Refuted by:* A raised item without an answer passes the gate.
    *Basis:* `decisions.md#Q-1`
-7. When the judge folds equivalent decision items within a run, shared derivation uses the fold and the resulting item retains every member’s sources, claim identifiers and summaries; any blocking member makes the folded item blocking.
+7. When the judge folds equivalent decision items within a run, shared derivation uses the fold and the resulting item retains every member’s sources, claim identifiers and summaries; the judge rates the resulting item once.
    *Refuted by:* A judge fold is ignored, or a folded item omits a source, claim identifier or summary.
    *Basis:* `decisions.md#Q-6`
-8. When a new-rule run contains disagreements, its open-items inventory retains every disagreement summary, including summaries with identical claim sets.
-   *Refuted by:* A disagreement summary disappears, including when two disagreements reference the same claims.
+8. When a new-rule run contains disagreements, its open-items inventory contains one item per disagreement claim set, listing each distinct summary for that set once.
+   *Refuted by:* Two disagreements with the same claim set produce separate items, a distinct summary disappears, or an identical summary is repeated.
    *Basis:* `decisions.md#Q-6`
 9. When items come from different runs, they are not folded together.
    *Refuted by:* One folded item combines sources from separate runs.
@@ -66,8 +66,8 @@ On the baseline 02ce5ab325f4, the shared inventory and gate require an answer to
 11. When classification, source coverage, folding or a recommendation is malformed or incomplete, the runner publishes the run as incomplete with the rejected answer retained as partial evidence, and the gate exits 3 if a malformed complete record is stored.
     *Refuted by:* The runner publishes a complete run, or the gate measures a complete record, with a missing, duplicated or unknown source, invalid rating, malformed fold or malformed recommendation.
     *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`, `decisions.md#Q-6`
-12. When the rule changes, ADR 0020 receives a dated amendment pointing to the unchanged archived historical criteria.
-    *Refuted by:* The amendment or its pointer to archived criteria 31 and 32 is absent, or the old criteria or ADR decisions 7 and 8 are rewritten.
+12. When the rule changes, ADR 0020 receives a dated amendment as an indented note under decisions 7 and 8 pointing to the unchanged archived historical criteria.
+    *Refuted by:* Either indented note or its pointer to archived criteria 31 and 32 is absent, or the old criteria or the existing sentences of ADR decisions 7 and 8 are rewritten.
     *Basis:* `decisions.md#Q-3`
 13. When the changed rule is shipped, `decisions/gates.yaml`, `docs/WORKFLOW.md`, the explore, interview, spec and judge prompts, the spec template and the handover skill describe the same answer and review obligations.
     *Refuted by:* Phase 6 finds any named document requiring answers to all new recommendations, omitting blocking items, or misstating their review visibility.
@@ -85,6 +85,13 @@ On the baseline 02ce5ab325f4, the shared inventory and gate require an answer to
 17. When the decision pull request amends ADR 0020, its missing change-log line is added.
     *Refuted by:* The amended ADR lacks that change-log line.
     *Basis:* `decisions.md#Q-7`
+
+18. When the judge prompt instructs classification, it defines an item as blocking if its answer changes what the change delivers, a rule or gate, irreversible data or money, or if no option is clearly better, and directs the judge to block in doubt; it allows a recommendation only when one option is clearly better and a wrong choice is cheap to undo within the change.
+    *Refuted by:* The prompt omits one of these conditions, permits doubtful items to be recommended, or instructs the judge to rate all items alike.
+    *Basis:* `decisions.md#Q-1`, `decisions.md#Q-2`
+19. When a spec author uses an unanswered recommendation, the author follows it or records the departure and its reason in the spec's Open decisions.
+    *Refuted by:* A spec departs from an unanswered recommendation without recording the departure and reason.
+    *Basis:* `decisions.md#Q-2`
 
 ## Non-goals
 
@@ -107,9 +114,9 @@ Published research evidence and its checksums remain untouched; unrelated model 
 
 [DETAIL] The runner records the new contract at run start; absence of that marker retains the old contract, including resumed old runs, because frozen evidence cannot be restamped.
 
-[DETAIL] Equal normalized question texts form one unit before judge folds; a blocking member makes the result blocking, preserving the stricter obligation. Class, neighbour and disagreement items are never folded into a decision item.
+[DETAIL] Equal normalized question texts form one unit before judge folds; the resulting item receives one rating and at most one recommendation, avoiding conflicting ratings within a fold. Class, neighbour and disagreement items are never folded into a decision item.
 
-[DETAIL] Recommendation shape is checked without semantic grading; phase 6 reviews its quality. A raise adds an obligation and cannot lower a blocking item. Handover content is checked by phase 6 because no gate reads it.
+[DETAIL] Recommendation shape is checked without semantic grading; phase 6 reviews its quality. A raise adds an obligation and cannot lower a blocking item. The handover skill requires a review list copied from the report; phase 6 checks that instruction because no gate reads a handover.
 
 [DETAIL] A blocking item may carry a recommendation, which is shown but never required; an unknown raise or one targeting an unmarked run makes the gate exit 3, while raising an already blocking item changes nothing. These rules preserve evidence and fail closed.
 

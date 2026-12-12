@@ -46,14 +46,14 @@ The implementation attempt owns the scripts and tests below; the orchestrator al
 | `tests/test_kit.py` | Confirm the changed mechanism and dependencies travel together. |
 | `tests/test_ci.py` | Confirm the generated gate catalogue still runs the changed gate. |
 | `docs/WORKFLOW.md` | Explain the new obligations and old-run boundary. |
-| `docs/adr/0020-phase-1-research-swarm.md` | Orchestrator adds the dated amendment and corrects its missing change-log line. |
+| `docs/adr/0020-phase-1-research-swarm.md` | Orchestrator adds the dated amendment as an indented note under decisions 7 and 8, preserves their sentences, and corrects the missing change-log line. |
 | `docs/adr/0031-research-blocking-items-draft.md` | Orchestrator transfers this temporary draft into ADR 0020 and removes it before merge, as the maintainer chose. |
 | `plans/changes/archive/2026-11-06-research-swarm/spec.md` | Leave unchanged; the ADR amendment points to its historical criteria. |
 | `decisions/gates.yaml` | Orchestrator updates the research-handoff contract. |
 | `prompts/01-explore.md` | Orchestrator updates the research output contract. |
 | `prompts/01a-interview.md` | Orchestrator describes blocking, raised and recommended items. |
-| `prompts/02-spec.md` | Orchestrator updates the new-run answer obligation while retaining old-run rules. |
-| `prompts/research-swarm/judge.md` | Orchestrator requests complete classifications, grouping and recommendations. |
+| `prompts/02-spec.md` | Orchestrator updates the new-run answer obligation and tells the spec author to follow a recommendation or record a reasoned departure, while retaining old-run rules. |
+| `prompts/research-swarm/judge.md` | Orchestrator requests complete classifications, grouping and recommendations, with the blocking and doubt rule in criterion 18. |
 | `templates/spec.md` | Orchestrator aligns the research handoff instruction. |
 | `tools/claude-code/skills/handover/SKILL.md` | Orchestrator requires the recommendation review list in the handover. |
 | `.github/workflows/ci.yml` | Orchestrator regenerates from the gate catalogue if its generated output changes. |
@@ -61,8 +61,8 @@ The implementation attempt owns the scripts and tests below; the orchestrator al
 
 ## Build sequence
 
-1. Independently derive all existing candidate types before judge grouping; freeze a new-rule marker at run start and preserve the original reader and derivation for records without it. Require exactly one membership per decision candidate, valid references, ratings per normalized equal-text unit and recommendations distinct from every member question after normalization; a blocking member makes the fold blocking and fail closed on invalid or incomplete results. Keep class, neighbour, disagreement and cross-run items blocking. Keep disagreement evidence visible and never group across runs.
-2. Publish malformed judge results as incomplete with rejected partial evidence; on malformed stored records the gate exits 3. Persist and render validated groups; use the same validated representation for the gate and the handover review list. Count `research_raise` only in maintainer-answered records, allow that record to link the answer, reject unknown or old-run raises with exit 3, and leave an already blocking item unchanged. Preserve existing unmarked red examples; add new-rule examples for both ratings.
+1. Independently derive all existing candidate types before judge grouping; freeze a new-rule marker at run start and preserve the original reader and derivation for records without it. Require exactly one membership per decision candidate, valid references, one rating and at most one recommendation per resulting item after equal-text grouping and judge folds, with recommendations distinct from every member question after normalization and fail closed on invalid or incomplete results. Keep class, neighbour, disagreement and cross-run items blocking. Keep one disagreement item per claim set with each distinct summary once and never group across runs.
+2. Publish malformed judge results as incomplete with rejected partial evidence; on malformed stored records the gate exits 3. Persist and render validated groups; use the validated representation for the gate and report; the handover instruction requires copying the report’s recommendations into its review list. Count `research_raise` only in maintainer-answered records, allow that record to link the answer, reject unknown or old-run raises with exit 3, and leave an already blocking item unchanged. Preserve existing unmarked red examples; add new-rule examples for both ratings.
 3. Test old and new records, resumed runs, source mutations, presentation and kit travel. Measure once whether the judge packet accommodates all candidates (decisions Q-7, research item H-78); if not, stop and resolve capacity rather than truncate.
 4. After the accepted implementation attempt, the orchestrator edits held files, regenerates generated catalogue output through its existing entry point and updates the ledger. Amend ADR 0020 in the decision pull request; do not merge the temporary ADR draft.
 
@@ -78,10 +78,10 @@ python3 scripts/jobs.py start -- make verify
 - 2: not yet written tests/test_stage2_research_judge.py::test_recommended_item_requires_recommendation — an empty recommendation is accepted
 - 3: not yet written tests/test_research_handoff.py::test_unanswered_blocking_item_blocks — an unanswered blocking item passes
 - 4: not yet written tests/test_research_handoff.py::test_unanswered_recommendation_does_not_block — its missing answer alone fails
-- 5: not yet written tests/test_research_synthesis.py::test_recommendations_appear_in_report_and_handover — either presentation omits a recommendation
+- 5: not yet written tests/test_research_synthesis.py::test_recommendations_appear_in_report — the report omits a recommendation
 - 6: not yet written tests/test_research_handoff.py::test_raised_recommendation_requires_answer — a raised unanswered item passes
 - 7: not yet written tests/test_stage2_research_judge.py::test_folded_group_lists_all_sources — a source disappears
-- 8: not yet written tests/test_stage2_research_judge.py::test_group_preserves_disagreement — a disagreement disappears
+- 8: not yet written tests/test_stage2_research_judge.py::test_group_preserves_disagreement — identical claim sets produce multiple items, lose a distinct summary or repeat an identical summary
 - 9: not yet written tests/test_research_handoff.py::test_groups_never_cross_runs — a group combines runs
 - 10: not yet written tests/test_research_handoff.py::test_old_run_keeps_evidence_ids_and_obligations — an old record changes or an unanswered item passes
 - 11: not yet written tests/test_research_handoff.py::test_invalid_group_coverage_fails_closed — missing, duplicate or unknown sources pass
@@ -91,6 +91,8 @@ python3 scripts/jobs.py start -- make verify
 - 15: not yet written tests/test_research_handoff.py::test_non_decision_obligations_always_block — a class, neighbour, disagreement or cross-run obligation passes unanswered
 - 16: not yet written tests/test_research_handoff.py::test_pending_asks_exclude_recommendations — an unraised recommendation appears as an ask
 - 17: not a test — phase-6 review checks the missing ADR 0020 change-log line is present
+- 18: not a test — phase-6 review checks the judge prompt against each blocking and recommendation condition; an omitted condition fails
+- 19: not a test — phase-6 review checks the spec instructions require a reasoned departure; silence about a departure fails
 
 ## Out of scope
 
@@ -101,3 +103,4 @@ Do not change existing evidence, unrelated routing, libraries or error formats. 
 2026-12-12 18:28:20–18:31:42 UTC, 202 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-12 18:50:26–18:53:18 UTC, 172 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-12 19:13:21–19:15:11 UTC, 110 s — draft · attempt 2 · route codex-repair · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-12 21:59:06–22:01:15 UTC, 130 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
