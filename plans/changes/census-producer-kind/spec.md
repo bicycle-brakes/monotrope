@@ -66,3 +66,9 @@ None beyond the non-goals.
 ## Open decisions
 
 [DETAIL] The criteria use the record boundaries and trigger semantics settled in `decisions.md` (Flash spec round); naming them explicitly makes the regression cases reproducible without changing that settlement.
+
+[DETAIL] S-1: model attribution is read from the loaded value of `produced_by`, as the existing kind test reads it; where the field is written twice the later one counts, and reading every written copy is outside this change.
+
+[DETAIL] S-2: the regression cases for criteria 1 and 5 use the one combination that escapes today: a `model` key, no `kind: llm-session`, provenance other than `ai-drafted-reviewed` and no publication evidence.
+
+[DETAIL] S-3: the regression case for criterion 6 uses that same combination and asserts that `produced_by: missing publication program/date` is absent.
