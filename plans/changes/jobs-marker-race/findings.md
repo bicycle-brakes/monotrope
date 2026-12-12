@@ -81,3 +81,16 @@ Spec review commit: 55230a094d3acb57b94e8a82acceca6dbe0aafd5
 | S-3 | MINOR | SPEC | base | AC 6; Definition of Done, first bullet | Missing: whether the cleanup tests intercept the signal or send a real one. AC 6 needs a case where the reader returns a PID and the kill raises `ProcessLookupError`, and one where it raises `PermissionError`; the spec does not say how either state is produced. The only valid marker value it gives is `4321`. A cleanup test that plants it without replacing `os.kill` sends SIGKILL to whatever process holds that PID on the machine, and its result depends on whether one does, so it is not deterministic either. The implementer has to invent this rule. | Opus | in spec | — |
 
 Stage-2 call, 2026-12-12: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1610 files, 7773 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1610 files, 7774 commits, 12 rules.
+## Phase 2a — Opus 5.5, 2026-12-12
+
+Spec fingerprint: sha256:67cd12c511c711208ff8ccc1ccbe554d33addf4c9c97716d40f632be0fd64adb
+
+Spec review commit: fbdb65678f68dec9c790e574deee9c096d8532f6
+
+Opus reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
