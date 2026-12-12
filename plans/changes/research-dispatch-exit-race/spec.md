@@ -74,3 +74,7 @@ None beyond the non-goals.
 [DETAIL] One further dispatcher wait tick bounds the output-close check; an open pipe remains on the existing cancellation path, including its existing output-collection limits (decisions.md, FS-6 and FS-7).
 
 [DETAIL] The precedence test waits up to 30 seconds for the recorded-outcome callback: this preserves the settled bound and fails instead of hanging if the signal is missing. The wait and its expiry are reviewed in the diff.
+
+[DETAIL] SR-4: the exit check belongs to the stop only; a process that exits on its own after its allowance is spent, with no stop set, stays `timed-out` as today.
+
+[DETAIL] SR-5: whether the process has exited is checked before any further wait; one still running when the stop is observed stays `cancelled` even if it would exit a moment later, and the controlled-double test covers that case too.
