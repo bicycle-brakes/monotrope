@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-08
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-12
+updated: 2026-12-13
 supersedes: null
 superseded_by: null
 bead: coding-harness-vg9
@@ -957,11 +957,11 @@ context: |
 
 In the context of a spec that changes by the accepted rows of round 5, facing the rule that a further round needs the maintainer's grant, we decided to authorize round 6 (maintainer, relayed by the watch session), to review the changed spec once more, accepting that its `MAJOR` rows wait for him. — 2026-12-12
 
-## Q-47 · The orchestrator's answers to the MINOR and [AMBIGUITY] rows of round 5
+## Q-47 · The answers to the MINOR and [AMBIGUITY] rows of round 5
 
 asked: 2026-12-12
-answer: 'answered by the night session, as Q-42 leaves these rows to the orchestrator'
-answered_by: orchestrator
+answer: '"Ja, alle 12 bestätigen (Empfohlen)"'
+answered_by: maintainer
 status: answered
 context: |
   Topic: the 12 rows S-69, S-70, S-72 to S-74 and S-76 to S-82 of round 5.
@@ -1145,12 +1145,12 @@ In the context of a spec that changes by the accepted rows of round 8, facing th
 
 No MAJOR row. Five [AMBIGUITY] rows, settled together (lever one of bead coding-harness-4fvl), each in the reading that runs more checks: S-111 to S-115 as the detail lines of the spec say. One consequence the maintainer should know: with S-111, S-113 and S-114 read this way, a change to a low module of the map will often take the full check, so the relaxed rule relaxes less than the word suggests.
 
-## Q-57 · Open for the maintainer: whether he confirms Q-47
+## Q-57 · Whether he confirms Q-47
 
 asked: 2026-12-12
-answer: 'open — the night session''s recommendation; not the maintainer''s answer'
-answered_by: orchestrator
-status: open
+answer: '"Ja, alle 12 bestätigen (Empfohlen)"'
+answered_by: maintainer
+status: answered
 context: |
   Topic: criteria 1, 3, 5, 12, 15 and 19 of the spec name Q-47 as their basis; Q-47 holds the orchestrator's answers to the small rows of round 5. The gate `research-handoff` admits only maintainer-answered records as a basis and is red (6 findings), so no implementation attempt can be accepted. The night session added the references by hand in round 6 without running that gate.
   Intention: a criterion rests on what the maintainer answered.
@@ -1158,4 +1158,8 @@ context: |
   Recommendation: he confirms Q-47 — he confirmed its three open points in Q-51 — and it is recorded as answered by him; no further spec round is needed. Alternative: change the basis lines and grant round 10.
   Repository change: none until he answers.
   Architecture change: none.
+
+Answered on 2026-12-12 at 23:35 UTC (the watch session's clock reading) in its window and relayed by it; the night session did not hear the answer itself. The watch session states that it put the twelve answers of Q-47 (rows S-69, S-70, S-72 to S-74, S-76 to S-82) before him one by one in short form, that he asked to see them first and then confirmed. The answers of Q-47 were first written by the night session; from this confirmation on they are his. No further spec round.
+
+In the context of criteria that rested on answers only the night session had given, facing his confirmation or a change of the basis lines and a tenth round, we decided to confirm all twelve (maintainer, relayed by the watch session), so that every basis is his answer, accepting that he confirmed them after the spec had been reviewed. — 2026-12-12
 

@@ -4,7 +4,7 @@ category: adr
 status: proposed
 created: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-12
+updated: 2026-12-13
 owner: Data Architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-12-12"}
