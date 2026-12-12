@@ -35,8 +35,8 @@ On 2026-12-09 one full verification failed when the test observed the PID marker
 3. When the marker reader receives ASCII decimal digits representing a value greater than 1, with or without surrounding whitespace, it returns that integer.
    *Refuted by:* A planted marker containing `4321` or `4321\n` does not return 4321.
 4. When the descendant test waits for its marker, it proceeds only after the marker reader returns a PID.
-   *Refuted by:* An absent, empty or malformed marker lets the wait proceed.
-5. If cleanup receives no PID from the marker reader, it sends no signal to a marker-derived target.
+   *Refuted by:* Review of the test diff shows the wait proceeds on marker existence instead of a PID returned by the reader.
+5. If the shared module-level cleanup helper receives no PID from the marker reader, it sends no signal to a marker-derived target.
    *Refuted by:* Cleanup attempts a signal for an absent, unreadable or invalid marker.
 6. When cleanup receives a PID from the marker reader, it attempts the existing kill signal and suppresses `ProcessLookupError` and `PermissionError`.
    *Refuted by:* Cleanup omits the signal or either exception escapes and masks an earlier failure.
@@ -53,7 +53,7 @@ Production job launcher and containment code remain untouched because the observ
 
 ## Definition of Done
 
-- `make verify` green, including deterministic planted-marker and cleanup tests.
+- `make verify` green, including deterministic planted-marker tests and tests of the same module-level cleanup helper called by the descendant test’s `finally` block. Cleanup tests replace `os.kill` with a recorder that returns normally or raises `ProcessLookupError` or `PermissionError`; they send no real signal.
 - Documents, models and ADRs moved with code: none beyond this change's artifacts.
 - The protected areas untouched and the non-goals unbuilt, shown by the pull request's file list.
 - Bead: the pull request closes `coding-harness-iqe7`, and its last commit carries `Closes-Bead: coding-harness-iqe7`.
