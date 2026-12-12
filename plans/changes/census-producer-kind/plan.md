@@ -18,7 +18,7 @@ tags: [plan, research-census]
 # Plan — census-producer-kind
 
 ```text
-For you: Research that names a model cannot evade metadata checks by omitting or mislabeling the producer kind.
+For you: Research whose producer record has a `model` key cannot evade metadata checks by omitting or mislabeling the producer kind.
 Done when: The census reports the defects and its regression checks and verification pass.
 Appetite: 2 hours for phase 4, including repairs; stop at the limit.
 Not now: Changes to the metadata contract, adoption policy, publication reader or existing research.
