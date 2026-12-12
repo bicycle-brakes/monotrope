@@ -31,3 +31,11 @@ Nineteen rows of the cheap first round (deepseek-v4.1-flash, five passes), all t
 - **FS-3 · cleanup (F1-1, F1-2, F2-2, F3-1, F4-1):** the `finally` block reads through the same helper. Without a PID it sends no signal; with one it sends the signal as today and additionally lets a `PermissionError` pass, beside the `ProcessLookupError` it already lets pass. The job itself is still ended by the fixture, as today. A PID that was reused by another process between the test's failure and the cleanup is not detected, as today; the plan names that as a limit.
 - **FS-4 · what stays out (F4-3, F4-4):** no new assertion on the identity of the process behind the PID, and no change to `test_stop_targets_only_selected_job`, whose wait has the same shape. The non-goal stands; the handover and the bead carry the second point as an observation for a follow-up.
 - **FS-5 · the third criterion (F2-5):** it becomes a statement about what the change keeps: the two existing assertions — the PID is running before the stop and not running after it — stay in the test unchanged. It is refuted by a diff that removes or weakens either.
+
+## Spec-review round 1 (Opus) — settled by the orchestrator (2026-12-12)
+
+Three rows, none MAJOR, all taken; the redraft works them into the spec and round 2 reviews the result.
+
+- **S-1 · where the cleanup lives:** reading A. The cleanup is a module-level helper in `tests/test_jobs.py`; the `finally` block of `test_stop_reparented_session_descendant` calls it and holds no cleanup logic of its own, and the new cleanup tests call the same helper. This replaces the wording of FS-3 above ("the `finally` block reads through the same helper").
+- **S-2 · the wait:** the criterion that the test waits for a PID and not for the file names the diff as its evidence, as the criteria on the rename and on the kept assertions do. No further test.
+- **S-3 · signals in the cleanup tests:** the cleanup tests replace `os.kill` (pytest's `monkeypatch`) with a recorder that raises nothing, `ProcessLookupError` or `PermissionError` as the case needs. No cleanup test sends a real signal.
