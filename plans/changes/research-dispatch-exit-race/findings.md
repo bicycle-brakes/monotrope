@@ -432,3 +432,5 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-12: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1622 files, 7805 commits, 12 rules.
+
+Stage-2 call, 2026-12-12: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1622 files, 7810 commits, 12 rules.
