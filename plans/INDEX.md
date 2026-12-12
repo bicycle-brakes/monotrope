@@ -959,6 +959,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/phase6-mark-meaning/plan.md`](changes/phase6-mark-meaning/plan.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
 | [`changes/phase6-mark-meaning/research.md`](changes/phase6-mark-meaning/research.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
 | [`changes/phase6-mark-meaning/spec.md`](changes/phase6-mark-meaning/spec.md) | draft | none | 2026-12-09 | coding-harness-h9a7 |
+| [`changes/pi-pin-1-8-0/decisions.md`](changes/pi-pin-1-8-0/decisions.md) | draft | partial | 2026-12-10 | coding-harness-r2cn |
+| [`changes/pi-pin-1-8-0/findings.md`](changes/pi-pin-1-8-0/findings.md) | draft | none | 2026-12-10 | coding-harness-r2cn |
+| [`changes/pi-pin-1-8-0/plan.md`](changes/pi-pin-1-8-0/plan.md) | draft | partial | 2026-12-10 | coding-harness-r2cn |
+| [`changes/pi-pin-1-8-0/research.md`](changes/pi-pin-1-8-0/research.md) | draft | partial | 2026-12-10 | coding-harness-r2cn |
+| [`changes/pi-pin-1-8-0/spec.md`](changes/pi-pin-1-8-0/spec.md) | draft | partial | 2026-12-10 | coding-harness-r2cn |
 | [`changes/question-frontier/decisions.md`](changes/question-frontier/decisions.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/findings.md`](changes/question-frontier/findings.md) | draft | none | 2026-12-05 | coding-harness-e4zd |
 | [`changes/question-frontier/plan.md`](changes/question-frontier/plan.md) | draft | partial | 2026-12-05 | coding-harness-e4zd |
@@ -986,6 +991,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/review-scoped-recheck/plan.md`](changes/review-scoped-recheck/plan.md) | draft | none | 2026-12-08 | coding-harness-har2 |
 | [`changes/review-scoped-recheck/research.md`](changes/review-scoped-recheck/research.md) | draft | none | 2026-12-07 | coding-harness-har2 |
 | [`changes/review-scoped-recheck/spec.md`](changes/review-scoped-recheck/spec.md) | draft | none | 2026-12-08 | coding-harness-har2 |
+| [`changes/runner-call-time-limits/decisions.md`](changes/runner-call-time-limits/decisions.md) | draft | none | 2026-12-10 | coding-harness-yv9i.7 |
+| [`changes/runner-call-time-limits/findings.md`](changes/runner-call-time-limits/findings.md) | draft | none | 2026-12-10 | coding-harness-yv9i.7 |
+| [`changes/runner-call-time-limits/plan.md`](changes/runner-call-time-limits/plan.md) | draft | none | 2026-12-10 | coding-harness-yv9i.7 |
+| [`changes/runner-call-time-limits/research.md`](changes/runner-call-time-limits/research.md) | draft | none | 2026-12-10 | coding-harness-yv9i.7 |
+| [`changes/runner-call-time-limits/spec.md`](changes/runner-call-time-limits/spec.md) | draft | none | 2026-12-10 | coding-harness-yv9i.7 |
 | [`changes/runner-caller-profile/decisions.md`](changes/runner-caller-profile/decisions.md) | draft | none | 2026-12-05 | coding-harness-m77s |
 | [`changes/runner-caller-profile/findings.md`](changes/runner-caller-profile/findings.md) | draft | none | 2026-12-05 | coding-harness-m77s |
 | [`changes/runner-caller-profile/plan.md`](changes/runner-caller-profile/plan.md) | draft | none | 2026-12-05 | coding-harness-m77s |
