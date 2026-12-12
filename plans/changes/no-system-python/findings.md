@@ -224,3 +224,105 @@ Stage-2 call, 2026-12-12: implement · attempt 2 · route codex · endpoint open
 > FAILED tests/test_workflow_entry.py::test_workflow_start_missing_python_fails_without_fallback
 > 2 failed, 22 passed in 5.13s
 > ```
+
+Stage-2 call, 2026-12-12: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1632 files, 7852 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +16 -2
+> - `scripts/hooks/install_stamp_hook.py` +22 -4
+> - `scripts/hooks/stamp_staged.py` +10 -4
+> - `tests/test_commit_hook_stamp.py` +253 -5
+> - `tests/test_workflow_entry.py` +56 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: targeted verification, not the full `make verify`; result: red; test files `tests/test_check_criterion_ledger.py`, `tests/test_check_interview_minimums.py`, `tests/test_check_question_context.py`, `tests/test_commit_hook_stamp.py`, `tests/test_enqueue_pr.py`, `tests/test_explorer_reviewer_agents.py`, `tests/test_frontmatter_current.py`, `tests/test_leakcheck.py`, `tests/test_model_endpoints.py`, `tests/test_outcome_test.py`, `tests/test_question_frontier.py`, `tests/test_stage2_fail_fast.py`, `tests/test_stage2_go_access.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_stage2_session.py`, `tests/test_stage2_swarm.py`, `tests/test_templates.py`, `tests/test_workflow_entry.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); a fresh full `make verify` is still required before phase 6
+> - Runner targeted checks: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> F....................................................................... [  4%]
+> ........................................................................ [  9%]
+> ........................................................................ [ 14%]
+> ........................................................................ [ 18%]
+> ........................................................................ [ 23%]
+> ........................................................................ [ 28%]
+> ........................................................................ [ 33%]
+> ........................................................................ [ 37%]
+> ........................................................................ [ 42%]
+> ........................................................................ [ 47%]
+> ........................................................................ [ 52%]
+> ........................................................................ [ 56%]
+> ........................................................................ [ 61%]
+> ........................................................................ [ 66%]
+> ........................................................................ [ 71%]
+> ........................................................................ [ 75%]
+> ........................................................................ [ 80%]
+> ........................................................................ [ 85%]
+> ........................................................................ [ 90%]
+> ........................................................................ [ 94%]
+> ........................................................................ [ 99%]
+> ....                                                                     [100%]
+> =================================== FAILURES ===================================
+> ______________________ test_tracked_hook_calls_the_stamp _______________________
+> [gw4] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7000/popen-gw4/test_tracked_hook_calls_the_st0')
+>
+>     def test_tracked_hook_calls_the_stamp(tmp_path):
+>         # criterion 14, as behaviour (phase-6 R-2): the repository's own tracked hook, run by a real
+>         # commit, stamps a staged stale held document; no reading of shell text can pass this
+>         hook = REPO_ROOT / ".beads" / "hooks" / "pre-commit"
+>         text = hook.read_text(encoding="utf-8")
+> >       assert installer.has_invocation(text), f"{hook} lacks the installer's canonical block before the tracker step"
+> E       AssertionError: <repo>/.beads/hooks/pre-commit lacks the installer's canonical block before the tracker step
+> E       assert False
+> E        +  where False = <function has_invocation at 0x109e51620>('#!/usr/bin/env sh\n# Route the bare `bd` below through the pinned wrapper (tools/bd). Kept outside\n# the managed sec...n    _bd_exit=0\n  fi\n  if [ $_bd_exit -ne 0 ]; then exit $_bd_exit; fi\nfi\n# --- END BEADS INTEGRATION v1.1.2 ---\n')
+> E        +    where <function has_invocation at 0x109e51620> = installer.has_invocation
+>
+> tests/test_commit_hook_stamp.py:893: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_commit_hook_stamp.py::test_tracked_hook_calls_the_stamp - A...
+> 1 failed, 1515 passed in 325.42s (0:05:25)
+> ```
+
+Stage-2 call, 2026-12-12: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1632 files, 7856 commits, 12 rules.
+
+> Attempt 2 (codex) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; make the change the plan names
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> ................F.....                                                   [100%]
+> =================================== FAILURES ===================================
+> ______________________ test_tracked_hook_calls_the_stamp _______________________
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7003/popen-gw3/test_tracked_hook_calls_the_st0')
+>
+>     def test_tracked_hook_calls_the_stamp(tmp_path):
+>         # criterion 14, as behaviour (phase-6 R-2): the repository's own tracked hook, run by a real
+>         # commit, stamps a staged stale held document; no reading of shell text can pass this
+>         hook = REPO_ROOT / ".beads" / "hooks" / "pre-commit"
+>         text = hook.read_text(encoding="utf-8")
+> >       assert installer.has_invocation(text), f"{hook} lacks the installer's canonical block before the tracker step"
+> E       AssertionError: <repo>/.beads/hooks/pre-commit lacks the installer's canonical block before the tracker step
+> E       assert False
+> E        +  where False = <function has_invocation at 0x10a5b85e0>('#!/usr/bin/env sh\n# Route the bare `bd` below through the pinned wrapper (tools/bd). Kept outside\n# the managed sec...n    _bd_exit=0\n  fi\n  if [ $_bd_exit -ne 0 ]; then exit $_bd_exit; fi\nfi\n# --- END BEADS INTEGRATION v1.1.2 ---\n')
+> E        +    where <function has_invocation at 0x10a5b85e0> = installer.has_invocation
+>
+> tests/test_commit_hook_stamp.py:893: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_commit_hook_stamp.py::test_tracked_hook_calls_the_stamp - A...
+> 1 failed, 21 passed in 2.23s
+> ```

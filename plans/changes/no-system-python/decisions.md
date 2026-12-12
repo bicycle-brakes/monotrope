@@ -99,6 +99,20 @@ Answered on 2026-12-12 in the window of the watch session claude-mp and relayed 
 
 In the context of a command file the night session's permission mode would not let it edit, facing a choice about who makes the edit, we decided to have the prepared patch applied from the watch window (maintainer, relayed), to finish the change without loosening the night permissions, accepting a hand step on a held file that the pull request names. — 2026-12-12
 
+## Q-4 · Open for the maintainer: finish the implementation by hand
+
+asked: 2026-12-12
+answer: 'open — the night session''s recommendation; not the maintainer''s answer'
+answered_by: orchestrator
+status: open
+context: |
+  Topic: the implementation (job cb5891, both attempts) failed on one existing test, `tests/test_commit_hook_stamp.py::test_tracked_hook_calls_the_stamp`: it asks that the committed `.beads/hooks/pre-commit` holds the block the installer writes. The change alters that block; plan step 3 lets the orchestrator regenerate the held hook only after an accepted attempt, and the model may not edit it. No attempt can pass in that order.
+  Intention: finish the change; the spec is reviewed with no open row and the command file is committed.
+  Today: the last attempt stands uncommitted in the worktree `no-system-python-3`; the command-file tests pass there.
+  Recommendation: a hand finish, as on 2026-11-17 for pi-neutral-paths — the orchestrator takes the last attempt's changes unchanged, runs `.venv/bin/python scripts/hooks/install_stamp_hook.py`, runs the full check, commits only on green, and the pull request names both hand steps. The other way, a runner change that regenerates held files before its check, is a runner change and waits for the runner split.
+  Repository change: none until answered.
+  Architecture change: none.
+
 ## Opus round 2 — settled by the orchestrator (2026-12-12)
 
 Five rows, all taken; nothing here was run.
