@@ -34,14 +34,14 @@ The budget test means `tests/test_stage2.py::test_before_admission_execution_bud
    *Refuted by:* a reset to a fresh allowance after cheap work passes the check.
 2. When admission consumes controlled waiting time, the budget test checks that the protected gate's exact allowance excludes that wait.
    *Refuted by:* an allowance reduced by the simulated wait passes the check.
-3. While the budget test runs, attempts to sleep for real, start a real admission holder or start a real child raise an error.
-   *Refuted by:* any of those operations succeeds during the test.
+3. While the budget exercise runs, attempts to sleep for real, start a gate or holder process, or enter the real admission lock raise an error; the scheduler's own git and tool processes may run.
+   *Refuted by:* any forbidden operation succeeds during the exercise.
 4. When the budget test runs, it checks the selected cheap and protected commands in order with exactly one admission between them.
    *Refuted by:* a wrong, omitted, repeated or reordered command, or an omitted or repeated admission, passes the check.
-5. When a protected gate exceeds the remaining shared execution allowance, the budget test checks that verification fails.
-   *Refuted by:* an over-budget protected gate succeeds.
-6. When test-local doubles separately plant a reset allowance and a charged admission wait, persistent fault checks each expect the budget check to fail.
-   *Refuted by:* either fault passes its budget check, or its fault check is absent from the delivered suite.
+5. When a protected gate's scripted duration exceeds its correct remaining allowance but fits a fresh allowance, the launch double compares that duration with the allowance handed to it and the budget test checks that verification times out.
+   *Refuted by:* the gate succeeds with the correct remaining allowance, or a fixed timeout outcome hides a reset allowance.
+6. When test-local doubles separately plant a reset allowance and a charged admission wait before the real scheduler hands the allowance to the launch double, persistent fault checks each expect the whole budget exercise to fail.
+   *Refuted by:* either fault passes the exercise, the fault only changes recorded values after dispatch, or its fault check is absent from the delivered suite.
 
 ## Non-goals
 
@@ -49,13 +49,13 @@ Establishing the cause or frequency of the reported CI failure is separate follo
 
 ## Protected areas
 
-Production files, including `scripts/stage2.py` and `scripts/verify_run.py`, stay untouched, even temporarily: the recorded interview skip confines the fix to tests while the runner split is open. Test-local substitutions of clock, launch and admission functions are allowed at run time.
+Production files, including `scripts/stage2.py` and `scripts/verify_run.py`, stay untouched, even temporarily: the recorded interview skip confines the fix to tests while the runner split is open. Test-local substitutions of scheduler-module functions, including clock, launch and admission, are allowed at run time.
 
 ## Definition of Done
 
 - `make verify` and the targeted budget and persistent fault checks are green.
 - Documents changed with the test: this spec and `plan.md`; no ADR.
-- Protected areas and non-goals remain untouched, shown by the pull request's file list.
+- The orchestrator inspects the diff to confirm that other existing tests are unchanged, and the file list to check protected paths; the temporary-edit constraint also applies during implementation.
 - The pull request closes bead `coding-harness-q0l5` — flaky budget test — and its last commit carries `Closes-Bead: coding-harness-q0l5`.
 - Special runs: targeted budget and fault checks, with the tested commit named in the pull request body.
 
