@@ -1104,12 +1104,12 @@ In the context of a spec that changes by the accepted rows of round 7, facing th
 
 S-98: import statements are carried whole and the facade keeps the base file's imports. S-99: `effects` follows its definition, not the list of three modules. S-100: the statement that installs the facade's module class counts as forwarding. S-101: the architecture test compares the map with the tree. S-102: a selection that does not fit the targeted budget takes the full check. S-103: criterion 3 stays as the maintainer accepted it; the three forms of state it does not see are a limit of the test. S-104: a document link follows a moved constant, and such a slice changes further files, so it is no pure move and waits for the maintainer. One reading of the orchestrator's own under S-97: the generated plans index belongs to the change's documents.
 
-## Q-55 · Open for the maintainer: spec-review round 8
+## Q-55 · The rows of spec-review round 8
 
 asked: 2026-12-12
-answer: 'open — recommendations of the night session; not the maintainer''s answer'
-answered_by: orchestrator
-status: open
+answer: '"Alle annehmen, Runde 9 frei (Empfohlen)"'
+answered_by: maintainer
+status: answered
 context: |
   Topic: spec-review round 8 (job 4ad448, Opus, 2026-12-12): 6 rows S-105 to S-110, of which 2 MAJOR, 3 [AMBIGUITY], 1 MINOR. MAJOR rows of the rounds before: 11 (round 5), 5 (round 6), 3 (round 7), 2 now. The spec is not edited until he has answered and granted a further round.
   Intention: no behaviour test is skipped by the relaxed check, and a cut is enqueued without him only on evidence that can go red.
@@ -1121,4 +1121,23 @@ context: |
   The orchestrator's own, settled with the other small rows once he has answered: S-107 a selection of more than half of the tests of tests/test_stage2.py takes the full check; S-109 a string that equals a definition name counts as naming it, a mention inside a longer text does not; S-110 the compatibility test lands with the first decision pull request.
   Repository change: none until he answers; then criteria 4, 8, 12, 13 and 15 change, and a further spec-review round needs his grant.
   Architecture change: none.
+
+Answered on 2026-12-12 about 22:20 UTC in the window of the watch session claude-mp (the time is the watch session's statement) and relayed by it; the night session did not hear the answer itself.
+
+In the context of a relaxed check that could skip tests and evidence scripts that could not fail, facing a proposal per row, we decided to take the three proposals (maintainer, relayed by the watch session), so that the selection covers every test file that loads the runner, both scripts are proven on planted faults and only a boundary change needs his confirmation of the map, accepting a larger first decision pull request. — 2026-12-12
+
+## Q-56 · Further spec-review round 9
+
+asked: 2026-12-12
+answer: 'authorized — "Alle annehmen, Runde 9 frei (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: eight spec-review rounds have run for runner-modules (round 8: job 4ad448, Opus, 6 rows S-105 to S-110); the spec changes by the answer to Q-55. A further round runs only with the maintainer's grant.
+  Intention: review the spec once more after the three accepted rows and the orchestrator's answers to the 3 small rows are written into the criteria.
+  Today: the grant was given in the window of the watch session claude-mp on 2026-12-12 and relayed by it; the night session did not hear it itself. MAJOR rows of round 9 go to him.
+  Repository change: none; this entry only grants the round.
+  Architecture change: none.
+
+In the context of a spec that changes by the accepted rows of round 8, facing the rule that a further round needs the maintainer's grant, we decided to authorize round 9 (maintainer, relayed by the watch session), to review the changed spec once more, accepting that its `MAJOR` rows wait for him. — 2026-12-12
 
