@@ -34,7 +34,7 @@ The research handoff requires a maintainer answer for every item, including repe
 
 ## Decision
 
-Propose amending ADR 0020: the judge classifies every new-run handoff item as blocking or recommended, folds equivalents only within a run with source traceability, and makes disagreements visible. Blocking and maintainer-raised items require a linked answer; recommended items carry recommendations in the report and handover review list. Invalid or incomplete coverage cannot release an item. Runs already started before the decision takes effect keep their existing evidence, identifiers and answer requirements.
+Propose amending ADR 0020: the judge classifies new-run decision items as blocking or recommended in its existing reconciliation answer, folds equivalents only within a run with source traceability, and makes disagreements visible. Blocking and maintainer-raised items require a linked answer; recommended items carry recommendations in the report and handover review list. Invalid or incomplete coverage cannot release an item. Class, neighbour, disagreement and cross-run items remain blocking. A runner records the new contract at run start; runs without that marker keep their existing evidence, identifiers and answer requirements. Malformed results prevent publication or make the gate unable to measure.
 
 ## Consequences
 

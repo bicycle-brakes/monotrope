@@ -28,11 +28,11 @@ Chosen: the judge classifies and groups; the maintainer chose this responsibilit
 
 ## Interfaces
 
-The runner supplies the judge all independently derived candidate identities and evidence; the judge returns a complete grouping, ratings and recommendations. The runner validates that response, and the gate independently reconstructs candidates and validates the persisted result. The report and handover reader expose recommended items to the maintainer; an explicit maintainer record raises an item or answers a blocking item.
+The runner supplies the judge all independently derived candidate identities and evidence; its existing reconciliation answer returns decision-item groups, ratings and recommendations without another model call. Class, neighbour, disagreement and cross-run obligations remain blocking. The runner validates that response, and the gate independently reconstructs candidates and validates the persisted result. The report and handover reader expose recommended items to the maintainer; an explicit maintainer record raises an item or answers a blocking item.
 
 ## Data model
 
-New-run structured reconciliation records group source identities, a blocking/recommended rating and, for recommended items, a nonempty recommendation. Each candidate belongs to exactly one group; unknown, missing and repeated identities are invalid. The runner writes the versioned run record; the existing shared reader supplies both gate and presentations. Historical records retain their original format and derivation. A maintainer-authored structured record identifies a raised item; it is not a model waiver.
+New-run structured reconciliation records group source identities, a blocking/recommended rating and, for recommended items, a nonempty recommendation. Each candidate belongs to exactly one group; unknown, missing and repeated identities are invalid. The runner writes the versioned run record; the existing shared reader supplies both gate and presentations. A new-rule marker is frozen at run start; records without it retain their original format and derivation. The shared derivation accepts validated judge groups and ratings, preserving exact inventory comparison; invalid records prevent publication or make the gate exit 3. A decision record names raised items under `research_raise`; a linked maintainer answer resolves the obligation.
 
 ## ADR draft
 
@@ -51,7 +51,7 @@ flowchart LR
 
 **Added**
 
-- Judge ratings, grouping and recommendations with complete source coverage.
+- Judge ratings, grouping and recommendations with complete source coverage, preserving each source, claim and summary.
 
 **Changed**
 

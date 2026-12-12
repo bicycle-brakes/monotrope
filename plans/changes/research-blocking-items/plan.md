@@ -48,7 +48,7 @@ The implementation attempt owns the scripts and tests below; the orchestrator al
 | `docs/WORKFLOW.md` | Explain the new obligations and old-run boundary. |
 | `docs/adr/0020-phase-1-research-swarm.md` | Orchestrator adds the dated amendment and corrects its missing change-log line. |
 | `docs/adr/0031-research-blocking-items-draft.md` | Orchestrator transfers this temporary draft into ADR 0020 and removes it before merge, as the maintainer chose. |
-| `plans/changes/archive/2026-11-06-research-swarm/spec.md` | Add a historical pointer without rewriting its criteria. |
+| `plans/changes/archive/2026-11-06-research-swarm/spec.md` | Leave unchanged; the ADR amendment points to its historical criteria. |
 | `decisions/gates.yaml` | Orchestrator updates the research-handoff contract. |
 | `prompts/01-explore.md` | Orchestrator updates the research output contract. |
 | `prompts/01a-interview.md` | Orchestrator describes blocking, raised and recommended items. |
@@ -61,8 +61,8 @@ The implementation attempt owns the scripts and tests below; the orchestrator al
 
 ## Build sequence
 
-1. Independently derive all existing candidate types before judge grouping; use versioned new-run records and preserve the original reader and derivation for runs started before the decision takes effect. Require exactly one membership per candidate, valid references and nonempty recommendations; fail closed on invalid or incomplete results. Keep disagreement evidence visible and never group across runs.
-2. Persist and render validated groups; use the same validated representation for the gate and the handover review list. Record a maintainer's explicit raise against a run and item in the existing structured decision record; require an answer for it. Preserve all existing red examples as blocking fixtures.
+1. Independently derive all existing candidate types before judge grouping; freeze a new-rule marker at run start and preserve the original reader and derivation for records without it. Require exactly one membership per decision candidate, valid references, one rating per group and recommendations naming an option distinct from the question; reject conflicting ratings and fail closed on invalid or incomplete results. Keep class, neighbour, disagreement and cross-run items blocking. Keep disagreement evidence visible and never group across runs.
+2. Reject malformed judge results before publication; on malformed stored records the gate exits 3. Persist and render validated groups; use the same validated representation for the gate and the handover review list. Record a maintainer's explicit raise against a run and item under `research_raise` in a decision record; require an answer for it. Preserve all existing red examples as blocking fixtures.
 3. Test old and new records, resumed runs, source mutations, presentation and kit travel. Measure once whether the judge packet accommodates all candidates (decisions Q-7, research item H-78); if not, stop and resolve capacity rather than truncate.
 4. After the accepted implementation attempt, the orchestrator edits held files, regenerates generated catalogue output through its existing entry point and updates the ledger. Amend ADR 0020 in the decision pull request; do not merge the temporary ADR draft.
 
@@ -88,6 +88,8 @@ python3 scripts/jobs.py start -- make verify
 - 12: not a test — phase-6 review checks the ADR amendment and unchanged historical criteria with pointer
 - 13: not a test — phase-6 review compares the gate catalogue and instructions with criteria 3–6
 - 14: tests/test_research_handoff.py::test_a_lost_research_decision_turns_the_gate_red — a previously blocking lost decision passes
+- 15: not yet written tests/test_research_handoff.py::test_non_decision_obligations_always_block — a class, neighbour, disagreement or cross-run obligation passes unanswered
+- 16: not yet written tests/test_research_handoff.py::test_pending_asks_exclude_recommendations — an unraised recommendation appears as an ask
 
 ## Out of scope
 
@@ -96,3 +98,4 @@ Do not change existing evidence, unrelated routing, libraries or error formats. 
 ## Time used
 
 2026-12-12 18:28:20–18:31:42 UTC, 202 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-12 18:50:26–18:53:18 UTC, 172 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
