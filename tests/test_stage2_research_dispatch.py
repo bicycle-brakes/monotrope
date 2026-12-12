@@ -350,7 +350,8 @@ def test_security_exit_overrides_incomplete_exit():
 
     def gate(slot):
         if slot.slot_id == "bad":
-            # Refuse only once the failing sibling's outcome is recorded: a stop would cancel it.
+            # Refuse only once the failing sibling's outcome is recorded: a stop while it still runs
+            # would cancel it.
             waited.append(fails_recorded.wait(timeout=30))
             return m.GateVerdict(blocked=True, record={"leak": "BLOCK"})
         return h.gate(slot)
@@ -367,6 +368,89 @@ def test_security_exit_overrides_incomplete_exit():
     assert waited == [True], "timed out after 30 s waiting for the terminal outcome of 'fails'"
     assert by_id(result)["fails"].outcome == "failed"
     assert result.exit_code == 2
+
+
+class StopDuringFirstWait:
+    """Process double: its first ``communicate`` raises the stop and times out.
+
+    ``exit_code`` is what ``poll`` reports afterwards; ``None`` means still running. A running
+    double would hand out its output on any further wait, as a child about to exit would.
+    No real process stands behind it, so signals are only recorded.
+    """
+
+    def __init__(self, stop, *, exit_code, output_open=False):
+        self.stop = stop
+        self.exit_code = exit_code
+        self.output_open = output_open
+        self.returncode = None
+        self.events = []
+        self.timeouts = []
+
+    def communicate(self, timeout=None):
+        self.events.append("communicate")
+        self.timeouts.append(timeout)
+        first = len(self.timeouts) == 1
+        if first:
+            self.stop.set()
+        # An open output never closes before the cancellation path has signalled.
+        if first or (self.output_open and signal.SIGTERM not in self.events):
+            raise subprocess.TimeoutExpired("double", timeout)
+        if self.returncode is None:
+            self.returncode = self.exit_code if self.exit_code is not None else 0
+        return "double-out", "double-err"
+
+    def poll(self):
+        self.returncode = self.exit_code if self.returncode is None else self.returncode
+        return self.returncode
+
+    def wait(self, timeout=None):
+        self.events.append("wait")
+        assert timeout is not None
+        if self.returncode is None:
+            self.returncode = -signal.SIGTERM
+        return self.returncode
+
+    def send_signal(self, sig):
+        self.events.append(sig)
+
+
+def dispatch_double(monkeypatch, **behaviour):
+    m = module()
+    stop = threading.Event()
+    proc = StopDuringFirstWait(stop, **behaviour)
+    # The double has no process group: every signal must reach its recording send_signal.
+    monkeypatch.setattr(m, "_own_group", lambda _proc: False)
+    result = m.dispatch(
+        [make_slot("a")], gate=Harness().gate, launcher=lambda _slot, _allowance: proc, stop=stop, grace=0.5
+    )
+    return m, proc, by_id(result)["a"]
+
+
+@pytest.mark.parametrize(("exit_code", "outcome"), [(0, "ok"), (3, "failed")])
+def test_stop_preserves_already_exited_child_outcome(monkeypatch, exit_code, outcome):
+    m, proc, got = dispatch_double(monkeypatch, exit_code=exit_code)
+    assert (got.outcome, got.returncode, got.started) == (outcome, exit_code, True)
+    assert (got.stdout, got.stderr) == ("double-out", "double-err")
+    assert proc.events == ["communicate", "communicate"]  # never signalled
+    assert proc.timeouts == [m.TICK, m.TICK]
+
+
+def test_stop_cancels_child_still_running_at_observation(monkeypatch):
+    _, proc, got = dispatch_double(monkeypatch, exit_code=None)
+    assert got.outcome == "cancelled" and got.started is True
+    assert got.returncode == -signal.SIGTERM
+    assert got.stdout == "double-out"
+    # No further wait between observing a running child and stopping it.
+    assert proc.events == ["communicate", signal.SIGTERM, "wait", "communicate"]
+
+
+def test_stop_cancels_exited_leader_with_open_output(monkeypatch):
+    m, proc, got = dispatch_double(monkeypatch, exit_code=0, output_open=True)
+    assert got.outcome == "cancelled" and got.started is True
+    assert got.returncode == 0
+    assert got.stdout == "double-out"  # collected by the cancellation path
+    assert proc.events == ["communicate", "communicate", signal.SIGTERM, "wait", "communicate"]
+    assert proc.timeouts[:2] == [m.TICK, m.TICK]  # one bounded tick, then the existing path
 
 
 def test_ordinary_failure_lets_siblings_finish_without_retry():

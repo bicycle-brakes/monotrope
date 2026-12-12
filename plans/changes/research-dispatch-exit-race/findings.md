@@ -461,3 +461,31 @@ Spec review commit: 40865bfc64feea90e3fa37bd1578d742ac8b3e89
 |---|---|---|---|---|---|---|---|---|
 | SR-4 | MINOR | SPEC | base | spec.md, Definition of Done, third point; Non-goals ("Timeout classification without a stop") | This evidence cannot go red for two of the three non-goals. The pull request's file list is meant to show that the non-goals stay unbuilt. Timeout classification lives in `supervise()` in `scripts/stage2_research_dispatch.py`, and the other timing-dependent tests live in `tests/test_stage2_research_dispatch.py`. Criteria 1 and 8 already require changes to both files, so the list looks the same whether or not those non-goals are breached. Refuting case: a process exits on its own, its wait tick times out, its allowance is spent and no stop is set. Today that is `timed-out`. Stop and allowance expiry share one branch (`if cancelled or clock() - began >= allowance`), so a build that puts the new exit check on the whole branch records `ok` or `failed` instead. No acceptance criterion names this case, and the existing timed-out tests in that file use children that sleep 30 or 60 seconds, so they stay green. | Opus | open | — |
 | SR-5 | MINOR | SPEC | base | spec.md, criterion 2 (first half) and criterion 11 | The "still running" half of criterion 2 can be refuted on paper, but no test the spec requires would go red. Refuting case: the process is still running when the stop is observed and exits with code 0 about 20 ms later. Criterion 2 demands the stop path and `cancelled`. A build that gives every stopped child one more wait tick, without first checking that it has exited, records `ok` and sends no signal. That build passes both cases of criterion 11: the already exited process is recorded by its exit, and the one with open output is cancelled. It also passes the existing stop tests in `tests/test_stage2_research_dispatch.py`: the children whose `cancelled` outcome they assert sleep 30 or 60 seconds, and the test with a 0.3-second child asserts only the exit code. This is the case Q-1 and ADR 0020, decision 9, keep as `cancelled`. | Opus | open | — |
+
+Stage-2 call, 2026-12-12: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1622 files, 7823 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `plans/changes/research-dispatch-exit-race/plan.md` +5 -5
+> - `scripts/stage2_research_dispatch.py` +24 -11
+> - `tests/test_stage2_research_dispatch.py` +84 -1
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed no file; ruff check left findings without a safe fix or a file that does not parse.
+> - Runner cheap checks before post-run verification: `.venv/bin/ruff check` exited 1
+> tests/test_stage2_research_dispatch.py:406:20: ARG002 Unused method argument: `timeout`
+>     |
+> 404 |         return self.returncode
+> 405 |
+> 406 |     def wait(self, timeout=None):
+>     |                    ^^^^^^^ ARG002
+> 407 |         self.events.append("wait")
+> 408 |         if self.returncode is None:
+>     |
+>
+> Found 1 error.
+> ```
+
+Stage-2 call, 2026-12-12: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1622 files, 7823 commits, 12 rules.
