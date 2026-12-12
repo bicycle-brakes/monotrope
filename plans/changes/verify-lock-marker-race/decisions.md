@@ -30,3 +30,9 @@ reason: bounded test bug with a measured cause the exploration did not see — o
 - **FS-2 · the test that can fail (F1-5, F2-2, F3-2, F4-3, F5-1, MAJOR):** the change adds a regression test in the same file that runs the real probe body and makes the publication observable between its steps, by code the test itself puts in front of the body, without any switch in production code. It asserts that the destination is absent or complete at every such step and holds the probe's process ID at the end, and it fails against the present direct write.
 - **FS-3 · what "retain" means (F2-3, MAJOR):** no existing test function, wait or assertion in the file is edited; criterion 2 is refuted by a diff that does.
 
+## Opus round 1 — settled by the orchestrator (2026-12-12)
+
+Three MINOR rows, all taken; nothing here was run.
+
+- **FS-4 (S-1 to S-3 together):** the orchestrator reads the diff and checks that no existing test function, wait or assertion changed, because the file list cannot show it; the regression fails when it did not observe the step that creates the destination; the twenty load runs and the unexplained failure of 2026-10-31 move to bead coding-harness-0n19, which the pull request names.
+
