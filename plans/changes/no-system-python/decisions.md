@@ -35,3 +35,16 @@ Twenty-four rows of the cheap first round (deepseek-v4.1-flash, five passes), al
 - **FS-7 · the regression check (F1-5):** one test holds the list of files in scope and the exceptions of FS-4 and FS-5 by file and wording. It fails on a command that begins with the token `python3` in a code span, a code block or a Make recipe of those files; a path such as `.venv/bin/python3` and running prose do not count. For the hook it reads both the installer's block text and the tracked `.beads/hooks/pre-commit`.
 
 Decided here without the maintainer and listed for him in the handover: FS-2's limit to framework checkouts, and FS-3 (an environment that cannot measure still lets the commit through).
+
+## Spec-review round 1 (Opus) — lane parked for the maintainer (2026-12-12)
+
+Fourteen rows (job 20261212T004320Z-4604c7): 3 MAJOR, 6 ambiguity, 5 MINOR. The orchestrator settles none of them: the three MAJOR rows and row S-3 decide what this change is, and they are the maintainer's. The spec is not edited until he has answered.
+
+What the review shows: the change is larger than the class `bounded` the orchestrator gave it at night. Moving the documented commands and the Make recipes reaches CI, four existing test files, text that travels with the kit, and needles in `tests/test_stage2.py`.
+
+Questions, each with the orchestrator's recommendation:
+
+1. **Slice (S-6, S-7, S-8, S-1, S-2, S-5, S-10, S-12, S-13, S-14).** Recommended: this change keeps only the commit hook and the `/workflow-start` command — the two places that failed on 2026-12-10 — and the documented commands and Make recipes become a second change with its own interview. Reasons: CI is a framework checkout without `.venv` and at least one test there runs a Make target (S-6); four test files hand the recipes a fake `python3` through PATH, and one of them would start the real archiver with `--write` (S-7); `prompts/` and `docs/WORKFLOW.md` travel with the kit, where an instance may have no `.venv` (S-8); the needles for the `stage2.py` commands sit in `tests/test_stage2.py`, which the runner split rewrites mechanically (S-2).
+2. **What is a framework checkout for the hook (S-3, S-4).** The guard's two-file test also matches the instance `lakeswitch-ai`, as this repository's documents describe it; the hook would refuse commits there and name `make venv`, although the Makefile does not travel. Recommended: the hook fails closed only where the Makefile with a `venv` target stands in the worktree root; elsewhere it keeps today's block.
+3. **The other hooks (S-9).** The PreToolUse policy hook, the session-start hook and the `tools/bd` call start repository scripts with the `python3` on PATH. Recommended: in scope of the first slice, since the maintainer's goal names "hooks and skills".
+4. **The docstring of `stamp_staged.py` (S-11).** Recommended: it moves with the behaviour, in the first slice.
