@@ -974,9 +974,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/research-currency/spec.md`](changes/research-currency/spec.md) | draft | partial | 2026-10-05 | coding-harness-pu9 |
 | [`changes/research-dispatch-exit-race/decisions.md`](changes/research-dispatch-exit-race/decisions.md) | draft | none | 2026-12-12 | coding-harness-9yjt |
 | [`changes/research-dispatch-exit-race/findings.md`](changes/research-dispatch-exit-race/findings.md) | draft | none | 2026-12-12 | coding-harness-9yjt |
-| [`changes/research-dispatch-exit-race/plan.md`](changes/research-dispatch-exit-race/plan.md) | draft | done | 2026-12-12 | coding-harness-9yjt |
+| [`changes/research-dispatch-exit-race/plan.md`](changes/research-dispatch-exit-race/plan.md) | draft | none | 2026-12-12 | coding-harness-9yjt |
 | [`changes/research-dispatch-exit-race/research.md`](changes/research-dispatch-exit-race/research.md) | draft | none | 2026-12-12 | coding-harness-9yjt |
-| [`changes/research-dispatch-exit-race/spec.md`](changes/research-dispatch-exit-race/spec.md) | draft | done | 2026-12-12 | coding-harness-9yjt |
+| [`changes/research-dispatch-exit-race/spec.md`](changes/research-dispatch-exit-race/spec.md) | draft | none | 2026-12-12 | coding-harness-9yjt |
 | [`changes/review-fewer-rounds/decisions.md`](changes/review-fewer-rounds/decisions.md) | draft | none | 2026-11-09 | coding-harness-3rtn |
 | [`changes/review-fewer-rounds/design.md`](changes/review-fewer-rounds/design.md) | draft | none | 2026-11-10 | coding-harness-3rtn |
 | [`changes/review-fewer-rounds/findings.md`](changes/review-fewer-rounds/findings.md) | draft | none | 2026-11-10 | coding-harness-3rtn |

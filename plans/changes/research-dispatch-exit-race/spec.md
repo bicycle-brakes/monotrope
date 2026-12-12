@@ -1,7 +1,7 @@
 ---
 title: "Spec — research-dispatch-exit-race"
 status: draft
-implementation_status: done
+implementation_status: none
 date: 2026-12-12
 last_reviewed: 2026-12-12
 updated: 2026-12-12
