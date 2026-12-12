@@ -345,18 +345,26 @@ def test_queue_wait_counts_against_total_and_child_times_out_at_allowance():
 def test_security_exit_overrides_incomplete_exit():
     m = module()
     h = Harness()
+    fails_recorded = threading.Event()
+    waited = []
 
     def gate(slot):
         if slot.slot_id == "bad":
-            time.sleep(0.2)  # let the failing sibling finish first
+            # Refuse only once the failing sibling's outcome is recorded: a stop would cancel it.
+            waited.append(fails_recorded.wait(timeout=30))
             return m.GateVerdict(blocked=True, record={"leak": "BLOCK"})
         return h.gate(slot)
+
+    def on_terminal(slot, _result):
+        if slot.slot_id == "fails":
+            fails_recorded.set()
 
     slots = [
         make_slot("fails", order=(1, "a"), script="import sys;sys.exit(3)"),
         make_slot("bad", order=(1, "b")),
     ]
-    result = m.dispatch(slots, gate=gate, launcher=h.launcher)
+    result = m.dispatch(slots, gate=gate, launcher=h.launcher, on_terminal=on_terminal)
+    assert waited == [True], "timed out after 30 s waiting for the terminal outcome of 'fails'"
     assert by_id(result)["fails"].outcome == "failed"
     assert result.exit_code == 2
 
