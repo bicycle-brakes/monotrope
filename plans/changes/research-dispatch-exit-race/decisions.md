@@ -57,3 +57,11 @@ context: |
 Answered on 2026-12-12 in the window of the watch session claude-mp and relayed by it; the night session had received it by 12:49 UTC and did not hear it itself. The answer goes against the recommendation the night session had given, as the watch session stated.
 
 In the context of a slot outcome that could say `cancelled` for a child that had finished, facing a choice between leaving production code alone and correcting the record, we decided to let an already ended child keep its own outcome (maintainer, relayed by the watch session, against the night session's recommendation), so that the record shows what happened, accepting a wider change with a new spec and spec review. — 2026-12-12
+
+## Opus round of the widened spec — settled by the orchestrator (2026-12-12)
+
+Three rows (SR-1 to SR-3), all taken, within the maintainer's answer Q-1 and by the narrower reading where it left room. Nothing here was run.
+
+- **FS-6 · when a child has "already ended" (SR-1):** its process has exited and its output closes within one further tick of the dispatcher's wait. A leader that has exited while something in its group still holds the output open counts as still running and is stopped and recorded `cancelled`, as today and as ADR 0020, decision 9, asks.
+- **FS-7 · cleanup and output (SR-2):** nothing new is built. The `cancelled` path stops, reaps and collects output as today; the path that records the child's own exit is the existing normal-exit path, which signals nothing.
+- **FS-8 · the test (SR-3):** a required criterion. A stand-in process whose first wait times out after it has exited, with the stop set, is recorded `ok` or `failed` with its return code and output; the counterpart whose output does not close is recorded `cancelled`. Both fail on the current dispatcher or on a build that ignores FS-6.
