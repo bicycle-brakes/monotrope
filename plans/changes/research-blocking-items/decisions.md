@@ -290,12 +290,12 @@ context: |
 
 In the context of a runner that stops after three rounds, facing the need for one more review of the final draft, we decided to authorize round 4 (maintainer, relayed by the watch session), to review the changed spec, accepting that its MAJOR rows wait for him. — 2026-12-12
 
-## Q-10 · Open for the maintainer: the one MAJOR row of spec-review round 4
+## Q-10 · The one MAJOR row of spec-review round 4
 
 asked: 2026-12-12
-answer: 'open — the night session''s recommendation; not the maintainer''s answer'
-answered_by: orchestrator
-status: open
+answer: '"Neues Kriterium + Runde 5"'
+answered_by: maintainer
+status: answered
 context: |
   Topic: spec-review round 4 (job 317be7, Opus, 2026-12-12): 8 rows SR-22 to SR-29, one of them MAJOR (SR-23): no criterion says what the dated amendment of ADR 0020 must state, so a note that only points at the old criteria would pass. The 7 small rows are answered by detail lines.
   Intention: the ADR must state the rule that the gate enforces.
@@ -303,4 +303,23 @@ context: |
   Recommendation: carry SR-23 into the plan instead of a further round: the amendment states which items may be recommended (FS-1), the blocking rule (FS-15), which runs keep the old contract (FS-5) and how an item is raised (FS-12); the final review checks it and he reads the amendment before merging. Alternative: a new criterion and round 5.
   Repository change: none until he answers.
   Architecture change: none.
+
+Answered on 2026-12-12 shortly before 23:23 UTC in the window of the watch session claude-mp (the time is bounded by the night session's clock reading) and relayed by it; the night session did not hear the answer itself. He took the alternative, not the recommendation.
+
+In the context of an amendment no criterion bound to say anything, facing a plan note or a checkable criterion, we decided on a criterion and a further round (maintainer, relayed by the watch session), against the recommendation, so that a missing statement in ADR 0020 can turn a check red, accepting one more review round. — 2026-12-12
+
+## Q-11 · Further spec-review round 5
+
+asked: 2026-12-12
+answer: 'authorized — "Neues Kriterium + Runde 5"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the spec gains criterion 20 on what the ADR 0020 amendment states; a further round runs only with the maintainer's grant.
+  Intention: review the spec with the new criterion.
+  Today: the grant was given in the window of the watch session claude-mp and relayed by it; the night session did not hear it itself. MAJOR rows of round 5 go to him.
+  Repository change: none; this entry only grants the round.
+  Architecture change: none.
+
+In the context of a spec changed by his answer to Q-10, facing the rule that a further round needs his grant, we decided to authorize round 5 (maintainer, relayed by the watch session), to review the new criterion, accepting that its MAJOR rows wait for him. — 2026-12-12
 

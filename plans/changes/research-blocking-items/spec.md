@@ -92,6 +92,9 @@ On the baseline 02ce5ab325f4, the shared inventory and gate require an answer to
 19. When a spec author uses an unanswered recommendation, the author follows it or records the departure and its reason in the spec's Open decisions.
     *Refuted by:* A spec departs from an unanswered recommendation without recording the departure and reason.
     *Basis:* `decisions.md#Q-2`
+20. When the decision pull request amends ADR 0020, the amendment states four things, each in a sentence that starts with its label: `Releasable items:` only an item of reason `decision` may be rated `recommended`, and class, neighbour, disagreement and cross-run items always block; `Blocking rule:` the rule of criterion 18; `Earlier runs:` a run without the new-rule marker keeps the old answer requirement; `Raising:` the maintainer raises a recommended item through `research_raise` in a maintainer-answered record.
+    *Refuted by:* A test that reads ADR 0020 finds one of the four labelled sentences absent from the dated amendment, or one that does not name what this criterion names for it.
+    *Basis:* `decisions.md#Q-10`
 
 ## Non-goals
 

@@ -93,6 +93,7 @@ python3 scripts/jobs.py start -- make verify
 - 17: not a test — phase-6 review checks the missing ADR 0020 change-log line is present
 - 18: not a test — phase-6 review checks the judge prompt against each blocking and recommendation condition; an omitted condition fails
 - 19: not a test — phase-6 review checks the spec instructions require a reasoned departure; silence about a departure fails
+- 20: not yet written tests/test_research_handoff.py::test_adr_amendment_states_the_rule — a missing or hollow labelled sentence passes
 
 ## Out of scope
 
