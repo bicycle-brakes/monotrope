@@ -31,9 +31,9 @@ Starts unless you say stop.
 ## Steps
 
 1. Keep the confirmed boundaries and the map in `design.md` current with the accepted rows of round 5: add the clock module and the module of the atomic write and append (with the path and Pi constants, `decisions.md#Q-47`), and assign the definitions that pass `sys.modules[__name__]` to the facade.
-2. First decision pull request: the runner ADR, `scripts/stage2_module_map.yaml`, `tests/test_runner_modules_contract.py` (facade compatibility, acyclic imports with reported levels, unlisted `scripts/stage2_*.py`, size warning, the rules for `*_core.py`) and the widening of the guards that scan only `scripts/stage2.py` to every module of the map. Recheck the ADR number when opening it.
-3. Second decision pull request: targeted selection for a change to moved modules (stop at the facade, run the module's test file and every test in `tests/test_stage2.py` that names one of its functions; effect modules, the errors module and the map keep the full check), with the amendment of `docs/adr/0025-targeted-check-after-repair.md` and `docs/WORKFLOW.md`.
-4. First move, `stage2_findings`: commit the rename script and the whole-file syntax-tree comparison under `scripts/`, move the assigned definitions, write every read of a moved name as `<module>.<name>`, add `tests/test_stage2_findings.py`, add the kit manifest entry with the facade's role (orchestrator, held file), and record the three pieces of evidence of criterion 15 at both commits. A cut waits until the open compatibility point of `decisions.md#Q-44` is answered.
+2. First decision pull request: the runner ADR, `scripts/stage2_module_map.yaml`, `tests/test_runner_modules_contract.py` (facade compatibility, acyclic imports with reported levels, unlisted `scripts/stage2_*.py`, size warning, the rules for `*_core.py`), the widening of the guards that scan only `scripts/stage2.py` to every module of the map, the rename script and the whole-file syntax-tree comparison under `scripts/` with their `OHNE_AUFRUFER` entries, and the caller check that counts a script another script imports (`decisions.md#Q-48`). Recheck the ADR number when opening it.
+3. Second decision pull request: targeted selection for a change to moved modules (stop at the facade, run the module's test file and every test in `tests/test_stage2.py` that names one of its definitions, also through a helper or fixture; effect modules, the errors module and the map keep the full check), with the amendment of `docs/adr/0025-targeted-check-after-repair.md` and `docs/WORKFLOW.md`.
+4. First move, `stage2_findings`: run the rename script, move the assigned definitions, write every read of a moved name as `<module>.<name>`, add the facade's `__getattr__` and the module class that refuses an assignment to a moved name, add `tests/test_stage2_findings.py`, add the module's own kit manifest entry with the facade's role (orchestrator, held file), record the open pull requests and branches at the base commit, and record the three pieces of evidence of criterion 15 at both commits. A cut waits until point (b) of `decisions.md#Q-44` is answered.
 5. Hand every further cut, the first core, the timing and corpus work and the Rust assessment to child beads of `coding-harness-vg9`.
 
 ## Files
@@ -43,8 +43,10 @@ Starts unless you say stop.
 - `scripts/stage2_module_map.yaml`: the module map; every cut edits it.
 - `tests/test_runner_modules_contract.py`: architecture and compatibility checks.
 - `tests/test_stage2_findings.py`: the module's own test file.
-- `tests/test_stage2.py`: changes only at patch sites (rename script) and at listed text pins.
-- A rename script and a comparison script under `scripts/`.
+- `tests/test_stage2.py`: changes only at patch sites (rename script, or listed hand rewrites) and at listed text pins.
+- A rename script and a comparison script under `scripts/`, in the first decision pull request.
+- `tests/test_ci.py`: the caller check counts a script another script imports.
+- `scripts/pr_sync.py`: one line, in the cut that moves `_held_prefixes`.
 - `scripts/kit/manifest.yaml`: created script modules get the facade's role.
 - `docs/adr/0031-runner-module-boundaries.md`: proposed decision.
 - `docs/adr/0025-targeted-check-after-repair.md`, `docs/WORKFLOW.md`: the relaxed check rule, in the second decision pull request.
@@ -61,6 +63,7 @@ Run targeted module and safety tests after each repair and record their commands
 ## Criterion ledger
 
 - 1: not yet written tests/test_runner_modules_contract.py::test_facade_compatibility — a name read from the facade no longer resolves.
+- 1: not yet written tests/test_runner_modules_contract.py::test_facade_forwards_moved_names — a patch on a home module is invisible through the facade, or the facade accepts an assignment to a moved name.
 - 2: tests/test_stage2.py::test_malformed_exclusions_refuse_both_admission_paths — forbidden admission succeeds.
 - 2: tests/test_stage2.py::test_each_call_runs_its_own_leak_check — a call skips its leak check.
 - 2: tests/test_stage2_research_snapshot.py::test_snapshot_copies_stay_frozen_and_are_deleted_on_exit — a frozen snapshot changes.
@@ -75,9 +78,9 @@ Run targeted module and safety tests after each repair and record their commands
 - 9: not a test — passes to the child bead that builds the first core; this change's phase 6 does not check it.
 - 10: not a test — passes to the child bead that builds the first core; this change's phase 6 does not check it.
 - 11: not yet written tests/test_runner_modules_contract.py::test_kit_role_matches_facade — a module's kit role differs from the facade's.
-- 12: not yet written tests/test_runner_modules_contract.py::test_targeted_selection_of_a_moved_module — a moved module's change forces the full check or skips a test that names its function.
+- 12: not yet written tests/test_runner_modules_contract.py::test_targeted_selection_of_a_moved_module — a moved module's change forces the full check or skips a test that names its definition.
 - 13: not a test — review checks both decision pull requests precede the first move and carry their parts.
-- 14: not a test — review checks the diff moves one module's definitions and changes tests only by the rename script and listed text pins.
+- 14: not a test — review checks the diff moves one module's definitions and changes tests only by the rename script, listed text pins and listed hand rewrites.
 - 15: not a test — review checks the whole-file syntax-tree comparison, the unchanged tests and a green full check.
 - 16: not yet written tests/test_runner_modules_contract.py::test_stage1_runner_changes_require_full_check — a runner change bypasses the full check.
 - 17: not a test — review checks the diagram and every boundary row for responsibility, lines, language assessment and order.

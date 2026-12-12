@@ -32,7 +32,7 @@ The command user and existing readers retain `scripts/stage2.py` and its names. 
 
 ## Data model
 
-No persistent runner state is added by the split; shells supply plain inputs to cores and retain ownership of existing records. The kit lists each extracted module with the facade's role. Every moved name has one home module; the facade and the modules read it as `<module>.<name>` at call time, the facade re-exports existing names, and tests patch the home module. No shell receives the runner object.
+No persistent runner state is added by the split; shells supply plain inputs to cores and retain ownership of existing records. The kit lists each extracted module with the facade's role. Every moved name has one home module; the facade and the modules read it as `<module>.<name>` at call time, the facade resolves moved names in their home module through a module `__getattr__` and refuses an assignment to them, and tests patch the home module. No shell receives the runner object.
 
 ## ADR draft
 
@@ -139,7 +139,7 @@ The order is `stage2_findings`, `stage2_errors`, `stage2_git`, the clock module,
 
 ### Constraints a cut must respect
 
-1. `RUNNER_HELD` stays a literal top-level tuple in `scripts/stage2.py`: `scripts/pr_sync.py` reads it by syntax tree from the committed file.
+1. `scripts/pr_sync.py` reads `RUNNER_HELD` by syntax tree from the committed runner file. The tuple moves with `_held_prefixes`, and the same cut changes the file `scripts/pr_sync.py` names (`decisions.md#Q-48`).
 2. Tests pin text of `scripts/stage2.py`: `def clock_now(` once at module level, exactly one module-level `run_git`, `run_attempts` as a top-level function with one nested `restore_attempt_input`, the text `RELEASE_HEADING = "..."`, `verify_mode="targeted"` exactly twice, the draft-verification comment wording.
 3. The clock guard `tests/runner_clock_guard.py` covers `scripts/stage2.py` only; moved code leaves it.
 4. `_git_bytes` is defined twice with different bodies (lines 4654 and 8864 at `ba4612556`); only the second is live. A cut moves the live one and names the dead one in its pull request.
@@ -156,4 +156,4 @@ Still owed (criterion 18, `decisions.md#Q-10`): the inventory of all scripts und
 
 ## Delivery
 
-Stage 1 moves one module per pull request: test files unchanged apart from the mechanical rename, one small import test per module, the full check, and a syntax-tree comparison of every moved module-level definition. Before the first cut two decision pull requests land: the ADR with the architecture test and the module map, and the relaxed check rule with the ADR 0025 amendment and the `docs/WORKFLOW.md` change (`decisions.md#Q-39`). Stage 2 starts after the last stage-1 move: data cores, tests rewritten per function, one end-to-end test per verb kept as a wiring check (`decisions.md#Q-38`).
+Stage 1 moves one module per pull request: test files unchanged apart from the mechanical rename, listed text pins and listed hand rewrites of patch sites, one small import test per module, the full check, and a syntax-tree comparison of every moved module-level definition. Before the first cut two decision pull requests land: the ADR with the architecture test and the module map, and the relaxed check rule with the ADR 0025 amendment and the `docs/WORKFLOW.md` change (`decisions.md#Q-39`). Stage 2 starts after the last stage-1 move: data cores, tests rewritten per function, one end-to-end test per verb kept as a wiring check (`decisions.md#Q-38`).

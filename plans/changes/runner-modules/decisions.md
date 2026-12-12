@@ -907,6 +907,7 @@ context: |
   Today: round-1 details S-2 and S-4 (settled by the orchestrator on 2026-12-08) had answered (a) and (b), but the spec did not carry them. For (c), under the rule as he chose it a later edit to a stage-1 module would take the targeted check and skip that module's real tests.
   Repository change (provisional, undoable by a spec edit): (a) criterion 1's test scans every non-test file under `scripts/` and fails on a name the facade does not resolve. (b) criterion 3 lists the rejected imports and calls of round-1 S-4 and round-3 S-35 plus the names row S-50 lists. (c) criterion 12 applies the relaxed rule to a module only once the module map marks its tests as moved. This narrows his answer "Früher, als eigener Entscheidungs-PR": during stage 1 the tests stay in `tests/test_stage2.py`, so the rule would hardly apply before stage 2. The watch session's alternative: the targeted check also runs every test in `tests/test_stage2.py` that names a function of the touched module, instead of waiting for the tests to move. The decision pull request of the rule states the narrowing in its summary; he decides there.
   Architecture change: none.
+  Later: point (c) is answered in Q-45 and point (a) in Q-50; point (b) is still open.
   Conditions agreed with the watch session (2026-12-11, between 23:39 and 23:44 UTC by `date -u`; an earlier version of this record said "about 23:50 UTC", which was an estimate): no stage-1 cut starts on criteria 1 or 3 before he has answered (a) and (b); the rule's decision pull request is not enqueued before his "ok" comment (Q-41).
 
 ## Q-45 · The eleven MAJOR rows of spec-review round 5
@@ -970,12 +971,12 @@ context: |
 
 In the context of twelve rows that do not need the maintainer, facing a further round that needs one complete text, we decided to answer each by its stricter or already confirmed reading, to leave round 6 only what is still open, accepting that two readings and one gap inside the accepted rows are stated openly and not decided. — 2026-12-12
 
-## Q-48 · Open for the maintainer: the five MAJOR rows of spec-review round 6
+## Q-48 · The five MAJOR rows of spec-review round 6
 
 asked: 2026-12-12
-answer: 'open — recommendations of the night session; not the maintainer''s answer'
-answered_by: orchestrator
-status: open
+answer: '"Alle 5 annehmen, Runde 7 frei (Empfohlen)"'
+answered_by: maintainer
+status: answered
 context: |
   Topic: spec-review round 6 (job da259b, on commit 8d4eea232, 2026-12-12): 12 rows S-83 to S-94, of which 5 MAJOR, 3 [AMBIGUITY], 4 MINOR. MAJOR rows go to the maintainer (Q-42). The spec is not edited after this round until he has answered and granted a further round: an edit to a criterion makes the review stale.
   Intention: the first cut must be mechanically possible and its evidence must not pass while a test is dead.
@@ -989,3 +990,56 @@ context: |
   The 7 MINOR and [AMBIGUITY] rows are the orchestrator's (Q-42); intended answers, written into the criteria with his: S-88 both points of Q-44 block until answered; S-89 every definition of the module counts, also through helpers and fixtures; S-90 each module has its own manifest entry; S-91 the map entry carries an `effects` field; S-92 a patch that replaces an import names the module that makes the call under test; S-93 the pull request records the open pull requests and branches at the base commit; S-94 the reader inventory is corrected.
   Repository change: none until he answers; then criteria 1, 8, 11, 12, 13, 14, 15 and the reader inventory change, and a further spec-review round needs his grant.
   Architecture change: possibly how the facade provides moved names (S-83, S-85) and where `RUNNER_HELD` lives (S-84).
+
+Answered on 2026-12-12 after about 12:35 UTC in the window of the watch session claude-mp (the time is the watch session's statement). The night session did not hear the answer itself: the watch session relayed it verbatim. All five recommendations above are accepted as written.
+
+In the context of five MAJOR rows that show the first cut would leave tests dead or could not be made, facing the rule that only he decides them, we decided to accept the five recommendations (maintainer, relayed by the watch session), so that every missed patch site turns red, accepting that the facade gets a forwarding function and refuses a patch of a moved name. — 2026-12-12
+
+## Q-49 · Further spec-review round 7
+
+asked: 2026-12-12
+answer: 'authorized — "Alle 5 annehmen, Runde 7 frei (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: six spec-review rounds have run for runner-modules (round 6: job da259b, Opus, 12 rows S-83 to S-94); the spec changes by the answers to Q-48, Q-50 and Q-51. A further round runs only with the maintainer's grant.
+  Intention: review the spec once more after the five accepted rows, the point of Q-44 and the orchestrator's answers to the 7 MINOR and [AMBIGUITY] rows are written into the criteria.
+  Today: the grant was given in the window of the watch session claude-mp on 2026-12-12 and relayed verbatim; the night session did not hear it itself. MAJOR rows of round 7 go to him.
+  Repository change: none; this entry only grants the round.
+  Architecture change: none.
+
+In the context of a spec that changes by the accepted rows of round 6, facing the rule that a further round needs the maintainer's grant, we decided to authorize round 7 (maintainer, relayed by the watch session), to review the changed spec once more, accepting that its `MAJOR` rows wait for him. — 2026-12-12
+
+## Q-50 · What the compatibility test of criterion 1 covers (point (a) of Q-44)
+
+asked: 2026-12-11
+answer: '"So annehmen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: point (a) of Q-44, row S-43 (MAJOR): what the compatibility test of criterion 1 covers.
+  Intention: an outside reader of a name of the runner cannot lose it unnoticed.
+  Today: the spec carried the night session's provisional text and no cut was to start on it.
+  Repository change: criterion 1 loses the mark "provisional": the test scans every non-test file under `scripts/` for reads through `stage2.`, `runner.` or `self.runner.` and fails on a name the facade does not resolve; a read that is not a facade read needs a named exemption.
+  Architecture change: none.
+
+Answered on 2026-12-12 after about 12:35 UTC in the window of the watch session claude-mp (the time is the watch session's statement). The night session did not hear the answer itself: the watch session relayed it verbatim.
+
+In the context of a compatibility test that could miss a reader, facing a choice between the inventory and a scan of every script, we decided to scan every non-test script (maintainer, relayed by the watch session), so that a forgotten inventory entry cannot hide a reader, accepting a named exemption for each read that is not a facade read. — 2026-12-12
+
+## Q-51 · The two readings and the gap the orchestrator left open in Q-47
+
+asked: 2026-12-12
+answer: '"1 und 2 ja, 3 per Test schließen (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: Q-47 states two readings inside accepted rows and one gap: (1) the path and Pi constants go with the module of the atomic write and append; (2) both leaf modules are cut before `stage2_recovery`; (3) a module outside the map that reads a moved name through the runner object is not reached by a patch of the name's home module.
+  Intention: no reading stays the session's own, and the gap is closed by something that can fail.
+  Today: the spec carried readings (1) and (2); (3) was undecided.
+  Repository change: (1) and (2) are confirmed; (3) is closed by the forwarding function of Q-48 (S-83) with a test that a patch on a moved name's home module is visible through `runner.<name>`, as `scripts/stage2_runs.py` reads it.
+  Architecture change: none beyond Q-48.
+
+Answered on 2026-12-12 after about 12:35 UTC in the window of the watch session claude-mp (the time is the watch session's statement). The night session did not hear the answer itself: the watch session relayed it verbatim.
+
+In the context of two unconfirmed readings and one gap, facing a first cut that depends on them, we decided to confirm both readings and to close the gap with a test (maintainer, relayed by the watch session), so that the forwarding is proven and not assumed, accepting one more test in the first cut. — 2026-12-12
