@@ -81,8 +81,22 @@ def _env(**extra: str) -> dict[str, str]:
     env["STAMP_STAGED_TEST_CLOCK"] = "1"
     env["STAMP_STAGED_TODAY"] = TODAY.isoformat()
     env["STAMP_STAGED_UTC_TODAY"] = TODAY.isoformat()
+    # A stable C locale keeps Git's diagnostics in English; a caller may override.
+    env["LC_ALL"] = "C"
+    env.pop("LANGUAGE", None)
     env.update(extra)
     return env
+
+
+def test_git_environment_forces_c_locale(monkeypatch):
+    monkeypatch.setenv("LC_ALL", "de_DE.UTF-8")
+    monkeypatch.setenv("LANG", "de_DE.UTF-8")
+    monkeypatch.setenv("LC_MESSAGES", "de_DE.UTF-8")
+    monkeypatch.setenv("LANGUAGE", "de")
+    env = _env()
+    assert env["LC_ALL"] == "C"
+    assert "LANGUAGE" not in env
+    assert _env(LC_ALL="de_DE.UTF-8")["LC_ALL"] == "de_DE.UTF-8"
 
 
 def _git(
