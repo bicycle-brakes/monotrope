@@ -924,9 +924,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/identity-window-from-anchor-date/spec.md`](changes/identity-window-from-anchor-date/spec.md) | draft | none | 2026-12-08 | coding-harness-vxe6 |
 | [`changes/jobs-marker-race/decisions.md`](changes/jobs-marker-race/decisions.md) | draft | none | 2026-12-12 | coding-harness-iqe7 |
 | [`changes/jobs-marker-race/findings.md`](changes/jobs-marker-race/findings.md) | draft | none | 2026-12-12 | coding-harness-iqe7 |
-| [`changes/jobs-marker-race/plan.md`](changes/jobs-marker-race/plan.md) | draft | none | 2026-12-12 | coding-harness-iqe7 |
+| [`changes/jobs-marker-race/plan.md`](changes/jobs-marker-race/plan.md) | draft | done | 2026-12-12 | coding-harness-iqe7 |
 | [`changes/jobs-marker-race/research.md`](changes/jobs-marker-race/research.md) | draft | none | 2026-12-12 | coding-harness-iqe7 |
-| [`changes/jobs-marker-race/spec.md`](changes/jobs-marker-race/spec.md) | draft | none | 2026-12-12 | coding-harness-iqe7 |
+| [`changes/jobs-marker-race/spec.md`](changes/jobs-marker-race/spec.md) | draft | done | 2026-12-12 | coding-harness-iqe7 |
 | [`changes/kit-probe-red-cases/decisions.md`](changes/kit-probe-red-cases/decisions.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/kit-probe-red-cases/findings.md`](changes/kit-probe-red-cases/findings.md) | draft | none | 2026-12-07 | coding-harness-f921 |
 | [`changes/kit-probe-red-cases/plan.md`](changes/kit-probe-red-cases/plan.md) | draft | none | 2026-12-07 | coding-harness-f921 |

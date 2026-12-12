@@ -1,7 +1,7 @@
 ---
 title: "Plan — jobs-marker-race"
 status: draft
-implementation_status: none
+implementation_status: done
 date: 2026-12-12
 last_reviewed: 2026-12-12
 updated: 2026-12-12
