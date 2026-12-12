@@ -12,6 +12,8 @@ superseded_by: null
 bead: coding-harness-4bhp
 owner: Data Architect
 provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: claude-code, version: "2026-12-12"}
+review: {status: pending, approved_by: null, approved_at: null}
 tags: [decisions]
 ---
 
