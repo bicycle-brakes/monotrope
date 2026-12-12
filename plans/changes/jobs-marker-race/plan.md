@@ -18,32 +18,38 @@ tags: [plan, jobs]
 # Plan — jobs-marker-race
 
 ```text
-For you:     The descendant stop test no longer reads a PID while it is being written.
-Done when:   A controlled publication test, cleanup checks and the descendant stop test pass, as does verification.
+For you:     The descendant stop test waits for a complete PID and handles an unavailable marker safely.
+Done when:   Planted marker and cleanup checks pass, the writer and retained assertions are reviewed, and verification passes.
 Appetite:    1 hour for phase 4, including repairs; stop at the limit.
-Not now:     Changes to the launcher, containment or other marker tests.
+Not now:     Changes to the launcher, containment, process identity checks or other marker tests.
 Pre-mortem:  suppose it failed: most likely because a partial PID became visible before publication completed.
 Starts unless you say stop.
 ```
 
 ## Steps
 
-1. In `tests/test_jobs.py`, have the grandchild write its PID to a temporary file in the marker directory and atomically replace the marker only after closing the complete write; retain the existing stop and liveness assertions. Guard cleanup against missing, unreadable, empty or malformed marker contents and preserve the original failure.
-2. In `tests/test_jobs.py`, add deterministic coverage that pauses publication after a partial temporary write and proves the marker is absent until the complete PID is published; exercise cleanup with absent, empty and malformed markers and ensure no invalid signal or masking exception occurs. Keep the existing descendant test as the end-to-end stop check.
-3. Run `python3 -m pytest tests/test_jobs.py -q` for the targeted check, then `python3 scripts/jobs.py start -- make verify` and inspect the completed job result.
+1. Change `tests/test_jobs.py`: publish the grandchild PID by writing and closing a temporary file in the marker directory before renaming it to the marker. Add one shared reader returning an integer only for stripped ASCII digits greater than 1, and no PID for missing, unreadable, undecodable or invalid content; handle conversion failures as unavailable. Poll that reader and retain the returned PID for the existing liveness and stop assertions.
+2. In `tests/test_jobs.py`, route cleanup through that reader; skip signalling without a PID and otherwise send `SIGKILL`, suppressing `ProcessLookupError` and `PermissionError`. Keep the detached fixture's cleanup. Add a callable cleanup seam if needed to exercise these paths without signalling real processes.
+3. In `tests/test_jobs.py`, add deterministic tests for absent, unreadable, empty, `abc`, `0`, `1`, `-1`, signed and non-ASCII digits, and valid `4321` with and without a newline; drive the wait through invalid then valid input and mock signalling to check both exception paths and the no-PID path. Review the writer diff for rename after close and the retained assertions: atomic publication itself has no on-demand failure input in this change.
+4. Run `python3 -m pytest tests/test_jobs.py -q`, then `python3 scripts/jobs.py start -- make verify` and inspect the completed job result.
 
 Explore fallback: Stage 1, Claude Code plan endpoint, model `claude-haiku-5-5`, route `haiku`; the research record does not state why this route was used.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_jobs.py::test_pid_marker_publication_is_atomic — marker appears empty, partial or with a different PID during controlled publication.
-- 2: not yet written tests/test_jobs.py::test_descendant_cleanup_handles_incomplete_marker — absent, empty or malformed marker masks a planted failure or signals an invalid PID.
-- 3: tests/test_jobs.py::test_stop_reparented_session_descendant — the descendant survives the stop yet the test passes.
+- 1: not a test — review the grandchild writer diff for a same-directory rename after the complete write and close; early publication refutes it.
+- 2: not yet written tests/test_jobs.py::test_pid_marker_reader_rejects_invalid_content — an invalid or unreadable marker yields a PID or raises.
+- 3: not yet written tests/test_jobs.py::test_pid_marker_reader_accepts_valid_content — a valid planted PID is not returned as an integer.
+- 4: not yet written tests/test_jobs.py::test_pid_marker_wait_rejects_invalid_content — the wait proceeds before the reader supplies a PID.
+- 5: not yet written tests/test_jobs.py::test_pid_marker_cleanup_skips_invalid_content — cleanup signals when the reader returns no PID.
+- 6: not yet written tests/test_jobs.py::test_pid_marker_cleanup_handles_signal_errors — cleanup skips the signal or lets either expected exception escape.
+- 7: not a test — review the diff for unchanged before-stop and after-stop liveness assertions; removal or weakening refutes it.
 
 ## Not touched
 
-`scripts/jobs.py`, `scripts/job_containment.py` and other marker tests remain unchanged.
+`scripts/jobs.py`, `scripts/job_containment.py` and other marker tests remain unchanged. A reused PID is not identified before cleanup signals it, as today; atomic publication is evidenced by diff review rather than a deterministic publication test.
 
 ## Time used
 
 2026-12-12 00:10:17–00:12:23 UTC, 127 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-12 00:30:07–00:32:06 UTC, 120 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner

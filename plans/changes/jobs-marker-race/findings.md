@@ -64,3 +64,5 @@ The answer was not only six-cell rows; what is not one is kept below as it came.
 From pass 2 (testability):
 
 > Reading the cited code and doctrine is done; here are the rows.
+
+Stage-2 call, 2026-12-12: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1610 files, 7765 commits, 12 rules.

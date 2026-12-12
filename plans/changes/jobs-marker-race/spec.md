@@ -28,16 +28,24 @@ On 2026-12-09 one full verification failed when the test observed the PID marker
 
 ## Acceptance criteria
 
-1. When the descendant test observes its PID marker, the marker contains the complete PID of that grandchild.
-   *Refuted by:* An empty, partial or different PID is visible at the marker path.
-2. If the descendant test fails before a complete PID is available, its cleanup preserves the original failure without attempting to signal an invalid PID.
-   *Refuted by:* An absent, empty or malformed marker produces a cleanup exception or an invalid signal target.
-3. When the descendant test obtains the PID, it still verifies that stopping the job terminates the reparented session descendant.
-   *Refuted by:* The test passes while that descendant remains running after the stop.
+1. When the grandchild publishes its PID marker, the marker path becomes visible only after the complete PID has been written and closed.
+   *Refuted by:* The writer exposes the marker path before the complete PID is written and closed; review of the writer's diff supplies the evidence.
+2. When the marker is absent or unreadable, or its text after stripping surrounding whitespace is empty, contains anything other than ASCII digits, or represents 0 or 1, the marker reader returns no PID.
+   *Refuted by:* A planted marker in any of these states produces a PID or an exception.
+3. When the marker reader receives ASCII decimal digits representing a value greater than 1, with or without surrounding whitespace, it returns that integer.
+   *Refuted by:* A planted marker containing `4321` or `4321\n` does not return 4321.
+4. When the descendant test waits for its marker, it proceeds only after the marker reader returns a PID.
+   *Refuted by:* An absent, empty or malformed marker lets the wait proceed.
+5. If cleanup receives no PID from the marker reader, it sends no signal to a marker-derived target.
+   *Refuted by:* Cleanup attempts a signal for an absent, unreadable or invalid marker.
+6. When cleanup receives a PID from the marker reader, it attempts the existing kill signal and suppresses `ProcessLookupError` and `PermissionError`.
+   *Refuted by:* Cleanup omits the signal or either exception escapes and masks an earlier failure.
+7. While the descendant stop test runs, its existing assertions that the PID is running before stopping the job and is no longer running after stopping it remain unchanged.
+   *Refuted by:* The diff removes or weakens either assertion.
 
 ## Non-goals
 
-Changing job launcher or containment behavior, other marker tests, and measuring the frequency of the observed failure are outside this change.
+Changing job launcher or containment behavior, identifying the process behind a PID, changing other marker tests including `test_stop_targets_only_selected_job`, and measuring the observed failure's frequency are outside this change. A separate follow-up can address the sibling test's similar wait.
 
 ## Protected areas
 
@@ -45,7 +53,7 @@ Production job launcher and containment code remain untouched because the observ
 
 ## Definition of Done
 
-- `make verify` green.
+- `make verify` green, including deterministic planted-marker and cleanup tests.
 - Documents, models and ADRs moved with code: none beyond this change's artifacts.
 - The protected areas untouched and the non-goals unbuilt, shown by the pull request's file list.
 - Bead: the pull request closes `coding-harness-iqe7`, and its last commit carries `Closes-Bead: coding-harness-iqe7`.
@@ -53,4 +61,4 @@ Production job launcher and containment code remain untouched because the observ
 
 ## Open decisions
 
-[DETAIL] Publish the complete PID atomically at the marker path: checking for digits alone could accept a partially written PID, whereas publication after the write makes existence sufficient. Cleanup treats an unreadable or invalid marker as unavailable so it cannot hide the original failure.
+[DETAIL] Use both same-directory atomic publication and a shared guarded marker reader: publication prevents partial PIDs from appearing, and the reader protects both waiting and cleanup if a later edit reintroduces a plain write. The reader accepts only stripped ASCII digits whose value exceeds 1; this avoids unsafe signal targets. Cleanup retains the fixture's existing job cleanup and does not verify PID identity; a reused PID remains an existing limit (decisions.md, Flash spec round, FS-1 and FS-3).
