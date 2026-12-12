@@ -55,3 +55,5 @@ Stage-2 call, 2026-12-12: draft · attempt 2 · route codex-repair · endpoint o
 > plans/changes/research-blocking-items/research.md: stale — updated 2026-12-11 is older than its last change 2026-12-12 (8ea01a2dd)
 > fix: python3 scripts/check_frontmatter_current.py --stamp
 > ```
+
+Stage-2 call, 2026-12-12: draft · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1631 files, 7863 commits, 12 rules.
