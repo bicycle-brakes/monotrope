@@ -876,6 +876,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/archive/2026-12-08-one-model-registry/plan.md`](changes/archive/2026-12-08-one-model-registry/plan.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
 | [`changes/archive/2026-12-08-one-model-registry/research.md`](changes/archive/2026-12-08-one-model-registry/research.md) | draft | none | 2026-12-02 | coding-harness-wq1m |
 | [`changes/archive/2026-12-08-one-model-registry/spec.md`](changes/archive/2026-12-08-one-model-registry/spec.md) | draft | none | 2026-12-03 | coding-harness-wq1m |
+| [`changes/census-producer-kind/decisions.md`](changes/census-producer-kind/decisions.md) | draft | none | 2026-12-12 | coding-harness-4bhp |
+| [`changes/census-producer-kind/findings.md`](changes/census-producer-kind/findings.md) | draft | none | 2026-12-12 | coding-harness-4bhp |
+| [`changes/census-producer-kind/plan.md`](changes/census-producer-kind/plan.md) | draft | done | 2026-12-12 | coding-harness-4bhp |
+| [`changes/census-producer-kind/research.md`](changes/census-producer-kind/research.md) | draft | none | 2026-12-12 | coding-harness-4bhp |
+| [`changes/census-producer-kind/spec.md`](changes/census-producer-kind/spec.md) | draft | done | 2026-12-12 | coding-harness-4bhp |
 | [`changes/ci-bead-summary/research.md`](changes/ci-bead-summary/research.md) | draft | none | 2026-10-14 | coding-harness-1jg.4 |
 | [`changes/cloud-env-python-312/decisions.md`](changes/cloud-env-python-312/decisions.md) | draft | none | 2026-12-07 | coding-harness-uxx |
 | [`changes/cloud-env-python-312/findings.md`](changes/cloud-env-python-312/findings.md) | draft | none | 2026-12-07 | coding-harness-uxx |

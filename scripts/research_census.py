@@ -179,8 +179,11 @@ def metadata_problems(
 
 
 def model_attribution(producer) -> bool:
+    """Whether a producer record names a model: a ``model`` key of any value, or ``kind: llm-session``."""
     records = producer if isinstance(producer, list) else [producer]
-    return any(isinstance(record, Mapping) and record.get("kind") == "llm-session" for record in records)
+    return any(
+        isinstance(record, Mapping) and ("model" in record or record.get("kind") == "llm-session") for record in records
+    )
 
 
 def last_change_day(root: Path, relative: str) -> date | None:
