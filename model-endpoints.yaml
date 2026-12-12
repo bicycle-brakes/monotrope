@@ -343,6 +343,16 @@ endpunkte:
         anfragen_5h: 30100
         anfragen_gelesen: "2026-11-14"
         anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, read 2026-11-14; not re-read on 2026-12-10; valid_until covers the terms reading only"
+      hy4-flash:
+        purposes: [research, review_ladder, flash, spec_review_fallback]
+        gelesen: "2026-12-11"
+        valid_until: "2027-01-10"
+        quelle: "read 2026-12-11 for plans/changes/admit-hy4-flash (maintainer: 'nutzt hy4 flash für den 3 platz') — retention: privacy table of the Go page, https://opencode.ai/docs/go, row 'Hy4 flash | 0 days', read 10:26:55 UTC, no end date stated, so gelesen plus 30 days (ADR 0022); training: training:!1 (false) and zdr:!0 (true) in the model catalog the console page https://opencode.ai/console/go loads (/console/_build/assets/go-Cunt02iX.js, sha256 4507accda12d68a7410baa90e186dd08ba6969c66c614ec00ddc50b41e243b73, read 10:49:53 UTC); both read by the watch session with curl"
+        aufbewahrung: "0 days"
+        training: "Not used"
+        anfragen_5h: 60700
+        anfragen_gelesen: "2026-12-11"
+        anfragen_quelle: "estimated requests table of the Go page, https://opencode.ai/docs/go, which has moved to the console (see the 2026-12-06 notes above); read in the same console script (hy4-flash requests 60700, Go column) and the landing table landing-go-allowance-C1ZiJMm6.js (go [60700, 100]), read by the watch session with curl 2026-12-11"
       qwen3.7-plus:
         purposes: [research, review_ladder, flash, spec_review_fallback]
         gelesen: "2026-12-10"
@@ -751,7 +761,7 @@ review_loop:
           source: "decisions.md#Q-13"
         - text: "Do current user instructions promise behavior the implementation actually provides?"
           source: "decisions.md#Q-13"
-      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
+      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview, hy4-flash]
     - id: hostile-input-and-failure-paths
       questions:
         - text: "Can malformed, adversarial or missing input bypass a boundary?"
@@ -760,7 +770,7 @@ review_loop:
           source: "decisions.md#Q-13"
         - text: "Can credentials or outside data enter output or foreign calls?"
           source: "decisions.md#Q-13"
-      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
+      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview, hy4-flash]
     - id: state-retry-and-abort
       questions:
         - text: "Does retry/resume preserve revision, ownership and completed work?"
@@ -769,7 +779,7 @@ review_loop:
           source: "decisions.md#Q-13"
         - text: "Do concurrent operations, stale receipts or release/reset bypass a limit?"
           source: "decisions.md#Q-13"
-      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
+      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview, hy4-flash]
     - id: tests-as-evidence
       questions:
         - text: "Does each criterion have evidence that reaches the production boundary?"
@@ -778,7 +788,7 @@ review_loop:
           source: "decisions.md#Q-13"
         - text: "Do fixtures hide failure, partial results or a missing prerequisite?"
           source: "decisions.md#Q-13"
-      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
+      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview, hy4-flash]
     - id: maintainability
       questions:
         - text: "Does one place own each rule without diverging copies?"
@@ -787,7 +797,7 @@ review_loop:
           source: "decisions.md#Q-13"
         - text: "Can a later maintainer understand and change the behavior without hidden coupling or unrelated scope?"
           source: "decisions.md#Q-13"
-      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
+      substitutes: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview, hy4-flash]
   model_families:
     deepseek-v4.1-flash: deepseek
     glm-5.3-flash: zhipu
@@ -801,6 +811,7 @@ review_loop:
     glm-5.3: zhipu
     hy3: tencent
     hy4-preview: tencent
+    hy4-flash: tencent
     mimo-v2.5: xiaomi
     mimo-v2.5-pro: xiaomi
     mimo-v2.6-flash: xiaomi
@@ -823,9 +834,9 @@ review_loop:
   seat1_model: deepseek-v4.1-flash
   seat1_since: "2026-11-08"
   seat1_citation: {source: docs/research/2026-11-08-lens-seat-measurement.md, date: "2026-11-08"}
-  challenger_pool: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
-  free_pool: [deepseek-v4.1-flash, glm-5.3-flash, qwen3.8-flash, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview]
-  free_substitutes: [kimi-k3.1-pro, step-5-preview, glm-5.2, minimax-m3, mimo-v2.5-pro, mimo-v2.6-pro, claude-haiku-5-5, minimax-m3.1-flash, qwen3.7-plus, qwen3.8-flash, glm-5.3-flash, mimo-v2.5, mimo-v2.6-flash, deepseek-v4.1-flash]
+  challenger_pool: [glm-5.3-flash, qwen3.8-flash, gpt-6-luna, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gpt-5.6-luna, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview, hy4-flash]
+  free_pool: [deepseek-v4.1-flash, glm-5.3-flash, qwen3.8-flash, claude-haiku-5-5, minimax-m3, mimo-v2.6-pro, glm-5.2, mimo-v2.5, mimo-v2.5-pro, mimo-v2.6-flash, qwen3.7-plus, gemini-4-argon, kimi-k3.1-pro, minimax-m3.1-flash, step-5-preview, hy4-flash]
+  free_substitutes: [kimi-k3.1-pro, step-5-preview, glm-5.2, minimax-m3, mimo-v2.5-pro, mimo-v2.6-pro, claude-haiku-5-5, minimax-m3.1-flash, qwen3.7-plus, qwen3.8-flash, glm-5.3-flash, mimo-v2.5, mimo-v2.6-flash, deepseek-v4.1-flash, hy4-flash]
   finding_cap: 5
   minor_early_end: true
   mode: shadow
