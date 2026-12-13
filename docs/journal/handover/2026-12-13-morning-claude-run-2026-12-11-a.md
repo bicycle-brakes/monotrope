@@ -24,18 +24,18 @@ review:
 **Delivery header (measured 2026-12-13 07:23 UTC with `gh pr list`, `origin/main` at `4eb3d2d33`):**
 
 1. **Merged since the last morning handover (2026-12-12 10:26 UTC): seven pull requests.** Five carry lane work: #558, #559, #560 (test and dispatcher fixes), #561, #562. One decision: #548 (`hy4-flash`). One handover: #557.
-2. **Open and waiting for the maintainer or the queue: see "Needed from the maintainer".** New since midnight: #563, #564, #565, #566.
+2. **Open and waiting for the maintainer or the queue: see "Needed from the maintainer".** New since midnight: #563, #564, #565, #566, #568 (draft).
 3. **Cycle time per finished lane:** not measured (bead `coding-harness-zaqf`).
 
 **Which one rule or check can go?** The review loop's `Where` and `Origin` cell format as a refusal. Tonight reviewers wrote unreadable or invalid cells in most lens rounds; each one stopped a triage, a repair or a review until the orchestrator rewrote the cell by hand, and none of those rewrites changed a finding. The runner could normalise the two cells itself. Not measured: how often a wrong cell would have hidden a real error.
 
 ## Where we are
 
-Night run `2026-12-11-a` ends today at 14:00 UTC; from then no new job starts. Its focus, the runner split (bead `coding-harness-vg9`), is built up to the first decision pull request and then **stuck**: the review loop cannot read the lane, because three research records make its diff 102369 lines (bead `coding-harness-5lpq`). The same holds for the research hand-off lane. All other lanes moved: four pull requests are open, two more lanes are close. The watch session has shown `waiting` since about 02:00 UTC and has answered nothing since.
+Night run `2026-12-11-a` ends today at 14:00 UTC; from then no new job starts. Its focus, the runner split (bead `coding-harness-vg9`), is built up to the first decision pull request and then **stuck**: the review loop cannot read the lane, because three research records make its diff 102369 lines (bead `coding-harness-5lpq`). The same holds for the research hand-off lane. All other lanes moved: five pull requests are open (one of them a draft), one more lane is close. The watch session has shown `waiting` since about 02:00 UTC and has answered nothing since.
 
 ## Next step
 
-Read the result of the running `flaky-budget-test` final review (`grep -h -E '^(review:|refused|failed)' ~/.local/state/coding-harness/jobs/20261213T072302Z-82aed5.log`) and open that lane's pull request.
+Read the repair of `job-record-in-tests` (`grep -h -E '^(repair:|refused|failed)' ~/.local/state/coding-harness/jobs/20261213T063414Z-d813c1.log`), then run its final review and open its pull request.
 
 ## Needed from the maintainer
 
@@ -45,8 +45,9 @@ In this order.
 2. **[#564](https://github.com/bicycle-brakes/monotrope/pull/564) (keep the implementer's stop report): merge or not.** CI green. Its last final review had a serious row you moved into its own bead (`coding-harness-242c`); `main` was merged with conflicts and one test double was fixed by hand. If you take it, merge it **before** the runner lane: six new definitions then go into the module map (decision Q-58).
 3. **[#565](https://github.com/bicycle-brakes/monotrope/pull/565) (the commit hook uses the worktree's Python): merge or not.** CI green. Rejected serious rows, among them one of the final review (`venv: MODE = local` counts as a rule).
 4. **[#563](https://github.com/bicycle-brakes/monotrope/pull/563) (archive of closed changes): enqueue.** CI green. You released it on 2026-12-12; the watch session was to enqueue it and has not.
-5. **[#555](https://github.com/bicycle-brakes/monotrope/pull/555) and [#556](https://github.com/bicycle-brakes/monotrope/pull/556) (the two decisions of the runner split):** nothing yet. Your written "ok" is due when the code is mergeable.
-6. Later: the research hand-off pull request will be a decision pull request (it amends ADR 0020), so only you enqueue it.
+5. **[#568](https://github.com/bicycle-brakes/monotrope/pull/568) (the flaky step-budget test), draft: take it or say what to change.** Its final review found a gap in the test guard twice; the second repair could not be re-checked (the runner allows one re-check). The full check after that repair was green.
+6. **[#555](https://github.com/bicycle-brakes/monotrope/pull/555) and [#556](https://github.com/bicycle-brakes/monotrope/pull/556) (the two decisions of the runner split):** nothing yet. Your written "ok" is due when the code is mergeable.
+7. Later: the research hand-off pull request will be a decision pull request (it amends ADR 0020), so only you enqueue it.
 
 ## Decisions and preferences
 
@@ -70,7 +71,7 @@ Task status lives in the tracker. State of each lane:
 | `implement-stop-report` (`coding-harness-b46l`) | #564 open, CI green | your answer 2 |
 | `no-system-python` (`coding-harness-nysb`) | #565 open, CI green | your answer 3 |
 | `drift-superseded` (`coding-harness-0vzd`) | #566, final review without finding, CI green, enqueued by the night at about 06:28 UTC, not yet merged | none; the queue merges it |
-| `flaky-budget-test` (`coding-harness-q0l5`) | five lenses done; two final-review rounds each found a gap in the test guard, repaired; third final review running | pull request after it; if it reports a serious row again, the pull request shows it to you and no further round starts |
+| `flaky-budget-test` (`coding-harness-q0l5`) | #568 draft; full check green after the last repair, final review not re-run (re-check budget spent) | your answer 5 |
 | `job-record-in-tests` (`coding-harness-mm7c`, `1cza`) | five lenses done, the full check inside a job green (9506 passed, job `20261213T052551Z-1ca3d2`); repair of one row running | final review, pull request |
 | archive of closed changes (`coding-harness-h3mp`) | #563 open, CI green; may conflict in `plans/INDEX.md` once #566 merges | your answer 4 |
 
