@@ -1050,6 +1050,15 @@ def test_runtime_check_lets_the_helper_through(tmp_path: Path) -> None:
     assert stand_in_log_guard.take_violations() == []
 
 
+def _copy_suite_setup(project: Path) -> None:
+    """Copy the repository's conftest into `project`, with every local module it imports."""
+    sources = [HERE / name for name in ("conftest.py", "stand_in_log_guard.py", "runner_clock_guard.py")]
+    sources += [HERE / "atomic_test_log.py"]
+    sources += [HERE.parent / "scripts" / name for name in ("jobs.py", "job_containment.py")]
+    for source in sources:
+        (project / source.name).write_text(source.read_text(encoding="utf-8"), encoding="utf-8")
+
+
 def test_runtime_check_fails_a_test_that_swallows_the_refusal(tmp_path: Path) -> None:
     """Criterion 5 (flaky-swarm-leak-test, decisions.md#Q-5). Planted fault: code under test swallows the refusal and the test passes.
 
@@ -1061,8 +1070,7 @@ def test_runtime_check_fails_a_test_that_swallows_the_refusal(tmp_path: Path) ->
     """
     project = tmp_path / "project"
     project.mkdir()
-    for name in ("conftest.py", "stand_in_log_guard.py", "runner_clock_guard.py", "atomic_test_log.py"):
-        (project / name).write_text((HERE / name).read_text(encoding="utf-8"), encoding="utf-8")
+    _copy_suite_setup(project)
     (project / "test_swallowed.py").write_text(_render(SWALLOWED), encoding="utf-8")
     (project / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
     run = subprocess.run(
@@ -1174,8 +1182,7 @@ def test_runtime_check_keeps_every_access_until_session_finish(tmp_path: Path, w
     for session, outcomes in sessions.items():
         project = tmp_path / session
         project.mkdir()
-        for name in ("conftest.py", "stand_in_log_guard.py", "runner_clock_guard.py", "atomic_test_log.py"):
-            (project / name).write_text((HERE / name).read_text(encoding="utf-8"), encoding="utf-8")
+        _copy_suite_setup(project)
         nodes = [RECORDED_OUTCOMES[outcome] for outcome in outcomes]
         source = "\n\n".join([RECORDED_PRELUDE, *nodes, RECORDED_CLEAN])
         (project / "test_recorded.py").write_text(f"DRAIN = {drain!r}\n" + _render(source), encoding="utf-8")

@@ -359,7 +359,7 @@ def record(
     bead: str = "demo-done",
     successor: object = None,
     implementation: str = "none",
-    supersedes: str | None = None,
+    supersedes: object = None,
 ) -> str:
     """An artefact whose lifecycle fields are chosen; None leaves a field out."""
     fields = {
@@ -545,6 +545,57 @@ def test_superseded_folder_preserves_other_findings(lab: Lab) -> None:
     assert f"{CHANGES}/old/plan.md: built and not archived" in drift
     assert any(m.startswith(f"{CHANGES}/old/research.md") and "is not closed in the export" in m for m in drift)
     assert any(m.startswith(f"{CHANGES}/old/design.md") and "does not appear in the tracker" in m for m in drift)
+
+
+def supersedes_blocks(verdict) -> list[str]:
+    return [m for m in messages(verdict, Level.BLOCK) if "supersedes points to" in m]
+
+
+@pytest.mark.parametrize("pointer", [["x.md"], [], {"a": "x.md"}, {}, 5, 0, True, False, "", "a\0b"])
+def test_supersedes_invalid_values_block_without_crashing(lab: Lab, pointer: object) -> None:
+    bad = f"{CHANGES}/bad/spec.md"
+    later = f"{CHANGES}/later/spec.md"
+    files = {bad: record(supersedes=pointer), later: record(status="retired", bead="demo-open")}
+    try:
+        verdict = settle_run(lab, files)
+    except TypeError as exc:
+        pytest.fail(f"the check must complete for supersedes={pointer!r}, but raised: {exc}")
+    assert supersedes_blocks(verdict) == [f"{bad}: supersedes points to '{pointer}', which does not exist"]
+    assert any(m.startswith(f"{later}: status 'retired'") for m in messages(verdict, Level.BLOCK))
+    # the artefact with the bad pointer keeps its later checks
+    assert bad in closed_lines(verdict)
+
+
+def test_supersedes_absent_and_null_are_silent(lab: Lab) -> None:
+    absent = f"{CHANGES}/absent/spec.md"
+    null = f"{CHANGES}/null/spec.md"
+    explicit = record().replace("---\n\n# Body", "supersedes: null\n---\n\n# Body")
+    assert "supersedes: null\n" in explicit
+    verdict = settle_run(lab, {absent: record(), null: explicit})
+    assert supersedes_blocks(verdict) == []
+    assert {absent, null} <= closed_lines(verdict)
+
+
+def test_supersedes_paths_resolve_from_repository_root(lab: Lab) -> None:
+    lab.tree({"notes/target.md": "# Target\n"})
+    existing = f"{CHANGES}/existing/spec.md"
+    gone = f"{CHANGES}/gone/spec.md"
+    long = f"{CHANGES}/long/spec.md"
+    long_name = "notes/" + "x" * 300 + ".md"
+    files = {
+        existing: record(supersedes="notes/target.md"),
+        gone: record(supersedes="notes/gone.md"),
+        long: record(supersedes=long_name),
+    }
+    try:
+        verdict = settle_run(lab, files)
+    except OSError as exc:
+        pytest.fail(f"the check must complete when a lookup raises, but raised: {exc}")
+    assert supersedes_blocks(verdict) == [
+        f"{gone}: supersedes points to 'notes/gone.md', which does not exist",
+        f"{long}: supersedes points to '{long_name}', which does not exist",
+    ]
+    assert {existing, gone, long} <= closed_lines(verdict)
 
 
 def test_search_skipped_when_nothing_unresolved(lab: Lab, monkeypatch: pytest.MonkeyPatch) -> None:
