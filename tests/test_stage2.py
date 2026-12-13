@@ -4404,13 +4404,14 @@ class _ForbiddenInBudgetExercise(AssertionError):
     """A real wait, gate or holder process, or admission lock entry during the budget exercise."""
 
 
-def _forbid_real_waits_and_processes(patch: pytest.MonkeyPatch) -> None:
+def _forbid_real_waits_and_processes(patch: pytest.MonkeyPatch, gates: list[str]) -> None:
     """Make real sleeps, gate and holder process starts and the real admission lock raise.
 
     The scheduler's own git and tool processes still run. The standard library polls such a
     child with `time.sleep` inside `subprocess`, so a sleep called from that module passes.
     """
     real_sleep, real_popen = time.sleep, subprocess.Popen
+    gate_commands = [shlex.split(gate) for gate in gates]
 
     def sleep(seconds):
         if sys._getframe(1).f_code.co_filename != subprocess.__file__:
@@ -4419,9 +4420,12 @@ def _forbid_real_waits_and_processes(patch: pytest.MonkeyPatch) -> None:
 
     class Popen(real_popen):
         def __init__(self, command, *args, **kwargs):
-            words = [command] if isinstance(command, str | os.PathLike) else list(command)
+            words = shlex.split(str(command)) if isinstance(command, str | os.PathLike) else list(command)
             words = [str(word) for word in words]
-            gate = Path(words[0]).name in {"sh", "bash"} and words[1:2] == ["-c"]
+            gate = (Path(words[0]).name in {"sh", "bash", "dash"} and "-c" in words[1:]) or any(
+                Path(words[0]).name == Path(selected[0]).name and words[1 : len(selected)] == selected[1:]
+                for selected in gate_commands
+            )
             if gate or any("verify_lock" in word for word in words):
                 raise _ForbiddenInBudgetExercise(f"a gate or holder process: {words}")
             super().__init__(command, *args, **kwargs)
@@ -4496,12 +4500,16 @@ def _budget_exercise(world: World, monkeypatch: pytest.MonkeyPatch, plant=None) 
         patch.setattr(stage2.verify_lock, "hold_admission", hold_admission)
         if plant is not None:
             plant(patch, clock)
-        _forbid_real_waits_and_processes(patch)
+        _forbid_real_waits_and_processes(patch, list(durations))
 
         with pytest.raises(_ForbiddenInBudgetExercise):
             time.sleep(0)
         with pytest.raises(_ForbiddenInBudgetExercise):
             subprocess.Popen(stage2.verify_run.shell_argv("true"))
+        with pytest.raises(_ForbiddenInBudgetExercise):
+            subprocess.Popen(shlex.split(full))
+        with pytest.raises(_ForbiddenInBudgetExercise):
+            subprocess.Popen(["dash", "-c", full])
         with pytest.raises(_ForbiddenInBudgetExercise):
             subprocess.Popen([sys.executable, "-m", "scripts.verify_lock"])
         with pytest.raises(_ForbiddenInBudgetExercise), real_hold(["probe"]):

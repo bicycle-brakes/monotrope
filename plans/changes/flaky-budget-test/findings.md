@@ -349,7 +349,7 @@ Stage-2 call, 2026-12-13: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MAJOR | SPEC | base | `tests/test_stage2.py` | The process guard rejects gates only when they use `sh -c` or `bash -c`. Starting the selected protected gate directly as `["make", "verify"]`, or through `dash -c`, is allowed to run during the budget exercise. Attempts to start a gate process must raise an error. Mechanism: incomplete-gate-process-guard; Choke point: _forbid_real_waits_and_processes (criterion 3) | Codex | taken — not a test — criterion 3 asks that any gate process start raises; the guard must refuse a gate however it is started, while the scheduler's git and tool calls still run | — |
+| P6-1 | MAJOR | SPEC | base | `tests/test_stage2.py` | The process guard rejects gates only when they use `sh -c` or `bash -c`. Starting the selected protected gate directly as `["make", "verify"]`, or through `dash -c`, is allowed to run during the budget exercise. Attempts to start a gate process must raise an error. Mechanism: incomplete-gate-process-guard; Choke point: _forbid_real_waits_and_processes (criterion 3) | Codex | fixed — not a test — Die Prozesssperre verweigert direkte Gate-Starts und Aufrufe über `dash -c`; beide Wege werden im Budgettest geprüft. Ruff und alle drei vorgeschriebenen Tests sind grün. | — |
 
 Reviewed commit: d23f771a3167dd97beb9a684e992cffc62a43cdb
 
@@ -520,3 +520,7 @@ Kept from the loop record:
 <!-- End of released loop record -->
 
 Stage-2 call, 2026-12-13: review (loop marks) · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1632 files, 7941 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1632 files, 7944 commits, 12 rules.
+
+Runner restoration, 2026-12-13: repair · attempt 1 · route codex — lifecycle fields: plans/changes/flaky-budget-test/plan.md, plans/changes/flaky-budget-test/spec.md — unchanged
