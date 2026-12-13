@@ -1027,6 +1027,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/hermes-runner/plan.md`](changes/hermes-runner/plan.md) | draft | partial | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/research.md`](changes/hermes-runner/research.md) | draft | none | 2026-10-05 | coding-harness-i3y |
 | [`changes/hermes-runner/spec.md`](changes/hermes-runner/spec.md) | draft | none | 2026-10-05 | coding-harness-i3y |
+| [`changes/implement-stop-report/decisions.md`](changes/implement-stop-report/decisions.md) | draft | none | 2026-12-09 | coding-harness-b46l |
+| [`changes/implement-stop-report/findings.md`](changes/implement-stop-report/findings.md) | draft | none | 2026-12-09 | coding-harness-b46l |
+| [`changes/implement-stop-report/plan.md`](changes/implement-stop-report/plan.md) | draft | none | 2026-12-09 | coding-harness-b46l |
+| [`changes/implement-stop-report/research.md`](changes/implement-stop-report/research.md) | draft | none | 2026-12-09 | coding-harness-b46l |
+| [`changes/implement-stop-report/spec.md`](changes/implement-stop-report/spec.md) | draft | none | 2026-12-09 | coding-harness-b46l |
 | [`changes/job-record-in-tests/decisions.md`](changes/job-record-in-tests/decisions.md) | draft | none | 2026-12-13 | coding-harness-1cza |
 | [`changes/job-record-in-tests/findings.md`](changes/job-record-in-tests/findings.md) | draft | none | 2026-12-13 | coding-harness-1cza |
 | [`changes/job-record-in-tests/plan.md`](changes/job-record-in-tests/plan.md) | draft | done | 2026-12-13 | coding-harness-1cza |

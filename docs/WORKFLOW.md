@@ -733,7 +733,7 @@ tracker or network call.
 | 2a Spec review | **Opus 5.5** | a fresh context that does not know the author's reasoning; where the runner starts it (§4), a headless Claude Code call |
 | 2b Design | **Opus 5.5** | effort `xhigh`; the same demand as spec and plan; where the runner drafts (§4), `gpt-6.1-terra` at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py) writes it instead |
 | 3 Plan | **Opus 5.5** | effort `xhigh`; an error here is the most expensive in the whole run; where the runner drafts (§4), `gpt-6.1-terra` at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py) writes it instead |
-| 4 Implement | **Sonnet 5.5** | effort `medium`; a solid worker given a clear plan; the runner starts the phase (§4) with it, and one fresh writable Codex session follows a failed post-run check |
+| 4 Implement | **Sonnet 5.5** | effort `medium`; a solid worker given a clear plan; the runner starts the phase (§4) with it, and one fresh writable Codex session follows a failed post-run check, unless the attempt stopped with a complete stop report (exit 4, §4) |
 | 5 Verify | — | deterministic |
 | 6 Review | **Opus 5.5** | finds what Sonnet misses, and reads the code a change calls instead of trusting its docstring; a `bounded`, `feature` or `architectural` change goes to Codex (§4) |
 | 7 Commit | **Haiku 5.5** | cheap and sufficient |
@@ -1149,7 +1149,7 @@ admission and cost values live in `model-endpoints.yaml`.
 | 2b Design | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 3 |
 | 3 Plan | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 2b |
 | 2a Spec review | **Opus 5.5** | effort `xhigh`, through Claude Code and `spec-review`, read-only tools |
-| 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through Claude Code and the runner, for every change, with one fresh writable Codex session after a failed post-run check |
+| 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through Claude Code and the runner, for every change, with one fresh writable Codex session after a failed post-run check, unless the attempt stopped with a complete stop report (exit 4) |
 | 4b Review loop | **focused lenses, then at most one free round** | each reviewer call through Pi at effort `max` (Pi clamps it to `high` for a model that takes no `max`); fresh runs seat two independent reviewers per lens, then, when required, up to three distinct families review the whole diff; bounded changes skip the free round. Earlier snapshots retain their frozen stages and two-round cap: every model the `free_stage` rule selects, then up to three cheapest reachable admitted paid members of the `flash` subgroup (the `flash_swarm` list is legacy configuration no code reads), then one eligible `review_ladder` model per round by `anfragen_5h` descending (ties by id, missing values last). |
 | 4b Triage | none (a local command) | a local runner command for the orchestrator's already-made decision: it records one row's `Status` in this worktree's loop record and calls no model; a test-only `taken` is refused without `taken — not a test — <reason>`, and `Broke a test` stays the repair's proof mark |
 | Repair after 4b and 6 | **gpt-6.1-terra** | a Codex attempt in the configured `workspace-write` sandbox, effort [`CODEX_EFFORTS["repair"]`](../scripts/stage2.py); one fresh Codex attempt after a failed post-run check, and Sonnet 5.5 at effort `medium` after two failed ones; no GLM credential (`repair`, ADR 0017) |
@@ -1199,7 +1199,27 @@ attempt without work is rejected as
 `no work done` through the existing retry path, with the reason in its
 diagnostics; so is an attempt whose work cannot be measured. If every allowed
 attempt is rejected, the run exits 1 without a checkpoint commit
-(bead coding-harness-te7q).
+(bead coding-harness-te7q). The one exception is an implement attempt that
+answers with a complete stop report, described next.
+Every implement answer is saved, protected, in the worktree's git directory
+(`stage2/attempts/<change>/`, as for repair), and its absolute path is printed
+to standard error at once. A completed attempt that left no work, or whose work
+could not be measured, and whose answer is a complete stop report — the labels
+`expected:`, `found:`, `relevant:` and `proposal:` at the start of lines, in
+that order, each with content — is not retried: the run ends as **stopped**
+with exit 4 and `stopped:` on standard error, without a checkpoint
+commit. The report's first four lines from `expected:` are quoted into
+`findings.md` under an attempt header that says the attempt stopped. A stop whose
+work was measured as none drops the generic no-work diagnosis; a stop whose
+work could not be measured keeps its own `no work done:` line, which says the
+runner could not measure it. Edits an earlier attempt left, and the tree of an
+attempt whose work could not be measured, are first saved under
+`refs/stage2/attempts/`; the stop message and the findings name that ref and
+`git restore --source=<ref> --worktree -- <paths>`. After a successful save the baseline is restored through the existing safe
+recovery; if the save fails, the run exits 1 and leaves the tree as it is,
+without a restore. A failed call (a call that moved HEAD is one, whatever its answer says), an incomplete report, an attempt that left
+work, a credential refusal or a verifier that cannot start keeps its own
+outcome (bead coding-harness-b46l).
 If an attempt fails its post-run checks, the runner quotes its diagnostics and
 the files its model changed (lines added and removed) into `findings.md` below
 that attempt's audit line, before the next attempt starts or the run exits 1; a
@@ -1424,7 +1444,10 @@ into a shell. Thirteen verbs exist:
   fallback through Pi; every round beyond the third needs its own maintainer
   record ("The spec review before the plan card").
 - `implement` — Sonnet 5.5, phase 4, with one fresh writable Codex session
-  after a failed post-run check; `--stage2-off <REASON>` uses
+  after a failed post-run check; an attempt that answers with a complete stop
+  report and left no work ends the run as stopped with exit 4, and no Codex
+  session follows (exit 0 done, 1 failed, 2 refused, 4 stopped);
+  `--stage2-off <REASON>` uses
   Sonnet 5.5 at effort `medium`. On every route it first refuses, before any model
   starts, a refused class or a `bounded`, `feature` or `architectural` change
   without a current spec review free of open `[AMBIGUITY]` rows.
