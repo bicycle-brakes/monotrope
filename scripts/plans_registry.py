@@ -213,6 +213,57 @@ def _bestand_ramp(offen: set[str]) -> Ramp:
     )
 
 
+def _change_folder(path: Path) -> Path | None:
+    """`changes/<name>/` or `changes/archive/<date>-<name>/` holding the file, else None."""
+    parts = path.relative_to(PLANS).parts
+    if not parts or parts[0] != "changes":
+        return None
+    depth = 3 if len(parts) > 1 and parts[1] == "archive" else 2
+    return PLANS.joinpath(*parts[:depth]) if len(parts) > depth else None
+
+
+def _listed_successor(target: object, by_name: dict[str, Path]) -> bool:
+    """Whether a successor is one nonempty path string listed by the registry."""
+    return isinstance(target, str) and bool(target) and target in by_name
+
+
+def _settled_folder(folder: Path, by_name: dict[str, Path], bead_statuses: dict[str, str]) -> bool:
+    """Was this change folder replaced, with a successor chain ending at a live artefact?
+
+    The folder's `spec.md` must read `superseded` and name a closed bead. Each
+    `superseded_by` must name a listed artefact; its standing is read from the
+    `spec.md` of its change folder, or from itself where there is none. The
+    chain never returns to an artefact or change folder it has passed.
+    """
+    spec = folder / "spec.md"
+    if not spec.is_file():
+        return False
+    meta = _frontmatter(spec) or {}
+    bead = meta.get("bead")
+    if meta.get("status") != "superseded" or not isinstance(bead, str) or bead_statuses.get(bead) != "closed":
+        return False
+    passed = {folder, spec}
+    while True:
+        target = meta.get("superseded_by")
+        if not _listed_successor(target, by_name):
+            return False
+        assert isinstance(target, str)
+        successor = by_name[target]
+        home = _change_folder(successor)
+        if successor in passed or home in passed:
+            return False
+        source = successor
+        if home is not None:
+            passed.add(home)
+            if (home / "spec.md").is_file():
+                source = home / "spec.md"
+        passed |= {successor, source}
+        meta = _frontmatter(source) or {}
+        status = meta.get("status")
+        if status != "superseded":
+            return isinstance(status, str) and status in STATUS
+
+
 class _GitReadError(Exception):
     """A Git read of the branch search failed; the search is then incomplete."""
 
@@ -444,9 +495,9 @@ def check(branches: bool = False) -> Verdict:
             )
 
         target = meta.get("superseded_by")
-        if target and target not in by_name:
+        if target is not None and not _listed_successor(target, by_name):
             verdict.block(f"{rel}: superseded_by points to '{target}', which does not exist")
-        elif target:
+        elif target is not None:
             back = (_frontmatter(by_name[target]) or {}).get("supersedes")
             if back != rel:
                 verdict.drift(
@@ -490,7 +541,11 @@ def check(branches: bool = False) -> Verdict:
                 else:
                     closed = status == "closed"
                     done = meta.get("implementation_status") == "done"
-                    if closed and not (done and archived):
+                    folder = _change_folder(path)
+                    # A replaced change is settled without claiming it was built:
+                    # only this one line falls away, every other finding stays.
+                    settled = folder is not None and _settled_folder(folder, by_name, bead_statuses)
+                    if closed and not (done and archived) and not settled:
                         verdict.drift(
                             f"{rel}: bead '{bead}' is closed in the export, "
                             "but the artefact is not 'done' and archived",
