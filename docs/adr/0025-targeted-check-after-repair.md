@@ -4,7 +4,7 @@ category: adr
 status: accepted
 created: 2026-11-08
 last_reviewed: 2026-11-08
-updated: 2026-12-12
+updated: 2026-12-13
 owner: framework-architect
 provenance: human-decided
 produced_by: {kind: llm-session, name: claude-code, version: "2026-11-08"}
