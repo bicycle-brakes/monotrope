@@ -42253,8 +42253,8 @@ def test_implement_moved_head_scrubs_credential_before_stopping(
     """A moved HEAD must not bypass credential removal, even when the call failed."""
     stop_alone(world)
 
-    def move(ctx, prompt, endpoint, writable=False, key=None):
-        del prompt, endpoint, writable, key
+    def move(ctx, prompt, endpoint, writable=False, verb=None, key=None):
+        del prompt, endpoint, writable, verb, key
         path = ctx.root / "src/app.py"
         path.write_text(f"secret = {KEY}\n", encoding="utf-8")
         git(ctx.root, "commit", "--allow-empty", "-qm", "model commit")
