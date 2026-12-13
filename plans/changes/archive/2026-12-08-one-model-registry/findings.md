@@ -1,12 +1,12 @@
 ---
 title: "Findings — one-model-registry"
 category: findings
-status: draft
+status: superseded
 implementation_status: none
 date: 2026-12-03
 created: 2026-12-03
 last_reviewed: 2026-12-03
-updated: 2026-12-09
+updated: 2026-12-13
 supersedes: null
 superseded_by: null
 bead: coding-harness-wq1m
