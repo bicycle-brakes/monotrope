@@ -266,28 +266,27 @@ def test_cost_schema_rejects_missing_and_invalid_costs(tmp_path: Path, monkeypat
     assert "cost" in seen.err + seen.out
 
 
+@pytest.mark.parametrize("schema_version", [3, 4])
 def test_schema_success_reports_validated_version_without_rereading(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys, schema_version: int
 ) -> None:
     """A file disappearing after validation cannot change the reported schema."""
     tree = _tree_files(tmp_path / "schema")
-    _write_gate_file(tree, [_gate(tree, "seed", "seconds")])
+    _write_gate_file(tree, [_gate(tree, "seed", "seconds")], schema_version=schema_version)
     gate_file = tree / "decisions" / "gates.yaml"
     monkeypatch.setattr(ci_gates, "GATE_FILE", gate_file)
-    validated_gates = ci_gates.gates()
     validate = ci_gates.validate_schema
 
-    def validate_then_remove():
-        errors = validate()
+    def validate_then_remove(doc=None):
+        errors = validate(doc) if doc is not None else validate()
         assert not errors
         gate_file.unlink()
         return errors
 
-    monkeypatch.setattr(ci_gates, "gates", lambda: validated_gates)
     monkeypatch.setattr(ci_gates, "validate_schema", validate_then_remove)
     monkeypatch.setattr(sys, "argv", ["ci_gates.py", "--check-schema"])
     assert ci_gates.main() == 0
-    assert "Schema 3." in capsys.readouterr().out, "success must report the validated schema version"
+    assert f"Schema {schema_version}." in capsys.readouterr().out, "success must report the validated schema version"
 
 
 @pytest.mark.parametrize("version", [3.0, "3", True])
@@ -300,7 +299,7 @@ def test_schema_version_requires_integer_three(
     gate_file = tree / "decisions" / "gates.yaml"
     document = yaml.safe_load(gate_file.read_text(encoding="utf-8"))
     assert any("schema_version" in error for error in ci_gates.validate_schema(document)), (
-        "schema_version must be the integer 3",
+        "schema_version must be an accepted integer",
         version,
     )
     monkeypatch.setattr(ci_gates, "GATE_FILE", gate_file)
@@ -429,9 +428,9 @@ def test_catalog_exposes_declared_costs(tmp_path: Path, monkeypatch: pytest.Monk
     zeilen = [z for z in ci_gates.catalog_rows(records).splitlines() if z.strip()]
     assert (
         zeilen[0]
-        == "| id | title | command / action | job | enforcement | cost | admission | floor | placement | reason |"
+        == "| id | title | command / action | job | enforcement | cost | admission | floor | placement | runners | reason |"
     )
-    assert zeilen[1] == "|---|---|---|---|---|---|---|---|---|---|"
+    assert zeilen[1] == "|---|---|---|---|---|---|---|---|---|---|---|"
     cells = {parts[0].strip(): parts for parts in (z.split("|")[1:-1] for z in zeilen[2:])}
     assert {gid: parts[5].strip() for gid, parts in cells.items()} == {"suite": "minutes", "lint": "seconds"}
     assert {gid: parts[6].strip() for gid, parts in cells.items()} == {"suite": "yes", "lint": "no"}

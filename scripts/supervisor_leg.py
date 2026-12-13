@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""supervisor_leg.py — one platform leg of the supervisor crate's CI job.
+
+Usage: `python3 scripts/supervisor_leg.py <workdir>` (the generated job passes
+the gate's `workdir`). Every command runs with `cwd=<workdir>`, because rustup
+reads `rust-toolchain.toml` from the working directory. The leg:
+
+1. prints `rustc --version` and fails unless it starts with `rustc <channel>`,
+   the channel read from `<workdir>/rust-toolchain.toml`;
+2. runs `cargo build --release --locked`;
+3. runs `cargo test --locked`.
+
+It stops at the first non-zero exit and returns it. Standard library only; no
+shell. Exit 2 with a one-line refusal on standard error for a bad argument list.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+COMMANDS: tuple[tuple[str, ...], ...] = (
+    ("cargo", "build", "--release", "--locked"),
+    ("cargo", "test", "--locked"),
+)
+
+
+def _refuse(message: str) -> int:
+    print(f"supervisor_leg: {message}", file=sys.stderr)
+    return 2
+
+
+def _pinned_channel(workdir: Path) -> str:
+    data = tomllib.loads((workdir / "rust-toolchain.toml").read_text(encoding="utf-8"))
+    channel = data.get("toolchain", {}).get("channel")
+    if not isinstance(channel, str) or not channel:
+        raise ValueError("rust-toolchain.toml has no toolchain.channel")
+    return channel
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 1:
+        return _refuse(f"expected exactly one argument, the workdir; got {len(args)}")
+    workdir = Path(args[0])
+    if not (workdir / "Cargo.toml").is_file():
+        return _refuse(f"{workdir} holds no Cargo.toml")
+    try:
+        channel = _pinned_channel(workdir)
+    except (OSError, ValueError) as exc:
+        print(f"supervisor_leg: cannot read the pinned channel: {exc}", file=sys.stderr)
+        return 1
+    try:
+        seen = subprocess.run(["rustc", "--version"], cwd=workdir, capture_output=True, text=True, check=False)
+    except OSError as exc:
+        print(f"supervisor_leg: cannot start rustc: {exc}", file=sys.stderr)
+        return 1
+    print(seen.stdout.strip(), flush=True)
+    if seen.returncode < 0:
+        print(f"supervisor_leg: rustc terminated by signal {-seen.returncode}", file=sys.stderr)
+        return 1
+    if seen.returncode != 0:
+        return seen.returncode
+    if seen.stdout.split()[:2] != ["rustc", channel]:
+        print(f"supervisor_leg: expected rustc {channel}, got {seen.stdout.strip()!r}", file=sys.stderr)
+        return 1
+    for command in COMMANDS:
+        try:
+            code = subprocess.run(list(command), cwd=workdir, check=False).returncode
+        except OSError as exc:
+            print(f"supervisor_leg: cannot start {command[0]}: {exc}", file=sys.stderr)
+            return 1
+        if code != 0:
+            return code if code > 0 else 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

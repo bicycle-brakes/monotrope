@@ -24,7 +24,7 @@ between the rule and the call.
     python3 scripts/stage2.py draft        <change>   # Codex, phases 2, 2b and 3; GLM 5.3 after two failed attempts
     python3 scripts/stage2.py spec-review  <change>   # Opus 5.5, phase 2a; a Flash spec round before the first one
     python3 scripts/stage2.py --spec-review-inventory # which changes lack a current spec review (the morning inventory)
-    python3 scripts/stage2.py implement    <change>   # Sonnet 5.5, then Codex after a failed check, phase 4
+    python3 scripts/stage2.py implement    <change>   # Sonnet 5.5, then Codex after a failed check unless stopped, phase 4
     python3 scripts/stage2.py repair       <change>   # Codex, the taken findings; Sonnet 5.5 after two failed checks
     python3 scripts/stage2.py prepare-loop <change>   # availability report before a fresh phase-4b run
     python3 scripts/stage2.py review-loop  <change>   # one round, until clean or a consumed ladder names the next step
@@ -303,6 +303,9 @@ PI_TOOLS = "read,grep,find,ls"
 REVIEWER_MINUTES = 45
 # The exit code of a loop that finished, told apart from the refusal's 2 (R-11 of the review-swarm review).
 CLEAN_CODE = 3
+# The exit code of an implement run that ended because an attempt left no work and reported why
+# (bead coding-harness-b46l); 0, 1, 2 and 3 already have their meanings.
+STOP_CODE = 4
 # `pi --version` that has not ended after this many seconds is a Pi off the pin (spec, criterion 27).
 PI_VERSION_SECONDS = 30
 
@@ -595,7 +598,7 @@ FREE_DIFF_MAX_TOTAL = 2000
 # marker and the round says so. The bound stays as a limit on cost and on how much one member can
 # attend to (R-15 of the review-swarm review), not as a guard against summaries: the runner's Pi
 # agent settings disable automatic compaction, so an oversized context now fails the member
-# (`CallFailed`) instead of ending in a summary it answers on. The pinned Pi 1.5.0 evidence is
+# (`CallFailed`) instead of ending in a summary it answers on. The pinned Pi 1.9.0 evidence is
 # `tests/test_pi_contract.py::test_real_context_overflow_fails_without_compaction`; the historical
 # `docs/research/2026-11-03-pi-context-overflow.md` measured Pi 1.2.0.
 REVIEW_DIFF_MAX_LINES = 4000
@@ -755,6 +758,14 @@ class CleanStop(Exception):
 
     Automation that reads only the exit status could not tell a finished loop from a refused one while
     both were 2 (R-11 of the review-swarm review). `main` returns `CLEAN_CODE` for this.
+    """
+
+
+class StopReported(Exception):
+    """An implement attempt left no work and reported why in a complete stop report: exit 4.
+
+    Not a failure and not a refusal: the run starts no further attempt and makes no checkpoint, and
+    `main` reports it on standard error with the prefix `stopped:` (bead coding-harness-b46l).
     """
 
 
@@ -9035,7 +9046,8 @@ def save_attempt(
     ignored stays in the snapshot. The commit's parent is the baseline, so `git diff <baseline> <ref>`
     shows everything the run left in the tree: this attempt, any earlier attempt of the run whose tree
     it started on, and the runner's own writes. The ref lives under `refs/stage2/attempts/`, which no
-    branch push carries. A save that fails is named and never blocks the restore that follows.
+    branch push carries. On the stop path a failed save ends the run without restoring; other callers
+    name a failed save and follow their own recovery rules.
     The commit carries the runner's own identity, so a machine without a configured git user (a CI
     runner) saves as well, and the ref says who wrote it.
     """
@@ -9217,8 +9229,10 @@ def restore_baseline(
                 shutil.rmtree(path)
             else:
                 path.unlink()
-        except OSError:
-            continue
+        except OSError as error:
+            return (
+                f"restoring the worktree to {baseline[:12]} failed (removing {relative}: {error}); discard it by hand."
+            )
         removed.append(relative.as_posix())
         parent = path.parent
         while parent not in (root, parent.parent):
@@ -9254,6 +9268,97 @@ def restore_after_inventory_failure(
         raise
     except Exception as error:
         raise RestorationRefused(f"restoration after inventory failure is refused: {error}") from error
+
+
+STOP_LABELS = ("expected:", "found:", "relevant:", "proposal:")
+STOP_QUOTE_LINES = 4
+
+
+def stop_report_start(answer: str) -> int | None:
+    """The line index where a complete stop report begins in `answer`, or None.
+
+    A complete report has the four labels `expected:`, `found:`, `relevant:` and `proposal:` at the
+    start of lines, in that order, each with nonblank content; a field runs until the next label and
+    `proposal:` to the end of the answer. Text may precede the report, and it begins at the first
+    `expected:` line that the other three follow in order (bead coding-harness-b46l).
+    """
+    lines = answer.splitlines()
+    for start, line in enumerate(lines):
+        if not line.startswith(STOP_LABELS[0]):
+            continue
+        marks = [start]
+        for label in STOP_LABELS[1:]:
+            found = next((i for i in range(marks[-1] + 1, len(lines)) if lines[i].startswith(label)), None)
+            if found is None:
+                break
+            if len(marks) == 1:
+                later = next((i for i in range(start + 1, found) if lines[i].startswith(STOP_LABELS[0])), None)
+                if (
+                    later is not None
+                    and not "\n".join([line[len(STOP_LABELS[0]) :], *lines[start + 1 : later]]).strip()
+                ):
+                    break
+            marks.append(found)
+        if len(marks) != len(STOP_LABELS):
+            continue
+        ends = [*marks[1:], len(lines)]
+        for label, mark, end in zip(STOP_LABELS, marks, ends, strict=True):
+            body = "\n".join([lines[mark][len(label) :], *lines[mark + 1 : end]])
+            if not body.strip():
+                break
+        else:
+            return start
+    return None
+
+
+def earlier_edits(
+    root: Path,
+    baseline: str,
+    ctx: Context,
+    clearings: Sequence[ClearingEvidence] = (),
+    *,
+    ignored_before: dict[Path, tuple[int, int]] | None = None,
+) -> bool:
+    """Measure baseline differences, including ignored files changed during the run."""
+    try:
+        if ignored_before is not None and ignored_snapshot(root) != ignored_before:
+            return True
+        base = _git_output(root, "rev-parse", f"{baseline}^{{tree}}").strip()
+        after = worktree_tree(root)
+        fields = _git_bytes(root, "diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", base, after).split(
+            b"\0"
+        )
+        if fields[-1] == b"":
+            fields.pop()
+        if len(fields) % 2:
+            raise Refused("malformed tree difference")
+        findings = ctx.findings.relative_to(root).as_posix()
+        plan = ctx.plan.relative_to(root).as_posix()
+        for header, raw_path in zip(fields[0::2], fields[1::2], strict=True):
+            parts = header.decode("ascii").lstrip(":").split(" ")
+            if len(parts) != 5:
+                raise Refused("malformed tree difference")
+            old_mode, new_mode, old_id, new_id, status = parts
+            path = os.fsdecode(raw_path)
+            if path == findings:
+                continue
+            if path == plan and status == "M" and old_mode == new_mode and old_mode in ("100644", "100755"):
+                old = _git_bytes(root, "cat-file", "blob", old_id)
+                new = _git_bytes(root, "cat-file", "blob", new_id)
+                for clearing in reversed(clearings):
+                    if clearing.problem:
+                        raise Refused(clearing.problem)
+                    new = _undo_ledger_clearing(new, clearing.records)
+                old_body, new_body = _minus_time_body(old), _minus_time_body(new)
+                if old_body == new_body:
+                    continue
+                masked = _mask_stamp(old_body, dated=False)
+                if masked is not None and _mask_stamp(new_body, dated=False) == masked:
+                    continue
+            return True
+        return False
+    except (Refused, OSError, ValueError):
+        return True
 
 
 def time_log(path: Path) -> str:
@@ -9893,6 +9998,8 @@ def attempt_block(
     files: list[str] | str,
     *,
     moved_head: bool = False,
+    stopped: bool = False,
+    restore_failed: bool = False,
 ) -> str:
     """The unquoted text of one failed attempt's block: its header, the files, the diagnostics.
 
@@ -9902,11 +10009,14 @@ def attempt_block(
     output with fences of its own is quoted whole (spec: the block's shape). A moved-HEAD stop
     precedes all post-run checks, so its header must not claim those checks failed.
     """
-    head = (
-        f"Attempt {attempt} ({route}) stopped because the call moved HEAD; no post-run check ran."
-        if moved_head
-        else f"Attempt {attempt} ({route}) failed its post-run checks."
-    )
+    if restore_failed:
+        head = f"Attempt {attempt} ({route}) failed to restore the baseline after its stop report."
+    elif stopped:
+        head = f"Attempt {attempt} ({route}) stopped the run with its own stop report; no further attempt started."
+    elif moved_head:
+        head = f"Attempt {attempt} ({route}) stopped because the call moved HEAD; no post-run check ran."
+    else:
+        head = f"Attempt {attempt} ({route}) failed its post-run checks."
     if isinstance(files, str):
         # The reason is a raw git error: one line, and one full stop of this sentence's own.
         reason = " ".join(files.split()).rstrip(".")
@@ -14702,6 +14812,7 @@ def run_attempts(
     protect_lifecycle: bool = False,  # repair: the change's lifecycle fields go back before any check reads them
     repair_scope: frozenset[str] | None = None,  # repair: new files outside this frozen scope refuse the checkpoint
     call_failure_advice: str | None = None,  # implement: what the caller should do after a failed model call
+    stop_report: bool = False,  # implement: save every answer; a complete stop report without work ends the run
     entry_reports: list[str]
     | None = None,  # the starting-tree check's fixable-fault reports, from before the first call
 ) -> None:
@@ -14724,8 +14835,8 @@ def run_attempts(
     A verb that passes `retain_answer` keeps every attempt's full answer: right at the model-return
     boundary, before any HEAD check, verification or answer check can stop the run, the protected
     answer is saved as local evidence and its location joins the attempt's diagnostics - the parser's
-    rejections, the call and verify failures included - and is printed on success (bead
-    coding-harness-hgvp). A failed call keeps the output it returned.
+    rejections, the call and verify failures included - and is printed on success for repair (bead coding-harness-hgvp). Implement prints each
+    saved path to standard error immediately. A failed call keeps the output it returned.
 
     A verb that passes `protect_lifecycle` snapshots the change's lifecycle fields (`status`,
     `implementation_status`) in spec, optional design and plan right before every call. Once the
@@ -14746,7 +14857,7 @@ def run_attempts(
 
     A completed call keeps its measured time whatever stops the run afterwards: every post-call exit
     - a refusal, an unreadable or moved HEAD, an unstartable or refusing verifier, diagnostic
-    protection - passes one finalization boundary that persists the attempt's one rejected entry
+    protection, or a reported stop - passes one finalization boundary that persists the attempt's one rejected entry
     through `persist_time_entry`, then lets the original refusal or failure stand (bead
     coding-harness-9wp). A call that never completed - a `CallFailed` result, an empty Codex answer
     included - gets no entry, as preflight refusals get none. The restoration safety refusal
@@ -14789,7 +14900,9 @@ def run_attempts(
     aliases = alias_baseline(root, baseline, ignored_before)
     # One token per invocation: every attempt's evidence file carries it beside its attempt number,
     # so a rerun of the verb never overwrites an earlier run's evidence (spec, criterion 6).
-    token = f"{utc_now().strftime('%Y%m%dT%H%M%S%fZ')}-{os.urandom(4).hex()}" if retain_answer else ""
+    save_answer = retain_answer or stop_report
+    token = f"{utc_now().strftime('%Y%m%dT%H%M%S%fZ')}-{os.urandom(4).hex()}" if save_answer else ""
+    run_clearings: list[ClearingEvidence] = []
     for attempt, (endpoint, credential, route, reason) in enumerate(routes, 1):
         if endpoint != CODEX and credential is None:
             caller_claude_profile()
@@ -14985,7 +15098,7 @@ def run_attempts(
                     timed_out.append(error)
             else:
                 completed = True
-            if retain_answer:
+            if save_answer:
                 # Before the HEAD checks, verification or the answer check can stop the run: the
                 # whole answer, a failed call's available output included, protected once for the
                 # route it arrived on. A protection or write failure raises and stops the run with
@@ -15000,7 +15113,7 @@ def run_attempts(
                     # credential removed or the attempt saved: a refusal leaves it unwritten.
                     # As in the normal HEAD check, never rewrite a commit made by the model.
                     try:
-                        moved = endpoint == CODEX and _git_output(root, "rev-parse", "HEAD").strip() != baseline
+                        moved = _git_output(root, "rev-parse", "HEAD").strip() != baseline
                     except Refused:
                         moved = True
                     try:
@@ -15014,6 +15127,11 @@ def run_attempts(
                         saved = save_attempt(root, baseline, ctx.change, f"{verb}-attempt-{attempt}")
                     except OSError as save_error:
                         saved = f"saving the attempt failed ({save_error})"
+                    if verb == "implement" and saved.startswith("saving the attempt failed"):
+                        failure_type = Refused if isinstance(evidence_error, Refused) else CallFailed
+                        raise failure_type(
+                            f"{evidence_error}; {saved}; unsaved edits were left in the worktree"
+                        ) from evidence_error
                     if protect_lifecycle:
                         try:
                             # Measure recovery before generic input restoration removes the edits.
@@ -15037,66 +15155,82 @@ def run_attempts(
                         failures.append(credential_message(exposed))
                     failure_type = Refused if isinstance(evidence_error, Refused) else CallFailed
                     raise failure_type("; ".join(failures)) from evidence_error
-            if endpoint == CODEX:
-                try:
-                    head_now = _git_output(root, "rev-parse", "HEAD").strip()
-                except (Refused, OSError) as error:
-                    raise CallFailed(f"the {verb} call's HEAD could not be read ({error})") from error
-                if head_now != baseline:
-                    # A moved HEAD stops the run without a rewrite: resetting a commit the model made
-                    # would rewrite history, and the decision is a person's (ADR 0017). Measure its
-                    # files before restoring findings alone, so its own statuses go and the audit stays.
-                    problem = (
-                        f"the {verb} call moved HEAD from {baseline[:12]} to {head_now[:12]}; "
-                        "history was not rewritten and no runner checkpoint was made"
+                if stop_report and evidence is not None:
+                    # Visible before any retry or exit: the answer is the reason a stop would give.
+                    print(f"{verb}: the attempt's protected answer is saved at {evidence}", file=sys.stderr)
+            try:
+                head_now = _git_output(root, "rev-parse", "HEAD").strip()
+            except (Refused, OSError) as error:
+                raise CallFailed(f"the {verb} call's HEAD could not be read ({error})") from error
+            if head_now != baseline:
+                if key is not None:
+                    # Compare with the original baseline: the call may have committed the file.
+                    # Scrub before measuring the tree, which writes blobs to the object store.
+                    exposed = remove_changed_credential(
+                        root,
+                        key,
+                        ignored_before,
+                        against=baseline,
+                        findings=ctx.findings,
+                        scan_seen=scan_seen,
+                        write_record=write_scan_record,
                     )
-                    if unmeasured is None:
-                        try:
-                            moved_files: list[str] | str = attempt_files(root, before, worktree_tree(root))
-                        except (Refused, OSError) as error:
-                            moved_files = str(error)
-                    else:
-                        moved_files = unmeasured
-                    if protect_lifecycle:
-                        try:
-                            # The commit stays the maintainer's; the safe working-tree fields go
-                            # back before the audit names the stop (status-fields-restore).
-                            lifecycle_report, broken = restore_attempt_lifecycle()
-                        except RestorationRefused as safety_error:
-                            # No audit may be written after this refusal either: the moved-HEAD
-                            # problem travels in the refusal's terminal diagnostic.
-                            safety_error.args = (f"{safety_error}; {problem}",)
-                            raise
+                    if exposed:
+                        raise Refused(credential_message(exposed))
+                # A moved HEAD stops the run without a rewrite: resetting a commit the model made
+                # would rewrite history, and the decision is a person's (ADR 0017). Measure its
+                # files before restoring findings alone, so its own statuses go and the audit stays.
+                problem = (
+                    f"the {verb} call moved HEAD from {baseline[:12]} to {head_now[:12]}; "
+                    "history was not rewritten and no runner checkpoint was made"
+                )
+                if unmeasured is None:
                     try:
-                        put_findings_back()
+                        moved_files: list[str] | str = attempt_files(root, before, worktree_tree(root))
+                    except (Refused, OSError) as error:
+                        moved_files = str(error)
+                else:
+                    moved_files = unmeasured
+                if protect_lifecycle:
+                    try:
+                        # The commit stays the maintainer's; the safe working-tree fields go
+                        # back before the audit names the stop (status-fields-restore).
+                        lifecycle_report, broken = restore_attempt_lifecycle()
                     except RestorationRefused as safety_error:
-                        # No audit may be written after this refusal, so carry the
-                        # unverified commit in stderr rather than lose the HEAD stop.
+                        # No audit may be written after this refusal either: the moved-HEAD
+                        # problem travels in the refusal's terminal diagnostic.
                         safety_error.args = (f"{safety_error}; {problem}",)
                         raise
-                    listing = f"- {problem}"
-                    if call_error is not None:
-                        listing += f"\n- {call_error}"
-                    for line in [*lifecycle_report, *broken]:
-                        listing += f"\n- {LIFECYCLE_LABEL}: {line}"
-                    if retain_answer and evidence is not None:
-                        listing += f"\n- the attempt's protected answer is saved at {evidence}"
-                    write_runner_record(
-                        quote_block(
-                            attempt_block(
-                                attempt,
-                                route,
-                                protect_diagnostics(listing, key),
-                                protect_files(moved_files, key),
-                                moved_head=True,
-                            ),
-                            key,
-                            whole=[line for line in listing.splitlines() if evidence and evidence in line],
-                            root=root,
-                        )
+                try:
+                    put_findings_back()
+                except RestorationRefused as safety_error:
+                    # No audit may be written after this refusal, so carry the
+                    # unverified commit in stderr rather than lose the HEAD stop.
+                    safety_error.args = (f"{safety_error}; {problem}",)
+                    raise
+                listing = f"- {problem}"
+                if call_error is not None:
+                    listing += f"\n- {call_error}"
+                for line in [*lifecycle_report, *broken]:
+                    listing += f"\n- {LIFECYCLE_LABEL}: {line}"
+                if (retain_answer or stop_report) and evidence is not None:
+                    listing += f"\n- the attempt's protected answer is saved at {evidence}"
+                write_runner_record(
+                    quote_block(
+                        attempt_block(
+                            attempt,
+                            route,
+                            protect_diagnostics(listing, key),
+                            protect_files(moved_files, key),
+                            moved_head=True,
+                        ),
+                        key,
+                        whole=[line for line in listing.splitlines() if evidence and evidence in line],
+                        root=root,
                     )
-                    lifecycle_report_persisted = protect_lifecycle
-                    raise CallFailed(problem) from call_error
+                )
+                lifecycle_report_persisted = protect_lifecycle
+                raise CallFailed(problem) from call_error
             if call_error is not None:
                 error = call_error
                 # The whole failed-call recovery stands behind the parent check: the baseline
@@ -15131,7 +15265,7 @@ def run_attempts(
                     ended += f"; {call_failure_advice}"
                 for line in [*lifecycle_report, *broken]:
                     ended += f"; {LIFECYCLE_LABEL}: {line}"
-                if retain_answer and evidence is not None:
+                if (retain_answer or stop_report) and evidence is not None:
                     ended += f"\nthe attempt's protected answer is saved at {evidence}"
                 raise CallFailed(ended) from error
             # What the attempt itself left in findings.md, read before the runner's scan below can append
@@ -15297,6 +15431,17 @@ def run_attempts(
                 ]
             else:
                 work_problems = []
+            # A completed implement call that left no work, or whose work could not be measured, and
+            # answered with a complete stop report ends the run as stopped. A credential refusal or a
+            # verifier that could not start stands ahead of it (bead coding-harness-b46l).
+            stop_at: int | None = None
+            if (
+                stop_report
+                and (work_unmeasured is not None or not worked)
+                and not verified_exposed
+                and cannot_start is None
+            ):
+                stop_at = stop_report_start(answer)
             if ledger_evidence:
                 # Accepted: the measured time line names them. Failed: the scope lines stand beside
                 # the failure reasons in the one diagnostics block (spec, criterion 2).
@@ -15350,7 +15495,7 @@ def run_attempts(
                     preserve_attempt_failure(safety_error, Refused(scope_problem))
                     raise
                 problems.append(restored)
-            if problems:
+            if problems and stop_at is None:
                 # A failed verification never reaches checkpoint's held-path rollback.
                 # Refuse journal edits here too, before a retry can inherit them.
                 journal = [
@@ -15386,7 +15531,17 @@ def run_attempts(
                             "the repair scope guard removed the attempt's new files outside its scope: "
                             + ", ".join(f"`{name}`" for name in removed)
                         )
-            if problems:
+            stop_lines: list[str] = []
+            stop_ref: str | None = None
+            stop_recovery = ""
+            if stop_at is not None:
+                # The safe recovery is planned first: a refusal leaves everything below unwritten.
+                plan_baseline_restore(root, allowed, ignored_before, baseline)
+                put_findings_back()
+                first_lines = answer.splitlines()[stop_at : stop_at + STOP_QUOTE_LINES]
+                stop_lines = protect_diagnostics("\n".join(first_lines), key).splitlines()
+                where = evidence or ""
+            elif problems:
                 previous_failures = failed_test_ids(problems)
                 # The restore notes stand first, then the format line: the next model learns that its
                 # findings edits and lifecycle fields went back, that the runner formatted, and what
@@ -15398,7 +15553,7 @@ def run_attempts(
                     *(f"{SCOPE_LABEL}: {line}" for line in scope_lines),
                     *problems,
                 ]
-                if retain_answer and evidence is not None:
+                if (retain_answer or stop_report) and evidence is not None:
                     # The locator stands last, so tailing the listing keeps it even where the
                     # displayed diagnostics are cut (spec, criterion 7).
                     problems.append(f"the attempt's protected answer is saved at {evidence}")
@@ -15506,11 +15661,121 @@ def run_attempts(
                     and cannot_start is None
                     and not exposed
                     and not scope_inventory_failed
+                    and stop_at is None
                 ),
                 original=terminal_failure,
             )
             if terminal_failure is not None:
                 raise terminal_failure
+            run_clearings.append(clearing)
+            if stop_at is not None:
+                # What an earlier attempt left, and a tree whose work was not measured, are saved
+                # before the baseline comes back; a save that fails ends the run with the tree as it is.
+                if (
+                    work_unmeasured is not None
+                    or ignored_before is None
+                    or earlier_edits(root, baseline, ctx, run_clearings, ignored_before=ignored_before)
+                ):
+                    try:
+                        if ignored_before is None:
+                            raise OSError("ignored-file baseline is unavailable")
+                        current_ignored = ignored_snapshot(root)
+                        changed_ignored = (
+                            path for path, state in current_ignored.items() if ignored_before.get(path) != state
+                        )
+                        saved = save_attempt(
+                            root,
+                            baseline,
+                            ctx.change,
+                            f"{verb}-attempt-{attempt}",
+                            stray=(path.as_posix() for path in changed_ignored),
+                        )
+                    except OSError as save_error:
+                        saved = f"saving the attempt failed ({save_error})"
+                    found_ref = re.match(r"the attempt is saved at (\S+) \(", saved)
+                    if found_ref is None:
+                        raise CallFailed(
+                            f"the attempt reported a stop, but {saved}; the worktree was not restored and stands "
+                            f"as the attempt left it; the attempt's protected answer is saved at {where}"
+                        )
+                    stop_ref = found_ref.group(1)
+                    stop_recovery = (
+                        f"the edits are saved at {stop_ref}; restore selected files with "
+                        f"`git restore --source={stop_ref} --worktree -- <paths>`"
+                    )
+                parts = [
+                    f"- the attempt stopped and reported why; the first {STOP_QUOTE_LINES} lines of its report:",
+                    *stop_lines,
+                    f"- the attempt's protected answer is saved at {where}",
+                ]
+                if work_unmeasured is not None:
+                    parts.append(
+                        f"- {NO_WORK}: the runner could not measure whether the attempt produced work "
+                        f"({work_unmeasured})"
+                    )
+                parts.extend(
+                    f"- {line}"
+                    for line in [
+                        *([FINDINGS_RESTORED] if findings_restored else []),
+                        *(f"{LIFECYCLE_LABEL}: {line}" for line in lifecycle_report),
+                        *(f"{FORMAT_LABEL}: {line}" for line in formatted),
+                        *(f"{SCOPE_LABEL}: {line}" for line in scope_lines),
+                        *(p for p in problems if p not in work_problems),
+                    ]
+                )
+                if stop_recovery:
+                    parts.append(f"- {stop_recovery}")
+                stop_listing = protect_diagnostics("\n".join(parts), key)
+                # No retry and no checkpoint: the baseline comes back through the existing safe
+                # recovery, the runner's findings and the saved evidence stay.
+                try:
+                    restored = restore_baseline(root, baseline, allowed, ignored_before, verb=verb)
+                except RestorationRefused as error:
+                    if stop_recovery:
+                        error.args = (f"{error}; {stop_recovery}",)
+                        write_runner_record(quote_block(protect_diagnostics(f"- {error}", key), key, root=root))
+                    raise
+                restore_failed = restored.startswith("restoring the worktree to ") and " failed (" in restored
+                if restore_failed:
+                    failure = f"{restored}; {stop_recovery}" if stop_recovery else restored
+                    failure_listing = protect_diagnostics(f"- {failure}", key)
+                    write_runner_record(
+                        quote_block(
+                            attempt_block(
+                                attempt, route, failure_listing, protect_files(files, key), restore_failed=True
+                            ),
+                            key,
+                            root=root,
+                        )
+                    )
+                    raise CallFailed(failure)
+                write_runner_record(
+                    quote_block(
+                        attempt_block(attempt, route, stop_listing, protect_files(files, key), stopped=True),
+                        key,
+                        whole=[
+                            line
+                            for line in stop_listing.splitlines()
+                            if (where and where in line) or (stop_ref and stop_ref in line)
+                        ],
+                        root=root,
+                    )
+                )
+                ended_lines = [
+                    f"attempt {attempt} ({route}) reported a stop; "
+                    + (
+                        f"work was not measured ({work_unmeasured}); "
+                        if work_unmeasured is not None
+                        else "left no work; "
+                    )
+                    + "no further attempt started "
+                    "and no checkpoint was made.",
+                    *stop_lines,
+                    f"the attempt's protected answer is saved at {evidence}",
+                    *([stop_recovery] if stop_recovery else []),
+                    restored,
+                ]
+                raise StopReported("\n".join(ended_lines))
             if not problems:
                 if findings_restored:
                     # The restore is part of this attempt's record: the quoted notice lands under its
@@ -15624,6 +15889,7 @@ def run_attempts(
                 for path, content in inputs_before.items():
                     restore_attempt_input(path, content)
                 stamp_updated(ctx.plan)
+                run_clearings.clear()
         except BaseException as error:
             # Include interrupts: an exceptional departure of a completed attempt logs first,
             # rejected, unless the verdict's own write already ran - and the original refusal
@@ -15688,7 +15954,8 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
     scanned for and kept out of files and records:
     the endpoints are the Claude plan and Codex, admitted by their own
     declarations, so an expired subscription or a missing key cannot stop the
-    run. A failed model call stops; only a failed post-run check advances.
+    run. A failed model call stops; only a failed post-run check advances, and an attempt that left no work and
+    answers with a complete stop report ends the run as stopped (exit 4) with no later route.
     """
     ctx = preflight(root, change, SONNET, required=("plan.md",))
     allowed = {ctx.findings.relative_to(root)}
@@ -15758,6 +16025,9 @@ def implement(root: Path, change: str, stage2_off: str | None = None) -> None:
         # A normal route's model call failed: the run stops, and the caller starts implement again
         # (spec, criterion 13). The explicit Stage-1 override keeps its bare failure message.
         call_failure_advice=RESTART_IMPLEMENT_ADVICE if stage2_off is None else None,
+        # Every answer is saved, and a complete stop report without work ends the run as stopped
+        # (bead coding-harness-b46l).
+        stop_report=True,
         entry_reports=entry_reports,
     )
     publish_next_step(root, change, "prepare-loop", "implement")
@@ -19470,6 +19740,10 @@ def _run(args: argparse.Namespace) -> int:
         # A finished loop is not a refusal: its own exit code, and no `refused:` on stderr.
         print(f"the loop is finished: {error}", file=sys.stderr)
         return CLEAN_CODE
+    except StopReported as error:
+        # A stop the attempt itself reported is neither a failure nor a refusal (bead coding-harness-b46l).
+        print(f"stopped: {error}", file=sys.stderr)
+        return STOP_CODE
     except RestorationRefused as error:
         prefix = "failed" if error.exit_code == 1 else "refused"
         print(f"{prefix}: {error}", file=sys.stderr)
