@@ -1048,6 +1048,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/stage2-session/plan.md`](changes/stage2-session/plan.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/research.md`](changes/stage2-session/research.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/spec.md`](changes/stage2-session/spec.md) | draft | partial | 2026-10-07 | coding-harness-amp |
+| [`changes/stamp-during-merge/research.md`](changes/stamp-during-merge/research.md) | draft | none | 2026-12-13 | coding-harness-y6h0 |
 | [`changes/verify-lock-marker-race/decisions.md`](changes/verify-lock-marker-race/decisions.md) | draft | none | 2026-12-12 | coding-harness-tw6g |
 | [`changes/verify-lock-marker-race/findings.md`](changes/verify-lock-marker-race/findings.md) | draft | none | 2026-12-12 | coding-harness-tw6g |
 | [`changes/verify-lock-marker-race/plan.md`](changes/verify-lock-marker-race/plan.md) | draft | done | 2026-12-12 | coding-harness-tw6g |
