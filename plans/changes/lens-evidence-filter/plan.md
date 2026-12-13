@@ -28,10 +28,10 @@ Starts unless you say stop.
 
 ## Implementation
 
-- `scripts/stage2.py`: apply the existing `drop_evidence_files` to the lens input where `_review_round` consumes it, for the `focused` stages (fresh and saved input) and the `free-round` stage, before chunking and `_input_revision`, so `_resumed_seats` rejects results of another revision. Refuse before any model call when nothing is left. Do not change `change_diff`, `research_records.is_evidence_path`, the paid or legacy free paths, or the stored `focused_input`.
+- `scripts/stage2.py`: apply the existing `drop_evidence_files` to the lens input where `_review_round` consumes it, for the `focused` stages (fresh and saved input) and the `free-round` stage, before chunking and `_input_revision`, so `_resumed_seats` rejects results of another revision. Filter also where a new `focused_input` is taken, so the state never stores a raw record; a `focused_input` stored earlier is not rewritten. Refuse before any model call, and before storing, when nothing is left. Do not change `change_diff`, `research_records.is_evidence_path` or the paid or legacy free paths.
 - `tests/test_stage2.py`: exercise the real round with active and archived sidecars (added, modified, deleted, renamed, untracked), a non-sidecar file under `research-evidence/`, retained synthesis and ordinary changes over several chunks, a pre-fix saved input with completed seats, and a diff of sidecars only.
 - The filter sits at the consumer, never inside `change_diff`; the pull request names the line. A guard test, green before and after, pins that `change_diff` keeps a sidecar section, unless an existing test already does.
-- `docs/WORKFLOW.md`: the two passages on the free round and the paid exclusion.
+- `docs/WORKFLOW.md`: the two passages on the free round and the paid exclusion; `docs/how-it-works.md` and `prompts/04b-review-loop.md`: the line on the free round's whole diff.
 - Do not alter research publication, storage, paid review policy or the runner split. No held path needs an implementation edit.
 
 Explore used the Stage-1 route `haiku` (`claude-haiku-5-5`); the research record does not state why this route was used.

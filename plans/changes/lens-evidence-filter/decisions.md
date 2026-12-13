@@ -50,7 +50,7 @@ context: |
   Repository change: none beyond the named limit in the pull request.
   Architecture change: none; it narrows the sentence of Q-1 "no lens ever sees a raw research record again" by these files.
 
-Asked by the watch session as a text question in its own window with three options — the limit stays (recommended, chosen), the limit plus a follow-up bead, or cut the legacy records in this change — and relayed by it; the night session did not hear the answer itself. He answered at 21:31 UTC on 2026-12-13 (the watch session's measurement: the change time of its note file, written right after the answer).
+Asked by the watch session as a text question in its own window with three options — the limit stays (recommended, chosen), the limit plus a follow-up bead, or cut the legacy records in this change — and relayed by it; the night session did not hear the answer itself. The maintainer answered at 21:31 UTC on 2026-12-13 (the watch session's measurement: the change time of its note file, written right after the answer).
 
 In the context of a filter that knows only evidence sidecars, facing six files that carry their records inline, we decided to keep the limit and ask for no follow-up bead, to keep the change to the locked file small, accepting that the lenses see an embedded report when one of these files is edited. — 2026-12-13
 
@@ -62,3 +62,9 @@ The 28 rows of the Flash round rested on four points the draft had opened beyond
 2. Inline records of a legacy `research.md` are not cut out (confirmed by the maintainer afterwards, Q-2). Counted on `origin/main` at `790392b9d` with `grep -r -c -E "^[^<a-zA-Z0-9 -]{3,}research-swarm/v2 " plans/changes --include=research.md`, which matches fence lines and not the run markers: five archived files and `ontology-relation-layer`. The `research.md` of `runner-modules` and of `research-blocking-items` carries run markers and evidence reference lines only, no fence line.
 3. The free round of a focused run reads the same whole diff as the lens stages, so it is filtered too.
 4. Filtering applies where the input is consumed, and a diff of sidecars only is refused before any model call.
+
+## Spec-review rounds 1 and 2 (Opus) — settled by the orchestrator, without the maintainer (2026-12-13)
+
+Round 1 (S-1 to S-6) asked which saved results the changed revision discards (the unfinished round's only), when the stage is refused (only when the filter emptied the input) and what happens to a sidecar-only change on a fresh run (the existing text-only skip stays); the status cell of each row carries the reading.
+
+Round 2 found one serious way back (S-7): the runner stores the lens input in the run state, a release writes that state into `findings.md`, and `findings.md` is not a sidecar, so a restarted run would hand every seat the raw records again. Chosen: the run stores the filtered input. It is the same filter at the same consumer, two lines in the locked file, and needs no new decision beyond Q-1. A named limit instead would have contradicted Q-1 and would have been the maintainer's to decide. States stored before this change are not rewritten (Non-goals). S-8 adds two documents to the Definition of Done.

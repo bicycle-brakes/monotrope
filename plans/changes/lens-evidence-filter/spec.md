@@ -32,8 +32,8 @@ A **sidecar** is a file `research_records.is_evidence_path` accepts: `research-e
 
 ## Acceptance criteria
 
-1. When a focused run prepares a lens stage or its free round, no sidecar section of the change diff reaches a prompt.
-   *Refuted by:* The section of an active or archived sidecar, added, modified, deleted, renamed or untracked, stands in a prompt of either stage kind.
+1. When a focused run prepares a lens stage or its free round, no sidecar section of the change diff reaches a prompt, and a lens input the run takes is stored without sidecar sections.
+   *Refuted by:* The section of an active or archived sidecar, added, modified, deleted, renamed or untracked, stands in a prompt of either stage kind, or a run that takes its lens input after this change saves or releases a state that holds one.
 2. When the lens input is filtered, every other section, `research.md` with the judge's synthesis included, reaches the prompts unchanged across all chunks.
    *Refuted by:* A retained line is missing from the combined chunks, or a file under `research-evidence/` whose name is not a sidecar name is dropped.
 3. When a lens stage or the free round takes up an input that holds a sidecar section, its input revision is computed over the filtered text, that section reaches no prompt, and seat answers of the unfinished round saved under another revision are not reused; rounds already written stay written.
@@ -48,16 +48,17 @@ A **sidecar** is a file `research_records.is_evidence_path` accepts: `research-e
 - Changing the existing skip of a text-only change on a fresh run: a change of sidecars only is such a change and never reaches a lens stage.
 - Changing `research_records.is_evidence_path`, the paid review's input, the legacy `free` stage, research publication or evidence storage.
 - A note in the prompt about the removed sections; the paid review writes none either.
+- Rewriting a loop state that was stored or released before this change: a `Loop state:` line already in a `findings.md` keeps its records, and a diff that carries it carries them. No change folder of this repository's open lanes held such a line on 2026-12-13; the pull request names this limit.
 - Guaranteeing a real review round completes within a given time or changing model, timeout, or review-round policy.
 
 ## Protected areas
 
-`change_diff` keeps its output, so fingerprints, the availability binding and its other callers still see the sidecars. The saved `focused_input` stays as stored; the filter applies where it is consumed. The runner split remains outside this repair; the maintainer granted this change an exception to its file lock.
+`change_diff` keeps its output, so fingerprints, the availability binding and its other callers still see the sidecars. A `focused_input` stored before this change stays as stored; the filter applies where it is consumed. The runner split remains outside this repair; the maintainer granted this change an exception to its file lock.
 
 ## Definition of Done
 
 - Focused regression tests and `make verify` are green.
-- Documents, models and ADRs moved with code: `docs/WORKFLOW.md` says that the lens input of a focused run leaves sidecar sections out, where it names the free round's whole diff and the paid review's exclusion. ADR 0030 stays as written: its "whole diff" contrasts with a repair-scoped diff.
+- Documents, models and ADRs moved with code: `docs/WORKFLOW.md` says that the lens input of a focused run leaves sidecar sections out, where it names the free round's whole diff and the paid review's exclusion, and `docs/how-it-works.md` and `prompts/04b-review-loop.md` say it where they name the free round's whole diff. ADR 0030 stays as written: its "whole diff" contrasts with a repair-scoped diff.
 - The pull request's file list confirms the protected areas and non-goals.
 - The pull request closes `coding-harness-5lpq`; its last commit carries `Closes-Bead: coding-harness-5lpq`.
 - Special runs: none.
