@@ -16,7 +16,7 @@ modules:
     effects: false
     definitions: [CleanStop, Refused, CallFailed, NotStarted, CheckpointRolledBack, CheckpointStampRefused,
       RestorationRefused, StepTimedOut, CallTimedOut, MalformedAnswer, AdmissionRefused, Terminated, WholeChange,
-      FreeStageUnavailable]
+      FreeStageUnavailable, STOP_CODE, StopReported]
   stage2_git:
     purpose: "The one way the runner starts git."
     effects: true
@@ -89,7 +89,8 @@ modules:
       credential_message, worktree_tree, attempt_files, NO_WORK, _minus_time_body, LedgerClearing,
       ClearingEvidence, capture_ledger_clearing, _clearing_records, _undo_ledger_clearing, attempt_has_work,
       put_back_lines, _PATH_PREFIX_CHARS, _PATH_NAME_CHARS, _root_spellings, findings_root_markers,
-      _neutralize_spelling, neutralize_findings_paths, attempt_block, quote_block]
+      _neutralize_spelling, neutralize_findings_paths, attempt_block, quote_block, STOP_LABELS, STOP_QUOTE_LINES,
+      stop_report_start, earlier_edits]
   stage2_process:
     purpose: "Start and contain one child process group."
     effects: true

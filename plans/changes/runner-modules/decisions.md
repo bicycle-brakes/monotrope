@@ -1182,3 +1182,21 @@ In the context of a lock on the runner file during the split, facing a bug that 
 
 Order, set by the orchestrator on 2026-12-13 after a remark of the watch session: pull request 564 (bead coding-harness-b46l) merges first. It adds six top-level definitions to `scripts/stage2.py` — `STOP_CODE`, `StopReported`, `STOP_LABELS`, `STOP_QUOTE_LINES`, `stop_report_start`, `earlier_edits` — and this change then merges `origin/main` and lists them in the module map before its own pull request is ready; the architecture test fails until it does.
 
+## Q-59 · How far the lock of Q-43 reaches: until the first move has merged
+
+asked: 2026-12-13
+answer: '"Datum rutscht, Q-43 eng"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: Q-43 keeps the model registry's second slice (bead coding-harness-psfl) parked "until stage 1 has merged"; stage 1 is about 31 cuts, and the kit proof of 2026-12-21 (bead coding-harness-2uk) waits on the registry slice.
+  Intention: the lock protects the first cut from collisions without holding the other work for all later cuts.
+  Today: the sentence of Q-43 can be read as the first move or as all cuts.
+  Recommendation: read it narrowly — stage 1 counts as merged once the first move (`stage2_findings`) of this change has merged — and let the kit proof date slip, a new date being set after that merge.
+  Repository change: none in this change; after the first move merges, coding-harness-psfl may be set up on the new structure, then the kit installation (coding-harness-2uk).
+  Architecture change: none.
+
+Answered on 2026-12-13 at about 15:15 UTC in the attended session claude-mp (bead note on coding-harness-vg9 and decision 14 of the night start handover); this night session did not hear the answer itself.
+
+In the context of a lock on the runner file during the split, facing a kit proof date that the full reading would hold back for all later cuts, we decided to read "until stage 1 has merged" as until the first move has merged and to let the date of 2026-12-21 slip, so that the registry slice can start after one merge, accepting that later cuts and the registry slice change the file side by side. — 2026-12-13
+
