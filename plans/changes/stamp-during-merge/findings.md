@@ -232,7 +232,7 @@ Stage-2 call, 2026-12-13: review · endpoint openai-codex · model gpt-6.1-terra
 
 | ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
 |---|---|---|---|---|---|---|---|---|
-| P6-1 | MAJOR | SPEC | implementation | scripts/check_frontmatter_current.py:merge_dates | If a merge parent’s commit and tree can be read but its history cannot, and no held document is inherited from that parent, the check never reads that parent’s history. It can therefore exit successfully or stamp other documents instead of exiting 3 before any write. Mechanism: unchecked-parent-history; Choke point: merge_dates (criterion 6) | Codex | taken | — |
+| P6-1 | MAJOR | SPEC | base | scripts/check_frontmatter_current.py:merge_dates | If a merge parent’s commit and tree can be read but its history cannot, and no held document is inherited from that parent, the check never reads that parent’s history. It can therefore exit successfully or stamp other documents instead of exiting 3 before any write. Mechanism: unchecked-parent-history; Choke point: merge_dates (criterion 6) | Codex | taken | — |
 
 Reviewed commit: a543f44626f76a88743250fa93cd95f7fcd8f65b
 
