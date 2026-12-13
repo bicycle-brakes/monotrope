@@ -164,7 +164,8 @@ JUDGE_RATING_RULES = (
     'Each entry is `{"questions": ["<question id>", ...], "rating": "blocking" or "recommended", '
     '"recommendation": "<one option>"}`; `recommendation` may be left out of a `blocking` entry. Questions with the '
     "same text stand in one entry, only equivalent questions are folded together, and every question id stands in "
-    "exactly one entry. A `recommended` entry names a recommendation that differs from its questions."
+    "exactly one entry. A `recommended` entry names a recommendation that differs from its questions by more than "
+    "letter case and spacing."
 )
 PREPARATION_SECONDS = 60.0  # freezing and history each get this much
 

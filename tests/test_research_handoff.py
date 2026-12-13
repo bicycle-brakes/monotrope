@@ -1329,7 +1329,6 @@ def test_invalid_group_coverage_fails_closed(world: World, capsys: pytest.Captur
 
 
 ADR_0020 = REPO_ROOT / "docs" / "adr" / "0020-phase-1-research-swarm.md"
-ADR_DRAFT = REPO_ROOT / "docs" / "adr" / "0031-research-blocking-items-draft.md"
 ADR_LABELS = {
     # Each entry is a clause that states a relation, not a keyword: a sentence that only lists the words is hollow.
     "Releasable items:": (
@@ -1385,7 +1384,4 @@ def test_adr_amendment_states_the_rule() -> None:
     assert [problem for problem in adr_rule_problems(hollow) if problem.startswith("Blocking rule:")]
     if not ADR_0020.is_file():
         return  # a repository the kit built does not carry this framework's ADRs
-    text = ADR_0020.read_text(encoding="utf-8")
-    if ADR_DRAFT.is_file() and not any(label in text for label in ADR_LABELS):
-        return  # the amendment still waits in the temporary draft; removing the draft ends this wait
-    assert adr_rule_problems(text) == []
+    assert adr_rule_problems(ADR_0020.read_text(encoding="utf-8")) == []
