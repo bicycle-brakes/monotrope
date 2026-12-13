@@ -227,6 +227,20 @@ def _listed_successor(target: object, by_name: dict[str, Path]) -> bool:
     return isinstance(target, str) and bool(target) and target in by_name
 
 
+def _superseded_target_exists(target: object) -> bool:
+    """Whether a `supersedes` value is one nonempty path string that exists under the repository root.
+
+    A lookup the file system refuses (a name over its limit, an unreadable
+    directory) counts as not existing, so that the check reports it and goes on.
+    """
+    if not isinstance(target, str) or not target:
+        return False
+    try:
+        return (REPO / target).exists()
+    except OSError:
+        return False
+
+
 def _settled_folder(folder: Path, by_name: dict[str, Path], bead_statuses: dict[str, str]) -> bool:
     """Was this change folder replaced, with a successor chain ending at a live artefact?
 
@@ -511,7 +525,7 @@ def check(branches: bool = False) -> Verdict:
         # pointer in the repo deliberately points into docs/journal/, outside
         # plans/.
         supersedes = meta.get("supersedes")
-        if supersedes and not (REPO / supersedes).exists():
+        if supersedes is not None and not _superseded_target_exists(supersedes):
             verdict.block(f"{rel}: supersedes points to '{supersedes}', which does not exist")
 
         # State coupling artefact <-> bead (AK-5, spec.md D3): both directions
