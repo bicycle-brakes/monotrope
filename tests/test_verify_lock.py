@@ -2424,3 +2424,21 @@ def test_nested_admission_reuses_disk_check(tmp_path: Path, monkeypatch: pytest.
             assert owned is None
         assert verify_lock.main(["--", "true"]) == 0
     assert reads == [] and sleeps == []
+
+
+def test_memory_floor_rechecked_after_disk_wait(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A disk wait must not leave admission relying on an old memory reading."""
+    disk = iter([1.0, 6.0])
+    sleeps = _disk_world(tmp_path, monkeypatch, lambda: next(disk))
+    memory = iter([90.0, 10.0, 90.0])
+    seen: list[float] = []
+
+    def read_memory(_platform: object = None) -> float:
+        value = next(memory)
+        seen.append(value)
+        return value
+
+    monkeypatch.setattr(verify_lock, "read_available_memory", read_memory)
+    with verify_lock.hold_admission(["disk", "recovery"]):
+        assert seen == [90.0, 10.0, 90.0], "memory was not rechecked after disk recovery"
+    assert sleeps == [verify_lock.MEMORY_POLL_SECONDS] * 2

@@ -61,6 +61,13 @@ Run the full verification through `python3 scripts/jobs.py start -- env PYTHON=.
 - 8: tests/test_verify_lock.py::test_disk_floor_waits_and_recovers — the disk wait is missing from the published admission wait.
 - 9: tests/test_verify_lock.py::test_nested_admission_reuses_disk_check — a nested entry measures or waits again.
 
+## Runner route — 2026-12-13
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-12-13 08:10:00–08:48:12 UTC, 2291 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/verify_lock.py` is shared execution infrastructure · measured by the runner
+2026-12-13 10:47:21–11:11:39 UTC, 1458 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-13 11:12:07–11:35:12 UTC, 1385 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-13 11:35:38–11:59:09 UTC, 1410 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/verify_lock.py` is shared execution infrastructure · measured by the runner

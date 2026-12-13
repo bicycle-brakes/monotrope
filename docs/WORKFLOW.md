@@ -623,7 +623,7 @@ before its protected gates, the shared scheduler hands the run to
 across repositories and worktrees, so independent protected checks reserve
 one of two machine-wide admission slots instead of serialising. At most two
 protected admissions are live machine-wide; each is independent, with its own
-memory wait and its own ownership lifetime. `HARNESS_VERIFY_SLOTS` selects
+memory and disk waits and its own ownership lifetime. `HARNESS_VERIFY_SLOTS` selects
 `1` or `2` per entry (default `2`, exact strings only — any other value
 refuses the entry before protected work, naming the setting), is forwarded to
 local child processes, and stays outside the foreign-model environment

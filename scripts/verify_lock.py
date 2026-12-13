@@ -5,8 +5,9 @@ Concurrent full checks exhaust the machine: a three-lane trial recorded load
 above 100 and checks past 30 minutes, against 11-12 minutes run one after the
 other (bead coding-harness-p6mu). This module queues every independent
 protected entry of one user on one machine — across repositories and
-worktrees — and checks the system's free memory before work starts, so a
-runner's checking time limit is spent on checking, not on waiting for a turn.
+worktrees — and checks the system's free memory and the free disk space before
+work starts, so a runner's checking time limit is spent on checking, not on
+waiting for a turn.
 
 **Slots.** By default two independent admissions may hold protected work at
 once (bead coding-harness-u1ha); `HARNESS_VERIFY_SLOTS` narrows an entry to
@@ -50,7 +51,7 @@ calls still nest. Only the owner removes the published ownership, and only
 while it still names the owner.
 
 **Admission context.** Each admission also carries a non-secret identity and
-its measured queue-plus-memory wait (`admission_id`, `admission_wait` in the
+its measured queue-plus-memory-plus-disk wait (`admission_id`, `admission_wait` in the
 published ownership, `HARNESS_VERIFY_ADMISSION_ID` /
 `HARNESS_VERIFY_ADMISSION_WAIT` in a protected child's environment). A nested
 entry resolves both from the validated ownership record and marks its wait as
@@ -107,7 +108,7 @@ before the locks are released, and a grandchild left in the group after the
 command exits is ended before release. `scripts.verify_run` holds this
 admission in-process around the protected gates of the shared two-phase
 scheduler, and `scripts.stage2` reaches the same admission through that
-scheduler for its timed local checks; the queue and memory waits consume
+scheduler for its timed local checks; the queue, memory and disk waits consume
 neither `VERIFY_SECONDS` nor a pytest proof's execution timeout — the
 configured limits still apply to actual execution.
 """
@@ -141,7 +142,7 @@ FLOOR_ENV = "HARNESS_VERIFY_MEMORY_FLOOR"
 DISK_FLOOR_ENV = "HARNESS_VERIFY_DISK_FLOOR"
 SLOTS_ENV = "HARNESS_VERIFY_SLOTS"
 # The non-secret admission context (bead coding-harness-1um6): the id names the
-# admission to its descendants, the wait is the measured queue-plus-memory
+# admission to its descendants, the wait is the measured queue-plus-memory-plus-disk
 # seconds. The ownership token never travels in either — it stays in TOKEN_ENV
 # alone, the one secret of the relation.
 ADMISSION_ID_ENV = "HARNESS_VERIFY_ADMISSION_ID"
@@ -698,7 +699,7 @@ class AdmissionContext:
     """The admission a measurement run happened under (bead coding-harness-1um6).
 
     `admission_id` is the non-secret admission UUID, `wait_seconds` the queue
-    plus memory wait measured by the admission that owns or owns the ancestor
+    plus memory and disk wait measured by the admission that owns or owns the ancestor
     lock. `reused` is True for an inherited admission (the wait is the
     ancestor's shared context, never re-counted), False for a fresh one, and
     None when no admission context is known at all.
@@ -754,7 +755,7 @@ def _parse_wait(raw: str | None) -> float | None:
 
 
 class _Admission:
-    """One entry's queue wait, ownership and memory gate on an opened state."""
+    """One entry's queue wait, ownership, memory and disk gates on an opened state."""
 
     def __init__(self, state: State, command: list[str], setting: int) -> None:
         self.state = state
@@ -797,7 +798,8 @@ class _Admission:
             global _ACTIVE
             _ACTIVE = self
         self._memory_gate()
-        self._disk_gate()
+        if self._disk_gate():
+            self._memory_gate()
         self.wait_seconds = _now() - self.entered
         # The same ownership, republished with the measured wait: a nested
         # entry resolves its shared context from this record.
@@ -1144,22 +1146,23 @@ class _Admission:
             _log(f"available memory {reading:g}% below the {floor:g}% floor; waiting")
             _sleep(MEMORY_POLL_SECONDS)
 
-    def _disk_gate(self) -> None:
+    def _disk_gate(self) -> bool:
         """Read free disk while owning the lock; wait below the floor, refuse at the bound.
 
         The interval and the bound are the memory gate's; the bound counts from
         the first low disk reading.
         """
         floor = disk_floor()
+        waited = False
         low_since: float | None = None
         while True:
             reading = read_free_disk()
             if reading is None:
                 _log("free disk cannot be measured (unknown reading); proceeding without it")
-                return
+                return waited
             if reading >= floor:
                 _log(f"free disk {reading:.1f} GiB at or above the {floor:.1f} GiB floor; starting")
-                return
+                return waited
             now = _now()
             if low_since is None:
                 low_since = now
@@ -1170,6 +1173,7 @@ class _Admission:
                     f"free disk stayed below the {floor:.1f} GiB floor for "
                     f"{MEMORY_DEADLINE_SECONDS / 60:.0f} minutes; last reading {reading:.1f} GiB"
                 )
+            waited = True
             _sleep(MEMORY_POLL_SECONDS)
 
 
@@ -1186,7 +1190,7 @@ def hold_admission(command: list[str]) -> Iterator[tuple[int, ...] | None]:
     """
     inherited = nested_holder_pid()
     if inherited is not None:
-        _log(f"inheriting admission from pid {inherited}; no queue and no memory wait")
+        _log(f"inheriting admission from pid {inherited}; no queue, memory or disk wait")
         yield None
         return
     with _independent_admission_guard():
@@ -1386,7 +1390,7 @@ def supervise(command: list[str]) -> int:
     try:
         inherited = nested_holder_pid()
         if inherited is not None:
-            _log(f"inheriting admission from pid {inherited}; no queue and no memory wait")
+            _log(f"inheriting admission from pid {inherited}; no queue, memory or disk wait")
             with _deferred_signals(previous):
                 child = _spawn_child(command, (), None)
         else:
