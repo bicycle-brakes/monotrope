@@ -57,3 +57,8 @@ Not asked of the maintainer (he is away). The choice edits no parked test and ca
 
 In the context of three cases failing from one inherited variable, facing a parked bead for one of them, we decided that this change owes all three under a job and nothing about that case elsewhere, so that the full check in a job can be green, accepting that a rare failure of it without a job stays with bead coding-harness-oag7. — 2026-12-13
 
+## Evidence — 2026-12-13, run by the orchestrator
+
+- **Affected cases inside a job** (criterion 4): job 20261213T031351Z-52096e on commit `b265d5b40`, the `-k` selection of the plan: exit 0, 6 passed, one process group in the job's record.
+- **Full check inside a job** (Definition of Done): job 20261213T052551Z-1ca3d2, `make verify` started with `jobs.py start` and the record variable set: exit 0, 9506 passed, 17 skipped, one process group in the job's record. The same suite inside a job failed the three affected cases before this change.
+- **Counter-check of the guard** (criterion 3): with the `delenv` line removed from the fixture by hand, `tests/test_job_record_isolation.py` ran 1 failed, 1 passed; `test_inherited_job_record_is_isolated` failed because the child tests saw the sentinel. The line was put back and nothing of the edit was committed.
