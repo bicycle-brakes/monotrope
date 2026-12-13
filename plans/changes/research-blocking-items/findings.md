@@ -231,3 +231,73 @@ Spec review commit: 6c139225c32804749d2feaa91e7452741891343a
 | SR-33 | [AMBIGUITY] | SPEC | spec | spec.md criteria 2 and 11; Open decisions [DETAIL] 5; decisions.md FS-3, FS-10 | The shape rule for a recommendation (nonempty, different from every member question) is stated only for recommended items. A blocking item "may carry" one, and criterion 11 ends the run as incomplete on any "malformed recommendation". The spec does not say what an empty or question-equal recommendation on a blocking item is. Reading A: it counts as no recommendation, so the run is accepted and nothing is shown. Reading B: it is malformed, so the runner publishes the run as incomplete, and the gate exits 3 on a stored complete record. Input: an otherwise valid judge answer with one entry rated `blocking` and `"recommendation": ""`. Under A the run is published complete. Under B the whole run is incomplete over a field that is never required. The validator and its tests differ between the two. | Opus | taken — detail answer in spec.md | — |
 
 Stage-2 call, 2026-12-13: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1635 files, 7916 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1634 files, 7922 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1634 files, 7922 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1634 files, 7923 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1634 files, 7923 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1634 files, 7923 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1634 files, 7923 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1634 files, 7923 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1634 files, 7923 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1634 files, 7923 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1634 files, 7924 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1634 files, 7924 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1634 files, 7924 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1634 files, 7924 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1634 files, 7925 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1634 files, 7924 commits, 12 rules.
+
+Loop attempt: 2026-12-13 — no round was written; the review-loop calls above consumed no stage; audit calls: 5
+
+Notice: paid models skipped: gpt-6-luna (the model gpt-6-luna was skipped on 2026-11-06: Responses API measured 2026-11-06 (grok-4.7), but this model answered 403 "Model access is disabled"); claude-haiku-5-5 (the model claude-haiku-5-5 was skipped on 2026-11-06: Messages API measured 2026-11-06, but this model refuses Pi's request: 400 "thinking.type.enabled is not supported for this model; use thinking.type.adaptive" (a Pi adapter setting, bead coding-harness-36za evidence)); glm-5.2 (the model glm-5.2 was skipped on 2026-12-10: struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-6, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); not reachable since 2026-10-30 (prepare-loop 403, access disabled)); mimo-v2.5 (the model mimo-v2.5 was skipped on 2026-12-10: struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-1, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); not reachable since 2026-10-30 (prepare-loop 410, deprecated)); mimo-v2.5-pro (the model mimo-v2.5-pro was skipped on 2026-12-10: struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-1, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); not reachable since 2026-10-30 (prepare-loop 410, deprecated)); gpt-5.6-luna (the model gpt-5.6-luna was skipped on 2026-11-06: Responses API measured 2026-11-06 (grok-4.7), but this model answered 403 "Model access is disabled"); gemini-4-argon (the model gemini-4-argon was skipped on 2026-12-10: struck by the maintainer on 2026-12-10 (plans/changes/go-terms-renewal Q-1): retention grew to 55 days; earlier skipped since 2026-10-30, wire API not measured (bead coding-harness-twdu)); kimi-k3.1-pro (the model kimi-k3.1-pro was skipped on 2026-10-30: not in the live Go catalog (2026-10-30)); step-5-preview (the model step-5-preview was skipped on 2026-12-10: struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-1, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11)); beam-free (the model beam-free was skipped on 2026-12-10: struck by the maintainer on 2026-12-10 (plans/changes/pi-pin-1-8-0 Q-1, form Q-9): neither the Pi 1.8.0 nor the Pi 1.9.0 bundle carries it (1.9.0 measured 2026-12-11); earlier skipped since 2026-10-30, not in the live Go catalog).
+
+Notice: the data terms of longcat-2.0 expire on 2026-12-14 (1 day left).
+
+Notice: the data terms of glm-5.2 expire on 2026-12-14 (1 day left).
+
+Notice: the data terms of mimo-v2.5 expire on 2026-12-14 (1 day left).
+
+Notice: the data terms of mimo-v2.5-pro expire on 2026-12-14 (1 day left).
+
+Notice: the data terms of gemini-4-argon expire on 2026-12-14 (1 day left).
+
+Notice: the data terms of step-5-preview expire on 2026-12-14 (1 day left).
+
+Notice: the data terms of beam-free expire on 2026-12-14 (1 day left).
+
+The diff is read in 10 parts of at most 4000 lines each; a seat counts only when every part answered.
+
+mimo-v2.6-flash failed on part 2 of 10 of the diff: /Users/mikypiky/coding-harness/.claude/worktrees/research-blocking-items-2/tools/pi/pi was stopped by the round time limit of 45 minutes (1020 seconds were left for this call); the seat did not read it all
+
+deepseek-v4.1-flash failed on part 3 of 10 of the diff: the round time limit expired; no further reviewer starts; the seat did not read it all
+
+deepseek-v4.1-flash failed: the round time limit expired; no further reviewer starts; the round time limit expired; no substitute starts
+
+deepseek-v4.1-flash failed: the round time limit expired; no further reviewer starts; no eligible substitute answered
+
+mimo-v2.6-flash failed: /Users/mikypiky/coding-harness/.claude/worktrees/research-blocking-items-2/tools/pi/pi was stopped by the round time limit of 45 minutes (1020 seconds were left for this call); the round time limit expired; no substitute starts
+
+mimo-v2.6-flash failed: /Users/mikypiky/coding-harness/.claude/worktrees/research-blocking-items-2/tools/pi/pi was stopped by the round time limit of 45 minutes (1020 seconds were left for this call); no eligible substitute answered
+
+Address notice: opencode-go/gemini-4-argon: wire api "google-generative-ai" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gemini-decision-1: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/gpt-6-luna-decision: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
+
+Address notice: opencode-go/jev-1.14: wire api "typesafe-system-one" has no recorded base; the record declares anthropic-messages, openai-completions, openai-responses; running on with the definition's own base
