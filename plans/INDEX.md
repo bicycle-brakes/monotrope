@@ -1039,7 +1039,10 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/stage2-session/research.md`](changes/stage2-session/research.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/spec.md`](changes/stage2-session/spec.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/supersedes-guard/decisions.md`](changes/supersedes-guard/decisions.md) | draft | none | 2026-12-13 | coding-harness-ets4 |
+| [`changes/supersedes-guard/findings.md`](changes/supersedes-guard/findings.md) | draft | none | 2026-12-13 | coding-harness-ets4 |
+| [`changes/supersedes-guard/plan.md`](changes/supersedes-guard/plan.md) | draft | none | 2026-12-13 | coding-harness-ets4 |
 | [`changes/supersedes-guard/research.md`](changes/supersedes-guard/research.md) | draft | none | 2026-12-13 | coding-harness-ets4 |
+| [`changes/supersedes-guard/spec.md`](changes/supersedes-guard/spec.md) | draft | none | 2026-12-13 | coding-harness-ets4 |
 | [`changes/supervisor-skeleton/decisions.md`](changes/supervisor-skeleton/decisions.md) | draft | none | 2026-12-10 | coding-harness-a6ns.10 |
 | [`changes/supervisor-skeleton/findings.md`](changes/supervisor-skeleton/findings.md) | draft | none | 2026-12-10 | coding-harness-a6ns.10 |
 | [`changes/supervisor-skeleton/plan.md`](changes/supervisor-skeleton/plan.md) | draft | none | 2026-12-10 | coding-harness-a6ns.10 |
