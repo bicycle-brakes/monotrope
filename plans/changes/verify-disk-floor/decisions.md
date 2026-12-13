@@ -19,6 +19,11 @@ tags: [decisions]
 
 # Decisions — verify-disk-floor
 
+## SKIP · interview
+
+status: skipped
+reason: the bead states the behaviour (a floor in the verify admission that a waiting job reports like the memory floor) after a measured incident of 2026-11-01. The open points, the number and the volume, are settled in Q-1 below as a default with an override; the maintainer is away and the pull request names both for him to change.
+
 ## Q-1 · How the disk floor behaves, how high it is and which volume it reads
 
 asked: 2026-12-13
