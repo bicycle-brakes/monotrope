@@ -14,7 +14,7 @@ upload (bead coding-harness-1um6, spec "Non-goals").
 clock adjustment cannot produce negative or inflated durations, and an
 inherited admission's wait is recorded as the shared context it is — never
 added into execution seconds. `run_end.seconds` sums the active gate
-segments of one invocation, so the queue and memory waits stay outside it.
+segments of one invocation, so the queue, memory and disk waits stay outside it.
 Unavailable readings are recorded as JSON null, never as zero by assumption
 (spec, "Terms").
 
@@ -526,7 +526,7 @@ def record_end(
     """Append the run's completion record and return the execution/wait summary line.
 
     `segments` are the active (start, end) windows of the gates that actually
-    executed; their sum is `run_end.seconds`, so the queue and memory waits
+    executed; their sum is `run_end.seconds`, so the queue, memory and disk waits
     stay outside it. With `admission_requested` the completion carries the
     additive context fields — the reader prefers them when present; without
     it the record keeps the old shape and the caller's environment decides

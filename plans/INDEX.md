@@ -1084,4 +1084,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/stage2-session/plan.md`](changes/stage2-session/plan.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/research.md`](changes/stage2-session/research.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/spec.md`](changes/stage2-session/spec.md) | draft | partial | 2026-10-07 | coding-harness-amp |
+| [`changes/verify-disk-floor/decisions.md`](changes/verify-disk-floor/decisions.md) | draft | none | 2026-12-13 | coding-harness-87b0 |
+| [`changes/verify-disk-floor/findings.md`](changes/verify-disk-floor/findings.md) | draft | none | 2026-12-13 | coding-harness-87b0 |
+| [`changes/verify-disk-floor/plan.md`](changes/verify-disk-floor/plan.md) | draft | done | 2026-12-13 | coding-harness-87b0 |
+| [`changes/verify-disk-floor/research.md`](changes/verify-disk-floor/research.md) | draft | none | 2026-12-13 | coding-harness-87b0 |
+| [`changes/verify-disk-floor/spec.md`](changes/verify-disk-floor/spec.md) | draft | done | 2026-12-13 | coding-harness-87b0 |
 | [`specs/implementation-verification/spec.md`](specs/implementation-verification/spec.md) | accepted | done | 2026-10-08 | coding-harness-mfv |

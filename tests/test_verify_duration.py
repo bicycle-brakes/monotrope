@@ -2434,6 +2434,7 @@ while not (root / ("nested-done-" + peer)).exists():
             "HOME": str(tmp_path),
             "XDG_STATE_HOME": str(state),
             verify_lock.FLOOR_ENV: "0",
+            verify_lock.DISK_FLOOR_ENV: "0",
             "PROBE_NAME": name,
             "PROBE_PEER": peer,
             "PROBE_DIR": str(tmp_path),

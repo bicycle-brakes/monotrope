@@ -22,6 +22,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -79,17 +80,24 @@ with verify_lock.hold_admission(["direct-entry"]) as owned:
 """
 
 
-def _env(state: Path, extra: dict[str, str] | None = None) -> dict[str, str]:
-    """The environment of an independent entry: its own state root, floor zero.
+@pytest.fixture(autouse=True)
+def _zero_disk_floor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No admission here depends on the free disk of the machine that runs the suite."""
+    monkeypatch.setenv(verify_lock.DISK_FLOOR_ENV, "0")
 
-    The floor of zero keeps these regressions about admission, not about the
-    memory of the machine that happens to run them.
+
+def _env(state: Path, extra: dict[str, str] | None = None) -> dict[str, str]:
+    """The environment of an independent entry: its own state root, floors zero.
+
+    The floors of zero keep these regressions about admission, not about the
+    memory or disk of the machine that happens to run them.
     """
     env = {
         "PATH": "/usr/bin:/bin",
         "HOME": str(state.parent),
         "XDG_STATE_HOME": str(state),
         verify_lock.FLOOR_ENV: "0",
+        verify_lock.DISK_FLOOR_ENV: "0",
     }
     env.update(extra or {})
     return env
@@ -2138,3 +2146,299 @@ def test_start_marker_is_published_complete(tmp_path: Path) -> None:
             if probe.poll() is None:
                 probe.kill()
                 probe.communicate(timeout=10)
+
+
+# ---------------------------------------------------------------------------
+# The free-disk floor (bead coding-harness-87b0)
+# ---------------------------------------------------------------------------
+
+
+def _disk_world(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reader: Callable[[], float | None], *, floor: str | None = None
+) -> list[float]:
+    """An isolated admission with an injected disk reading and a clock that only sleeping advances.
+
+    Returns the list of sleeps. `floor=None` leaves the override unset.
+    """
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.delenv(verify_lock.LOCK_ENV, raising=False)
+    if floor is None:
+        monkeypatch.delenv(verify_lock.DISK_FLOOR_ENV, raising=False)
+    else:
+        monkeypatch.setenv(verify_lock.DISK_FLOOR_ENV, floor)
+    monkeypatch.setattr(verify_lock, "read_available_memory", lambda _platform=None: None)
+    monkeypatch.setattr(verify_lock, "read_free_disk", reader)
+    clock = [0.0]
+    sleeps: list[float] = []
+
+    def sleep(seconds: float) -> None:
+        sleeps.append(seconds)
+        clock[0] += seconds
+
+    monkeypatch.setattr(verify_lock, "_now", lambda: clock[0])
+    monkeypatch.setattr(verify_lock, "_sleep", sleep)
+    return sleeps
+
+
+def test_disk_floor_measures_verification_worktree(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 1. The reading is the user-available space of the working directory's filesystem.
+
+    Fault this pins: the state directory's or another filesystem's space used
+    instead, or blocks reserved for the superuser counted as free.
+    """
+    real_reader = verify_lock.read_free_disk
+    _disk_world(tmp_path, monkeypatch, real_reader, floor="8")
+    worktree = tmp_path / "worktree"
+    worktree.mkdir()
+    monkeypatch.chdir(worktree)
+    block = 4096
+    measured: list[str] = []
+
+    def statvfs(path: str) -> SimpleNamespace:
+        measured.append(os.path.realpath(path))
+        here = os.path.realpath(path) == os.path.realpath(worktree)
+        available = 10 if here else 1000
+        return SimpleNamespace(f_frsize=block, f_bavail=available * 1024**3 // block, f_bfree=2000 * 1024**3 // block)
+
+    monkeypatch.setattr(verify_lock.os, "statvfs", statvfs)
+    assert verify_lock.read_free_disk() == 10.0
+    with verify_lock.hold_admission(["enough", "space"]):
+        pass
+    monkeypatch.setenv(verify_lock.DISK_FLOOR_ENV, "12")
+    with pytest.raises(verify_lock.DiskFloorRefused), verify_lock.hold_admission(["too", "little"]):
+        raise AssertionError("protected work ran below the floor")
+    assert measured and set(measured) == {os.path.realpath(worktree)}, measured
+
+
+def test_disk_floor_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 2. With the override unset or empty the floor is 5 GiB.
+
+    Fault this pins: another default or another unit.
+    """
+    readings: Iterator[float] = iter([])
+    sleeps = _disk_world(tmp_path, monkeypatch, lambda: next(readings))
+    for override in (None, "", "  "):
+        if override is None:
+            monkeypatch.delenv(verify_lock.DISK_FLOOR_ENV, raising=False)
+        else:
+            monkeypatch.setenv(verify_lock.DISK_FLOOR_ENV, override)
+        assert verify_lock.disk_floor() == 5.0
+        readings = iter([4.99, 5.0])
+        sleeps.clear()
+        with verify_lock.hold_admission(["default", "floor"]):
+            pass
+        assert sleeps == [verify_lock.MEMORY_POLL_SECONDS], (override, sleeps)
+
+
+def test_disk_floor_override(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 2. A finite override of at least 0 is the floor in GiB and reaches local children.
+
+    Fault this pins: a configured floor ignored or misread, or a child check
+    falling back to the default while its parent had an override.
+    """
+    readings: Iterator[float] = iter([])
+    sleeps = _disk_world(tmp_path, monkeypatch, lambda: next(readings), floor="2.5")
+    readings = iter([2.4, 2.5])
+    with verify_lock.hold_admission(["lower", "floor"]):
+        pass
+    assert sleeps == [verify_lock.MEMORY_POLL_SECONDS], sleeps
+
+    monkeypatch.setenv(verify_lock.DISK_FLOOR_ENV, "0")
+    readings = iter([0.0])
+    sleeps.clear()
+    with verify_lock.hold_admission(["zero", "floor"]):
+        pass
+    assert sleeps == []
+
+    monkeypatch.setenv(verify_lock.DISK_FLOOR_ENV, "7")
+    assert verify_lock.inherit_env({})[verify_lock.DISK_FLOOR_ENV] == "7"
+    monkeypatch.delenv(verify_lock.DISK_FLOOR_ENV)
+    assert verify_lock.DISK_FLOOR_ENV not in verify_lock.inherit_env({})
+
+
+def test_disk_floor_invalid_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 3. An invalid override refuses, naming the variable, with exit 2 at both entry points.
+
+    Fault this pins: work admitted on an unusable floor, a diagnostic without
+    the variable, or another exit status.
+    """
+    import verify_run
+
+    _disk_world(tmp_path, monkeypatch, lambda: 100.0)
+    marker = tmp_path / "ran"
+
+    def scheduled(_root: object, **_kwargs: object) -> object:
+        with verify_lock.hold_admission(["verify-run"]):
+            marker.touch()
+        raise AssertionError("protected work ran")
+
+    monkeypatch.setattr(verify_run, "run_verification", scheduled)
+    for invalid in ("abc", "-1", "nan", "inf", "-inf", "1e999"):
+        monkeypatch.setenv(verify_lock.DISK_FLOOR_ENV, invalid)
+        with (
+            pytest.raises(verify_lock.VerifyLockRefused) as raised,
+            verify_lock.hold_admission(["invalid", "override"]),
+        ):
+            marker.touch()
+        assert verify_lock.DISK_FLOOR_ENV in str(raised.value), str(raised.value)
+        capsys.readouterr()
+        assert verify_lock.main(["--", "touch", str(marker)]) == 2, invalid
+        assert verify_lock.DISK_FLOOR_ENV in capsys.readouterr().err
+        assert verify_run.main([]) == 2, invalid
+        assert verify_lock.DISK_FLOOR_ENV in capsys.readouterr().err
+        assert not marker.exists(), f"override {invalid!r} ran work"
+
+
+def test_disk_floor_equality_admits(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 4. A reading at or above the floor admits without waiting.
+
+    Fault this pins: equality or a higher reading waiting or refusing.
+    """
+    readings: Iterator[float] = iter([5.0, 500.0])
+    sleeps = _disk_world(tmp_path, monkeypatch, lambda: next(readings))
+    for _ in range(2):
+        with verify_lock.hold_admission(["enough", "space"]) as owned:
+            assert owned is not None
+    assert sleeps == []
+
+
+def test_disk_floor_waits_and_recovers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criteria 5 and 8. Below the floor the entry rechecks, logs each time, and the wait is published.
+
+    Fault this pins: work starting on a low reading, a recheck without its
+    line, or a disk wait missing from the admission wait.
+    """
+    readings = iter([4.0, 4.1, 4.2, 6.0])
+    seen: list[float] = []
+
+    def reader() -> float:
+        value = next(readings)
+        seen.append(value)
+        return value
+
+    sleeps = _disk_world(tmp_path, monkeypatch, reader)
+    with verify_lock.hold_admission(["recovering", "disk"]):
+        assert seen == [4.0, 4.1, 4.2, 6.0], "protected work started before the disk recovered"
+        waited = 3 * verify_lock.MEMORY_POLL_SECONDS
+        assert verify_lock.admission_context().wait_seconds == waited
+        record = verify_lock._read_record(_slot_record(tmp_path / "state"))
+        assert record is not None and record["admission_wait"] == waited
+    assert sleeps == [verify_lock.MEMORY_POLL_SECONDS] * 3
+    lines = [line for line in capsys.readouterr().err.splitlines() if "below the" in line]
+    assert len(lines) == 3, lines
+    for line, value in zip(lines, ("4.0", "4.1", "4.2"), strict=True):
+        assert f"free disk {value} GiB below the 5.0 GiB floor" in line
+
+
+def test_disk_floor_deadline_refuses(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 6. Low for the whole bound from the first low disk reading refuses, naming both values.
+
+    Fault this pins: work starting, a wait past the bound, a bound shared with
+    an earlier memory wait, or a refusal without floor and last reading.
+    """
+    sleeps = _disk_world(tmp_path, monkeypatch, lambda: 1.0)
+    memory = iter([10.0] * 10 + [90.0])
+    monkeypatch.delenv(verify_lock.FLOOR_ENV, raising=False)
+    monkeypatch.setattr(verify_lock, "read_available_memory", lambda _platform=None: next(memory))
+    with pytest.raises(verify_lock.DiskFloorRefused) as raised, verify_lock.hold_admission(["never", "starts"]):
+        raise AssertionError("protected work ran")
+    bound = int(verify_lock.MEMORY_DEADLINE_SECONDS // verify_lock.MEMORY_POLL_SECONDS)
+    assert len(sleeps) == 10 + bound, len(sleeps)
+    message = str(raised.value)
+    assert "free disk" in message and "5.0 GiB floor" in message and "1.0 GiB" in message, message
+
+
+def test_disk_floor_unknown_proceeds(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 7. An unreadable reading, the first or a later one, is logged as unknown and admits.
+
+    Fault this pins: an unreadable reading blocking, or passing silently.
+    """
+    real_reader = verify_lock.read_free_disk
+    readings: Iterator[float | None] = iter([None])
+    sleeps = _disk_world(tmp_path, monkeypatch, lambda: next(readings))
+    with verify_lock.hold_admission(["unknown", "disk"]):
+        pass
+    assert sleeps == []
+    assert "unknown" in capsys.readouterr().err
+
+    readings = iter([1.0, None])
+    with verify_lock.hold_admission(["later", "unknown"]):
+        pass
+    assert sleeps == [verify_lock.MEMORY_POLL_SECONDS]
+    assert "unknown" in capsys.readouterr().err
+
+    def unreadable(_path: str) -> object:
+        raise OSError("planted")
+
+    monkeypatch.setattr(verify_lock.os, "statvfs", unreadable)
+    assert real_reader() is None
+
+
+def test_disk_floor_refusal_exit_at_public_entries(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 6. A sustained low disk exits 3 at both command-line entry points, before any work.
+
+    Fault this pins: either entry returning another status or starting work.
+    """
+    import verify_run
+
+    _disk_world(tmp_path, monkeypatch, lambda: 1.0)
+    marker = tmp_path / "ran"
+
+    def scheduled(_root: object, **_kwargs: object) -> object:
+        with verify_lock.hold_admission(["verify-run"]):
+            marker.touch()
+        raise AssertionError("protected work ran")
+
+    monkeypatch.setattr(verify_run, "run_verification", scheduled)
+    assert verify_lock.main(["--", "touch", str(marker)]) == 3
+    assert "free disk" in capsys.readouterr().err
+    assert verify_run.main([]) == 3
+    assert "free disk" in capsys.readouterr().err
+    assert not marker.exists()
+
+
+def test_nested_admission_reuses_disk_check(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Criterion 9. A nested entry takes no disk reading and parses no override.
+
+    Fault this pins: a nested entry waiting or refusing on disk.
+    """
+    reads: list[float] = []
+
+    def reader() -> float:
+        reads.append(1.0)
+        return 0.0
+
+    sleeps = _disk_world(tmp_path, monkeypatch, reader, floor="not-a-number")
+    monkeypatch.setenv(verify_lock.LOCK_ENV, str(os.getpid()))
+    monkeypatch.setenv(verify_lock.TOKEN_ENV, TEST_TOKEN)
+    with fake_holder(tmp_path / "state", pid=os.getpid()):
+        with verify_lock.hold_admission(["nested"]) as owned:
+            assert owned is None
+        assert verify_lock.main(["--", "true"]) == 0
+    assert reads == [] and sleeps == []
+
+
+def test_memory_floor_rechecked_after_disk_wait(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A disk wait must not leave admission relying on an old memory reading."""
+    disk = iter([1.0, 6.0])
+    sleeps = _disk_world(tmp_path, monkeypatch, lambda: next(disk))
+    memory = iter([90.0, 10.0, 90.0])
+    seen: list[float] = []
+
+    def read_memory(_platform: object = None) -> float:
+        value = next(memory)
+        seen.append(value)
+        return value
+
+    monkeypatch.setattr(verify_lock, "read_available_memory", read_memory)
+    with verify_lock.hold_admission(["disk", "recovery"]):
+        assert seen == [90.0, 10.0, 90.0], "memory was not rechecked after disk recovery"
+    assert sleeps == [verify_lock.MEMORY_POLL_SECONDS] * 2
