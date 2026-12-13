@@ -60,4 +60,5 @@ Production code remains untouched because the measured cause is inherited test e
 
 ## Open decisions
 
+[DETAIL] O2-1: bead coding-harness-4nty was already closed as a duplicate of coding-harness-mm7c (note of 2026-12-07 on that bead); this change closes nothing more for it.
 [DETAIL] Use one hour as the phase-4 appetite: the change is limited to a shared fixture and its regression; the limit is a stop, not an estimate.
