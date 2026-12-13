@@ -4,7 +4,7 @@ category: engine
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-05
-updated: 2026-10-14
+updated: 2026-12-13
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -80,6 +80,17 @@ under `changes/archive/`; if it is `done`, the bead must be closed. Both
 directions report DRIFT and only become sharp in the nightly `--strict` run, not
 at the pull request — between `bd close` and the later archiving there is
 deliberately a window of hours, no reason to block.
+
+One exception: a **replaced** change folder gets no closed-bead line, for any of
+its artifacts and whatever closed bead they name. It is replaced and settled when
+its `spec.md` reads `status: superseded`, names a closed bead, and its
+`superseded_by` — one repository-relative path to an artifact the registry lists,
+outside the folder — leads to a successor that is not itself `superseded`. A
+successor's standing is read from the `spec.md` of its change folder (without one,
+from the file itself) and must be a readable, allowed `status`. A `superseded`
+successor is followed by the `superseded_by` of the file its standing came from;
+a chain that returns to an artifact or folder it has passed settles nothing. All
+other findings stay, the one-sided supersession included.
 
 If `implementation_status` moves away from `none`, the folder must carry a
 `plan.md` — DRIFT in the same `--strict` run.

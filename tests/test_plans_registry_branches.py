@@ -350,6 +350,203 @@ def test_branch_artefacts_use_tree_frontmatter_semantics(lab: Lab) -> None:
     assert still_missing == ["demo-bodyonly", "demo-index", "demo-underscore"]
 
 
+CHANGES = "plans/changes"
+ARCHIVE = "plans/changes/archive/2026-01-01-"
+
+
+def record(
+    status: str | None = "draft",
+    bead: str = "demo-done",
+    successor: object = None,
+    implementation: str = "none",
+    supersedes: str | None = None,
+) -> str:
+    """An artefact whose lifecycle fields are chosen; None leaves a field out."""
+    fields = {
+        "status": status,
+        "implementation_status": implementation,
+        "date": TODAY,
+        "last_reviewed": TODAY,
+        "bead": bead,
+        "superseded_by": successor,
+        "supersedes": supersedes,
+    }
+    lines = [f"{key}: {json.dumps(value)}" for key, value in fields.items() if value is not None]
+    return "---\n" + "\n".join(lines) + "\n---\n\n# Body\n"
+
+
+def replaced(successor: object = None, **fields) -> str:
+    return record(status="superseded", successor=successor, **fields)
+
+
+def settle_run(lab: Lab, files: dict[str, str]):
+    """The verdict over these files with two closed beads and one open bead in the tracker."""
+    lab.tree(files)
+    rows = [
+        {"id": "demo-done", "status": "closed"},
+        {"id": "demo-also-done", "status": "closed"},
+        {"id": "demo-open", "status": "open"},
+    ]
+    path = lab.work / ".beads" / "issues.jsonl"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(json.dumps(row) for row in rows) + "\n", encoding="utf-8")
+    return run(lab, branches=False)
+
+
+def closed_lines(verdict) -> set[str]:
+    return {m.split(":", 1)[0] for m in messages(verdict, Level.DRIFT) if "is closed in the export" in m}
+
+
+def test_superseded_folder_with_existing_successor_is_settled(lab: Lab) -> None:
+    new = f"{CHANGES}/new/spec.md"
+    verdict = settle_run(
+        lab,
+        {
+            new: record(bead="demo-open"),
+            # an active and an archived folder, each with a sibling naming another closed bead
+            f"{CHANGES}/old/spec.md": replaced(new),
+            f"{CHANGES}/old/plan.md": record(bead="demo-also-done"),
+            f"{ARCHIVE}older/spec.md": replaced(new),
+            f"{ARCHIVE}older/plan.md": record(),
+            # two steps, the first one pointing at a draft sibling of a replaced spec
+            f"{CHANGES}/first/spec.md": replaced(f"{CHANGES}/second/plan.md"),
+            f"{CHANGES}/second/spec.md": replaced(new),
+            f"{CHANGES}/second/plan.md": record(),
+            # the standing is the folder's spec, not the file pointed at
+            f"{CHANGES}/byspec/spec.md": replaced(f"{CHANGES}/live/plan.md"),
+            f"{CHANGES}/live/spec.md": record(status="accepted", bead="demo-open"),
+            f"{CHANGES}/live/plan.md": replaced(bead="demo-open"),
+            # a successor outside every change folder
+            f"{CHANGES}/outside/spec.md": replaced("plans/specs/living.md"),
+            "plans/specs/living.md": record(status="accepted", bead="demo-open"),
+        },
+    )
+    assert closed_lines(verdict) == set()
+
+
+def test_superseded_folder_without_pointer_remains_drift(lab: Lab) -> None:
+    verdict = settle_run(
+        lab,
+        {
+            f"{CHANGES}/old/spec.md": replaced(),
+            f"{CHANGES}/old/plan.md": record(),
+            f"{ARCHIVE}older/spec.md": replaced(),
+            f"{ARCHIVE}older/plan.md": record(implementation="done"),
+        },
+    )
+    assert closed_lines(verdict) == {
+        f"{CHANGES}/old/spec.md",
+        f"{CHANGES}/old/plan.md",
+        f"{ARCHIVE}older/spec.md",
+    }
+
+
+@pytest.mark.parametrize("pointer", [[], {}, "", False, 0])
+def test_falsy_supersession_pointer_is_reported(lab: Lab, pointer: object) -> None:
+    path = f"{CHANGES}/old/spec.md"
+    verdict = settle_run(lab, {path: replaced(pointer)})
+    assert any(f"{path}: superseded_by points to" in m for m in messages(verdict, Level.BLOCK))
+    assert path in closed_lines(verdict)
+
+
+def test_null_and_absent_supersession_pointers_are_silent(lab: Lab) -> None:
+    absent = f"{CHANGES}/absent/spec.md"
+    null = f"{CHANGES}/null/spec.md"
+    verdict = settle_run(
+        lab, {absent: replaced(), null: replaced().replace("---\n\n# Body", "superseded_by: null\n---\n\n# Body")}
+    )
+    assert not any("superseded_by points to" in m for m in messages(verdict, Level.BLOCK))
+    assert {absent, null} <= closed_lines(verdict)
+
+
+def test_superseded_folder_with_missing_successor_remains_drift(lab: Lab) -> None:
+    lab.tree({"notes/outside.md": record(bead="demo-open")})
+    live = f"{CHANGES}/live/spec.md"
+    pointers: dict[str, object] = {
+        "missing": f"{CHANGES}/nowhere/spec.md",
+        "unlisted": "notes/outside.md",
+        "listed": [live],
+        "self": f"{CHANGES}/self/plan.md",
+        "ring-a": f"{CHANGES}/ring-b/spec.md",
+        "ring-b": f"{CHANGES}/ring-a/spec.md",
+        "draft-a": f"{CHANGES}/draft-b/plan.md",
+        "draft-b": f"{CHANGES}/draft-a/plan.md",
+        "back-a": f"{CHANGES}/back-b/spec.md",
+        "back-b": f"{CHANGES}/back-a/plan.md",
+        "dead-end": f"{CHANGES}/ended/spec.md",
+        "bare": f"{CHANGES}/nospec/plan.md",
+        "loose": "plans/specs/gone.md",
+        "broken": f"{CHANGES}/unparseable/spec.md",
+        "statusless": f"{CHANGES}/nostatus/spec.md",
+        "unknown": f"{CHANGES}/oddstatus/spec.md",
+    }
+    files = {
+        live: record(bead="demo-open"),
+        f"{CHANGES}/ended/spec.md": replaced(bead="demo-open"),
+        f"{CHANGES}/nospec/plan.md": replaced(bead="demo-open"),
+        "plans/specs/gone.md": replaced(bead="demo-open"),
+        f"{CHANGES}/unparseable/spec.md": "---\nstatus: [\n---\n\n# Broken\n",
+        f"{CHANGES}/nostatus/spec.md": record(status=None, bead="demo-open"),
+        f"{CHANGES}/oddstatus/spec.md": record(status="retired", bead="demo-open"),
+    }
+    expected = set()
+    for name, pointer in pointers.items():
+        for prefix in (f"{CHANGES}/", ARCHIVE):
+            # the circles are built from active folders; every other case exists in both places
+            if prefix == ARCHIVE and name.startswith(("self", "ring", "draft", "back")):
+                continue
+            files[f"{prefix}{name}/spec.md"] = replaced(pointer)
+            files[f"{prefix}{name}/plan.md"] = record()
+            expected |= {f"{prefix}{name}/spec.md", f"{prefix}{name}/plan.md"}
+    verdict = settle_run(lab, files)
+    assert closed_lines(verdict) == expected
+    assert any("superseded_by points to" in m and "[" in m for m in messages(verdict, Level.BLOCK))
+
+
+def test_only_superseded_spec_qualifies_folder(lab: Lab) -> None:
+    new = f"{CHANGES}/new/spec.md"
+    files = {
+        new: record(bead="demo-open"),
+        f"{CHANGES}/draft/spec.md": record(successor=new),
+        f"{ARCHIVE}draft/spec.md": record(successor=new),
+        f"{CHANGES}/accepted/spec.md": record(status="accepted", successor=new),
+        f"{CHANGES}/nospec/plan.md": replaced(new),
+        f"{CHANGES}/open/spec.md": replaced(new, bead="demo-open"),
+        f"{CHANGES}/open/plan.md": record(),
+        f"{CHANGES}/unknown/spec.md": replaced(new, bead="demo-unknown"),
+        f"{CHANGES}/unknown/plan.md": record(),
+    }
+    verdict = settle_run(lab, files)
+    assert closed_lines(verdict) == {
+        f"{CHANGES}/draft/spec.md",
+        f"{ARCHIVE}draft/spec.md",
+        f"{CHANGES}/accepted/spec.md",
+        f"{CHANGES}/nospec/plan.md",
+        f"{CHANGES}/open/plan.md",
+        f"{CHANGES}/unknown/plan.md",
+    }
+
+
+def test_superseded_folder_preserves_other_findings(lab: Lab) -> None:
+    new = f"{CHANGES}/new/spec.md"
+    verdict = settle_run(
+        lab,
+        {
+            new: record(bead="demo-open"),
+            f"{CHANGES}/old/spec.md": replaced(new),
+            f"{CHANGES}/old/plan.md": record(implementation="done"),
+            f"{CHANGES}/old/research.md": record(bead="demo-open", implementation="done"),
+            f"{CHANGES}/old/design.md": record(bead="demo-unknown"),
+        },
+    )
+    drift = messages(verdict, Level.DRIFT)
+    assert closed_lines(verdict) == set()
+    assert f"{CHANGES}/old/spec.md -> {new}: the supersession is not mutual" in drift
+    assert f"{CHANGES}/old/plan.md: built and not archived" in drift
+    assert any(m.startswith(f"{CHANGES}/old/research.md") and "is not closed in the export" in m for m in drift)
+    assert any(m.startswith(f"{CHANGES}/old/design.md") and "does not appear in the tracker" in m for m in drift)
+
+
 def test_search_skipped_when_nothing_unresolved(lab: Lab, monkeypatch: pytest.MonkeyPatch) -> None:
     lab.branch("lane", {"plans/changes/lane/spec.md": artefact("demo-lane")})
     lab.fetch()
