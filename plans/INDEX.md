@@ -906,9 +906,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/drift-lane-branches/spec.md`](changes/drift-lane-branches/spec.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-superseded/decisions.md`](changes/drift-superseded/decisions.md) | draft | none | 2026-12-13 | coding-harness-0vzd |
 | [`changes/drift-superseded/findings.md`](changes/drift-superseded/findings.md) | draft | none | 2026-12-13 | coding-harness-0vzd |
-| [`changes/drift-superseded/plan.md`](changes/drift-superseded/plan.md) | draft | none | 2026-12-13 | coding-harness-0vzd |
+| [`changes/drift-superseded/plan.md`](changes/drift-superseded/plan.md) | draft | done | 2026-12-13 | coding-harness-0vzd |
 | [`changes/drift-superseded/research.md`](changes/drift-superseded/research.md) | draft | none | 2026-12-13 | coding-harness-0vzd |
-| [`changes/drift-superseded/spec.md`](changes/drift-superseded/spec.md) | draft | none | 2026-12-13 | coding-harness-0vzd |
+| [`changes/drift-superseded/spec.md`](changes/drift-superseded/spec.md) | draft | done | 2026-12-13 | coding-harness-0vzd |
 | [`changes/flash-spec-round/decisions.md`](changes/flash-spec-round/decisions.md) | draft | none | 2026-12-06 | coding-harness-1ajx |
 | [`changes/flash-spec-round/design.md`](changes/flash-spec-round/design.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
 | [`changes/flash-spec-round/findings.md`](changes/flash-spec-round/findings.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
