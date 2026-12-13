@@ -1032,6 +1032,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/job-record-in-tests/plan.md`](changes/job-record-in-tests/plan.md) | draft | done | 2026-12-13 | coding-harness-1cza |
 | [`changes/job-record-in-tests/research.md`](changes/job-record-in-tests/research.md) | draft | none | 2026-12-13 | coding-harness-1cza |
 | [`changes/job-record-in-tests/spec.md`](changes/job-record-in-tests/spec.md) | draft | done | 2026-12-13 | coding-harness-1cza |
+| [`changes/lens-evidence-filter/decisions.md`](changes/lens-evidence-filter/decisions.md) | draft | none | 2026-12-13 | coding-harness-5lpq |
 | [`changes/lens-evidence-filter/research.md`](changes/lens-evidence-filter/research.md) | draft | none | 2026-12-13 | coding-harness-5lpq |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
