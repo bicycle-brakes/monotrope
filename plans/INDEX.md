@@ -934,6 +934,7 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/identity-window-from-anchor-date/plan.md`](changes/identity-window-from-anchor-date/plan.md) | draft | none | 2026-12-08 | coding-harness-vxe6 |
 | [`changes/identity-window-from-anchor-date/research.md`](changes/identity-window-from-anchor-date/research.md) | draft | none | 2026-12-08 | coding-harness-vxe6 |
 | [`changes/identity-window-from-anchor-date/spec.md`](changes/identity-window-from-anchor-date/spec.md) | draft | none | 2026-12-08 | coding-harness-vxe6 |
+| [`changes/job-record-in-tests/research.md`](changes/job-record-in-tests/research.md) | draft | none | 2026-12-13 | coding-harness-1cza |
 | [`changes/jobs-marker-race/decisions.md`](changes/jobs-marker-race/decisions.md) | draft | none | 2026-12-12 | coding-harness-iqe7 |
 | [`changes/jobs-marker-race/findings.md`](changes/jobs-marker-race/findings.md) | draft | none | 2026-12-12 | coding-harness-iqe7 |
 | [`changes/jobs-marker-race/plan.md`](changes/jobs-marker-race/plan.md) | draft | done | 2026-12-12 | coding-harness-iqe7 |
