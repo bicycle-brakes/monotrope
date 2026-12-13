@@ -122,6 +122,13 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
 
 
 @pytest.fixture(autouse=True)
+def _no_disk_floor(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No admission of the suite depends on the free disk of the machine that runs it: the disk floor
+    is zero unless a test sets its own (a test with a hand-built child environment names it there)."""
+    monkeypatch.setenv("HARNESS_VERIFY_DISK_FLOOR", "0")
+
+
+@pytest.fixture(autouse=True)
 def _no_inherited_claude_profile(monkeypatch: pytest.MonkeyPatch) -> None:
     """No test writes into the profile of the session that runs the suite: `tools/claude-code/install.sh`
     installs into `$CLAUDE_CONFIG_DIR`, and a test that builds its environment from `os.environ` would

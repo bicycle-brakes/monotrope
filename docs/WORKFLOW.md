@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-11
+updated: 2026-12-13
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -633,7 +633,8 @@ holder has drained. The admission does not serialise the rest: the seconds
 gates and the runner's full-mode preparation (formatting, its cheap checks)
 run in every lane at once. The [seconds-gate audit](../plans/changes/verify-cheap-before-admission/seconds-gate-audit.md)
 records why that is safe today and what it did not measure; free disk space
-is not checked (bead coding-harness-87b0). Before the two-slot change (bead coding-harness-u1ha) the admission
+is checked at the admission only, not by these (see the disk floor below).
+Before the two-slot change (bead coding-harness-u1ha) the admission
 held one exclusive machine-wide lock and serialised protected checks, as the
 three-lane trial had shown necessary at the time; that lock remains the
 compatibility path — an older checkout still takes it exclusively, updated
@@ -660,13 +661,23 @@ the floor — 25 percent by default, or `HARNESS_VERIFY_MEMORY_FLOOR` as a
 finite percentage in `[0, 100]`, equality admitting. Readings below the floor
 for 60 minutes from the first low one refuse the entry, naming the floor and
 the last reading; a reading that cannot be taken is logged and the entry
-proceeds. Unusable state — a substituted or unwritable lock, holder or queue
+proceeds. After the memory gate a second gate, the disk floor, checks the free
+space available to the invoking user on the filesystem of the admitting
+process's working directory (not of a `--root` on another volume): 5 GiB by
+default, or `HARNESS_VERIFY_DISK_FLOOR` as a finite number of GiB of at least 0,
+equality admitting, passed on to local child checks. It otherwise behaves like
+the memory floor — the same 30-second rechecks, each logging the reading and
+the floor, the same 60-minute bound counted from the first low disk reading,
+the same exit statuses (3 for a sustained low reading, 2 for an invalid
+override), an unreadable reading admitting, a nested entry reading nothing.
+The disk is not watched after admission and nothing is freed.
+Unusable state — a substituted or unwritable lock, holder or queue
 file — refuses the entry before any protected work instead of running
 unlocked. Ownership ends only when the protected work and its children stop,
 including on failure, cancellation and signals; a holder's configured
 capacity stays reserved until its last inherited lock descriptor closes, so a
-dead supervisor's children keep the machine's capacity honest. The queue and
-memory waits consume no runner step limit and no pytest proof's execution
+dead supervisor's children keep the machine's capacity honest. The queue,
+memory and disk waits consume no runner step limit and no pytest proof's execution
 timeout; the configured limits still bind the executing check. Hosted CI is
 untouched: its gate steps never enter the runner's shell path, and nothing
 disables admission because CI is set.

@@ -104,3 +104,18 @@ Flash round record: {"fingerprint": "sha256:3ab09b3a6553dcf924b898a7262c827d011e
 | F5-3 | MINOR | SPEC | spec | `spec.md` § Acceptance criteria 2–4 | The acceptance criteria never name the override's configuration surface — not the variable, not that it is read from the admission process's environment. "No disk-floor override is set" / "a valid disk-floor override is set" identify the concept only; `plan.md` step 1 names `HARNESS_VERIFY_DISK_FLOOR` and `decisions.md` Q-1 says only "an environment override". Criterion 4's refutation also requires the diagnostic to "identify the configuration error", which cannot be checked without the name. An implementer working from the criteria alone invents a name, and every test of criteria 2–4 asserts on it. (pass: role-free) | deepseek-v4.1-flash | taken | — |
 | F5-4 | MINOR | SPEC | spec | `spec.md` § Acceptance criteria 6, 7, 8 | "Reports the reading and floor" / "reports the floor and last reading" fix neither the unit nor the form: bytes as a raw integer, GiB with a unit suffix, or both are all compliant, and the floor could be reported in GiB (5) while the reading is reported in bytes. Since the criteria are the only source for the diagnostics, a test asserting the two values must invent the rendering, and an implementation that prints a bare byte count satisfies criterion 6 while being useless to the reader the incident was about. Criterion 8's "reports the unknown reading" has the same gap, and none of the three criteria says whether the line belongs to the admission log or the job's output the way criterion 9 does. (pass: role-free) | deepseek-v4.1-flash | taken | — |
 | F5-5 | MINOR | SPEC | spec | `spec.md` § Acceptance criteria 6, 7, 9 | Nothing states the disk check's position relative to the memory floor within one admission, so the implementer must decide it silently. Two arrangements satisfy every criterion: disk first (a job on a low-disk, low-memory machine sees the disk reading and floor, and may consume its own 60 minutes before the memory diagnostic ever appears) or memory first (the same machine shows the memory wait and can be refused by the memory deadline before any disk line is printed). Criterion 7's "60 minutes from the first low reading" fixes the disk deadline but not whether memory waiting already consumed the job's patience, and criterion 9's "identifies disk space as the reason for waiting" is only observable in the first arrangement when both floors are low. (pass: role-free) | deepseek-v4.1-flash | taken | — |
+
+Stage-2 call, 2026-12-13: spec-review · endpoint claude-code-plan · model claude-opus-5-5 · leak check clean over 1659 files, 7970 commits, 12 rules.
+## Phase 2a — Opus 5.5, 2026-12-13
+
+Spec fingerprint: sha256:dbee80e7ab08b35278de16988a6fb616b11ab97ea516c280f41a185e213f29b6
+
+Spec review commit: fe4ed658f258e4fa57ab2b80ad5b8472c7f81cfd
+
+Opus reported no finding.
+
+The answer was not only six-cell rows; what is not one is kept below as it came.
+
+> No finding.
+
+Stage-2 call, 2026-12-13: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1659 files, 7971 commits, 12 rules.

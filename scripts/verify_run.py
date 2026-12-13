@@ -990,7 +990,7 @@ def main(argv: list[str] | None = None) -> int:
     previous = _install_run_handlers()
     try:
         return run_verification(wurzel, job=args.job, ci=args.ci).exit_code
-    except verify_lock.MemoryFloorRefused as refused:
+    except verify_lock.ResourceFloorRefused as refused:
         print(f"[verify-lock] admission refused: {refused}", file=sys.stderr, flush=True)
         return 3
     except verify_lock.VerifyLockError as refused:
