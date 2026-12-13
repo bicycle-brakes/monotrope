@@ -1163,3 +1163,20 @@ Answered on 2026-12-12 at 23:35 UTC (the watch session's clock reading) in its w
 
 In the context of criteria that rested on answers only the night session had given, facing his confirmation or a change of the basis lines and a tenth round, we decided to confirm all twelve (maintainer, relayed by the watch session), so that every basis is his answer, accepting that he confirmed them after the spec had been reviewed. — 2026-12-12
 
+## Q-58 · An exception to Q-43 for the bead on the lost model answer
+
+asked: 2026-12-12
+answer: '"Ausnahme: jetzt, vor dem ersten Schnitt (Empfohlen)"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: Q-43 keeps every other lane off `scripts/stage2.py` while the split is open; bead coding-harness-b46l (the runner does not keep the model's answer when an implement attempt leaves no work) needs a change there.
+  Intention: the split's own lanes stop losing the answer that says why nothing was built.
+  Today: two runner-split attempts changed nothing and their answers are gone.
+  Repository change: a small lane for coding-harness-b46l may change `scripts/stage2.py` as long as nothing has been moved; it must not disturb the running implementation job.
+  Architecture change: none.
+
+Answered on 2026-12-12 between 23:38 and 23:54 UTC (the watch session's statement) in its window and relayed by it; the night session did not hear the answer itself.
+
+In the context of a lock on the runner file during the split, facing a bug that costs the split itself its evidence, we decided to except bead coding-harness-b46l before the first cut (maintainer, relayed by the watch session), so that the next failed attempt says why, accepting one change to the file the first cut will move definitions out of. — 2026-12-12
+
