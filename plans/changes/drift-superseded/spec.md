@@ -27,11 +27,11 @@ On 2026-12-13, `research.md` found that `scripts/plans_registry.py` reports each
 
 ## Acceptance criteria
 
-1. When a closed bead's change folder has a `spec.md` with `status: superseded` and a `superseded_by` pointer to a successor, the closed-bead drift is not reported for any artefact in that folder, whatever bead the artefact names. A change folder is `plans/changes/<name>/` or `plans/changes/archive/<date>-<name>/`. A successor is a registry artefact (a repository-relative path the registry itself reads) that lies outside that folder.
-   *Refuted by:* A sibling artefact or the spec still receives the closed-bead drift despite the valid folder successor.
+1. When a closed bead's change folder has a `spec.md` with `status: superseded` and a `superseded_by` pointer to a successor, the closed-bead drift is not reported for any artefact in that folder, whatever bead the artefact names. A change folder is `plans/changes/<name>/` or `plans/changes/archive/<date>-<name>/`. A successor is a registry artefact (a repository-relative path the registry itself reads) that lies outside that folder. A successor that is itself `status: superseded` is followed to its own successor under the same rule; the chain must reach an artefact that is not superseded, without coming back to any artefact or folder it passed.
+   *Refuted by:* A sibling artefact or the spec still receives the closed-bead drift despite the valid folder successor, directly or at the end of a chain.
 2. When a closed bead's change folder has a superseded spec without a successor pointer, its artefacts still receive the closed-bead drift unless individually done and archived.
    *Refuted by:* An unfinished, unarchived artefact avoids that drift without a pointer.
-3. When a closed bead's change folder has a superseded spec whose pointer names no successor — a path the registry does not read as an artefact, a file that only exists on disk, or a file of the same folder — its artefacts still receive the closed-bead drift unless individually done and archived.
+3. When a closed bead's change folder has a superseded spec whose pointer names no successor — a path the registry does not read as an artefact, a file that only exists on disk, a file of the same folder, or a chain that runs in a circle or ends without a successor — its artefacts still receive the closed-bead drift unless individually done and archived.
    *Refuted by:* An unfinished, unarchived artefact avoids that drift for a missing path, a path outside the registry, or a pointer into its own folder.
 4. When a change folder's spec is not superseded, its successor pointer does not exempt its artefacts from the closed-bead drift.
    *Refuted by:* A draft or accepted spec with a valid successor suppresses the drift for an unfinished, unarchived artefact.
@@ -40,7 +40,7 @@ On 2026-12-13, `research.md` found that `scripts/plans_registry.py` reports each
 
 ## Non-goals
 
-Changing archive behaviour, editing any historical artefact, successor mutuality rules, other drift rules or tracker state is outside this change. A successor may itself be superseded (a chain is not followed). That `make archive` rewrites a superseded spec to `accepted`/`done` is a separate bead; it runs by hand only. The two replaced folders behind the reported lines (`2026-12-08-model-registry-core`, `2026-12-08-one-model-registry`) get `status: superseded` and their pointers from pull request 563, not from this change.
+Changing archive behaviour, editing any historical artefact, successor mutuality rules, other drift rules or tracker state is outside this change. That `make archive` rewrites a superseded spec to `accepted`/`done` is a separate bead; it runs by hand only. The two replaced folders behind the reported lines (`2026-12-08-model-registry-core`, `2026-12-08-one-model-registry`) get `status: superseded` and their pointers from pull request 563, not from this change.
 
 ## Protected areas
 
@@ -49,7 +49,7 @@ The tracker and existing change folders other than this one remain untouched: th
 ## Definition of Done
 
 - `make verify` green.
-- Tests in the registry's test file, each red on the planted fault it names: an exempted folder with an outside successor, in an active and in an archived folder (criterion 1); no pointer (2); a missing path, a file outside the registry and a pointer into its own folder (3); a draft spec with a pointer (4); a non-mutual pointer and a built-but-unarchived artefact still reported (5).
+- Tests in the registry's test file, each red on the planted fault it names: an exempted folder with an outside successor, in an active and in an archived folder (criterion 1); no pointer (2); a missing path, a file outside the registry and a pointer into its own folder, two folders pointing at each other and a chain ending at a superseded artefact without a pointer (3); a two-step chain with a valid end (1); a draft spec with a pointer (4); a non-mutual pointer and a built-but-unarchived artefact still reported (5).
 - The pull request states the closed-bead lines of the two replaced folders before and after, measured on a tree that holds pull request 563; if 563 has not merged, it says they are not measured.
 - `plans/_README.md` describes the revised closed-bead rule alongside the code and tests; no ADR changes.
 - Protected areas untouched and non-goals unbuilt, shown by the pull request's file list.

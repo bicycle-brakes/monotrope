@@ -57,3 +57,20 @@ context: |
 Not asked of the maintainer (he is away). Both choices keep the drift line in every doubtful case, stay inside this lane and can be changed by a later pull request.
 
 In the context of a rule whose loose reading would let a folder settle itself, facing a self-pointer, a disk-only target and archived folders, we decided on a successor outside the folder that the registry reads, and on archived folders counting, to keep Q-1's condition meaningful, accepting that a successor inside the same folder never counts. — 2026-12-13
+
+## Q-3 · Chains of successors
+
+asked: 2026-12-13
+answer: 'follow the chain; it must end at an artefact that is not superseded, and a circle settles nothing'
+answered_by: orchestrator
+status: answered
+context: |
+  Topic: after Q-2 two folders naming each other could still settle each other; raised by the watch session on 2026-12-13.
+  Intention: keep the condition of Q-1, so that the line cannot be stamped away.
+  Today: the two replaced folders form a chain of two steps that ends at `model-registry-admission`.
+  Repository change: acceptance criteria 1 and 3, the non-goals and the test list of this change's spec.
+  Architecture change: none.
+
+Not asked of the maintainer (he is away). The choice keeps the drift line in every doubtful case, stays inside this lane and can be changed by a later pull request.
+
+In the context of a rule two folders could satisfy by pointing at each other, facing a circle or a dead end behind a valid-looking pointer, we decided to follow the chain to a live artefact, to keep Q-1's condition meaningful, accepting a few more lines of code and two more tests. — 2026-12-13
