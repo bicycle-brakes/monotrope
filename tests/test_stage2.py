@@ -4404,14 +4404,27 @@ class _ForbiddenInBudgetExercise(AssertionError):
     """A real wait, gate or holder process, or admission lock entry during the budget exercise."""
 
 
-def _forbid_real_waits_and_processes(patch: pytest.MonkeyPatch, gates: list[str]) -> None:
+def _forbid_real_waits_and_processes(patch: pytest.MonkeyPatch) -> None:
     """Make real sleeps, gate and holder process starts and the real admission lock raise.
 
     The scheduler's own git and tool processes still run. The standard library polls such a
     child with `time.sleep` inside `subprocess`, so a sleep called from that module passes.
     """
     real_sleep, real_popen = time.sleep, subprocess.Popen
-    gate_commands = [shlex.split(gate) for gate in gates]
+    scheduler_commands = {
+        ("git", "rev-parse", "HEAD"),
+        ("git", "rev-parse", "--git-common-dir"),
+        ("git", "status", "--porcelain"),
+        ("git", "merge-base", "origin/main", "HEAD"),
+        ("git", "ls-files", "-z", "--stage"),
+        ("git", "ls-files", "-z", "--others", "--exclude-standard"),
+        ("uname", "-s"),
+        ("sysctl", "-n", "hw.logicalcpu"),
+        ("sysctl", "-n", "hw.memsize"),
+        ("nproc",),
+        ("memory_pressure",),
+        ("awk", "/^MemTotal:/ { print $2; exit }", "/proc/meminfo"),
+    }
 
     def sleep(seconds):
         if sys._getframe(1).f_code.co_filename != subprocess.__file__:
@@ -4422,12 +4435,8 @@ def _forbid_real_waits_and_processes(patch: pytest.MonkeyPatch, gates: list[str]
         def __init__(self, command, *args, **kwargs):
             words = shlex.split(str(command)) if isinstance(command, str | os.PathLike) else list(command)
             words = [str(word) for word in words]
-            gate = (Path(words[0]).name in {"sh", "bash", "dash"} and "-c" in words[1:]) or any(
-                Path(words[0]).name == Path(selected[0]).name and words[1 : len(selected)] == selected[1:]
-                for selected in gate_commands
-            )
-            if gate or any("verify_lock" in word for word in words):
-                raise _ForbiddenInBudgetExercise(f"a gate or holder process: {words}")
+            if tuple(words) not in scheduler_commands:
+                raise _ForbiddenInBudgetExercise(f"a non-scheduler process: {words}")
             super().__init__(command, *args, **kwargs)
 
     def enter(_admission):
@@ -4500,7 +4509,7 @@ def _budget_exercise(world: World, monkeypatch: pytest.MonkeyPatch, plant=None) 
         patch.setattr(stage2.verify_lock, "hold_admission", hold_admission)
         if plant is not None:
             plant(patch, clock)
-        _forbid_real_waits_and_processes(patch, list(durations))
+        _forbid_real_waits_and_processes(patch)
 
         with pytest.raises(_ForbiddenInBudgetExercise):
             time.sleep(0)
@@ -4510,6 +4519,8 @@ def _budget_exercise(world: World, monkeypatch: pytest.MonkeyPatch, plant=None) 
             subprocess.Popen(shlex.split(full))
         with pytest.raises(_ForbiddenInBudgetExercise):
             subprocess.Popen(["dash", "-c", full])
+        with pytest.raises(_ForbiddenInBudgetExercise):
+            subprocess.Popen(["env", "echo", "quick"])
         with pytest.raises(_ForbiddenInBudgetExercise):
             subprocess.Popen([sys.executable, "-m", "scripts.verify_lock"])
         with pytest.raises(_ForbiddenInBudgetExercise), real_hold(["probe"]):
