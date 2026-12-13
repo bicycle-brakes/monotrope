@@ -23,15 +23,15 @@ review:
 
 **Delivery header (measured 2026-12-13 07:23 UTC with `gh pr list`, `origin/main` at `4eb3d2d33`):**
 
-1. **Merged since the last morning handover (2026-12-12 10:26 UTC): seven pull requests.** Five carry lane work: #558, #559, #560 (test and dispatcher fixes), #561, #562. One decision: #548 (`hy4-flash`). One handover: #557.
-2. **Open and waiting for the maintainer or the queue: see "Needed from the maintainer".** New since midnight: #563, #564, #565, #566, #568 (draft).
+1. **Merged since the last morning handover (2026-12-12 10:26 UTC): eight pull requests.** Six carry lane work: #558, #559, #560 (test and dispatcher fixes), #561, #562, #566 (07:23 UTC). One decision: #548 (`hy4-flash`). One handover: #557.
+2. **Open and waiting for the maintainer or the queue: see "Needed from the maintainer".** New since midnight and still open: #563, #564, #565, #568 (draft).
 3. **Cycle time per finished lane:** not measured (bead `coding-harness-zaqf`).
 
 **Which one rule or check can go?** The review loop's `Where` and `Origin` cell format as a refusal. Tonight reviewers wrote unreadable or invalid cells in most lens rounds; each one stopped a triage, a repair or a review until the orchestrator rewrote the cell by hand, and none of those rewrites changed a finding. The runner could normalise the two cells itself. Not measured: how often a wrong cell would have hidden a real error.
 
 ## Where we are
 
-Night run `2026-12-11-a` ends today at 14:00 UTC; from then no new job starts. Its focus, the runner split (bead `coding-harness-vg9`), is built up to the first decision pull request and then **stuck**: the review loop cannot read the lane, because three research records make its diff 102369 lines (bead `coding-harness-5lpq`). The same holds for the research hand-off lane. All other lanes moved: five pull requests are open (one of them a draft), one more lane is close. The watch session has shown `waiting` since about 02:00 UTC and has answered nothing since.
+Night run `2026-12-11-a` ends today at 14:00 UTC; from then no new job starts. Its focus, the runner split (bead `coding-harness-vg9`), is built up to the first decision pull request and then **stuck**: the review loop cannot read the lane, because three research records make its diff 102369 lines (bead `coding-harness-5lpq`). The same holds for the research hand-off lane. All other lanes moved: one lane is merged, four pull requests are open (one of them a draft), one more lane is close. The watch session has shown `waiting` since about 02:00 UTC and has answered nothing since.
 
 ## Next step
 
@@ -70,7 +70,7 @@ Task status lives in the tracker. State of each lane:
 | `research-blocking-items` (`coding-harness-6swr`) | built, ADR 0020 amended, pushed; lens loop failed on the 45 minute round limit | your answer 1 |
 | `implement-stop-report` (`coding-harness-b46l`) | #564 open, CI green | your answer 2 |
 | `no-system-python` (`coding-harness-nysb`) | #565 open, CI green | your answer 3 |
-| `drift-superseded` (`coding-harness-0vzd`) | #566, final review without finding, CI green, enqueued by the night at about 06:28 UTC, not yet merged | none; the queue merges it |
+| `drift-superseded` (`coding-harness-0vzd`) | #566 merged 07:23 UTC (final review without finding, enqueued by the night) | none |
 | `flaky-budget-test` (`coding-harness-q0l5`) | #568 draft; full check green after the last repair, final review not re-run (re-check budget spent) | your answer 5 |
 | `job-record-in-tests` (`coding-harness-mm7c`, `1cza`) | five lenses done, the full check inside a job green (9506 passed, job `20261213T052551Z-1ca3d2`); repair of one row running | final review, pull request |
 | archive of closed changes (`coding-harness-h3mp`) | #563 open, CI green; may conflict in `plans/INDEX.md` once #566 merges | your answer 4 |
