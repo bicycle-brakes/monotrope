@@ -1032,6 +1032,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/implement-stop-report/plan.md`](changes/implement-stop-report/plan.md) | draft | none | 2026-12-09 | coding-harness-b46l |
 | [`changes/implement-stop-report/research.md`](changes/implement-stop-report/research.md) | draft | none | 2026-12-09 | coding-harness-b46l |
 | [`changes/implement-stop-report/spec.md`](changes/implement-stop-report/spec.md) | draft | none | 2026-12-09 | coding-harness-b46l |
+| [`changes/job-record-in-tests/decisions.md`](changes/job-record-in-tests/decisions.md) | draft | none | 2026-12-13 | coding-harness-1cza |
+| [`changes/job-record-in-tests/findings.md`](changes/job-record-in-tests/findings.md) | draft | none | 2026-12-13 | coding-harness-1cza |
+| [`changes/job-record-in-tests/plan.md`](changes/job-record-in-tests/plan.md) | draft | done | 2026-12-13 | coding-harness-1cza |
+| [`changes/job-record-in-tests/research.md`](changes/job-record-in-tests/research.md) | draft | none | 2026-12-13 | coding-harness-1cza |
+| [`changes/job-record-in-tests/spec.md`](changes/job-record-in-tests/spec.md) | draft | done | 2026-12-13 | coding-harness-1cza |
 | [`changes/loop-structure-first/research.md`](changes/loop-structure-first/research.md) | draft | none | 2026-10-14 | coding-harness-mvk |
 | [`changes/ontology-relation-layer/decisions.md`](changes/ontology-relation-layer/decisions.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
 | [`changes/ontology-relation-layer/interview-prep.md`](changes/ontology-relation-layer/interview-prep.md) | draft | none | 2026-11-19 | coding-harness-kpo7 |
@@ -1053,6 +1058,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/stage2-session/plan.md`](changes/stage2-session/plan.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/research.md`](changes/stage2-session/research.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/spec.md`](changes/stage2-session/spec.md) | draft | partial | 2026-10-07 | coding-harness-amp |
+| [`changes/supersedes-guard/decisions.md`](changes/supersedes-guard/decisions.md) | draft | none | 2026-12-13 | coding-harness-ets4 |
+| [`changes/supersedes-guard/findings.md`](changes/supersedes-guard/findings.md) | draft | none | 2026-12-13 | coding-harness-ets4 |
+| [`changes/supersedes-guard/plan.md`](changes/supersedes-guard/plan.md) | draft | done | 2026-12-13 | coding-harness-ets4 |
+| [`changes/supersedes-guard/research.md`](changes/supersedes-guard/research.md) | draft | none | 2026-12-13 | coding-harness-ets4 |
+| [`changes/supersedes-guard/spec.md`](changes/supersedes-guard/spec.md) | draft | done | 2026-12-13 | coding-harness-ets4 |
 | [`changes/verify-lock-marker-race/decisions.md`](changes/verify-lock-marker-race/decisions.md) | draft | none | 2026-12-12 | coding-harness-tw6g |
 | [`changes/verify-lock-marker-race/findings.md`](changes/verify-lock-marker-race/findings.md) | draft | none | 2026-12-12 | coding-harness-tw6g |
 | [`changes/verify-lock-marker-race/plan.md`](changes/verify-lock-marker-race/plan.md) | draft | done | 2026-12-12 | coding-harness-tw6g |
