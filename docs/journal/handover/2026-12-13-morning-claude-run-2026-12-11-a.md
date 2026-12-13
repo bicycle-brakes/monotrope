@@ -133,3 +133,33 @@ Review missing, unreadable, stale or ambiguous:
 - `no-system-python`, once: `make verify` as a plain background command (green, 9346 passed).
 - Not run: no live model check of any change; the lens loop on `runner-modules` and `research-blocking-items`.
 - On this handover: `tests/test_feedback_channel.py`, see the pull request text.
+
+## Addendum — 2026-12-13, watch session claude-mp
+
+Written 2026-12-13 08:13 UTC (`date -u`), `origin/main` at `91f62d3c6`. It adds what the watch session saw and did; nothing above is changed.
+
+**The watch session was absent from about 01:06 to 08:12 UTC.** One tool call (a background wait for the checks of pull request 563, written as a new compound shell form) returned 7 hours 6 minutes after it was made. Why was not read; the likely cause is a permission prompt nobody answered, the same failure as on 2026-12-11. The 20-minute check did not run in that time, five messages of the night session stayed unread, and the question about the review loop (item 1 of "Needed from the maintainer") got no answer from the watch. Read afterwards: the watch agrees with parking both lanes; the maintainer said nothing to it that covers way (a) without his merge or way (b).
+
+**Maintainer answers relayed to the night session on 2026-12-12 between 23:27 and 23:54 UTC** (given in the watch window, relayed verbatim; the night session recorded them):
+
+1. The watch may type exactly `weiter` into the night window when it shows an expired limit or "send a prompt to continue". Not used this night.
+2. Lane pull requests with a rejected serious row: the watch reads the rejection against the code and enqueues when it agrees and final review and CI are green; in doubt the pull request waits for him. He was asked this for the time until the run ends.
+3. The runner split always gets a slot first.
+4. ADR 0031 (#555) and the ADR 0025 amendment (#556): "Inhalt ok" on the content of both, spoken; the written "ok" follows when the code is mergeable.
+5. The load measurement of the lock test (bead `coding-harness-0n19`) only fills a free slot.
+6. From 15:00 Europe/Berlin running jobs may finish, nothing new starts.
+7. Q-47 of the runner lane confirmed after he saw all twelve answers one by one.
+8. If a third implement run changes nothing, the cause is proven before a fourth try. Not needed: the third run built step 2.
+9. Free slots go to the red drift job; beads `coding-harness-gs78`, `coding-harness-jf00`, `coding-harness-6ser` and the spike `coding-harness-363r.1` are closed on his word.
+10. The exception for bead `coding-harness-b46l` before the first cut; pull request 563 is enqueued at green CI; the two old archive folders get their status after a check.
+11. The drift check counts `superseded` as settled only with a valid reference to the successor ("Ja" to that question, 23:54 UTC).
+
+**Read-only check of 29 possibly obsolete beads** (helper agent, 2026-12-12 23:36 UTC, `origin/main` at `1a670f6ca`; its evidence was not re-checked by the watch): 2 already closed, 1 obsolete (`coding-harness-gs78`, since closed), 6 unclear, 20 still valid. Still unclear and not decided: `coding-harness-l54q` (drift job), `coding-harness-x2r3` (temp roots in findings paths), `coding-harness-3g53` (Go privacy table), `coding-harness-kkh` (five entry tests from portfolio).
+
+**Enqueued by the watch:** #562 at 00:20 UTC (merged). #563 at 00:46 UTC; removed from the queue at 01:03 UTC by a conflict in `plans/INDEX.md` after #562 merged; the night session repaired it twice (`a829fa04e`, `c1df1c9b9`). A wait for its checks runs in the watch window since 08:12 UTC; whether it enqueues is not known at the time of writing.
+
+**Not enqueued by the watch, and why:** #564 (no final review and no full check on the merged head; 422 changed lines in `scripts/stage2.py`). #565: it changes the held hook `.beads/hooks/pre-commit` and a file under `.claude/commands/`; the watch reads that as his to merge and did not read the rejected rows against the code. #568 is a draft.
+
+**Mistakes of the watch session:** the absence above, against its own note not to use new command forms while he is away; one time relayed from estimate ("00:57 Europe/Berlin" for about 23:52 UTC, corrected in the next message); a hint about `make archive` and the two superseded folders that the night session showed to be unnecessary.
+
+**Validation of this addendum:** `tests/test_feedback_channel.py` in the worktree `watch-addendum-2026-12-13`, result in the pull request comment.
