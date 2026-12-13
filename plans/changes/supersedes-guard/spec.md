@@ -54,4 +54,5 @@ None beyond the non-goals.
 
 ## Open decisions
 
+[DETAIL] SR-3: the artefact with the bad pointer keeps all its later checks; the tests include one of a closed bead with a bad pointer that still gets both the BLOCK and the closed-bead line.
 [DETAIL] The phase-4 appetite is two hours including repairs: this bounds a small guard and its tests and can be revised.
