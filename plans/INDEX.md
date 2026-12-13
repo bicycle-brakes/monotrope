@@ -922,7 +922,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/flash-spec-round/spec.md`](changes/flash-spec-round/spec.md) | draft | none | 2026-12-07 | coding-harness-1ajx |
 | [`changes/go-terms-renewal/decisions.md`](changes/go-terms-renewal/decisions.md) | draft | none | 2026-12-10 | coding-harness-zl2l |
 | [`changes/go-terms-renewal/research.md`](changes/go-terms-renewal/research.md) | draft | none | 2026-12-10 | coding-harness-zl2l |
+| [`changes/handoff-gate-legacy/decisions.md`](changes/handoff-gate-legacy/decisions.md) | draft | none | 2026-12-13 | coding-harness-in27 |
+| [`changes/handoff-gate-legacy/findings.md`](changes/handoff-gate-legacy/findings.md) | draft | none | 2026-12-13 | coding-harness-in27 |
+| [`changes/handoff-gate-legacy/plan.md`](changes/handoff-gate-legacy/plan.md) | draft | none | 2026-12-13 | coding-harness-in27 |
 | [`changes/handoff-gate-legacy/research.md`](changes/handoff-gate-legacy/research.md) | draft | none | 2026-12-13 | coding-harness-in27 |
+| [`changes/handoff-gate-legacy/spec.md`](changes/handoff-gate-legacy/spec.md) | draft | none | 2026-12-13 | coding-harness-in27 |
 | [`changes/handover-at-95/research.md`](changes/handover-at-95/research.md) | draft | none | 2026-10-14 | coding-harness-l9s |
 | [`changes/harness-decide-adr/decisions.md`](changes/harness-decide-adr/decisions.md) | accepted | none | 2026-09-30 | coding-harness-3ar |
 | [`changes/harness-decide-adr/findings.md`](changes/harness-decide-adr/findings.md) | draft | partial | 2026-09-30 | coding-harness-3ar |
