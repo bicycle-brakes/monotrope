@@ -32,7 +32,8 @@ tags: [adr, research, swarm, stage-2]
   research-seat-substitute.
 * Amended 2026-12-13 (points 7 and 8, which items need a maintainer answer):
   the maintainer's answers of 2026-12-12 in the change
-  research-blocking-items; takes effect on the merge of its pull request.
+  research-blocking-items; takes effect on the merge of its pull request. The
+  rule sentences stand in the note under decision 7.
 
 ## Context
 
@@ -269,6 +270,7 @@ checkable.
    handover's review list. Malformed or incomplete classification releases
    nothing. Archived criteria 31 and 32
    (`plans/changes/archive/2026-11-06-research-swarm/spec.md`) stay unchanged.
+   The rule sentences stand in the note under decision 7.
 9. Queues permit at most four calls per provider across roles, and a security
    refusal cancels queued work and stops/reaps active children, retaining
    available partial evidence as cancelled; exit 2 takes precedence. Freeze `N`
