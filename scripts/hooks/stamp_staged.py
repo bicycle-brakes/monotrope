@@ -18,13 +18,19 @@ refusal leaves the commit's index and the working tree exactly as the user
 staged them. A commit aborted for another reason after stamping succeeds
 keeps the stamped index.
 
+Which interpreter runs this script is the tracked hook's decision. In a
+framework worktree (a rule line `venv:` in its root Makefile) it is that
+worktree's `.venv/bin/python`; when that is missing or not executable the hook
+refuses the commit and names `make venv`. Elsewhere it is the `python3` on
+PATH. A missing stamping script or repository root, and outside a framework
+worktree a missing `python3`, skip with a notice.
+
 Exit codes:
     0  the commit may proceed. A measurement refusal warns on standard error
        and passes unchanged: a shallow clone, an empty held set, unreadable
-       or malformed staged provenance, no HEAD yet, a missing PyYAML, or an
-       interpreter too old to load the currency gate. The two refusals that
-       happen before this process starts — no `python3`, no stamping script —
-       are the call line's guards in the tracked hook.
+       or malformed staged provenance, no HEAD yet, or an `ImportError` while
+       importing the currency gate (a missing PyYAML, an interpreter too old
+       to load it). That `ImportError` does not block the commit.
     1  the commit is refused: a staged held document without frontmatter,
        with duplicate `updated:` lines, with an unreadable date or content
        that is not valid UTF-8; a stamp that fails validation; a failed

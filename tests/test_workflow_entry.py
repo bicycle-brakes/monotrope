@@ -443,6 +443,62 @@ def test_workflow_start_delegates_to_scaffold(workflow) -> None:
     assert not (workflow / "changes" / "probe2").exists()
 
 
+def _documented_command() -> str:
+    """The one command line in the command file's bash block."""
+    block = COMMAND.read_text(encoding="utf-8").split("```bash\n", 1)[1].split("```", 1)[0]
+    return block.strip()
+
+
+def _run_documented_command(tree: Path, log: Path) -> subprocess.CompletedProcess:
+    """The documented line, filled with valid values, run from the tree root behind a sentinel PATH."""
+    _controlled_python(tree, log)
+    line = _documented_command().replace("<name>", "probe").replace("<id>", OPEN_BEAD)
+    env = {
+        "HOME": str(tree.parent / "home"),
+        "PATH": f"{tree / 'bin'}:/usr/bin:/bin",
+        "BEAD_RENDER": str(tree / ".beads" / "issues.jsonl"),
+        "PYTHONDONTWRITEBYTECODE": "1",
+    }
+    return subprocess.run(["/bin/sh", "-c", line], cwd=tree, env=env, capture_output=True, text=True)
+
+
+@MAKE_SKIP
+@COMMAND_SKIP
+def test_workflow_start_uses_worktree_python(tmp_path: Path) -> None:
+    """The documented command opens a change with the worktree's interpreter, not PATH's."""
+    assert _documented_command() == ".venv/bin/python scripts/new_change.py '<name>' --bead '<id>'"
+    tree = _fixture_tree(tmp_path)
+    venv_log, path_log = tmp_path / "venv.log", tmp_path / "path.log"
+    python = tree / ".venv" / "bin" / "python"
+    python.parent.mkdir(parents=True)
+    python.write_text(f'#!/bin/sh\necho "$@" >> "{venv_log}"\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
+    python.chmod(0o755)
+
+    result = _run_documented_command(tree, path_log)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert (tree / "plans" / "changes" / "probe" / "research.md").is_file()
+    assert f"scripts/new_change.py probe --bead {OPEN_BEAD}" in venv_log.read_text(encoding="utf-8")
+    assert not path_log.exists(), "PATH python3 ran"
+
+
+@MAKE_SKIP
+@COMMAND_SKIP
+def test_workflow_start_missing_python_fails_without_fallback(tmp_path: Path) -> None:
+    """Without the worktree interpreter the command fails, and its file says what to run."""
+    text = " ".join(COMMAND.read_text(encoding="utf-8").split())
+    assert "make venv" in text, "the command does not direct the user to make venv"
+    assert "with no fallback" in text
+    tree = _fixture_tree(tmp_path)
+    path_log = tmp_path / "path.log"
+
+    result = _run_documented_command(tree, path_log)
+
+    assert result.returncode != 0, result.stdout
+    assert not path_log.exists(), "PATH python3 ran as a fallback"
+    assert not (tree / "plans" / "changes" / "probe").exists()
+
+
 def test_snapshot_detects_residual_empty_directory(tmp_path: Path) -> None:
     """Criterion 4's counter-check must see a folder even without files."""
     before = _snapshot(tmp_path)
