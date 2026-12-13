@@ -645,7 +645,7 @@ def run_verification(
     environment to run it under, and returns a `GateProcess`; when it raises,
     the run ends visibly incomplete (no completion record). `budget`, when
     given, has its `"deadline"` extended by the measured admission wait, so
-    queue and memory waits never consume a caller's execution bound.
+    queue, memory and disk waits never consume a caller's execution bound.
     `lock_slot`, when given, is the holder the held admission's lock
     descriptors are published into while the protected phase runs — a
     callback that starts protected children reads it there to hand the
@@ -657,7 +657,7 @@ def run_verification(
     destination = sys.stdout if out is None else out
     complaints = sys.stderr if err is None else err
     # The run's environment is the `env` argument wherever the run reads one for its gates
-    # (review row L2-9). The admission, its memory floor and the duration history are the
+    # (review row L2-9). The admission, its memory and disk floors and the duration history are the
     # calling process's own: they read the process environment by design, because the lock
     # belongs to this process (`scripts/verify_lock.py`).
     base_env = dict(os.environ if env is None else env)
@@ -990,7 +990,7 @@ def main(argv: list[str] | None = None) -> int:
     previous = _install_run_handlers()
     try:
         return run_verification(wurzel, job=args.job, ci=args.ci).exit_code
-    except verify_lock.MemoryFloorRefused as refused:
+    except verify_lock.ResourceFloorRefused as refused:
         print(f"[verify-lock] admission refused: {refused}", file=sys.stderr, flush=True)
         return 3
     except verify_lock.VerifyLockError as refused:

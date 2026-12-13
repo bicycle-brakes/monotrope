@@ -1079,6 +1079,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/supersedes-guard/plan.md`](changes/supersedes-guard/plan.md) | draft | done | 2026-12-13 | coding-harness-ets4 |
 | [`changes/supersedes-guard/research.md`](changes/supersedes-guard/research.md) | draft | none | 2026-12-13 | coding-harness-ets4 |
 | [`changes/supersedes-guard/spec.md`](changes/supersedes-guard/spec.md) | draft | done | 2026-12-13 | coding-harness-ets4 |
+| [`changes/verify-disk-floor/decisions.md`](changes/verify-disk-floor/decisions.md) | draft | none | 2026-12-13 | coding-harness-87b0 |
+| [`changes/verify-disk-floor/findings.md`](changes/verify-disk-floor/findings.md) | draft | none | 2026-12-13 | coding-harness-87b0 |
+| [`changes/verify-disk-floor/plan.md`](changes/verify-disk-floor/plan.md) | draft | done | 2026-12-13 | coding-harness-87b0 |
+| [`changes/verify-disk-floor/research.md`](changes/verify-disk-floor/research.md) | draft | none | 2026-12-13 | coding-harness-87b0 |
+| [`changes/verify-disk-floor/spec.md`](changes/verify-disk-floor/spec.md) | draft | done | 2026-12-13 | coding-harness-87b0 |
 | [`changes/verify-lock-marker-race/decisions.md`](changes/verify-lock-marker-race/decisions.md) | draft | none | 2026-12-12 | coding-harness-tw6g |
 | [`changes/verify-lock-marker-race/findings.md`](changes/verify-lock-marker-race/findings.md) | draft | none | 2026-12-12 | coding-harness-tw6g |
 | [`changes/verify-lock-marker-race/plan.md`](changes/verify-lock-marker-race/plan.md) | draft | done | 2026-12-12 | coding-harness-tw6g |

@@ -903,6 +903,7 @@ def test_detached_verify_waits_for_slots_and_memory(tmp_path, monkeypatch, capsy
     fault this test guards), so the job nests in that admission and runs at once."""
     monkeypatch.chdir(REPO_ROOT)
     monkeypatch.setenv(verify_lock.FLOOR_ENV, "0")
+    monkeypatch.setenv(verify_lock.DISK_FLOOR_ENV, "0")
     holders = []
     held = tmp_path / "held.json"
     try:
@@ -955,6 +956,28 @@ def test_detached_verify_waits_for_slots_and_memory(tmp_path, monkeypatch, capsy
     record = wait_finished(started_id(out))
     assert not result.exists(), "detached verification bypassed the memory floor"
     assert record["exit"] != "0"
+
+
+@pytest.mark.usefixtures("detached")
+def test_job_reports_disk_floor_wait(tmp_path, monkeypatch, capsys) -> None:
+    """Fault: a detached job waiting at the disk floor gives no line in its output that names disk,
+    reading and floor (criterion 5), or runs its work anyway."""
+    result = tmp_path / "admitted"
+    body = f"from pathlib import Path; Path({str(result)!r}).touch()"
+    script = (
+        f"import sys; sys.path.insert(0, {str(REPO_ROOT / 'scripts')!r}); import verify_lock as v; "
+        "v.read_available_memory=lambda: None; v.read_free_disk=lambda: 1.0; "
+        "v.MEMORY_POLL_SECONDS=0.05; v.MEMORY_DEADLINE_SECONDS=0.2; "
+        f"sys.exit(v.main(['--',sys.executable,'-c',{body!r}]))"
+    )
+    monkeypatch.setenv(verify_lock.DISK_FLOOR_ENV, "5")
+    code, out = start_job(capsys, sys.executable, "-c", script)
+    assert code == 0
+    record = wait_finished(started_id(out))
+    log = Path(record["log"]).read_text(encoding="utf-8")
+    assert "free disk 1.0 GiB below the 5.0 GiB floor" in log, log
+    assert not result.exists(), "detached verification bypassed the disk floor"
+    assert record["exit"] == "3", record["exit"]
 
 
 def test_env_launched_runner_verb_is_classified() -> None:
