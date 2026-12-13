@@ -144,6 +144,7 @@ def _run_runner(tree: Path, *args: str) -> subprocess.CompletedProcess:
         "PATH": f"{_GIT_DIR}:/usr/bin:/bin:/sbin:/usr/sbin",
         "XDG_STATE_HOME": str(tree.parent / "state"),
         verify_lock.FLOOR_ENV: "0",
+        verify_lock.DISK_FLOOR_ENV: "0",
         "PYTHON": sys.executable,
     }
     bash = shutil.which("bash") or "/bin/bash"
@@ -844,6 +845,7 @@ def test_transferred_kit_stops_before_expensive_gate(tmp_path: Path) -> None:
         "PATH": f"{_GIT_DIR}:/usr/bin:/bin:/sbin:/usr/sbin",
         "XDG_STATE_HOME": str(tmp_path / "state"),
         verify_lock.FLOOR_ENV: "0",
+        verify_lock.DISK_FLOOR_ENV: "0",
         "PYTHON": sys.executable,
     }
     bash = shutil.which("bash") or "/bin/bash"

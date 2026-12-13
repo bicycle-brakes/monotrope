@@ -1679,6 +1679,7 @@ def _runner_env(tree: Path, home: Path, path_dirs: list[Path], extra: dict[str, 
         "PYTEST_DEBUG_TEMPROOT": str(tree.parent / "temproot"),
         "TMPDIR": str(tree.parent / "tmp"),
         verify_lock.FLOOR_ENV: "0",
+        verify_lock.DISK_FLOOR_ENV: "0",
     }
     env.update(extra or {})
     return env
