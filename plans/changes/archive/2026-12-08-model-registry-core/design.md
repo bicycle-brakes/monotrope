@@ -2,11 +2,11 @@
 title: "Design — model-registry-core"
 category: design
 created: 2026-12-08
-status: draft
+status: superseded
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-13
 supersedes: null
 superseded_by: null
 bead: coding-harness-wq1m
