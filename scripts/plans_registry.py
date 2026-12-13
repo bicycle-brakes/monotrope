@@ -222,6 +222,11 @@ def _change_folder(path: Path) -> Path | None:
     return PLANS.joinpath(*parts[:depth]) if len(parts) > depth else None
 
 
+def _listed_successor(target: object, by_name: dict[str, Path]) -> bool:
+    """Whether a successor is one nonempty path string listed by the registry."""
+    return isinstance(target, str) and bool(target) and target in by_name
+
+
 def _settled_folder(folder: Path, by_name: dict[str, Path], bead_statuses: dict[str, str]) -> bool:
     """Was this change folder replaced, with a successor chain ending at a live artefact?
 
@@ -240,8 +245,9 @@ def _settled_folder(folder: Path, by_name: dict[str, Path], bead_statuses: dict[
     passed = {folder, spec}
     while True:
         target = meta.get("superseded_by")
-        if not isinstance(target, str) or target not in by_name:
+        if not _listed_successor(target, by_name):
             return False
+        assert isinstance(target, str)
         successor = by_name[target]
         home = _change_folder(successor)
         if successor in passed or home in passed:
@@ -489,9 +495,9 @@ def check(branches: bool = False) -> Verdict:
             )
 
         target = meta.get("superseded_by")
-        if target and (not isinstance(target, str) or target not in by_name):
+        if target is not None and not _listed_successor(target, by_name):
             verdict.block(f"{rel}: superseded_by points to '{target}', which does not exist")
-        elif target:
+        elif target is not None:
             back = (_frontmatter(by_name[target]) or {}).get("supersedes")
             if back != rel:
                 verdict.drift(

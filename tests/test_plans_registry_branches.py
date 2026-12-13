@@ -441,6 +441,24 @@ def test_superseded_folder_without_pointer_remains_drift(lab: Lab) -> None:
     }
 
 
+@pytest.mark.parametrize("pointer", [[], {}, "", False, 0])
+def test_falsy_supersession_pointer_is_reported(lab: Lab, pointer: object) -> None:
+    path = f"{CHANGES}/old/spec.md"
+    verdict = settle_run(lab, {path: replaced(pointer)})
+    assert any(f"{path}: superseded_by points to" in m for m in messages(verdict, Level.BLOCK))
+    assert path in closed_lines(verdict)
+
+
+def test_null_and_absent_supersession_pointers_are_silent(lab: Lab) -> None:
+    absent = f"{CHANGES}/absent/spec.md"
+    null = f"{CHANGES}/null/spec.md"
+    verdict = settle_run(
+        lab, {absent: replaced(), null: replaced().replace("---\n\n# Body", "superseded_by: null\n---\n\n# Body")}
+    )
+    assert not any("superseded_by points to" in m for m in messages(verdict, Level.BLOCK))
+    assert {absent, null} <= closed_lines(verdict)
+
+
 def test_superseded_folder_with_missing_successor_remains_drift(lab: Lab) -> None:
     lab.tree({"notes/outside.md": record(bead="demo-open")})
     live = f"{CHANGES}/live/spec.md"
