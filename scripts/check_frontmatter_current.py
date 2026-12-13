@@ -14,10 +14,16 @@ date is not earlier than the date of the file's last change.
     stage-2 runner stamped itself just before midnight, the day before that its stamp carries
     (`HARNESS_STAMP_DAY` names the day, `HARNESS_STAMPED` the documents; every other file keeps
     today);
+  * while a merge is unfinished (`MERGE_HEAD` exists), a document inherited from a merge parent
+    (regular, merged, index and working content equal, blob id and mode equal a parent's) is dated
+    by the first such parent's history, as it will be once the merge is committed; every other
+    merged regular document counts as uncommitted;
   * a shallow clone cannot answer the question and is refused, not guessed at.
 
 `--stamp` sets `updated:` to today in every file reported for a missing,
 unreadable, stale or future `updated:`. It edits that one line and nothing else.
+During an unfinished merge it never writes an inherited document, an unmerged one
+or through a held link; a finding there is named with its own advice and exits 1.
 
 Usage:
     python3 scripts/check_frontmatter_current.py             # measure
@@ -35,6 +41,7 @@ import json
 import os
 import re
 import shlex
+import stat
 import subprocess
 import sys
 from dataclasses import dataclass, field
@@ -416,10 +423,11 @@ class _History:
         return found
 
 
-def history_dates(root: Path, targets: set[str]) -> dict[str, tuple[str, str]]:
-    """`%cs %h` for every target with history, from one batched `git log`."""
-    command = shlex.join(["git", "-C", str(root), *HISTORY_ARGS])
-    erg = _git(root, *HISTORY_ARGS)
+def history_dates(root: Path, targets: set[str], rev: str = "HEAD") -> dict[str, tuple[str, str]]:
+    """`%cs %h` for every target with history at `rev`, from one batched `git log`."""
+    args = (*HISTORY_ARGS[:-2], rev, "--")
+    command = shlex.join(["git", "-C", str(root), *args])
+    erg = _git(root, *args)
     if erg.returncode != 0:
         raise CannotMeasure(
             f"history batch `{command}` failed with exit {erg.returncode}; stderr:\n{stderr_tail(erg.stderr)}"
@@ -451,6 +459,143 @@ def reference_dates(
     return out
 
 
+# ---------------------------------------------------------------------------
+# an unfinished merge
+# ---------------------------------------------------------------------------
+
+# Why `--stamp` leaves a document alone during an unfinished merge, and what to do instead.
+ADVICE_INHERITED = "inherited from the unfinished merge: commit the merge first, then repair it"
+ADVICE_UNMERGED = "unmerged: resolve the conflict and add the file first"
+ADVICE_LINK = "a held link during an unfinished merge: commit the merge first or repair the target"
+
+# `git hash-object` takes its paths as arguments; the chunk keeps the command line short.
+HASH_CHUNK = 200
+_OBJECT_NAME = re.compile(r"[0-9a-f]{40,64}")
+
+
+def merge_parents(root: Path) -> list[str] | None:
+    """HEAD, then each commit in `MERGE_HEAD`, in order; None where no merge is unfinished."""
+    erg = _git(root, "rev-parse", "--absolute-git-dir")
+    if erg.returncode != 0:
+        raise CannotMeasure(f"git cannot name its directory: {erg.stderr.strip() or erg.returncode}")
+    merge_head = Path(erg.stdout.rstrip("\n")) / "MERGE_HEAD"
+    try:
+        named = merge_head.read_text(encoding="utf-8").split()
+    except FileNotFoundError:
+        return None
+    except (OSError, UnicodeError) as exc:
+        raise CannotMeasure(f"cannot read the merge parents in {merge_head}: {exc}") from exc
+    if not named or not all(_OBJECT_NAME.fullmatch(n) for n in named):
+        raise CannotMeasure(f"cannot read the merge parents in {merge_head}: it does not list commit ids")
+    parents: list[str] = []
+    for name in ["HEAD", *named]:
+        erg = _git(root, "rev-parse", "--verify", f"{name}^{{commit}}")
+        if erg.returncode != 0:
+            raise CannotMeasure(f"cannot read the merge parent {name}: {erg.stderr.strip() or erg.returncode}")
+        parents.append(erg.stdout.strip())
+    return parents
+
+
+def _index_entries(root: Path) -> tuple[dict[str, tuple[str, str]], set[str]]:
+    """(path -> (mode, blob id) at stage 0, the unmerged paths)."""
+    entries: dict[str, tuple[str, str]] = {}
+    unmerged: set[str] = set()
+    for token in _git_z(root, "ls-files", "-z", "--stage"):
+        head, _, path = token.partition("\t")
+        mode, oid, stage = head.split(" ")
+        if stage == "0":
+            entries[path] = (mode, oid)
+        else:
+            unmerged.add(path)
+    return entries, unmerged
+
+
+def _tree_entries(root: Path, commit: str) -> dict[str, tuple[str, str]]:
+    """path -> (mode, blob id) of every file a commit holds below the root."""
+    entries: dict[str, tuple[str, str]] = {}
+    for token in _git_z(root, "ls-tree", "-r", "-z", commit):
+        head, _, path = token.partition("\t")
+        mode, _, oid = head.split(" ")
+        entries[path] = (mode, oid)
+    return entries
+
+
+def _working_blobs(root: Path, files: list[str]) -> dict[str, str]:
+    """Per file the blob id git would store for its working content (filters of its path applied)."""
+    out: dict[str, str] = {}
+    for start in range(0, len(files), HASH_CHUNK):
+        chunk = files[start : start + HASH_CHUNK]
+        erg = _git(root, "hash-object", "--", *chunk)
+        oids = erg.stdout.split()
+        if erg.returncode != 0 or len(oids) != len(chunk):
+            raise CannotMeasure(f"git hash-object failed: {erg.stderr.strip() or erg.returncode}")
+        out.update(zip(chunk, oids, strict=True))
+    return out
+
+
+def _tracks_file_mode(root: Path) -> bool:
+    erg = _git(root, "config", "--bool", "--get", "core.filemode")
+    if erg.returncode == 1:  # unset: git's default is to track it
+        return True
+    if erg.returncode != 0:
+        raise CannotMeasure(f"git config core.filemode failed: {erg.stderr.strip() or erg.returncode}")
+    return erg.stdout.strip() == "true"
+
+
+def _executable(path: Path) -> bool:
+    try:
+        return bool(path.stat().st_mode & stat.S_IXUSR)
+    except OSError as exc:
+        raise CannotMeasure(f"cannot examine {path}: {exc}") from exc
+
+
+def merge_dates(
+    root: Path, files: list[str], parents: list[str], today: date, stated: dict[str, date] | None = None
+) -> tuple[dict[str, tuple[date, str]], dict[str, str]]:
+    """Reference dates during an unfinished merge, and per document `--stamp` must not write, why.
+
+    Unmerged documents and held links are dated as outside a merge. An inherited document is dated
+    by the history of the first parent holding the same blob id and mode, which is the walk the
+    committed merge would give. Every other document is uncommitted.
+    """
+    stated = stated or {}
+    entries, unmerged = _index_entries(root)
+    trees = [_tree_entries(root, parent) for parent in parents]
+    tracks_mode = _tracks_file_mode(root)
+    links = {f for f in files if (root / f).is_symlink()}
+
+    candidates: dict[str, str] = {}
+    for f in files:
+        entry = entries.get(f)
+        if f in unmerged or f in links or entry is None:
+            continue
+        source = next((p for p, tree in zip(parents, trees, strict=True) if tree.get(f) == entry), None)
+        if source is None or (tracks_mode and _executable(root / f) != (entry[0] == "100755")):
+            continue
+        candidates[f] = source
+    working = _working_blobs(root, list(candidates))
+    inherited = {f: p for f, p in candidates.items() if working[f] == entries[f][1]}
+
+    withheld = dict.fromkeys(inherited, ADVICE_INHERITED)
+    withheld.update(dict.fromkeys(links, ADVICE_LINK))
+    withheld.update(dict.fromkeys(unmerged, ADVICE_UNMERGED))
+
+    as_today = [f for f in files if f in unmerged or f in links]
+    refs = reference_dates(root, as_today, today, stated) if as_today else {}
+    for parent in dict.fromkeys(inherited.values()):
+        targets = {f for f, p in inherited.items() if p == parent}
+        dated = history_dates(root, targets, parent)
+        for f in sorted(targets):
+            if f not in dated:
+                raise CannotMeasure(f"git log cannot date {f}: no commit changed it")
+            tag, kurz = dated[f]
+            refs[f] = (date.fromisoformat(tag), kurz)
+    for f in files:
+        if f not in refs:
+            refs[f] = (stated[f], "uncommitted, the runner's stamp day") if f in stated else (today, "uncommitted")
+    return refs, withheld
+
+
 def findings(
     root: Path, today: date, utc_today: date, stated: dict[str, date] | None = None
 ) -> list[tuple[str, str, str]]:
@@ -458,6 +603,13 @@ def findings(
 
     `stated` maps the documents the stage-2 runner stamped to its stamp day (`stated_stamps`).
     """
+    return _measure(root, today, utc_today, stated)[0]
+
+
+def _measure(
+    root: Path, today: date, utc_today: date, stated: dict[str, date] | None
+) -> tuple[list[tuple[str, str, str]], dict[str, str]]:
+    """The findings, and per document `--stamp` must not write during a merge, the advice instead."""
     files = held_files(root)
     if not files:
         # A gate over an empty set cannot bite, and green here would say it did.
@@ -465,7 +617,12 @@ def findings(
             "provenance.yaml holds no document: no `frontmatter: required` prefix matches a Markdown file, "
             "so the check measures nothing"
         )
-    refs = reference_dates(root, files, today, stated)
+    parents = merge_parents(root)
+    withheld: dict[str, str] = {}
+    if parents is None:
+        refs = reference_dates(root, files, today, stated)
+    else:
+        refs, withheld = merge_dates(root, files, parents, today, stated)
     grenze = utc_today + timedelta(days=1)
     befunde: list[tuple[str, str, str]] = []
     for f in files:
@@ -478,7 +635,7 @@ def findings(
             befunde.append((f, STALE, f"updated {gelesen} is older than its last change {ref} ({woher})"))
         elif gelesen > grenze:
             befunde.append((f, FUTURE, f"updated {gelesen} is later than tomorrow (UTC) {grenze}"))
-    return befunde
+    return befunde, withheld
 
 
 def scoped_findings(root: Path, dates: dict[str, date]) -> list[tuple[str, str, str]]:
@@ -600,7 +757,7 @@ def stamp(path: Path, today: date) -> bool:
 def run(root: Path, do_stamp: bool, today: date, utc_today: date, stated: dict[str, date] | None = None) -> int:
     try:
         preflight(root)
-        befunde = findings(root, today, utc_today, stated)
+        befunde, withheld = _measure(root, today, utc_today, stated)
         gezaehlt = len(held_files(root))
     except CannotMeasure as exc:
         print(f"NOT MEASURED: {exc}", file=sys.stderr)
@@ -610,7 +767,10 @@ def run(root: Path, do_stamp: bool, today: date, utc_today: date, stated: dict[s
         rest: list[tuple[str, str, str]] = []
         refused = 0
         for f, art, detail in befunde:
-            if art in STAMPABLE:
+            if f in withheld:
+                print(f"{f}: {art} — not stamped; {withheld[f]}")
+                refused += 1
+            elif art in STAMPABLE:
                 try:
                     stamp(root / f, today)
                 except CannotStamp as exc:
@@ -628,9 +788,12 @@ def run(root: Path, do_stamp: bool, today: date, utc_today: date, stated: dict[s
         print(f"frontmatter-current: {gezaehlt} held documents, every `updated:` is current.")
         return 0
     for f, art, detail in befunde:
-        print(f"{f}: {art}" + (f" — {detail}" if detail else ""))
-    print(f"fix: {FIX_COMMAND}")
-    if any(a in (NO_FRONTMATTER, DUPLICATE) for _, a, _ in befunde):
+        advice = f"; {withheld[f]}" if f in withheld else ""
+        print(f"{f}: {art}" + (f" — {detail}" if detail else "") + advice)
+    repairable = [art for f, art, _ in befunde if f not in withheld]
+    if repairable:
+        print(f"fix: {FIX_COMMAND}")
+    if any(a in (NO_FRONTMATTER, DUPLICATE) for a in repairable):
         print(f"({NO_FRONTMATTER} and {DUPLICATE} need a hand edit; the stamp names them and leaves them alone.)")
     return 1
 

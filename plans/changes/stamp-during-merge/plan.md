@@ -37,13 +37,15 @@ Explore used the Stage-1 route `haiku` (`claude-haiku-5-5`); the research record
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_frontmatter_current.py::test_unfinished_merge_dates_matching_working_content_from_first_parent — today or the wrong parent's history is used, including for multiple parents.
-- 2: not yet written tests/test_frontmatter_current.py::test_unfinished_merge_dates_changed_working_content_as_uncommitted — staged, unstaged, resolved or untracked content receives a parent date or loses its stated day.
-- 3: not yet written tests/test_frontmatter_current.py::test_unfinished_merge_does_not_stamp_parent_content — inherited content changes or an unrepaired finding is hidden.
-- 4: not yet written tests/test_frontmatter_current.py::test_unfinished_merge_stamps_only_changed_content — changed stale content is left unstamped or an unrepairable header is changed.
-- 5: not yet written tests/test_frontmatter_current.py::test_unfinished_merge_measurement_failure_writes_nothing — failed parent, comparison or history reads return a verdict or leave a partial stamp.
-- 6: tests/test_frontmatter_current.py::test_batch_preserves_check_and_stamp_output — ordinary check or stamp output changes.
-- 6: tests/test_frontmatter_current.py::test_a_stated_stamp_day_does_not_excuse_a_document_the_runner_did_not_stamp — ordinary dirty content is incorrectly excused.
+- 1: tests/test_frontmatter_current.py::test_unfinished_merge_dates_matching_working_content_from_first_parent — today or the wrong parent's history is used, including for multiple parents.
+- 2: tests/test_frontmatter_current.py::test_unfinished_merge_does_not_stamp_parent_content — inherited content changes.
+- 3: tests/test_frontmatter_current.py::test_unfinished_merge_does_not_stamp_parent_content — an unrepaired inherited finding is hidden, exits 0 or is advised `--stamp`.
+- 4: tests/test_frontmatter_current.py::test_unfinished_merge_dates_changed_working_content_as_uncommitted — staged, unstaged, resolved or untracked content receives a parent date or loses its stated day.
+- 4: tests/test_frontmatter_current.py::test_unfinished_merge_stamps_only_changed_content — changed stale content is left unstamped.
+- 5: tests/test_frontmatter_current.py::test_unfinished_merge_stamps_only_changed_content — an unmerged or linked document is written or gets the wrong advice.
+- 6: tests/test_frontmatter_current.py::test_unfinished_merge_measurement_failure_writes_nothing — failed parent, comparison or history reads return a verdict or leave a partial stamp.
+- 7: tests/test_frontmatter_current.py::test_batch_preserves_check_and_stamp_output — ordinary check or stamp output changes.
+- 7: tests/test_frontmatter_current.py::test_a_stated_stamp_day_does_not_excuse_a_document_the_runner_did_not_stamp — ordinary dirty content is incorrectly excused.
 
 ## Verification
 
@@ -60,3 +62,4 @@ Inspect the detached job's exit and output before phase 6.
 ## Time used
 
 2026-12-13 09:20:52–09:23:23 UTC, 151 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-13 09:50:20–09:55:20 UTC, 300 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · targeted verification, not the full `make verify`; result: green; test files `tests/test_check_adr_answers.py`, `tests/test_commit_hook_stamp.py`, `tests/test_frontmatter_current.py`, `tests/test_harness_decide_adr.py`, `tests/test_harness_time_log.py`, `tests/test_run_report.py`, `tests/test_stage2_preflight_gates.py`, `tests/test_templates.py`, `tests/test_venv_guard.py`; extra ruff targets none beyond the cheap checks; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); reported without blocking: `docs-links` exited 1, `markdownlint` exited 1; a fresh full `make verify` is still required before phase 6 · measured by the runner

@@ -866,6 +866,237 @@ def test_batch_preserves_check_and_stamp_output(
 
 
 # ---------------------------------------------------------------------------
+# an unfinished merge (stamp-during-merge)
+# ---------------------------------------------------------------------------
+
+
+def _trunk_and_side(repo: Path, side: dict[str, str], trunk: dict[str, str]) -> str:
+    """Commit `side` on a branch off HEAD (09-05), then `trunk` (09-08); return the trunk's name."""
+    name = _git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    _git(repo, "switch", "-q", "-c", "side")
+    for rel, text in side.items():
+        _write(repo, rel, text)
+    _commit(repo, "2026-09-05T12:00:00+00:00")
+    _git(repo, "switch", "-q", name)
+    for rel, text in trunk.items():
+        _write(repo, rel, text)
+    _commit(repo, "2026-09-08T12:00:00+00:00")
+    return name
+
+
+def _open_merge(repo: Path, *branches: str, conflict: bool = False) -> None:
+    """`git merge --no-commit`, leaving `MERGE_HEAD` in place."""
+    erg = subprocess.run(
+        [
+            "git",
+            "-C",
+            str(repo),
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.invalid",
+            "-c",
+            "commit.gpgsign=false",
+            "merge",
+            "--no-ff",
+            "--no-commit",
+            *branches,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        env=_env(),
+    )
+    assert erg.returncode == (1 if conflict else 0), erg.stdout + erg.stderr
+    assert (repo / ".git" / "MERGE_HEAD").is_file()
+
+
+def test_unfinished_merge_dates_matching_working_content_from_first_parent(tmp_path: Path) -> None:
+    """Criterion 1: before the commit, the findings are those of the committed merge, octopus included.
+
+    `docs/equal.md` is equal on both sides; HEAD comes first and dates it (09-08, not the side's 09-05).
+    """
+    repo = _repo(tmp_path)
+    for rel in ("docs/side.md", "docs/stale.md", "docs/equal.md", "docs/second.md", "docs/trunk.md"):
+        _write(repo, rel, _doc("2026-09-01"))
+    _commit(repo, "2026-09-01T12:00:00+00:00")
+    trunk = _git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    _git(repo, "switch", "-q", "-c", "side2")
+    _write(repo, "docs/second.md", _doc("2026-09-01", body="second branch"))
+    _commit(repo, "2026-09-07T12:00:00+00:00")
+    _git(repo, "switch", "-q", trunk)
+    _trunk_and_side(
+        repo,
+        {
+            "docs/side.md": _doc("2026-09-05", body="side"),
+            "docs/stale.md": _doc("2026-09-01", body="side, not stamped"),
+            "docs/equal.md": _doc("2026-09-06", body="both"),
+        },
+        {
+            "docs/trunk.md": _doc("2026-09-08", body="trunk"),
+            "docs/equal.md": _doc("2026-09-06", body="both"),
+        },
+    )
+    _open_merge(repo, "side", "side2")
+
+    before = _found(repo)
+    assert sorted(before) == ["docs/equal.md", "docs/second.md", "docs/stale.md"]
+    assert "2026-09-08" in before["docs/equal.md"][1]
+    assert "2026-09-07" in before["docs/second.md"][1]
+    assert "2026-09-05" in before["docs/stale.md"][1]
+    assert cfc.run(repo, False, TODAY, UTC_TODAY) == 1
+
+    _git(repo, "commit", "-q", "--no-edit", when="2026-09-12T12:00:00+00:00")
+    assert _found(repo) == before
+
+
+def test_unfinished_merge_dates_changed_working_content_as_uncommitted(tmp_path: Path) -> None:
+    """Criterion 4: content that is not inherited is dated today, or on the runner's stated day."""
+    repo = _repo(tmp_path)
+    names = ("unstaged", "staged", "restored", "mode", "conflict")
+    for name in names:
+        _write(repo, f"docs/{name}.md", _doc("2026-09-05", body="base"))
+    _commit(repo, "2026-09-01T12:00:00+00:00")
+    _git(repo, "config", "core.filemode", "true")
+    _trunk_and_side(
+        repo,
+        {f"docs/{name}.md": _doc("2026-09-05", body="side") for name in names},
+        {"docs/conflict.md": _doc("2026-09-05", body="trunk")},
+    )
+    _open_merge(repo, "side", conflict=True)
+    _write(repo, "docs/conflict.md", _doc("2026-09-05", body="resolved"))
+    _git(repo, "add", "docs/conflict.md")
+    assert _found(repo).keys() == {"docs/conflict.md"}, "the inherited documents are current"
+
+    _write(repo, "docs/unstaged.md", _doc("2026-09-05", body="edited"))
+    _write(repo, "docs/staged.md", _doc("2026-09-05", body="edited and staged"))
+    _git(repo, "add", "docs/staged.md")
+    # The working copy goes back to HEAD's version, the index keeps the side's.
+    _git(repo, "restore", "--source=HEAD", "docs/restored.md")
+    (repo / "docs/mode.md").chmod(0o755)
+    _write(repo, "docs/new.md", _doc("2026-09-05"))
+
+    found = _found(repo)
+    assert sorted(found) == sorted(f"docs/{n}.md" for n in (*names, "new"))
+    assert all(kind == cfc.STALE and "(uncommitted)" in detail for kind, detail in found.values())
+
+    yesterday = TODAY - timedelta(days=1)
+    stated = {f: detail for f, _, detail in cfc.findings(repo, TODAY, UTC_TODAY, {"docs/unstaged.md": yesterday})}
+    assert str(yesterday) in stated["docs/unstaged.md"] and "stamp day" in stated["docs/unstaged.md"]
+
+
+def test_unfinished_merge_does_not_stamp_parent_content(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criteria 2 and 3: inherited findings are named, exit 1, never written and never advised `--stamp`."""
+    repo = _repo(tmp_path)
+    _write(repo, "docs/old.md", _doc("2026-08-01"))
+    _write(repo, "docs/stale.md", _doc("2026-09-01"))
+    _commit(repo, "2026-09-01T12:00:00+00:00")
+    _trunk_and_side(
+        repo,
+        {
+            "docs/stale.md": _doc("2026-09-01", body="side"),
+            "docs/headless.md": "# no header\n",
+            "docs/twice.md": _doc("2026-09-05").replace("updated:", "updated: 2026-09-04\nupdated:", 1),
+            "docs/missing.md": _doc(None),
+        },
+        {"notes/trunk.md": "trunk\n"},
+    )
+    _open_merge(repo, "side")
+    vorher = _tree_bytes(repo)
+    inherited = ("docs/old.md", "docs/stale.md", "docs/headless.md", "docs/twice.md", "docs/missing.md")
+
+    for do_stamp in (False, True):
+        assert cfc.run(repo, do_stamp, TODAY, UTC_TODAY) == 1
+        out = capsys.readouterr().out
+        for rel in inherited:
+            line = next(z for z in out.splitlines() if z.startswith(f"{rel}: "))
+            assert "commit the merge first" in line, line
+        assert "--stamp" not in out and "by hand" not in out
+        assert _tree_bytes(repo) == vorher
+
+
+def test_unfinished_merge_stamps_only_changed_content(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Criteria 4 and 5: changed documents are stamped; inherited, unmerged and linked ones are not."""
+    repo = _repo(tmp_path)
+    _write(repo, "docs/conflict.md", _doc("2026-09-01", body="base"))
+    _write(repo, "docs/edited.md", _doc("2026-09-01", body="base"))
+    _write(repo, "notes/target.md", _doc("2026-09-01", body="target"))
+    _commit(repo, "2026-09-01T12:00:00+00:00")
+    name = _git(repo, "rev-parse", "--abbrev-ref", "HEAD")
+    _git(repo, "switch", "-q", "-c", "side")
+    _write(repo, "docs/conflict.md", _doc("2026-09-01", body="side"))
+    _write(repo, "docs/inherited.md", _doc("2026-09-01", body="side"))
+    (repo / "docs/link.md").symlink_to("../notes/target.md")
+    _commit(repo, "2026-09-05T12:00:00+00:00")
+    _git(repo, "switch", "-q", name)
+    _write(repo, "docs/conflict.md", _doc("2026-09-01", body="trunk"))
+    _commit(repo, "2026-09-08T12:00:00+00:00")
+    _open_merge(repo, "side", conflict=True)
+    _write(repo, "docs/edited.md", _doc("2026-09-01", body="edited during the merge"))
+    _write(repo, "docs/new.md", _doc("2026-09-01"))
+    kept = {rel: (repo / rel).read_bytes() for rel in ("docs/conflict.md", "docs/inherited.md", "notes/target.md")}
+
+    for do_stamp in (False, True):
+        assert cfc.run(repo, do_stamp, TODAY, UTC_TODAY) == 1
+        lines = {z.split(": ", 1)[0]: z for z in capsys.readouterr().out.splitlines()}
+        assert "resolve the conflict and add the file first" in lines["docs/conflict.md"]
+        assert "commit the merge first or repair the target" in lines["docs/link.md"]
+        assert "commit the merge first" in lines["docs/inherited.md"]
+
+    assert (repo / "docs/link.md").is_symlink()
+    assert {rel: (repo / rel).read_bytes() for rel in kept} == kept
+    for rel in ("docs/edited.md", "docs/new.md"):
+        assert b"updated: 2026-09-20" in (repo / rel).read_bytes(), rel
+
+
+def test_unfinished_merge_measurement_failure_writes_nothing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Criterion 6: a failed parent, comparison or history read is exit 3 before the first write."""
+    repo = _repo(tmp_path)
+    _write(repo, "docs/a.md", _doc("2026-09-01"))
+    _commit(repo, "2026-09-01T12:00:00+00:00")
+    _trunk_and_side(repo, {"docs/b.md": _doc("2026-09-05")}, {"notes/trunk.md": "trunk\n"})
+    side = _git(repo, "rev-parse", "side")
+    _open_merge(repo, "side")
+    _write(repo, "docs/a.md", _doc("2026-09-01", body="changed, would be stamped"))
+    vorher = _tree_bytes(repo)
+    echt = cfc._git
+
+    def refused() -> None:
+        assert cfc.run(repo, True, TODAY, UTC_TODAY) == 3
+        captured = capsys.readouterr()
+        assert captured.out == "" and "NOT MEASURED" in captured.err
+        assert _tree_bytes(repo) == vorher
+
+    faults = (
+        lambda args: args[0] == "ls-tree",
+        lambda args: args[0] == "ls-files" and "--stage" in args,
+        lambda args: args[0] == "hash-object",
+        lambda args: "log" in args and side in args,
+    )
+    for fault in faults:
+
+        def failing(root: Path, *args: str, fault=fault) -> subprocess.CompletedProcess[str]:
+            if fault(args):
+                return subprocess.CompletedProcess(["git", *args], 128, "", "fatal: planted")
+            return echt(root, *args)
+
+        with monkeypatch.context() as m:
+            m.setattr(cfc, "_git", failing)
+            refused()
+
+    merge_head = repo / ".git" / "MERGE_HEAD"
+    for broken in ("", "not-a-commit\n", "0" * 40 + "\n"):
+        merge_head.write_text(broken, encoding="utf-8")
+        refused()
+
+    merge_head.write_text(side + "\n", encoding="utf-8")
+    assert cfc.run(repo, True, TODAY, UTC_TODAY) == 0
+    assert b"updated: 2026-09-20" in (repo / "docs/a.md").read_bytes(), "the fixture had nothing to stamp"
+
+
+# ---------------------------------------------------------------------------
 # the attempt-scoped rerun (stamp-day-source, spec criteria 7 and 8)
 # ---------------------------------------------------------------------------
 
