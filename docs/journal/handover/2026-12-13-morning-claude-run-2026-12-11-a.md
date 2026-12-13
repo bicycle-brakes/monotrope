@@ -163,3 +163,71 @@ Written 2026-12-13 08:13 UTC (`date -u`), `origin/main` at `91f62d3c6`. It adds 
 **Mistakes of the watch session:** the absence above, against its own note not to use new command forms while he is away; one time relayed from estimate ("00:57 Europe/Berlin" for about 23:52 UTC, corrected in the next message); a hint about `make archive` and the two superseded folders that the night session showed to be unnecessary.
 
 **Validation of this addendum:** `tests/test_feedback_channel.py` in the worktree `watch-addendum-2026-12-13`, result in the pull request comment.
+
+## Addendum — 2026-12-13, run end (night session)
+
+Written 13:13 UTC (`date -u`), after the morning handover and the watch session's addendum; nothing above is changed. The "Next step" above still holds.
+
+**Delivery header (07:23 UTC to now):** one pull request merged (#563, the archive of closed changes, 09:14 UTC). Six opened and waiting: #569, #570, #571, #572, #573, #574. Cycle time per finished lane: not measured (bead `coding-harness-zaqf`).
+
+**Which one rule or check can go?** The expiry of the model availability check after about 15 minutes. Seven lens starts of this day were refused for it (count of job logs); each new check takes about five minutes, and the ones read named the same models.
+
+### What to do first
+
+1. **Merge #569.** The runner split hangs on it. It has been green since about 09:49 UTC. You released #569 and #570 in the watch window for enqueueing on green CI; the watch session has shown `waiting` and answered nothing since, and the night session did not enqueue them on a relayed release.
+2. Then #570, then the four lane pull requests in the table.
+
+Every merge makes `plans/INDEX.md` conflict in the other open pull requests. The next session repairs that (merge `main`, `plans_registry.py --index`, commit, push).
+
+| Pull request | What | State at 13:13 UTC | Your move |
+| --- | --- | --- | --- |
+| #569 | research records of the runner split | CI green | merge |
+| #570 | research record of the research hand-off change | CI green | merge |
+| #571 | tests no longer inherit the job's record (`coding-harness-mm7c`, `1cza`) | CI green; final review without finding; rejected serious rows | merge or not |
+| #572 | a bad `supersedes` value is a finding, not a traceback (`coding-harness-ets4`) | CI green; final review without finding; rejected serious rows | merge or not |
+| #573 | verify admission refuses on a nearly full disk (`coding-harness-87b0`) | CI green; final review without finding; rejected serious rows | merge or not, and is 5 GiB right |
+| #574 | `--stamp` leaves merged-in documents alone during a merge (`coding-harness-y6h0`) | CI running; one final-review finding repaired and confirmed, one new one rejected | merge or not |
+
+### Also needed from the maintainer
+
+- **Research hand-off gate (`coding-harness-in27`, parked):** (a) build it after the runner split, with a refusal in `draft` before the first paid call (recommended), or (b) the gate alone now, accepting that a feature without swarm run and exception fails only after paid attempts. No answer: stays parked.
+- Items 2, 3, 5, 6 and 7 of the list above are unchanged (#564, #565, #568, #555/#556, the research decision pull request). Item 4 is done: #563 is merged.
+
+### What happened since the morning handover
+
+- The runner split did not move (see above).
+- Three small lanes went from nothing to a pull request (#572, #573, #574).
+- One lane was opened and parked: `handoff-gate-legacy` (branch pushed).
+
+### Decided without you
+
+- Disk floor: behaves like the memory floor, 5 GiB, the worktree's filesystem (that change's decisions Q-1, Q-2).
+- Stamp during a merge: a document equal to a parent's version is measured as after the commit (Q-1).
+
+### Beads created
+
+`coding-harness-npxs` (registry check ends on other non-string fields), `coding-harness-g4jr` (the runner turns a resource refusal into a repair round), `coding-harness-u254` (the runner's own stamp step during a merge), `coding-harness-rod8` (`--stamp` writes through a symlinked directory).
+
+### Hand edits since the morning handover
+
+- The two records branches: the research files copied from their lanes, date stamps only.
+- `plans/INDEX.md` conflicts after #563 regenerated in the open lane branches.
+- **Loop records:** in `supersedes-guard`, `verify-disk-floor` and `stamp-during-merge` I replaced the `Where` cell of 46 rows with one path before triage, also where the cell may have been readable, and set invalid `Origin` cells to `base`. In `stamp-during-merge` also the `Origin` of the final review's first row. Finding text and severity are unchanged; the reviewers' longer location texts are no longer in those records.
+- Specs, decisions, triage reasons and lifecycle fields of the new lanes.
+
+### Mistakes
+
+1. Two more times written from estimate instead of the clock (08:30 for 08:28, 09:15 for 09:13).
+2. Several lens starts were sent without reading that the availability check had expired.
+3. The loop-record cells were replaced wholesale (above) instead of only where a command refused them.
+
+### Working state
+
+- Worktrees of this segment's lanes, read with `git status` between 12:30 and 13:15 UTC: `verify-disk-floor`, `supersedes-guard`, `job-record-in-tests`, `runner-modules`, `handoff-gate-legacy`, `stamp-during-merge` clean and level with their branch on origin. The two old worktrees with uncommitted files (`no-system-python`, `research-blocking-items`) were not touched and not re-read.
+- Worktree heads that no branch on origin holds (12:20 UTC, `git branch -r --contains`): `feat/affected-tests-only`, `feat/night-launcher`; older lanes, not touched in this run.
+- Keep-awake: this session's `caffeinate` job ends about 14:00 UTC. No job starts after that.
+
+### Validation
+
+- Full `make verify` by the runner before each final review: `job-record-in-tests` at `9feeb70d1cc4`, `supersedes-guard` at `8b144b7c85bd`, `verify-disk-floor` at `a908f7f0e276`, `stamp-during-merge` at `883f258bbdd7`; all green.
+- Not run: any live check of the new disk floor or stamp rule outside their tests; the lens loop on the two parked lanes.
