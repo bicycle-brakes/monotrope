@@ -1,10 +1,10 @@
 ---
 title: "Spec — flaky-budget-test"
 status: draft
-implementation_status: none
+implementation_status: done
 date: 2026-12-12
 last_reviewed: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-13
 supersedes: null
 superseded_by: null
 bead: coding-harness-q0l5
