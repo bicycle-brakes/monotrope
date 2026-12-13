@@ -40,3 +40,20 @@ In the context of replaced changes that no truthful status could settle, facing 
 
 status: skipped
 reason: the one open choice is answered in Q-1; the rest is a bounded change to one check and its tests. "The folder names its successor" is read at folder level: the artefacts of a change folder follow its `spec.md`, because only the specs of the two folders carry the pointer. Both cases are tested, with a successor that exists and without a pointer.
+
+## Q-2 · What counts as a successor, and which folders
+
+asked: 2026-12-13
+answer: 'the stricter reading in each case: a successor is a registry artefact outside the folder, and archived folders are change folders'
+answered_by: orchestrator
+status: answered
+context: |
+  Topic: the cheap spec round showed that "an existing registry artefact" lets a folder name itself and silence its own line, and that the rule did not say whether archived folders count.
+  Intention: keep the condition of Q-1, so that the line cannot be stamped away.
+  Today: the only folders the reported lines come from are archived.
+  Repository change: acceptance criteria 1 and 3, the non-goals and the Definition of Done of this change's spec.
+  Architecture change: none.
+
+Not asked of the maintainer (he is away). Both choices keep the drift line in every doubtful case, stay inside this lane and can be changed by a later pull request.
+
+In the context of a rule whose loose reading would let a folder settle itself, facing a self-pointer, a disk-only target and archived folders, we decided on a successor outside the folder that the registry reads, and on archived folders counting, to keep Q-1's condition meaningful, accepting that a successor inside the same folder never counts. — 2026-12-13
