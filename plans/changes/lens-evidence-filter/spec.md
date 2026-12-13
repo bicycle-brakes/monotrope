@@ -36,14 +36,16 @@ A **sidecar** is a file `research_records.is_evidence_path` accepts: `research-e
    *Refuted by:* The section of an active or archived sidecar, added, modified, deleted, renamed or untracked, stands in a prompt of either stage kind.
 2. When the lens input is filtered, every other section, `research.md` with the judge's synthesis included, reaches the prompts unchanged across all chunks.
    *Refuted by:* A retained line is missing from the combined chunks, or a file under `research-evidence/` whose name is not a sidecar name is dropped.
-3. When a focused run resumes with a saved input that holds a sidecar section, that section reaches no prompt, and seats completed on the unfiltered revision are not reused.
-   *Refuted by:* A new call holds the section, or a result saved under the unfiltered revision is counted.
-4. When only sidecar sections would be reviewed, the stage is refused before any model call, as for an empty change diff.
-   *Refuted by:* A seat is called with an empty diff, or the round reads as clean.
+3. When a lens stage or the free round takes up an input that holds a sidecar section, its input revision is computed over the filtered text, that section reaches no prompt, and seat answers of the unfinished round saved under another revision are not reused; rounds already written stay written.
+   *Refuted by:* A new call holds the section, a seat answer saved under the unfiltered revision is counted, or a written round is run again.
+4. When the filter leaves nothing of a non-empty lens input, the prepared stage is refused before any model call.
+   *Refuted by:* A seat is called after the filter emptied the input, or that stage is recorded as clean.
 
 ## Non-goals
 
-- Cutting inline `research-swarm/v2` records out of a legacy `research.md`: no current publication writes them, and a diff that edits such a file still carries them. The pull request names this limit.
+- Cutting inline `research-swarm/v2` records out of a legacy `research.md`: no current publication writes them, and a diff that edits such a file still carries them. The pull request names this limit (`decisions.md#Q-2`).
+- Stopping a seat from opening a sidecar file with its read tools. The criteria bound what the prompt carries, not what a seat may read in the worktree; the pull request names this limit.
+- Changing the existing skip of a text-only change on a fresh run: a change of sidecars only is such a change and never reaches a lens stage.
 - Changing `research_records.is_evidence_path`, the paid review's input, the legacy `free` stage, research publication or evidence storage.
 - A note in the prompt about the removed sections; the paid review writes none either.
 - Guaranteeing a real review round completes within a given time or changing model, timeout, or review-round policy.
@@ -55,7 +57,7 @@ A **sidecar** is a file `research_records.is_evidence_path` accepts: `research-e
 ## Definition of Done
 
 - Focused regression tests and `make verify` are green.
-- Documents, models and ADRs moved with code: none beyond the change artifacts.
+- Documents, models and ADRs moved with code: `docs/WORKFLOW.md` says that the lens input of a focused run leaves sidecar sections out, where it names the free round's whole diff and the paid review's exclusion. ADR 0030 stays as written: its "whole diff" contrasts with a repair-scoped diff.
 - The pull request's file list confirms the protected areas and non-goals.
 - The pull request closes `coding-harness-5lpq`; its last commit carries `Closes-Bead: coding-harness-5lpq`.
 - Special runs: none.

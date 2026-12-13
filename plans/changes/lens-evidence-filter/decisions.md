@@ -36,11 +36,29 @@ The question was asked in a dialog in the window of the attended session `claude
 
 In the context of a review loop that cannot finish a round on a change carrying raw swarm research records, facing lock Q-43 on `scripts/stage2.py` before the runner split's first cut, we decided to grant this repair an exception and to apply the existing evidence filter to the lens input as well, to achieve that a change with swarm research passes the review loop without a hand-made evidence pull request, accepting one more change to the locked file before the first cut and that no lens reads a raw research record again. — 2026-12-13
 
+## Q-2 · Inline records of a legacy research.md
+
+asked: 2026-12-13
+answer: '"1"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: a legacy `research.md` holds its raw records between the run markers itself; five archived files and `ontology-relation-layer` do.
+  Intention: no lens reads a raw research record, and the change to the locked file stays small.
+  Today: the existing filter drops evidence sidecars only; no current publication writes inline records.
+  Recommendation: keep the limit; a later edit of one of these six files shows the embedded report to the lenses, and the change to `scripts/stage2.py` stays small.
+  Repository change: none beyond the named limit in the pull request.
+  Architecture change: none; it narrows the sentence of Q-1 "no lens ever sees a raw research record again" by these files.
+
+Asked by the watch session as a text question in its own window with three options — the limit stays (recommended, chosen), the limit plus a follow-up bead, or cut the legacy records in this change — and relayed by it; the night session did not hear the answer itself. He answered at 21:31 UTC on 2026-12-13 (the watch session's measurement: the change time of its note file, written right after the answer).
+
+In the context of a filter that knows only evidence sidecars, facing six files that carry their records inline, we decided to keep the limit and ask for no follow-up bead, to keep the change to the locked file small, accepting that the lenses see an embedded report when one of these files is edited. — 2026-12-13
+
 ## Flash spec round — settled by the orchestrator, without the maintainer (2026-12-13)
 
 The 28 rows of the Flash round rested on four points the draft had opened beyond Q-1. The night session settled them by returning the spec to the small form of Q-1; the watch session read them against Q-1, decision 2 of the night start handover and the filter's code, and agreed with conditions that are met here.
 
 1. A raw record is exactly a path `research_records.is_evidence_path` accepts. The draft's `research/` category has no ground: no commit ever held such a directory (`git log --all -- "plans/changes/*/research/*"` empty, 2026-12-13).
-2. **Open for the maintainer:** inline records of a legacy `research.md` are not cut out. This narrows the sentence of Q-1 "no lens ever sees a raw research record again" for diffs that edit such a file. Cutting them out of diff hunks would be the larger change to the locked file; it can follow as its own change. Counted on `origin/main` at `790392b9d` with `grep -r -c -E "^[^<a-zA-Z0-9 -]{3,}research-swarm/v2 " plans/changes --include=research.md`, which matches fence lines and not the run markers: five archived files and `ontology-relation-layer`. The `research.md` of `runner-modules` and of `research-blocking-items` carries run markers and evidence reference lines only, no fence line.
+2. Inline records of a legacy `research.md` are not cut out (confirmed by the maintainer afterwards, Q-2). Counted on `origin/main` at `790392b9d` with `grep -r -c -E "^[^<a-zA-Z0-9 -]{3,}research-swarm/v2 " plans/changes --include=research.md`, which matches fence lines and not the run markers: five archived files and `ontology-relation-layer`. The `research.md` of `runner-modules` and of `research-blocking-items` carries run markers and evidence reference lines only, no fence line.
 3. The free round of a focused run reads the same whole diff as the lens stages, so it is filtered too.
 4. Filtering applies where the input is consumed, and a diff of sidecars only is refused before any model call.
