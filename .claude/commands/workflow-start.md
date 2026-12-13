@@ -24,8 +24,13 @@ Otherwise run exactly this, from the repository root, with the two checked
 values in single quotes, and nothing else:
 
 ```bash
-python3 scripts/new_change.py '<name>' --bead '<id>'
+.venv/bin/python scripts/new_change.py '<name>' --bead '<id>'
 ```
+
+The interpreter is the worktree's own environment, with no fallback: never
+run the script with any other interpreter. If `.venv/bin/python` is missing
+or cannot be executed, report that failure, say to run `make venv` in this
+worktree, and stop.
 
 Show the script's output unchanged. If it exits non-zero, report its message
 and exit code as a failure; do not repair, retry or create anything by hand.

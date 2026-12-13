@@ -5,8 +5,9 @@ Concurrent full checks exhaust the machine: a three-lane trial recorded load
 above 100 and checks past 30 minutes, against 11-12 minutes run one after the
 other (bead coding-harness-p6mu). This module queues every independent
 protected entry of one user on one machine — across repositories and
-worktrees — and checks the system's free memory before work starts, so a
-runner's checking time limit is spent on checking, not on waiting for a turn.
+worktrees — and checks the system's free memory and the free disk space before
+work starts, so a runner's checking time limit is spent on checking, not on
+waiting for a turn.
 
 **Slots.** By default two independent admissions may hold protected work at
 once (bead coding-harness-u1ha); `HARNESS_VERIFY_SLOTS` narrows an entry to
@@ -50,7 +51,7 @@ calls still nest. Only the owner removes the published ownership, and only
 while it still names the owner.
 
 **Admission context.** Each admission also carries a non-secret identity and
-its measured queue-plus-memory wait (`admission_id`, `admission_wait` in the
+its measured queue-plus-memory-plus-disk wait (`admission_id`, `admission_wait` in the
 published ownership, `HARNESS_VERIFY_ADMISSION_ID` /
 `HARNESS_VERIFY_ADMISSION_WAIT` in a protected child's environment). A nested
 entry resolves both from the validated ownership record and marks its wait as
@@ -74,20 +75,31 @@ floor for 60 minutes from the first low one refuse the entry, naming the floor
 and the last reading; a reading that cannot be taken is logged as unknown and
 the entry proceeds. The floor is a starting policy, not continuous monitoring.
 
+**Disk.** A second gate runs after the memory gate admits, still holding the
+slot: it reads the free space, available to the invoking user, of the
+filesystem that holds this process's working directory (not that of a
+`verify_run --root` elsewhere). The floor is 5 GiB by default, or
+`HARNESS_VERIFY_DISK_FLOOR`, a finite number of GiB of at least 0; equality
+admits. It behaves like the memory floor otherwise: the same 30-second
+rechecks, the same 60-minute bound from the first low disk reading, an
+unreadable reading logged as unknown and admitted, and its wait counted in the
+admission wait. A nested entry reads nothing.
+
 **Refusals.** Unusable state — a state directory, lock, holder or queue file
 that is a symlink or not a regular file, or cannot be created — refuses the
 entry with a diagnostic before any protected work, as does a
 `HARNESS_VERIFY_SLOTS` value other than the exact strings `1` or `2`, or a
 second independent admission requested by a process that already holds or is
 acquiring one. Nothing here falls through unlocked, and no substituted file
-is written through. `VerifyLockRefused` exits 2, `MemoryFloorRefused` exits 3.
+is written through. `VerifyLockRefused` exits 2; a floor held too long,
+`MemoryFloorRefused` or `DiskFloorRefused`, exits 3.
 
 Command line:
 
     python -m scripts.verify_lock --held          # exit 0 when the environment names a valid admission
     python -m scripts.verify_lock -- COMMAND...   # supervise one protected command
 
-The supervisor queues, checks memory, publishes ownership for its child —
+The supervisor queues, checks memory and disk, publishes ownership for its child —
 which inherits the compatibility and slot descriptors, so ownership outlives
 a killed supervisor for exactly as long as the protected child and its own
 children run — and releases only after the child's process group is gone,
@@ -96,7 +108,7 @@ before the locks are released, and a grandchild left in the group after the
 command exits is ended before release. `scripts.verify_run` holds this
 admission in-process around the protected gates of the shared two-phase
 scheduler, and `scripts.stage2` reaches the same admission through that
-scheduler for its timed local checks; the queue and memory waits consume
+scheduler for its timed local checks; the queue, memory and disk waits consume
 neither `VERIFY_SECONDS` nor a pytest proof's execution timeout — the
 configured limits still apply to actual execution.
 """
@@ -127,14 +139,17 @@ from pathlib import Path
 LOCK_ENV = "HARNESS_VERIFY_LOCK_HELD"
 TOKEN_ENV = "HARNESS_VERIFY_LOCK_TOKEN"
 FLOOR_ENV = "HARNESS_VERIFY_MEMORY_FLOOR"
+DISK_FLOOR_ENV = "HARNESS_VERIFY_DISK_FLOOR"
 SLOTS_ENV = "HARNESS_VERIFY_SLOTS"
 # The non-secret admission context (bead coding-harness-1um6): the id names the
-# admission to its descendants, the wait is the measured queue-plus-memory
+# admission to its descendants, the wait is the measured queue-plus-memory-plus-disk
 # seconds. The ownership token never travels in either — it stays in TOKEN_ENV
 # alone, the one secret of the relation.
 ADMISSION_ID_ENV = "HARNESS_VERIFY_ADMISSION_ID"
 ADMISSION_WAIT_ENV = "HARNESS_VERIFY_ADMISSION_WAIT"
 DEFAULT_MEMORY_FLOOR = 25.0
+DEFAULT_DISK_FLOOR = 5.0  # GiB
+GIB = 1024**3
 DEFAULT_SLOTS = 2
 MEMORY_POLL_SECONDS = 30.0
 QUEUE_LOG_SECONDS = 300.0
@@ -164,8 +179,16 @@ class VerifyLockRefused(VerifyLockError):
     """Shared lock or queue state cannot be used safely, or the floor override is invalid."""
 
 
-class MemoryFloorRefused(VerifyLockError):
+class ResourceFloorRefused(VerifyLockError):
+    """A machine resource stayed below its floor for the whole bound: exit status 3."""
+
+
+class MemoryFloorRefused(ResourceFloorRefused):
     """Usable readings stayed below the memory floor for the whole bound."""
+
+
+class DiskFloorRefused(ResourceFloorRefused):
+    """Usable readings stayed below the free-disk floor for the whole bound."""
 
 
 class SupervisorInterrupted(BaseException):
@@ -570,6 +593,32 @@ def memory_floor() -> float:
     return floor
 
 
+def read_free_disk() -> float | None:
+    """GiB free to the invoking user on the working directory's filesystem, or None when unreadable.
+
+    `f_bavail`, not `f_bfree`: blocks reserved for the superuser are not available to a check.
+    """
+    try:
+        stats = os.statvfs(".")
+    except OSError:
+        return None
+    return stats.f_bavail * stats.f_frsize / GIB
+
+
+def disk_floor() -> float:
+    """The configured floor in GiB: 5 unless `HARNESS_VERIFY_DISK_FLOOR` names a valid one."""
+    raw = os.environ.get(DISK_FLOOR_ENV, "").strip()
+    if not raw:
+        return DEFAULT_DISK_FLOOR
+    try:
+        floor = float(raw)
+    except ValueError:
+        raise VerifyLockRefused(f"{DISK_FLOOR_ENV}={raw!r} is not a finite number of GiB; refusing admission") from None
+    if not math.isfinite(floor) or floor < 0.0:
+        raise VerifyLockRefused(f"{DISK_FLOOR_ENV}={raw!r} is not a finite number of GiB >= 0; refusing admission")
+    return floor
+
+
 @contextlib.contextmanager
 def _registry_lock(state: State) -> Iterator[None]:
     """The short-held registry lock that serialises registration, pruning, reservation and turn-taking."""
@@ -650,7 +699,7 @@ class AdmissionContext:
     """The admission a measurement run happened under (bead coding-harness-1um6).
 
     `admission_id` is the non-secret admission UUID, `wait_seconds` the queue
-    plus memory wait measured by the admission that owns or owns the ancestor
+    plus memory and disk wait measured by the admission that owns or owns the ancestor
     lock. `reused` is True for an inherited admission (the wait is the
     ancestor's shared context, never re-counted), False for a fresh one, and
     None when no admission context is known at all.
@@ -706,7 +755,7 @@ def _parse_wait(raw: str | None) -> float | None:
 
 
 class _Admission:
-    """One entry's queue wait, ownership and memory gate on an opened state."""
+    """One entry's queue wait, ownership, memory and disk gates on an opened state."""
 
     def __init__(self, state: State, command: list[str], setting: int) -> None:
         self.state = state
@@ -719,9 +768,9 @@ class _Admission:
         self.record_fd: int | None = None
         self.token = secrets.token_hex(16)
         # The non-secret identity of this admission and its measured
-        # queue-plus-memory wait (bead coding-harness-1um6); the wait is only
-        # known once the memory gate has passed, so the first publish carries
-        # None and the second the measurement.
+        # wait for queue, memory and disk (bead coding-harness-1um6); the wait is
+        # only known once both floor gates have passed, so the first publish
+        # carries None and the second the measurement.
         self.admission_id = uuid.uuid4().hex
         self.wait_seconds: float | None = None
         self.started = _stamp()
@@ -741,7 +790,7 @@ class _Admission:
         return (self.state.lock_fd, self.state.slot_fds[self.reserved_slot - 1])
 
     def enter(self) -> None:
-        """Queue for a slot, publish ownership, then hold the memory gate."""
+        """Queue for a slot, publish ownership, then hold the memory gate and the disk gate."""
         self.entered = _now()
         self._queue_wait()
         self._publish()
@@ -749,6 +798,8 @@ class _Admission:
             global _ACTIVE
             _ACTIVE = self
         self._memory_gate()
+        if self._disk_gate():
+            self._memory_gate()
         self.wait_seconds = _now() - self.entered
         # The same ownership, republished with the measured wait: a nested
         # entry resolves its shared context from this record.
@@ -1095,21 +1146,51 @@ class _Admission:
             _log(f"available memory {reading:g}% below the {floor:g}% floor; waiting")
             _sleep(MEMORY_POLL_SECONDS)
 
+    def _disk_gate(self) -> bool:
+        """Read free disk while owning the lock; wait below the floor, refuse at the bound.
+
+        The interval and the bound are the memory gate's; the bound counts from
+        the first low disk reading.
+        """
+        floor = disk_floor()
+        waited = False
+        low_since: float | None = None
+        while True:
+            reading = read_free_disk()
+            if reading is None:
+                _log("free disk cannot be measured (unknown reading); proceeding without it")
+                return waited
+            if reading >= floor:
+                _log(f"free disk {reading:.1f} GiB at or above the {floor:.1f} GiB floor; starting")
+                return waited
+            now = _now()
+            if low_since is None:
+                low_since = now
+            low = f"free disk {reading:.1f} GiB below the {floor:.1f} GiB floor"
+            _log(f"{low}; rechecking every {MEMORY_POLL_SECONDS:g}s")
+            if now - low_since >= MEMORY_DEADLINE_SECONDS:
+                raise DiskFloorRefused(
+                    f"free disk stayed below the {floor:.1f} GiB floor for "
+                    f"{MEMORY_DEADLINE_SECONDS / 60:.0f} minutes; last reading {reading:.1f} GiB"
+                )
+            waited = True
+            _sleep(MEMORY_POLL_SECONDS)
+
 
 @contextlib.contextmanager
 def hold_admission(command: list[str]) -> Iterator[tuple[int, ...] | None]:
-    """One machine admission around protected work: queue, memory gate, published ownership.
+    """One machine admission around protected work: queue, memory and disk gates, published ownership.
 
     Yields the descriptors local children must inherit, or None when this
     entry is nested in an ancestor's admission. A process that already holds
     or is acquiring an independent admission is refused before any queueing.
-    Refusals raise VerifyLockRefused or MemoryFloorRefused before the body
+    Refusals raise VerifyLockRefused or a ResourceFloorRefused before the body
     runs; release happens in every ending, after any child cleanup the caller
     does.
     """
     inherited = nested_holder_pid()
     if inherited is not None:
-        _log(f"inheriting admission from pid {inherited}; no queue and no memory wait")
+        _log(f"inheriting admission from pid {inherited}; no queue, memory or disk wait")
         yield None
         return
     with _independent_admission_guard():
@@ -1138,6 +1219,8 @@ def inherit_env(env: dict[str, str]) -> dict[str, str]:
     env["XDG_STATE_HOME"] = str(state_base())
     if FLOOR_ENV in os.environ:
         env[FLOOR_ENV] = os.environ[FLOOR_ENV]
+    if DISK_FLOOR_ENV in os.environ:
+        env[DISK_FLOOR_ENV] = os.environ[DISK_FLOOR_ENV]
     # The slot setting travels to local children when present, so a nested
     # runner's own protected work — never a nested entry, which parses
     # nothing — sees the same configuration its parent had (criterion 2).
@@ -1297,7 +1380,7 @@ def end_lingering_group(group: int) -> None:
 
 
 def supervise(command: list[str]) -> int:
-    """Queue, check memory and run one protected command; return its exit code."""
+    """Queue, check memory and disk and run one protected command; return its exit code."""
     if not command:
         print("[verify-lock] no command given; nothing is protected", file=sys.stderr, flush=True)
         return 2
@@ -1307,7 +1390,7 @@ def supervise(command: list[str]) -> int:
     try:
         inherited = nested_holder_pid()
         if inherited is not None:
-            _log(f"inheriting admission from pid {inherited}; no queue and no memory wait")
+            _log(f"inheriting admission from pid {inherited}; no queue, memory or disk wait")
             with _deferred_signals(previous):
                 child = _spawn_child(command, (), None)
         else:
@@ -1320,7 +1403,7 @@ def supervise(command: list[str]) -> int:
         code = _watch_child(child)
     except VerifyLockError as refused:
         print(f"[verify-lock] admission refused: {refused}", file=sys.stderr, flush=True)
-        code = 3 if isinstance(refused, MemoryFloorRefused) else 2
+        code = 3 if isinstance(refused, ResourceFloorRefused) else 2
     except SupervisorInterrupted as stop:
         code = 128 + stop.signum
     finally:

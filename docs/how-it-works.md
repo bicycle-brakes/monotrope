@@ -181,7 +181,7 @@ These are operator details; you can skip them on a first read.
   the two-slot change (bead coding-harness-u1ha) — `HARNESS_VERIFY_SLOTS`, default `2`; a run's cheap gates —
   every unmarked `seconds` gate — execute before any wait, so a lint failure
   appears in seconds even while another check holds a slot; the queue and
-  the memory floor (`scripts/verify_lock.py`) are entered once, by the
+  the memory and disk floors (`scripts/verify_lock.py`) are entered once, by the
   shared scheduler (`scripts/verify_run.py`), only when no cheap gate failed
   blocking, for the `minutes` gates and the `seconds` gates marked
   `needs_admission: true`.

@@ -144,8 +144,32 @@ def _write(repo: Path, rel: str, text: str) -> Path:
     return path
 
 
+def _script(path: Path, body: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"#!/bin/sh\n{body}", encoding="utf-8")
+    path.chmod(0o755)
+    return path
+
+
+def _venv_python(root: Path, log: Path | None = None, name: str = "venv") -> Path:
+    """The worktree's `.venv/bin/python`: hands over to the running interpreter, optionally logging.
+
+    A wrapper, not a symlink: a link from outside its environment would lose that environment's packages.
+    """
+    record = f"echo {name} >>{shlex.quote(str(log))}\n" if log else ""
+    return _script(root / ".venv" / "bin" / "python", f'{record}exec {shlex.quote(sys.executable)} "$@"\n')
+
+
+def _sentinel_env(tmp_path: Path, log: Path) -> dict[str, str]:
+    """A PATH whose `python3` and `python` only record that they ran, and fail."""
+    bin_dir = tmp_path / "sentinel"
+    for name in ("python3", "python"):
+        _script(bin_dir / name, f"echo path >>{shlex.quote(str(log))}\nexit 9\n")
+    return {"PATH": os.pathsep.join([str(bin_dir), os.environ.get("PATH", "")])}
+
+
 def _repo(tmp_path: Path, *, commit: bool = True) -> Path:
-    """A throwaway repository: the scripts copied in, the map, one base commit."""
+    """A throwaway framework repository: the scripts, the map, a `venv` target and `.venv`, one base commit."""
     repo = tmp_path / "repo"
     repo.mkdir(parents=True)
     (repo / "scripts" / "hooks").mkdir(parents=True)
@@ -155,10 +179,12 @@ def _repo(tmp_path: Path, *, commit: bool = True) -> Path:
     _write(repo, "provenance.yaml", MAP)
     # stale at HEAD on purpose: an untouched held path must never block
     _write(repo, "docs/base.md", _doc())
+    _write(repo, "Makefile", "venv:\n\ttrue\n")
+    _venv_python(repo)
     _git(repo, "init", "-q", "-b", "main")
     _git(repo, "config", "core.hooksPath", ".beads/hooks")
-    # the hook is this test's setup, never part of a commit under test
-    _write(repo, ".git/info/exclude", ".beads/\n")
+    # the hook and the environment are this test's setup, never part of a commit under test
+    _write(repo, ".git/info/exclude", ".beads/\n.venv/\n")
     _git(repo, "add", "-A")
     if commit:
         _git(repo, "commit", "-m", "base")
@@ -502,8 +528,9 @@ def test_measurement_refusal_warns_and_preserves_index(tmp_path):
     assert "stamp_staged" in erg.stderr  # the hook says why it skipped
     assert _blob(repo, "HEAD", "docs/nostamp.md") == _doc().encode()  # committed unstamped
 
-    # no `python3`: the hook runs with a PATH that holds git alone
+    # no `python3` outside a framework worktree: the hook runs with a PATH that holds git alone
     repo = _repo(tmp_path / "nopython")
+    (repo / "Makefile").unlink()
     hook = _install_hook(repo)
     only_git = tmp_path / "only-git"
     only_git.mkdir()
@@ -602,7 +629,8 @@ def test_installed_and_regenerated_hook_stamps(tmp_path):
     # the block sits before the managed section, which is byte-for-byte unchanged
     assert first.index("# --- END STAMP STAGED v1 ---") < first.index(BEADS_BEGIN)
     assert first[first.index(BEADS_BEGIN) :] == managed
-    assert "command -v python3" in first  # a missing interpreter warns instead of blocking
+    assert "command -v python3" in first  # outside a framework worktree a missing interpreter still warns
+    assert "$_stamp_root/.venv/bin/python" in first and "make venv" in first
 
     run()  # idempotent: a second run changes nothing
     assert hook.read_text(encoding="utf-8") == first
@@ -1044,6 +1072,226 @@ def test_only_commit_keeps_other_staged_edits_in_the_real_index(tmp_path):
     erg = _git(repo, "commit", "--only", "docs/a.md", "-m", "", check=False)
     assert erg.returncode != 0 and "Aborting" in erg.stderr
     assert _blob(repo, "", "docs/a.md") == staged.encode(), "the real index lost the separately staged edit"
+
+
+# the block an earlier installer wrote: PATH `python3` in every checkout
+_OLD_SCRIPT = '"$_stamp_root/scripts/hooks/stamp_staged.py"'
+OLD_BLOCK = f"""# --- BEGIN STAMP STAGED v1 ---
+_stamp_root="$(git rev-parse --show-toplevel 2>/dev/null)" || _stamp_root=""
+if command -v python3 >/dev/null 2>&1 && [ -n "$_stamp_root" ] && [ -f {_OLD_SCRIPT} ]; then
+  python3 {_OLD_SCRIPT} || exit 1
+else
+  echo >&2 "stamp_staged: skipped"
+fi
+# --- END STAMP STAGED v1 ---
+"""
+
+
+def _stage_doc(repo: Path, rel: str = "docs/new.md") -> str:
+    _write(repo, rel, _doc())
+    _git(repo, "add", rel)
+    return rel
+
+
+def _assert_stamped(repo: Path, rel: str) -> None:
+    assert _blob(repo, "HEAD", rel) == currency.stamped(_doc(), TODAY).encode()
+
+
+def _assert_refused(repo: Path, env_extra: dict[str, str] | None = None, needle: str = "make venv") -> None:
+    head = _git(repo, "rev-parse", "HEAD").stdout
+    index = _index(repo)
+    erg = _git(repo, "commit", "-m", "must be refused", env_extra=env_extra, check=False)
+    assert erg.returncode != 0, erg.stderr
+    assert needle in erg.stderr, erg.stderr
+    assert _git(repo, "rev-parse", "HEAD").stdout == head
+    assert _index(repo) == index
+
+
+def test_stamp_hook_uses_worktree_python(tmp_path):
+    repo = _repo(tmp_path)
+    linked = tmp_path / "linked"
+    _git(repo, "worktree", "add", "-q", "-b", "lane", str(linked))
+    log = tmp_path / "interpreters.log"
+    _venv_python(repo, log, "main")
+    _venv_python(linked, log, "linked")
+    _install_hook(linked)
+    env = _sentinel_env(tmp_path, log)
+    rel = _stage_doc(linked)
+    erg = _git(linked, "commit", "-m", "in the linked worktree", env_extra=env)
+    assert erg.returncode == 0, erg.stderr
+    assert log.read_text(encoding="utf-8") == "linked\n"  # neither PATH nor the main checkout
+    _assert_stamped(linked, rel)
+
+
+@pytest.mark.parametrize("state", ["missing", "not-executable"])
+def test_stamp_hook_refuses_unavailable_worktree_python(tmp_path, state):
+    repo = _repo(tmp_path)
+    _install_hook(repo)
+    python = repo / ".venv" / "bin" / "python"
+    if state == "missing":
+        python.unlink()
+    else:
+        python.chmod(0o644)
+    log = tmp_path / "interpreters.log"
+    _stage_doc(repo)
+    _assert_refused(repo, _sentinel_env(tmp_path, log))
+    assert not log.exists()  # no PATH interpreter stood in
+
+
+def test_stamp_hook_propagates_stamp_failure(tmp_path):
+    repo = _repo(tmp_path)
+    _install_hook(repo)
+    _script(repo / ".venv" / "bin" / "python", "echo stamp-broke >&2\nexit 3\n")
+    _stage_doc(repo)
+    _assert_refused(repo, needle="stamp-broke")
+
+
+@pytest.mark.parametrize("start", ["fresh", "repaired"])
+def test_installed_stamp_hook_preserves_python_contract(tmp_path, start):
+    repo = _repo(tmp_path)
+    hook = repo / ".beads" / "hooks" / "pre-commit"
+    previous = OLD_BLOCK if start == "repaired" else ""
+    _write(repo, ".beads/hooks/pre-commit", "#!/usr/bin/env sh\n" + previous + BEADS_MANAGED)
+    subprocess.run([sys.executable, str(INSTALLER), "--root", str(repo)], capture_output=True, check=True)
+    hook.chmod(0o755)
+    log = tmp_path / "interpreters.log"
+    env = _sentinel_env(tmp_path, log)
+
+    # criterion 1: the worktree interpreter, not PATH's
+    _venv_python(repo, log)
+    rel = _stage_doc(repo)
+    erg = _git(repo, "commit", "-m", "stamped", env_extra=env)
+    assert erg.returncode == 0, erg.stderr
+    assert log.read_text(encoding="utf-8") == "venv\n"
+    _assert_stamped(repo, rel)
+
+    # criterion 3: a failing stamp refuses
+    _stage_doc(repo, "docs/second.md")
+    _script(repo / ".venv" / "bin" / "python", "exit 3\n")
+    head = _git(repo, "rev-parse", "HEAD").stdout
+    assert _git(repo, "commit", "-m", "fails", env_extra=env, check=False).returncode != 0
+    assert _git(repo, "rev-parse", "HEAD").stdout == head
+
+    # criterion 2: no interpreter refuses
+    (repo / ".venv" / "bin" / "python").unlink()
+    _assert_refused(repo, env)
+
+    # criterion 8: an unimportable gate warns and permits
+    _venv_python(repo)
+    fake = tmp_path / "fakeyaml"
+    _write(fake, "yaml.py", "raise ImportError('no PyYAML here')\n")
+    erg = _git(repo, "commit", "-m", "unmeasured", env_extra={"PYTHONPATH": str(fake)})
+    assert "not measured" in erg.stderr
+
+    # criterion 7: without the target the PATH `python3` call remains
+    (repo / "Makefile").unlink()
+    (repo / ".venv" / "bin" / "python").unlink()
+    rel = _stage_doc(repo, "docs/kit.md")
+    _git(repo, "commit", "-m", "kit")
+    _assert_stamped(repo, rel)
+
+    # criterion 6: a missing script is reported and permits
+    (repo / "scripts" / "hooks" / "stamp_staged.py").unlink()
+    _stage_doc(repo, "docs/noscript.md")
+    erg = _git(repo, "commit", "-m", "no script")
+    assert "continuing without stamping" in erg.stderr
+
+
+def test_stamp_hook_preserves_skip_paths(tmp_path):
+    # no stamping script, in a framework worktree without any environment: reported, not refused
+    repo = _repo(tmp_path)
+    hook = _install_hook(repo)
+    (repo / "scripts" / "hooks" / "stamp_staged.py").unlink()
+    (repo / ".venv" / "bin" / "python").unlink()
+    rel = _stage_doc(repo)
+    erg = _git(repo, "commit", "-m", "no script")
+    assert "skipped" in erg.stderr and "continuing without stamping" in erg.stderr
+    assert _blob(repo, "HEAD", rel) == _doc().encode()
+
+    # no repository root: the hook itself run outside any work tree
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    erg = subprocess.run(
+        ["/bin/sh", str(hook)],
+        cwd=outside,
+        capture_output=True,
+        text=True,
+        check=False,
+        env=_env(GIT_CEILING_DIRECTORIES=str(tmp_path)),
+        timeout=120,
+    )
+    assert erg.returncode == 0, erg.stderr
+    assert "skipped" in erg.stderr and "continuing without stamping" in erg.stderr
+
+
+@pytest.mark.parametrize(
+    "makefile",
+    [None, "test:\n\ttrue\n", "venv := .venv\n", "venv:=.venv\n", "env venv:\n\ttrue\n", "include other.mk\n"],
+    ids=["no-makefile", "other-target", "spaced-assignment", "assignment", "multi-target", "included"],
+)
+def test_stamp_hook_preserves_kit_behavior(tmp_path, makefile):
+    repo = _repo(tmp_path)
+    _install_hook(repo)
+    (repo / ".venv" / "bin" / "python").unlink()
+    if makefile is None:
+        (repo / "Makefile").unlink()
+    else:
+        _write(repo, "Makefile", makefile)
+        _write(repo, "other.mk", "venv:\n\ttrue\n")
+    rel = _stage_doc(repo)
+    erg = _git(repo, "commit", "-m", "as before")
+    assert erg.returncode == 0, erg.stderr
+    _assert_stamped(repo, rel)  # the PATH `python3` of `_env` stamped it
+
+
+def test_missing_currency_gate_warns(tmp_path):
+    repo = _repo(tmp_path)
+    _install_hook(repo)
+    fake = tmp_path / "fakeyaml"
+    _write(fake, "yaml.py", "raise ImportError('no PyYAML here')\n")
+    rel = _stage_doc(repo)
+    erg = _git(repo, "commit", "-m", "unmeasured", env_extra={"PYTHONPATH": str(fake)})
+    assert erg.returncode == 0, erg.stderr
+    assert "not measured" in erg.stderr and "not importable" in erg.stderr
+    assert _blob(repo, "HEAD", rel) == _doc().encode()
+
+
+def _flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+def test_stamp_warning_documentation():
+    docstring = _flat(stamp.__doc__)
+    assert "missing or not executable the hook refuses the commit and names `make venv`" in docstring
+    assert "That `ImportError` does not block the commit." in docstring
+    workflow = REPO_ROOT / "docs" / "WORKFLOW.md"
+    if not workflow.is_file():
+        pytest.skip("the workflow document does not travel to this copy")
+    section = _flat(workflow.read_text(encoding="utf-8").split("### The commit hook stamps held documents", 1)[1])
+    section = section.split("### ", 1)[0]
+    assert "that interpreter is missing or not executable, the commit is refused" in section
+    warning = section.split("**What passes with a warning:**", 1)[1].split("**Partial staging:**", 1)[0]
+    assert "an `ImportError` while importing the currency gate" in warning
+    assert "An unavailable interpreter in a framework worktree is not one of these: it blocks the commit." in warning
+
+
+def test_installer_replaces_old_stamp_block(tmp_path):
+    hook = _write(tmp_path, ".beads/hooks/pre-commit", "#!/usr/bin/env sh\n" + OLD_BLOCK + BEADS_MANAGED)
+    subprocess.run([sys.executable, str(INSTALLER), "--root", str(tmp_path)], capture_output=True, check=True)
+    text = hook.read_text(encoding="utf-8")
+    assert text.count(installer.BEGIN) == 1 and text.count(installer.END) == 1
+    assert "if command -v python3 >/dev/null 2>&1 && [ -n" not in text
+    assert installer.has_invocation(text)
+
+
+def test_lane_setup_commit_precondition_documented():
+    workflow = REPO_ROOT / "docs" / "WORKFLOW.md"
+    if not workflow.is_file():
+        pytest.skip("the workflow document does not travel to this copy")
+    setup = workflow.read_text(encoding="utf-8").split("**Set up on creation.**", 1)[1]
+    setup = _flat(setup.split("**Always from a freshly fetched", 1)[0])
+    assert "precondition of every commit" in setup
+    assert "refuses a commit without an executable `.venv/bin/python`, also when lane setup was skipped" in setup
 
 
 def test_held_link_to_an_untracked_target_refuses(tmp_path):

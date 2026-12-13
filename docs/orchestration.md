@@ -54,8 +54,8 @@ then:
    2 GiB of memory (bead coding-harness-l7sc, #305). This unchanged count is
    per run, so two runs can use twice as many workers in total; per-slot tuning
    remains follow-up work (bead coding-harness-bxxt.11). Each slot checks the
-   machine-wide memory floor at admission, an instantaneous reading that may
-   precede the first run's peak memory use.
+   machine-wide memory floor and the working filesystem's free disk floor at admission.
+   The memory reading is instantaneous and may precede the first run's peak memory use.
 2. **Other lanes can take remote steps.** Explore, draft, review-loop rounds,
    the phase-6 review, CI waits and pull-request text use little local
    memory.
@@ -168,7 +168,7 @@ its own commit; reports at different commits are never combined into one.
 | Rule | Today | Planned |
 | --- | --- | --- |
 | Machine facts at the start of a night run | kept by hand: the orchestrator runs `python3 scripts/machine_facts.py` and records its snapshot (bead coding-harness-yql7) | — |
-| Two protected verify slots, memory floor | enforced for protected work only: two admission slots per machine since the two-slot change (`HARNESS_VERIFY_SLOTS`, default `2`) and a memory floor per admission (beads coding-harness-p6mu, coding-harness-u1ha, #284) cover the `minutes` gates and marked `seconds` gates. The cheap gates and the runner's full-mode preparation run outside it, in every lane at once, so a lane's red lint appears before any wait (bead coding-harness-bxxt.6); the [seconds-gate audit](../plans/changes/verify-cheap-before-admission/seconds-gate-audit.md) found them free of shared writes | a disk bound for concurrent work (bead coding-harness-87b0) |
+| Two protected verify slots, memory and disk floors | enforced for protected work only: two admission slots per machine since the two-slot change (`HARNESS_VERIFY_SLOTS`, default `2`) and memory and disk floors per admission (beads coding-harness-p6mu, coding-harness-u1ha, coding-harness-87b0, #284) cover the `minutes` gates and marked `seconds` gates. The cheap gates and the runner's full-mode preparation run outside it, in every lane at once, so a lane's red lint appears before any wait (bead coding-harness-bxxt.6); the [seconds-gate audit](../plans/changes/verify-cheap-before-admission/seconds-gate-audit.md) found them free of shared writes | — |
 | The appetite stops the next attempt | kept by hand; the runner keeps trying | the runner stops itself (bead coding-harness-uxa9) |
 | A rejected attempt's output is committed | by hand, after the verb | the runner commits it (bead coding-harness-t3s3) |
 | Route by measured success | fixed route | measured first (beads coding-harness-o2yc, coding-harness-hleu) |

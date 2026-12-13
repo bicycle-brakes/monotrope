@@ -623,7 +623,7 @@ before its protected gates, the shared scheduler hands the run to
 across repositories and worktrees, so independent protected checks reserve
 one of two machine-wide admission slots instead of serialising. At most two
 protected admissions are live machine-wide; each is independent, with its own
-memory wait and its own ownership lifetime. `HARNESS_VERIFY_SLOTS` selects
+memory and disk waits and its own ownership lifetime. `HARNESS_VERIFY_SLOTS` selects
 `1` or `2` per entry (default `2`, exact strings only — any other value
 refuses the entry before protected work, naming the setting), is forwarded to
 local child processes, and stays outside the foreign-model environment
@@ -633,7 +633,8 @@ holder has drained. The admission does not serialise the rest: the seconds
 gates and the runner's full-mode preparation (formatting, its cheap checks)
 run in every lane at once. The [seconds-gate audit](../plans/changes/verify-cheap-before-admission/seconds-gate-audit.md)
 records why that is safe today and what it did not measure; free disk space
-is not checked (bead coding-harness-87b0). Before the two-slot change (bead coding-harness-u1ha) the admission
+is checked at the admission only, not by these (see the disk floor below).
+Before the two-slot change (bead coding-harness-u1ha) the admission
 held one exclusive machine-wide lock and serialised protected checks, as the
 three-lane trial had shown necessary at the time; that lock remains the
 compatibility path — an older checkout still takes it exclusively, updated
@@ -660,13 +661,23 @@ the floor — 25 percent by default, or `HARNESS_VERIFY_MEMORY_FLOOR` as a
 finite percentage in `[0, 100]`, equality admitting. Readings below the floor
 for 60 minutes from the first low one refuse the entry, naming the floor and
 the last reading; a reading that cannot be taken is logged and the entry
-proceeds. Unusable state — a substituted or unwritable lock, holder or queue
+proceeds. After the memory gate a second gate, the disk floor, checks the free
+space available to the invoking user on the filesystem of the admitting
+process's working directory (not of a `--root` on another volume): 5 GiB by
+default, or `HARNESS_VERIFY_DISK_FLOOR` as a finite number of GiB of at least 0,
+equality admitting, passed on to local child checks. It otherwise behaves like
+the memory floor — the same 30-second rechecks, each logging the reading and
+the floor, the same 60-minute bound counted from the first low disk reading,
+the same exit statuses (3 for a sustained low reading, 2 for an invalid
+override), an unreadable reading admitting, a nested entry reading nothing.
+The disk is not watched after admission and nothing is freed.
+Unusable state — a substituted or unwritable lock, holder or queue
 file — refuses the entry before any protected work instead of running
 unlocked. Ownership ends only when the protected work and its children stop,
 including on failure, cancellation and signals; a holder's configured
 capacity stays reserved until its last inherited lock descriptor closes, so a
-dead supervisor's children keep the machine's capacity honest. The queue and
-memory waits consume no runner step limit and no pytest proof's execution
+dead supervisor's children keep the machine's capacity honest. The queue,
+memory and disk waits consume no runner step limit and no pytest proof's execution
 timeout; the configured limits still bind the executing check. Hosted CI is
 untouched: its gate steps never enter the runner's shell path, and nothing
 disables admission because CI is set.
@@ -733,7 +744,7 @@ tracker or network call.
 | 2a Spec review | **Opus 5.5** | a fresh context that does not know the author's reasoning; where the runner starts it (§4), a headless Claude Code call |
 | 2b Design | **Opus 5.5** | effort `xhigh`; the same demand as spec and plan; where the runner drafts (§4), `gpt-6.1-terra` at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py) writes it instead |
 | 3 Plan | **Opus 5.5** | effort `xhigh`; an error here is the most expensive in the whole run; where the runner drafts (§4), `gpt-6.1-terra` at effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py) writes it instead |
-| 4 Implement | **Sonnet 5.5** | effort `medium`; a solid worker given a clear plan; the runner starts the phase (§4) with it, and one fresh writable Codex session follows a failed post-run check |
+| 4 Implement | **Sonnet 5.5** | effort `medium`; a solid worker given a clear plan; the runner starts the phase (§4) with it, and one fresh writable Codex session follows a failed post-run check, unless the attempt stopped with a complete stop report (exit 4, §4) |
 | 5 Verify | — | deterministic |
 | 6 Review | **Opus 5.5** | finds what Sonnet misses, and reads the code a change calls instead of trusting its docstring; a `bounded`, `feature` or `architectural` change goes to Codex (§4) |
 | 7 Commit | **Haiku 5.5** | cheap and sufficient |
@@ -863,6 +874,11 @@ The same rule holds in `lakeswitch-ai`, with the differences its
    skips it. Output: `lane setup: start`, one `LANE SETUP FAILED:` line per
    failure, then `lane setup: ok` or `lane setup: failed (N checks)` and the
    log path (`lane-setup.log` in the worktree's Git directory).
+   The environment is also a precondition of every commit: in a framework
+   worktree where the stamp script exists, the commit hook refuses a commit
+   without an executable `.venv/bin/python`, also when lane setup was skipped
+   (`HARNESS_NO_LANE_SETUP=1`, or a commit that is not on `origin/main`); run
+   `make venv` there first ("The commit hook stamps held documents").
 4. **Always from a freshly fetched `origin/main`.** A worktree on a stale base
    produces a pull request that is behind before it opens.
 5. **The tracker needs nothing.** `tools/bd` in a worktree finds the main
@@ -1144,7 +1160,7 @@ admission and cost values live in `model-endpoints.yaml`.
 | 2b Design | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 3 |
 | 3 Plan | **gpt-6.1-terra** | effort [`CODEX_EFFORTS["draft"]`](../scripts/stage2.py), drafted in the same call as 2 and 2b |
 | 2a Spec review | **Opus 5.5** | effort `xhigh`, through Claude Code and `spec-review`, read-only tools |
-| 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through Claude Code and the runner, for every change, with one fresh writable Codex session after a failed post-run check |
+| 4 Implement | **Sonnet 5.5** | a worker given a clear plan; through Claude Code and the runner, for every change, with one fresh writable Codex session after a failed post-run check, unless the attempt stopped with a complete stop report (exit 4) |
 | 4b Review loop | **focused lenses, then at most one free round** | each reviewer call through Pi at effort `max` (Pi clamps it to `high` for a model that takes no `max`); fresh runs seat two independent reviewers per lens, then, when required, up to three distinct families review the whole diff; bounded changes skip the free round. Earlier snapshots retain their frozen stages and two-round cap: every model the `free_stage` rule selects, then up to three cheapest reachable admitted paid members of the `flash` subgroup (the `flash_swarm` list is legacy configuration no code reads), then one eligible `review_ladder` model per round by `anfragen_5h` descending (ties by id, missing values last). |
 | 4b Triage | none (a local command) | a local runner command for the orchestrator's already-made decision: it records one row's `Status` in this worktree's loop record and calls no model; a test-only `taken` is refused without `taken — not a test — <reason>`, and `Broke a test` stays the repair's proof mark |
 | Repair after 4b and 6 | **gpt-6.1-terra** | a Codex attempt in the configured `workspace-write` sandbox, effort [`CODEX_EFFORTS["repair"]`](../scripts/stage2.py); one fresh Codex attempt after a failed post-run check, and Sonnet 5.5 at effort `medium` after two failed ones; no GLM credential (`repair`, ADR 0017) |
@@ -1194,7 +1210,27 @@ attempt without work is rejected as
 `no work done` through the existing retry path, with the reason in its
 diagnostics; so is an attempt whose work cannot be measured. If every allowed
 attempt is rejected, the run exits 1 without a checkpoint commit
-(bead coding-harness-te7q).
+(bead coding-harness-te7q). The one exception is an implement attempt that
+answers with a complete stop report, described next.
+Every implement answer is saved, protected, in the worktree's git directory
+(`stage2/attempts/<change>/`, as for repair), and its absolute path is printed
+to standard error at once. A completed attempt that left no work, or whose work
+could not be measured, and whose answer is a complete stop report — the labels
+`expected:`, `found:`, `relevant:` and `proposal:` at the start of lines, in
+that order, each with content — is not retried: the run ends as **stopped**
+with exit 4 and `stopped:` on standard error, without a checkpoint
+commit. The report's first four lines from `expected:` are quoted into
+`findings.md` under an attempt header that says the attempt stopped. A stop whose
+work was measured as none drops the generic no-work diagnosis; a stop whose
+work could not be measured keeps its own `no work done:` line, which says the
+runner could not measure it. Edits an earlier attempt left, and the tree of an
+attempt whose work could not be measured, are first saved under
+`refs/stage2/attempts/`; the stop message and the findings name that ref and
+`git restore --source=<ref> --worktree -- <paths>`. After a successful save the baseline is restored through the existing safe
+recovery; if the save fails, the run exits 1 and leaves the tree as it is,
+without a restore. A failed call (a call that moved HEAD is one, whatever its answer says), an incomplete report, an attempt that left
+work, a credential refusal or a verifier that cannot start keeps its own
+outcome (bead coding-harness-b46l).
 If an attempt fails its post-run checks, the runner quotes its diagnostics and
 the files its model changed (lines added and removed) into `findings.md` below
 that attempt's audit line, before the next attempt starts or the run exits 1; a
@@ -1439,7 +1475,10 @@ into a shell. Thirteen verbs exist:
   fallback through Pi; every round beyond the third needs its own maintainer
   record ("The spec review before the plan card").
 - `implement` — Sonnet 5.5, phase 4, with one fresh writable Codex session
-  after a failed post-run check; `--stage2-off <REASON>` uses
+  after a failed post-run check; an attempt that answers with a complete stop
+  report and left no work ends the run as stopped with exit 4, and no Codex
+  session follows (exit 0 done, 1 failed, 2 refused, 4 stopped);
+  `--stage2-off <REASON>` uses
   Sonnet 5.5 at effort `medium`. On every route it first refuses, before any model
   starts, a refused class or a `bounded`, `feature` or `architectural` change
   without a current spec review free of open `[AMBIGUITY]` rows.
@@ -2744,11 +2783,20 @@ Since 2026-12-01 (bead coding-harness-yv9i.2) the tracked pre-commit hook
   refused commit. A failure after measurement (a failed object or index
   write, an index lock) refuses the commit and restores both indexes and all
   working files.
+- **Which interpreter runs it:** in a framework worktree — one whose root
+  `Makefile` has a rule line beginning `venv:` — the hook runs the stamping
+  script with that worktree's own `.venv/bin/python`, whatever `PATH` says.
+  When the script exists and that interpreter is missing or not executable,
+  the commit is refused and the message names `make venv`. Elsewhere (a kit
+  instance) the hook calls the `python3` on `PATH`.
 - **What passes with a warning:** when the measurement itself cannot run — a
   shallow clone, an empty held set, unreadable or malformed staged
-  provenance, no HEAD yet, a missing `python3` or PyYAML, a `python3` too old
-  to load the currency gate (before 3.11), a missing stamping script — the
+  provenance, no HEAD yet, an `ImportError` while importing the currency gate
+  (a missing PyYAML, an interpreter before 3.11), a missing stamping script or
+  repository root, and outside a framework worktree a missing `python3` — the
   commit goes through unstamped and the reason is printed on standard error.
+  An unavailable interpreter in a framework worktree is not one of these: it
+  blocks the commit.
 - **Partial staging:** the commit carries the stamped staged content and
   never unstaged edits. The working copy is updated to the stamped content
   only when it matched the staged content before stamping; otherwise it is
