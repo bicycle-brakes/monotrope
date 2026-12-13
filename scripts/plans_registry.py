@@ -222,18 +222,24 @@ def _change_folder(path: Path) -> Path | None:
     return PLANS.joinpath(*parts[:depth]) if len(parts) > depth else None
 
 
+def _is_nonempty_path_string(target: object) -> bool:
+    """Whether a pointer is a nonempty string."""
+    return isinstance(target, str) and bool(target)
+
+
 def _listed_successor(target: object, by_name: dict[str, Path]) -> bool:
     """Whether a successor is one nonempty path string listed by the registry."""
-    return isinstance(target, str) and bool(target) and target in by_name
+    return _is_nonempty_path_string(target) and target in by_name
 
 
 def _superseded_target_exists(target: object) -> bool:
-    """Whether a `supersedes` value is one nonempty path string that exists under the repository root.
+    """Whether a nonempty string names an existing target when joined to the root.
 
+    Absolute paths and parent traversal are not confined to the repository.
     A lookup the file system refuses (a name over its limit, an unreadable
     directory) counts as not existing, so that the check reports it and goes on.
     """
-    if not isinstance(target, str) or not target:
+    if not _is_nonempty_path_string(target):
         return False
     try:
         return (REPO / target).exists()
@@ -520,8 +526,8 @@ def check(branches: bool = False) -> Verdict:
                 )
 
         # `supersedes` is a pointer of its own, and a checked one — not just the
-        # back-reference for the mutuality check above. It is resolved against
-        # the repo root, not against the artefact set `by_name`: the one living
+        # back-reference for the mutuality check above. It is joined to the repo
+        # root, without confinement, not checked against the artefact set `by_name`: the one living
         # pointer in the repo deliberately points into docs/journal/, outside
         # plans/.
         supersedes = meta.get("supersedes")
