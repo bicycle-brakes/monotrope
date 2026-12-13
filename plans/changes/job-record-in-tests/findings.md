@@ -92,3 +92,359 @@ Spec review commit: c564401cdaa0c235abc57921fad702abe0a16faf
 | O2-1 | MINOR | SPEC | spec | spec.md:58 (Definition of Done, closing beads) | The Definition of Done names `coding-harness-mm7c` as "the older bead on this defect", but a third bead on the same inherited variable is recorded and neither spec.md nor decisions.md mentions it. `coding-harness-4nty` is described as "`HARNESS_JOB_RECORD` environment variable leaks into nested `make verify` jobs started by detached runner jobs" (docs/journal/handover/2026-12-03-night-agy-run-end.md:64). Whoever writes the pull request must decide alone between two outcomes. If the bead means the suite inside a nested `make verify` inheriting the record, criterion 1 fixes it and the bead needs its own commit with a `Closes-Bead` trailer, as `coding-harness-mm7c` has. If it means the runner handing the variable on to `make verify`, it is production process launch, which the second non-goal (spec.md:45) excludes, and the bead stays open. I found the bead only in that handover and did not read the tracker, so its wording and state today are unchecked. | Opus | open | — |
 
 Stage-2 call, 2026-12-13: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1654 files, 7933 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1655 files, 7935 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1655 files, 7938 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1655 files, 7939 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1655 files, 7940 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1655 files, 7948 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1655 files, 7948 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1655 files, 7948 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1655 files, 7948 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1655 files, 7948 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1655 files, 7948 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1655 files, 7949 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1655 files, 7949 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1655 files, 7949 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1655 files, 7949 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1655 files, 7949 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1655 files, 7949 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1655 files, 7949 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1655 files, 7949 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1655 files, 7949 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model muse-ember-1.1-free · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model subq-savant-1.4-free · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model mimo-v2.6-flash · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model glm-5.3-flash · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model qwen3.8-flash · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model qwen3.7-plus · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model minimax-m3.1-flash · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model mimo-v2.6-pro · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: prepare-loop · endpoint opencode-go · model minimax-m3 · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model deepseek-v4.1-flash · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: review-loop · endpoint opencode-go · model hy4-flash · leak check clean over 1655 files, 7952 commits, 12 rules.
+
+Stage-2 call, 2026-12-13: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1655 files, 7954 commits, 12 rules.
+
+> Attempt 1 (codex) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `tests/conftest.py` +3 -1
+> - `tests/test_job_record_isolation.py` +15 -12
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/job-record-in-tests/plan.md, plans/changes/job-record-in-tests/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: `tests/conftest.py` is shared test configuration
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 418 lines of this gate left out …]
+>                     str(workers),
+>                     f"--junitxml={report}",
+>                     str(project),
+>                 ],
+>                 cwd=project,
+>                 capture_output=True,
+>                 text=True,
+>                 timeout=180,
+>             )
+>             output = run.stdout + run.stderr
+>             expected = {f"test_{outcome}": _expected_node_result(outcome, drain) for outcome in outcomes}
+>             expected["test_clean"] = "passed"
+> >           results = _junit_results(report)
+>
+> tests/test_atomic_test_log.py:1205: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> tests/test_atomic_test_log.py:1157: in _junit_results
+>     for case in ElementTree.parse(report).getroot().iter("testcase"):
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/xml/etree/ElementTree.py:1204: in parse
+>     tree.parse(source, parser)
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/xml/etree/ElementTree.py:558: in parse
+>     source = open(source, "rb")
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> file = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-fj97uh7o/pytest-of-mikypiky/pytest-1/popen-gw0/test_runtime_check_keeps_every3/self-failing.xml')
+> args = ('rb',), kwargs = {}
+>
+>     def open(file, *args, **kwargs):  # noqa: A001 - stands in for the builtin
+>         check(file, "open")
+> >       return real(file, *args, **kwargs)
+> E       FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/verify-run-fj97uh7o/pytest-of-mikypiky/pytest-1/popen-gw0/test_runtime_check_keeps_every3/self-failing.xml'
+>
+> tests/stand_in_log_guard.py:125: FileNotFoundError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=90246) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:30386: DeprecationWarning: This process (pid=90246) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_fails_a_test_that_swallows_the_refusal
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[0-False]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[0-True]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[2-False]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[2-True]
+> 5 failed, 9501 passed, 17 skipped, 6 warnings in 2168.47s (0:36:08)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 126108 earlier lines left out …]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 133]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:50:81 error MD013/line-length Line length [Expected: 80; Actual: 165]
+> tools/claude-code/README.md:73:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:123:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:127:81 error MD013/line-length Line length [Expected: 80; Actual: 107]
+> tools/claude-code/README.md:175:81 error MD013/line-length Line length [Expected: 80; Actual: 159]
+> tools/claude-code/README.md:196:81 error MD013/line-length Line length [Expected: 80; Actual: 118]
+> tools/claude-code/README.md:205:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:206:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:207:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:208:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/job-record-in-tests/attempt-1-20261213T063527662232Z-65f9bed2.md
+> ```
+
+Stage-2 call, 2026-12-13: repair · attempt 2 · route codex-repair · endpoint openai-codex · model gpt-6.1-terra · reason first Codex post-run check failed · leak check clean over 1655 files, 7954 commits, 12 rules.
+
+> Attempt 2 (codex-repair) failed its post-run checks.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - lifecycle fields: plans/changes/job-record-in-tests/plan.md, plans/changes/job-record-in-tests/spec.md — unchanged
+> - Runner format before post-run verification: ruff changed no file.
+> - no work done: the attempt left no model work after runner bookkeeping, derived preparation and formatting; repair the taken rows of the loop record
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> >       return real(file, *args, **kwargs)
+> E       FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7050/popen-gw1/test_runtime_check_keeps_every0/self-failing.xml'
+>
+> tests/stand_in_log_guard.py:125: FileNotFoundError
+> _____ test_runtime_check_keeps_every_access_until_session_finish[2-False] ______
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> tmp_path = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7050/popen-gw3/test_runtime_check_keeps_every0')
+> workers = 2, drain = False
+>
+>     @pytest.mark.parametrize("drain", [False, True])
+>     @pytest.mark.parametrize("workers", [0, 2])
+>     def test_runtime_check_keeps_every_access_until_session_finish(tmp_path: Path, workers: int, drain: bool) -> None:
+>         """F6-10: even skip/xfail and draining the phase buffer cannot erase an access.
+>     
+>         All six outcomes run in two nested sessions per worker/drain pair: the session
+>         without self-failing nodes exits 1 only through the audit, and every outcome
+>         node is checked on its own result and its own recorded violation.
+>         """
+>         sessions = _recorded_sessions(drain)
+>         assert sorted(outcome for outcomes in sessions.values() for outcome in outcomes) == sorted(RECORDED_OUTCOMES)
+>         for session, outcomes in sessions.items():
+>             project = tmp_path / session
+>             project.mkdir()
+>             for name in ("conftest.py", "stand_in_log_guard.py", "runner_clock_guard.py", "atomic_test_log.py"):
+>                 (project / name).write_text((HERE / name).read_text(encoding="utf-8"), encoding="utf-8")
+>             nodes = [RECORDED_OUTCOMES[outcome] for outcome in outcomes]
+>             source = "\n\n".join([RECORDED_PRELUDE, *nodes, RECORDED_CLEAN])
+>             (project / "test_recorded.py").write_text(f"DRAIN = {drain!r}\n" + _render(source), encoding="utf-8")
+>             (project / "pytest.ini").write_text("[pytest]\n", encoding="utf-8")
+>             report = tmp_path / f"{session}.xml"
+>             run = subprocess.run(
+>                 [
+>                     sys.executable,
+>                     "-m",
+>                     "pytest",
+>                     "-q",
+>                     "-p",
+>                     "no:cacheprovider",
+>                     "-n",
+>                     str(workers),
+>                     f"--junitxml={report}",
+>                     str(project),
+>                 ],
+>                 cwd=project,
+>                 capture_output=True,
+>                 text=True,
+>                 timeout=180,
+>             )
+>             output = run.stdout + run.stderr
+>             expected = {f"test_{outcome}": _expected_node_result(outcome, drain) for outcome in outcomes}
+>             expected["test_clean"] = "passed"
+> >           results = _junit_results(report)
+>
+> tests/test_atomic_test_log.py:1205: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+> tests/test_atomic_test_log.py:1157: in _junit_results
+>     for case in ElementTree.parse(report).getroot().iter("testcase"):
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/xml/etree/ElementTree.py:1204: in parse
+>     tree.parse(source, parser)
+> /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/xml/etree/ElementTree.py:558: in parse
+>     source = open(source, "rb")
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> file = PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7050/popen-gw3/test_runtime_check_keeps_every0/self-failing.xml')
+> args = ('rb',), kwargs = {}
+>
+>     def open(file, *args, **kwargs):  # noqa: A001 - stands in for the builtin
+>         check(file, "open")
+> >       return real(file, *args, **kwargs)
+> E       FileNotFoundError: [Errno 2] No such file or directory: '/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7050/popen-gw3/test_runtime_check_keeps_every0/self-failing.xml'
+>
+> tests/stand_in_log_guard.py:125: FileNotFoundError
+> =========================== short test summary info ============================
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_fails_a_test_that_swallows_the_refusal
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[2-True]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[0-True]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[0-False]
+> FAILED tests/test_atomic_test_log.py::test_runtime_check_keeps_every_access_until_session_finish[2-False]
+> 5 failed, 2 passed in 0.81s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/job-record-in-tests/attempt-2-20261213T063527662232Z-65f9bed2.md
+> ```
+
+Stage-2 call, 2026-12-13: repair · attempt 3 · route stage-1 · endpoint claude-code-plan · model claude-sonnet-5-5 · reason two Codex post-run checks failed · leak check clean over 1655 files, 7954 commits, 12 rules.
+
+Runner restoration, 2026-12-13: repair · attempt 3 · route stage-1 — lifecycle fields: plans/changes/job-record-in-tests/plan.md, plans/changes/job-record-in-tests/spec.md — unchanged

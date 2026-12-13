@@ -58,7 +58,14 @@ python3 scripts/jobs.py start -- make verify
 
 Inspect both jobs' exits and outputs; inspect the focused job's record as specified above before phase 6.
 
+## Runner route — 2026-12-13
+
+Stage-1 route: repair · model claude-sonnet-5-5 · reason: two Codex post-run checks failed.
+
 ## Time used
 
 2026-12-13 02:08:43–02:12:28 UTC, 226 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-13 02:39:48–03:09:25 UTC, 1776 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `tests/conftest.py` is shared test configuration · measured by the runner
+2026-12-13 06:36:04–07:14:45 UTC, 2321 s — repair · attempt 1 · route codex · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-13 07:15:17–07:15:37 UTC, 20 s — repair · attempt 2 · route codex-repair · model gpt-6.1-terra · rejected · measured by the runner
+2026-12-13 07:16:09–07:46:45 UTC, 1836 s — repair · attempt 3 · route stage-1 · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `tests/conftest.py` is shared test configuration · measured by the runner

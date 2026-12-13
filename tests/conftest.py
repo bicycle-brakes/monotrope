@@ -23,7 +23,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 
+import jobs  # noqa: E402
 import runner_clock_guard  # noqa: E402
 import stand_in_log_guard  # noqa: E402
 
@@ -127,7 +129,7 @@ def _no_inherited_job_record() -> Iterator[None]:
     adds every process group to the record named by `HARNESS_JOB_RECORD`. The patch is private, so a
     test's `monkeypatch.undo()` does not bring the suite's value back."""
     with pytest.MonkeyPatch.context() as patch:
-        patch.delenv("HARNESS_JOB_RECORD", raising=False)
+        patch.delenv(jobs.RECORD_ENV, raising=False)
         yield
 
 
