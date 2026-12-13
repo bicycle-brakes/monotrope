@@ -36,6 +36,24 @@ The three tests are not flaky in the way the bead assumed. They fail every time 
 ## Choice of fix — by the orchestrator (2026-12-13)
 
 - **FX-1:** an autouse fixture in `tests/conftest.py` removes `HARNESS_JOB_RECORD` for every test, so no test inherits the outer job's record. A test that needs the variable sets it itself, as the existing job tests do. Chosen over editing the three tests because the next test that replaces `Popen` would fail the same way, and because it stops the record growth.
-- **FX-2:** accepted cost: if a job is stopped while the suite runs, processes a test started in a session of its own are no longer named in the job's record and end by their own limits.
+- **FX-2:** `HARNESS_JOB_TOKEN` stays. Job containment finds a job's processes by the token as well as by the record (`scripts/job_containment.py`), so stopping the job still ends what a test started. An earlier wording of this line named a cost that does not arise.
 - **FX-3:** a guard test must go red when the fixture is removed, on a machine without a job too: it sets the variable before the fixture's own setup or drives a child pytest run with the variable set.
 - The parked question why `test_a_signal_during_process_creation_leaves_no_child` also fails without a job (bead coding-harness-oag7) is not part of this change.
+
+## Q-1 · Which cases the change must make pass
+
+asked: 2026-12-13
+answer: 'all three that failed under a job, the signal case included; its failure without a job stays parked'
+answered_by: orchestrator
+status: answered
+context: |
+  Topic: the cheap spec round showed that the spec named three affected cases and then "the affected timeout cases", leaving the signal case open.
+  Intention: a full check inside a job is green again, without reopening a case the maintainer parked.
+  Today: job a469fb, 2026-12-13, failed all three and only those; the signal case's trace shows the second signal arriving in the runner's kill step.
+  Repository change: the problem, criteria, non-goals and Definition of Done of this change's spec.
+  Architecture change: none.
+
+Not asked of the maintainer (he is away). The choice edits no parked test and can be changed by a later pull request.
+
+In the context of three cases failing from one inherited variable, facing a parked bead for one of them, we decided that this change owes all three under a job and nothing about that case elsewhere, so that the full check in a job can be green, accepting that a rare failure of it without a job stays with bead coding-harness-oag7. — 2026-12-13
+

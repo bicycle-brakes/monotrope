@@ -24,24 +24,27 @@ Tests do not accidentally register their subprocesses in the detached job that r
 
 ## Problem
 
-On 2026-12-13, the three affected test cases failed under a detached job and passed directly: the inherited job-record environment variable caused a process lookup to reach test doubles with an incompatible `communicate` signature. The same inheritance also grew the outer job record with short-lived test processes; one record reached 2.5 MB (`decisions.md`, measured cause). The earlier full-run failure is recorded in `research.md`.
+On 2026-12-13 three test cases failed under a detached job and passed directly, all from the inherited `HARNESS_JOB_RECORD`: with it set, `stage2.launch` reads each new process's start time with `ps` through `subprocess.run`. Two timeout cases (`test_a_timeout_kills_the_whole_process_group`, `test_a_timeout_does_not_wait_for_an_escaped_descendant`) replace `subprocess.Popen` with a double that cannot serve that call; `test_a_signal_during_process_creation_leaves_no_child[True-SIGTERM]` signals on every process creation, so the extra `ps` delivers a second signal. The same inheritance grows the outer job record with the suite's short-lived processes: one full run recorded 27730 groups (`decisions.md`, measured cause and Q-1).
 
 ## Acceptance criteria
 
-1. When a test starts with `HARNESS_JOB_RECORD` inherited from the suite's environment, the variable is absent in that test unless the test explicitly sets it.
-   *Refuted by:* A test sees the inherited value without setting it.
-2. When a test explicitly sets `HARNESS_JOB_RECORD`, code invoked by that test can read the value it set.
-   *Refuted by:* The value is absent or replaced after the test sets it.
-3. When the isolation is removed, an automated regression fails even when its parent suite was not launched as a detached job.
-   *Refuted by:* The regression passes without isolation in an ordinary direct run.
-4. When the affected timeout test cases run under a detached job, they pass without writing their process groups into that job's record.
-   *Refuted by:* Any affected case fails because of the inherited record or adds its test process group to the outer record.
+The three cases named above are **the affected cases**.
+
+1. When a test function starts while `HARNESS_JOB_RECORD` is set in the suite's environment, the variable is absent for that test from before its own fixtures run, and after the test the suite's value is back.
+   *Refuted by:* a test or one of its own fixtures sees the inherited value, or the value is gone for good after a test.
+2. When a test or one of its own fixtures sets `HARNESS_JOB_RECORD`, the code it invokes reads that value.
+   *Refuted by:* the value is absent or replaced after it was set.
+3. A test of the suite starts a child pytest run under the real `tests/conftest.py` with `HARNESS_JOB_RECORD` set to a sentinel, so that removing the isolation turns that test red also when the suite itself runs outside a job.
+   *Refuted by:* with the isolation removed, an ordinary direct run of the suite stays green.
+4. When the affected cases run under a detached job, they pass, and after the run that job's record lists exactly one process group, the job's own command.
+   *Refuted by:* an affected case fails, or the record lists a second group.
 
 ## Non-goals
 
-- Fixing the separately parked signal-during-process-creation failure without a detached job (bead `coding-harness-oag7`).
+- Looking for other causes of `test_a_signal_during_process_creation_leaves_no_child` failing (bead `coding-harness-oag7`); only its failure through the inherited record is in scope.
 - Changing production process launch, job containment, or the timeout test doubles.
-- Registering test-created separate sessions in the outer job record: if the job is stopped, those processes end by their own limits (`decisions.md`, FX-2).
+- `HARNESS_JOB_TOKEN`, the job's other variable, stays as it is: test processes still carry it, so stopping the job still ends them; only the record no longer lists their groups.
+- Code that runs outside a test function (module or session fixtures, collection) is not isolated.
 
 ## Protected areas
 
@@ -49,11 +52,11 @@ Production code remains untouched because the measured cause is inherited test e
 
 ## Definition of Done
 
-- The regression demonstrates the missing-isolation failure, and `make verify` passes under a detached job.
+- `make verify` green, run as `python3 scripts/jobs.py start -- make verify`.
 - Documents, models and ADRs moved with code: none beyond the change artifacts.
 - The pull request file list shows protected areas untouched and non-goals unbuilt.
 - The pull request closes `coding-harness-1cza` and its last commit carries `Closes-Bead: coding-harness-1cza`.
-- Special runs: the affected timeout cases under a detached job, with its commit recorded in the pull request.
+- Special runs: the affected cases under a detached job; the pull request names its commit and the number of groups in the job's record.
 
 ## Open decisions
 
