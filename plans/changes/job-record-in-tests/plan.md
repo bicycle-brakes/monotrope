@@ -19,9 +19,9 @@ tags: [plan, tests]
 
 ```text
 For you:     Tests no longer add their subprocesses to the job running the suite.
-Done when:   The isolation regression and affected timeout cases pass, and the full detached verification passes.
+Done when:   The isolation regression and the three affected cases pass, and the full detached verification passes.
 Appetite:    1 hour for phase 4, including repairs; then stop.
-Not now:     The separate signal-creation failure and changes to production code.
+Not now:     Other causes of the signal-creation case and changes to production code.
 Pre-mortem:  suppose it failed: most likely because the regression never exercises an inherited job record.
 Starts unless you say stop.
 ```
@@ -40,7 +40,7 @@ Explore used the Stage-1 route `haiku` (`claude-haiku-5-5`); the research record
 - 1: tests/test_job_record_isolation.py::test_inherited_job_record_is_isolated — the child test sees the inherited sentinel.
 - 2: tests/test_job_record_isolation.py::test_explicit_job_record_is_available — invoked code cannot read the value set by its test.
 - 3: tests/test_job_record_isolation.py::test_inherited_job_record_is_isolated — removing the fixture must make the child assertion fail even in a direct parent run.
-- 4: not a test — run the affected existing timeout cases in a detached job, inspect its exit and record, and reject a failure or a test process group in the outer record.
+- 4: not a test — run the three affected existing cases in a detached job, inspect its exit and record, and reject a failure or a test process group in the outer record.
 
 ## Verification
 
@@ -49,7 +49,7 @@ python3 -m pytest -q tests/test_job_record_isolation.py
 ```
 
 ```sh
-python3 scripts/jobs.py start -- python3 -m pytest -q tests/test_stage2.py -k 'test_a_timeout_kills_the_whole_process_group or test_a_timeout_does_not_wait_for_an_escaped_descendant'
+python3 scripts/jobs.py start -- python3 -m pytest -q tests/test_stage2.py -k 'test_a_timeout_kills_the_whole_process_group or test_a_timeout_does_not_wait_for_an_escaped_descendant or test_a_signal_during_process_creation_leaves_no_child'
 ```
 
 ```sh

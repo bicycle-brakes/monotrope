@@ -31,7 +31,7 @@ The three tests are not flaky in the way the bead assumed. They fail every time 
 - A job sets `HARNESS_JOB_RECORD` for its command. `scripts/stage2.py::launch` calls `jobs.register_group` for each process group it starts; with the variable set, that reads the process start time with `ps` through `subprocess.run` (`scripts/job_containment.py`).
 - The three tests replace `subprocess.Popen` with a double whose `communicate(timeout=None)` does not take the positional input `subprocess.run` passes, so that `ps` call raises `TypeError`.
 - Measured on main's code (a worktree whose diff is under `plans/` only): the three tests inside a job, 3 failed and 3 passed (job a469fb); the same selection run directly, 6 passed. The full check of another lane run without a job is the comparison for the whole suite.
-- Second effect of the same variable: every test that drives `launch` writes its short-lived process groups into the outer job's record; one job record reached 2.5 MB.
+- Second effect of the same variable: every test that drives `launch` writes its short-lived process groups into the outer job's record; one job record reached 2.5 MB. Counted on 2026-12-13: the record of the full check job 20261212T223615Z-500c5c holds 27730 process-group entries (lines with `"pgid"`).
 
 ## Choice of fix — by the orchestrator (2026-12-13)
 
