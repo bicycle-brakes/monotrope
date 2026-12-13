@@ -57,3 +57,20 @@ context: |
 Stays inside this lane and can be changed by a later pull request.
 
 In the context of an exception the gate must be able to see, facing no existing field, we decided on one field in a maintainer-answered record, to keep the grant where his other answers are, accepting that the gate cannot tell who typed the record. — 2026-12-13
+
+## Q-3 · Which day is written down, and where the duty starts
+
+asked: 2026-12-13
+answer: 'write 2026-12-13 into the adoption registry; a change is held when its spec date is later than that day, so the day itself is exempt'
+answered_by: orchestrator
+status: answered
+context: |
+  Topic: Q-1 names the merge day, which is not known when the pull request is written; the cheap spec round (40 rows) asked which day is recorded and whether that day itself counts.
+  Intention: one literal value the pull request can carry, and the same boundary as every other adopted gate.
+  Today: ADR 0014 exempts the adoption day and everything before it.
+  Repository change: one line in `decisions/adoption.yaml`.
+  Architecture change: none.
+
+This refines Q-1. If the pull request is merged later than that day, a change dated in between is held; the pull request says so and the maintainer can move the day before merging.
+
+In the context of a day that must be written before the merge, facing a prediction or a later correction, we decided to write the day of the pull request, to keep one literal value in one pull request, accepting that changes dated between it and the merge are held. — 2026-12-13
