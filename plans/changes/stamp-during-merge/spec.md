@@ -73,3 +73,9 @@ While a merge is not yet committed, the currency check dates an inherited docume
 ## Open decisions
 
 [DETAIL] The phase-4 appetite is three hours including repairs.
+
+[DETAIL] S-8: a document whose working copy differs from its index entry is not inherited and counts as an uncommitted change, also when its working content equals a parent's version.
+
+[DETAIL] S-9: in criterion 5 "measured as today" means as the check measures it at present: a file `git diff HEAD` does not list keeps its history date.
+
+[DETAIL] S-10: for a held symlink with a finding the advice is to commit the merge first or repair the target; the resolve-and-add advice is only for an unmerged entry.
