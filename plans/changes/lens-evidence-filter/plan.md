@@ -19,30 +19,27 @@ tags: [plan, review-loop]
 
 ```text
 For you:     Review lenses see the research assessment without the bulky raw records.
-Done when:   Regression tests show raw records are excluded, useful changes remain and resumed reviews use the right input revision.
+Done when:   Regression tests show evidence sidecars stay out of the lens input, other changes remain and resumed reviews use the right input revision.
 Appetite:    3 hours for phase 4, including repairs; then stop.
-Not now:     Changes to research publication, review models or time limits.
-Pre-mortem:  suppose it failed: most likely because an older research format still reaches a lens.
+Not now:     Cutting old inline records out of research.md; changes to publication, paid review, models or time limits.
+Pre-mortem:  suppose it failed: most likely because one path of the loop still reads the unfiltered saved input.
 Starts unless you say stop.
 ```
 
 ## Implementation
 
-- `scripts/stage2.py`: at the focused-input boundary, filter before chunking and revision binding, including saved input on resume; reuse the sidecar filter and extend focused filtering for the reported change `research/` files and legacy embedded `research-swarm/v2` records, keeping synthesis and unrelated diff text. Handle both paths of a rename and each diff operation; do not change `change_diff`, the paid or free paths, or the stored original input. Use the filtered bytes for `_input_revision` so `_resumed_seats` rejects results from another revision. If a legacy diff cannot be safely separated, stop the focused review before model calls rather than send raw records or discard unrelated changes.
-- `tests/test_stage2.py`: exercise the actual focused round with active and archived sidecars, `research/` records and legacy inline records, retained synthesis and ordinary changes, multiple chunks, and a pre-fix saved input with completed seats. Cover added, modified, deleted, renamed and untracked evidence; assert prompt contents and revision-based seat reuse.
-- `tests/test_research_synthesis.py`: preserve the existing paid-filter tests and add a full-diff regression that observes evidence through `change_diff` and a focused-filter regression for the legacy and research-directory cases.
-- Do not alter research publication, storage, free and paid review policy, or the runner split. No held path needs an implementation edit.
+- `scripts/stage2.py`: apply the existing `drop_evidence_files` to the lens input where `_review_round` consumes it, for the `focused` stages (fresh and saved input) and the `free-round` stage, before chunking and `_input_revision`, so `_resumed_seats` rejects results of another revision. Refuse before any model call when nothing is left. Do not change `change_diff`, `research_records.is_evidence_path`, the paid or legacy free paths, or the stored `focused_input`.
+- `tests/test_stage2.py`: exercise the real round with active and archived sidecars (added, modified, deleted, renamed, untracked), a non-sidecar file under `research-evidence/`, retained synthesis and ordinary changes over several chunks, a pre-fix saved input with completed seats, and a diff of sidecars only.
+- Do not alter research publication, storage, paid review policy or the runner split. No held path needs an implementation edit.
 
 Explore used the Stage-1 route `haiku` (`claude-haiku-5-5`); the research record does not state why this route was used.
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_focused_review_excludes_all_raw_research_formats — a raw record or renamed evidence reaches a prompt.
-- 2: not yet written tests/test_stage2.py::test_focused_review_keeps_synthesis_and_other_changes — the synthesis or an unrelated changed line disappears.
-- 3: not yet written tests/test_stage2.py::test_focused_resume_filters_saved_input — a saved raw record reaches a resumed call.
-- 4: not yet written tests/test_stage2.py::test_focused_resume_discards_results_for_unfiltered_revision — a prior seat result is reused after filtering changes its input.
-- 5: not yet written tests/test_stage2.py::test_focused_filtered_input_is_fully_chunked — a retained line is absent from the combined chunks.
-- 6: not yet written tests/test_research_synthesis.py::test_full_change_diff_keeps_evidence — the full diff excludes an evidence change.
+- 1: not yet written tests/test_stage2.py::test_lens_input_drops_sidecar_sections — a sidecar section reaches a lens or free-round prompt.
+- 2: not yet written tests/test_stage2.py::test_lens_input_keeps_every_other_section — a retained line or a non-sidecar file disappears.
+- 3: not yet written tests/test_stage2.py::test_resumed_lens_input_is_filtered — a saved sidecar section reaches a call or an unfiltered result is counted.
+- 4: not yet written tests/test_stage2.py::test_lens_stage_refuses_a_sidecar_only_diff — a seat is called with an empty diff.
 
 ## Verification
 

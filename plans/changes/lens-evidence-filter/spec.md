@@ -24,36 +24,33 @@ Focused review seats receive the research judge's synthesis without raw swarm re
 
 ## Problem
 
-On 2026-12-13, research found that the focused review chunks the entire change diff, including research evidence, while the paid review removes recognized evidence sidecars first (`research.md`, “What exists today”). The task records two reported oversized diffs, but the explorer did not verify their counts. The existing filter recognizes `research-evidence/<run>.md`, whereas the reported examples name files under `research/`; the explorer did not verify those examples. The maintainer chose to keep raw research records away from lenses and retain the judge's report (`decisions.md#Q-1`).
+The focused review chunks the entire change diff, research evidence sidecars included, while the paid review removes the sidecars first with `drop_evidence_files` (`research.md`, “What exists today”; `scripts/stage2.py`). The two oversized diffs the bead reports were measured by the sessions of 2026-12-13, not by the explorer. The bead names paths under `research/`; no commit of this repository ever held such a directory (`git log --all`, 2026-12-13), and the raw records lie in `research-evidence/` sidecars. The maintainer chose to apply the existing filter to the lens input as well (`decisions.md#Q-1`).
 
 ## Terms
 
-**Raw research records** are swarm evidence sidecars, research-record files under a change's `research/` directory, and fenced `research-swarm/v2` records embedded in a legacy `research.md` publication. A synthesis is the judge's human-readable assessment in `research.md`.
+A **sidecar** is a file `research_records.is_evidence_path` accepts: `research-evidence/<32 hex>.md` of an active or archived change. A **sidecar section** is a section of the change diff whose old or new path is a sidecar. The **lens input** is the diff a focused run's chunked stages read: the `focused` lens stages and the `free-round` stage.
 
 ## Acceptance criteria
 
-1. When a focused review is prepared, no raw research record from the change diff reaches any lens prompt.
-   *Refuted by:* An active or archived sidecar, a research-record file, or an embedded legacy record reaches a lens, including as an addition, modification, deletion, rename, or untracked file.
-2. When a focused review is prepared, changed synthesis and other non-evidence content remains available to the lenses in full.
-   *Refuted by:* Filtering removes the judge's synthesis, an ordinary changed file, or unrelated content in a legacy `research.md` diff.
-3. When a focused review resumes with previously saved input, no raw research record in that input reaches a lens prompt.
-   *Refuted by:* A saved unfiltered input is reused in a new lens call with evidence present.
-4. When filtering changes a resumed focused input, completed seats from a different input revision are not reused.
-   *Refuted by:* A result produced from the unfiltered revision is counted for the filtered revision.
-5. When the evidence is removed, chunking covers all remaining focused input without a size truncation.
-   *Refuted by:* A retained changed line is missing from the combined lens chunks.
-6. When another consumer requests the full change diff, it receives the unfiltered diff.
-   *Refuted by:* Fingerprints, availability binding, or another `change_diff` caller loses an evidence change.
+1. When a focused run prepares a lens stage or its free round, no sidecar section of the change diff reaches a prompt.
+   *Refuted by:* The section of an active or archived sidecar, added, modified, deleted, renamed or untracked, stands in a prompt of either stage kind.
+2. When the lens input is filtered, every other section, `research.md` with the judge's synthesis included, reaches the prompts unchanged across all chunks.
+   *Refuted by:* A retained line is missing from the combined chunks, or a file under `research-evidence/` whose name is not a sidecar name is dropped.
+3. When a focused run resumes with a saved input that holds a sidecar section, that section reaches no prompt, and seats completed on the unfiltered revision are not reused.
+   *Refuted by:* A new call holds the section, or a result saved under the unfiltered revision is counted.
+4. When only sidecar sections would be reviewed, the stage is refused before any model call, as for an empty change diff.
+   *Refuted by:* A seat is called with an empty diff, or the round reads as clean.
 
 ## Non-goals
 
-- Changing the free or paid review's existing selection and limits, research publication or evidence storage.
+- Cutting inline `research-swarm/v2` records out of a legacy `research.md`: no current publication writes them, and a diff that edits such a file still carries them. The pull request names this limit.
+- Changing `research_records.is_evidence_path`, the paid review's input, the legacy `free` stage, research publication or evidence storage.
+- A note in the prompt about the removed sections; the paid review writes none either.
 - Guaranteeing a real review round completes within a given time or changing model, timeout, or review-round policy.
-- Rewriting existing research records or requiring a separate evidence pull request.
 
 ## Protected areas
 
-The runner's full-diff consumers and existing review snapshots retain their purpose; the change must not alter their stored source data. The runner split remains outside this repair; the maintainer granted this change an exception to its file lock.
+`change_diff` keeps its output, so fingerprints, the availability binding and its other callers still see the sidecars. The saved `focused_input` stays as stored; the filter applies where it is consumed. The runner split remains outside this repair; the maintainer granted this change an exception to its file lock.
 
 ## Definition of Done
 
