@@ -1,0 +1,42 @@
+---
+title: "Decisions — drift-superseded"
+category: decisions
+status: draft
+implementation_status: none
+date: 2026-12-13
+created: 2026-12-13
+last_reviewed: 2026-12-13
+updated: 2026-12-13
+supersedes: null
+superseded_by: null
+bead: coding-harness-0vzd
+owner: Data Architect
+provenance: ai-drafted-reviewed
+produced_by: {kind: llm-session, name: claude-code, version: "2026-12-13"}
+review: {status: pending, approved_by: null, approved_at: null}
+tags: [decisions]
+---
+
+# Decisions — drift-superseded
+
+## Q-1 · When a superseded change counts as settled
+
+asked: 2026-12-12
+answer: '"Ja"'
+answered_by: maintainer
+status: answered
+context: |
+  Topic: the drift check asks every artefact of a closed bead for `done` and an archive place; a change that was re-sliced and replaced cannot truthfully say `done`.
+  Intention: the drift job can go green without a false status, and `superseded` does not become a way to stamp a line away.
+  Today: 12 drift lines stay for two replaced folders (bead coding-harness-h3mp).
+  Repository change: the question put to him, as the watch session quotes it: "Soll die Nacht-Session die Prüfung so ändern, dass 'superseded' mit gültigem Verweis auf den Nachfolger als erledigt zählt?"
+  Architecture change: one exemption in a reporting gate, bound to a successor that exists.
+
+Answered on 2026-12-12 at 23:54 UTC (the watch session's clock reading) in its window and relayed by it; the night session did not hear the answer itself. The watch session adds the condition it gave him: superseded counts as settled only when the folder names its successor and that successor exists; without the pointer the line stays.
+
+In the context of replaced changes that no truthful status could settle, facing a false `done`, a blanket exemption or one bound to a successor, we decided that superseded counts as settled only when the folder names an existing successor (maintainer, relayed by the watch session), so that the line cannot be stamped away, accepting one rule more in the check. — 2026-12-12
+
+## SKIP · interview
+
+status: skipped
+reason: the one open choice is answered in Q-1; the rest is a bounded change to one check and its tests. "The folder names its successor" is read at folder level: the artefacts of a change folder follow its `spec.md`, because only the specs of the two folders carry the pointer. Both cases are tested, with a successor that exists and without a pointer.
