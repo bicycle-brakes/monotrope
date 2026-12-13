@@ -582,7 +582,7 @@ def merge_dates(
 
     as_today = [f for f in files if f in unmerged or f in links]
     refs = reference_dates(root, as_today, today, stated) if as_today else {}
-    for parent in dict.fromkeys(inherited.values()):
+    for parent in dict.fromkeys(parents):
         targets = {f for f, p in inherited.items() if p == parent}
         dated = history_dates(root, targets, parent)
         for f in sorted(targets):

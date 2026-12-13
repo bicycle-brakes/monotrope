@@ -1096,6 +1096,32 @@ def test_unfinished_merge_measurement_failure_writes_nothing(
     assert b"updated: 2026-09-20" in (repo / "docs/a.md").read_bytes(), "the fixture had nothing to stamp"
 
 
+def test_unfinished_merge_reads_history_of_parent_without_inherited_documents(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = _repo(tmp_path)
+    _write(repo, "docs/a.md", _doc("2026-09-01"))
+    _commit(repo, "2026-09-01T12:00:00+00:00")
+    _trunk_and_side(repo, {"notes/side.txt": "side\n"}, {"notes/trunk.txt": "trunk\n"})
+    side = _git(repo, "rev-parse", "side")
+    _open_merge(repo, "side")
+    _write(repo, "docs/a.md", _doc("2026-09-01", body="changed, would be stamped"))
+    before = _tree_bytes(repo)
+    real_git = cfc._git
+
+    def failing(root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+        if "log" in args and side in args:
+            return subprocess.CompletedProcess(["git", *args], 128, "", "fatal: planted")
+        return real_git(root, *args)
+
+    monkeypatch.setattr(cfc, "_git", failing)
+    for do_stamp in (False, True):
+        assert cfc.run(repo, do_stamp, TODAY, UTC_TODAY) == 3
+        captured = capsys.readouterr()
+        assert captured.out == "" and "NOT MEASURED" in captured.err
+        assert _tree_bytes(repo) == before
+
+
 # ---------------------------------------------------------------------------
 # the attempt-scoped rerun (stamp-day-source, spec criteria 7 and 8)
 # ---------------------------------------------------------------------------
