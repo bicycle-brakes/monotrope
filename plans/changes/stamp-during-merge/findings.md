@@ -440,3 +440,18 @@ Stage-2 call, 2026-12-13: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-12-13: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1659 files, 8017 commits, 12 rules.
 
 Runner restoration, 2026-12-13: repair · attempt 1 · route codex — lifecycle fields: plans/changes/stamp-during-merge/plan.md, plans/changes/stamp-during-merge/spec.md — unchanged
+
+Stage-2 call, 2026-12-13: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: P6-1 · leak check clean over 1659 files, 8018 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-13
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | MAINT | base | scripts/check_frontmatter_current.py (`held_files`, `merge_dates`, `run`) | During an unfinished merge, replacing a tracked document’s parent directory with a symlink can make a held path resolve outside the repository. For example, if `docs` points to an external directory containing `a.md`, `docs/a.md` is not itself a symlink, so the check can classify it as changed and `--stamp` writes through the directory link into the external file. A merge-time stamp must not write through such a link. Mechanism: ancestor-symlink-write; Choke point: merge_dates | Codex | rejected — the gate follows a symlinked directory the same way outside a merge; the spec leaves link handling as today apart from a held link itself; filed as its own bead | — |
+
+Reviewed commit: 883f258bbdd7d86bb7a5e49a03d4e4ecd6bf8667
+
+Phase 6 budget route: ordinary re-check
+
+Phase 6 verdict: codex 01a26f85-a741-7741-b842-4f08428ea88e, 2026-12-13
+Reviewer session: codex 01a26f85-a741-7741-b842-4f08428ea88e — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
