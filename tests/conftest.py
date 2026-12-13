@@ -124,7 +124,9 @@ def pytest_sessionfinish(session: pytest.Session) -> None:
 
 
 @pytest.fixture(autouse=True)
-def _no_disk_floor(monkeypatch: pytest.MonkeyPatch) -> None:
+def _no_disk_floor(_no_inherited_job_record: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Autouse fixtures are set up in name order, and this one sorts first: without the dependency it would
+    # set `monkeypatch` up before `_no_inherited_job_record` and so reverse the teardown order named below.
     """No admission of the suite depends on the free disk of the machine that runs it: the disk floor
     is zero unless a test sets its own (a test with a hand-built child environment names it there)."""
     monkeypatch.setenv("HARNESS_VERIFY_DISK_FLOOR", "0")
