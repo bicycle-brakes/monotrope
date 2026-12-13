@@ -43,7 +43,9 @@ from pathlib import Path
 start = time.time()
 started = os.environ.get("PROBE_STARTED")
 if started:
-    Path(started).write_text(str(os.getpid()))
+    staging = Path(f"{started}.{os.getpid()}.tmp")
+    staging.write_text(str(os.getpid()))
+    os.replace(staging, started)
 time.sleep(float(os.environ.get("PROBE_SLEEP", "0")))
 out = os.environ.get("PROBE_OUT")
 if out:
@@ -2021,3 +2023,118 @@ def test_queue_head_reserves_within_two_poll_intervals(tmp_path: Path, monkeypat
         finally:
             for fd in (opened.lock_fd, *opened.slot_fds, opened.registry_fd):
                 os.close(fd)
+
+
+# Prepended to the real RECORD_BODY: every call that can create or change a file
+# reads the start marker before and after itself, and every write target is noted.
+PUBLICATION_SPY = """
+import builtins, io, json, os
+
+destination = os.environ["PROBE_STARTED"]
+real_open = io.open
+steps = []
+targets = []
+
+
+def look():
+    try:
+        with real_open(destination, encoding="utf-8") as handle:
+            return handle.read()
+    except FileNotFoundError:
+        return None
+
+
+def spied(name, real, writes_to=lambda args, kwargs: None):
+    def wrapper(*args, **kwargs):
+        target = writes_to(args, kwargs)
+        if target is not None:
+            targets.append(os.fspath(target))
+        before = look()
+        result = real(*args, **kwargs)
+        steps.append([name, before, look()])
+        return result
+
+    return wrapper
+
+
+def opened_for_writing(args, kwargs):
+    mode = args[1] if len(args) > 1 else kwargs.get("mode", "r")
+    return args[0] if set(mode) & set("wax+") and not isinstance(args[0], int) else None
+
+
+def os_opened_for_writing(args, kwargs):
+    flags = args[1] if len(args) > 1 else kwargs["flags"]
+    return args[0] if flags & (os.O_WRONLY | os.O_RDWR) else None
+
+
+io.open = builtins.open = spied("open", real_open, opened_for_writing)
+os.open = spied("os.open", os.open, os_opened_for_writing)
+for name in ("write", "replace", "rename", "link"):
+    setattr(os, name, spied("os." + name, getattr(os, name)))
+"""
+
+PUBLICATION_REPORT = """
+print(json.dumps({"steps": steps, "targets": targets}))
+"""
+
+
+def _spied_probe(state: Path, destination: Path) -> subprocess.Popen[str]:
+    """The real RECORD_BODY under the publication spy, publishing its start marker to `destination`."""
+    return subprocess.Popen(
+        [sys.executable, "-c", PUBLICATION_SPY + RECORD_BODY + PUBLICATION_REPORT],
+        env=_env(state, {"PROBE_STARTED": str(destination), "PROBE_SLEEP": "0.2"}),
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+
+
+def test_start_marker_is_published_complete(tmp_path: Path) -> None:
+    """The start marker is absent or holds the probe's whole pid at every publication step.
+
+    Fault this pins: a direct write, which creates the marker empty before the
+    pid is in it, so a waiter that saw the file exist read an empty string; and
+    a staging name two probes share.
+    """
+    state = tmp_path / "state"
+    destination = tmp_path / "started"
+    probes: list[subprocess.Popen[str]] = []
+
+    def report(probe: subprocess.Popen[str]) -> dict[str, list]:
+        out, err = probe.communicate(timeout=60)
+        assert probe.returncode == 0, err
+        return json.loads(out)
+
+    try:
+        probes.append(_spied_probe(state, destination))
+        single = report(probes[0])
+        complete = str(probes[0].pid)
+        for name, before, after in single["steps"]:
+            assert before in (None, complete) and after in (None, complete), (
+                f"the marker was incomplete around {name}: {before!r} then {after!r}"
+            )
+        assert any(before is None and after is not None for _, before, after in single["steps"]), (
+            f"the step that creates the marker was not observed: {single['steps']}"
+        )
+        assert destination.read_text(encoding="utf-8") == complete
+
+        # two concurrent probes publishing to one destination must stage under their own names
+        destination.unlink()
+        pair = [_spied_probe(state, destination), _spied_probe(state, destination)]
+        probes.extend(pair)
+        reports = [report(probe) for probe in pair]
+        published = {str(probe.pid) for probe in pair}
+        for record in reports:
+            for name, before, after in record["steps"]:
+                assert {before, after} <= published | {None}, f"incomplete around {name}: {before!r} then {after!r}"
+        staged = [{Path(target) for target in record["targets"]} - {destination} for record in reports]
+        assert all(staged), f"a probe wrote no staging file: {staged}"
+        assert all(path.parent == destination.parent for paths in staged for path in paths), staged
+        assert not staged[0] & staged[1], f"concurrent probes shared a staging path: {staged}"
+        assert destination.read_text(encoding="utf-8") in published
+    finally:
+        for probe in probes:
+            if probe.poll() is None:
+                probe.kill()
+                probe.communicate(timeout=10)

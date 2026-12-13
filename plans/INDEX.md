@@ -999,6 +999,11 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/archive/2026-12-13-swarm-test-speed/plan.md`](changes/archive/2026-12-13-swarm-test-speed/plan.md) | accepted | done | 2026-12-13 | coding-harness-dca4 |
 | [`changes/archive/2026-12-13-swarm-test-speed/research.md`](changes/archive/2026-12-13-swarm-test-speed/research.md) | accepted | done | 2026-12-13 | coding-harness-dca4 |
 | [`changes/archive/2026-12-13-swarm-test-speed/spec.md`](changes/archive/2026-12-13-swarm-test-speed/spec.md) | accepted | done | 2026-12-13 | coding-harness-dca4 |
+| [`changes/census-producer-kind/decisions.md`](changes/census-producer-kind/decisions.md) | draft | none | 2026-12-12 | coding-harness-4bhp |
+| [`changes/census-producer-kind/findings.md`](changes/census-producer-kind/findings.md) | draft | none | 2026-12-12 | coding-harness-4bhp |
+| [`changes/census-producer-kind/plan.md`](changes/census-producer-kind/plan.md) | draft | done | 2026-12-12 | coding-harness-4bhp |
+| [`changes/census-producer-kind/research.md`](changes/census-producer-kind/research.md) | draft | none | 2026-12-12 | coding-harness-4bhp |
+| [`changes/census-producer-kind/spec.md`](changes/census-producer-kind/spec.md) | draft | done | 2026-12-12 | coding-harness-4bhp |
 | [`changes/ci-bead-summary/research.md`](changes/ci-bead-summary/research.md) | draft | none | 2026-10-14 | coding-harness-1jg.4 |
 | [`changes/drift-lane-branches/decisions.md`](changes/drift-lane-branches/decisions.md) | draft | none | 2026-11-21 | coding-harness-l54q |
 | [`changes/drift-lane-branches/findings.md`](changes/drift-lane-branches/findings.md) | draft | none | 2026-11-21 | coding-harness-l54q |
@@ -1038,4 +1043,9 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/stage2-session/plan.md`](changes/stage2-session/plan.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/research.md`](changes/stage2-session/research.md) | draft | partial | 2026-10-07 | coding-harness-amp |
 | [`changes/stage2-session/spec.md`](changes/stage2-session/spec.md) | draft | partial | 2026-10-07 | coding-harness-amp |
+| [`changes/verify-lock-marker-race/decisions.md`](changes/verify-lock-marker-race/decisions.md) | draft | none | 2026-12-12 | coding-harness-tw6g |
+| [`changes/verify-lock-marker-race/findings.md`](changes/verify-lock-marker-race/findings.md) | draft | none | 2026-12-12 | coding-harness-tw6g |
+| [`changes/verify-lock-marker-race/plan.md`](changes/verify-lock-marker-race/plan.md) | draft | done | 2026-12-12 | coding-harness-tw6g |
+| [`changes/verify-lock-marker-race/research.md`](changes/verify-lock-marker-race/research.md) | draft | none | 2026-12-12 | coding-harness-tw6g |
+| [`changes/verify-lock-marker-race/spec.md`](changes/verify-lock-marker-race/spec.md) | draft | done | 2026-12-12 | coding-harness-tw6g |
 | [`specs/implementation-verification/spec.md`](specs/implementation-verification/spec.md) | accepted | done | 2026-10-08 | coding-harness-mfv |
