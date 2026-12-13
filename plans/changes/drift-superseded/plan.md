@@ -30,7 +30,7 @@ Starts unless you say stop.
 
 ## Files and steps
 
-1. `scripts/plans_registry.py`: in the closed-bead coupling only, use the change folder's readable `spec.md` with `status: superseded` and a nonempty `superseded_by` resolved through the existing `by_name` registry; apply the result to that folder's artefacts, including archived folders, without bypassing other checks.
+1. `scripts/plans_registry.py`: in the closed-bead coupling (and, per `spec.md` S8, a type guard in the shared `superseded_by` check, so a pointer that is not one string is reported instead of raising), use the change folder's readable `spec.md` with `status: superseded` and a nonempty `superseded_by` resolved through the existing `by_name` registry; apply the result to that folder's artefacts, including archived folders, without bypassing other checks.
 2. `tests/test_plans_registry_branches.py`: add isolated closed-bead fixtures and the criterion-ledger cases, covering sibling artefacts, absent and invalid pointers, non-superseded and missing specs, archived done records and independent findings.
 3. `plans/_README.md`: describe the exception to the closed-bead rule and retain the other lifecycle requirements.
 
@@ -53,7 +53,7 @@ Inspect the detached verification job's exit with `python3 scripts/jobs.py list`
 
 ## What stays untouched
 
-Archive tooling, historical change folders, tracker state, existing pointer validation and unrelated registry rules remain unchanged.
+Archive tooling, historical change folders, tracker state, unrelated registry rules remain unchanged; the existing pointer validation changes only by the S8 type guard. The folder's exemption also needs the spec's own bead closed (criterion 4).
 
 ## Explore route
 
