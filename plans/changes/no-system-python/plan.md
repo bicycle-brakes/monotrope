@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-12
 last_reviewed: 2026-12-12
-updated: 2026-12-12
+updated: 2026-12-13
 supersedes: null
 superseded_by: null
 bead: coding-harness-nysb
@@ -39,18 +39,18 @@ Do not change other callers or Make recipes, `scripts/stage2.py`, `scripts/venv_
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_commit_hook_stamp.py::test_stamp_hook_uses_worktree_python — a PATH sentinel runs or the wrong worktree interpreter runs.
-- 2: not yet written tests/test_commit_hook_stamp.py::test_stamp_hook_refuses_unavailable_worktree_python — missing or non-executable Python permits the commit or omits guidance.
-- 3: not yet written tests/test_commit_hook_stamp.py::test_stamp_hook_propagates_stamp_failure — stamp failure permits the commit.
-- 4: not yet written tests/test_workflow_entry.py::test_workflow_start_uses_worktree_python — the command uses PATH Python or fails to open a change with valid arguments.
-- 5: not yet written tests/test_commit_hook_stamp.py::test_installed_stamp_hook_preserves_python_contract — regenerated block differs in behavior.
-- 6: not yet written tests/test_commit_hook_stamp.py::test_stamp_hook_preserves_skip_paths — a missing root or script blocks or skips silently.
-- 7: not yet written tests/test_commit_hook_stamp.py::test_stamp_hook_preserves_kit_behavior — a checkout without the target is newly blocked.
-- 8: not yet written tests/test_commit_hook_stamp.py::test_missing_currency_gate_warns — an unimportable gate blocks or is reported as measured.
-- 9: not yet written tests/test_commit_hook_stamp.py::test_stamp_warning_documentation — either description misstates the missing interpreter or unimportable gate.
-- 10: not yet written tests/test_workflow_entry.py::test_workflow_start_missing_python_fails_without_fallback — a fallback runs, the command succeeds, or guidance is missing.
-- 11: not yet written tests/test_commit_hook_stamp.py::test_installer_replaces_old_stamp_block — the prior block remains or executes alongside the replacement.
-- 12: not yet written tests/test_commit_hook_stamp.py::test_lane_setup_commit_precondition_documented — the workflow omits the commit precondition or the consequence of skipping setup.
+- 1: tests/test_commit_hook_stamp.py::test_stamp_hook_uses_worktree_python — a PATH sentinel runs or the wrong worktree interpreter runs.
+- 2: tests/test_commit_hook_stamp.py::test_stamp_hook_refuses_unavailable_worktree_python — missing or non-executable Python permits the commit or omits guidance.
+- 3: tests/test_commit_hook_stamp.py::test_stamp_hook_propagates_stamp_failure — stamp failure permits the commit.
+- 4: tests/test_workflow_entry.py::test_workflow_start_uses_worktree_python — the command uses PATH Python or fails to open a change with valid arguments.
+- 5: tests/test_commit_hook_stamp.py::test_installed_stamp_hook_preserves_python_contract — regenerated block differs in behavior.
+- 6: tests/test_commit_hook_stamp.py::test_stamp_hook_preserves_skip_paths — a missing root or script blocks or skips silently.
+- 7: tests/test_commit_hook_stamp.py::test_stamp_hook_preserves_kit_behavior — a checkout without the target is newly blocked.
+- 8: tests/test_commit_hook_stamp.py::test_missing_currency_gate_warns — an unimportable gate blocks or is reported as measured.
+- 9: tests/test_commit_hook_stamp.py::test_stamp_warning_documentation — either description misstates the missing interpreter or unimportable gate.
+- 10: tests/test_workflow_entry.py::test_workflow_start_missing_python_fails_without_fallback — a fallback runs, the command succeeds, or guidance is missing.
+- 11: tests/test_commit_hook_stamp.py::test_installer_replaces_old_stamp_block — the prior block remains or executes alongside the replacement.
+- 12: tests/test_commit_hook_stamp.py::test_lane_setup_commit_precondition_documented — the workflow omits the commit precondition or the consequence of skipping setup.
 
 ## Time used
 
@@ -58,3 +58,5 @@ Do not change other callers or Make recipes, `scripts/stage2.py`, `scripts/venv_
 2026-12-12 00:19:05–00:21:26 UTC, 141 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-12 13:11:08–13:14:17 UTC, 189 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
 2026-12-12 13:21:52–13:24:51 UTC, 179 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-12 18:03:21–18:11:57 UTC, 516 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-12 18:12:23–18:13:12 UTC, 49 s — implement · attempt 2 · route codex · model gpt-6.1-terra · rejected · measured by the runner

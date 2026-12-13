@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-11
+updated: 2026-12-13
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -863,6 +863,11 @@ The same rule holds in `lakeswitch-ai`, with the differences its
    skips it. Output: `lane setup: start`, one `LANE SETUP FAILED:` line per
    failure, then `lane setup: ok` or `lane setup: failed (N checks)` and the
    log path (`lane-setup.log` in the worktree's Git directory).
+   The environment is also a precondition of every commit: in a framework
+   worktree where the stamp script exists, the commit hook refuses a commit
+   without an executable `.venv/bin/python`, also when lane setup was skipped
+   (`HARNESS_NO_LANE_SETUP=1`, or a commit that is not on `origin/main`); run
+   `make venv` there first ("The commit hook stamps held documents").
 4. **Always from a freshly fetched `origin/main`.** A worktree on a stale base
    produces a pull request that is behind before it opens.
 5. **The tracker needs nothing.** `tools/bd` in a worktree finds the main
@@ -2724,11 +2729,20 @@ Since 2026-12-01 (bead coding-harness-yv9i.2) the tracked pre-commit hook
   refused commit. A failure after measurement (a failed object or index
   write, an index lock) refuses the commit and restores both indexes and all
   working files.
+- **Which interpreter runs it:** in a framework worktree — one whose root
+  `Makefile` has a rule line beginning `venv:` — the hook runs the stamping
+  script with that worktree's own `.venv/bin/python`, whatever `PATH` says.
+  When the script exists and that interpreter is missing or not executable,
+  the commit is refused and the message names `make venv`. Elsewhere (a kit
+  instance) the hook calls the `python3` on `PATH`.
 - **What passes with a warning:** when the measurement itself cannot run — a
   shallow clone, an empty held set, unreadable or malformed staged
-  provenance, no HEAD yet, a missing `python3` or PyYAML, a `python3` too old
-  to load the currency gate (before 3.11), a missing stamping script — the
+  provenance, no HEAD yet, an `ImportError` while importing the currency gate
+  (a missing PyYAML, an interpreter before 3.11), a missing stamping script or
+  repository root, and outside a framework worktree a missing `python3` — the
   commit goes through unstamped and the reason is printed on standard error.
+  An unavailable interpreter in a framework worktree is not one of these: it
+  blocks the commit.
 - **Partial staging:** the commit carries the stamped staged content and
   never unstaged edits. The working copy is updated to the stamped content
   only when it matched the staged content before stamping; otherwise it is
