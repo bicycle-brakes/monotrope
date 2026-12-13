@@ -35,7 +35,7 @@ Night run `2026-12-11-a` ends today at 14:00 UTC; from then no new job starts. I
 
 ## Next step
 
-Read the repair of `job-record-in-tests` (`grep -h -E '^(repair:|refused|failed)' ~/.local/state/coding-harness/jobs/20261213T063414Z-d813c1.log`), then run its final review and open its pull request.
+When #569 is on `main`, merge `main` into `feat/runner-modules` (take `main`'s copy of the research records) and run its review loop.
 
 ## Needed from the maintainer
 
@@ -72,7 +72,7 @@ Task status lives in the tracker. State of each lane:
 | `no-system-python` (`coding-harness-nysb`) | #565 open, CI green | your answer 3 |
 | `drift-superseded` (`coding-harness-0vzd`) | #566 merged 07:23 UTC (final review without finding, enqueued by the night) | none |
 | `flaky-budget-test` (`coding-harness-q0l5`) | #568 draft; full check green after the last repair, final review not re-run (re-check budget spent) | your answer 5 |
-| `job-record-in-tests` (`coding-harness-mm7c`, `1cza`) | five lenses done, the full check inside a job green (9506 passed, job `20261213T052551Z-1ca3d2`); repair of one row running | final review, pull request |
+| `job-record-in-tests` (`coding-harness-mm7c`, `1cza`) | #571 open (08:22 UTC): final review without finding, full check inside a job green; rejected serious lens rows, so not self-enqueued | merge or not |
 | archive of closed changes (`coding-harness-h3mp`) | #563 open, CI green; may conflict in `plans/INDEX.md` once #566 merges | your answer 4 |
 
 **Data terms:** the runner warns that the data terms of `longcat-2.0`, `glm-5.2`, `mimo-v2.5`, `mimo-v2.5-pro`, `gemini-4-argon`, `step-5-preview` and `beam-free` expire on 2026-12-14.
