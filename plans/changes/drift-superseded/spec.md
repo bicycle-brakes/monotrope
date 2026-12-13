@@ -73,3 +73,5 @@ The tracker and existing change folders other than this one remain untouched: th
 ## Open decisions
 
 [DETAIL] The folder's own `spec.md` supplies both superseded status and successor for its siblings: the interview skip specifies folder-level inheritance, and this avoids requiring historical siblings to acquire pointers.
+[DETAIL] S8: a pointer that is not one path string is reported by the existing missing-target BLOCK of the pointer check instead of raising; that type guard belongs to this change and alters no other rule.
+[DETAIL] S9: test list (3) covers both unreadable standings, frontmatter that does not parse and a `status` missing or unknown, and test list (4) also covers a superseded spec whose bead is missing from the tracker.
