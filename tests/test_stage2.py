@@ -42416,6 +42416,229 @@ def test_focused_round_refuses_repair_until_all_lenses_answer(
     assert not world.calls("codex"), "repair started before the focused round ended"
 
 
+SIDECAR_MARK = "SIDECARMARK"
+SIDECAR_DIRS = (
+    ("plans/changes/demo/research-evidence", "a"),
+    ("plans/changes/archive/2026-12-01-old/research-evidence", "b"),
+)
+
+
+def _sidecar_body(name: str) -> str:
+    return "".join(f"{SIDECAR_MARK} {name} line {n}\n" for n in range(6))
+
+
+def _sidecar_changes(world: World) -> list[str]:
+    """Active and archived sidecars added, modified, deleted, renamed and untracked; returns every name.
+
+    The modified, deleted and renamed ones are committed on origin/main first, so the change diff shows
+    each form. A source change beside them keeps the change from being text-only.
+    """
+    for folder, scope in SIDECAR_DIRS:
+        (world.root / folder).mkdir(parents=True)
+        for kind in ("1", "2", "3"):
+            name = (scope + kind) * 16
+            (world.root / folder / f"{name}.md").write_text(_sidecar_body(name), encoding="utf-8")
+    git(world.root, "add", "-A")
+    git(world.root, "commit", "--quiet", "-m", "sidecars on the base")
+    git(world.root, "update-ref", "refs/remotes/origin/main", "HEAD")
+    names: list[str] = []
+    for folder, scope in SIDECAR_DIRS:
+        modified, deleted, old, new, added, untracked = ((scope + kind) * 16 for kind in "123456")
+        with (world.root / folder / f"{modified}.md").open("a", encoding="utf-8") as handle:
+            handle.write(f"{SIDECAR_MARK} modified\n")
+        (world.root / folder / f"{deleted}.md").unlink()
+        git(world.root, "mv", f"{folder}/{old}.md", f"{folder}/{new}.md")
+        (world.root / folder / f"{added}.md").write_text(_sidecar_body(added), encoding="utf-8")
+        git(world.root, "add", f"{folder}/{added}.md")
+        (world.root / folder / f"{untracked}.md").write_text(_sidecar_body(untracked), encoding="utf-8")
+        names.extend([modified, deleted, old, new, added, untracked])
+    (world.root / "src" / "app.py").write_text("value = 2\n", encoding="utf-8")
+    return names
+
+
+def _sidecar_section() -> str:
+    path = f"plans/changes/demo/research-evidence/{'c' * 32}.md"
+    return (
+        f"diff --git a/{path} b/{path}\nnew file mode 100644\n--- /dev/null\n+++ b/{path}\n"
+        f"@@ -0,0 +1 @@\n+{SIDECAR_MARK} saved\n"
+    )
+
+
+def _run_state(world: World) -> dict:
+    return json.loads(stage2.STATE_LINE.search(world.record().read_text(encoding="utf-8")).group(1))
+
+
+def _write_run_state(world: World, state: dict) -> None:
+    line = f"{stage2.STATE_KEY}{json.dumps(state, sort_keys=True)}"
+    text = world.record().read_text(encoding="utf-8")
+    world.record().write_text(stage2.STATE_LINE.sub(lambda _match: line, text, count=1), encoding="utf-8")
+
+
+def _full_change(world: World) -> None:
+    """Make the demo change a `feature`, so the focused run schedules a free round."""
+    research = world.root / "plans" / "changes" / "demo" / "research.md"
+    research.write_text(
+        research.read_text(encoding="utf-8").replace("class: bounded", "class: feature"), encoding="utf-8"
+    )
+
+
+def _run_every_lens(world: World) -> None:
+    for _ in stage2_review_policy.APPROVED_IDS:
+        world.script(
+            pi=[
+                {"model": "deepseek-v4.1-flash", "stdout": rows(1)},
+                {"model": "mimo-v2.6-flash", "stdout": rows(1, "M")},
+                {"model": "mimo-v2.6-pro", "stdout": rows(1, "P")},
+            ]
+        )
+        assert world.run("review-loop") == 0
+        decide_record(world, status="rejected — noise")
+
+
+def test_lens_input_drops_sidecar_sections(world: World) -> None:
+    """No sidecar section reaches a lens or free-round prompt, and none is stored (criterion 1).
+
+    Planted fault: the lens stages or the free round read the change diff unfiltered. The change diff
+    itself keeps every sidecar section, which its other callers rely on.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    _full_change(world)
+    names = _sidecar_changes(world)
+    taken = stage2.change_diff(world.root)
+    assert all(name in taken for name in names), "change_diff lost a sidecar section"
+    assert "rename from " in taken
+
+    _run_every_lens(world)
+    world.script(pi=[{"stdout": "No finding."}, {"stdout": "No finding."}])
+    assert world.run("review-loop") == 0
+    state = _run_state(world)
+    assert state["consumed"][-1] == "free-round"
+    prompts = [prompt_of(call) for call in world.reviews("pi")]
+    assert len(prompts) == 2 * (len(stage2_review_policy.APPROVED_IDS) + 1)
+    for prompt in prompts:
+        assert "+value = 2" in prompt
+        assert SIDECAR_MARK not in prompt
+        assert not [name for name in names if name in prompt]
+    assert SIDECAR_MARK not in state["lenses_run"]["focused_input"]
+    assert not [name for name in names if name in state["lenses_run"]["focused_input"]]
+
+
+def test_lens_input_keeps_every_other_section(world: World, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every section but the sidecars reaches the prompts unchanged, across all chunks (criterion 2).
+
+    Planted fault: the filter also drops the synthesis in research.md, a non-sidecar file under
+    `research-evidence/`, or a section that follows a sidecar.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    names = _sidecar_changes(world)
+    research = world.root / "plans" / "changes" / "demo" / "research.md"
+    with research.open("a", encoding="utf-8") as handle:
+        handle.write("\n## Synthesis\n\nSYNTHESISMARK the judge's assessment\n")
+    (world.root / "plans" / "changes" / "demo" / "research-evidence" / "notes.md").write_text(
+        "NOTESMARK not a sidecar\n", encoding="utf-8"
+    )
+    (world.root / "src" / "zz_last.py").write_text("LASTMARK = 1\n", encoding="utf-8")
+    monkeypatch.setattr(stage2, "REVIEW_DIFF_MAX_LINES", 12)
+    sections = re.split(r"(?m)^(?=diff --git )", stage2.change_diff(world.root))
+    expected = "".join(part for part in sections if not any(name in part.split("\n", 1)[0] for name in names))
+    for mark in ("SYNTHESISMARK", "NOTESMARK", "LASTMARK", "+value = 2"):
+        assert mark in expected
+    seen: dict[str, list[str]] = {}
+
+    def answered(_ctx, members, prompts, _key, **_options):
+        for member in members:
+            seen.setdefault(member, []).append(prompts[member])
+        return {member: "No finding." for member in members}
+
+    monkeypatch.setattr(stage2, "run_swarm", answered)
+    assert world.run("review-loop") == 0
+    assert len(seen) == 2
+    for prompts in seen.values():
+        assert len(prompts) > 1
+        shown = [prompt.split("## The diff\n\n", 1)[1].split("\n\n" + stage2.READ_REQUEST, 1)[0] for prompt in prompts]
+        lines = [line for part in shown for line in part.split("\n") if not line.startswith("## (")]
+        assert lines == expected.split("\n")[:-1]
+
+
+def test_resumed_lens_input_is_filtered(world: World) -> None:
+    """A saved input with a sidecar section is filtered where it is consumed (criterion 3).
+
+    Planted fault: the saved input is read as stored, so the section reaches the seat's prompt and an
+    answer saved under the unfiltered revision is counted.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    (world.root / "src" / "app.py").write_text("value = 2\n", encoding="utf-8")
+    world.script(pi=[{"stdout": rows(1)}, {"stdout": rows(1, "M")}])
+    assert world.run("review-loop") == 0
+    decide_record(world, status="rejected — noise")
+    state = _run_state(world)
+    unfiltered = state["lenses_run"]["focused_input"] + _sidecar_section()
+    state["lenses_run"]["focused_input"] = unfiltered
+    stale = "| R1 | MAJOR | SPEC | base | src/app.py:1 | STALEANSWER Mechanism: stale-answer |"
+    state["lenses_run"]["seat_answers"] = {
+        f"lens:{stage2_review_policy.APPROVED_IDS[1]}": {
+            "revision": stage2._input_revision(unfiltered, "demo"),
+            "seats": {"deepseek-v4.1-flash": {"answer": stale, "replaces": None}},
+        }
+    }
+    _write_run_state(world, state)
+    before = len(world.reviews("pi"))
+
+    world.script(pi=[{"stdout": "No finding."}, {"stdout": "No finding."}])
+    assert world.run("review-loop") == 0
+    calls = world.reviews("pi")[before:]
+    assert "deepseek-v4.1-flash" in called_models(calls), "the stale answer stood in for the seat"
+    assert len(calls) == 2
+    for call in calls:
+        prompt = prompt_of(call)
+        assert "+value = 2" in prompt
+        assert SIDECAR_MARK not in prompt
+    text = world.record().read_text(encoding="utf-8")
+    assert "STALEANSWER" not in text
+    state = _run_state(world)
+    assert state["consumed"] == [f"lens:{lens_id}" for lens_id in stage2_review_policy.APPROVED_IDS[:2]]
+    assert state["lenses_run"]["focused_input"] == unfiltered, "a stored input was rewritten"
+
+
+@pytest.mark.parametrize("stage", ["taken", "saved", "free-round"])
+def test_lens_stage_refuses_a_sidecar_only_diff(
+    world: World, stage: str, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lens input the filter empties refuses before any model call and records nothing (criterion 4).
+
+    Planted fault: the seats are called with an empty diff and the stage is recorded as clean.
+    """
+    pin_review_policy(world.root / "model-endpoints.yaml")
+    if stage == "free-round":
+        _full_change(world)
+        _run_every_lens(world)
+    else:
+        world.script(pi=[{"stdout": rows(1)}, {"stdout": rows(1, "M")}])
+        assert world.run("review-loop") == 0
+        decide_record(world, status="rejected — noise")
+    state = _run_state(world)
+    if stage == "taken":
+        del state["lenses_run"]["focused_input"]
+        _write_run_state(world, state)
+    elif stage == "saved":
+        state["lenses_run"]["focused_input"] = _sidecar_section()
+        _write_run_state(world, state)
+    if stage != "saved":
+        monkeypatch.setattr(stage2, "change_diff", lambda _root: _sidecar_section())
+    consumed = state["consumed"]
+    before = len(world.reviews("pi"))
+    world.script(pi=[{"stdout": "No finding."}, {"stdout": "No finding."}])
+    capsys.readouterr()
+
+    assert world.run("review-loop") == 2
+    assert "sidecars" in capsys.readouterr().err
+    assert len(world.reviews("pi")) == before, "a seat was called with an empty diff"
+    after = _run_state(world)
+    assert after["consumed"] == consumed
+    if stage == "taken":
+        assert "focused_input" not in after["lenses_run"]
+
+
 def test_focused_round_keeps_its_input_between_lenses(world: World) -> None:
     pin_review_policy(world.root / "model-endpoints.yaml")
     path = world.root / "src" / "revision.py"

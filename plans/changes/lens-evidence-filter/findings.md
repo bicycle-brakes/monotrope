@@ -282,3 +282,104 @@ Stage-2 call, 2026-12-13: implement · attempt 2 · route codex · endpoint open
 > ```
 
 Stage-2 call, 2026-12-13: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1693 files, 8058 commits, 12 rules.
+
+Stage-2 call, 2026-12-14: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1693 files, 8060 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +4 -2
+> - `docs/how-it-works.md` +2 -1
+> - `plans/changes/archive/2026-12-07-research-synthesis/plan.md` +2 -2
+> - `plans/changes/lens-evidence-filter/plan.md` +4 -4
+> - `scripts/stage2.py` +18 -5
+> - `tests/test_stage2.py` +217 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `tests/test_stage2.py`.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+>   - leak check clean: 43 files, 4 commits, 1 rules, 1 prompt texts
+> review-loop: round 1 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7167/popen-gw0/test_lens_input_drops_sidecar_0/state/coding-harness/stage2/demo@d68549d9/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 43 files, 4 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 43 files, 4 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> refused: two seats of one lens returned the same answer; the seats are not independent; the answers are not kept and the next call asks the seats again
+> ___________ test_lens_stage_refuses_a_sidecar_only_diff[free-round] ____________
+> [gw4] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7167/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+> stage = 'free-round'
+> capsys = <_pytest.capture.CaptureFixture object at 0x10891e000>
+> monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10892a840>
+>
+>     @pytest.mark.parametrize("stage", ["taken", "saved", "free-round"])
+>     def test_lens_stage_refuses_a_sidecar_only_diff(
+>         world: World, stage: str, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+>     ) -> None:
+>         """A lens input the filter empties refuses before any model call and records nothing (criterion 4).
+>     
+>         Planted fault: the seats are called with an empty diff and the stage is recorded as clean.
+>         """
+>         pin_review_policy(world.root / "model-endpoints.yaml")
+>         if stage == "free-round":
+>             _full_change(world)
+> >           _run_every_lens(world)
+>
+> tests/test_stage2.py:42608: 
+> _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+>
+> world = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7167/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |')
+>
+>     def _run_every_lens(world: World) -> None:
+>         for _ in stage2_review_policy.APPROVED_IDS:
+>             world.script(pi=[{"stdout": rows(1)}, {"stdout": rows(1, "M")}])
+> >           assert world.run("review-loop") == 0
+> E           AssertionError: assert 2 == 0
+> E            +  where 2 = run('review-loop')
+> E            +    where run = World(root=PosixPath('/private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7167/popen-gw...---|---|---|---|---|---|---|\n| R1 | MAJOR | SPEC | criterion 1 | spec.md:1 | FB1 unique body | Opus 5.5 | open | — |').run
+>
+> tests/test_stage2.py:42488: AssertionError
+> ----------------------------- Captured stdout call -----------------------------
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: round 1 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7167/popen-gw4/test_lens_stage_refuses_a_side0/state/coding-harness/stage2/demo@b8a1dd9a/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: returning mechanism: x1-mechanism (first seen in L1-1)
+> review-loop: returning mechanism: m1-mechanism (first seen in L1-2)
+> review-loop: round 2 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7167/popen-gw4/test_lens_stage_refuses_a_side0/state/coding-harness/stage2/demo@b8a1dd9a/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: returning mechanism: x1-mechanism (first seen in L1-1)
+> review-loop: returning mechanism: m1-mechanism (first seen in L1-2)
+> review-loop: round 3 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7167/popen-gw4/test_lens_stage_refuses_a_side0/state/coding-harness/stage2/demo@b8a1dd9a/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> review-loop: returning mechanism: x1-mechanism (first seen in L1-1)
+> review-loop: returning mechanism: m1-mechanism (first seen in L1-2)
+> review-loop: round 4 written to /private/var/folders/44/yc0m3m456b51nyzwyfjptgm40000gn/T/pytest-of-mikypiky/pytest-7167/popen-gw4/test_lens_stage_refuses_a_side0/state/coding-harness/stage2/demo@b8a1dd9a/loop.md: 2 rows from 2 of 2 members
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> INFO  (1):
+>   - leak check clean: 35 files, 3 commits, 1 rules, 1 prompt texts
+> ----------------------------- Captured stderr call -----------------------------
+> refused: two seats of one lens returned the same answer; the seats are not independent; the answers are not kept and the next call asks the seats again
+> =========================== short test summary info ============================
+> FAILED tests/test_stage2.py::test_lens_input_drops_sidecar_sections - Asserti...
+> FAILED tests/test_stage2.py::test_lens_stage_refuses_a_sidecar_only_diff[free-round]
+> 2 failed, 4 passed in 7.86s
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/lens-evidence-filter/attempt-1-20261213T230305110120Z-be242228.md
+> ```
+
+Stage-2 call, 2026-12-14: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1693 files, 8061 commits, 12 rules.

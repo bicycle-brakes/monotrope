@@ -40,10 +40,10 @@ Explore used the Stage-1 route `haiku` (`claude-haiku-5-5`); the research record
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_stage2.py::test_lens_input_drops_sidecar_sections — a sidecar section reaches a lens or free-round prompt.
-- 2: not yet written tests/test_stage2.py::test_lens_input_keeps_every_other_section — a retained line or a non-sidecar file disappears.
-- 3: not yet written tests/test_stage2.py::test_resumed_lens_input_is_filtered — a saved sidecar section reaches a call or an unfiltered result is counted.
-- 4: not yet written tests/test_stage2.py::test_lens_stage_refuses_a_sidecar_only_diff — a seat is called with an empty diff.
+- 1: tests/test_stage2.py::test_lens_input_drops_sidecar_sections — a sidecar section reaches a lens or free-round prompt.
+- 2: tests/test_stage2.py::test_lens_input_keeps_every_other_section — a retained line or a non-sidecar file disappears.
+- 3: tests/test_stage2.py::test_resumed_lens_input_is_filtered — a saved sidecar section reaches a call or an unfiltered result is counted.
+- 4: tests/test_stage2.py::test_lens_stage_refuses_a_sidecar_only_diff — a seat is called with an empty diff.
 
 ## Verification
 
@@ -60,3 +60,5 @@ Inspect the detached job's exit and output before phase 6.
 ## Time used
 
 2026-12-13 15:42:52–15:45:37 UTC, 164 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-13 23:03:32–23:06:53 UTC, 201 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · rejected · measured by the runner
+2026-12-13 23:07:21–23:32:30 UTC, 1509 s — implement · attempt 2 · route codex · model gpt-6.1-terra · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `scripts/stage2.py` is shared execution infrastructure · measured by the runner

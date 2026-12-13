@@ -8370,6 +8370,18 @@ def drop_evidence_files(diff: str) -> str:
     return "".join(kept)
 
 
+def lens_input(diff: str) -> str:
+    """What a focused stage or the free round reads of a change diff: the same, without evidence sidecars.
+
+    A non-empty diff the filter empties is refused here, before any model call: a seat that read nothing
+    would be recorded as clean.
+    """
+    kept = drop_evidence_files(diff)
+    if diff.strip() and not kept.strip():
+        raise Refused("nothing is left to review: the change diff holds only research evidence sidecars.")
+    return kept
+
+
 def paid_review_diff(root: Path) -> tuple[str, str | None]:
     """The paid review's diff: evidence sidecars excluded first, then the prompt's line bound."""
     return bounded_review_diff(drop_evidence_files(change_diff(root)))
@@ -18267,9 +18279,9 @@ def review_loop(root: Path, change: str, availability_reported: str | None = Non
                 stage = next_stage(state)
         elif stage is not None and stage["kind"] == "free-round":
             # The focused run's free second round reviews the whole
-            # post-repair change diff (criterion 9, Q-14): the same input
-            # the paid stages read, bounded by the prompt's own bounds.
-            free_input, free_cut = change_diff(root), None
+            # post-repair change diff (criterion 9, Q-14), without evidence
+            # sidecars, bounded by the prompt's own bounds.
+            free_input, free_cut = lens_input(change_diff(root)), None
             if not free_input.strip():
                 raise Refused("the free round has no whole diff to read: the change diff is empty.")
         if (
@@ -18721,8 +18733,9 @@ def _review_round(
         if stage["kind"] == "focused":
             lenses_run = state["lenses_run"]
             if "focused_input" not in lenses_run:
-                lenses_run["focused_input"] = change_diff(root)
-            whole = lenses_run["focused_input"]
+                lenses_run["focused_input"] = lens_input(change_diff(root))
+            # An input stored earlier stays as stored; it is filtered where it is consumed.
+            whole = lens_input(lenses_run["focused_input"])
         else:
             whole = free_input
         chunks, expected_units = review_diff_chunks(whole or "")

@@ -4,7 +4,7 @@ category: governance
 status: current
 created: 2026-09-05
 last_reviewed: 2026-09-29
-updated: 2026-12-13
+updated: 2026-12-14
 owner: Data Architect
 provenance: ai-drafted-reviewed
 produced_by:
@@ -1365,7 +1365,8 @@ When the runner starts after an interrupted publication left an unreferenced
 sidecar, it adds the missing reference, reports it and deletes nothing; a
 referenced sidecar that is changed or missing stops the runner before any model
 call and names the file. The paid review diff leaves sidecars out before its
-size limit, the leak check scans them, and `.gitattributes` marks them
+size limit, and so does the lens input of a focused run (its lens stages and
+free round); the leak check scans them, and `.gitattributes` marks them
 generated.
 
 **Preparation before a run (Q-12).** `prepare-explore <change> [--class CLASS]`
@@ -2036,7 +2037,8 @@ implementers are the models whose `implement` attempt in the plan's
 attempts and repair models add none). A `bounded` change and a text-only
 change skip the free round entirely; a text-only change skips the loop and
 goes to phase 6. For a full change in shadow mode the runner schedules one
-free second round over the whole post-repair diff — up to three models of
+free second round over the whole post-repair diff, evidence sidecars left out
+as in the lens stages — up to three models of
 distinct families drawn at round start from a fresh availability report
 (`prepare-loop`, then `review-loop --availability-reported <id>`, where the
 central file declares the availability preparation), never the OpenAI
