@@ -1180,3 +1180,5 @@ Answered on 2026-12-12 between 23:38 and 23:54 UTC (the watch session's statemen
 
 In the context of a lock on the runner file during the split, facing a bug that costs the split itself its evidence, we decided to except bead coding-harness-b46l before the first cut (maintainer, relayed by the watch session), so that the next failed attempt says why, accepting one change to the file the first cut will move definitions out of. — 2026-12-12
 
+Order, set by the orchestrator on 2026-12-13 after a remark of the watch session: pull request 564 (bead coding-harness-b46l) merges first. It adds six top-level definitions to `scripts/stage2.py` — `STOP_CODE`, `StopReported`, `STOP_LABELS`, `STOP_QUOTE_LINES`, `stop_report_start`, `earlier_edits` — and this change then merges `origin/main` and lists them in the module map before its own pull request is ready; the architecture test fails until it does.
+
