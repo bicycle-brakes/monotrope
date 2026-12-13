@@ -524,3 +524,18 @@ Stage-2 call, 2026-12-13: review (loop marks) · endpoint openai-codex · model 
 Stage-2 call, 2026-12-13: repair · attempt 1 · route codex · endpoint openai-codex · model gpt-6.1-terra · leak check clean over 1632 files, 7944 commits, 12 rules.
 
 Runner restoration, 2026-12-13: repair · attempt 1 · route codex — lifecycle fields: plans/changes/flaky-budget-test/plan.md, plans/changes/flaky-budget-test/spec.md — unchanged
+
+Stage-2 call, 2026-12-13: review · endpoint openai-codex · model gpt-6.1-terra · reason whole change, the re-check could not be narrowed: the preceding round has a row that is not exactly MINOR or is an ambiguity: P6-1 · leak check clean over 1632 files, 7952 commits, 12 rules.
+
+## Phase 6 — Codex, 2026-12-13
+
+| ID | Severity | Dimension | Origin | Where | Finding | Reviewer | Status | Broke a test |
+|---|---|---|---|---|---|---|---|---|
+| P6-1 | MAJOR | SPEC | base | `tests/test_stage2.py` | The process guard allows a selected gate to start through an intermediary: `subprocess.Popen(["env", "echo", "quick"])` executes the selected `echo quick` gate, but the guard compares the selected command only with the first executable and therefore permits it. The budget exercise must reject attempts to start a gate process. Mechanism: gate-process-filter-bypass; Choke point: _forbid_real_waits_and_processes (criterion 3) | Codex | taken — not a test — turn the guard around: while the exercise runs, only the programs the real scheduler itself starts (version control and its own tool calls) may start; every other program, including one that runs a gate through an intermediary, raises | — |
+
+Reviewed commit: 30eef91090c9a18965053df79628ee96d8f0ed71
+
+Phase 6 budget route: ordinary re-check
+
+Phase 6 verdict: codex 01a26e18-dafc-77d2-963e-acae95af2b10, 2026-12-13
+Reviewer session: codex 01a26e18-dafc-77d2-963e-acae95af2b10 — a fresh session reviewed: an earlier ## Phase 6 block makes this a re-check
