@@ -859,6 +859,11 @@ class Run:
             self.origin_head, self.origin_research = origin
             # A resume keeps its source's rule, so a run stored before the rule stays under the old one.
             self.handoff_rule = research_records.HANDOFF_RULE if previous is None else previous.get("handoff_rule")
+            if self.handoff_rule not in (None, research_records.HANDOFF_RULE):
+                raise self.runner.Refused(
+                    f"the stored run carries the unknown handoff rule {self.handoff_rule!r}; the gate could not "
+                    "read its result, so no call is started."
+                )
             if previous is not None:
                 self.origin_run_id = previous.get("origin_run_id") or self.source.run_id
             self.origin_sources = {**self.sources, self.research_rel: self.origin_research}

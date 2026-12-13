@@ -2314,6 +2314,21 @@ def test_a_new_run_is_rated_and_an_old_stored_run_keeps_the_old_contract(sworld:
     assert "decision_items" not in sworld.calls("judge")[0]["system_prompt"]
 
 
+def test_a_stored_run_with_an_unknown_handoff_rule_is_refused_before_any_call(sworld: SwarmWorld) -> None:
+    # Review row L2-2. Planted fault: a resume spends its calls on a marker the gate cannot read.
+    sworld.complete(judge=[{"stdout": "AUTO:drop-decision_items"}])
+    assert sworld.run() == 1
+    record = store_dir(sworld) / manifest_of(sworld)["run_id"] / "run.json"
+    stored = json.loads(record.read_text(encoding="utf-8"))
+    del stored["sha256"]
+    stored["binding"]["handoff_rule"] = "blocking-v0"
+    record.write_text(json.dumps(stage2_research_store._seal(stored)), encoding="utf-8")
+    (sworld.bin / "calls.jsonl").unlink()
+    sworld.complete()
+    assert sworld.run() != 0
+    assert not (sworld.bin / "calls.jsonl").exists()
+
+
 def test_a_resumed_run_is_a_new_run_within_its_slot_budget(sworld: SwarmWorld) -> None:
     # Criteria 53, 54, 55. Planted fault: a failed or invalid result is reused, a discarded result is
     # unnamed, a resumed run exceeds its budget or loses the source run and times of a reused slot.

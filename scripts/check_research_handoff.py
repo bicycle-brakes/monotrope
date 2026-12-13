@@ -902,7 +902,7 @@ def check_change(folder: Path, label: str) -> Outcome:
         if not closing:
             open_items.append(item)
     for item in open_items:
-        text = f"{item.ident} ({item.reason}{' ' + item.kind if item.kind else ''}): {item.summary}"
+        text = f"{item.ident} ({item.reason}{' ' + item.kind if item.kind else ''}): {' '.join(_lines(item.summary))}"
         if item.claims:
             text += f" [claims: {', '.join(item.claims)}]"
         extras = [f"also: {other}" for other in item.others]
