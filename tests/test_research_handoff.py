@@ -1318,10 +1318,19 @@ def test_invalid_group_coverage_fails_closed(world: World, capsys: pytest.Captur
 ADR_0020 = REPO_ROOT / "docs" / "adr" / "0020-phase-1-research-swarm.md"
 ADR_DRAFT = REPO_ROOT / "docs" / "adr" / "0031-research-blocking-items-draft.md"
 ADR_LABELS = {
-    "Releasable items:": ("decision", "recommended", "class", "neighbour", "disagreement", "cross-run", "block"),
-    "Blocking rule:": ("deliver", "rule", "gate", "irreversible", "money", "doubt", "clearly better", "undo"),
-    "Earlier runs:": ("marker", "answer"),
-    "Raising:": ("research_raise", "maintainer"),
+    # Each entry is a clause that states a relation, not a keyword: a sentence that only lists the words is hollow.
+    "Releasable items:": (
+        "only an item of reason decision may be rated recommended",
+        "class, neighbour, disagreement and cross-run items always block",
+    ),
+    "Blocking rule:": (
+        "blocking if its answer changes what the change delivers, a rule or gate, or irreversible data or money",
+        "or if no option is clearly better",
+        "in doubt the judge blocks",
+        "recommends only where one option is clearly better and a wrong choice is cheap to undo",
+    ),
+    "Earlier runs:": ("without the new-rule marker", "the answer requirement for every item"),
+    "Raising:": ("the maintainer raises a recommended item through research_raise", "it then needs an answer"),
 }
 
 
@@ -1346,20 +1355,21 @@ def adr_rule_problems(text: str) -> list[str]:
 def test_adr_amendment_states_the_rule() -> None:
     # Criterion 20. Planted fault: a labelled sentence is missing, or names less than the criterion names for it.
     sentences = [
-        "Releasable items: only a decision item may be rated recommended; class, neighbour, disagreement and",
-        "cross-run items always block.",
-        "Blocking rule: an item blocks if its answer changes what the change delivers, a rule or gate, irreversible",
-        "data or money, or no option is clearly better; in doubt block; recommended needs a clearly better option",
-        "that is cheap to undo.",
-        "Earlier runs: a run without the marker keeps the answer requirement.",
-        "Raising: the maintainer raises an item through research_raise.",
+        "Releasable items: only an item of reason decision may be rated recommended; class, neighbour, disagreement and cross-run items always block.",
+        "Blocking rule: an item is blocking if its answer changes what the change delivers, a rule or gate, or irreversible data or money, or if no option is clearly better; in doubt the judge blocks, and it recommends only where one option is clearly better and a wrong choice is cheap to undo.",
+        "Earlier runs: a run without the new-rule marker keeps the answer requirement for every item.",
+        "Raising: the maintainer raises a recommended item through research_raise, and it then needs an answer.",
     ]
     note = "7. Research carries decisions.\n" + "".join(f"   {line}\n" for line in sentences) + "8. A gate.\n"
     assert adr_rule_problems(note) == []
     for label in ADR_LABELS:
         assert adr_rule_problems(note.replace(label, "Note:")), f"{label} missing"
-    assert adr_rule_problems(note.replace("in doubt block; ", "")) == ["Blocking rule: doubt"]
-    assert adr_rule_problems(note.replace("research_raise", "a record")) == ["Raising: research_raise"]
+    assert adr_rule_problems(note.replace("in doubt the judge blocks, and ", "")) == [
+        "Blocking rule: in doubt the judge blocks"
+    ]
+    assert len(adr_rule_problems(note.replace("research_raise", "a record"))) == 1
+    hollow = "7. Research carries decisions.\n   Blocking rule: deliver rule gate irreversible money doubt clearly better undo.\n8. A gate.\n"
+    assert [problem for problem in adr_rule_problems(hollow) if problem.startswith("Blocking rule:")]
     if not ADR_0020.is_file():
         return  # a repository the kit built does not carry this framework's ADRs
     text = ADR_0020.read_text(encoding="utf-8")

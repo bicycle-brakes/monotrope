@@ -1407,9 +1407,10 @@ answered record, after which it needs a linked answer too (that record may
 also carry the `research_items` link). A run without the marker, a resumed
 old run included, keeps every item's answer requirement and its identifiers;
 stored evidence is never restamped. A judge answer with a missing, repeated or
-unknown question, an invalid rating or an empty recommendation ends the run
-incomplete, and the gate does not measure a stored complete record of that
-shape (exit 3).
+unknown question or an invalid rating ends the run incomplete, as does a
+`recommended` entry whose recommendation is empty or equals one of its
+questions; on a `blocking` entry such a recommendation counts as none. The gate
+does not measure a stored complete record of a refused shape (exit 3).
 
 ### The runner is the only way
 
