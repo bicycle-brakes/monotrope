@@ -4,7 +4,7 @@ status: draft
 implementation_status: none
 date: 2026-12-13
 last_reviewed: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 supersedes: null
 superseded_by: null
 bead: coding-harness-5lpq
@@ -32,8 +32,9 @@ Starts unless you say stop.
 - `tests/test_stage2.py`: exercise the real round with active and archived sidecars (added, modified, deleted, renamed, untracked), a non-sidecar file under `research-evidence/`, retained synthesis and ordinary changes over several chunks, a pre-fix saved input with completed seats, and a diff of sidecars only.
 - `plans/changes/archive/2026-12-07-research-synthesis/plan.md`: the new tests make `tests/test_stage2.py` a file that names evidence sidecars, so `test_repair_plan_names_the_changed_tests` demands it there. Add `tests/test_stage2.py` to the file list of its step 4 (line 36) and to its `python -m pytest` command (line 74), and nothing else in that plan.
 - The filter sits at the consumer, never inside `change_diff`; the pull request names the line. A guard test, green before and after, pins that `change_diff` keeps a sidecar section, unless an existing test already does.
-- `docs/WORKFLOW.md`: the two passages on the free round and the paid exclusion; `docs/how-it-works.md` and `prompts/04b-review-loop.md`: the line on the free round's whole diff.
-- Do not alter research publication, storage, paid review policy or the runner split. No held path needs an implementation edit.
+- `docs/WORKFLOW.md`: the two passages on the free round and the paid exclusion; `docs/how-it-works.md`: the line on the free round's whole diff.
+- `prompts/04b-review-loop.md` is a held path: the orchestrator edited its line on the free round's whole diff by hand. The implement attempt leaves `prompts/` untouched; a change there makes the runner reject the whole attempt.
+- Do not alter research publication, storage, paid review policy or the runner split.
 
 Explore used the Stage-1 route `haiku` (`claude-haiku-5-5`); the research record does not state why this route was used.
 

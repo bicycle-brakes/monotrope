@@ -6,7 +6,7 @@ implementation_status: none
 date: 2026-12-13
 created: 2026-12-13
 last_reviewed: 2026-12-13
-updated: 2026-12-13
+updated: 2026-12-14
 supersedes: null
 superseded_by: null
 bead: coding-harness-5lpq
@@ -107,3 +107,178 @@ Spec review commit: 9c426f1828c6563743768c7b5118fb96ee150d60
 |---|---|---|---|---|---|---|---|---|
 | S-9 | MINOR | SPEC | base | `spec.md` Terms ("sidecar section"), criteria 1 and 2 against Non-goals ("the paid review's input"); `scripts/stage2.py:8327-8341`, `8344-8359`; `scripts/research_records.py:40-43` | Terms defines a sidecar section by its path (`is_evidence_path`). Q-1 and the Problem section say the existing filter is applied, and that filter reads paths differently. `_diff_header_paths` cuts each header side at the first space and returns no path for a header git has quoted. Two inputs separate the definitions. (a) A file `research-evidence/<32 hex>.md copy.md` is not a sidecar name, but it is cut to `<32 hex>.md` and dropped, which is exactly criterion 2's refutation. (b) A real sidecar in a change folder whose name holds a space or a non-ASCII character is accepted by `is_evidence_path` but kept by the filter, so criterion 1 goes red. The header reader is shared with `paid_review_diff`, so correcting it there changes the paid review's input, which the Non-goals exclude. Reusing it unchanged leaves both criteria refutable. The spec does not say whether the path definition or the existing filter's behaviour decides, so the builder has to choose. | Opus | taken — [DETAIL] S-9 in spec.md: the existing filter decides, unchanged | — |
 | S-10 | MINOR | SPEC | base | `spec.md` Definition of Done, second item (`prompts/04b-review-loop.md`) against Non-goals ("A note in the prompt about the removed sections"; "the paid review's input"); `scripts/stage2.py:18476-18478`, `18536-18546`, `3416-3419` | The Definition of Done requires `prompts/04b-review-loop.md` to say that the lens input leaves sidecar sections out. That file is also prompt text. A legacy paid stage (Flash swarm or ladder rung) sends the whole file as its prompt body, and the free round sends its "For the reviewer" section. A sentence at line 31, where the free round's whole diff is named, therefore enters every legacy paid prompt. A sentence in the reviewer section would also enter the free round's prompt. The Non-goals exclude such a note and say the paid review writes none. The spec does not say whether this descriptive sentence is exempt from that non-goal or where in the file it may stand, so the builder must break one of the two clauses or decide the exemption alone. | Opus | taken — [DETAIL] S-10 in spec.md: descriptive sentence outside the reviewer section | — |
+
+Stage-2 call, 2026-12-13: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1693 files, 8055 commits, 12 rules.
+
+> Attempt 1 (sonnet) failed its post-run checks.
+>
+> Files the attempt changed (lines added, removed):
+> - `docs/WORKFLOW.md` +5 -3
+> - `docs/how-it-works.md` +2 -1
+> - `plans/changes/lens-evidence-filter/plan.md` +4 -4
+> - `prompts/04b-review-loop.md` +3 -1
+> - `scripts/stage2.py` +21 -5
+> - `tests/test_stage2.py` +241 -0
+>
+> Diagnostics:
+> ```text
+> - Runner format before post-run verification: ruff changed `scripts/stage2.py`.
+> - Runner verification scope: full `make verify` ran (result: red) because the targeted coverage was not safe: a prompt changed
+> - `make verify` exited 1
+> The gates that blocked, each with its last lines:
+> ── [pytest] $ python3 -m pytest tests/ -q -n auto
+> [… 124 lines of this gate left out …]
+> ........................................................................ [ 91%]
+> ........................................................................ [ 91%]
+> ........................................................................ [ 92%]
+> ........................................................................ [ 93%]
+> ........................................................................ [ 94%]
+> ........................................................................ [ 94%]
+> ........................................................................ [ 95%]
+> ........................................................................ [ 96%]
+> ........................................................................ [ 97%]
+> ........................................................................ [ 97%]
+> ........................................................................ [ 98%]
+> ........................................................................ [ 99%]
+> ...........................................................              [100%]
+> =================================== FAILURES ===================================
+> ___________________ test_repair_plan_names_the_changed_tests ___________________
+> [gw3] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_repair_plan_names_the_changed_tests() -> None:
+>         # L1-12. Planted fault: the plan's verification command names test files the change never touched and
+>         # omits the ones that exercise the evidence sidecar.
+>         plan = _archived_or_active_plan("research-synthesis").read_text(encoding="utf-8")
+>         command = next(line for line in plan.splitlines() if "-m pytest" in line)
+>         named = set(re.findall(r"tests/test_[a-z0-9_]+\.py", command))
+>         marker = re.compile(r"research_records|research-evidence|evidence sidecar")
+>         touching = {
+>             f"tests/{path.name}"
+>             for path in (REPO_ROOT / "tests").glob("test_*.py")
+>             if marker.search(path.read_text(encoding="utf-8"))
+>         }
+> >       assert touching <= named, f"not in the verification command: {sorted(touching - named)}"
+> E       AssertionError: not in the verification command: ['tests/test_stage2.py']
+> E       assert {'tests/test_...warm.py', ...} <= {'tests/test_...ms_expiry.py'}
+> E         
+> E         Extra items in the left set:
+> E         'tests/test_stage2.py'
+>
+> tests/test_research_synthesis.py:921: AssertionError
+> =============================== warnings summary ===============================
+> tests/test_agent_policy.py::test_noncommand_shell_syntax_abstains
+>   <repo>/scripts/agent_policy.py:431: DeprecationWarning: invalid escape sequence '\q'
+>     value = codecs.decode(match.group(1), "unicode_escape")
+>
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[findings-no-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-record]
+> tests/test_stage2.py::test_review_refuses_a_held_record_lock[no-findings-no-record]
+>   /opt/homebrew/Cellar/python@3.12/3.12.15_1/Frameworks/Python.framework/Versions/3.12/lib/python3.12/multiprocessing/popen_fork.py:66: DeprecationWarning: This process (pid=50544) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     self.pid = os.fork()
+>
+> tests/test_stage2.py::test_a_failed_record_write_leaves_the_record_as_it_was
+>   <repo>/tests/test_stage2.py:30392: DeprecationWarning: This process (pid=50539) is multi-threaded, use of fork() may lead to deadlocks in the child.
+>     pid = os.fork()
+>
+> -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+> =========================== short test summary info ============================
+> FAILED tests/test_research_synthesis.py::test_repair_plan_names_the_changed_tests
+> 1 failed, 9617 passed, 17 skipped, 6 warnings in 1064.76s (0:17:44)
+> ── [pytest] RED (block) — der Lauf ist rot.
+>
+> Standard error of the whole run, last lines:
+> [… 147915 earlier lines left out …]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:25:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:25:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:26:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:27:81 error MD013/line-length Line length [Expected: 80; Actual: 208]
+> tools/claude-code/README.md:28:81 error MD013/line-length Line length [Expected: 80; Actual: 115]
+> tools/claude-code/README.md:30:81 error MD013/line-length Line length [Expected: 80; Actual: 124]
+> tools/claude-code/README.md:31:81 error MD013/line-length Line length [Expected: 80; Actual: 106]
+> tools/claude-code/README.md:40:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:40:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:40:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:42:81 error MD013/line-length Line length [Expected: 80; Actual: 513]
+> tools/claude-code/README.md:43:81 error MD013/line-length Line length [Expected: 80; Actual: 163]
+> tools/claude-code/README.md:44:81 error MD013/line-length Line length [Expected: 80; Actual: 126]
+> tools/claude-code/README.md:45:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:46:81 error MD013/line-length Line length [Expected: 80; Actual: 164]
+> tools/claude-code/README.md:47:81 error MD013/line-length Line length [Expected: 80; Actual: 167]
+> tools/claude-code/README.md:48:81 error MD013/line-length Line length [Expected: 80; Actual: 133]
+> tools/claude-code/README.md:49:81 error MD013/line-length Line length [Expected: 80; Actual: 272]
+> tools/claude-code/README.md:50:81 error MD013/line-length Line length [Expected: 80; Actual: 165]
+> tools/claude-code/README.md:73:81 error MD013/line-length Line length [Expected: 80; Actual: 95]
+> tools/claude-code/README.md:123:81 error MD013/line-length Line length [Expected: 80; Actual: 96]
+> tools/claude-code/README.md:127:81 error MD013/line-length Line length [Expected: 80; Actual: 107]
+> tools/claude-code/README.md:175:81 error MD013/line-length Line length [Expected: 80; Actual: 159]
+> tools/claude-code/README.md:196:81 error MD013/line-length Line length [Expected: 80; Actual: 118]
+> tools/claude-code/README.md:205:1 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:5 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:205:9 error MD060/table-column-style Table column style [Table pipe is missing space to the right for style "compact"]
+> tools/claude-code/README.md:205:13 error MD060/table-column-style Table column style [Table pipe is missing space to the left for style "compact"]
+> tools/claude-code/README.md:206:81 error MD013/line-length Line length [Expected: 80; Actual: 112]
+> tools/claude-code/README.md:207:81 error MD013/line-length Line length [Expected: 80; Actual: 89]
+> tools/claude-code/README.md:208:81 error MD013/line-length Line length [Expected: 80; Actual: 88]
+> tools/pi/README.md:65:81 error MD013/line-length Line length [Expected: 80; Actual: 97]
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/lens-evidence-filter/attempt-1-20261213T220209574979Z-689f0ef4.md
+> ```
+
+Stage-2 call, 2026-12-13: implement · attempt 2 · route codex · endpoint openai-codex · model gpt-6.1-terra · reason first implement post-run check failed · leak check clean over 1693 files, 8056 commits, 12 rules.
+
+> Attempt 2 (codex) stopped the run with its own stop report; no further attempt started.
+>
+> Files the attempt changed: none.
+>
+> Diagnostics:
+> ```text
+> - the attempt stopped and reported why; the first 4 lines of its report:
+> expected: Der akzeptierte Plan nennt alle nötigen Änderungen; kein weiterer Plan muss bearbeitet werden.
+>
+> found: Ein bestehender Test verlangt, dass der ältere Plan `research-synthesis` auch die neu berührte Datei `tests/test_stage2.py` nennt. Deshalb war die vollständige Prüfung des ersten Versuchs rot.
+> - the attempt's protected answer is saved at <git-dir>/stage2/attempts/lens-evidence-filter/attempt-2-20261213T220209574979Z-689f0ef4.md
+> - Runner format before post-run verification: ruff changed no file.
+> - Runner cheap checks before post-run verification: `.venv/bin/python3 -m pytest -q -n auto` exited 1
+> bringing up nodes...
+> bringing up nodes...
+>
+> F.....                                                                   [100%]
+> =================================== FAILURES ===================================
+> ___________________ test_repair_plan_names_the_changed_tests ___________________
+> [gw0] darwin -- Python 3.12.15 <repo>/.venv/bin/python3
+>
+>     def test_repair_plan_names_the_changed_tests() -> None:
+>         # L1-12. Planted fault: the plan's verification command names test files the change never touched and
+>         # omits the ones that exercise the evidence sidecar.
+>         plan = _archived_or_active_plan("research-synthesis").read_text(encoding="utf-8")
+>         command = next(line for line in plan.splitlines() if "-m pytest" in line)
+>         named = set(re.findall(r"tests/test_[a-z0-9_]+\.py", command))
+>         marker = re.compile(r"research_records|research-evidence|evidence sidecar")
+>         touching = {
+>             f"tests/{path.name}"
+>             for path in (REPO_ROOT / "tests").glob("test_*.py")
+>             if marker.search(path.read_text(encoding="utf-8"))
+>         }
+> >       assert touching <= named, f"not in the verification command: {sorted(touching - named)}"
+> E       AssertionError: not in the verification command: ['tests/test_stage2.py']
+> E       assert {'tests/test_...warm.py', ...} <= {'tests/test_...ms_expiry.py'}
+> E         
+> E         Extra items in the left set:
+> E         'tests/test_stage2.py'
+>
+> tests/test_research_synthesis.py:921: AssertionError
+> =========================== short test summary info ============================
+> FAILED tests/test_research_synthesis.py::test_repair_plan_names_the_changed_tests
+> 1 failed, 5 passed in 10.15s
+> - the edits are saved at refs/stage2/attempts/lens-evidence-filter/implement-attempt-2-20261213T222709305300Z; restore selected files with `git restore --source=refs/stage2/attempts/lens-evidence-filter/implement-attempt-2-20261213T222709305300Z --worktree -- <paths>`
+> ```
+
+Stage-2 call, 2026-12-13: implement · attempt 1 · route sonnet · endpoint claude-code-plan · model claude-sonnet-5-5 · leak check clean over 1693 files, 8058 commits, 12 rules.
