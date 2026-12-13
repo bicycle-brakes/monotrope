@@ -1931,7 +1931,7 @@ def test_attempt_restores_pass_one_choke_point() -> None:
     assert len(chokes) == 1, "the attempt loop has no single restore function"
     inside = {id(node) for node in ast.walk(chokes[0])}
     bypassing = [
-        f"{runner_sources.name_of(node)} at line {node.lineno}"
+        f"{runner_sources.name_of(node)} at {runner_sources.at(node)}"
         for node in ast.walk(loop)
         if isinstance(node, ast.Name | ast.Attribute)
         and runner_sources.name_of(node) in {"restore_findings", "restore_work_input"}

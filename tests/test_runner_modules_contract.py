@@ -335,19 +335,37 @@ def test_kit_role_matches_facade(tmp_path: Path) -> None:
 
 
 def facade_reads(root: Path) -> set[tuple[str, str]]:
-    """(file, name) of every read through `stage2.`, `runner.` or `self.runner.` in a non-test script."""
+    """(file, name) of every read of the facade in a non-test script.
+
+    The facade is `stage2`, `runner`, `self.runner` or an import alias of `stage2`; a read is an
+    attribute, a `getattr` with a literal name or a `from stage2 import`. A parameter or a field
+    that holds the facade under another name is not followed.
+    """
     found: set[tuple[str, str]] = set()
     for path in sorted((root / "scripts").rglob("*.py")):
         if path.name.startswith("test_"):
             continue
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
-            if not isinstance(node, ast.Attribute):
-                continue
-            base = node.value
-            direct = isinstance(base, ast.Name) and base.id in {"stage2", "runner"}
-            held = isinstance(base, ast.Attribute) and ast.unparse(base) == "self.runner"
-            if direct or held:
-                found.add((path.name, node.attr))
+        nodes = list(ast.walk(ast.parse(path.read_text(encoding="utf-8"))))
+        receivers = {"stage2", "runner", "self.runner"} | {
+            alias.asname
+            for node in nodes
+            if isinstance(node, ast.Import)
+            for alias in node.names
+            if alias.name == "stage2" and alias.asname
+        }
+        for node in nodes:
+            match node:
+                case ast.ImportFrom(module="stage2"):
+                    found.update((path.name, alias.name) for alias in node.names)
+                    continue
+                case ast.Attribute(value=base, attr=name):
+                    pass
+                case ast.Call(func=ast.Name(id="getattr"), args=[base, ast.Constant(value=str() as name), *_]):
+                    pass
+                case _:
+                    continue
+            if isinstance(base, ast.Name | ast.Attribute) and ast.unparse(base) in receivers:
+                found.add((path.name, name))
     return found
 
 
@@ -419,11 +437,16 @@ def test_facade_compatibility(tmp_path: Path) -> None:
     scripts = tmp_path / "scripts"
     scripts.mkdir()
     (scripts / "reader.py").write_text(
-        "stage2.gone\nself.runner.also_gone\nrunner.here\nother.unrelated\n", encoding="utf-8"
+        "stage2.gone\nself.runner.also_gone\nrunner.here\nother.unrelated\n"
+        "import stage2 as seen\nseen.aliased\ngetattr(stage2, 'fetched')\nfrom stage2 import imported\n",
+        encoding="utf-8",
     )
     assert unresolved_reads(tmp_path, lambda name: name == "here") == [
+        ("reader.py", "aliased"),
         ("reader.py", "also_gone"),
+        ("reader.py", "fetched"),
         ("reader.py", "gone"),
+        ("reader.py", "imported"),
     ]
 
 
@@ -569,7 +592,8 @@ def test_the_clock_guard_covers_every_module_of_the_map(tmp_path: Path) -> None:
 
 def _git(root: Path, *args: str) -> None:
     identity = ["-c", "user.name=fixture", "-c", "user.email=fixture@example.invalid"]
-    env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+    env = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+    env |= {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
     subprocess.run(["git", "-C", str(root), *identity, *args], env=env, capture_output=True, check=True, timeout=60)
 
 

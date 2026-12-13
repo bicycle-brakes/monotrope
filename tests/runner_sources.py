@@ -33,7 +33,19 @@ def runner_source(root: Path | None = None) -> str:
 
 
 def runner_trees(root: Path | None = None) -> list[ast.Module]:
-    return [ast.parse(path.read_text(encoding="utf-8")) for path in runner_paths(root)]
+    """One tree per runner file; every node remembers its file, for `at`."""
+    trees = []
+    for path in runner_paths(root):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            node.runner_file = path.name  # type: ignore[attr-defined]
+        trees.append(tree)
+    return trees
+
+
+def at(node: ast.AST) -> str:
+    """`file:line` of a node of a runner tree; line numbers restart in every file."""
+    return f"{node.runner_file}:{node.lineno}"  # type: ignore[attr-defined]
 
 
 def runner_tree(root: Path | None = None) -> ast.Module:

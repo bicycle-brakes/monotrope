@@ -1288,7 +1288,7 @@ def test_no_git_launch_in_the_runner_names_a_bare_git() -> None:
     """O192-4: source check for git launches no verb in this suite reaches, such as `show`."""
     tree = runner_sources.runner_tree()
     bare = [
-        node.lineno
+        runner_sources.at(node)
         for node in ast.walk(tree)
         if isinstance(node, ast.List)
         and node.elts
@@ -1297,7 +1297,7 @@ def test_no_git_launch_in_the_runner_names_a_bare_git() -> None:
     ]
     assert bare == [], f"a command list starts with a bare `git` at line(s) {bare}"
     named = [
-        node.lineno
+        runner_sources.at(node)
         for node in ast.walk(tree)
         if isinstance(node, ast.List) and len(node.elts) > 1 and runner_sources.name_of(node.elts[0]) == "GIT"
     ]
@@ -31779,11 +31779,15 @@ def test_every_git_launch_of_the_runner_goes_through_run_git() -> None:
     def names_git(node: ast.AST) -> bool:
         return isinstance(node, ast.List | ast.Tuple) and bool(node.elts) and name_of(node.elts[0]) == "GIT"
 
-    bypass = sorted(node.lineno for node in ast.walk(tree) if names_git(node) and id(node) not in inside)
+    bypass = sorted(runner_sources.at(node) for node in ast.walk(tree) if names_git(node) and id(node) not in inside)
     assert bypass == [], f"a git launch bypasses run_git at line(s) {bypass}"
     own = [node for node in ast.walk(helpers[0]) if names_git(node)]
     assert len(own) == 1, "run_git must build exactly one git command"
-    calls = [node.lineno for node in ast.walk(tree) if isinstance(node, ast.Call) and name_of(node.func) == "run_git"]
+    calls = [
+        runner_sources.at(node)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call) and name_of(node.func) == "run_git"
+    ]
     # Seven launch sites at 00d83c67: show, merge-base, archive, merge-base --is-ancestor, cat-file -e,
     # and the two wrappers `_git_output` and `_git_bytes`.
     assert len(calls) >= 7, f"fewer run_git calls than the seven launch sites this check was written against: {calls}"
@@ -31797,15 +31801,15 @@ def test_every_git_launch_of_the_runner_goes_through_run_git() -> None:
                 continue
             value = keyword.value
             if isinstance(value, ast.Name):
-                assert value.id == "allow", f"line {call.lineno} forwards an unknown handled-failure declaration"
+                assert value.id == "allow", f"{runner_sources.at(call)} forwards an unknown handled-failure declaration"
                 continue
             assert isinstance(value, ast.Dict) and value.keys, (
-                f"line {call.lineno} handles Git failure with bare exit codes instead of diagnostic patterns"
+                f"{runner_sources.at(call)} handles Git failure with bare exit codes instead of diagnostic patterns"
             )
             for code, pattern in zip(value.keys, value.values, strict=True):
                 assert isinstance(code, ast.Constant) and type(code.value) is int and code.value != 0
                 assert not isinstance(pattern, ast.Constant) or isinstance(pattern.value, str), (
-                    f"line {call.lineno} needs an expected diagnostic pattern for each handled Git failure"
+                    f"{runner_sources.at(call)} needs an expected diagnostic pattern for each handled Git failure"
                 )
 
     for function in (node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)):
@@ -31825,7 +31829,7 @@ def test_every_git_launch_of_the_runner_goes_through_run_git() -> None:
             )
             if reads_status:
                 assert any(keyword.arg == "allow" for keyword in call.keywords), (
-                    f"{function.name}:{call.lineno} handles Git status without explicit allowed exit codes"
+                    f"{function.name} at {runner_sources.at(call)} handles Git status without explicit allowed exit codes"
                 )
                 for raised in (node for node in ast.walk(function) if isinstance(node, ast.Raise) and node.exc):
                     assert any(
@@ -31834,7 +31838,7 @@ def test_every_git_launch_of_the_runner_goes_through_run_git() -> None:
                         and isinstance(node.value, ast.Name)
                         and node.value.id in names
                         for node in ast.walk(raised.exc)
-                    ), f"{function.name}:{raised.lineno} builds a Git failure without its diagnostic"
+                    ), f"{function.name} at {runner_sources.at(raised)} builds a Git failure without its diagnostic"
 
     for guarded in (node for node in ast.walk(tree) if isinstance(node, ast.Try)):
         calls_git = any(
@@ -31850,7 +31854,7 @@ def test_every_git_launch_of_the_runner_goes_through_run_git() -> None:
             for raised in (node for node in ast.walk(handler) if isinstance(node, ast.Raise) and node.exc):
                 assert handler.name and any(
                     isinstance(node, ast.Name) and node.id == handler.name for node in ast.walk(raised.exc)
-                ), f"line {raised.lineno} replaces a Git failure without carrying its diagnostic"
+                ), f"line {runner_sources.at(raised)} replaces a Git failure without carrying its diagnostic"
 
 
 @pytest.mark.parametrize("text", [False, True])
