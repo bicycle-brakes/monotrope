@@ -28,9 +28,9 @@ While a merge is not yet committed, the currency check dates an inherited docume
 
 ## Terms
 
-- **Unfinished merge:** `MERGE_HEAD` exists for this checkout. Cherry-pick, revert, rebase and `merge --squash` are not unfinished merges.
+- **Unfinished merge:** `MERGE_HEAD` exists for this checkout, whatever command wrote it (also a stopped `rebase --rebase-merges`). A cherry-pick, revert, rebase or `merge --squash` without `MERGE_HEAD` is not one.
 - **Parents:** `HEAD` first, then each commit named in `MERGE_HEAD`, in that order.
-- **Inherited document:** during an unfinished merge, a held document that is a regular file, has no unmerged index entry, and whose working content, taken as `git hash-object --path` would store it, has the same blob id as that path in some parent. The file mode is not compared. This is the comparison `scripts/hooks/stamp_staged.py` makes on staged content.
+- **Inherited document:** during an unfinished merge, a held document that is a regular file, has no unmerged index entry, whose index entry and working content (taken as `git hash-object --path` would store it) are the same, and whose blob id and file mode equal that path's in some parent. Where several parents match, the first in order dates it. A document whose working copy differs from its index entry is not inherited.
 
 ## Acceptance criteria
 
@@ -40,13 +40,13 @@ While a merge is not yet committed, the currency check dates an inherited docume
 2. During an unfinished merge, `--stamp` leaves every inherited document byte-for-byte unchanged, also one whose header the check reports.
    *Refuted by:* After `git merge --no-commit`, `--stamp` changes a file that equals a parent's version.
    *Basis:* `decisions.md#Q-1`.
-3. When an inherited document has a finding, the check still exits 1 and, instead of naming `--stamp` as the fix for it, says to commit the merge first and repair it then.
-   *Refuted by:* The run exits 0, or the only advice for that document is a command that leaves it unchanged.
+3. When an inherited document has a finding, the measuring run and the `--stamp` run both exit 1, name the document and, instead of `--stamp` as its fix, say to commit the merge first and repair it then.
+   *Refuted by:* Either run exits 0 or omits the document, or the only advice for it is a command that leaves it unchanged.
 4. During an unfinished merge, a held document that differs from every parent is measured and stamped as an uncommitted change is today, including the stated stamp day.
    *Refuted by:* A conflict resolution, an edit or a new document receives a history date, or a stampable one is not stamped.
    *Basis:* `decisions.md#Q-1`.
-5. A held document with an unmerged index entry is measured as today and never written by `--stamp`.
-   *Refuted by:* `--stamp` writes into a file that still has a conflict.
+5. During an unfinished merge, a held document with an unmerged index entry is measured as today and never written by `--stamp`; when it has a finding, both runs exit 1, name it and say to resolve the conflict and add the file first. The same holds for a held symlink, which `--stamp` does not write through during an unfinished merge.
+   *Refuted by:* `--stamp` writes into an unmerged file or through a link during the merge, exits 0 with such a finding, or names `--stamp` as its fix.
 6. When the parents, a parent's blob ids or a parent's history cannot be read, the check exits 3; every reading is complete before the first write, so no file is written.
    *Refuted by:* A failing git read produces a verdict, or some files are stamped before the failure.
 7. When no merge is unfinished, the check and `--stamp` behave as before.
@@ -55,7 +55,7 @@ While a merge is not yet committed, the currency check dates an inherited docume
 ## Non-goals
 
 - Cherry-pick, revert, rebase and squash merges.
-- Held paths that are symlinks: they keep today's handling.
+- Dating held symlinks, and writing through them outside an unfinished merge: both stay as today.
 - The commit hook, the runner's stamp day, `pr_sync`, the dating of committed merges, and the UTC/local date rule.
 
 ## Protected areas
