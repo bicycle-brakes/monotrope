@@ -26783,7 +26783,7 @@ def reads_problems(text: str, where: str) -> list[str]:
 def test_section_4_says_what_a_round_can_read() -> None:
     """Criterion 28: section 4 and the runner's docstring both say it; a planted overclaim turns each red."""
     workflow = section(WORKFLOW.read_text(encoding="utf-8"), "## 4 · ")
-    docstring = (REPO_ROOT / "scripts" / "stage2.py").read_text(encoding="utf-8").split('"""')[1]
+    docstring = "\n".join(ast.get_docstring(tree) or "" for tree in runner_sources.runner_trees())
     assert reads_problems(workflow, "section 4") == []
     assert reads_problems(docstring, "docstring") == []
     for text, where in ((workflow, "section 4"), (docstring, "docstring")):
