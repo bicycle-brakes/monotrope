@@ -37,9 +37,9 @@ Explore used the Stage-1 route `haiku` (`claude-haiku-5-5`); the research record
 
 ## Criterion ledger
 
-- 1: not yet written tests/test_job_record_isolation.py::test_inherited_job_record_is_isolated — the child test sees the inherited sentinel.
-- 2: not yet written tests/test_job_record_isolation.py::test_explicit_job_record_is_available — invoked code cannot read the value set by its test.
-- 3: not yet written tests/test_job_record_isolation.py::test_inherited_job_record_is_isolated — removing the fixture must make the child assertion fail even in a direct parent run.
+- 1: tests/test_job_record_isolation.py::test_inherited_job_record_is_isolated — the child test sees the inherited sentinel.
+- 2: tests/test_job_record_isolation.py::test_explicit_job_record_is_available — invoked code cannot read the value set by its test.
+- 3: tests/test_job_record_isolation.py::test_inherited_job_record_is_isolated — removing the fixture must make the child assertion fail even in a direct parent run.
 - 4: not a test — run the affected existing timeout cases in a detached job, inspect its exit and record, and reject a failure or a test process group in the outer record.
 
 ## Verification
@@ -61,3 +61,4 @@ Inspect both jobs' exits and outputs; inspect the focused job's record as specif
 ## Time used
 
 2026-12-13 02:08:43–02:12:28 UTC, 226 s — draft · attempt 1 · route codex · model gpt-6.1-terra · accepted · document checks only, no tests ran; result: green; gates `plans-registry` (block), `docs-links` (report), `frontmatter-current` (block), `dangling-beads` (block), `decision-continuity` (block), `adr-answers` (block), `interview-minimums` (block), `question-context` (block), `criterion-ledger` (block), `research-handoff` (block), `markdownlint` (report); not the full `make verify`; a fresh full `make verify` is still required before phase 6; reported without blocking: `docs-links` exited 1, `markdownlint` exited 1 · measured by the runner
+2026-12-13 02:39:48–03:09:25 UTC, 1776 s — implement · attempt 1 · route sonnet · model claude-sonnet-5-5 · accepted · full `make verify` ran (result: green) because the targeted coverage was not safe: `tests/conftest.py` is shared test configuration · measured by the runner
