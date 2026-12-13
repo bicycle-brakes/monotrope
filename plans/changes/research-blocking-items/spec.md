@@ -15,7 +15,7 @@ review: {status: pending, approved_by: null, approved_at: null}
 tags: [spec, research]
 class: architectural
 appetite: 12
-adr_files: [docs/adr/0020-phase-1-research-swarm.md, docs/adr/0031-research-blocking-items-draft.md]
+adr_files: [docs/adr/0020-phase-1-research-swarm.md]
 neighbours: [plans/changes/archive/2026-11-06-research-swarm/spec.md, plans/changes/archive/2026-12-07-research-synthesis/spec.md, plans/changes/review-fewer-rounds/spec.md]
 ---
 
