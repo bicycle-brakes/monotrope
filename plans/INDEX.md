@@ -1026,6 +1026,10 @@ typed: a hand-kept list of files ages exactly as fast as files are added.
 | [`changes/runner-caller-profile/plan.md`](changes/runner-caller-profile/plan.md) | draft | none | 2026-12-05 | coding-harness-m77s |
 | [`changes/runner-caller-profile/research.md`](changes/runner-caller-profile/research.md) | draft | none | 2026-12-05 | coding-harness-m77s |
 | [`changes/runner-caller-profile/spec.md`](changes/runner-caller-profile/spec.md) | draft | none | 2026-12-05 | coding-harness-m77s |
+| [`changes/runner-modules/research-evidence/2f033cde26f8ffe04e3a0991d2446988.md`](changes/runner-modules/research-evidence/2f033cde26f8ffe04e3a0991d2446988.md) | draft | none | 2026-12-11 | coding-harness-vg9 |
+| [`changes/runner-modules/research-evidence/c9f37d5ca435b7f494993dc101bc8840.md`](changes/runner-modules/research-evidence/c9f37d5ca435b7f494993dc101bc8840.md) | draft | none | 2026-12-07 | coding-harness-vg9 |
+| [`changes/runner-modules/research-evidence/e32b09d0ecf4c28c13f27d0df2751ac0.md`](changes/runner-modules/research-evidence/e32b09d0ecf4c28c13f27d0df2751ac0.md) | draft | none | 2026-12-07 | coding-harness-vg9 |
+| [`changes/runner-modules/research.md`](changes/runner-modules/research.md) | draft | none | 2026-12-07 | coding-harness-vg9 |
 | [`changes/spec-review-further-rounds/decisions.md`](changes/spec-review-further-rounds/decisions.md) | draft | none | 2026-12-08 | coding-harness-yv9i.6 |
 | [`changes/spec-review-further-rounds/findings.md`](changes/spec-review-further-rounds/findings.md) | draft | none | 2026-12-09 | coding-harness-yv9i.6 |
 | [`changes/spec-review-further-rounds/plan.md`](changes/spec-review-further-rounds/plan.md) | draft | none | 2026-12-09 | coding-harness-yv9i.6 |
