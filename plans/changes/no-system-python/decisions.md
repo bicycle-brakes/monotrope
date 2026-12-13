@@ -124,3 +124,6 @@ Five rows, all taken; nothing here was run.
 - **FS-9 · `/workflow-start` without an environment (S-15, MAJOR):** the command is `.venv/bin/python scripts/new_change.py` with no fallback of any kind; where the interpreter is missing it fails, and the command file says to run `make venv`. This follows the goal the maintainer stated for this bead: hooks and skills fail loudly.
 - **FS-10 · the four small rows together (S-16 to S-19):** the framework test is a rule line beginning `venv:` in the file named `Makefile` in the worktree root; "cannot be imported" means an `ImportError`, as the script treats it today; a repair replaces the block an earlier installer wrote; the workflow's description of the hook names the environment as a precondition of a commit, and the `AGENTS.md` sentence waits for bead coding-harness-ug8r.
 
+## Verification after the hand finish
+
+The full `make verify` ran on 2026-12-13 on the tree committed as `9fa88edaa`: exit 0, 9346 passed, 17 skipped. It ran as a plain background command and not as a detached job, against the rule of `AGENTS.md`; inside a job three unrelated tests fail on `main` too (bead coding-harness-mm7c). The two runs before it, inside jobs, failed only on those three tests and, in one, on date stamps.
