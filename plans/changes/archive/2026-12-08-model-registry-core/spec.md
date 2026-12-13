@@ -1,12 +1,12 @@
 ---
 title: "Spec — model-registry-core"
-status: draft
+status: superseded
 implementation_status: none
 date: 2026-12-08
 last_reviewed: 2026-12-08
-updated: 2026-12-09
-supersedes: null
-superseded_by: null
+updated: 2026-12-13
+supersedes: plans/changes/archive/2026-12-08-one-model-registry/spec.md
+superseded_by: plans/changes/archive/2026-12-13-model-registry-admission/spec.md
 bead: coding-harness-wq1m
 owner: Data Architect
 provenance: ai-drafted-reviewed
